@@ -40,7 +40,7 @@ export const DEFAULT_ADMIN_MESSAGE_CONFIG = {
     entity_id: '',
     otp_dlt_template_id: '',
     otp_sms_format:
-      'Your SuPuja Swan CRM verification OTP is {#var#}. Valid for 10 mins. Do not share with anyone.',
+      'Your SuPuja SPC Workplace verification OTP is {#var#}. Valid for 10 mins. Do not share with anyone.',
   },
   rcs: {
     enabled: false,
@@ -62,7 +62,7 @@ export const DEFAULT_ADMIN_MESSAGE_CONFIG = {
         subject: '🔐 [SuPuja Creations] Password Reset OTP: {{otp}}',
         body: `Hello {{name}},
 
-You have requested to reset your password for the Swan CRM Workplace account.
+You have requested to reset your password for the SPC Workplace account.
 
 Your 6-Digit Admin Security OTP Code is:
 👉 {{otp}} 👈
@@ -76,7 +76,7 @@ SuPuja Creations / CRM Admin Team`,
         subject: '🔑 [SuPuja Creations] Login Verification OTP: {{otp}}',
         body: `Hello {{name}},
 
-Your 6-Digit Login Verification Code for Swan CRM is:
+Your 6-Digit Login Verification Code for SPC Workplace is:
 👉 {{otp}} 👈
 
 Enter this code on the login screen to complete your sign in.
@@ -84,11 +84,25 @@ Enter this code on the login screen to complete your sign in.
 Regards,
 SuPuja Creations / Authentication Gateway`,
       },
-      welcome_employee: {
-        subject: '👋 Welcome to Swan CRM - Account Created (SuPuja Creations)',
+      signup_verification_otp: {
+        subject: '📝 [SuPuja Creations] Workspace Signup Verification OTP: {{otp}}',
         body: `Hello {{name}},
 
-Welcome! Your official Swan CRM workplace account has been registered by the administration.
+You (or someone using your email) requested a new Workspace Free Trial registration on SPC Workspace (SuPuja Creations).
+
+Your 6-Digit Email Verification Code is:
+👉 {{otp}} 👈
+
+Enter this code on the Workspace Signup screen to verify your email address. This is NOT a login attempt on an existing account.
+
+Regards,
+SuPuja Creations / Workspace Onboarding`,
+      },
+      welcome_employee: {
+        subject: '👋 Welcome to SPC Workplace - Account Created (SuPuja Creations)',
+        body: `Hello {{name}},
+
+Welcome! Your official SPC Workplace account has been registered by the administration.
 
 Account Details:
 - Employee ID: {{emp_id}}
@@ -99,6 +113,23 @@ Please click the link below to set your account password and get started:
 
 Regards,
 SuPuja Creations Administration`,
+      },
+      welcome_tenant: {
+        subject: '🏢 Welcome to SPC Workspace — {{company}} Approved ({{tenant_code}})',
+        body: `Hello {{name}},
+
+Congratulations! Your company workspace "{{company}}" has been approved and activated on SPC Workspace (SuPuja Creations).
+
+Workspace Details:
+- Tenant Code: {{tenant_code}}
+- Admin Login Email: {{email}}
+- Trial Plan: {{trial_days}} Days ({{seats}} Seats)
+
+Sign in now using the email & password you created during registration:
+{{login_url}}
+
+Regards,
+SuPuja Creations / Workspace Onboarding Team`,
       },
     },
   },
@@ -322,10 +353,14 @@ export async function sendAdminAccountEmailOtp(toEmail, otpCode, templateKey = '
     const vars = {
       name: context.name || 'User',
       otp: otpCode,
-      company: context.company || 'SuPuja Creations / Swan CRM',
+      company: context.company || 'SuPuja Creations / SPC Workplace',
       email: toEmail,
       emp_id: context.emp_id || '',
       reset_link: context.reset_link || '',
+      tenant_code: context.tenant_code || '',
+      trial_days: context.trial_days || '',
+      seats: context.seats || '',
+      login_url: context.login_url || '',
     };
 
     let subject = template.subject || '🔐 Security OTP: {{otp}}';
@@ -367,20 +402,42 @@ export async function sendAdminAccountEmailOtp(toEmail, otpCode, templateKey = '
         <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; padding: 28px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff;">
           <div style="text-align: center; margin-bottom: 24px;">
             <h2 style="margin: 0; color: #4338ca; font-size: 22px; font-weight: 700;">SuPuja Creations</h2>
-            <p style="margin: 4px 0 0 0; font-size: 13px; color: #64748b;">Swan CRM Workplace &bull; Official Administrative Security</p>
+            <p style="margin: 4px 0 0 0; font-size: 13px; color: #64748b;">SPC Workplace &bull; Official Administrative Security</p>
           </div>
           <div style="padding: 22px; background: #f8fafc; border-radius: 10px; border: 1px solid #e2e8f0;">
             <p style="font-size: 15px; color: #1e293b; margin: 0 0 12px 0;">Hello <strong>${vars.name}</strong>,</p>
             <p style="font-size: 14px; color: #475569; line-height: 1.5; margin: 0 0 20px 0;">
               ${
-                vars.reset_link
-                  ? 'Your CRM Administrator has sent you a password setup & activation link for your Swan CRM account. Click the button below to create your password:'
-                  : 'Please use the verification code below for your Swan CRM account:'
+                templateKey === 'welcome_tenant'
+                  ? `Congratulations! Your workspace <strong>${vars.company}</strong> (${vars.tenant_code || 'Active'}) has been approved and activated by SuPuja Creations.`
+                  : vars.reset_link
+                    ? 'Your CRM Administrator has sent you a password setup & activation link for your SPC Workplace account. Click the button below to create your password:'
+                    : context.purpose_text ||
+                      (templateKey === 'signup_verification_otp'
+                        ? 'Please use the verification code below to confirm your email for a new SPC Workspace trial registration (this is not an existing-account login):'
+                        : 'Please use the verification code below for your SPC Workplace account:')
               }
             </p>
             ${
-              vars.reset_link
+              templateKey === 'welcome_tenant'
                 ? `
+              <div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 14px 16px; margin: 16px 0; font-size: 13px; color: #334155; line-height: 1.7;">
+                <div><strong>Workspace Code:</strong> ${vars.tenant_code || '-'}</div>
+                <div><strong>Admin Login Email:</strong> ${vars.email}</div>
+                <div><strong>Trial Plan:</strong> ${vars.trial_days || '3'} Days (${vars.seats || '3'} Seats)</div>
+              </div>
+              ${
+                vars.login_url
+                  ? `<div style="text-align: center; margin: 22px 0;">
+                      <a href="${vars.login_url}" style="display: inline-block; background: #4338ca; color: #ffffff; text-decoration: none; padding: 12px 28px; border-radius: 8px; font-weight: 700; font-size: 15px; box-shadow: 0 4px 6px -1px rgba(67, 56, 202, 0.3);">
+                        🏢 Sign In to Your Workspace
+                      </a>
+                    </div>`
+                  : ''
+              }
+            `
+                : vars.reset_link
+                  ? `
               <div style="text-align: center; margin: 24px 0;">
                 <a href="${vars.reset_link}" style="display: inline-block; background: #4338ca; color: #ffffff; text-decoration: none; padding: 12px 28px; border-radius: 8px; font-weight: 700; font-size: 15px; box-shadow: 0 4px 6px -1px rgba(67, 56, 202, 0.3);">
                   🔑 Click to Create / Reset Password
@@ -391,7 +448,7 @@ export async function sendAdminAccountEmailOtp(toEmail, otpCode, templateKey = '
                 <div style="font-size: 22px; font-weight: 800; letter-spacing: 4px; color: #312e81; margin-top: 4px;">${otpCode}</div>
               </div>
             `
-                : `
+                  : `
               <div style="text-align: center; margin: 24px 0;">
                 <span style="display: inline-block; font-size: 30px; font-weight: 800; letter-spacing: 6px; color: #312e81; background: #e0e7ff; padding: 12px 28px; border-radius: 8px; border: 2px dashed #4338ca;">
                   ${otpCode}
@@ -400,11 +457,15 @@ export async function sendAdminAccountEmailOtp(toEmail, otpCode, templateKey = '
             `
             }
             <p style="font-size: 12px; color: #94a3b8; text-align: center; margin: 18px 0 0 0;">
-              ⏳ Valid for security purposes. If you did not request this, please contact your CRM administrator immediately.
+              ${
+                templateKey === 'welcome_tenant'
+                  ? 'Thank you for choosing SPC Workspace by SuPuja Creations.'
+                  : '⏳ Valid for security purposes. If you did not request this, please contact your CRM administrator immediately.'
+              }
             </p>
           </div>
           <p style="font-size: 11px; color: #94a3b8; text-align: center; margin-top: 22px;">
-            Official Administrative Dispatch &bull; SuPuja Creations CRM Security
+            Official Administrative Dispatch &bull; SPC Workplace Security
           </p>
         </div>
       `,

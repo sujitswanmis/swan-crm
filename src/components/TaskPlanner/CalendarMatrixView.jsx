@@ -58,25 +58,25 @@ export default function CalendarMatrixView({
   }, [tasks]);
 
   return (
-    <div className="bg-surface rounded-xl border border-line overflow-hidden shadow-xs flex flex-col">
+    <div className="crm-saas-card overflow-hidden flex flex-col">
       {/* Calendar Header */}
-      <div className="px-4 sm:px-5 py-3.5 border-b border-line flex items-center justify-between flex-wrap gap-3 bg-canvas">
+      <div className="px-3 py-2 border-0 border-b border-solid border-line flex items-center justify-between flex-wrap gap-2 bg-raised">
         <div className="flex items-center gap-2">
-          <Calendar size={18} style={{ color: 'var(--task-accent)' }} className="shrink-0" />
-          <h4 className="m-0 text-base font-semibold text-ink">
-            Weekly Planning Matrix &amp; Workload Overview
+          <Calendar size={15} className="shrink-0 text-[var(--task-accent)]" />
+          <h4 className="m-0 text-[13px] font-semibold text-ink">
+            Weekly Planning Matrix
           </h4>
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-[13px] text-muted">
-            Showing 7 Days (Mon – Sun)
+          <span className="text-[11px] text-muted tabular-nums">
+            Mon – Sun (7 Days)
           </span>
         </div>
       </div>
 
       {/* 7-Day Matrix Columns */}
-      <div className="grid grid-cols-[repeat(7,minmax(140px,1fr))] overflow-x-auto min-h-[480px]">
+      <div role="region" aria-label="Weekly schedule" tabIndex={0} className="grid grid-cols-[repeat(7,minmax(148px,1fr))] overflow-x-auto min-h-[min(58dvh,420px)]">
         {weekDays.map((day) => {
           const dayTasks = tasksByDate[day.iso] || [];
           const isSelected = day.iso === currentDate;
@@ -86,48 +86,36 @@ export default function CalendarMatrixView({
           return (
             <div
               key={day.iso}
-              style={{
-                borderRight: '1px solid var(--border-light, #e2e8f0)',
-                display: 'flex',
-                flexDirection: 'column',
-                background: isSelected ? 'var(--task-accent-bg)' : 'var(--bg-surface, #ffffff)',
-                minWidth: '150px'
-              }}
+              className={`border-0 border-r border-solid border-line flex flex-col min-w-[148px] ${
+                isSelected ? 'bg-[var(--task-accent-bg)]' : 'bg-surface'
+              }`}
             >
               {/* Day Header */}
               <div
                 onClick={() => onSelectDate(day.iso)}
-                style={{
-                  padding: '0.75rem 0.5rem',
-                  borderBottom: '1px solid var(--border-light, #e2e8f0)',
-                  textAlign: 'center',
-                  cursor: 'pointer',
-                  background: isSelected ? 'var(--task-accent-bg)' : 'var(--bg-page, #f8fafc)',
-                  borderTop: isSelected ? '3px solid var(--task-accent-border)' : '3px solid transparent'
-                }}
+                className={`px-2 py-2 border-0 border-b border-solid border-line text-center cursor-pointer transition border-t-[3px] border-t-solid ${
+                  isSelected
+                    ? 'bg-[var(--task-accent-bg)] border-t-[var(--task-accent-border)]'
+                    : 'bg-raised border-t-transparent hover:bg-surface'
+                }`}
               >
-                <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary, #64748b)', textTransform: 'uppercase' }}>
+                <div className="text-[10.5px] font-semibold text-muted uppercase tracking-wide">
                   {day.dayName}
                 </div>
-                <div style={{ fontSize: '1rem', fontWeight: 700, color: isSelected ? 'var(--task-accent)' : 'var(--text-primary, #1e293b)' }}>
+                <div className={`text-sm font-bold tabular-nums ${isSelected ? 'text-[var(--task-accent)]' : 'text-ink'}`}>
                   {day.dateNum}
                 </div>
                 {dayTasks.length > 0 && (
-                  <div style={{ marginTop: '0.35rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.3rem' }}>
-                    <div style={{
-                      height: '4px',
-                      width: '40px',
-                      background: 'var(--task-track)',
-                      borderRadius: '2px',
-                      overflow: 'hidden'
-                    }}>
-                      <div style={{
-                        height: '100%',
-                        width: `${progress}%`,
-                        background: progress === 100 ? 'var(--task-success)' : 'var(--task-accent)'
-                      }} />
+                  <div className="mt-1.5 flex items-center justify-center gap-1.5">
+                    <div className="h-1 w-10 bg-[var(--task-track)] rounded-full overflow-hidden">
+                      <div
+                        style={{ width: `${progress}%` }}
+                        className={`h-full transition-all duration-300 ${
+                          progress === 100 ? 'bg-[var(--task-success)]' : 'bg-[var(--task-accent)]'
+                        }`}
+                      />
                     </div>
-                    <span style={{ fontSize: '0.68rem', color: 'var(--text-secondary)' }}>
+                    <span className="text-[11px] text-muted tabular-nums">
                       {completedCount}/{dayTasks.length}
                     </span>
                   </div>
@@ -135,13 +123,7 @@ export default function CalendarMatrixView({
               </div>
 
               {/* Tasks List within Day */}
-              <div style={{
-                padding: '0.5rem',
-                flex: 1,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.45rem'
-              }}>
+              <div className="p-2 flex-1 flex flex-col gap-1.5">
                 {dayTasks.map(task => {
                   const isDone = task.status === 'COMPLETED';
                   const dotColor = PRIORITY_COLORS[task.priority] || 'var(--task-info)';
@@ -149,47 +131,33 @@ export default function CalendarMatrixView({
                   return (
                     <div
                       key={task.id}
-                      style={{
-                        padding: '0.5rem',
-                        borderRadius: '6px',
-                        border: '1px solid var(--border-light, #e2e8f0)',
-                        background: isDone ? 'var(--bg-subtle)' : 'var(--bg-surface, #ffffff)',
-                        fontSize: '0.75rem',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '0.25rem',
-                        boxShadow: '0 1px 2px rgba(0,0,0,0.02)',
-                        borderLeft: `3px solid ${dotColor}`
-                      }}
+                      style={{ borderLeftColor: dotColor }}
+                      className={`p-2 rounded-lg border border-solid border-line border-l-[3px] text-xs flex flex-col gap-1 transition ${
+                        isDone ? 'bg-raised opacity-75' : 'bg-surface hover:border-line-strong'
+                      }`}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.25rem' }}>
-                        <span style={{
-                          fontWeight: 600,
-                          color: isDone ? 'var(--text-secondary)' : 'var(--text-primary, #1e293b)',
-                          textDecoration: isDone ? 'line-through' : 'none',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap'
-                        }} title={task.title}>
+                      <div className="flex items-center justify-between gap-1">
+                        <span
+                          className={`font-semibold truncate ${
+                            isDone ? 'text-muted line-through' : 'text-ink'
+                          }`}
+                          title={task.title}
+                        >
                           {task.title}
                         </span>
                         <button
                           type="button"
                           onClick={() => onStatusChange(task.id, isDone ? 'PLANNED' : 'COMPLETED')}
-                          style={{
-                            background: 'transparent',
-                            border: 'none',
-                            cursor: 'pointer',
-                            padding: 0,
-                            color: isDone ? 'var(--task-success)' : 'var(--text-secondary)'
-                          }}
+                          className={`bg-transparent border-0 cursor-pointer p-0 shrink-0 transition ${
+                            isDone ? 'text-[var(--task-success)]' : 'text-muted hover:text-ink'
+                          }`}
                         >
                           {isDone ? <CheckCircle2 size={13} /> : <Circle size={13} />}
                         </button>
                       </div>
 
                       {task.time_slot_start && (
-                        <span style={{ fontSize: '0.68rem', color: 'var(--text-secondary, #64748b)', display: 'flex', alignItems: 'center', gap: '0.2rem' }}>
+                        <span className="text-[11px] text-muted flex items-center gap-1 tabular-nums">
                           <Clock size={10} /> {task.time_slot_start}
                         </span>
                       )}
@@ -201,22 +169,7 @@ export default function CalendarMatrixView({
                 <button
                   type="button"
                   onClick={() => onAddTaskOnDate(day.iso)}
-                  style={{
-                    padding: '0.35rem',
-                    borderRadius: '6px',
-                    border: '1px dashed var(--border-light, #cbd5e1)',
-                    background: 'transparent',
-                    color: 'var(--text-secondary, #94a3b8)',
-                    fontSize: '0.72rem',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '0.2rem',
-                    marginTop: 'auto'
-                  }}
-                  onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--task-accent)'; e.currentTarget.style.borderColor = 'var(--task-accent-border)'; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--text-secondary)'; e.currentTarget.style.borderColor = 'var(--border-light)'; }}
+                  className="mt-auto p-1.5 rounded-lg border border-dashed border-line bg-transparent text-muted text-[11.5px] font-medium cursor-pointer flex items-center justify-center gap-1 transition hover:text-[var(--task-accent)] hover:border-[var(--task-accent-border)]"
                 >
                   <Plus size={12} /> Add
                 </button>

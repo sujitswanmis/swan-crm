@@ -2,6 +2,7 @@
 
 import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import attendanceStyles from './AttendanceWorkspace.module.css';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   Clock, Calendar, CheckCircle2, XCircle, AlertCircle, RefreshCw, Send,
@@ -260,43 +261,55 @@ export function LeaveApplicationsTable({ records = [], loading = false, error = 
   const setPage = next => setPageState({ key: viewKey, page: Math.max(1, Math.min(totalPages, next)) });
   const dateLabel = value => value ? formatDateIST(`${value}T00:00:00+05:30`) : '—';
   const renderCell = (record, key) => {
-    if (key === 'employee') return <><strong>{record.emp_name || 'Employee'}</strong><div>{record.email || record.emp_email}</div></>;
-    if (key === 'type') return <>{record.leave_type === 'HALF_DAY' ? 'Half Day' : record.leave_type}{record.half_day_session && <div>{record.half_day_session === 'FIRST_HALF' ? 'First Half' : 'Second Half'}</div>}</>;
-    if (key === 'dates') return <>{dateLabel(record.from_date)}{record.to_date !== record.from_date && <> — {dateLabel(record.to_date)}</>}</>;
-    if (key === 'days') return Number(record.total_days ?? record.days_count ?? 0);
+    if (key === 'employee') return <><strong>{record.emp_name || 'Employee'}</strong><div className="text-xs text-muted">{record.email || record.emp_email}</div></>;
+    if (key === 'type') return <>{record.leave_type === 'HALF_DAY' ? 'Half Day' : record.leave_type}{record.half_day_session && <div className="text-xs text-muted">{record.half_day_session === 'FIRST_HALF' ? 'First Half' : 'Second Half'}</div>}</>;
+    if (key === 'dates') return <span className="tabular-nums">{dateLabel(record.from_date)}{record.to_date !== record.from_date && <> — {dateLabel(record.to_date)}</>}</span>;
+    if (key === 'days') return <span className="tabular-nums font-semibold">{Number(record.total_days ?? record.days_count ?? 0)}</span>;
     if (key === 'reason') return record.reason || '—';
-    if (key === 'applied') return formatDateIST(record.applied_at, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true });
-    if (key === 'status') return <span style={{ fontWeight: 700, color: record.status === 'APPROVED' ? '#15803d' : record.status === 'REJECTED' ? '#b91c1c' : record.status === 'CANCELLED' ? '#64748b' : '#92400e' }}>{record.status || 'PENDING'}</span>;
-    if (key === 'decision') return record.status === 'PENDING' ? 'Awaiting HOD approval' : <>
-      <strong>{record.approver_name || (record.status === 'CANCELLED' ? 'Employee' : 'HOD')}</strong>
-      {record.action_at && <div>{formatDateIST(record.action_at, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true })} IST</div>}
-      <div>{record.approver_remarks || record.remarks || '—'}</div>
+    if (key === 'applied') return <span className="tabular-nums">{formatDateIST(record.applied_at, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true })}</span>;
+    if (key === 'status') return (
+      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold border border-solid ${
+        record.status === 'APPROVED'
+          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+          : record.status === 'REJECTED'
+            ? 'bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/30'
+            : record.status === 'CANCELLED'
+              ? 'bg-view-raised text-muted border-view-border'
+              : 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30'
+      }`}>
+        {record.status || 'PENDING'}
+      </span>
+    );
+    if (key === 'decision') return record.status === 'PENDING' ? <span className="text-muted">Awaiting HOD approval</span> : <>
+      <strong className="text-ink">{record.approver_name || (record.status === 'CANCELLED' ? 'Employee' : 'HOD')}</strong>
+      {record.action_at && <div className="text-xs text-muted tabular-nums">{formatDateIST(record.action_at, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true })} IST</div>}
+      <div className="text-xs text-muted">{record.approver_remarks || record.remarks || '—'}</div>
     </>;
     if (key === 'actions') {
       if (!teamView && onCancel) {
         return record.status === 'PENDING' ? (
-          <button type="button" className="btn-action-danger" disabled={processing} onClick={() => onCancel(record)}>
+          <button type="button" className="btn-action-danger px-2.5 py-1 rounded-md text-xs font-semibold border border-solid border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300 cursor-pointer disabled:opacity-60" disabled={processing} onClick={() => onCancel(record)}>
             Cancel
           </button>
         ) : '—';
       }
-      return record.status === 'PENDING' ? <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-        <button type="button" className="btn-action-success" disabled={processing} onClick={() => onDecision('APPROVE', record)}>Approve</button>
-        <button type="button" className="btn-action-danger" disabled={processing} onClick={() => onDecision('REJECT', record)}>Reject</button>
-      </div> : record.status === 'APPROVED' ? <button type="button" className="btn-action-secondary" disabled={processing} onClick={() => onDecision('APPROVE', record)} title="Retry attendance sync without changing the saved approval">Sync Attendance</button> : '—';
+      return record.status === 'PENDING' ? <div className="flex gap-1.5 flex-wrap">
+        <button type="button" className="btn-action-success px-2.5 py-1 rounded-md text-xs font-semibold border-0 bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer disabled:opacity-60" disabled={processing} onClick={() => onDecision('APPROVE', record)}>Approve</button>
+        <button type="button" className="btn-action-danger px-2.5 py-1 rounded-md text-xs font-semibold border border-solid border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-red-700 dark:text-red-300 cursor-pointer disabled:opacity-60" disabled={processing} onClick={() => onDecision('REJECT', record)}>Reject</button>
+      </div> : record.status === 'APPROVED' ? <button type="button" className="crm-saas-btn-secondary btn-action-secondary px-2.5 py-1 rounded-md text-xs font-semibold border border-solid border-line cursor-pointer disabled:opacity-60" disabled={processing} onClick={() => onDecision('APPROVE', record)} title="Retry attendance sync without changing the saved approval">Sync Attendance</button> : '—';
     }
     return '—';
   };
-  return <div className="card" style={{ padding: '1.25rem', border: '1px solid var(--border-light)', borderRadius: '16px', background: 'var(--bg-surface)' }}>
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
+  return <div className="crm-saas-card card p-5 border border-solid border-line rounded-2xl bg-view-surface">
+    <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
       <div>
-        <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>{teamView ? 'Team Leave Applications' : 'My Leave Applications'}</h3>
-        <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Track and manage submitted leave applications and approval statuses</p>
+        <h3 className="m-0 text-base font-bold text-ink">{teamView ? 'Team Leave Applications' : 'My Leave Applications'}</h3>
+        <p className="m-0 mt-1 text-xs text-muted">Track and manage submitted leave applications and approval statuses</p>
       </div>
       {((!hideRefresh && onRefresh) || !hideViewToggle) && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginLeft: 'auto' }}>
+        <div className="flex items-center gap-2 flex-wrap ml-auto">
           {!hideRefresh && onRefresh && (
-            <button type="button" className="btn-action-secondary" onClick={onRefresh} disabled={loading || processing} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.45rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', color: 'var(--text-primary)', cursor: 'pointer', fontSize: '0.82rem', fontWeight: 600 }}>
+            <button type="button" className="crm-saas-btn-secondary btn-action-secondary inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-solid border-line cursor-pointer text-[13px] font-semibold" onClick={onRefresh} disabled={loading || processing}>
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh History
             </button>
           )}
@@ -306,24 +319,24 @@ export function LeaveApplicationsTable({ records = [], loading = false, error = 
         </div>
       )}
     </div>
-    {!teamView && <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem', background: 'var(--bg-primary)', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
-      <div style={{ position: 'relative', flex: 1, minWidth: '240px' }}>
-        <Search size={14} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
-        <input aria-label="Search my leave applications" placeholder="Search type, dates, reason or HOD remarks…" value={search} onChange={event => setSearch(event.target.value)} style={{ width: '100%', padding: '0.45rem 0.75rem 0.45rem 2.2rem', border: '1px solid var(--border-light)', borderRadius: '8px', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.82rem' }} />
+    {!teamView && <div className="flex flex-wrap items-center gap-3 mb-4 bg-canvas px-3.5 py-2.5 rounded-xl border border-solid border-line">
+      <div className="relative flex-1 min-w-[240px]">
+        <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
+        <input aria-label="Search my leave applications" placeholder="Search type, dates, reason or HOD remarks…" value={search} onChange={event => setSearch(event.target.value)} className="crm-saas-input w-full py-2 pr-3 pl-9 border border-solid border-line rounded-lg bg-surface text-ink text-[13px]" />
       </div>
-      <select aria-label="Leave application status" value={status} onChange={event => setStatus(event.target.value)} style={{ padding: '0.45rem 0.75rem', border: '1px solid var(--border-light)', borderRadius: '8px', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.82rem', fontWeight: 600 }}>
+      <select aria-label="Leave application status" value={status} onChange={event => setStatus(event.target.value)} className="crm-saas-input px-3 py-2 border border-solid border-line rounded-lg bg-surface text-ink text-[13px] font-semibold">
         <option value="ALL">All Statuses</option><option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option><option value="CANCELLED">Cancelled</option>
       </select>
     </div>}
-    {error && <div role="alert" style={{ padding: '0.75rem', marginBottom: '0.75rem', color: '#92400e', background: '#fffbeb', borderRadius: '8px' }}>{error}</div>}
-    <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 310px)', minHeight: '380px', border: '1px solid var(--border-light)', borderRadius: '10px' }}>
+    {error && <div role="alert" className="p-3 mb-3 text-amber-800 dark:text-amber-300 bg-amber-500/12 border border-solid border-amber-500/25 rounded-lg text-xs font-medium">{error}</div>}
+    <div className={attendanceStyles.viewport}>
       <MobileTableView tableId={tableId} view={leaveViewMode} hideToggle={true}>
-        <table aria-label={teamView ? 'Team Leave Applications' : 'My Leave Applications'} style={{ width: '100%', minWidth: '100%', tableLayout: 'fixed', borderCollapse: 'separate', borderSpacing: 0, fontSize: '0.82rem' }}>
-          <thead style={LEAVE_STICKY_HEADER}><tr>{columns.map(column => <th key={column.key} style={{ ...LEAVE_STICKY_HEADER, width: colWidths[column.key], padding: '0.85rem', textAlign: 'left', boxSizing: 'border-box' }}>
-            {column.label}<ColumnResizer colKey={column.key} isResizing={resizingCol === column.key} onResizeStart={handleResizeStart} onReset={resetColWidth} />
+        <table data-column-resize-managed="true" aria-label={teamView ? 'Team Leave Applications' : 'My Leave Applications'} className="w-full table-fixed border-collapse text-[13px]" style={{ minWidth: columns.reduce((sum, column) => sum + colWidths[column.key], 0) }}>
+          <thead style={LEAVE_STICKY_HEADER}><tr>{columns.map((column, index) => <th key={column.key} className="p-3.5 text-left box-border font-semibold" style={{ ...LEAVE_STICKY_HEADER, width: index === columns.length - 1 ? undefined : colWidths[column.key], minWidth: LEAVE_TABLE_MIN_WIDTHS[column.key] }}>
+            {column.label}{index < columns.length - 1 && <ColumnResizer colKey={column.key} isResizing={resizingCol === column.key} onResizeStart={handleResizeStart} onReset={resetColWidth} />}
           </th>)}</tr></thead>
-          <tbody>{filtered.length === 0 ? <tr><td colSpan={columns.length} style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-secondary)' }}>{loading ? 'Loading leave applications…' : error ? 'Leave history could not be fully loaded. Please retry.' : 'No leave applications found.'}</td></tr>
-            : filtered.slice((page - 1) * pageSize, page * pageSize).map(record => <tr key={record.id}>{columns.map(column => <td key={column.key} style={{ padding: '0.85rem', verticalAlign: 'top', overflowWrap: 'anywhere', borderBottom: '1px solid var(--border-light)' }}>{renderCell(record, column.key)}</td>)}</tr>)}</tbody>
+          <tbody>{filtered.length === 0 ? <tr><td colSpan={columns.length} className="p-8 text-center text-muted">{loading ? 'Loading leave applications…' : error ? 'Leave history could not be fully loaded. Please retry.' : 'No leave applications found.'}</td></tr>
+            : filtered.slice((page - 1) * pageSize, page * pageSize).map(record => <tr key={record.id} className="hover:bg-view-raised/60 transition-colors">{columns.map(column => <td key={column.key} className="p-3.5 align-top break-words border-b border-solid border-line">{renderCell(record, column.key)}</td>)}</tr>)}</tbody>
         </table>
       </MobileTableView>
     </div>
@@ -339,6 +352,51 @@ export function LeaveApplicationsTable({ records = [], loading = false, error = 
       style={{ marginTop: '1rem', borderRadius: '10px' }}
     />
   </div>;
+}
+
+// Preserve absolute row indexes for edit, delete and selection handlers after paging.
+function AttendancePage({ rows = [], filters = [], children }) {
+  const filterKey = JSON.stringify(filters);
+  const [position, setPosition] = useState({ filterKey, page: 1 });
+  const [size, setSize] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('crmPageNavSettings') || '{}').defaultPageSize;
+      return saved === 'All' ? 100000 : Math.max(1, parseInt(saved, 10) || 25);
+    } catch { return 25; }
+  });
+  const page = position.filterKey === filterKey
+    ? Math.min(position.page, Math.max(1, Math.ceil(rows.length / size))) : 1;
+  if (position.filterKey !== filterKey || position.page !== page) setPosition({ filterKey, page });
+  const start = (page - 1) * size;
+  const mapRows = render => rows.slice(start, start + size).map((row, index) => render(row, start + index));
+  return (
+    <div className="min-w-0 w-full">
+      <div className={attendanceStyles.viewport}>{children(mapRows)}</div>
+      {rows.length > 0 && <StandardTablePagination
+        currentPage={page} pageSize={size} totalRecords={rows.length}
+        onPageChange={next => setPosition({ filterKey, page: next })}
+        onPageSizeChange={next => { setSize(next); setPosition({ filterKey, page: 1 }); }}
+      />}
+    </div>
+  );
+}
+
+function AttendanceGrid({ id, widths, children, ...pageProps }) {
+  const keys = Object.keys(widths);
+  const minimums = Object.fromEntries(keys.map(key => [key, Math.min(90, widths[key])]));
+  const resize = useTableColumnResize('attendance_' + id + '_widths_v1', widths, minimums);
+  const width = key => resize.colWidths[key] ?? widths[key];
+  const last = keys[keys.length - 1];
+  const grid = {
+    width,
+    minWidth: keys.reduce((total, key) => total + width(key), 0),
+    column: key => ({ width: key === last ? undefined : width(key), minWidth: minimums[key] }),
+    handle: key => key === last ? null : (
+      <ColumnResizer colKey={key} isResizing={resize.resizingCol === key}
+        onResizeStart={resize.handleResizeStart} onReset={resize.resetColWidth} />
+    )
+  };
+  return <AttendancePage {...pageProps}>{mapRows => children(grid, mapRows)}</AttendancePage>;
 }
 
 export default function AttendanceModule({
@@ -957,7 +1015,7 @@ export default function AttendanceModule({
     resizingCol: teamResizingCol,
     handleResizeStart: handleTeamResizeStart,
     resetColWidth: resetTeamColWidth,
-    getTotalTableWidth: getTeamTotalWidth
+
   } = useTableColumnResize(
     'attendance_team_master_col_widths',
     ATTENDANCE_TEAM_DEFAULT_COL_WIDTHS,
@@ -2120,8 +2178,7 @@ export default function AttendanceModule({
   const [monthlyMatrixData, setMonthlyMatrixData] = useState({ rows: [], monthDates: [], summary: {} });
   const [loadingMonthlyMatrix, setLoadingMonthlyMatrix] = useState(false);
   const [timesheetEmployeeFilter, setTimesheetEmployeeFilter] = useState('ALL');
-  const [timesheetPage, setTimesheetPage] = useState(1);
-  const [timesheetPageSize, setTimesheetPageSize] = useState(50);
+
 
   // In-flight & cache refs for fast instant loading (< 1s)
   const matrixInFlightRef = useRef(false);
@@ -4329,12 +4386,7 @@ export default function AttendanceModule({
     };
   }, [timesheetRows, monthlyMatrixData?.periodDays, monthlyMatrixData?.daysInMonth]);
 
-  // Paginated rows for Columnar Monthly Timesheet
-  const paginatedTimesheetRows = useMemo(() => {
-    if (timesheetPageSize === -1) return timesheetRows;
-    const start = (timesheetPage - 1) * timesheetPageSize;
-    return timesheetRows.slice(start, start + timesheetPageSize);
-  }, [timesheetRows, timesheetPage, timesheetPageSize]);
+
 
   // Export Column-wise Monthly Timesheet to CSV (Option A: 4 rows per employee: Status, In Time, Out Time, Work Duration)
   const handleExportMonthlyTimesheetCSV = () => {
@@ -4605,71 +4657,72 @@ export default function AttendanceModule({
   // Helper formatting for status badges
   const renderStatusBadge = (status, isRegularized = false, remarks = '') => {
     const rem = (remarks || '').toLowerCase();
+    const base = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border border-solid whitespace-nowrap';
     if (status === 'LWP' || rem.includes('[lwp]') || rem.includes('leave without pay') || rem.includes('lwp')) {
       return (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.2rem 0.6rem', borderRadius: '20px', fontSize: '0.75rem', fontWeight: 600, background: '#fef9c3', color: '#854d0e' }}>
+        <span className={`${base} bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30`}>
           <AlertCircle size={12} /> LWP (Leave Without Pay)
         </span>
       );
     }
     if (status === 'CPL' || rem.includes('[cpl]') || rem.includes('compensatory') || rem.includes('comp off') || rem.includes('cpl')) {
       return (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.2rem 0.6rem', borderRadius: '20px', fontSize: '0.75rem', fontWeight: 600, background: '#ecfdf5', color: '#065f46' }}>
+        <span className={`${base} bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30`}>
           <Award size={12} /> CPL (Comp Off)
         </span>
       );
     }
     if (status === 'WEEK_OFF' || status === 'WO' || rem.includes('[week_off]') || rem.includes('paid week off') || rem.includes('week off')) {
       return (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.2rem 0.6rem', borderRadius: '20px', fontSize: '0.75rem', fontWeight: 600, background: '#f3e8ff', color: '#6b21a8' }}>
+        <span className={`${base} bg-purple-500/15 text-purple-800 dark:text-purple-300 border-purple-500/30`}>
           <Calendar size={12} /> Week Off
         </span>
       );
     }
     if (status === 'REGULARIZED' || (isRegularized && status !== 'ABSENT' && status !== 'PRESENT' && status !== 'HALF_DAY')) {
       return (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.2rem 0.6rem', borderRadius: '20px', fontSize: '0.75rem', fontWeight: 600, background: '#e0e7ff', color: '#3730a3' }}>
+        <span className={`${base} bg-indigo-500/15 text-indigo-800 dark:text-indigo-300 border-indigo-500/30`}>
           <ShieldCheck size={12} /> Regularized
         </span>
       );
     }
     if (status === 'MISSED_PUNCH' || rem.includes('missed punch')) {
       return (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.2rem 0.6rem', borderRadius: '20px', fontSize: '0.75rem', fontWeight: 600, background: '#fee2e2', color: '#991b1b' }}>
+        <span className={`${base} bg-red-500/15 text-red-800 dark:text-red-300 border-red-500/30`}>
           <AlertCircle size={12} /> Missed Punch
         </span>
       );
     }
     if (status === 'PRESENT') {
       return (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.2rem 0.6rem', borderRadius: '20px', fontSize: '0.75rem', fontWeight: 600, background: '#dcfce7', color: '#166534' }}>
+        <span className={`${base} bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30`}>
           <CheckCircle2 size={12} /> Present
         </span>
       );
     }
     if (status === 'LATE') {
       return (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.2rem 0.6rem', borderRadius: '20px', fontSize: '0.75rem', fontWeight: 600, background: '#fef3c7', color: '#92400e' }}>
+        <span className={`${base} bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30`}>
           <Clock size={12} /> Late In
         </span>
       );
     }
     if (status === 'HALF_DAY') {
       return (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.2rem 0.6rem', borderRadius: '20px', fontSize: '0.75rem', fontWeight: 600, background: '#ffedd5', color: '#9a3412' }}>
+        <span className={`${base} bg-orange-500/15 text-orange-800 dark:text-orange-300 border-orange-500/30`}>
           <AlertTriangle size={12} /> Half Day
         </span>
       );
     }
     if (status === 'ABSENT') {
       return (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.2rem 0.6rem', borderRadius: '20px', fontSize: '0.75rem', fontWeight: 600, background: '#fee2e2', color: '#991b1b' }}>
+        <span className={`${base} bg-red-500/15 text-red-800 dark:text-red-300 border-red-500/30`}>
           <XCircle size={12} /> Absent
         </span>
       );
     }
     return (
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.2rem 0.6rem', borderRadius: '20px', fontSize: '0.75rem', fontWeight: 600, background: '#f1f5f9', color: '#475569' }}>
+      <span className={`${base} bg-view-raised text-view-muted border-view-border`}>
         {status || 'Unknown'}
       </span>
     );
@@ -4710,9 +4763,10 @@ export default function AttendanceModule({
       }
     }
 
+    const slBase = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border border-solid whitespace-nowrap';
     if (isGrace) {
       return (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.18rem 0.5rem', borderRadius: '12px', background: '#dcfce7', color: '#166534', fontSize: '0.72rem', fontWeight: 600 }}>
+        <span className={`${slBase} bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/25`}>
           <Sparkles size={11} /> On Time (5m Grace)
         </span>
       );
@@ -4720,28 +4774,28 @@ export default function AttendanceModule({
     if (!type || type === 'NONE') return null;
     if (type === '20_MIN_IN') {
       return (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.18rem 0.5rem', borderRadius: '12px', background: '#e0f2fe', color: '#0369a1', fontSize: '0.72rem', fontWeight: 600 }}>
+        <span className={`${slBase} bg-sky-500/15 text-sky-800 dark:text-sky-300 border-sky-500/25`}>
           <Sparkles size={11} /> 20m SL (Morning)
         </span>
       );
     }
     if (type === '20_MIN_OUT') {
       return (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.18rem 0.5rem', borderRadius: '12px', background: '#e0f2fe', color: '#0369a1', fontSize: '0.72rem', fontWeight: 600 }}>
+        <span className={`${slBase} bg-sky-500/15 text-sky-800 dark:text-sky-300 border-sky-500/25`}>
           <Sparkles size={11} /> 20m SL (Evening)
         </span>
       );
     }
     if (type === '2_HR_IN') {
       return (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.18rem 0.5rem', borderRadius: '12px', background: '#ede9fe', color: '#6d28d9', fontSize: '0.72rem', fontWeight: 600 }}>
+        <span className={`${slBase} bg-violet-500/15 text-violet-800 dark:text-violet-300 border-violet-500/25`}>
           <Calendar size={11} /> 2h SL (Morning)
         </span>
       );
     }
     if (type === '2_HR_OUT') {
       return (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.18rem 0.5rem', borderRadius: '12px', background: '#ede9fe', color: '#6d28d9', fontSize: '0.72rem', fontWeight: 600 }}>
+        <span className={`${slBase} bg-violet-500/15 text-violet-800 dark:text-violet-300 border-violet-500/25`}>
           <Calendar size={11} /> 2h SL (Evening)
         </span>
       );
@@ -4749,8 +4803,15 @@ export default function AttendanceModule({
     return null;
   };
 
+  const displayedPolicies = !isMasterAdmin && activeTab === 'leave_policy'
+    ? allTenantLeavePolicies.filter(pol => (
+        pol.company_name === (resolvedWorkspaceCompany || selectedLeaveCompany) ||
+        (tenantId && pol.tenant_id === tenantId)
+      ))
+    : allTenantLeavePolicies;
+
   return (
-    <div style={{ padding: 0, width: '100%', color: 'var(--text-primary)' }}>
+    <div data-spc-module-theme className={attendanceStyles.workspace}>
 
       {/* ===================== Dedicated Live Tracking Mandatory Modal ===================== */}
       {showLiveTrackingPermissionModal && (
@@ -4828,75 +4889,45 @@ export default function AttendanceModule({
 
       {/* ===================== Punch Confirm Modal ===================== */}
       {punchConfirm && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          zIndex: 9999,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          background: 'rgba(0,0,0,0.45)',
-          backdropFilter: 'blur(4px)',
-          padding: '1rem'
-        }}>
-          <div style={{
-            background: 'var(--bg-primary, #ffffff)',
-            borderRadius: '20px',
-            boxShadow: '0 24px 60px rgba(0,0,0,0.25)',
-            padding: '2rem 2.25rem 1.75rem',
-            width: '100%',
-            maxWidth: '380px',
-            textAlign: 'center',
-            animation: 'fadeInScale 0.18s ease'
-          }}>
+        <div className="crm-saas-modal-backdrop fixed inset-0 z-[9999] flex items-center justify-center p-4">
+          <div className="crm-saas-modal w-full max-w-[390px] rounded-2xl p-7 text-center animate-[fadeInScale_0.18s_ease]">
             {/* Icon */}
-            <div style={{
-              width: '64px',
-              height: '64px',
-              borderRadius: '50%',
-              margin: '0 auto 1.25rem',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              background: punchConfirm === 'IN'
-                ? 'linear-gradient(135deg, #16a34a 0%, #15803d 100%)'
-                : 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)',
-              boxShadow: punchConfirm === 'IN'
-                ? '0 8px 24px rgba(22,163,74,0.35)'
-                : '0 8px 24px rgba(220,38,38,0.35)'
-            }}>
+            <div
+              className={`w-16 h-16 rounded-full mx-auto mb-5 flex items-center justify-center text-white shadow-lg ${
+                punchConfirm === 'IN'
+                  ? 'bg-gradient-to-br from-emerald-600 to-emerald-700 shadow-emerald-600/35'
+                  : 'bg-gradient-to-br from-red-600 to-red-700 shadow-red-600/35'
+              }`}
+            >
               {punchConfirm === 'IN'
-                ? <CheckCircle2 size={30} color="#fff" />
-                : <XCircle size={30} color="#fff" />
+                ? <CheckCircle2 size={30} />
+                : <XCircle size={30} />
               }
             </div>
 
             {/* Title */}
-            <h2 style={{ fontSize: '1.25rem', fontWeight: 700, margin: '0 0 0.4rem', color: 'var(--text-primary)' }}>
+            <h2 className="text-xl font-bold m-0 mb-1.5 text-ink">
               {punchConfirm === 'IN' 
                 ? (allowMultiPunch && todayRecord?.out_time ? `Confirm Resume Duty (Start P${todayPunchSessions.length + 1})` : (allowMultiPunch ? 'Confirm Punch In (P1)' : 'Confirm Punch In')) 
                 : (allowMultiPunch ? `Confirm Punch Out (End P${todayPunchSessions.length || 1})` : 'Confirm Punch Out')}
             </h2>
 
             {/* Time display */}
-            <p style={{ fontSize: '1.75rem', fontWeight: 800, margin: '0.2rem 0', color: punchConfirm === 'IN' ? '#16a34a' : '#dc2626' }}>
+            <p className={`text-[1.75rem] font-extrabold tabular-nums m-0 my-1 ${punchConfirm === 'IN' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
               {formatTimeIST(new Date(), { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true })}
             </p>
-            <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', margin: '0 0 1.5rem' }}>
+            <p className="text-xs text-muted m-0 mb-5">
               {formatDateIST(new Date(), { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })}
             </p>
 
             {/* Confirmation message */}
-            <div style={{
-              background: punchConfirm === 'IN' ? '#f0fdf4' : '#fef2f2',
-              border: `1px solid ${punchConfirm === 'IN' ? '#bbf7d0' : '#fecaca'}`,
-              borderRadius: '10px',
-              padding: '0.65rem 0.9rem',
-              marginBottom: '1.5rem',
-              fontSize: '0.84rem',
-              color: punchConfirm === 'IN' ? '#166534' : '#991b1b',
-              textAlign: 'left'
-            }}>
+            <div
+              className={`rounded-xl px-3.5 py-2.5 mb-5 text-[13px] text-left border border-solid ${
+                punchConfirm === 'IN'
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300'
+                  : 'bg-red-500/10 border-red-500/30 text-red-800 dark:text-red-300'
+              }`}
+            >
               {punchConfirm === 'IN'
                 ? (allowMultiPunch
                     ? (todayRecord?.out_time ? `Kya aap session P${todayPunchSessions.length + 1} ke liye Punch In confirm karte hain?` : 'Kya aap aaj ka Punch In (P1) confirm karte hain?')
@@ -4908,43 +4939,22 @@ export default function AttendanceModule({
             </div>
 
             {/* Buttons */}
-            <div style={{ display: 'flex', gap: '0.75rem' }}>
+            <div className="flex gap-3">
               <button
                 type="button"
                 onClick={() => setPunchConfirm(null)}
-                style={{
-                  flex: 1,
-                  padding: '0.7rem',
-                  borderRadius: '10px',
-                  border: '1.5px solid var(--border-light)',
-                  background: 'var(--bg-surface)',
-                  color: 'var(--text-secondary)',
-                  fontWeight: 600,
-                  fontSize: '0.9rem',
-                  cursor: 'pointer'
-                }}
+                className="crm-saas-btn-secondary flex-1 py-2.5 px-3 rounded-xl text-sm font-semibold border border-solid border-line cursor-pointer"
               >
                 ✕ Cancel
               </button>
               <button
                 type="button"
                 onClick={punchConfirm === 'IN' ? handleConfirmedPunchIn : handleConfirmedPunchOut}
-                style={{
-                  flex: 1,
-                  padding: '0.7rem',
-                  borderRadius: '10px',
-                  border: 'none',
-                  background: punchConfirm === 'IN'
-                    ? 'linear-gradient(135deg, #16a34a 0%, #15803d 100%)'
-                    : 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)',
-                  color: '#ffffff',
-                  fontWeight: 700,
-                  fontSize: '0.9rem',
-                  cursor: 'pointer',
-                  boxShadow: punchConfirm === 'IN'
-                    ? '0 4px 12px rgba(22,163,74,0.35)'
-                    : '0 4px 12px rgba(220,38,38,0.35)'
-                }}
+                className={`flex-1 py-2.5 px-3 rounded-xl border-0 text-white text-sm font-bold cursor-pointer shadow-md transition-all ${
+                  punchConfirm === 'IN'
+                    ? 'bg-gradient-to-br from-emerald-600 to-emerald-700 hover:brightness-110 shadow-emerald-600/30'
+                    : 'bg-gradient-to-br from-red-600 to-red-700 hover:brightness-110 shadow-red-600/30'
+                }`}
               >
                 {punchConfirm === 'IN' ? '✓ Punch In Confirm' : '✓ Punch Out Confirm'}
               </button>
@@ -4961,117 +4971,55 @@ export default function AttendanceModule({
         </div>
       )}
 
-      {/* Top Header & Sub-Navigation */}
-      <div style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '0.75rem',
-        marginBottom: '1.25rem',
-        borderBottom: '1px solid var(--border-light)',
-        paddingBottom: '0.85rem'
-      }}>
-        {/* Row 1: Title + Workspace + Local DB (Left) & Unified Top Refresh + Table/Tiles Layout Toggle (Right) */}
-        <div style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '0.85rem',
-          width: '100%'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
-            <div style={{
-              width: '40px',
-              height: '40px',
-              borderRadius: '11px',
-              background: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#fff',
-              flexShrink: 0,
-              boxShadow: '0 4px 10px rgba(59, 130, 246, 0.3)'
-            }}>
-              <Clock size={21} />
+      {/* Bar 1: Single Slim Command Header (Task Planner 2-Bar Blueprint) */}
+      <div className="crm-saas-card px-3 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 w-full">
+          <div className="flex items-center gap-2 flex-wrap min-w-0">
+            <div className={attendanceStyles.headerIcon}>
+              <Clock size={15} />
             </div>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                <h1 style={{ fontSize: '1.3rem', fontWeight: 700, margin: 0, lineHeight: 1.2 }}>Smart Attendance & Regularization</h1>
-                <span style={{
-                  fontSize: '0.74rem',
-                  fontWeight: 600,
-                  padding: '2px 8px',
-                  borderRadius: '6px',
-                  background: 'rgba(59, 130, 246, 0.1)',
-                  color: 'var(--primary, #2563eb)',
-                  border: '1px solid rgba(59, 130, 246, 0.25)',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '4px'
-                }}>
-                  🏢 Workspace: {resolvedWorkspaceCompany || userCompany || 'New Swan Group'} ({resolvedTenantCode})
-                </span>
-                <button
-                  type="button"
-                  onClick={(e) => void runAttendanceDeltaSync({ forceFull: Boolean(e.shiftKey), silent: false })}
-                  title={
-                    attSyncStatus === 'offline'
-                      ? 'Offline Mode: Serving Attendance from Local DB (IndexedDB)'
-                      : attSyncStatus === 'syncing'
-                        ? 'Delta Sync in progress: Checking changed attendance records...'
-                        : `Local DB (IndexedDB) Active${attLastSyncedAt ? ` • Last synced: ${formatTimeIST(attLastSyncedAt)} IST` : ''}\nClick: Instant Delta Sync • Shift+Click: Full Resync`
-                  }
-                  style={{
-                    fontSize: '0.72rem',
-                    fontWeight: 600,
-                    padding: '2px 8px',
-                    borderRadius: '6px',
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    background: attSyncStatus === 'syncing'
-                      ? 'rgba(59, 130, 246, 0.08)'
-                      : attSyncStatus === 'offline'
-                        ? 'rgba(245, 158, 11, 0.12)'
-                        : 'rgba(16, 185, 129, 0.08)',
-                    color: attSyncStatus === 'syncing'
-                      ? '#2563eb'
-                      : attSyncStatus === 'offline'
-                        ? '#b45309'
-                        : '#059669',
-                    border: attSyncStatus === 'syncing'
-                      ? '1px solid rgba(59, 130, 246, 0.25)'
-                      : attSyncStatus === 'offline'
-                        ? '1px solid rgba(245, 158, 11, 0.3)'
-                        : '1px solid rgba(16, 185, 129, 0.25)'
-                  }}
-                >
-                  {attSyncStatus === 'syncing' ? (
-                    <>
-                      <RefreshCw size={11} className="animate-spin" />
-                      <span>Delta Syncing…</span>
-                    </>
-                  ) : attSyncStatus === 'offline' ? (
-                    <>
-                      <Database size={11} />
-                      <span>Local DB (Offline)</span>
-                    </>
-                  ) : (
-                    <>
-                      <Database size={11} />
-                      <span>Local DB Active</span>
-                    </>
-                  )}
-                </button>
-              </div>
-              <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '0.15rem 0 0 0' }}>
-                Daily 1-Time Punch In & Out • Missing Punch Applications • HOD Approvals & Auto Update
-              </p>
-            </div>
+            <h1 className="text-[15px] font-bold m-0 leading-tight text-ink whitespace-nowrap">Smart Attendance</h1>
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-solid border-blue-500/25 whitespace-nowrap">
+              🏢 {resolvedWorkspaceCompany || userCompany || 'New Swan Group'} ({resolvedTenantCode})
+            </span>
+            <button
+              type="button"
+              onClick={(e) => void runAttendanceDeltaSync({ forceFull: Boolean(e.shiftKey), silent: false })}
+              title={
+                attSyncStatus === 'offline'
+                  ? 'Offline Mode: Serving Attendance from Local DB (IndexedDB)'
+                  : attSyncStatus === 'syncing'
+                    ? 'Delta Sync in progress: Checking changed attendance records...'
+                    : `Local DB (IndexedDB) Active${attLastSyncedAt ? ` • Last synced: ${formatTimeIST(attLastSyncedAt)} IST` : ''}\nClick: Instant Delta Sync • Shift+Click: Full Resync`
+              }
+              className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full border border-solid cursor-pointer transition-colors whitespace-nowrap ${
+                attSyncStatus === 'syncing'
+                  ? 'bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/25'
+                  : attSyncStatus === 'offline'
+                    ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30'
+                    : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
+              }`}
+            >
+              {attSyncStatus === 'syncing' ? (
+                <>
+                  <RefreshCw size={11} className="animate-spin" />
+                  <span>Syncing…</span>
+                </>
+              ) : attSyncStatus === 'offline' ? (
+                <>
+                  <Database size={11} />
+                  <span>Offline</span>
+                </>
+              ) : (
+                <>
+                  <Database size={11} />
+                  <span>Local DB</span>
+                </>
+              )}
+            </button>
           </div>
 
-          {/* Unified Top-Right Refresh & Layout Toggle Controls (Consistent across all Attendance tabs) */}
+          {/* Unified Top-Right Contextual Primary CTA + Refresh + Layout Toggle */}
           {(() => {
             let layoutConfig = null;
             if (activeTab === 'monthly_logs') layoutConfig = { view: monthlyViewMode, onChange: setMonthlyViewMode };
@@ -5127,313 +5075,516 @@ export default function AttendanceModule({
             };
 
             return (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginLeft: 'auto', flexShrink: 0 }}>
+              <div className="flex items-center gap-1.5 ml-auto shrink-0 flex-wrap">
                 <button
                   type="button"
                   onClick={handleTopRefresh}
                   disabled={isRefreshing}
                   title="Refresh active attendance tab with live server data"
-                  style={{
-                    padding: '0.45rem 0.85rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-surface)',
-                    color: 'var(--text-primary)',
-                    cursor: isRefreshing ? 'not-allowed' : 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.38rem',
-                    fontSize: '0.82rem',
-                    fontWeight: 600,
-                    boxShadow: '0 1px 2px rgba(0,0,0,0.03)'
-                  }}
+                  className="crm-saas-btn-secondary inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-solid border-line text-xs font-semibold shadow-xs cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  <RefreshCw size={14} className={isRefreshing ? 'animate-spin' : ''} /> Refresh
+                  <RefreshCw size={13} className={isRefreshing ? 'animate-spin' : ''} /> Refresh
                 </button>
                 {layoutConfig && (
                   <TableViewToggle view={layoutConfig.view} onChange={layoutConfig.onChange} style={{ marginLeft: 0 }} />
+                )}
+                {activeTab === 'my_leaves' && visibleTabs.some(t => t.id === 'my_leaves') && (
+                  <button
+                    type="button"
+                    onClick={() => setShowApplyLeaveModal(true)}
+                    className="crm-saas-btn-primary inline-flex items-center gap-1 px-3 py-1 rounded-lg border-0 text-white text-xs font-semibold cursor-pointer shadow-xs"
+                  >
+                    <Calendar size={13} /> Apply Leave
+                  </button>
+                )}
+                {activeTab === 'regularization' && visibleTabs.some(t => t.id === 'regularization') && (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenRegularizeForDate(getTodayDateString())}
+                    className="crm-saas-btn-primary inline-flex items-center gap-1 px-3 py-1 rounded-lg border-0 text-white text-xs font-semibold cursor-pointer shadow-xs"
+                  >
+                    <Send size={13} /> Missing Punch
+                  </button>
+                )}
+                {activeTab === 'hod_approvals' && hodApprovalSubTab === 'leaves' && visibleTabs.some(t => t.id === 'hod_approvals') && (
+                  <button
+                    type="button"
+                    onClick={() => setCplGrantModal({ show: true, email: '', empName: '', days: 1.0, reason: '', workDate: getTodayDateString(), validityDays: 60 })}
+                    className="crm-saas-btn-primary inline-flex items-center gap-1 px-3 py-1 rounded-lg border-0 text-white text-xs font-semibold cursor-pointer shadow-xs"
+                  >
+                    <Award size={13} /> Grant CPL
+                  </button>
+                )}
+                {activeTab === 'shift_rules' && (isAdmin || isMasterAdmin) && visibleTabs.some(t => t.id === 'shift_rules') && (
+                  <button
+                    type="button"
+                    onClick={handleOpenShiftConfig}
+                    className="crm-saas-btn-primary inline-flex items-center gap-1 px-3 py-1 rounded-lg border-0 text-white text-xs font-semibold cursor-pointer shadow-xs"
+                    title="Configure Shift Timings & Quotas"
+                  >
+                    <Settings size={13} /> Configure Shifts
+                  </button>
+                )}
+                {activeTab === 'leave_policy' && (isAdmin || isMasterAdmin) && visibleTabs.some(t => t.id === 'leave_policy') && (
+                  <button
+                    type="button"
+                    disabled={savingLeavePolicy}
+                    onClick={handleSaveLeavePolicy}
+                    className="inline-flex items-center gap-1 px-3 py-1 rounded-lg border-0 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 shadow-xs transition-colors"
+                    title="Save Company Leave Policy"
+                  >
+                    <ShieldCheck size={13} /> {savingLeavePolicy ? 'Saving...' : 'Save Policy'}
+                  </button>
+                )}
+                {activeTab === 'geofencing' && (isAdmin || isMasterAdmin) && visibleTabs.some(t => t.id === 'geofencing') && (
+                  <button
+                    type="button"
+                    disabled={savingGeofence}
+                    onClick={handleSaveGeofencePolicy}
+                    className="inline-flex items-center gap-1 px-3 py-1 rounded-lg border-0 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 shadow-xs transition-colors"
+                    title="Save Geofence Policy"
+                  >
+                    <ShieldCheck size={13} /> {savingGeofence ? 'Saving...' : 'Save Geofence'}
+                  </button>
                 )}
               </div>
             );
           })()}
         </div>
+      </div>
 
-        {/* Row 2: Single-Line Main Module Navigation Bar */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', background: 'var(--bg-surface)', padding: '0.28rem', borderRadius: '10px', border: '1px solid var(--border-light)', flexWrap: 'nowrap', overflowX: 'auto', width: '100%' }}>
-          {/* Tab 1: Daily Punch Station */}
+      {/* Bar 2: Row 1 = Tabs ONLY (zero scrollbar), Row 2 = Contextual Search & Filters */}
+      <div className="crm-saas-card px-2.5 py-1.5 flex flex-col gap-1.5">
+        <div className={attendanceStyles.tabs}>
           {visibleTabs.some(t => t.id === 'my_attendance') && (
             <button
               type="button"
-              onClick={() => handleTabSelect('my_attendance')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                padding: '0.4rem 0.68rem',
-                borderRadius: '8px',
-                border: 'none',
-                cursor: 'pointer',
-                fontSize: '0.8rem',
-                whiteSpace: 'nowrap',
-                flexShrink: 0,
-                fontWeight: activeTab === 'my_attendance' ? 600 : 500,
-                backgroundColor: activeTab === 'my_attendance' ? 'var(--accent-color)' : 'transparent',
-                color: activeTab === 'my_attendance' ? '#ffffff' : 'var(--text-secondary)',
-                transition: 'all 0.2s'
-              }}
+              onClick={() => handleTabSelect('my_attendance')} aria-pressed={activeTab === 'my_attendance'}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border-0 cursor-pointer text-xs whitespace-nowrap transition-all ${
+                activeTab === 'my_attendance' ? 'font-semibold bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'font-medium bg-transparent text-muted'
+              }`}
             >
-              <Clock size={14} /> Daily Punch Station
+              <Clock size={13} /> Punch
             </button>
           )}
 
-          {/* Tab 2: My Monthly Attendance */}
           {visibleTabs.some(t => t.id === 'monthly_logs') && (
             <button
               type="button"
+              aria-pressed={activeTab === 'monthly_logs'}
               onClick={() => {
                 handleTabSelect('monthly_logs');
                 fetchHistory();
               }}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                padding: '0.4rem 0.68rem',
-                borderRadius: '8px',
-                border: 'none',
-                cursor: 'pointer',
-                fontSize: '0.8rem',
-                whiteSpace: 'nowrap',
-                flexShrink: 0,
-                fontWeight: activeTab === 'monthly_logs' ? 600 : 500,
-                backgroundColor: activeTab === 'monthly_logs' ? 'var(--accent-color)' : 'transparent',
-                color: activeTab === 'monthly_logs' ? '#ffffff' : 'var(--text-secondary)',
-                transition: 'all 0.2s'
-              }}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border-0 cursor-pointer text-xs whitespace-nowrap transition-all ${
+                activeTab === 'monthly_logs' ? 'font-semibold bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'font-medium bg-transparent text-muted'
+              }`}
             >
-              <Calendar size={14} /> My Monthly Attendance
+              <Calendar size={13} /> Monthly
             </button>
           )}
 
-          {/* Tab 3: My Missing Punch */}
           {visibleTabs.some(t => t.id === 'regularization') && (
             <button
               type="button"
-              onClick={() => handleTabSelect('regularization')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                padding: '0.4rem 0.68rem',
-                borderRadius: '8px',
-                border: 'none',
-                cursor: 'pointer',
-                fontSize: '0.8rem',
-                whiteSpace: 'nowrap',
-                flexShrink: 0,
-                fontWeight: activeTab === 'regularization' ? 600 : 500,
-                backgroundColor: activeTab === 'regularization' ? 'var(--accent-color)' : 'transparent',
-                color: activeTab === 'regularization' ? '#ffffff' : 'var(--text-secondary)',
-                transition: 'all 0.2s'
-              }}
+              onClick={() => handleTabSelect('regularization')} aria-pressed={activeTab === 'regularization'}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border-0 cursor-pointer text-xs whitespace-nowrap transition-all ${
+                activeTab === 'regularization' ? 'font-semibold bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'font-medium bg-transparent text-muted'
+              }`}
             >
-              <FileText size={14} /> My Missing Punch
+              <FileText size={13} /> Missing Punch
               {myRequests.length > 0 && (
-                <span style={{ fontSize: '0.68rem', padding: '0.08rem 0.38rem', borderRadius: '10px', background: activeTab === 'regularization' ? 'rgba(255,255,255,0.25)' : 'var(--border-light)', color: activeTab === 'regularization' ? '#fff' : 'var(--text-secondary)' }}>
+                <span className={`text-[10.5px] px-1.5 py-0.5 rounded-full tabular-nums leading-none ${
+                  activeTab === 'regularization' ? 'bg-white/25 text-white' : 'bg-line text-muted'
+                }`}>
                   {myRequests.length}
                 </span>
               )}
             </button>
           )}
 
-          {/* Tab 4: My Leaves */}
           {visibleTabs.some(t => t.id === 'my_leaves') && (
             <button
               type="button"
+              aria-pressed={activeTab === 'my_leaves'}
               onClick={() => {
                 handleTabSelect('my_leaves');
                 fetchMyLeaves();
                 fetchLeaveBalance();
               }}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                padding: '0.4rem 0.68rem',
-                borderRadius: '8px',
-                border: 'none',
-                cursor: 'pointer',
-                fontSize: '0.8rem',
-                whiteSpace: 'nowrap',
-                flexShrink: 0,
-                fontWeight: activeTab === 'my_leaves' ? 600 : 500,
-                backgroundColor: activeTab === 'my_leaves' ? 'var(--accent-color)' : 'transparent',
-                color: activeTab === 'my_leaves' ? '#ffffff' : 'var(--text-secondary)',
-                transition: 'all 0.2s'
-              }}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border-0 cursor-pointer text-xs whitespace-nowrap transition-all ${
+                activeTab === 'my_leaves' ? 'font-semibold bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'font-medium bg-transparent text-muted'
+              }`}
             >
-              <Calendar size={14} /> My Leaves
+              <Calendar size={13} /> My Leaves
               {myLeaves.filter(l => l.status === 'PENDING').length > 0 && (
-                <span style={{ fontSize: '0.68rem', padding: '0.08rem 0.38rem', borderRadius: '10px', background: activeTab === 'my_leaves' ? 'rgba(255,255,255,0.25)' : '#fef3c7', color: activeTab === 'my_leaves' ? '#fff' : '#b45309', fontWeight: 700 }}>
+                <span className={`text-[10.5px] px-1.5 py-0.5 rounded-full font-bold tabular-nums leading-none ${
+                  activeTab === 'my_leaves' ? 'bg-white/25 text-white' : 'bg-amber-500/20 text-amber-800 dark:text-amber-300'
+                }`}>
                   {myLeaves.filter(l => l.status === 'PENDING').length}
                 </span>
               )}
             </button>
           )}
 
-          {/* Tab 4: HOD Approvals */}
           {visibleTabs.some(t => t.id === 'hod_approvals') && (
             <button
               type="button"
-              onClick={() => handleTabSelect('hod_approvals')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                padding: '0.4rem 0.68rem',
-                borderRadius: '8px',
-                border: 'none',
-                cursor: 'pointer',
-                fontSize: '0.8rem',
-                whiteSpace: 'nowrap',
-                flexShrink: 0,
-                fontWeight: activeTab === 'hod_approvals' ? 600 : 500,
-                backgroundColor: activeTab === 'hod_approvals' ? 'var(--accent-color)' : 'transparent',
-                color: activeTab === 'hod_approvals' ? '#ffffff' : 'var(--text-secondary)',
-                transition: 'all 0.2s'
-              }}
+              onClick={() => handleTabSelect('hod_approvals')} aria-pressed={activeTab === 'hod_approvals'}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border-0 cursor-pointer text-xs whitespace-nowrap transition-all ${
+                activeTab === 'hod_approvals' ? 'font-semibold bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'font-medium bg-transparent text-muted'
+              }`}
             >
-              <ShieldCheck size={14} /> HOD Approvals
+              <ShieldCheck size={13} /> Approvals
               {hodPendingCount > 0 && (
-                <span style={{ fontSize: '0.68rem', padding: '0.08rem 0.4rem', borderRadius: '10px', background: '#ef4444', color: '#ffffff', fontWeight: 700 }}>
+                <span className="text-[10.5px] px-1.5 py-0.5 rounded-full bg-red-500 text-white font-bold tabular-nums leading-none">
                   {hodPendingCount}
                 </span>
               )}
             </button>
           )}
 
-          {/* Tab 5: Team Attendance Report */}
           {visibleTabs.some(t => t.id === 'team_report') && (
             <button
               type="button"
-              onClick={() => handleTabSelect('team_report')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                padding: '0.4rem 0.68rem',
-                borderRadius: '8px',
-                border: 'none',
-                cursor: 'pointer',
-                fontSize: '0.8rem',
-                whiteSpace: 'nowrap',
-                flexShrink: 0,
-                fontWeight: activeTab === 'team_report' ? 600 : 500,
-                backgroundColor: activeTab === 'team_report' ? 'var(--accent-color)' : 'transparent',
-                color: activeTab === 'team_report' ? '#ffffff' : 'var(--text-secondary)',
-                transition: 'all 0.2s'
-              }}
+              onClick={() => handleTabSelect('team_report')} aria-pressed={activeTab === 'team_report'}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border-0 cursor-pointer text-xs whitespace-nowrap transition-all ${
+                activeTab === 'team_report' ? 'font-semibold bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'font-medium bg-transparent text-muted'
+              }`}
             >
-              <Users size={14} /> Team Attendance Report
+              <Users size={13} /> Team Report
             </button>
           )}
 
-          {/* Tab 6: Shift Rules */}
           {visibleTabs.some(t => t.id === 'shift_rules') && (
             <button
               type="button"
-              onClick={() => handleTabSelect('shift_rules')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                padding: '0.4rem 0.68rem',
-                borderRadius: '8px',
-                border: 'none',
-                cursor: 'pointer',
-                fontSize: '0.8rem',
-                whiteSpace: 'nowrap',
-                flexShrink: 0,
-                fontWeight: activeTab === 'shift_rules' ? 600 : 500,
-                backgroundColor: activeTab === 'shift_rules' ? 'var(--accent-color)' : 'transparent',
-                color: activeTab === 'shift_rules' ? '#ffffff' : 'var(--text-secondary)',
-                transition: 'all 0.2s'
-              }}
+              onClick={() => handleTabSelect('shift_rules')} aria-pressed={activeTab === 'shift_rules'}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border-0 cursor-pointer text-xs whitespace-nowrap transition-all ${
+                activeTab === 'shift_rules' ? 'font-semibold bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'font-medium bg-transparent text-muted'
+              }`}
             >
-              <BookOpen size={14} /> Shift Rules
+              <BookOpen size={13} /> Shift Rules
             </button>
           )}
 
-          {/* Tab 7: Company Leave Policy */}
           {visibleTabs.some(t => t.id === 'leave_policy') && (
             <button
               type="button"
-              onClick={() => handleTabSelect('leave_policy')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                padding: '0.4rem 0.68rem',
-                borderRadius: '8px',
-                border: 'none',
-                cursor: 'pointer',
-                fontSize: '0.8rem',
-                whiteSpace: 'nowrap',
-                flexShrink: 0,
-                fontWeight: activeTab === 'leave_policy' ? 600 : 500,
-                backgroundColor: activeTab === 'leave_policy' ? 'var(--accent-color)' : 'transparent',
-                color: activeTab === 'leave_policy' ? '#ffffff' : 'var(--text-secondary)',
-                transition: 'all 0.2s'
-              }}
+              onClick={() => handleTabSelect('leave_policy')} aria-pressed={activeTab === 'leave_policy'}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border-0 cursor-pointer text-xs whitespace-nowrap transition-all ${
+                activeTab === 'leave_policy' ? 'font-semibold bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'font-medium bg-transparent text-muted'
+              }`}
             >
-              <Award size={14} /> Company Leave Policy
+              <Award size={13} /> Leave Policy
             </button>
           )}
 
-
-
-          {/* Tab 8: Office Geofencing Policy */}
           {visibleTabs.some(t => t.id === 'geofencing') && (
             <button
               type="button"
-              onClick={() => handleTabSelect('geofencing')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                padding: '0.4rem 0.68rem',
-                borderRadius: '8px',
-                border: 'none',
-                cursor: 'pointer',
-                fontSize: '0.8rem',
-                whiteSpace: 'nowrap',
-                flexShrink: 0,
-                fontWeight: activeTab === 'geofencing' ? 600 : 500,
-                backgroundColor: activeTab === 'geofencing' ? 'var(--accent-color)' : 'transparent',
-                color: activeTab === 'geofencing' ? '#ffffff' : 'var(--text-secondary)',
-                transition: 'all 0.2s'
-              }}
+              onClick={() => handleTabSelect('geofencing')} aria-pressed={activeTab === 'geofencing'}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border-0 cursor-pointer text-xs whitespace-nowrap transition-all ${
+                activeTab === 'geofencing' ? 'font-semibold bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'font-medium bg-transparent text-muted'
+              }`}
             >
-              <MapPin size={14} /> Office Geofencing Policy
+              <MapPin size={13} /> Geofencing
             </button>
           )}
         </div>
+
+        {/* Row 2: Contextual Controls (Monthly) */}
+        {activeTab === 'monthly_logs' && visibleTabs.some(t => t.id === 'monthly_logs') && (
+          <div data-panel-toolbar="" className="flex items-center justify-between flex-wrap gap-2 pt-1.5 border-0 border-t border-solid border-line">
+            <div className="flex items-center gap-1.5 flex-wrap text-[11.5px] tabular-nums">
+              <span className="font-semibold text-ink mr-1">My Monthly Log:</span>
+              <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold">Present: {historySummary.totalPresent || 0}</span>
+              <span className="px-2 py-0.5 rounded-md bg-red-500/10 text-red-700 dark:text-red-300 font-semibold">Absent: {historySummary.totalAbsent || 0}</span>
+              <span className="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-800 dark:text-amber-300 font-semibold">Late: {historySummary.totalLate || 0}</span>
+              <span className="px-2 py-0.5 rounded-md bg-accent/10 text-accent font-semibold">Hours: {historySummary.totalHoursFormatted || '0h'}</span>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <select
+                className="crm-saas-input px-2.5 py-1 rounded-lg border border-solid border-line bg-canvas text-ink text-xs font-semibold outline-none"
+                value={historyMonth}
+                onChange={(e) => setHistoryMonth(parseInt(e.target.value, 10))}
+              >
+                {Array.from({ length: 12 }, (_, i) => i + 1).map(m => (
+                  <option key={m} value={m}>
+                    {new Date(2000, m - 1, 1).toLocaleString('en-US', { month: 'long' })}
+                  </option>
+                ))}
+              </select>
+              <select
+                className="crm-saas-input px-2.5 py-1 rounded-lg border border-solid border-line bg-canvas text-ink text-xs font-semibold outline-none"
+                value={historyYear}
+                onChange={(e) => setHistoryYear(parseInt(e.target.value, 10))}
+              >
+                {[historyYear - 1, historyYear, historyYear + 1].map(y => (
+                  <option key={y} value={y}>{y}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+        )}
+
+        {/* Row 2: Contextual Controls (HOD Approvals — Search FIRST → Switcher & Status Pills Right) */}
+        {activeTab === 'hod_approvals' && visibleTabs.some(t => t.id === 'hod_approvals') && (
+          <div data-panel-toolbar="" className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-0 border-t border-solid border-line">
+            <div className="relative flex items-center flex-1 min-w-[200px] max-w-[300px]">
+              <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
+              <input
+                className="crm-saas-input w-full py-1 pr-2.5 pl-7 rounded-lg border border-solid border-line bg-canvas text-ink text-xs outline-none"
+                type="text"
+                placeholder={hodApprovalSubTab === 'regularization' ? 'Search employee, date, reason...' : 'Search employee, leave type, reason...'}
+                value={hodApprovalSubTab === 'regularization' ? hodSearchQuery : hodLeaveSearch}
+                onChange={(e) => hodApprovalSubTab === 'regularization' ? setHodSearchQuery(e.target.value) : setHodLeaveSearch(e.target.value)}
+              />
+            </div>
+
+            <div className="flex items-center flex-wrap gap-1.5 shrink-0">
+              <div className={`${attendanceStyles.reportTabs} inline-flex items-center gap-1 bg-canvas p-0.5 rounded-lg border border-solid border-line`}>
+                <button
+                  type="button"
+                  aria-pressed={hodApprovalSubTab === 'regularization'}
+                  onClick={() => setHodApprovalSubTab('regularization')}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border-0 font-semibold text-xs cursor-pointer whitespace-nowrap transition-all ${
+                    hodApprovalSubTab === 'regularization' ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'bg-transparent text-muted hover:text-ink'
+                  }`}
+                >
+                  <Clock size={12} />
+                  <span>Punch Reg</span>
+                  <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums leading-none ${
+                    hodApprovalSubTab === 'regularization' ? 'bg-white/25 text-white' : 'bg-line text-muted'
+                  }`}>
+                    {hodCounts.pending}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={hodApprovalSubTab === 'leaves'}
+                  onClick={() => setHodApprovalSubTab('leaves')}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border-0 font-semibold text-xs cursor-pointer whitespace-nowrap transition-all ${
+                    hodApprovalSubTab === 'leaves' ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'bg-transparent text-muted hover:text-ink'
+                  }`}
+                >
+                  <Calendar size={12} />
+                  <span>Leaves</span>
+                  <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums leading-none ${
+                    hodApprovalSubTab === 'leaves' ? 'bg-white/25 text-white' : 'bg-line text-muted'
+                  }`}>
+                    {hodLeaveCounts.pending}
+                  </span>
+                </button>
+              </div>
+
+              {hodApprovalSubTab === 'regularization' ? (
+                <div className="flex items-center bg-canvas p-0.5 rounded-lg border border-solid border-line gap-0.5 flex-wrap">
+                  <button type="button" onClick={() => { setHodStatusFilter('PENDING'); setSelectedHodRequests(new Set()); }} className={`px-2 py-1 rounded-md border-0 font-semibold text-[11.5px] cursor-pointer transition-all tabular-nums ${hodStatusFilter === 'PENDING' ? 'bg-amber-500/20 text-amber-800 dark:text-amber-300' : 'bg-transparent text-muted hover:text-ink'}`}>Pending ({hodCounts.pending})</button>
+                  <button type="button" onClick={() => { setHodStatusFilter('APPROVED'); setSelectedHodRequests(new Set()); }} className={`px-2 py-1 rounded-md border-0 font-semibold text-[11.5px] cursor-pointer transition-all tabular-nums ${hodStatusFilter === 'APPROVED' ? 'bg-emerald-500/20 text-emerald-800 dark:text-emerald-300' : 'bg-transparent text-muted hover:text-ink'}`}>Approved ({hodCounts.approved})</button>
+                  <button type="button" onClick={() => { setHodStatusFilter('REJECTED'); setSelectedHodRequests(new Set()); }} className={`px-2 py-1 rounded-md border-0 font-semibold text-[11.5px] cursor-pointer transition-all tabular-nums ${hodStatusFilter === 'REJECTED' ? 'bg-red-500/20 text-red-800 dark:text-red-300' : 'bg-transparent text-muted hover:text-ink'}`}>Rejected ({hodCounts.rejected})</button>
+                  <button type="button" onClick={() => { setHodStatusFilter('ALL'); setSelectedHodRequests(new Set()); }} className={`px-2 py-1 rounded-md border-0 font-semibold text-[11.5px] cursor-pointer transition-all tabular-nums ${hodStatusFilter === 'ALL' ? 'bg-accent text-white' : 'bg-transparent text-muted hover:text-ink'}`}>All ({hodCounts.all})</button>
+                </div>
+              ) : (
+                <div className="flex items-center bg-canvas p-0.5 rounded-lg border border-solid border-line gap-0.5 flex-wrap">
+                  <button type="button" onClick={() => setHodLeaveFilter('PENDING')} className={`px-2 py-1 rounded-md border-0 font-semibold text-[11.5px] cursor-pointer transition-all tabular-nums ${hodLeaveFilter === 'PENDING' ? 'bg-amber-500/20 text-amber-800 dark:text-amber-300' : 'bg-transparent text-muted hover:text-ink'}`}>Pending ({hodLeaveCounts.pending})</button>
+                  <button type="button" onClick={() => setHodLeaveFilter('APPROVED')} className={`px-2 py-1 rounded-md border-0 font-semibold text-[11.5px] cursor-pointer transition-all tabular-nums ${hodLeaveFilter === 'APPROVED' ? 'bg-emerald-500/20 text-emerald-800 dark:text-emerald-300' : 'bg-transparent text-muted hover:text-ink'}`}>Approved ({hodLeaveCounts.approved})</button>
+                  <button type="button" onClick={() => setHodLeaveFilter('REJECTED')} className={`px-2 py-1 rounded-md border-0 font-semibold text-[11.5px] cursor-pointer transition-all tabular-nums ${hodLeaveFilter === 'REJECTED' ? 'bg-red-500/20 text-red-800 dark:text-red-300' : 'bg-transparent text-muted hover:text-ink'}`}>Rejected ({hodLeaveCounts.rejected})</button>
+                  <button type="button" onClick={() => setHodLeaveFilter('ALL')} className={`px-2 py-1 rounded-md border-0 font-semibold text-[11.5px] cursor-pointer transition-all tabular-nums ${hodLeaveFilter === 'ALL' ? 'bg-accent text-white' : 'bg-transparent text-muted hover:text-ink'}`}>All ({hodLeaveCounts.all})</button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Row 2: Contextual Controls (Shift Rules) */}
+        {activeTab === 'shift_rules' && visibleTabs.some(t => t.id === 'shift_rules') && (
+          <div data-panel-toolbar="" className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-0 border-t border-solid border-line">
+            <div className="flex items-center gap-2 flex-wrap">
+              {isMasterAdmin ? (
+                <div className="flex items-center gap-1.5">
+                  <Building size={13} className="text-muted" />
+                  <select
+                    className="crm-saas-input px-2.5 py-1 rounded-lg border border-solid border-line bg-canvas text-ink text-xs font-semibold outline-none"
+                    value={selectedShiftPolicyCompany}
+                    onChange={(e) => {
+                      setSelectedShiftPolicyCompany(e.target.value);
+                      setSelectedShiftPolicyBranch('All Branches');
+                      setActiveShiftIndex(0);
+                    }}
+                    title="Select Company / Tenant"
+                  >
+                    <option value="New Swan Group">New Swan Group</option>
+                    <option value="SuPuja Creations">SuPuja Creations</option>
+                    <option value="Testing New Swan Group">Testing New Swan Group</option>
+                  </select>
+                </div>
+              ) : (
+                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-solid border-line bg-canvas text-xs font-semibold text-ink">
+                  <Building size={13} className="text-accent" />
+                  <span>{resolvedWorkspaceCompany || selectedShiftPolicyCompany} ({resolvedTenantCode})</span>
+                </div>
+              )}
+              <div className="flex items-center gap-1.5">
+                <MapPin size={13} className="text-muted" />
+                <select
+                  className="crm-saas-input px-2.5 py-1 rounded-lg border border-solid border-line bg-canvas text-ink text-xs font-semibold outline-none"
+                  value={selectedShiftPolicyBranch}
+                  onChange={(e) => {
+                    setSelectedShiftPolicyBranch(e.target.value);
+                    setActiveShiftIndex(0);
+                  }}
+                  title="Select Branch / Plant"
+                >
+                  {(effectiveBranchAccess?.isAllBranches || isAdmin || isMasterAdmin || scopedPolicyBranches.length > 1) && (
+                    <option value="All Branches">All Branches (Default)</option>
+                  )}
+                  {scopedPolicyBranches.map((b) => {
+                    const bName = typeof b === 'string' ? b : (b.name || b.branch_name || b.code);
+                    const bCode = b?.branch_code || b?.id || '';
+                    return (
+                      <option key={b.id || bName} value={bName}>
+                        {bCode ? `${bCode} — ` : ''}{bName}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+            </div>
+            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold border border-solid border-emerald-500/30">
+              ✅ Active Policy {tenantShiftPolicy?.policy_version || 'v2.4'}
+            </span>
+          </div>
+        )}
+
+        {/* Row 2: Contextual Controls (Leave Policy) */}
+        {activeTab === 'leave_policy' && visibleTabs.some(t => t.id === 'leave_policy') && (
+          <div data-panel-toolbar="" className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-0 border-t border-solid border-line">
+            <div className="flex items-center gap-2 flex-wrap">
+              {isMasterAdmin ? (
+                <div className="flex items-center gap-1.5">
+                  <Building size={13} className="text-muted" />
+                  <select
+                    className="crm-saas-input px-2.5 py-1 rounded-lg border border-solid border-line bg-canvas text-ink text-xs font-semibold outline-none"
+                    value={selectedLeaveCompany}
+                    onChange={(e) => {
+                      setSelectedLeaveCompany(e.target.value);
+                      setSelectedLeaveBranch('All Branches');
+                    }}
+                    title="Select Company / Tenant"
+                  >
+                    <option value="New Swan Group">New Swan Group</option>
+                    <option value="SuPuja Creations">SuPuja Creations</option>
+                    <option value="Testing New Swan Group">Testing New Swan Group</option>
+                  </select>
+                </div>
+              ) : (
+                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-solid border-line bg-canvas text-xs font-semibold text-ink">
+                  <Building size={13} className="text-emerald-500" />
+                  <span>{resolvedWorkspaceCompany || selectedLeaveCompany} ({resolvedTenantCode})</span>
+                </div>
+              )}
+              <div className="flex items-center gap-1.5">
+                <MapPin size={13} className="text-muted" />
+                <select
+                  className="crm-saas-input px-2.5 py-1 rounded-lg border border-solid border-line bg-canvas text-ink text-xs font-semibold outline-none"
+                  value={selectedLeaveBranch}
+                  onChange={(e) => setSelectedLeaveBranch(e.target.value)}
+                  title="Select Branch / Plant"
+                >
+                  <option value="All Branches">All Branches (Default)</option>
+                  {availableLeaveBranches.map((b) => {
+                    const bName = typeof b === 'string' ? b : (b.name || b.branch_name || b.code);
+                    const bCode = b?.branch_code || b?.id || '';
+                    return (
+                      <option key={b.id || bName} value={bName}>
+                        {bCode ? `${bCode} — ` : ''}{bName}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+            </div>
+            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold border border-solid border-emerald-500/30">
+              🌴 Active for {selectedLeaveCompany}
+            </span>
+          </div>
+        )}
+
+        {/* Row 2: Contextual Controls (Geofencing) */}
+        {activeTab === 'geofencing' && visibleTabs.some(t => t.id === 'geofencing') && (
+          <div data-panel-toolbar="" className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-0 border-t border-solid border-line">
+            <div className="flex items-center gap-2 flex-wrap">
+              {isMasterAdmin ? (
+                <div className="flex items-center gap-1.5">
+                  <Building size={13} className="text-muted" />
+                  <select
+                    className="crm-saas-input px-2.5 py-1 rounded-lg border border-solid border-line bg-canvas text-ink text-xs font-semibold outline-none"
+                    value={selectedShiftPolicyCompany}
+                    onChange={(e) => {
+                      setSelectedShiftPolicyCompany(e.target.value);
+                      handleSelectGeofenceBranch('All Branches');
+                    }}
+                    title="Select Company / Tenant"
+                  >
+                    <option value="New Swan Group">New Swan Group</option>
+                    <option value="SuPuja Creations">SuPuja Creations</option>
+                    <option value="Testing New Swan Group">Testing New Swan Group</option>
+                  </select>
+                </div>
+              ) : (
+                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-solid border-line bg-canvas text-xs font-semibold text-ink">
+                  <Building size={13} className="text-sky-500" />
+                  <span>{resolvedWorkspaceCompany || selectedShiftPolicyCompany} ({resolvedTenantCode})</span>
+                </div>
+              )}
+              <div className="flex items-center gap-1.5">
+                <MapPin size={13} className="text-muted" />
+                <select
+                  className="crm-saas-input px-2.5 py-1 rounded-lg border border-solid border-line bg-canvas text-ink text-xs font-semibold outline-none"
+                  value={selectedShiftPolicyBranch}
+                  onChange={(e) => handleSelectGeofenceBranch(e.target.value)}
+                  title="Select Branch / Plant"
+                >
+                  {(effectiveBranchAccess?.isAllBranches || isAdmin || isMasterAdmin || scopedPolicyBranches.length > 1) && (
+                    <option value="All Branches">All Branches (Default)</option>
+                  )}
+                  {scopedPolicyBranches.map((b) => {
+                    const bName = typeof b === 'string' ? b : (b.name || b.branch_name || b.code);
+                    const bCode = b?.branch_code || b?.id || '';
+                    return (
+                      <option key={b.id || bName} value={bName}>
+                        {bCode ? `${bCode} — ` : ''}{bName}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+            </div>
+            <span className={`text-[11px] px-2.5 py-0.5 rounded-full font-bold border border-solid ${
+              geofenceSettings.enable_geofence
+                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                : 'bg-view-raised text-muted border-view-border'
+            }`}>
+              {geofenceSettings.enable_geofence ? '🟢 Geofencing Active' : '⚪ Geofencing Disabled'}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Access Denied Fallback if requested tab is not permitted */}
       {!visibleTabs.some(t => t.id === activeTab) && (
-        <div className="card" style={{ padding: '3.5rem 2rem', textAlign: 'center', background: 'var(--bg-surface)', borderRadius: '16px', border: '1px solid var(--border-light)' }}>
-          <ShieldCheck size={52} style={{ color: '#ef4444', margin: '0 auto 1.25rem' }} />
-          <h3 style={{ fontSize: '1.3rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>Access Restricted</h3>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', maxWidth: '440px', margin: '0.6rem auto 1.5rem', lineHeight: '1.5' }}>
+        <div className="crm-saas-card p-10 sm:p-14 text-center rounded-2xl border border-solid border-line bg-view-surface">
+          <ShieldCheck size={52} className="text-red-500 mx-auto mb-5" />
+          <h3 className="text-xl font-bold text-ink m-0">Access Restricted</h3>
+          <p className="text-muted text-sm max-w-[440px] mx-auto mt-2.5 mb-6 leading-relaxed">
             Aapke account ko iss Smart Attendance tab ({activeTab}) ka access nahi diya gaya hai. Kripya apne branch admin ya manager se sampark karein.
           </p>
           {visibleTabs.length > 0 && (
             <button
               type="button"
               onClick={() => handleTabSelect(visibleTabs[0].id)}
-              className="btn-primary"
-              style={{ padding: '0.6rem 1.4rem', borderRadius: '8px', fontWeight: 600 }}
+              className="crm-saas-btn-primary btn-primary px-5 py-2.5 rounded-lg font-semibold border-0 cursor-pointer"
             >
               Go to {visibleTabs[0].label}
             </button>
@@ -5445,39 +5596,29 @@ export default function AttendanceModule({
       {/* TAB 1: MY ATTENDANCE & PUNCH STATION */}
       {/* ========================================================================================= */}
       {activeTab === 'my_attendance' && visibleTabs.some(t => t.id === 'my_attendance') && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+        <div className="flex flex-col gap-2.5">
           
           {/* Top Live Punch Terminal Card */}
-          <div className="card" style={{
-            padding: '1.5rem',
-            background: 'var(--bg-surface)',
-            borderRadius: '16px',
-            border: '1px solid var(--border-light)',
-            boxShadow: '0 4px 15px rgba(0,0,0,0.03)',
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-            gap: '1.5rem',
-            alignItems: 'center'
-          }}>
+          <div className={`crm-saas-card ${attendanceStyles.terminal}`}>
             
             {/* Clock & Date Display */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--accent-color)', fontWeight: 600, fontSize: '0.85rem' }}>
-                <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#22c55e', display: 'inline-block', boxShadow: '0 0 8px #22c55e' }}></span>
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center gap-2 text-accent font-semibold text-xs uppercase tracking-wider">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block shadow-[0_0_8px_#22c55e]"></span>
                 LIVE ATTENDANCE TERMINAL
               </div>
               
-              <div suppressHydrationWarning style={{ fontSize: '2.4rem', fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--text-primary)', fontFamily: 'monospace' }}>
+              <div suppressHydrationWarning className={attendanceStyles.clock}>
                 {formatTimeIST(currentTime, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true })}
               </div>
 
-              <div suppressHydrationWarning style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <div suppressHydrationWarning className="text-sm text-muted font-medium flex items-center gap-1.5">
                 <Calendar size={15} />
                 {formatDateIST(currentTime, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+              <div className="flex items-center gap-2.5 mt-2 flex-wrap">
+                <div className="flex items-center gap-1.5 text-xs text-muted">
                   <Laptop size={14} /> Web Terminal
                 </div>
                 
@@ -5492,19 +5633,11 @@ export default function AttendanceModule({
                       speakHumanFemaleAnnouncement(`Voice announcements enabled. Welcome, ${userName || 'User'}!`);
                     }
                   }}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.35rem',
-                    padding: '0.2rem 0.55rem',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-light)',
-                    background: voiceEnabled ? 'var(--nav-active-bg)' : 'transparent',
-                    color: voiceEnabled ? 'var(--accent-color)' : 'var(--text-secondary)',
-                    fontSize: '0.75rem',
-                    fontWeight: 600,
-                    cursor: 'pointer'
-                  }}
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-solid text-xs font-semibold cursor-pointer transition-colors ${
+                    voiceEnabled
+                      ? 'bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/30'
+                      : 'bg-transparent text-muted border-line hover:text-ink'
+                  }`}
                   title="Toggle Voice Speech Announcement"
                 >
                   {voiceEnabled ? <Volume2 size={13} /> : <VolumeX size={13} />}
@@ -5520,19 +5653,7 @@ export default function AttendanceModule({
                       playInstantChime('in');
                       speakHumanFemaleAnnouncement(`Punch In successful. Welcome, ${userName || 'User'}!`);
                     }}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.3rem',
-                      padding: '0.2rem 0.6rem',
-                      borderRadius: '6px',
-                      border: '1px solid #93c5fd',
-                      background: '#eff6ff',
-                      color: '#1d4ed8',
-                      fontSize: '0.75rem',
-                      fontWeight: 600,
-                      cursor: playingVoice ? 'not-allowed' : 'pointer'
-                    }}
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-md border border-solid border-blue-400/50 bg-blue-500/10 text-blue-700 dark:text-blue-300 text-xs font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 hover:bg-blue-500/15 transition-colors"
                     title="Test Instant Natural Voice"
                   >
                     <Play size={11} /> {playingVoice ? 'Speaking...' : 'Test Voice'}
@@ -5542,49 +5663,29 @@ export default function AttendanceModule({
             </div>
 
             {/* Daily Punch In & Out Action Buttons */}
-            <div style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '0.85rem',
-              background: 'var(--bg-primary)',
-              padding: '1.25rem',
-              borderRadius: '14px',
-              border: '1px solid var(--border-light)'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.4rem' }}>
-                <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Today's Punch Status</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+            <div className="crm-saas-card flex flex-col gap-2.5 bg-view-surface p-3.5 rounded-2xl border border-solid border-line">
+              <div data-panel-toolbar="" className="flex items-center justify-between flex-wrap gap-1.5">
+                <span className="text-[13px] font-semibold text-muted">Today's Punch Status</span>
+                <div className="flex items-center gap-1.5 flex-wrap">
                   {renderShortLeaveBadge(todayRecord)}
                   {renderStatusBadge(todayRecord?.status || (todayRecord?.in_time ? 'WORKING' : 'NOT PUNCHED'), todayRecord?.is_regularized)}
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+              <div data-form-grid="" className="grid grid-cols-2 gap-3">
                 
                 {/* 1. Punch In Button (Strict 1-Time Rule or Multi-Punch Re-entry) */}
                 <button
                   type="button"
                   disabled={punchingIn || (allowMultiPunch ? (!!todayRecord?.in_time && !todayRecord?.out_time) : !!todayRecord?.in_time)}
                   onClick={handlePunchIn}
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    padding: '0.9rem 0.75rem',
-                    borderRadius: '12px',
-                    border: 'none',
-                    background: (allowMultiPunch ? (!!todayRecord?.in_time && !todayRecord?.out_time) : !!todayRecord?.in_time)
-                      ? '#16a34a' 
-                      : 'linear-gradient(135deg, #16a34a 0%, #15803d 100%)',
-                    color: '#ffffff',
-                    cursor: (punchingIn || (allowMultiPunch ? (!!todayRecord?.in_time && !todayRecord?.out_time) : !!todayRecord?.in_time)) ? 'not-allowed' : 'pointer',
-                    boxShadow: (allowMultiPunch ? (!!todayRecord?.in_time && !todayRecord?.out_time) : !!todayRecord?.in_time) ? 'none' : '0 4px 12px rgba(22, 163, 74, 0.3)',
-                    transition: 'all 0.2s',
-                    opacity: (allowMultiPunch ? (!!todayRecord?.in_time && !todayRecord?.out_time) : !!todayRecord?.in_time) ? 0.85 : (punchingIn ? 0.7 : 1)
-                  }}
+                  className={`flex flex-col items-center justify-center py-3.5 px-3 rounded-xl border-0 text-white transition-all ${
+                    (allowMultiPunch ? (!!todayRecord?.in_time && !todayRecord?.out_time) : !!todayRecord?.in_time)
+                      ? 'bg-emerald-600 opacity-85 cursor-not-allowed'
+                      : 'bg-gradient-to-br from-emerald-600 to-emerald-700 hover:brightness-110 shadow-md shadow-emerald-600/30 cursor-pointer'
+                  } ${punchingIn ? 'opacity-70 cursor-not-allowed' : ''}`}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 700, fontSize: '0.95rem' }}>
+                  <div className="flex items-center gap-1.5 font-bold text-[15px]">
                     <CheckCircle2 size={18} />
                     {punchingIn 
                       ? 'Punching...' 
@@ -5592,7 +5693,7 @@ export default function AttendanceModule({
                           ? `🔄 Punch In (Start P${todayPunchSessions.length + 1})` 
                           : (todayRecord?.in_time ? `✓ Punched In (P${todayPunchSessions.length || 1})` : 'Punch In (P1)'))}
                   </div>
-                  <span style={{ fontSize: '0.75rem', marginTop: '0.2rem', opacity: 0.9 }}>
+                  <span className="text-xs mt-0.5 opacity-90 tabular-nums">
                     {allowMultiPunch && todayRecord?.in_time && todayRecord?.out_time
                       ? 'Resume Duty'
                       : (todayRecord?.in_time ? `In: ${formatTimeIST(todayRecord.in_time)}` : 'Click to Punch In')}
@@ -5604,25 +5705,15 @@ export default function AttendanceModule({
                   type="button"
                   disabled={punchingOut || !todayRecord?.in_time || !!todayRecord?.out_time}
                   onClick={handlePunchOut}
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    padding: '0.9rem 0.75rem',
-                    borderRadius: '12px',
-                    border: 'none',
-                    background: todayRecord?.out_time
-                      ? '#64748b'
-                      : (todayRecord?.in_time ? 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)' : '#94a3b8'),
-                    color: '#ffffff',
-                    cursor: (!todayRecord?.in_time || todayRecord?.out_time) ? 'not-allowed' : 'pointer',
-                    boxShadow: (!todayRecord?.in_time || todayRecord?.out_time) ? 'none' : '0 4px 12px rgba(220, 38, 38, 0.3)',
-                    transition: 'all 0.2s',
-                    opacity: (!todayRecord?.in_time || todayRecord?.out_time) ? 0.75 : (punchingOut ? 0.7 : 1)
-                  }}
+                  className={`flex flex-col items-center justify-center py-3.5 px-3 rounded-xl border-0 text-white transition-all ${
+                    todayRecord?.out_time
+                      ? 'bg-slate-500 opacity-75 cursor-not-allowed'
+                      : (todayRecord?.in_time
+                          ? 'bg-gradient-to-br from-red-600 to-red-700 hover:brightness-110 shadow-md shadow-red-600/30 cursor-pointer'
+                          : 'bg-slate-400 opacity-75 cursor-not-allowed')
+                  } ${punchingOut ? 'opacity-70 cursor-not-allowed' : ''}`}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 700, fontSize: '0.95rem' }}>
+                  <div className="flex items-center gap-1.5 font-bold text-[15px]">
                     <XCircle size={18} />
                     {punchingOut 
                       ? 'Punching...' 
@@ -5630,7 +5721,7 @@ export default function AttendanceModule({
                           ? (allowMultiPunch ? `⏸️ On Break (P${todayPunchSessions.length} Logged)` : '✓ Shift Completed') 
                           : (allowMultiPunch ? `Punch Out (End P${todayPunchSessions.length || 1})` : 'Punch Out'))}
                   </div>
-                  <span style={{ fontSize: '0.75rem', marginTop: '0.2rem', opacity: 0.9 }}>
+                  <span className="text-xs mt-0.5 opacity-90 tabular-nums">
                     {todayRecord?.out_time
                       ? `Out: ${formatTimeIST(todayRecord.out_time)}`
                       : (todayRecord?.in_time ? 'Click to Punch Out' : 'Punch In First')}
@@ -5639,105 +5730,72 @@ export default function AttendanceModule({
               </div>
 
               {allowMultiPunch && todayRecord?.in_time && (
-                <div style={{
-                  padding: '0.6rem 0.75rem',
-                  borderRadius: '10px',
-                  background: 'var(--bg-secondary, #f8fafc)',
-                  border: '1px solid var(--border-light, #e2e8f0)',
-                  fontSize: '0.75rem',
-                  color: 'var(--text-secondary, #64748b)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '0.45rem'
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.35rem' }}>
-                    <span style={{ fontWeight: 700, color: 'var(--text-primary, #1e293b)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <div className="p-3 rounded-xl bg-view-raised border border-solid border-view-border text-xs text-muted flex flex-col gap-2">
+                  <div data-panel-toolbar="" className="flex items-center justify-between flex-wrap gap-1.5">
+                    <span className="font-bold text-ink flex items-center gap-1.5">
                       📋 Today's Punches Trail:
                     </span>
-                    <span style={{
-                      fontSize: '0.72rem',
-                      fontWeight: 700,
-                      padding: '0.15rem 0.45rem',
-                      borderRadius: '6px',
-                      background: todayRecord.out_time ? 'rgba(234, 179, 8, 0.15)' : 'rgba(34, 197, 94, 0.15)',
-                      color: todayRecord.out_time ? '#b45309' : '#15803d'
-                    }}>
+                    <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${
+                      todayRecord.out_time
+                        ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                        : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                    }`}>
                       {todayRecord.out_time ? `⏸️ On Break (P${todayPunchSessions.length} Logged)` : `🟢 Active (P${todayPunchSessions.length || 1} Running)`}
                     </span>
                   </div>
 
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
+                  <div className="flex flex-wrap gap-1.5">
                     {todayPunchSessions.map((s) => (
                       <span
                         key={s.num}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.28rem',
-                          padding: '0.25rem 0.5rem',
-                          borderRadius: '6px',
-                          background: s.isActive ? 'rgba(34, 197, 94, 0.12)' : 'var(--bg-surface, #ffffff)',
-                          border: s.isActive ? '1px solid #22c55e' : '1px solid var(--border-light, #e2e8f0)',
-                          color: s.isActive ? '#15803d' : 'var(--text-primary, #334155)',
-                          fontSize: '0.72rem',
-                          fontWeight: 600
-                        }}
+                        className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border border-solid text-[11px] font-semibold tabular-nums ${
+                          s.isActive
+                            ? 'bg-emerald-500/15 border-emerald-500 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-surface border-line text-ink'
+                        }`}
                       >
-                        <strong style={{ color: s.isActive ? '#16a34a' : 'var(--accent-color, #2563eb)' }}>{s.label}:</strong>
+                        <strong className={s.isActive ? 'text-emerald-600 dark:text-emerald-400' : 'text-accent'}>{s.label}:</strong>
                         <span>{s.inTime}</span>
-                        <span style={{ opacity: 0.6 }}>➔</span>
+                        <span className="opacity-60">➔</span>
                         {s.outTime ? (
                           <>
                             <span>{s.outTime}</span>
-                            {s.duration && <span style={{ opacity: 0.8, fontSize: '0.67rem', color: 'var(--text-secondary)' }}>({s.duration})</span>}
-                            <span style={{ color: '#16a34a', fontSize: '0.68rem' }}>✓</span>
+                            {s.duration && <span className="opacity-80 text-[10px] text-muted">({s.duration})</span>}
+                            <span className="text-emerald-600 dark:text-emerald-400 text-[11px]">✓</span>
                           </>
                         ) : (
-                          <span style={{ color: '#16a34a', fontWeight: 700 }}>● Active</span>
+                          <span className="text-emerald-600 dark:text-emerald-400 font-bold">● Active</span>
                         )}
                       </span>
                     ))}
                   </div>
 
-                  <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between', borderTop: '1px dashed var(--border-light, #e2e8f0)', paddingTop: '0.35rem' }}>
-                    <span>1st In: <strong style={{ color: '#16a34a' }}>{formatTimeIST(todayRecord.in_time)}</strong></span>
-                    {todayRecord.out_time && <span>Last Out: <strong style={{ color: '#dc2626' }}>{formatTimeIST(todayRecord.out_time)}</strong></span>}
-                    <span>Total Active: <strong style={{ color: 'var(--accent-color, #2563eb)' }}>{Math.floor(effectiveTotalWorkingMinutes / 60)}h {effectiveTotalWorkingMinutes % 60}m</strong></span>
+                  <div data-panel-toolbar="" className="text-[11px] text-muted flex justify-between flex-wrap gap-2 border-t border-dashed border-view-border pt-1.5 tabular-nums">
+                    <span>1st In: <strong className="text-emerald-600 dark:text-emerald-400">{formatTimeIST(todayRecord.in_time)}</strong></span>
+                    {todayRecord.out_time && <span>Last Out: <strong className="text-red-600 dark:text-red-400">{formatTimeIST(todayRecord.out_time)}</strong></span>}
+                    <span>Total Active: <strong className="text-accent">{Math.floor(effectiveTotalWorkingMinutes / 60)}h {effectiveTotalWorkingMinutes % 60}m</strong></span>
                   </div>
                 </div>
               )}
 
               {/* Feedback messages */}
               {punchMessage && (
-                <div style={{ padding: '0.5rem', borderRadius: '8px', background: '#dcfce7', color: '#166534', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                <div className="px-3 py-2 rounded-lg bg-emerald-500/12 border border-solid border-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-xs font-medium flex items-center gap-1.5">
                   <CheckCircle2 size={14} /> {punchMessage}
                 </div>
               )}
               {punchError && (
-                <div style={{ padding: '0.65rem 0.85rem', borderRadius: '10px', background: '#fee2e2', color: '#991b1b', fontSize: '0.82rem', display: 'flex', flexDirection: 'column', gap: '0.45rem', border: '1px solid #fecaca' }}>
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', lineHeight: 1.45 }}>
-                    <AlertCircle size={16} style={{ flexShrink: 0, marginTop: '2px', color: '#dc2626' }} />
-                    <span style={{ fontWeight: 600 }}>{punchError}</span>
+                <div className="px-3.5 py-2.5 rounded-xl bg-red-500/10 text-red-700 dark:text-red-300 text-[13px] flex flex-col gap-2 border border-solid border-red-500/30">
+                  <div className="flex items-start gap-2 leading-snug">
+                    <AlertCircle size={16} className="shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
+                    <span className="font-semibold">{punchError}</span>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.2rem' }}>
+                  <div className="flex items-center gap-2 flex-wrap mt-0.5">
                     {(moduleAccess?.tracking_policy === 'LIVE_TRACKING' || punchError.includes('Live Tracking')) && (
                       <button
                         type="button"
                         onClick={handleOpenLocationSettings}
-                        style={{
-                          padding: '5px 12px',
-                          borderRadius: '6px',
-                          background: '#dc2626',
-                          color: '#ffffff',
-                          border: 'none',
-                          fontWeight: 700,
-                          fontSize: '0.76rem',
-                          cursor: 'pointer',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '5px',
-                          boxShadow: '0 2px 6px rgba(220, 38, 38, 0.25)'
-                        }}
+                        className="px-3 py-1.5 rounded-md bg-red-600 hover:bg-red-700 text-white border-0 font-bold text-xs cursor-pointer inline-flex items-center gap-1.5 shadow-xs transition-colors"
                       >
                         <Settings size={13} /> App Settings Me Jayein
                       </button>
@@ -5746,16 +5804,7 @@ export default function AttendanceModule({
                       type="button"
                       onClick={() => fetchTodayAttendance(true)}
                       disabled={loadingToday || punchingIn || punchingOut}
-                      style={{
-                        padding: '5px 12px',
-                        borderRadius: '6px',
-                        background: '#ffffff',
-                        color: '#334155',
-                        border: '1px solid #cbd5e1',
-                        fontWeight: 600,
-                        fontSize: '0.76rem',
-                        cursor: 'pointer'
-                      }}
+                      className="crm-saas-btn-secondary px-3 py-1.5 rounded-md border border-solid border-view-border font-semibold text-xs cursor-pointer disabled:opacity-60"
                     >
                       Retry Status
                     </button>
@@ -5765,76 +5814,36 @@ export default function AttendanceModule({
             </div>
 
             {/* Today's Working Hours & Quick Regularize */}
-            <div style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '0.6rem',
-              background: 'var(--bg-primary)',
-              padding: '1.25rem',
-              borderRadius: '14px',
-              border: '1px solid var(--border-light)'
-            }}>
-              <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Today's Time Logged</span>
+            <div className="crm-saas-card flex flex-col gap-2 bg-view-surface p-3.5 rounded-2xl border border-solid border-line">
+              <span className="text-xs font-semibold text-muted">Today's Time Logged</span>
               
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+              <div className="flex items-center gap-2 flex-wrap">
                 {todayRecord?.in_time && !todayRecord?.out_time && (
-                  <span style={{
-                    width: '10px',
-                    height: '10px',
-                    borderRadius: '50%',
-                    background: '#22c55e',
-                    boxShadow: '0 0 10px #22c55e',
-                    display: 'inline-block'
-                  }}></span>
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_10px_#22c55e] inline-block"></span>
                 )}
-                <span style={{ fontSize: '1.85rem', fontWeight: 800, color: 'var(--accent-color)', fontFamily: 'monospace', letterSpacing: '0.02em' }}>
+                <span className="text-2xl font-extrabold text-accent font-mono tabular-nums tracking-tight">
                   {liveDuration}
                 </span>
-                <span style={{ fontSize: '0.78rem', color: todayRecord?.in_time && !todayRecord?.out_time ? '#16a34a' : 'var(--text-secondary)', fontWeight: 600 }}>
+                <span className={`text-xs font-semibold ${todayRecord?.in_time && !todayRecord?.out_time ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted'}`}>
                   {todayRecord?.out_time ? (allowMultiPunch ? '(Paused / On Break)' : '(Final Logged)') : (todayRecord?.in_time ? `● LIVE RUNNING${allowMultiPunch ? ` (P${todayPunchSessions.length || 1})` : ''}` : '(Not Started)')}
                   {todayRecord?._offlinePending && ' · Sync Pending'}
                 </span>
               </div>
 
-              <div style={{ borderTop: '1px dashed var(--border-light)', paddingTop: '0.6rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.4rem' }}>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Missed a punch or taking leave?</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <div data-panel-toolbar="" className="border-t border-dashed border-line pt-2.5 flex items-center justify-between flex-wrap gap-2">
+                <span className="text-xs text-muted">Missed a punch or taking leave?</span>
+                <div className="flex items-center gap-2 flex-wrap">
                   <button
                     type="button"
                     onClick={() => handleOpenRegularizeForDate(getTodayDateString(), todayRecord)}
-                    style={{
-                      padding: '0.35rem 0.75rem',
-                      borderRadius: '8px',
-                      border: '1px solid var(--border-light)',
-                      background: 'var(--bg-surface)',
-                      color: 'var(--accent-color)',
-                      fontSize: '0.78rem',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.3rem'
-                    }}
+                    className="crm-saas-btn-secondary px-3 py-1.5 rounded-lg border border-solid border-line text-accent text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
                   >
                     <FileText size={13} /> Apply Missing Punch
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowApplyLeaveModal(true)}
-                    style={{
-                      padding: '0.35rem 0.75rem',
-                      borderRadius: '8px',
-                      border: 'none',
-                      background: 'var(--accent-color, #2563eb)',
-                      color: '#ffffff',
-                      fontSize: '0.78rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.3rem',
-                      boxShadow: '0 2px 6px rgba(37, 99, 235, 0.25)'
-                    }}
+                    className="crm-saas-btn-primary px-3 py-1.5 rounded-lg border-0 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-xs"
                   >
                     <Calendar size={13} /> 🌴 Apply Leave
                   </button>
@@ -5846,17 +5855,8 @@ export default function AttendanceModule({
 
           {/* Multi-Shift Selector for Tenant (if multiple shifts configured) */}
           {activeShiftsList.length > 1 && (
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.6rem',
-              flexWrap: 'wrap',
-              padding: '0.65rem 1rem',
-              background: 'var(--bg-surface)',
-              borderRadius: '12px',
-              border: '1px solid var(--border-light)'
-            }}>
-              <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+            <div className="crm-saas-card flex items-center gap-2.5 flex-wrap px-4 py-2.5 rounded-xl border border-solid border-line">
+              <span className="text-xs text-muted font-semibold">
                 🏢 Active Shift Policy:
               </span>
               {activeShiftsList.map((shift, idx) => {
@@ -5866,27 +5866,18 @@ export default function AttendanceModule({
                     key={shift.id || idx}
                     type="button"
                     onClick={() => setSelectedPunchShiftIndex(idx)}
-                    style={{
-                      padding: '0.3rem 0.75rem',
-                      borderRadius: '20px',
-                      border: isSelected ? '1px solid var(--accent-color, #2563eb)' : '1px solid var(--border-light)',
-                      background: isSelected ? 'rgba(37, 99, 235, 0.12)' : 'var(--bg-primary)',
-                      color: isSelected ? 'var(--accent-color, #2563eb)' : 'var(--text-secondary)',
-                      fontSize: '0.78rem',
-                      fontWeight: isSelected ? 700 : 500,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.4rem',
-                      transition: 'all 0.15s'
-                    }}
+                    className={`px-3 py-1.5 rounded-full border border-solid text-xs cursor-pointer flex items-center gap-1.5 transition-all ${
+                      isSelected
+                        ? 'border-accent bg-accent/12 text-accent font-bold'
+                        : 'border-line bg-canvas text-muted font-medium hover:text-ink'
+                    }`}
                   >
                     <span>{shift.shift_name}</span>
-                    <span style={{ opacity: 0.85, fontSize: '0.72rem' }}>
+                    <span className="opacity-85 text-[11px] tabular-nums">
                       ({formatTime12h(shift.start_time)} – {formatTime12h(shift.end_time)})
                     </span>
                     {shift.is_default && (
-                      <span style={{ fontSize: '0.65rem', background: '#10b981', color: '#ffffff', padding: '0.05rem 0.35rem', borderRadius: '4px', fontWeight: 700 }}>
+                      <span className="text-[10px] bg-emerald-500 text-white px-1.5 py-0.5 rounded font-bold">
                         Default
                       </span>
                     )}
@@ -5897,83 +5888,74 @@ export default function AttendanceModule({
           )}
 
           {/* Shift & Short Leave Policy Quota Card */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
-            gap: '0.85rem',
-            background: 'var(--bg-surface)',
-            padding: '1rem 1.25rem',
-            borderRadius: '14px',
-            border: '1px solid var(--border-light)',
-            boxShadow: '0 2px 8px rgba(0,0,0,0.02)'
-          }}>
+          <div className="crm-saas-card grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-2.5 bg-view-surface px-3.5 py-2.5 rounded-2xl border border-solid border-line">
             {/* Shift Timing */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: '#eff6ff', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-blue-500/12 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
                 <Clock size={18} />
               </div>
               <div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase' }}>
+                <div className="text-[11px] text-muted font-semibold uppercase tracking-wide">
                   {activePunchShift.shift_name || 'Regular Shift'}
                 </div>
-                <div style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                <div className="text-[15px] font-bold text-ink tabular-nums">
                   {punchShiftGraceInfo.startTime12} – {punchShiftGraceInfo.endTime12}
                 </div>
-                <div style={{ fontSize: '0.72rem', color: '#16a34a', fontWeight: 600 }}>
+                <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
                   {punchShiftGraceInfo.graceRange}
                 </div>
               </div>
             </div>
 
             {/* Short Leave 1 */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: '#f0fdf4', color: '#16a34a', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
                 <Sparkles size={18} />
               </div>
               <div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase' }}>
+                <div className="text-[11px] text-muted font-semibold uppercase tracking-wide">
                   {punchShiftGraceInfo.sl1Name}
                 </div>
-                <div style={{ fontSize: '0.92rem', fontWeight: 700, color: '#16a34a' }}>
+                <div className="text-[15px] font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
                   {shortLeaveUsage.remaining_20_min} / {punchShiftGraceInfo.sl1Quota} Remaining
                 </div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                <div className="text-[11px] text-muted">
                   Allowance: {punchShiftGraceInfo.sl1Mins} Mins Duration
                 </div>
               </div>
             </div>
 
             {/* Short Leave 2 */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: '#f5f3ff', color: '#7c3aed', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-violet-500/12 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0">
                 <Calendar size={18} />
               </div>
               <div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase' }}>
+                <div className="text-[11px] text-muted font-semibold uppercase tracking-wide">
                   {punchShiftGraceInfo.sl2Name}
                 </div>
-                <div style={{ fontSize: '0.92rem', fontWeight: 700, color: '#7c3aed' }}>
+                <div className="text-[15px] font-bold text-violet-600 dark:text-violet-400 tabular-nums">
                   {shortLeaveUsage.remaining_2_hr} / {punchShiftGraceInfo.sl2Quota} Remaining
                 </div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                <div className="text-[11px] text-muted">
                   Allowance: {punchShiftGraceInfo.sl2Mins} Mins Duration
                 </div>
               </div>
             </div>
 
             {/* Monthly Policy & Rules */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: '#fffbeb', color: '#d97706', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-500/12 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
                 <Info size={18} />
               </div>
               <div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase' }}>
+                <div className="text-[11px] text-muted font-semibold uppercase tracking-wide">
                   Monthly Policy
                 </div>
-                <div style={{ fontSize: '0.92rem', fontWeight: 700, color: '#d97706' }}>
+                <div className="text-[15px] font-bold text-amber-600 dark:text-amber-400 tabular-nums">
                   {shortLeaveUsage.total_used} / {punchShiftGraceInfo.totalSlQuota} Used
                 </div>
-                <div style={{ fontSize: '0.72rem', color: '#ef4444', fontWeight: 600 }}>
+                <div className="text-[11px] text-red-600 dark:text-red-400 font-semibold">
                   Mon-Sat: &lt; {punchShiftGraceInfo.minAbsentHours} = Absent
                 </div>
               </div>
@@ -5981,118 +5963,76 @@ export default function AttendanceModule({
           </div>
 
           {/* Employee Leave Balance Ledger (CL / SL / EL / Encashment Policy) */}
-          <div className="card" style={{
-            padding: '1.25rem',
-            background: 'var(--bg-surface)',
-            borderRadius: '16px',
-            border: '1px solid var(--border-light)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '1rem'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <Calendar size={18} color="var(--accent-color, #2563eb)" />
-                <h3 style={{ fontSize: '0.95rem', fontWeight: 700, margin: 0 }}>Leave Quota & Balance Ledger</h3>
-                <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', background: 'var(--bg-primary)', padding: '0.15rem 0.5rem', borderRadius: '6px' }}>Annual Quota</span>
+          <div className="crm-saas-card p-3.5 bg-view-surface rounded-2xl border border-solid border-line flex flex-col gap-2.5">
+            <div data-panel-toolbar="" className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                <Calendar size={18} className="text-accent" />
+                <h3 className="text-[15px] font-bold m-0 text-ink">Leave Quota & Balance Ledger</h3>
+                <span className="text-[11px] font-semibold text-muted bg-canvas px-2 py-0.5 rounded-md border border-solid border-line">Annual Quota</span>
               </div>
               <button
                 type="button"
                 onClick={() => setShowApplyLeaveModal(true)}
-                style={{
-                  background: 'rgba(37, 99, 235, 0.1)',
-                  color: 'var(--accent-color, #2563eb)',
-                  border: '1px solid rgba(37, 99, 235, 0.25)',
-                  padding: '0.35rem 0.75rem',
-                  borderRadius: '7px',
-                  fontSize: '0.78rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.3rem'
-                }}
+                className="bg-accent/10 hover:bg-accent/15 text-accent border border-solid border-accent/25 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1 transition-colors"
               >
                 + New Application
               </button>
             </div>
 
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
-              gap: '1rem'
-            }}>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,190px),1fr))] gap-4">
               {/* Casual Leave Card */}
-              <div style={{
-                background: 'var(--bg-primary)',
-                border: '1px solid var(--border-light)',
-                borderRadius: '12px',
-                padding: '1rem',
-                borderTop: '3px solid #2563eb'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
-                  <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Casual Leave (CL)</span>
-                  <span style={{ fontSize: '0.68rem', fontWeight: 700, color: '#2563eb', background: '#eff6ff', padding: '0.1rem 0.4rem', borderRadius: '4px' }}>Day-1 Unlocked</span>
+              <div className="crm-saas-card bg-view-surface border border-solid border-line border-t-[3px] border-t-blue-600 rounded-2xl p-4">
+                <div data-panel-toolbar="" className="flex items-center justify-between mb-1.5">
+                  <span className="text-xs font-bold text-muted">Casual Leave (CL)</span>
+                  <span className="text-[11px] font-bold text-blue-700 dark:text-blue-300 bg-blue-500/12 px-1.5 py-0.5 rounded">Day-1 Unlocked</span>
                 </div>
-                <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                  {leaveBalance?.cl?.remaining ?? 8} <span style={{ fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-secondary)' }}>/ {leaveBalance?.cl?.quota ?? 8} days left</span>
+                <div className="text-2xl font-extrabold text-ink tabular-nums">
+                  {leaveBalance?.cl?.remaining ?? 8} <span className="text-xs font-medium text-muted">/ {leaveBalance?.cl?.quota ?? 8} days left</span>
                 </div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.35rem' }}>
+                <div className="text-[11px] text-muted mt-1.5 tabular-nums">
                   Availed: {leaveBalance?.cl?.availed ?? 0} days
                 </div>
               </div>
 
               {/* Sick Leave Card */}
-              <div style={{
-                background: 'var(--bg-primary)',
-                border: '1px solid var(--border-light)',
-                borderRadius: '12px',
-                padding: '1rem',
-                borderTop: '3px solid #16a34a'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
-                  <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Sick Leave (SL)</span>
-                  <span style={{ fontSize: '0.68rem', fontWeight: 700, color: '#16a34a', background: '#f0fdf4', padding: '0.1rem 0.4rem', borderRadius: '4px' }}>Medical</span>
+              <div className="crm-saas-card bg-view-surface border border-solid border-line border-t-[3px] border-t-emerald-600 rounded-2xl p-4">
+                <div data-panel-toolbar="" className="flex items-center justify-between mb-1.5">
+                  <span className="text-xs font-bold text-muted">Sick Leave (SL)</span>
+                  <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/12 px-1.5 py-0.5 rounded">Medical</span>
                 </div>
-                <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                  {leaveBalance?.sl?.remaining ?? 6} <span style={{ fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-secondary)' }}>/ {leaveBalance?.sl?.quota ?? 6} days left</span>
+                <div className="text-2xl font-extrabold text-ink tabular-nums">
+                  {leaveBalance?.sl?.remaining ?? 6} <span className="text-xs font-medium text-muted">/ {leaveBalance?.sl?.quota ?? 6} days left</span>
                 </div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.35rem' }}>
+                <div className="text-[11px] text-muted mt-1.5 tabular-nums">
                   Availed: {leaveBalance?.sl?.availed ?? 0} days
                 </div>
               </div>
 
               {/* Earned Leave Card (with 1-Yr Lock-in) */}
-              <div style={{
-                background: 'var(--bg-primary)',
-                border: '1px solid var(--border-light)',
-                borderRadius: '12px',
-                padding: '1rem',
-                borderTop: '3px solid #9333ea'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
-                  <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Earned Leave (EL)</span>
+              <div className="crm-saas-card bg-view-surface border border-solid border-line border-t-[3px] border-t-purple-600 rounded-2xl p-4">
+                <div data-panel-toolbar="" className="flex items-center justify-between mb-1.5">
+                  <span className="text-xs font-bold text-muted">Earned Leave (EL)</span>
                   {leaveBalance?.el?.isLocked ? (
-                    <span style={{ fontSize: '0.68rem', fontWeight: 700, color: '#d97706', background: '#fef3c7', padding: '0.1rem 0.4rem', borderRadius: '4px' }}>🔒 1-Yr Lockin</span>
+                    <span className="text-[11px] font-bold text-amber-700 dark:text-amber-300 bg-amber-500/15 px-1.5 py-0.5 rounded">🔒 1-Yr Lockin</span>
                   ) : (
-                    <span style={{ fontSize: '0.68rem', fontWeight: 700, color: '#9333ea', background: '#faf5ff', padding: '0.1rem 0.4rem', borderRadius: '4px' }}>Unlocked</span>
+                    <span className="text-[11px] font-bold text-violet-700 dark:text-violet-300 bg-violet-500/15 px-1.5 py-0.5 rounded">Unlocked</span>
                   )}
                 </div>
                 {leaveBalance?.el?.isLocked ? (
                   <div>
-                    <div style={{ fontSize: '1rem', fontWeight: 700, color: '#d97706', marginTop: '0.2rem' }}>
+                    <div className="text-base font-bold text-amber-600 dark:text-amber-400 mt-1">
                       Locked during probation
                     </div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.3rem' }}>
+                    <div className="text-[11px] text-muted mt-1">
                       Unlocks after 12 months (Accrues {leaveBalance?.el?.quota || 15} days/yr; valid 3 yrs or encashable).
                     </div>
                   </div>
                 ) : (
                   <div>
-                    <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                      {leaveBalance?.el?.remaining ?? 15} <span style={{ fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-secondary)' }}>/ {leaveBalance?.el?.quota ?? 15} days left</span>
+                    <div className="text-2xl font-extrabold text-ink tabular-nums">
+                      {leaveBalance?.el?.remaining ?? 15} <span className="text-xs font-medium text-muted">/ {leaveBalance?.el?.quota ?? 15} days left</span>
                     </div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.35rem' }}>
+                    <div className="text-[11px] text-muted mt-1.5 tabular-nums">
                       Availed: {leaveBalance?.el?.availed ?? 0} days • Valid 3 yrs
                     </div>
                   </div>
@@ -6100,21 +6040,15 @@ export default function AttendanceModule({
               </div>
 
               {/* Compensatory Off (CPL) Card */}
-              <div style={{
-                background: 'var(--bg-primary)',
-                border: '1px solid var(--border-light)',
-                borderRadius: '12px',
-                padding: '1rem',
-                borderTop: '3px solid #4f46e5'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
-                  <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Compensatory Off (CPL)</span>
-                  <span style={{ fontSize: '0.68rem', fontWeight: 700, color: '#4f46e5', background: '#eef2ff', padding: '0.1rem 0.4rem', borderRadius: '4px' }}>Comp-Off</span>
+              <div className="crm-saas-card bg-view-surface border border-solid border-line border-t-[3px] border-t-indigo-600 rounded-2xl p-4">
+                <div data-panel-toolbar="" className="flex items-center justify-between mb-1.5">
+                  <span className="text-xs font-bold text-muted">Compensatory Off (CPL)</span>
+                  <span className="text-[11px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-500/12 px-1.5 py-0.5 rounded">Comp-Off</span>
                 </div>
-                <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                  {leaveBalance?.cpl?.balance ?? 0} <span style={{ fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-secondary)' }}>/ {leaveBalance?.cpl?.earned ?? 0} days earned</span>
+                <div className="text-2xl font-extrabold text-ink tabular-nums">
+                  {leaveBalance?.cpl?.balance ?? 0} <span className="text-xs font-medium text-muted">/ {leaveBalance?.cpl?.earned ?? 0} days earned</span>
                 </div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.35rem' }}>
+                <div className="text-[11px] text-muted mt-1.5 tabular-nums">
                   Availed: {leaveBalance?.cpl?.availed ?? 0} days • Valid {leaveBalance?.cpl?.validityDays ?? 60} days
                 </div>
               </div>
@@ -6128,110 +6062,59 @@ export default function AttendanceModule({
       {/* TAB: MY LEAVES (DEDICATED LEAVE APPLICATIONS & BALANCE VIEW)                                */}
       {/* ========================================================================================= */}
       {activeTab === 'my_leaves' && visibleTabs.some(t => t.id === 'my_leaves') && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-          
-          {/* Header Action Card */}
-          <div className="card" style={{
-            padding: '1.25rem',
-            background: 'var(--bg-surface)',
-            borderRadius: '16px',
-            border: '1px solid var(--border-light)',
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '1rem'
-          }}>
-            <div>
-              <h2 style={{ fontSize: '1.2rem', fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <Calendar size={20} style={{ color: 'var(--accent-color)' }} />
-                <span>My Leave Applications & Balances</span>
-              </h2>
-              <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', margin: '0.2rem 0 0 0' }}>
-                Apply for leaves and track your approval status from HOD / Manager
-              </p>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                onClick={() => setShowApplyLeaveModal(true)}
-                className="btn-action-primary"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.45rem',
-                  padding: '0.6rem 1.15rem',
-                  borderRadius: '10px',
-                  background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
-                  color: '#ffffff',
-                  fontWeight: 600,
-                  fontSize: '0.86rem',
-                  border: 'none',
-                  cursor: 'pointer',
-                  boxShadow: '0 2px 8px rgba(37,99,235,0.25)'
-                }}
-              >
-                <Calendar size={15} /> Apply Leave
-              </button>
-            </div>
-          </div>
-
+        <div className="flex flex-col gap-2.5">
           {/* Leave Balance Summary KPI Cards */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-            gap: '1rem'
-          }}>
-            <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '12px', padding: '1rem', borderTop: '3px solid #059669' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
-                <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Casual Leave (CL)</span>
-                <span style={{ fontSize: '0.68rem', fontWeight: 700, color: '#059669', background: '#ecfdf5', padding: '0.1rem 0.4rem', borderRadius: '4px' }}>Paid</span>
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-2.5">
+            <div className="crm-saas-card bg-view-surface border border-solid border-line border-t-[3px] border-t-emerald-600 rounded-xl p-3">
+              <div data-panel-toolbar="" className="flex items-center justify-between mb-1.5">
+                <span className="text-xs font-bold text-muted">Casual Leave (CL)</span>
+                <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/12 px-1.5 py-0.5 rounded">Paid</span>
               </div>
-              <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                {leaveBalance?.cl?.remaining ?? 12} <span style={{ fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-secondary)' }}>/ {leaveBalance?.cl?.quota ?? 12} days left</span>
+              <div className="text-2xl font-extrabold text-ink tabular-nums">
+                {leaveBalance?.cl?.remaining ?? 12} <span className="text-xs font-medium text-muted">/ {leaveBalance?.cl?.quota ?? 12} days left</span>
               </div>
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.35rem' }}>
+              <div className="text-[11px] text-muted mt-1.5 tabular-nums">
                 Availed: {leaveBalance?.cl?.availed ?? 0} days
               </div>
             </div>
 
-            <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '12px', padding: '1rem', borderTop: '3px solid #2563eb' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
-                <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Sick Leave (SL)</span>
-                <span style={{ fontSize: '0.68rem', fontWeight: 700, color: '#2563eb', background: '#eff6ff', padding: '0.1rem 0.4rem', borderRadius: '4px' }}>Paid</span>
+            <div className="crm-saas-card bg-view-surface border border-solid border-line border-t-[3px] border-t-blue-600 rounded-2xl p-4">
+              <div data-panel-toolbar="" className="flex items-center justify-between mb-1.5">
+                <span className="text-xs font-bold text-muted">Sick Leave (SL)</span>
+                <span className="text-[11px] font-bold text-blue-700 dark:text-blue-300 bg-blue-500/12 px-1.5 py-0.5 rounded">Paid</span>
               </div>
-              <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                {leaveBalance?.sl?.remaining ?? 7} <span style={{ fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-secondary)' }}>/ {leaveBalance?.sl?.quota ?? 7} days left</span>
+              <div className="text-2xl font-extrabold text-ink tabular-nums">
+                {leaveBalance?.sl?.remaining ?? 7} <span className="text-xs font-medium text-muted">/ {leaveBalance?.sl?.quota ?? 7} days left</span>
               </div>
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.35rem' }}>
+              <div className="text-[11px] text-muted mt-1.5 tabular-nums">
                 Availed: {leaveBalance?.sl?.availed ?? 0} days
               </div>
             </div>
 
             {leaveBalance?.el && (
-              <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '12px', padding: '1rem', borderTop: '3px solid #d97706' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
-                  <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Earned Leave (EL)</span>
-                  <span style={{ fontSize: '0.68rem', fontWeight: 700, color: '#d97706', background: '#fffbeb', padding: '0.1rem 0.4rem', borderRadius: '4px' }}>Privilege</span>
+              <div className="crm-saas-card bg-view-surface border border-solid border-line border-t-[3px] border-t-amber-600 rounded-2xl p-4">
+                <div data-panel-toolbar="" className="flex items-center justify-between mb-1.5">
+                  <span className="text-xs font-bold text-muted">Earned Leave (EL)</span>
+                  <span className="text-[11px] font-bold text-amber-700 dark:text-amber-300 bg-amber-500/12 px-1.5 py-0.5 rounded">Privilege</span>
                 </div>
-                <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                  {leaveBalance?.el?.remaining ?? 15} <span style={{ fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-secondary)' }}>/ {leaveBalance?.el?.quota ?? 15} days left</span>
+                <div className="text-2xl font-extrabold text-ink tabular-nums">
+                  {leaveBalance?.el?.remaining ?? 15} <span className="text-xs font-medium text-muted">/ {leaveBalance?.el?.quota ?? 15} days left</span>
                 </div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.35rem' }}>
+                <div className="text-[11px] text-muted mt-1.5 tabular-nums">
                   Availed: {leaveBalance?.el?.availed ?? 0} days
                 </div>
               </div>
             )}
 
-            <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '12px', padding: '1rem', borderTop: '3px solid #4f46e5' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
-                <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Compensatory Off (CPL)</span>
-                <span style={{ fontSize: '0.68rem', fontWeight: 700, color: '#4f46e5', background: '#eef2ff', padding: '0.1rem 0.4rem', borderRadius: '4px' }}>Comp-Off</span>
+            <div className="crm-saas-card bg-view-surface border border-solid border-line border-t-[3px] border-t-indigo-600 rounded-2xl p-4">
+              <div data-panel-toolbar="" className="flex items-center justify-between mb-1.5">
+                <span className="text-xs font-bold text-muted">Compensatory Off (CPL)</span>
+                <span className="text-[11px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-500/12 px-1.5 py-0.5 rounded">Comp-Off</span>
               </div>
-              <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                {leaveBalance?.cpl?.balance ?? 0} <span style={{ fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-secondary)' }}>/ {leaveBalance?.cpl?.earned ?? 0} days earned</span>
+              <div className="text-2xl font-extrabold text-ink tabular-nums">
+                {leaveBalance?.cpl?.balance ?? 0} <span className="text-xs font-medium text-muted">/ {leaveBalance?.cpl?.earned ?? 0} days earned</span>
               </div>
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.35rem' }}>
+              <div className="text-[11px] text-muted mt-1.5 tabular-nums">
                 Availed: {leaveBalance?.cpl?.availed ?? 0} days
               </div>
             </div>
@@ -6258,126 +6141,68 @@ export default function AttendanceModule({
       {/* TAB 2: MY MONTHLY ATTENDANCE */}
       {/* ========================================================================================= */}
       {activeTab === 'monthly_logs' && visibleTabs.some(t => t.id === 'monthly_logs') && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+        <div className="flex flex-col gap-2.5">
           
           {/* Monthly Attendance KPIs & History Matrix */}
-          <div className="card" style={{ padding: '1.25rem', background: 'var(--bg-surface)', borderRadius: '16px', border: '1px solid var(--border-light)' }}>
-            
-            {/* Header with Month/Year picker and View Toggle */}
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', marginBottom: '1.25rem' }}>
-              <div>
-                <h2 style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>My Monthly Attendance</h2>
-                <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '0.15rem 0 0 0' }}>
-                  Detailed punch records, shift status, working hours, and regularized days
-                </p>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginLeft: 'auto', flexShrink: 0, justifyContent: 'flex-end' }}>
-                {/* Month selector */}
-                <select
-                  value={historyMonth}
-                  onChange={(e) => setHistoryMonth(parseInt(e.target.value, 10))}
-                  style={{
-                    padding: '0.45rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-primary)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.82rem',
-                    fontWeight: 600,
-                    outline: 'none'
-                  }}
-                >
-                  {Array.from({ length: 12 }, (_, i) => i + 1).map(m => (
-                    <option key={m} value={m}>
-                      {new Date(2000, m - 1, 1).toLocaleString('en-US', { month: 'long' })}
-                    </option>
-                  ))}
-                </select>
-
-                {/* Year selector */}
-                <select
-                  value={historyYear}
-                  onChange={(e) => setHistoryYear(parseInt(e.target.value, 10))}
-                  style={{
-                    padding: '0.45rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-primary)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.82rem',
-                    fontWeight: 600,
-                    outline: 'none'
-                  }}
-                >
-                  {[historyYear - 1, historyYear, historyYear + 1].map(y => (
-                    <option key={y} value={y}>{y}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
+          <div className="crm-saas-card p-3 bg-view-surface rounded-2xl border border-solid border-line">
             {/* KPI Summary Cards */}
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
-              gap: '0.75rem',
-              marginBottom: '1.25rem'
-            }}>
-              <div style={{ padding: '0.85rem', borderRadius: '12px', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', textAlign: 'center' }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600 }}>DAYS PRESENT</span>
-                <span style={{ fontSize: '1.35rem', fontWeight: 800, color: '#16a34a' }}>{historySummary.totalPresent || 0}</span>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,120px),1fr))] gap-2 mb-3">
+              <div className="p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
+                <span className="text-[10.5px] text-muted block font-semibold tracking-wide">DAYS PRESENT</span>
+                <span className="text-lg font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">{historySummary.totalPresent || 0}</span>
               </div>
-              <div style={{ padding: '0.85rem', borderRadius: '12px', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', textAlign: 'center' }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600 }}>ABSENT</span>
-                <span style={{ fontSize: '1.35rem', fontWeight: 800, color: '#dc2626' }}>{historySummary.totalAbsent || 0}</span>
+              <div className="p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
+                <span className="text-[10.5px] text-muted block font-semibold tracking-wide">ABSENT</span>
+                <span className="text-lg font-extrabold text-red-600 dark:text-red-400 tabular-nums">{historySummary.totalAbsent || 0}</span>
               </div>
-              <div style={{ padding: '0.85rem', borderRadius: '12px', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', textAlign: 'center' }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600 }}>HALF DAYS</span>
-                <span style={{ fontSize: '1.35rem', fontWeight: 800, color: '#ea580c' }}>{historySummary.totalHalfDay || 0}</span>
+              <div className="p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
+                <span className="text-[10.5px] text-muted block font-semibold tracking-wide">HALF DAYS</span>
+                <span className="text-lg font-extrabold text-orange-600 dark:text-orange-400 tabular-nums">{historySummary.totalHalfDay || 0}</span>
               </div>
-              <div style={{ padding: '0.85rem', borderRadius: '12px', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', textAlign: 'center' }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600 }}>LATE IN</span>
-                <span style={{ fontSize: '1.35rem', fontWeight: 800, color: '#d97706' }}>{historySummary.totalLate || 0}</span>
+              <div className="p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
+                <span className="text-[10.5px] text-muted block font-semibold tracking-wide">LATE IN</span>
+                <span className="text-lg font-extrabold text-amber-600 dark:text-amber-400 tabular-nums">{historySummary.totalLate || 0}</span>
               </div>
-              <div style={{ padding: '0.85rem', borderRadius: '12px', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', textAlign: 'center' }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600 }}>MISSED PUNCH</span>
-                <span style={{ fontSize: '1.35rem', fontWeight: 800, color: '#ef4444' }}>{historySummary.totalMissedPunches || 0}</span>
+              <div className="p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
+                <span className="text-[10.5px] text-muted block font-semibold tracking-wide">MISSED PUNCH</span>
+                <span className="text-lg font-extrabold text-red-500 dark:text-red-400 tabular-nums">{historySummary.totalMissedPunches || 0}</span>
               </div>
-              <div style={{ padding: '0.85rem', borderRadius: '12px', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', textAlign: 'center' }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600 }}>REGULARIZED</span>
-                <span style={{ fontSize: '1.35rem', fontWeight: 800, color: '#4f46e5' }}>{historySummary.totalRegularized || 0}</span>
+              <div className="p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
+                <span className="text-[10.5px] text-muted block font-semibold tracking-wide">REGULARIZED</span>
+                <span className="text-lg font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums">{historySummary.totalRegularized || 0}</span>
               </div>
-              <div style={{ padding: '0.85rem', borderRadius: '12px', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', textAlign: 'center' }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600 }}>TOTAL HOURS</span>
-                <span style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--accent-color)' }}>{historySummary.totalHoursFormatted || '0h'}</span>
+              <div className="p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
+                <span className="text-[10.5px] text-muted block font-semibold tracking-wide">TOTAL HOURS</span>
+                <span className="text-lg font-extrabold text-accent tabular-nums">{historySummary.totalHoursFormatted || '0h'}</span>
               </div>
             </div>
 
             {/* Attendance History Table */}
-            <div style={{ overflowX: 'auto', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
-              <MobileTableView id="Attendance/AttendanceModule-1" view={monthlyViewMode} hideToggle={true}><table style={{ width: '100%', minWidth: '100%', tableLayout: 'fixed', borderCollapse: 'separate', borderSpacing: 0, textAlign: 'left', fontSize: '0.84rem' }}>
+            <AttendanceGrid id="monthly" widths={{ date: 144, day: 98, inTime: 125, outTime: 125, hours: 120, status: 200, remarks: 240, actions: 120 }}
+              rows={historyRecords} filters={[historyYear, historyMonth]}>
+              {(grid, mapRows) => (
+              <MobileTableView id="Attendance/AttendanceModule-1" view={monthlyViewMode} hideToggle={true}><table data-column-resize-managed="true" className="w-full table-fixed border-collapse text-left text-[13px]" style={{ minWidth: grid.minWidth }}>
                 <thead>
-                  <tr style={{ background: 'var(--bg-primary)', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)' }}>
-                    <th style={{ width: '12%', padding: '0.75rem 1rem', fontWeight: 600 }}>Date</th>
-                    <th style={{ width: '8%', padding: '0.75rem 1rem', fontWeight: 600 }}>Day</th>
-                    <th style={{ width: '11%', padding: '0.75rem 1rem', fontWeight: 600 }}>In Time</th>
-                    <th style={{ width: '11%', padding: '0.75rem 1rem', fontWeight: 600 }}>Out Time</th>
-                    <th style={{ width: '11%', padding: '0.75rem 1rem', fontWeight: 600 }}>Total Hours</th>
-                    <th style={{ width: '17%', padding: '0.75rem 1rem', fontWeight: 600 }}>Status & Short Leave</th>
-                    <th style={{ width: '21%', padding: '0.75rem 1rem', fontWeight: 600 }}>Method / Shift Remarks</th>
-                    <th style={{ width: '9%', padding: '0.75rem 1rem', fontWeight: 600, textAlign: 'right' }}>Action</th>
+                  <tr className="bg-canvas border-b border-solid border-line text-muted">
+                    <th className="py-3 px-4 font-semibold" style={grid.column('date')}>Date{grid.handle('date')}</th>
+                    <th className="py-3 px-4 font-semibold" style={grid.column('day')}>Day{grid.handle('day')}</th>
+                    <th className="py-3 px-4 font-semibold" style={grid.column('inTime')}>In Time{grid.handle('inTime')}</th>
+                    <th className="py-3 px-4 font-semibold" style={grid.column('outTime')}>Out Time{grid.handle('outTime')}</th>
+                    <th className="py-3 px-4 font-semibold" style={grid.column('hours')}>Total Hours{grid.handle('hours')}</th>
+                    <th className="py-3 px-4 font-semibold" style={grid.column('status')}>Status & Short Leave{grid.handle('status')}</th>
+                    <th className="py-3 px-4 font-semibold" style={grid.column('remarks')}>Method / Shift Remarks{grid.handle('remarks')}</th>
+                    <th className="py-3 px-4 font-semibold text-right" style={grid.column('actions')}>Action</th>
                   </tr>
                 </thead>
                 <tbody>
                   {historyRecords.length === 0 ? (
                     <tr>
-                      <td colSpan={8} style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                      <td colSpan={8} className="p-10 text-center text-muted">
                         No attendance records logged for this month.
                       </td>
                     </tr>
                   ) : (
-                    historyRecords.map((r, idx) => {
+                    mapRows((r, idx) => {
                       const d = new Date(r.attendance_date + 'T00:00:00');
                       const dayName = d.toLocaleDateString('en-US', { weekday: 'short' });
                       const hasMissingPunch = (!r.in_time || !r.out_time) && r.attendance_date !== getTodayDateString();
@@ -6385,32 +6210,29 @@ export default function AttendanceModule({
                       return (
                         <tr
                           key={r.id || idx}
-                          style={{
-                            borderBottom: '1px solid var(--border-light)',
-                            backgroundColor: idx % 2 === 0 ? 'transparent' : 'var(--table-alt-row, rgba(0,0,0,0.01))'
-                          }}
+                          className={`border-b border-solid border-line transition-colors hover:bg-view-raised/60 ${idx % 2 === 1 ? 'bg-view-raised/30' : ''}`}
                         >
-                          <td style={{ padding: '0.75rem 1rem', fontWeight: 600 }}>{r.attendance_date}</td>
-                          <td style={{ padding: '0.75rem 1rem', color: 'var(--text-secondary)' }}>{dayName}</td>
-                          <td style={{ padding: '0.75rem 1rem', color: r.in_time ? 'var(--text-primary)' : '#ef4444', fontWeight: r.in_time ? 500 : 600 }}>
+                          <td className="py-3 px-4 font-semibold text-ink tabular-nums">{r.attendance_date}</td>
+                          <td className="py-3 px-4 text-muted">{dayName}</td>
+                          <td className={`py-3 px-4 tabular-nums ${r.in_time ? 'text-ink font-medium' : 'text-red-500 font-semibold'}`}>
                             {r.in_time ? formatTimeIST(r.in_time) : 'Missed In'}
                           </td>
-                          <td style={{ padding: '0.75rem 1rem', color: r.out_time ? 'var(--text-primary)' : (r.attendance_date === getTodayDateString() ? 'var(--text-secondary)' : '#ef4444'), fontWeight: r.out_time ? 500 : 600 }}>
+                          <td className={`py-3 px-4 tabular-nums ${r.out_time ? 'text-ink font-medium' : (r.attendance_date === getTodayDateString() ? 'text-muted font-semibold' : 'text-red-500 font-semibold')}`}>
                             {r.out_time ? formatTimeIST(r.out_time) : (r.attendance_date === getTodayDateString() ? 'Working...' : 'Missed Out')}
                           </td>
-                          <td style={{ padding: '0.75rem 1rem', fontWeight: 600, color: 'var(--accent-color)' }}>
+                          <td className="py-3 px-4 font-semibold text-accent tabular-nums">
                             {formatMinutesToHours(r.total_working_minutes)}
                           </td>
-                          <td style={{ padding: '0.75rem 1rem' }}>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', alignItems: 'flex-start' }}>
+                          <td className="py-3 px-4">
+                            <div className="flex flex-col gap-1 items-start">
                               {renderStatusBadge(r.status, r.is_regularized, r.remarks)}
                               {renderShortLeaveBadge(r)}
                             </div>
                           </td>
-                          <td style={{ padding: '0.75rem 1rem', fontSize: '0.78rem', color: 'var(--text-secondary)', maxWidth: '280px' }}>
+                          <td className="py-3 px-4 text-xs text-muted max-w-[280px]">
                             {(() => {
                               if (r.is_regularized) {
-                                return <span title={r.remarks} style={{ color: '#4f46e5', fontWeight: 500 }}>Regularized by HOD</span>;
+                                return <span title={r.remarks} className="text-indigo-600 dark:text-indigo-400 font-medium">Regularized by HOD</span>;
                               }
                               const cleanRem = (r.remarks || '').replace(/\[SessionStart:[^\]]+\]/gi, '').trim();
                               // Strip internal bracketed session tags from table cell, keeping clean remark for display
@@ -6418,10 +6240,10 @@ export default function AttendanceModule({
                               const sessionCount = (cleanRem.match(/\[P\d+\s+OUT:/gi) || []).length;
 
                               return (
-                                <span title={cleanRem || r.in_method || 'WEB_PUNCH'} style={{ lineHeight: 1.35, display: 'inline-block' }}>
+                                <span title={cleanRem || r.in_method || 'WEB_PUNCH'} className="leading-snug inline-block">
                                   {mainText || (sessionCount > 0 ? `${sessionCount} Session${sessionCount > 1 ? 's' : ''} Completed` : (r.in_method || 'WEB_PUNCH'))}
                                   {sessionCount > 1 && (
-                                    <span style={{ display: 'inline-block', marginLeft: '0.35rem', fontSize: '0.68rem', padding: '1px 5px', borderRadius: '4px', background: '#e0f2fe', color: '#0369a1', fontWeight: 600 }}>
+                                    <span className="inline-block ml-1.5 text-[11px] px-1.5 py-0.5 rounded bg-blue-500/12 text-blue-700 dark:text-blue-300 font-semibold">
                                       {sessionCount} Sessions
                                     </span>
                                   )}
@@ -6429,26 +6251,17 @@ export default function AttendanceModule({
                               );
                             })()}
                           </td>
-                          <td style={{ padding: '0.75rem 1rem', textAlign: 'right' }}>
+                          <td className="py-3 px-4 text-right">
                             {hasMissingPunch || r.status === 'MISSED_PUNCH' || !r.out_time ? (
                               <button
                                 type="button"
                                 onClick={() => handleOpenRegularizeForDate(r.attendance_date, r)}
-                                style={{
-                                  padding: '0.25rem 0.55rem',
-                                  borderRadius: '6px',
-                                  border: '1px solid #c7d2fe',
-                                  background: '#eef2ff',
-                                  color: '#4338ca',
-                                  fontSize: '0.75rem',
-                                  fontWeight: 600,
-                                  cursor: 'pointer'
-                                }}
+                                className="px-2.5 py-1 rounded-md border border-solid border-indigo-500/30 bg-indigo-500/12 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-xs font-semibold cursor-pointer transition-colors"
                               >
                                 Regularize
                               </button>
                             ) : (
-                              <span style={{ color: 'var(--text-secondary)', fontSize: '0.75rem' }}>—</span>
+                              <span className="text-muted text-xs">—</span>
                             )}
                           </td>
                         </tr>
@@ -6457,7 +6270,8 @@ export default function AttendanceModule({
                   )}
                 </tbody>
               </table></MobileTableView>
-            </div>
+               )}
+            </AttendanceGrid>
 
           </div>
 
@@ -6468,168 +6282,116 @@ export default function AttendanceModule({
       {/* TAB 2: MISSING PUNCH REGULARIZATION (APPLY & MY REQUESTS) */}
       {/* ========================================================================================= */}
       {activeTab === 'regularization' && visibleTabs.some(t => t.id === 'regularization') && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-          
-          {/* Header Action Card */}
-          <div className="card" style={{
-            padding: '1.25rem',
-            background: 'var(--bg-surface)',
-            borderRadius: '16px',
-            border: '1px solid var(--border-light)',
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '1rem'
-          }}>
-            <div>
-              <h2 style={{ fontSize: '1.2rem', fontWeight: 700, margin: 0 }}>My Missing Punch</h2>
-              <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', margin: '0.2rem 0 0 0' }}>
-                Track the status of your missing attendance applications submitted for HOD approval
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => handleOpenRegularizeForDate(getTodayDateString())}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.45rem',
-                padding: '0.6rem 1.1rem',
-                borderRadius: '10px',
-                border: 'none',
-                background: 'var(--accent-color)',
-                color: '#ffffff',
-                fontWeight: 600,
-                fontSize: '0.88rem',
-                cursor: 'pointer',
-                boxShadow: '0 4px 12px rgba(59, 130, 246, 0.25)'
-              }}
-            >
-              <Send size={16} /> Apply New Missing Attendance
-            </button>
-          </div>
-
+        <div className="flex flex-col gap-2.5">
           {/* User's Requests Table */}
-          <div className="card" style={{ padding: '1.25rem', background: 'var(--bg-surface)', borderRadius: '16px', border: '1px solid var(--border-light)' }}>
-            
-            {/* Header */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
-              <div>
-                <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)' }}>Application Records</h3>
-                <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Track submission history and approval decisions ({myRequests.length} records)</p>
+          <div className="crm-saas-card p-3 bg-view-surface rounded-2xl border border-solid border-line">
+            <div data-panel-toolbar="" className="flex items-center justify-between flex-wrap gap-2 mb-2.5">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="m-0 text-sm font-bold text-ink">Application Records</h3>
+                <span className="text-[11px] text-muted tabular-nums">({myRequests.length} records)</span>
               </div>
             </div>
 
-            <div style={{ overflowX: 'auto', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
-              <MobileTableView id="Attendance/AttendanceModule-2" view={regularizationViewMode} hideToggle={true}><table style={{ width: '100%', minWidth: '100%', tableLayout: 'fixed', borderCollapse: 'separate', borderSpacing: 0, textAlign: 'left', fontSize: '0.84rem' }}>
+            <AttendanceGrid id="requests" widths={{ applied: 155, date: 155, type: 145, requested: 165, reason: 220, hod: 170, status: 130, decision: 210, actions: 138 }}
+              rows={myRequests}>
+              {(grid, mapRows) => (
+              <MobileTableView id="Attendance/AttendanceModule-2" view={regularizationViewMode} hideToggle={true}><table data-column-resize-managed="true" className="w-full table-fixed border-collapse text-left text-[13px]" style={{ minWidth: grid.minWidth }}>
                 <thead>
-                  <tr style={{ background: 'var(--bg-primary)', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)' }}>
-                    <th style={{ width: '11%', padding: '0.75rem 1rem', fontWeight: 600 }}>Applied On</th>
-                    <th style={{ width: '10%', padding: '0.75rem 1rem', fontWeight: 600 }}>Missing Date</th>
-                    <th style={{ width: '10%', padding: '0.75rem 1rem', fontWeight: 600 }}>Missing Type</th>
-                    <th style={{ width: '14%', padding: '0.75rem 1rem', fontWeight: 600 }}>Requested Punch Times</th>
-                    <th style={{ width: '16%', padding: '0.75rem 1rem', fontWeight: 600 }}>Reason & Remarks</th>
-                    <th style={{ width: '12%', padding: '0.75rem 1rem', fontWeight: 600 }}>Assigned HOD</th>
-                    <th style={{ width: '10%', padding: '0.75rem 1rem', fontWeight: 600 }}>Status</th>
-                    <th style={{ width: '10%', padding: '0.75rem 1rem', fontWeight: 600 }}>HOD Action / Remarks</th>
-                    <th style={{ width: '7%', padding: '0.75rem 1rem', fontWeight: 600, textAlign: 'right' }}>Action</th>
+                  <tr className="bg-canvas border-b border-solid border-line text-muted">
+                    <th className="py-3 px-4 font-semibold" style={grid.column('applied')}>Applied On{grid.handle('applied')}</th>
+                    <th className="py-3 px-4 font-semibold" style={grid.column('date')}>Missing Date{grid.handle('date')}</th>
+                    <th className="py-3 px-4 font-semibold" style={grid.column('type')}>Missing Type{grid.handle('type')}</th>
+                    <th className="py-3 px-4 font-semibold" style={grid.column('requested')}>Requested Punch Times{grid.handle('requested')}</th>
+                    <th className="py-3 px-4 font-semibold" style={grid.column('reason')}>Reason & Remarks{grid.handle('reason')}</th>
+                    <th className="py-3 px-4 font-semibold" style={grid.column('hod')}>Assigned HOD{grid.handle('hod')}</th>
+                    <th className="py-3 px-4 font-semibold" style={grid.column('status')}>Status{grid.handle('status')}</th>
+                    <th className="py-3 px-4 font-semibold" style={grid.column('decision')}>HOD Action / Remarks{grid.handle('decision')}</th>
+                    <th className="py-3 px-4 font-semibold text-right" style={grid.column('actions')}>Action</th>
                   </tr>
                 </thead>
                 <tbody>
                   {myRequests.length === 0 ? (
                     <tr>
-                      <td colSpan={9} style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                      <td colSpan={9} className="p-10 text-center text-muted">
                         You have not submitted any regularization requests yet.
                       </td>
                     </tr>
                   ) : (
-                    myRequests.map((r, idx) => {
+                    mapRows((r, idx) => {
                       const reqInFormatted = r.requested_in_time ? formatTimeIST(r.requested_in_time) : '—';
                       const reqOutFormatted = r.requested_out_time ? formatTimeIST(r.requested_out_time) : '—';
 
                       return (
-                        <tr key={r.id || idx} style={{ borderBottom: '1px solid var(--border-light)', backgroundColor: idx % 2 === 0 ? 'transparent' : 'var(--table-alt-row, rgba(0,0,0,0.01))' }}>
-                          <td style={{ padding: '0.75rem 1rem', color: 'var(--text-secondary)' }}>
-                            <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{formatDateIST(r.created_at)}</div>
-                            <div style={{ fontSize: '0.72rem' }}>{formatTimeIST(r.created_at)} IST</div>
+                        <tr key={r.id || idx} className={`border-b border-solid border-line transition-colors hover:bg-view-raised/60 ${idx % 2 === 1 ? 'bg-view-raised/30' : ''}`}>
+                          <td className="py-3 px-4 text-muted tabular-nums">
+                            <div className="font-semibold text-ink">{formatDateIST(r.created_at)}</div>
+                            <div className="text-[11px]">{formatTimeIST(r.created_at)} IST</div>
                           </td>
-                          <td style={{ padding: '0.75rem 1rem', fontWeight: 600 }}>{r.attendance_date}</td>
-                          <td style={{ padding: '0.75rem 1rem' }}>
-                            <span style={{ fontSize: '0.75rem', padding: '0.15rem 0.5rem', borderRadius: '4px', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', fontWeight: 600 }}>
+                          <td className="py-3 px-4 font-semibold text-ink tabular-nums">{r.attendance_date}</td>
+                          <td className="py-3 px-4">
+                            <span className="text-xs px-2 py-0.5 rounded bg-canvas border border-solid border-line font-semibold text-ink">
                               {r.request_type === 'MISSED_IN' ? 'In Time Only' : (r.request_type === 'MISSED_OUT' ? 'Out Time Only' : 'Both In & Out')}
                             </span>
                           </td>
-                          <td style={{ padding: '0.75rem 1rem' }}>
-                            <div style={{ fontSize: '0.8rem', fontWeight: 500 }}>
-                              {r.request_type !== 'MISSED_OUT' && <span style={{ color: '#16a34a' }}>In: {reqInFormatted} </span>}
-                              {r.request_type !== 'MISSED_IN' && <span style={{ color: '#dc2626' }}>Out: {reqOutFormatted}</span>}
+                          <td className="py-3 px-4">
+                            <div className="text-xs font-medium tabular-nums">
+                              {r.request_type !== 'MISSED_OUT' && <span className="text-emerald-600 dark:text-emerald-400">In: {reqInFormatted} </span>}
+                              {r.request_type !== 'MISSED_IN' && <span className="text-red-600 dark:text-red-400">Out: {reqOutFormatted}</span>}
                             </div>
                           </td>
-                          <td style={{ padding: '0.75rem 1rem', maxWidth: '200px' }}>
-                            <div style={{ fontWeight: 600, fontSize: '0.8rem' }}>{r.reason_type}</div>
-                            <div style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          <td className="py-3 px-4 max-w-[200px]">
+                            <div className="font-semibold text-xs text-ink">{r.reason_type}</div>
+                            <div className="text-muted text-xs truncate">
                               {r.reason_details}
                             </div>
                           </td>
-                          <td style={{ padding: '0.75rem 1rem', color: 'var(--text-secondary)', fontSize: '0.8rem' }}>
+                          <td className="py-3 px-4 text-muted text-xs">
                             {r.assigned_hod_name || r.assigned_hod_email || 'HOD / Manager'}
                           </td>
-                          <td style={{ padding: '0.75rem 1rem' }}>
+                          <td className="py-3 px-4">
                             {r.status === 'PENDING' && (
-                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.2rem 0.55rem', borderRadius: '12px', fontSize: '0.75rem', fontWeight: 600, background: '#fef3c7', color: '#92400e' }}>
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-solid border-amber-500/25">
                                 <Clock size={12} /> Pending HOD
                               </span>
                             )}
                             {r.status === 'APPROVED' && (
-                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.2rem 0.55rem', borderRadius: '12px', fontSize: '0.75rem', fontWeight: 600, background: '#dcfce7', color: '#166534' }}>
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-solid border-emerald-500/25">
                                 <CheckCircle2 size={12} /> Approved
                               </span>
                             )}
                             {r.status === 'REJECTED' && (
-                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.2rem 0.55rem', borderRadius: '12px', fontSize: '0.75rem', fontWeight: 600, background: '#fee2e2', color: '#991b1b' }}>
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-500/15 text-red-800 dark:text-red-300 border border-solid border-red-500/25">
                                 <XCircle size={12} /> Rejected
                               </span>
                             )}
                             {r.status === 'CANCELLED' && (
-                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.2rem 0.55rem', borderRadius: '12px', fontSize: '0.75rem', fontWeight: 600, background: '#f1f5f9', color: '#475569' }}>
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-view-raised text-muted border border-solid border-view-border">
                                 <XCircle size={12} /> Cancelled
                               </span>
                             )}
                           </td>
-                          <td style={{ padding: '0.75rem 1rem', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                          <td className="py-3 px-4 text-xs text-muted">
                             {r.action_at ? (
                               <div>
-                                <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{r.action_by_name || (r.status === 'CANCELLED' ? 'You' : 'HOD')}: </span>
+                                <span className="font-medium text-ink">{r.action_by_name || (r.status === 'CANCELLED' ? 'You' : 'HOD')}: </span>
                                 <span>{r.action_remarks || (r.status === 'APPROVED' ? 'Approved' : (r.status === 'CANCELLED' ? 'Cancelled by employee' : 'Rejected'))}</span>
                               </div>
                             ) : (
                               'Waiting for review'
                             )}
                           </td>
-                          <td style={{ padding: '0.75rem 1rem', textAlign: 'right' }}>
+                          <td className="py-3 px-4 text-right">
                             {r.status === 'PENDING' ? (
                               <button
                                 type="button"
                                 disabled={cancellingRequestId === r.id}
                                 onClick={() => handleCancelRegularization(r)}
-                                style={{
-                                  padding: '0.28rem 0.65rem',
-                                  borderRadius: '6px',
-                                  border: '1px solid #fecaca',
-                                  background: '#fef2f2',
-                                  color: '#dc2626',
-                                  fontSize: '0.75rem',
-                                  fontWeight: 600,
-                                  cursor: cancellingRequestId === r.id ? 'not-allowed' : 'pointer',
-                                  opacity: cancellingRequestId === r.id ? 0.65 : 1
-                                }}
+                                className="px-2.5 py-1 rounded-md border border-solid border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-red-700 dark:text-red-300 text-xs font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 transition-colors"
                               >
                                 {cancellingRequestId === r.id ? 'Cancelling...' : 'Cancel'}
                               </button>
                             ) : (
-                              <span style={{ color: 'var(--text-secondary)', fontSize: '0.75rem' }}>—</span>
+                              <span className="text-muted text-xs">—</span>
                             )}
                           </td>
                         </tr>
@@ -6638,7 +6400,8 @@ export default function AttendanceModule({
                   )}
                 </tbody>
               </table></MobileTableView>
-            </div>
+               )}
+            </AttendanceGrid>
           </div>
 
         </div>
@@ -6648,539 +6411,36 @@ export default function AttendanceModule({
       {/* TAB 3: HOD APPROVALS CONSOLE (FOR MANAGERS / HOD / ADMIN) */}
       {/* ========================================================================================= */}
       {activeTab === 'hod_approvals' && visibleTabs.some(t => t.id === 'hod_approvals') && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-          
-          {/* Top Filter Bar */}
-          <div className="card" style={{
-            padding: '1.15rem 1.25rem',
-            background: 'var(--bg-surface)',
-            borderRadius: '16px',
-            border: '1px solid var(--border-light)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '0.85rem'
-          }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.85rem' }}>
-              <div>
-                <h2 style={{ fontSize: '1.2rem', fontWeight: 700, margin: 0 }}>HOD Approval Console</h2>
-                <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '0.15rem 0 0 0' }}>
-                  Review employee regularization requests and leave applications. Approved actions update attendance records automatically.
-                </p>
-              </div>
-
-              {/* Compact Inline Sub-Tab Switcher: Regularization Requests vs Leave Applications */}
-              <div style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                background: 'var(--bg-primary)',
-                padding: '0.28rem',
-                borderRadius: '10px',
-                border: '1px solid var(--border-light)',
-                marginLeft: 'auto',
-                flexShrink: 0
-              }}>
-                <button
-                  type="button"
-                  onClick={() => setHodApprovalSubTab('regularization')}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.4rem',
-                    padding: '0.45rem 0.85rem',
-                    borderRadius: '8px',
-                    border: 'none',
-                    background: hodApprovalSubTab === 'regularization' ? 'var(--accent-color, #2563eb)' : 'transparent',
-                    color: hodApprovalSubTab === 'regularization' ? '#ffffff' : 'var(--text-secondary)',
-                    fontWeight: 700,
-                    fontSize: '0.8rem',
-                    cursor: 'pointer',
-                    whiteSpace: 'nowrap',
-                    transition: 'all 0.15s ease'
-                  }}
-                >
-                  <Clock size={14} />
-                  <span>Punch Regularization Requests</span>
-                  <span style={{
-                    background: hodApprovalSubTab === 'regularization' ? 'rgba(255,255,255,0.25)' : 'var(--border-light)',
-                    color: hodApprovalSubTab === 'regularization' ? '#ffffff' : 'var(--text-secondary)',
-                    padding: '0.08rem 0.42rem',
-                    borderRadius: '8px',
-                    fontSize: '0.7rem',
-                    fontWeight: 800
-                  }}>
-                    {hodCounts.pending}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setHodApprovalSubTab('leaves')}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.4rem',
-                    padding: '0.45rem 0.85rem',
-                    borderRadius: '8px',
-                    border: 'none',
-                    background: hodApprovalSubTab === 'leaves' ? 'var(--accent-color, #2563eb)' : 'transparent',
-                    color: hodApprovalSubTab === 'leaves' ? '#ffffff' : 'var(--text-secondary)',
-                    fontWeight: 700,
-                    fontSize: '0.8rem',
-                    cursor: 'pointer',
-                    whiteSpace: 'nowrap',
-                    transition: 'all 0.15s ease'
-                  }}
-                >
-                  <Calendar size={14} />
-                  <span>🌴 Leave Applications</span>
-                  <span style={{
-                    background: hodApprovalSubTab === 'leaves' ? 'rgba(255,255,255,0.25)' : 'var(--border-light)',
-                    color: hodApprovalSubTab === 'leaves' ? '#ffffff' : 'var(--text-secondary)',
-                    padding: '0.08rem 0.42rem',
-                    borderRadius: '8px',
-                    fontSize: '0.7rem',
-                    fontWeight: 800
-                  }}>
-                    {hodLeaveCounts.pending}
-                  </span>
-                </button>
-              </div>
-            </div>
-
-            {/* 1. Regularization Filters (1 crisp row — Refresh & Layout Toggle are unified at top header) */}
-            {hodApprovalSubTab === 'regularization' && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.6rem', width: '100%', borderTop: '1px solid var(--border-light)', paddingTop: '0.85rem' }}>
-              {/* Search Box (Sabse Aage — matching Team Attendance Report) */}
-              <div style={{ position: 'relative' }}>
-                <Search size={15} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
-                <input
-                  type="text"
-                  placeholder="Search employee, date, reason..."
-                  value={hodSearchQuery}
-                  onChange={(e) => setHodSearchQuery(e.target.value)}
-                  style={{
-                    padding: '0.45rem 0.75rem 0.45rem 2rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-primary)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.82rem',
-                    outline: 'none',
-                    width: '240px'
-                  }}
-                />
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', background: 'var(--bg-primary)', padding: '0.25rem', borderRadius: '10px', border: '1px solid var(--border-light)', gap: '0.25rem', flexWrap: 'wrap' }}>
-                {/* 1. Pending Pill */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setHodStatusFilter('PENDING');
-                    setSelectedHodRequests(new Set());
-                  }}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.4rem',
-                    padding: '0.4rem 0.85rem',
-                    borderRadius: '7px',
-                    border: 'none',
-                    background: hodStatusFilter === 'PENDING' ? '#fef3c7' : 'transparent',
-                    color: hodStatusFilter === 'PENDING' ? '#92400e' : 'var(--text-secondary)',
-                    fontWeight: 700,
-                    fontSize: '0.82rem',
-                    cursor: 'pointer',
-                    transition: 'all 0.15s'
-                  }}
-                >
-                  <Clock size={14} />
-                  <span>Pending Approval</span>
-                  <span style={{
-                    background: hodStatusFilter === 'PENDING' ? '#f59e0b' : 'var(--border-light)',
-                    color: hodStatusFilter === 'PENDING' ? '#ffffff' : 'var(--text-secondary)',
-                    padding: '0.1rem 0.45rem',
-                    borderRadius: '10px',
-                    fontSize: '0.72rem',
-                    fontWeight: 800
-                  }}>
-                    {hodCounts.pending}
-                  </span>
-                </button>
-
-                {/* 2. Approved Pill */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setHodStatusFilter('APPROVED');
-                    setSelectedHodRequests(new Set());
-                  }}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.4rem',
-                    padding: '0.4rem 0.85rem',
-                    borderRadius: '7px',
-                    border: 'none',
-                    background: hodStatusFilter === 'APPROVED' ? '#dcfce7' : 'transparent',
-                    color: hodStatusFilter === 'APPROVED' ? '#166534' : 'var(--text-secondary)',
-                    fontWeight: 700,
-                    fontSize: '0.82rem',
-                    cursor: 'pointer',
-                    transition: 'all 0.15s'
-                  }}
-                >
-                  <CheckCircle2 size={14} />
-                  <span>Approved History</span>
-                  <span style={{
-                    background: hodStatusFilter === 'APPROVED' ? '#16a34a' : 'var(--border-light)',
-                    color: hodStatusFilter === 'APPROVED' ? '#ffffff' : 'var(--text-secondary)',
-                    padding: '0.1rem 0.45rem',
-                    borderRadius: '10px',
-                    fontSize: '0.72rem',
-                    fontWeight: 800
-                  }}>
-                    {hodCounts.approved}
-                  </span>
-                </button>
-
-                {/* 3. Rejected Pill */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setHodStatusFilter('REJECTED');
-                    setSelectedHodRequests(new Set());
-                  }}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.4rem',
-                    padding: '0.4rem 0.85rem',
-                    borderRadius: '7px',
-                    border: 'none',
-                    background: hodStatusFilter === 'REJECTED' ? '#fee2e2' : 'transparent',
-                    color: hodStatusFilter === 'REJECTED' ? '#991b1b' : 'var(--text-secondary)',
-                    fontWeight: 700,
-                    fontSize: '0.82rem',
-                    cursor: 'pointer',
-                    transition: 'all 0.15s'
-                  }}
-                >
-                  <XCircle size={14} />
-                  <span>Rejected</span>
-                  <span style={{
-                    background: hodStatusFilter === 'REJECTED' ? '#dc2626' : 'var(--border-light)',
-                    color: hodStatusFilter === 'REJECTED' ? '#ffffff' : 'var(--text-secondary)',
-                    padding: '0.1rem 0.45rem',
-                    borderRadius: '10px',
-                    fontSize: '0.72rem',
-                    fontWeight: 800
-                  }}>
-                    {hodCounts.rejected}
-                  </span>
-                </button>
-
-                {/* 4. All Requests Pill */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setHodStatusFilter('ALL');
-                    setSelectedHodRequests(new Set());
-                  }}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.4rem',
-                    padding: '0.4rem 0.85rem',
-                    borderRadius: '7px',
-                    border: 'none',
-                    background: hodStatusFilter === 'ALL' ? 'var(--accent-color, #2563eb)' : 'transparent',
-                    color: hodStatusFilter === 'ALL' ? '#ffffff' : 'var(--text-secondary)',
-                    fontWeight: 700,
-                    fontSize: '0.82rem',
-                    cursor: 'pointer',
-                    transition: 'all 0.15s'
-                  }}
-                >
-                  <FileSpreadsheet size={14} />
-                  <span>All Requests</span>
-                  <span style={{
-                    background: hodStatusFilter === 'ALL' ? 'rgba(255,255,255,0.3)' : 'var(--border-light)',
-                    color: hodStatusFilter === 'ALL' ? '#ffffff' : 'var(--text-secondary)',
-                    padding: '0.1rem 0.45rem',
-                    borderRadius: '10px',
-                    fontSize: '0.72rem',
-                    fontWeight: 800
-                  }}>
-                    {hodCounts.all}
-                  </span>
-                </button>
-              </div>
-            </div>
-          )}
-
-            {/* 2. Leave Applications Filters */}
-            {hodApprovalSubTab === 'leaves' && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.6rem', width: '100%', borderTop: '1px solid var(--border-light)', paddingTop: '0.85rem' }}>
-                {/* Search Box (Sabse Aage — matching Team Attendance Report) */}
-                <div style={{ position: 'relative' }}>
-                  <Search size={15} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
-                  <input
-                    type="text"
-                    placeholder="Search employee, leave type, reason..."
-                    value={hodLeaveSearch}
-                    onChange={(e) => setHodLeaveSearch(e.target.value)}
-                    style={{
-                      padding: '0.45rem 0.75rem 0.45rem 2rem',
-                      borderRadius: '8px',
-                      border: '1px solid var(--border-light)',
-                      background: 'var(--bg-primary)',
-                      color: 'var(--text-primary)',
-                      fontSize: '0.82rem',
-                      outline: 'none',
-                      width: '240px'
-                    }}
-                  />
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', background: 'var(--bg-primary)', padding: '0.25rem', borderRadius: '10px', border: '1px solid var(--border-light)', gap: '0.25rem', flexWrap: 'wrap' }}>
-                  {/* 1. Pending Pill */}
-                  <button
-                    type="button"
-                    onClick={() => setHodLeaveFilter('PENDING')}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.4rem',
-                      padding: '0.4rem 0.85rem',
-                      borderRadius: '7px',
-                      border: 'none',
-                      background: hodLeaveFilter === 'PENDING' ? '#fef3c7' : 'transparent',
-                      color: hodLeaveFilter === 'PENDING' ? '#92400e' : 'var(--text-secondary)',
-                      fontWeight: 700,
-                      fontSize: '0.82rem',
-                      cursor: 'pointer',
-                      transition: 'all 0.15s'
-                    }}
-                  >
-                    <Clock size={14} />
-                    <span>Pending Leave Approval</span>
-                    <span style={{
-                      background: hodLeaveFilter === 'PENDING' ? '#f59e0b' : 'var(--border-light)',
-                      color: hodLeaveFilter === 'PENDING' ? '#ffffff' : 'var(--text-secondary)',
-                      padding: '0.1rem 0.45rem',
-                      borderRadius: '10px',
-                      fontSize: '0.72rem',
-                      fontWeight: 800
-                    }}>
-                      {hodLeaveCounts.pending}
-                    </span>
-                  </button>
-
-                  {/* 2. Approved Pill */}
-                  <button
-                    type="button"
-                    onClick={() => setHodLeaveFilter('APPROVED')}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.4rem',
-                      padding: '0.4rem 0.85rem',
-                      borderRadius: '7px',
-                      border: 'none',
-                      background: hodLeaveFilter === 'APPROVED' ? '#dcfce7' : 'transparent',
-                      color: hodLeaveFilter === 'APPROVED' ? '#166534' : 'var(--text-secondary)',
-                      fontWeight: 700,
-                      fontSize: '0.82rem',
-                      cursor: 'pointer',
-                      transition: 'all 0.15s'
-                    }}
-                  >
-                    <CheckCircle2 size={14} />
-                    <span>Approved Leaves</span>
-                    <span style={{
-                      background: hodLeaveFilter === 'APPROVED' ? '#16a34a' : 'var(--border-light)',
-                      color: hodLeaveFilter === 'APPROVED' ? '#ffffff' : 'var(--text-secondary)',
-                      padding: '0.1rem 0.45rem',
-                      borderRadius: '10px',
-                      fontSize: '0.72rem',
-                      fontWeight: 800
-                    }}>
-                      {hodLeaveCounts.approved}
-                    </span>
-                  </button>
-
-                  {/* 3. Rejected Pill */}
-                  <button
-                    type="button"
-                    onClick={() => setHodLeaveFilter('REJECTED')}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.4rem',
-                      padding: '0.4rem 0.85rem',
-                      borderRadius: '7px',
-                      border: 'none',
-                      background: hodLeaveFilter === 'REJECTED' ? '#fee2e2' : 'transparent',
-                      color: hodLeaveFilter === 'REJECTED' ? '#991b1b' : 'var(--text-secondary)',
-                      fontWeight: 700,
-                      fontSize: '0.82rem',
-                      cursor: 'pointer',
-                      transition: 'all 0.15s'
-                    }}
-                  >
-                    <XCircle size={14} />
-                    <span>Rejected</span>
-                    <span style={{
-                      background: hodLeaveFilter === 'REJECTED' ? '#dc2626' : 'var(--border-light)',
-                      color: hodLeaveFilter === 'REJECTED' ? '#ffffff' : 'var(--text-secondary)',
-                      padding: '0.1rem 0.45rem',
-                      borderRadius: '10px',
-                      fontSize: '0.72rem',
-                      fontWeight: 800
-                    }}>
-                      {hodLeaveCounts.rejected}
-                    </span>
-                  </button>
-
-                  {/* 4. All Leaves Pill */}
-                  <button
-                    type="button"
-                    onClick={() => setHodLeaveFilter('ALL')}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.4rem',
-                      padding: '0.4rem 0.85rem',
-                      borderRadius: '7px',
-                      border: 'none',
-                      background: hodLeaveFilter === 'ALL' ? 'var(--accent-color, #2563eb)' : 'transparent',
-                      color: hodLeaveFilter === 'ALL' ? '#ffffff' : 'var(--text-secondary)',
-                      fontWeight: 700,
-                      fontSize: '0.82rem',
-                      cursor: 'pointer',
-                      transition: 'all 0.15s'
-                    }}
-                  >
-                    <FileSpreadsheet size={14} />
-                    <span>All Applications</span>
-                    <span style={{
-                      background: hodLeaveFilter === 'ALL' ? 'rgba(255,255,255,0.3)' : 'var(--border-light)',
-                      color: hodLeaveFilter === 'ALL' ? '#ffffff' : 'var(--text-secondary)',
-                      padding: '0.1rem 0.45rem',
-                      borderRadius: '10px',
-                      fontSize: '0.72rem',
-                      fontWeight: 800
-                    }}>
-                      {hodLeaveCounts.all}
-                    </span>
-                  </button>
-                </div>
-
-                {/* Grant CPL Credit CTA (Refresh is unified at top header) */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginLeft: 'auto', flexShrink: 0 }}>
-                  <button
-                    type="button"
-                    onClick={() => setCplGrantModal({ show: true, email: '', empName: '', days: 1.0, reason: '', workDate: getTodayDateString(), validityDays: 60 })}
-                    style={{
-                      padding: '0.45rem 0.85rem',
-                      borderRadius: '8px',
-                      border: 'none',
-                      background: '#4f46e5',
-                      color: '#ffffff',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.35rem',
-                      fontSize: '0.82rem',
-                      fontWeight: 700,
-                      boxShadow: '0 2px 6px rgba(79, 70, 229, 0.25)'
-                    }}
-                  >
-                    <Award size={14} /> ➕ Grant CPL Credit
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Conditional Sub-Tab Views */}
+        <div className="flex flex-col gap-2.5">
+          {/* Conditional Sub-Tab Views (Search, Sub-Switcher & Status Pills are unified in Bar 2 Row 2) */}
           {hodApprovalSubTab === 'regularization' && (
             <>
               {/* Bulk Action Toolbar */}
           {selectedHodRequests.size > 0 && (
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '0.75rem 1.25rem',
-              marginBottom: '1rem',
-              borderRadius: '12px',
-              background: 'rgba(37, 99, 235, 0.08)',
-              border: '1px solid #3b82f6',
-              color: 'var(--text-primary)',
-              flexWrap: 'wrap',
-              gap: '0.75rem'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600, fontSize: '0.88rem' }}>
-                <CheckCircle2 size={18} color="#2563eb" />
-                <span><strong>{selectedHodRequests.size}</strong> pending requests selected</span>
+            <div data-panel-toolbar="" className="flex items-center justify-between px-5 py-3 mb-1 rounded-xl bg-blue-500/10 border border-solid border-blue-500/40 text-ink flex-wrap gap-3">
+              <div className="flex items-center gap-2 font-semibold text-sm">
+                <CheckCircle2 size={18} className="text-blue-600 dark:text-blue-400" />
+                <span><strong className="tabular-nums">{selectedHodRequests.size}</strong> pending requests selected</span>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <div className="flex items-center gap-2 flex-wrap">
                 <button
                   type="button"
                   onClick={() => setBulkActionModal({ type: 'APPROVE', count: selectedHodRequests.size })}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.35rem',
-                    padding: '0.45rem 0.9rem',
-                    borderRadius: '8px',
-                    border: 'none',
-                    background: '#16a34a',
-                    color: '#ffffff',
-                    fontSize: '0.82rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    boxShadow: '0 2px 6px rgba(22, 163, 74, 0.3)'
-                  }}
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg border-0 bg-emerald-600 hover:bg-emerald-700 text-white text-[13px] font-bold cursor-pointer shadow-xs transition-colors"
                 >
                   <Check size={15} /> Batch Approve ({selectedHodRequests.size})
                 </button>
                 <button
                   type="button"
                   onClick={() => setBulkActionModal({ type: 'REJECT', count: selectedHodRequests.size })}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.35rem',
-                    padding: '0.45rem 0.9rem',
-                    borderRadius: '8px',
-                    border: 'none',
-                    background: '#dc2626',
-                    color: '#ffffff',
-                    fontSize: '0.82rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    boxShadow: '0 2px 6px rgba(220, 38, 38, 0.3)'
-                  }}
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg border-0 bg-red-600 hover:bg-red-700 text-white text-[13px] font-bold cursor-pointer shadow-xs transition-colors"
                 >
                   <X size={15} /> Batch Reject ({selectedHodRequests.size})
                 </button>
                 <button
                   type="button"
                   onClick={() => setSelectedHodRequests(new Set())}
-                  style={{
-                    padding: '0.45rem 0.8rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-primary)',
-                    color: 'var(--text-secondary)',
-                    fontSize: '0.8rem',
-                    fontWeight: 600,
-                    cursor: 'pointer'
-                  }}
+                  className="crm-saas-btn-secondary px-3 py-2 rounded-lg border border-solid border-line text-xs font-semibold cursor-pointer"
                 >
                   Deselect All
                 </button>
@@ -7189,12 +6449,14 @@ export default function AttendanceModule({
           )}
 
           {/* Pending Requests Cards / Table */}
-          <div className="card" style={{ padding: '1.25rem', background: 'var(--bg-surface)', borderRadius: '16px', border: '1px solid var(--border-light)' }}>
-            <div style={{ overflowX: 'auto', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
-              <MobileTableView id="Attendance/AttendanceModule-3" view={hodViewMode} hideToggle={true}><table style={{ width: '100%', minWidth: '100%', tableLayout: 'fixed', borderCollapse: 'separate', borderSpacing: 0, textAlign: 'left', fontSize: '0.84rem' }}>
+          <div className="crm-saas-card p-5 bg-view-surface rounded-2xl border border-solid border-line">
+            <AttendanceGrid id="approvals" widths={{ select: 54, applied: 165, employee: 210, date: 165, type: 140, proposed: 180, reason: 240, status: 145, decision: 238 }}
+              rows={filteredHodRequests} filters={[hodSearchQuery, hodStatusFilter]}>
+              {(grid, mapRows) => (
+              <MobileTableView id="Attendance/AttendanceModule-3" view={hodViewMode} hideToggle={true}><table data-column-resize-managed="true" className="w-full table-fixed border-collapse text-left text-[13px]" style={{ minWidth: grid.minWidth }}>
                 <thead>
-                  <tr style={{ background: 'var(--bg-primary)', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)' }}>
-                    <th style={{ padding: '0.75rem 0.6rem', width: '40px', textAlign: 'center' }}>
+                  <tr className="bg-canvas border-b border-solid border-line text-muted">
+                    <th className="py-3 px-2.5 text-center" style={grid.column('select')}>
                       <input
                         type="checkbox"
                         checked={
@@ -7203,115 +6465,102 @@ export default function AttendanceModule({
                         }
                         onChange={toggleSelectAllPendingRequests}
                         title="Select / Deselect all pending requests"
-                        style={{ cursor: 'pointer', width: '15px', height: '15px', accentColor: '#2563eb' }}
+                        className="cursor-pointer w-[15px] h-[15px] accent-blue-600"
                       />
-                    </th>
-                    <th style={{ width: '11%', padding: '0.75rem 1rem', fontWeight: 600 }}>Applied On (IST)</th>
-                    <th style={{ width: '18%', padding: '0.75rem 1rem', fontWeight: 600 }}>Employee</th>
-                    <th style={{ width: '10%', padding: '0.75rem 1rem', fontWeight: 600 }}>Date of Missing Punch</th>
-                    <th style={{ width: '10%', padding: '0.75rem 1rem', fontWeight: 600 }}>Missing Type</th>
-                    <th style={{ width: '13%', padding: '0.75rem 1rem', fontWeight: 600 }}>Proposed In / Out Times</th>
-                    <th style={{ width: '16%', padding: '0.75rem 1rem', fontWeight: 600 }}>Reason & Explanation</th>
-                    <th style={{ width: '10%', padding: '0.75rem 1rem', fontWeight: 600 }}>Status</th>
-                    <th style={{ width: '12%', padding: '0.75rem 1rem', fontWeight: 600, textAlign: 'right' }}>HOD Action / Decision</th>
+                    {grid.handle('select')}</th>
+                    <th className="py-3 px-4 font-semibold" style={grid.column('applied')}>Applied On (IST){grid.handle('applied')}</th>
+                    <th className="py-3 px-4 font-semibold" style={grid.column('employee')}>Employee{grid.handle('employee')}</th>
+                    <th className="py-3 px-4 font-semibold" style={grid.column('date')}>Date of Missing Punch{grid.handle('date')}</th>
+                    <th className="py-3 px-4 font-semibold" style={grid.column('type')}>Missing Type{grid.handle('type')}</th>
+                    <th className="py-3 px-4 font-semibold" style={grid.column('proposed')}>Proposed In / Out Times{grid.handle('proposed')}</th>
+                    <th className="py-3 px-4 font-semibold" style={grid.column('reason')}>Reason & Explanation{grid.handle('reason')}</th>
+                    <th className="py-3 px-4 font-semibold" style={grid.column('status')}>Status{grid.handle('status')}</th>
+                    <th className="py-3 px-4 font-semibold text-right" style={grid.column('decision')}>HOD Action / Decision</th>
                   </tr>
                 </thead>
                 <tbody>
                   {filteredHodRequests.length === 0 ? (
                     <tr>
-                      <td colSpan={9} style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                      <td colSpan={9} className="p-10 text-center text-muted">
                         No regularization requests found in <strong>{hodStatusFilter === 'ALL' ? 'All Requests' : hodStatusFilter}</strong>.
                       </td>
                     </tr>
                   ) : (
-                    filteredHodRequests.map((r, idx) => {
+                    mapRows((r, idx) => {
                       const reqInFormatted = r.requested_in_time ? formatTimeIST(r.requested_in_time) : '—';
                       const reqOutFormatted = r.requested_out_time ? formatTimeIST(r.requested_out_time) : '—';
 
                       return (
-                        <tr key={r.id || idx} style={{ borderBottom: '1px solid var(--border-light)', backgroundColor: selectedHodRequests.has(r.id) ? 'rgba(37, 99, 235, 0.05)' : (idx % 2 === 0 ? 'transparent' : 'var(--table-alt-row, rgba(0,0,0,0.01))') }}>
-                          <td style={{ padding: '0.75rem 0.6rem', textAlign: 'center' }}>
+                        <tr key={r.id || idx} className={`border-b border-solid border-line transition-colors hover:bg-view-raised/60 ${selectedHodRequests.has(r.id) ? 'bg-blue-500/8' : (idx % 2 === 1 ? 'bg-view-raised/30' : '')}`}>
+                          <td className="py-3 px-2.5 text-center">
                             {r.status === 'PENDING' ? (
                               <input
                                 type="checkbox"
                                 checked={selectedHodRequests.has(r.id)}
                                 onChange={() => toggleSelectHodRequest(r.id)}
-                                style={{ cursor: 'pointer', width: '15px', height: '15px', accentColor: '#2563eb' }}
+                                className="cursor-pointer w-[15px] h-[15px] accent-blue-600"
                               />
                             ) : (
-                              <span style={{ color: 'var(--text-secondary)', fontSize: '0.75rem' }}>—</span>
+                              <span className="text-muted text-xs">—</span>
                             )}
                           </td>
-                          <td style={{ padding: '0.75rem 1rem', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                            <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{formatDateIST(r.created_at)}</div>
-                            <div style={{ fontSize: '0.72rem' }}>{formatTimeIST(r.created_at)} IST</div>
+                          <td className="py-3 px-4 text-xs text-muted tabular-nums">
+                            <div className="font-semibold text-ink">{formatDateIST(r.created_at)}</div>
+                            <div className="text-[11px]">{formatTimeIST(r.created_at)} IST</div>
                           </td>
-                          <td style={{ padding: '0.75rem 1rem' }}>
-                            <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{r.emp_name}</div>
-                            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{r.email} • {r.department || 'General'}</div>
+                          <td className="py-3 px-4">
+                            <div className="font-semibold text-ink">{r.emp_name}</div>
+                            <div className="text-xs text-muted">{r.email} • {r.department || 'General'}</div>
                           </td>
-                          <td style={{ padding: '0.75rem 1rem', fontWeight: 600 }}>
+                          <td className="py-3 px-4 font-semibold text-ink tabular-nums">
                             {r.attendance_date}
                           </td>
-                          <td style={{ padding: '0.75rem 1rem' }}>
-                            <span style={{ fontSize: '0.75rem', padding: '0.15rem 0.5rem', borderRadius: '4px', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', fontWeight: 600 }}>
+                          <td className="py-3 px-4">
+                            <span className="text-xs px-2 py-0.5 rounded bg-canvas border border-solid border-line font-semibold text-ink">
                               {r.request_type === 'MISSED_IN' ? 'Missed In Time' : (r.request_type === 'MISSED_OUT' ? 'Missed Out Time' : 'Missed Both')}
                             </span>
                           </td>
-                          <td style={{ padding: '0.75rem 1rem' }}>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', fontSize: '0.8rem' }}>
+                          <td className="py-3 px-4">
+                            <div className="flex flex-col gap-0.5 text-xs tabular-nums">
                               {r.request_type !== 'MISSED_OUT' && (
-                                <div><strong style={{ color: '#16a34a' }}>In:</strong> {reqInFormatted}</div>
+                                <div><strong className="text-emerald-600 dark:text-emerald-400">In:</strong> {reqInFormatted}</div>
                               )}
                               {r.request_type !== 'MISSED_IN' && (
-                                <div><strong style={{ color: '#dc2626' }}>Out:</strong> {reqOutFormatted}</div>
+                                <div><strong className="text-red-600 dark:text-red-400">Out:</strong> {reqOutFormatted}</div>
                               )}
                             </div>
                           </td>
-                          <td style={{ padding: '0.75rem 1rem', maxWidth: '240px' }}>
-                            <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.8rem' }}>{r.reason_type}</div>
-                            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.15rem', lineHeight: 1.3 }}>
+                          <td className="py-3 px-4 max-w-[240px]">
+                            <div className="font-semibold text-ink text-xs">{r.reason_type}</div>
+                            <div className="text-xs text-muted mt-0.5 leading-snug">
                               "{r.reason_details}"
                             </div>
                           </td>
-                          <td style={{ padding: '0.75rem 1rem' }}>
+                          <td className="py-3 px-4">
                             {r.status === 'PENDING' && (
-                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.25rem 0.65rem', borderRadius: '12px', fontSize: '0.75rem', fontWeight: 700, background: '#fef3c7', color: '#92400e' }}>
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-solid border-amber-500/25">
                                 <Clock size={12} /> Pending Review
                               </span>
                             )}
                             {r.status === 'APPROVED' && (
-                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.25rem 0.65rem', borderRadius: '12px', fontSize: '0.75rem', fontWeight: 700, background: '#dcfce7', color: '#166534' }}>
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-solid border-emerald-500/25">
                                 <CheckCircle2 size={12} /> Approved
                               </span>
                             )}
                             {r.status === 'REJECTED' && (
-                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.25rem 0.65rem', borderRadius: '12px', fontSize: '0.75rem', fontWeight: 700, background: '#fee2e2', color: '#991b1b' }}>
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-red-500/15 text-red-800 dark:text-red-300 border border-solid border-red-500/25">
                                 <XCircle size={12} /> Rejected
                               </span>
                             )}
                           </td>
-                          <td style={{ padding: '0.75rem 1rem', textAlign: 'right' }}>
+                          <td className="py-3 px-4 text-right">
                             {r.status === 'PENDING' ? (
-                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.4rem' }}>
+                              <div className="flex items-center justify-end gap-1.5">
                                 <button
                                   type="button"
                                   disabled={processingAction}
                                   onClick={() => handleSingleApprove(r)}
-                                  style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '0.25rem',
-                                    padding: '0.35rem 0.75rem',
-                                    borderRadius: '6px',
-                                    border: 'none',
-                                    background: '#16a34a',
-                                    color: '#ffffff',
-                                    fontSize: '0.78rem',
-                                    fontWeight: 700,
-                                    cursor: processingAction ? 'not-allowed' : 'pointer',
-                                    boxShadow: '0 2px 6px rgba(22, 163, 74, 0.25)'
-                                  }}
+                                  className="flex items-center gap-1 px-3 py-1.5 rounded-md border-0 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 shadow-xs transition-colors"
                                   title="Instant 1-Click Approve & Update Attendance"
                                 >
                                   <Check size={14} /> Approve
@@ -7320,48 +6569,36 @@ export default function AttendanceModule({
                                   type="button"
                                   disabled={processingAction}
                                   onClick={() => setActionModal({ type: 'REJECT', request: r })}
-                                  style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '0.25rem',
-                                    padding: '0.35rem 0.75rem',
-                                    borderRadius: '6px',
-                                    border: '1px solid #fecaca',
-                                    background: '#fef2f2',
-                                    color: '#dc2626',
-                                    fontSize: '0.78rem',
-                                    fontWeight: 700,
-                                    cursor: processingAction ? 'not-allowed' : 'pointer'
-                                  }}
+                                  className="flex items-center gap-1 px-3 py-1.5 rounded-md border border-solid border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-red-700 dark:text-red-300 text-xs font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 transition-colors"
                                   title="Reject request with reason"
                                 >
                                   <X size={14} /> Reject
                                 </button>
                               </div>
                             ) : r.status === 'APPROVED' ? (
-                              <div style={{ textAlign: 'right' }}>
-                                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#166534' }}>
+                              <div className="text-right">
+                                <div className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
                                   ✓ Approved by {r.action_by_name || 'HOD'}
                                 </div>
-                                <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                                <div className="text-[11px] text-muted tabular-nums">
                                   {formatDateIST(r.action_at || r.updated_at, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true })}
                                 </div>
                                 {r.action_remarks && (
-                                  <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
+                                  <div className="text-[11px] text-muted italic">
                                     "{r.action_remarks}"
                                   </div>
                                 )}
                               </div>
                             ) : (
-                              <div style={{ textAlign: 'right' }}>
-                                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#991b1b' }}>
+                              <div className="text-right">
+                                <div className="text-xs font-bold text-red-700 dark:text-red-400">
                                   ✕ Rejected by {r.action_by_name || 'HOD'}
                                 </div>
-                                <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                                <div className="text-[11px] text-muted tabular-nums">
                                   {formatDateIST(r.action_at || r.updated_at, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true })}
                                 </div>
                                 {r.action_remarks && (
-                                  <div style={{ fontSize: '0.72rem', color: '#dc2626', fontWeight: 600 }}>
+                                  <div className="text-[11px] text-red-600 dark:text-red-400 font-semibold">
                                     Reason: "{r.action_remarks}"
                                   </div>
                                 )}
@@ -7374,7 +6611,8 @@ export default function AttendanceModule({
                   )}
                 </tbody>
               </table></MobileTableView>
-            </div>
+               )}
+            </AttendanceGrid>
           </div>
         </>
       )}
@@ -7395,72 +6633,25 @@ export default function AttendanceModule({
       {/* TAB 4: TEAM MASTER ATTENDANCE REPORT (FOR HOD / ADMIN) */}
       {/* ========================================================================================= */}
       {activeTab === 'team_report' && visibleTabs.some(t => t.id === 'team_report') && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+        <div className="flex flex-col gap-2.5">
           
-          {/* Master Filter & View Selector Bar */}
-          <div className="card" style={{
-            padding: '1.25rem',
-            background: 'var(--bg-surface)',
-            borderRadius: '16px',
-            border: '1px solid var(--border-light)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '1rem'
-          }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
-              <div style={{ flex: '1 1 320px', minWidth: 0 }}>
-                <h2 style={{ fontSize: '1.2rem', fontWeight: 700, margin: 0 }}>
-                  {teamReportView === 'DAILY' 
-                    ? 'Team Daily Attendance Report' 
-                    : (teamReportView === 'MONTHLY_MATRIX'
-                      ? 'All-Employee Monthly Attendance Matrix'
-                      : (teamReportView === 'MONTHLY_TIMESHEET'
-                        ? 'All-Employee Monthly Timesheet (In/Out & Hours)'
-                        : 'All-Employee Leave Balances & Ledger Report'))}
-                </h2>
-                <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', margin: '0.2rem 0 0 0' }}>
-                  {teamReportView === 'DAILY' 
-                    ? 'Live daily punch log and present/absent summary for all team members' 
-                    : (teamReportView === 'MONTHLY_MATRIX'
-                      ? 'Complete 1st to 31st master monthly attendance sheet with payable days & payroll calculations'
-                      : (teamReportView === 'MONTHLY_TIMESHEET'
-                        ? 'Detailed monthly punch in/out timestamps, daily working duration, and attendance status log'
-                        : 'Annual leave quotas, availed days, locked/unlocked EL, CPL credits, and complete transaction history'))}
-                </p>
-              </div>
-
-              {/* View Toggle Buttons */}
-              <div style={{
-                display: 'inline-flex',
-                flexShrink: 0,
-                marginLeft: 'auto',
-                background: 'var(--bg-primary)',
-                padding: '0.25rem',
-                borderRadius: '10px',
-                border: '1px solid var(--border-light)'
-              }}>
+          {/* Compact Master View Switcher & Filter Strip */}
+          <div className="crm-saas-card px-3 py-2 bg-view-surface rounded-xl border border-solid border-line flex flex-col gap-2">
+            <div data-panel-toolbar="" className="flex flex-wrap items-center justify-between gap-2">
+              <div className={`${attendanceStyles.reportTabs} inline-flex flex-wrap bg-canvas p-0.5 rounded-lg border border-solid border-line gap-0.5`}>
                 <button
                   type="button"
+                  aria-pressed={teamReportView === 'DAILY'}
                   onClick={() => syncTeamReportViewURL('DAILY')}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.35rem',
-                    padding: '0.45rem 0.9rem',
-                    borderRadius: '8px',
-                    border: 'none',
-                    background: teamReportView === 'DAILY' ? 'var(--accent-color)' : 'transparent',
-                    color: teamReportView === 'DAILY' ? '#ffffff' : 'var(--text-secondary)',
-                    fontWeight: 600,
-                    fontSize: '0.8rem',
-                    cursor: 'pointer',
-                    transition: 'all 0.15s ease'
-                  }}
+                  className={`flex items-center gap-1 px-2.5 py-1 rounded-md border-0 font-semibold text-xs cursor-pointer transition-all ${
+                    teamReportView === 'DAILY' ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'bg-transparent text-muted hover:text-ink'
+                  }`}
                 >
-                  <Clock size={14} /> Daily Punch Log
+                  <Clock size={13} /> Daily Log
                 </button>
                 <button
                   type="button"
+                  aria-pressed={teamReportView === 'MONTHLY_MATRIX'}
                   onClick={() => {
                     syncTeamReportViewURL('MONTHLY_MATRIX');
                     if (teamStartDate) {
@@ -7472,25 +6663,15 @@ export default function AttendanceModule({
                     }
                     fetchTeamMonthlyMatrix();
                   }}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.35rem',
-                    padding: '0.45rem 0.9rem',
-                    borderRadius: '8px',
-                    border: 'none',
-                    background: teamReportView === 'MONTHLY_MATRIX' ? 'var(--accent-color)' : 'transparent',
-                    color: teamReportView === 'MONTHLY_MATRIX' ? '#ffffff' : 'var(--text-secondary)',
-                    fontWeight: 600,
-                    fontSize: '0.8rem',
-                    cursor: 'pointer',
-                    transition: 'all 0.15s ease'
-                  }}
+                  className={`flex items-center gap-1 px-2.5 py-1 rounded-md border-0 font-semibold text-xs cursor-pointer transition-all ${
+                    teamReportView === 'MONTHLY_MATRIX' ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'bg-transparent text-muted hover:text-ink'
+                  }`}
                 >
-                  <Calendar size={14} /> Monthly Master Matrix (1-31st)
+                  <Calendar size={13} /> Monthly Matrix
                 </button>
                 <button
                   type="button"
+                  aria-pressed={teamReportView === 'MONTHLY_TIMESHEET'}
                   onClick={() => {
                     syncTeamReportViewURL('MONTHLY_TIMESHEET');
                     if (teamStartDate) {
@@ -7502,70 +6683,40 @@ export default function AttendanceModule({
                     }
                     fetchTeamMonthlyMatrix();
                   }}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.35rem',
-                    padding: '0.45rem 0.9rem',
-                    borderRadius: '8px',
-                    border: 'none',
-                    background: teamReportView === 'MONTHLY_TIMESHEET' ? 'var(--accent-color)' : 'transparent',
-                    color: teamReportView === 'MONTHLY_TIMESHEET' ? '#ffffff' : 'var(--text-secondary)',
-                    fontWeight: 600,
-                    fontSize: '0.8rem',
-                    cursor: 'pointer',
-                    transition: 'all 0.15s ease'
-                  }}
+                  className={`flex items-center gap-1 px-2.5 py-1 rounded-md border-0 font-semibold text-xs cursor-pointer transition-all ${
+                    teamReportView === 'MONTHLY_TIMESHEET' ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'bg-transparent text-muted hover:text-ink'
+                  }`}
                 >
-                  <Clock size={14} /> Monthly Timesheet
+                  <Clock size={13} /> Timesheet
                 </button>
                 <button
                   type="button"
+                  aria-pressed={teamReportView === 'LEAVE_LEDGER'}
                   onClick={() => {
                     syncTeamReportViewURL('LEAVE_LEDGER');
                     fetchTeamLeaveReport();
                   }}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.35rem',
-                    padding: '0.45rem 0.9rem',
-                    borderRadius: '8px',
-                    border: 'none',
-                    background: teamReportView === 'LEAVE_LEDGER' ? 'var(--accent-color)' : 'transparent',
-                    color: teamReportView === 'LEAVE_LEDGER' ? '#ffffff' : 'var(--text-secondary)',
-                    fontWeight: 600,
-                    fontSize: '0.8rem',
-                    cursor: 'pointer',
-                    transition: 'all 0.15s ease'
-                  }}
+                  className={`flex items-center gap-1 px-2.5 py-1 rounded-md border-0 font-semibold text-xs cursor-pointer transition-all ${
+                    teamReportView === 'LEAVE_LEDGER' ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'bg-transparent text-muted hover:text-ink'
+                  }`}
                 >
-                  <Award size={14} /> 🌴 Leave Ledger & Reports
+                  <Award size={13} /> Leave Ledger
                 </button>
               </div>
             </div>
 
-            {/* Filter Controls (Daily / Matrix / Timesheet only — Refresh & Layout Toggle are unified at top header) */}
+            {/* Filter Controls (Daily / Matrix / Timesheet only — Search FIRST) */}
             {teamReportView !== 'LEAVE_LEDGER' && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.6rem', borderTop: '1px solid var(--border-light)', paddingTop: '0.85rem' }}>
-              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.45rem', flex: '1 1 auto', minWidth: 0 }}>
-                <div style={{ position: 'relative' }}>
-                  <Search size={14} style={{ position: 'absolute', left: '9px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
+              <div data-panel-toolbar="" className="flex flex-wrap items-center justify-between gap-2 border-0 border-t border-solid border-line pt-2">
+              <div className="flex flex-wrap items-center gap-2 flex-[1_1_auto] min-w-0">
+                <div className="relative">
+                  <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                   <input
+                    className="crm-saas-input py-1.5 pr-2.5 pl-7 rounded-lg border border-solid border-line bg-canvas text-ink text-xs outline-none w-[165px]"
                     type="text"
                     placeholder="Search Emp ID, name..."
                     value={teamSearchQuery}
                     onChange={(e) => setTeamSearchQuery(e.target.value)}
-                    style={{
-                      padding: '0.42rem 0.65rem 0.42rem 1.85rem',
-                      borderRadius: '8px',
-                      border: '1px solid var(--border-light)',
-                      background: 'var(--bg-primary)',
-                      color: 'var(--text-primary)',
-                      fontSize: '0.8rem',
-                      outline: 'none',
-                      width: '165px'
-                    }}
                   />
                 </div>
 
@@ -7587,17 +6738,9 @@ export default function AttendanceModule({
                   /* Month & Year pickers for Monthly Matrix View */
                   <>
                     <select
+                      className="crm-saas-input px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-[13px] outline-none"
                       value={matrixMonth}
                       onChange={(e) => setMatrixMonth(parseInt(e.target.value, 10))}
-                      style={{
-                        padding: '0.45rem 0.75rem',
-                        borderRadius: '8px',
-                        border: '1px solid var(--border-light)',
-                        background: 'var(--bg-primary)',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.82rem',
-                        outline: 'none'
-                      }}
                     >
                       {[
                         { num: 1, name: 'January' },
@@ -7618,17 +6761,9 @@ export default function AttendanceModule({
                     </select>
 
                     <select
+                      className="crm-saas-input px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-[13px] outline-none"
                       value={matrixYear}
                       onChange={(e) => setMatrixYear(parseInt(e.target.value, 10))}
-                      style={{
-                        padding: '0.45rem 0.75rem',
-                        borderRadius: '8px',
-                        border: '1px solid var(--border-light)',
-                        background: 'var(--bg-primary)',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.82rem',
-                        outline: 'none'
-                      }}
                     >
                       {[2024, 2025, 2026, 2027].map(y => (
                         <option key={y} value={y}>{y}</option>
@@ -7639,17 +6774,11 @@ export default function AttendanceModule({
                     <select
                       value={matrixPeriodType}
                       onChange={(e) => setMatrixPeriodType(e.target.value)}
-                      style={{
-                        padding: '0.45rem 0.75rem',
-                        borderRadius: '8px',
-                        border: '1px solid ' + (matrixPeriodType !== 'FULL_MONTH' ? 'var(--accent-color, #2563eb)' : 'var(--border-light)'),
-                        background: matrixPeriodType !== 'FULL_MONTH' ? 'rgba(37, 99, 235, 0.08)' : 'var(--bg-primary)',
-                        color: matrixPeriodType !== 'FULL_MONTH' ? 'var(--accent-color, #2563eb)' : 'var(--text-primary)',
-                        fontSize: '0.82rem',
-                        fontWeight: matrixPeriodType !== 'FULL_MONTH' ? 700 : 500,
-                        outline: 'none',
-                        cursor: 'pointer'
-                      }}
+                      className={`px-3 py-2 rounded-lg border border-solid text-[13px] outline-none cursor-pointer ${
+                        matrixPeriodType !== 'FULL_MONTH'
+                          ? 'border-accent bg-accent/10 text-accent font-bold'
+                          : 'border-line bg-canvas text-ink font-medium'
+                      }`}
                       title="Attendance Calculation Period: 1 to 15th, Full Month, 16th to End, or Custom Day Range"
                     >
                       <option value="FULL_MONTH">📅 Full Month (1st - {new Date(matrixYear, matrixMonth, 0).getDate()}th)</option>
@@ -7660,24 +6789,24 @@ export default function AttendanceModule({
                     </select>
 
                     {matrixPeriodType === 'CUSTOM_DAYS' && (
-                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', background: 'var(--bg-primary)', padding: '0.2rem 0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.78rem' }}>
-                        <span style={{ color: 'var(--text-secondary)' }}>Day</span>
+                      <div className="inline-flex items-center gap-1.5 bg-canvas px-2 py-1 rounded-lg border border-solid border-line text-xs">
+                        <span className="text-muted">Day</span>
                         <input
+                          className="crm-saas-input w-11 p-1 rounded-md border border-solid border-line bg-surface text-ink text-center text-xs tabular-nums"
                           type="number"
                           min="1"
                           max={new Date(matrixYear, matrixMonth, 0).getDate()}
                           value={matrixCustomStartDay}
                           onChange={(e) => setMatrixCustomStartDay(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                          style={{ width: '40px', padding: '0.2rem', borderRadius: '4px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', color: 'var(--text-primary)', textAlign: 'center', fontSize: '0.78rem' }}
                         />
-                        <span style={{ color: 'var(--text-secondary)' }}>to</span>
+                        <span className="text-muted">to</span>
                         <input
+                          className="crm-saas-input w-11 p-1 rounded-md border border-solid border-line bg-surface text-ink text-center text-xs tabular-nums"
                           type="number"
                           min="1"
                           max={new Date(matrixYear, matrixMonth, 0).getDate()}
                           value={matrixCustomEndDay}
                           onChange={(e) => setMatrixCustomEndDay(Math.min(new Date(matrixYear, matrixMonth, 0).getDate(), parseInt(e.target.value, 10) || 15))}
-                          style={{ width: '40px', padding: '0.2rem', borderRadius: '4px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', color: 'var(--text-primary)', textAlign: 'center', fontSize: '0.78rem' }}
                         />
                       </div>
                     )}
@@ -7686,20 +6815,11 @@ export default function AttendanceModule({
                     <button
                       type="button"
                       onClick={() => setAdjustLeavesInReport(!adjustLeavesInReport)}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.35rem',
-                        padding: '0.4rem 0.65rem',
-                        borderRadius: '8px',
-                        border: '1px solid ' + (adjustLeavesInReport ? '#86efac' : 'var(--border-light)'),
-                        background: adjustLeavesInReport ? '#f0fdf4' : 'var(--bg-primary)',
-                        color: adjustLeavesInReport ? '#166534' : 'var(--text-secondary)',
-                        fontSize: '0.76rem',
-                        fontWeight: 700,
-                        whiteSpace: 'nowrap',
-                        cursor: 'pointer'
-                      }}
+                      className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-solid text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                        adjustLeavesInReport
+                          ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-800 dark:text-emerald-300'
+                          : 'border-line bg-canvas text-muted hover:text-ink'
+                      }`}
                       title="Toggle whether approved employee leaves count as Paid working days in Salary"
                     >
                       <Calendar size={13} />
@@ -7710,17 +6830,9 @@ export default function AttendanceModule({
 
                 {/* Department Filter */}
                 <select
+                  className="crm-saas-input px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-[13px] outline-none"
                   value={teamMasterDepartment}
                   onChange={(e) => setTeamMasterDepartment(e.target.value)}
-                  style={{
-                    padding: '0.45rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-primary)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.82rem',
-                    outline: 'none'
-                  }}
                 >
                   {availableDepartments.map(dept => (
                     <option key={dept} value={dept}>
@@ -7734,17 +6846,13 @@ export default function AttendanceModule({
                   <select
                     value={attendanceFilterMode}
                     onChange={(e) => setAttendanceFilterMode(e.target.value)}
-                    style={{
-                      padding: '0.45rem 0.75rem',
-                      borderRadius: '8px',
-                      border: '1px solid ' + (attendanceFilterMode === 'ACTIVE_PUNCH_ONLY' ? '#86efac' : (attendanceFilterMode === 'NO_PUNCH_ONLY' ? '#fca5a5' : 'var(--border-light)')),
-                      background: attendanceFilterMode === 'ACTIVE_PUNCH_ONLY' ? '#f0fdf4' : (attendanceFilterMode === 'NO_PUNCH_ONLY' ? '#fef2f2' : 'var(--bg-primary)'),
-                      color: attendanceFilterMode === 'ACTIVE_PUNCH_ONLY' ? '#166534' : (attendanceFilterMode === 'NO_PUNCH_ONLY' ? '#991b1b' : 'var(--text-primary)'),
-                      fontSize: '0.82rem',
-                      fontWeight: attendanceFilterMode !== 'ALL' ? 700 : 500,
-                      outline: 'none',
-                      cursor: 'pointer'
-                    }}
+                    className={`px-3 py-2 rounded-lg border border-solid text-[13px] outline-none cursor-pointer ${
+                      attendanceFilterMode === 'ACTIVE_PUNCH_ONLY'
+                        ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-800 dark:text-emerald-300 font-bold'
+                        : attendanceFilterMode === 'NO_PUNCH_ONLY'
+                          ? 'border-red-500/40 bg-red-500/12 text-red-800 dark:text-red-300 font-bold'
+                          : 'border-line bg-canvas text-ink font-medium'
+                    }`}
                     title="1st Filter: Attendance Status (All Employees, Only Punched, or Zero Punch)"
                   >
                     <option value="ALL">
@@ -7761,25 +6869,17 @@ export default function AttendanceModule({
 
                 {/* 2nd Filter: Employee Search & Selection */}
                 {teamReportView === 'MONTHLY_TIMESHEET' && (
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                  <div className="inline-flex items-center gap-1.5">
                     <select
                       value={timesheetEmployeeFilter}
                       onChange={(e) => {
                         setTimesheetEmployeeFilter(e.target.value);
-                        setTimesheetPage(1);
                       }}
-                      style={{
-                        padding: '0.45rem 0.75rem',
-                        borderRadius: '8px',
-                        border: '1px solid ' + (timesheetEmployeeFilter !== 'ALL' ? 'var(--accent-color, #2563eb)' : 'var(--border-light)'),
-                        background: timesheetEmployeeFilter !== 'ALL' ? 'rgba(37, 99, 235, 0.08)' : 'var(--bg-primary)',
-                        color: timesheetEmployeeFilter !== 'ALL' ? 'var(--accent-color, #2563eb)' : 'var(--text-primary)',
-                        fontSize: '0.82rem',
-                        fontWeight: timesheetEmployeeFilter !== 'ALL' ? 700 : 500,
-                        outline: 'none',
-                        cursor: 'pointer',
-                        maxWidth: '220px'
-                      }}
+                      className={`px-3 py-2 rounded-lg border border-solid text-[13px] outline-none cursor-pointer max-w-[220px] ${
+                        timesheetEmployeeFilter !== 'ALL'
+                          ? 'border-accent bg-accent/10 text-accent font-bold'
+                          : 'border-line bg-canvas text-ink font-medium'
+                      }`}
                       title="2nd Filter: Specific Employee Selection (Choose staff to focus timesheet)"
                     >
                       <option value="ALL">👤 Employee: All Staff ({filteredMatrixRows.length})</option>
@@ -7794,21 +6894,8 @@ export default function AttendanceModule({
                         type="button"
                         onClick={() => {
                           setTimesheetEmployeeFilter('ALL');
-                          setTimesheetPage(1);
                         }}
-                        style={{
-                          padding: '0.35rem 0.55rem',
-                          borderRadius: '6px',
-                          border: '1px solid var(--border-light)',
-                          background: 'var(--bg-surface)',
-                          color: 'var(--text-secondary)',
-                          fontSize: '0.72rem',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.2rem'
-                        }}
+                        className="crm-saas-btn-secondary px-2 py-1.5 rounded-md border border-solid border-line text-xs font-semibold cursor-pointer flex items-center gap-1"
                         title="Clear employee filter"
                       >
                         ✕ Clear
@@ -7819,7 +6906,7 @@ export default function AttendanceModule({
               </div>
 
               {/* Action Buttons: Always anchored cleanly on the right (Refresh & Layout Toggle are unified at top header) */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginLeft: 'auto', flexShrink: 0, justifyContent: 'flex-end' }}>
+              <div className="flex items-center gap-2 flex-wrap ml-auto shrink-0 justify-end">
                 <button
                   type="button"
                   onClick={
@@ -7829,19 +6916,7 @@ export default function AttendanceModule({
                         ? handleExportMonthlyTimesheetCSV 
                         : handleExportMonthlyMatrixCSV)
                   }
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.35rem',
-                    padding: '0.45rem 0.85rem',
-                    borderRadius: '8px',
-                    border: 'none',
-                    background: '#16a34a',
-                    color: '#ffffff',
-                    fontSize: '0.82rem',
-                    fontWeight: 600,
-                    cursor: 'pointer'
-                  }}
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg border-0 bg-emerald-600 hover:bg-emerald-700 text-white text-[13px] font-semibold cursor-pointer shadow-xs transition-colors"
                 >
                   <Download size={14} /> {
                     teamReportView === 'DAILY' 
@@ -7856,19 +6931,7 @@ export default function AttendanceModule({
                   <button
                     type="button"
                     onClick={() => handleOpenDirectCorrectionModal(null)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.35rem',
-                      padding: '0.45rem 0.85rem',
-                      borderRadius: '8px',
-                      border: '1px solid var(--accent-color, #2563eb)',
-                      background: 'rgba(37, 99, 235, 0.08)',
-                      color: 'var(--accent-color, #2563eb)',
-                      fontSize: '0.82rem',
-                      fontWeight: 600,
-                      cursor: 'pointer'
-                    }}
+                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-solid border-accent bg-accent/10 hover:bg-accent/15 text-accent text-[13px] font-semibold cursor-pointer transition-colors"
                     title="Add Manual Attendance / Direct Correction for Any Employee"
                   >
                     <Plus size={14} /> Add Manual Attendance
@@ -7885,127 +6948,124 @@ export default function AttendanceModule({
           {teamReportView === 'DAILY' && (
             <>
               {/* Summary KPIs */}
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
-                gap: '0.75rem'
-              }}>
-                <div style={{ padding: '0.85rem', borderRadius: '12px', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', textAlign: 'center' }}>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600 }}>
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,130px),1fr))] gap-3">
+                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
+                  <span className="text-[11px] text-muted block font-semibold tracking-wide">
                     {teamStartDate !== teamEndDate ? 'TOTAL RECORDS' : 'TOTAL EMPLOYEES'}
                   </span>
-                  <span style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                  <span className="text-xl font-extrabold text-ink tabular-nums">
                     {teamStartDate !== teamEndDate ? teamFilteredSummary.totalRecords : teamFilteredSummary.totalEmployees}
                   </span>
                 </div>
-                <div style={{ padding: '0.85rem', borderRadius: '12px', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', textAlign: 'center' }}>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600 }}>PRESENT</span>
-                  <span style={{ fontSize: '1.35rem', fontWeight: 800, color: '#16a34a' }}>{teamFilteredSummary.totalPresent}</span>
+                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
+                  <span className="text-[11px] text-muted block font-semibold tracking-wide">PRESENT</span>
+                  <span className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">{teamFilteredSummary.totalPresent}</span>
                 </div>
-                <div style={{ padding: '0.85rem', borderRadius: '12px', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', textAlign: 'center' }}>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600 }}>LATE IN</span>
-                  <span style={{ fontSize: '1.35rem', fontWeight: 800, color: '#d97706' }}>{teamFilteredSummary.totalLate}</span>
+                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
+                  <span className="text-[11px] text-muted block font-semibold tracking-wide">LATE IN</span>
+                  <span className="text-xl font-extrabold text-amber-600 dark:text-amber-400 tabular-nums">{teamFilteredSummary.totalLate}</span>
                 </div>
-                <div style={{ padding: '0.85rem', borderRadius: '12px', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', textAlign: 'center' }}>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600 }}>HALF DAY</span>
-                  <span style={{ fontSize: '1.35rem', fontWeight: 800, color: '#ea580c' }}>{teamFilteredSummary.totalHalfDay}</span>
+                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
+                  <span className="text-[11px] text-muted block font-semibold tracking-wide">HALF DAY</span>
+                  <span className="text-xl font-extrabold text-orange-600 dark:text-orange-400 tabular-nums">{teamFilteredSummary.totalHalfDay}</span>
                 </div>
-                <div style={{ padding: '0.85rem', borderRadius: '12px', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', textAlign: 'center' }}>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600 }}>ABSENT</span>
-                  <span style={{ fontSize: '1.35rem', fontWeight: 800, color: '#ef4444' }}>{teamFilteredSummary.totalAbsent}</span>
+                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
+                  <span className="text-[11px] text-muted block font-semibold tracking-wide">ABSENT</span>
+                  <span className="text-xl font-extrabold text-red-500 dark:text-red-400 tabular-nums">{teamFilteredSummary.totalAbsent}</span>
                 </div>
-                <div style={{ padding: '0.85rem', borderRadius: '12px', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', textAlign: 'center' }}>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600 }}>WEEK OFF</span>
-                  <span style={{ fontSize: '1.35rem', fontWeight: 800, color: '#9333ea' }}>{teamFilteredSummary.totalWeekOff}</span>
+                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
+                  <span className="text-[11px] text-muted block font-semibold tracking-wide">WEEK OFF</span>
+                  <span className="text-xl font-extrabold text-purple-600 dark:text-purple-400 tabular-nums">{teamFilteredSummary.totalWeekOff}</span>
                 </div>
-                <div style={{ padding: '0.85rem', borderRadius: '12px', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', textAlign: 'center' }}>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600 }}>REGULARIZED</span>
-                  <span style={{ fontSize: '1.35rem', fontWeight: 800, color: '#4f46e5' }}>{teamFilteredSummary.totalRegularized}</span>
+                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
+                  <span className="text-[11px] text-muted block font-semibold tracking-wide">REGULARIZED</span>
+                  <span className="text-xl font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums">{teamFilteredSummary.totalRegularized}</span>
                 </div>
-                <div style={{ padding: '0.85rem', borderRadius: '12px', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', textAlign: 'center' }}>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600 }}>LWP</span>
-                  <span style={{ fontSize: '1.35rem', fontWeight: 800, color: '#ca8a04' }}>{teamFilteredSummary.totalLwp || 0}</span>
+                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
+                  <span className="text-[11px] text-muted block font-semibold tracking-wide">LWP</span>
+                  <span className="text-xl font-extrabold text-yellow-600 dark:text-yellow-400 tabular-nums">{teamFilteredSummary.totalLwp || 0}</span>
                 </div>
-                <div style={{ padding: '0.85rem', borderRadius: '12px', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', textAlign: 'center' }}>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600 }}>CPL</span>
-                  <span style={{ fontSize: '1.35rem', fontWeight: 800, color: '#0d9488' }}>{teamFilteredSummary.totalCpl || 0}</span>
+                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
+                  <span className="text-[11px] text-muted block font-semibold tracking-wide">CPL</span>
+                  <span className="text-xl font-extrabold text-teal-600 dark:text-teal-400 tabular-nums">{teamFilteredSummary.totalCpl || 0}</span>
                 </div>
               </div>
 
               {/* Master Team Attendance Table */}
-              <div className="card" style={{ padding: '1.25rem', background: 'var(--bg-surface)', borderRadius: '16px', border: '1px solid var(--border-light)' }}>
-                <div style={{ overflowX: 'auto', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
-                  <MobileTableView id="Attendance/AttendanceModule-4" view={teamViewMode} hideToggle={true}><table style={{ width: '100%', minWidth: `${getTeamTotalWidth()}px`, tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.84rem' }}>
+              <div className="crm-saas-card p-5 bg-view-surface rounded-2xl border border-solid border-line">
+                <AttendancePage
+                  rows={filteredTeamRecords} filters={[teamSearchQuery, teamMasterDepartment, teamStartDate, teamEndDate, attendanceFilterMode]}>
+                  {mapRows => (
+                  <MobileTableView id="Attendance/AttendanceModule-4" view={teamViewMode} hideToggle={true}><table data-column-resize-managed="true" className="w-full table-fixed border-collapse text-left text-[13px]" style={{ minWidth: Object.keys(ATTENDANCE_TEAM_DEFAULT_COL_WIDTHS).filter(key => (key !== 'date' || teamStartDate !== teamEndDate) && (key !== 'actions' || isAdmin || isHodOrManager)).reduce((sum, key) => sum + teamColWidths[key], 0) }}>
                     <thead>
-                      <tr style={{ background: 'var(--bg-primary)', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)' }}>
-                        <th style={{ width: `${teamColWidths.emp_code}px`, padding: '0.65rem 0.75rem', fontWeight: 600, position: 'relative', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                            <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25, fontSize: '0.78rem' }}>Emp ID</span>
+                      <tr className="bg-canvas border-b border-solid border-line text-muted">
+                        <th className="py-2.5 px-3 font-semibold relative box-border align-middle" style={{ width: `${teamColWidths.emp_code}px` }}>
+                          <div className="flex items-center justify-between pr-2">
+                            <span className="whitespace-normal break-words leading-snug text-xs">Emp ID</span>
                           </div>
                           <ColumnResizer colKey="emp_code" isResizing={teamResizingCol === 'emp_code'} onResizeStart={handleTeamResizeStart} onReset={resetTeamColWidth} />
                         </th>
-                        <th style={{ width: `${teamColWidths.emp_name}px`, padding: '0.65rem 0.75rem', fontWeight: 600, position: 'relative', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                            <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25, fontSize: '0.78rem' }}>Employee Name</span>
+                        <th className="py-2.5 px-3 font-semibold relative box-border align-middle" style={{ width: `${teamColWidths.emp_name}px` }}>
+                          <div className="flex items-center justify-between pr-2">
+                            <span className="whitespace-normal break-words leading-snug text-xs">Employee Name</span>
                           </div>
                           <ColumnResizer colKey="emp_name" isResizing={teamResizingCol === 'emp_name'} onResizeStart={handleTeamResizeStart} onReset={resetTeamColWidth} />
                         </th>
                         {teamStartDate !== teamEndDate && (
-                          <th style={{ width: `${teamColWidths.date}px`, padding: '0.65rem 0.75rem', fontWeight: 600, position: 'relative', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                              <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25, fontSize: '0.78rem' }}>Date</span>
+                          <th className="py-2.5 px-3 font-semibold relative box-border align-middle" style={{ width: `${teamColWidths.date}px` }}>
+                            <div className="flex items-center justify-between pr-2">
+                              <span className="whitespace-normal break-words leading-snug text-xs">Date</span>
                             </div>
                             <ColumnResizer colKey="date" isResizing={teamResizingCol === 'date'} onResizeStart={handleTeamResizeStart} onReset={resetTeamColWidth} />
                           </th>
                         )}
-                        <th style={{ width: `${teamColWidths.email}px`, padding: '0.65rem 0.75rem', fontWeight: 600, position: 'relative', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                            <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25, fontSize: '0.78rem' }}>Email</span>
+                        <th className="py-2.5 px-3 font-semibold relative box-border align-middle" style={{ width: `${teamColWidths.email}px` }}>
+                          <div className="flex items-center justify-between pr-2">
+                            <span className="whitespace-normal break-words leading-snug text-xs">Email</span>
                           </div>
                           <ColumnResizer colKey="email" isResizing={teamResizingCol === 'email'} onResizeStart={handleTeamResizeStart} onReset={resetTeamColWidth} />
                         </th>
-                        <th style={{ width: `${teamColWidths.department}px`, padding: '0.65rem 0.75rem', fontWeight: 600, position: 'relative', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                            <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25, fontSize: '0.78rem' }}>Department</span>
+                        <th className="py-2.5 px-3 font-semibold relative box-border align-middle" style={{ width: `${teamColWidths.department}px` }}>
+                          <div className="flex items-center justify-between pr-2">
+                            <span className="whitespace-normal break-words leading-snug text-xs">Department</span>
                           </div>
                           <ColumnResizer colKey="department" isResizing={teamResizingCol === 'department'} onResizeStart={handleTeamResizeStart} onReset={resetTeamColWidth} />
                         </th>
-                        <th style={{ width: `${teamColWidths.in_time}px`, padding: '0.65rem 0.75rem', fontWeight: 600, position: 'relative', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                            <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25, fontSize: '0.78rem' }}>Punch In</span>
+                        <th className="py-2.5 px-3 font-semibold relative box-border align-middle" style={{ width: `${teamColWidths.in_time}px` }}>
+                          <div className="flex items-center justify-between pr-2">
+                            <span className="whitespace-normal break-words leading-snug text-xs">Punch In</span>
                           </div>
                           <ColumnResizer colKey="in_time" isResizing={teamResizingCol === 'in_time'} onResizeStart={handleTeamResizeStart} onReset={resetTeamColWidth} />
                         </th>
-                        <th style={{ width: `${teamColWidths.out_time}px`, padding: '0.65rem 0.75rem', fontWeight: 600, position: 'relative', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                            <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25, fontSize: '0.78rem' }}>Punch Out</span>
+                        <th className="py-2.5 px-3 font-semibold relative box-border align-middle" style={{ width: `${teamColWidths.out_time}px` }}>
+                          <div className="flex items-center justify-between pr-2">
+                            <span className="whitespace-normal break-words leading-snug text-xs">Punch Out</span>
                           </div>
                           <ColumnResizer colKey="out_time" isResizing={teamResizingCol === 'out_time'} onResizeStart={handleTeamResizeStart} onReset={resetTeamColWidth} />
                         </th>
-                        <th style={{ width: `${teamColWidths.duration}px`, padding: '0.65rem 0.75rem', fontWeight: 600, position: 'relative', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                            <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25, fontSize: '0.78rem' }}>Duration</span>
+                        <th className="py-2.5 px-3 font-semibold relative box-border align-middle" style={{ width: `${teamColWidths.duration}px` }}>
+                          <div className="flex items-center justify-between pr-2">
+                            <span className="whitespace-normal break-words leading-snug text-xs">Duration</span>
                           </div>
                           <ColumnResizer colKey="duration" isResizing={teamResizingCol === 'duration'} onResizeStart={handleTeamResizeStart} onReset={resetTeamColWidth} />
                         </th>
-                        <th style={{ width: `${teamColWidths.status}px`, padding: '0.65rem 0.75rem', fontWeight: 600, position: 'relative', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                            <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25, fontSize: '0.78rem' }}>Status</span>
+                        <th className="py-2.5 px-3 font-semibold relative box-border align-middle" style={{ width: `${teamColWidths.status}px` }}>
+                          <div className="flex items-center justify-between pr-2">
+                            <span className="whitespace-normal break-words leading-snug text-xs">Status</span>
                           </div>
                           <ColumnResizer colKey="status" isResizing={teamResizingCol === 'status'} onResizeStart={handleTeamResizeStart} onReset={resetTeamColWidth} />
                         </th>
-                        <th style={{ width: `${teamColWidths.regularization}px`, padding: '0.65rem 0.75rem', fontWeight: 600, position: 'relative', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                            <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25, fontSize: '0.78rem' }}>Regularization</span>
+                        <th className="min-w-[105px] py-2.5 px-3 font-semibold relative box-border align-middle" style={{ width: !(isAdmin || isHodOrManager) ? undefined : `${teamColWidths.regularization}px` }}>
+                          <div className="flex items-center justify-between pr-2">
+                            <span className="whitespace-normal break-words leading-snug text-xs">Regularization</span>
                           </div>
-                          <ColumnResizer colKey="regularization" isResizing={teamResizingCol === 'regularization'} onResizeStart={handleTeamResizeStart} onReset={resetTeamColWidth} />
+                          {(isAdmin || isHodOrManager) && <ColumnResizer colKey="regularization" isResizing={teamResizingCol === 'regularization'} onResizeStart={handleTeamResizeStart} onReset={resetTeamColWidth} />}
                         </th>
                         {(isAdmin || isHodOrManager) && (
-                          <th style={{ width: `${teamColWidths.actions || 120}px`, padding: '0.65rem 0.75rem', fontWeight: 600, position: 'relative', boxSizing: 'border-box', verticalAlign: 'middle', textAlign: 'center' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', paddingRight: '8px' }}>
-                              <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25, fontSize: '0.78rem' }}>Action</span>
+                          <th className="min-w-[110px] py-2.5 px-3 font-semibold relative box-border align-middle text-center">
+                            <div className="flex items-center justify-center pr-2">
+                              <span className="whitespace-normal break-words leading-snug text-xs">Action</span>
                             </div>
-                            <ColumnResizer colKey="actions" isResizing={teamResizingCol === 'actions'} onResizeStart={handleTeamResizeStart} onReset={resetTeamColWidth} />
                           </th>
                         )}
                       </tr>
@@ -8013,70 +7073,57 @@ export default function AttendanceModule({
                     <tbody>
                       {filteredTeamRecords.length === 0 ? (
                         <tr>
-                          <td colSpan={(teamStartDate !== teamEndDate ? 10 : 9) + ((isAdmin || isHodOrManager) ? 1 : 0)} style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                          <td colSpan={(teamStartDate !== teamEndDate ? 10 : 9) + ((isAdmin || isHodOrManager) ? 1 : 0)} className="p-10 text-center text-muted">
                             No records found for {teamStartDate === teamEndDate ? teamStartDate : `${teamStartDate} to ${teamEndDate}`}.
                           </td>
                         </tr>
                       ) : (
-                        filteredTeamRecords.map((r, idx) => (
-                          <tr key={r.id || `${r.email}_${r.attendance_date}_${idx}`} style={{ borderBottom: '1px solid var(--border-light)', backgroundColor: idx % 2 === 0 ? 'transparent' : 'var(--table-alt-row, rgba(0,0,0,0.01))' }}>
-                            <td style={{ width: `${teamColWidths.emp_code}px`, padding: '0.75rem 1rem', fontWeight: 700, color: 'var(--accent-color)', fontFamily: 'monospace', fontSize: '0.82rem', boxSizing: 'border-box', wordBreak: 'break-all', whiteSpace: 'normal', verticalAlign: 'top' }} title={r.emp_code || '—'}>
+                        mapRows((r, idx) => (
+                          <tr key={r.id || `${r.email}_${r.attendance_date}_${idx}`} className={`border-b border-solid border-line transition-colors hover:bg-view-raised/60 ${idx % 2 === 1 ? 'bg-view-raised/30' : ''}`}>
+                            <td className="py-3 px-4 font-bold text-accent font-mono text-[13px] box-border break-all whitespace-normal align-top" style={{ width: `${teamColWidths.emp_code}px` }} title={r.emp_code || '—'}>
                               {r.emp_code || '—'}
                             </td>
-                            <td style={{ width: `${teamColWidths.emp_name}px`, padding: '0.75rem 1rem', fontWeight: 600, boxSizing: 'border-box', wordBreak: 'break-word', whiteSpace: 'normal', lineHeight: 1.3, verticalAlign: 'top' }} title={r.emp_name}>
+                            <td className="py-3 px-4 font-semibold text-ink box-border break-words whitespace-normal leading-snug align-top" style={{ width: `${teamColWidths.emp_name}px` }} title={r.emp_name}>
                               {r.emp_name}
                             </td>
                             {teamStartDate !== teamEndDate && (
-                              <td style={{ width: `${teamColWidths.date}px`, padding: '0.75rem 1rem', fontWeight: 600, color: 'var(--accent-color)', whiteSpace: 'nowrap', boxSizing: 'border-box', verticalAlign: 'top' }} title={r.attendance_date}>
+                              <td className="py-3 px-4 font-semibold text-accent whitespace-nowrap box-border align-top tabular-nums" style={{ width: `${teamColWidths.date}px` }} title={r.attendance_date}>
                                 {r.attendance_date}
                               </td>
                             )}
-                            <td style={{ width: `${teamColWidths.email}px`, padding: '0.75rem 1rem', color: 'var(--text-secondary)', boxSizing: 'border-box', wordBreak: 'break-all', whiteSpace: 'normal', lineHeight: 1.3, verticalAlign: 'top' }} title={r.email}>
+                            <td className="py-3 px-4 text-muted box-border break-all whitespace-normal leading-snug align-top" style={{ width: `${teamColWidths.email}px` }} title={r.email}>
                               {r.email}
                             </td>
-                            <td style={{ width: `${teamColWidths.department}px`, padding: '0.75rem 1rem', color: 'var(--text-secondary)', boxSizing: 'border-box', wordBreak: 'break-word', whiteSpace: 'normal', lineHeight: 1.3, verticalAlign: 'top' }} title={r.department || 'General'}>
+                            <td className="py-3 px-4 text-muted box-border break-words whitespace-normal leading-snug align-top" style={{ width: `${teamColWidths.department}px` }} title={r.department || 'General'}>
                               {r.department || 'General'}
                             </td>
-                            <td style={{ width: `${teamColWidths.in_time}px`, padding: '0.75rem 1rem', color: r.in_time ? '#16a34a' : 'var(--text-secondary)', fontWeight: r.in_time ? 600 : 400, whiteSpace: 'nowrap', boxSizing: 'border-box', verticalAlign: 'top' }} title={r.in_time ? formatTimeIST(r.in_time) : '—'}>
+                            <td className={`py-3 px-4 whitespace-nowrap box-border align-top tabular-nums ${r.in_time ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-muted font-normal'}`} style={{ width: `${teamColWidths.in_time}px` }} title={r.in_time ? formatTimeIST(r.in_time) : '—'}>
                               {r.in_time ? formatTimeIST(r.in_time) : '—'}
                             </td>
-                            <td style={{ width: `${teamColWidths.out_time}px`, padding: '0.75rem 1rem', color: r.out_time ? '#dc2626' : 'var(--text-secondary)', fontWeight: r.out_time ? 600 : 400, whiteSpace: 'nowrap', boxSizing: 'border-box', verticalAlign: 'top' }} title={r.out_time ? formatTimeIST(r.out_time) : '—'}>
+                            <td className={`py-3 px-4 whitespace-nowrap box-border align-top tabular-nums ${r.out_time ? 'text-red-600 dark:text-red-400 font-semibold' : 'text-muted font-normal'}`} style={{ width: `${teamColWidths.out_time}px` }} title={r.out_time ? formatTimeIST(r.out_time) : '—'}>
                               {r.out_time 
                                 ? formatTimeIST(r.out_time) 
                                 : (r.attendance_date === getTodayDateString() ? (r.in_time ? 'Working...' : '—') : (r.in_time ? 'Missed Out' : '—'))
                               }
                             </td>
-                            <td style={{ width: `${teamColWidths.duration}px`, padding: '0.75rem 1rem', fontWeight: 600, color: 'var(--accent-color)', whiteSpace: 'nowrap', boxSizing: 'border-box', verticalAlign: 'top' }} title={formatMinutesToHours(r.total_working_minutes)}>
+                            <td className="py-3 px-4 font-semibold text-accent whitespace-nowrap box-border align-top tabular-nums" style={{ width: `${teamColWidths.duration}px` }} title={formatMinutesToHours(r.total_working_minutes)}>
                               {formatMinutesToHours(r.total_working_minutes)}
                             </td>
-                            <td style={{ width: `${teamColWidths.status}px`, padding: '0.75rem 1rem', boxSizing: 'border-box', verticalAlign: 'top' }}>
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', alignItems: 'flex-start' }}>
+                            <td className="py-3 px-4 box-border align-top" style={{ width: `${teamColWidths.status}px` }}>
+                              <div className="flex flex-col gap-1 items-start">
                                 {renderStatusBadge(r.status, r.is_regularized, r.remarks)}
                                 {renderShortLeaveBadge(r)}
                               </div>
                             </td>
-                            <td style={{ width: `${teamColWidths.regularization}px`, padding: '0.75rem 1rem', fontSize: '0.75rem', color: 'var(--text-secondary)', boxSizing: 'border-box', wordBreak: 'break-word', whiteSpace: 'normal', lineHeight: 1.3, verticalAlign: 'top' }} title={r.is_regularized ? 'Yes (HOD Approved)' : 'No'}>
+                            <td className="py-3 px-4 text-xs text-muted box-border break-words whitespace-normal leading-snug align-top" style={{ width: `${teamColWidths.regularization}px` }} title={r.is_regularized ? 'Yes (HOD Approved)' : 'No'}>
                               {r.is_regularized ? 'Yes (HOD Approved)' : 'No'}
                             </td>
                             {(isAdmin || isHodOrManager) && (
-                              <td style={{ width: `${teamColWidths.actions || 120}px`, padding: '0.65rem 0.75rem', textAlign: 'center', verticalAlign: 'middle', boxSizing: 'border-box' }}>
+                              <td className="py-2.5 px-3 text-center align-middle box-border" style={{ width: `${teamColWidths.actions || 120}px` }}>
                                 <button
                                   type="button"
                                   onClick={() => handleOpenDirectCorrectionModal(r)}
-                                  style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '0.3rem',
-                                    padding: '0.35rem 0.65rem',
-                                    borderRadius: '6px',
-                                    border: '1px solid var(--accent-color, #2563eb)',
-                                    background: 'rgba(37, 99, 235, 0.08)',
-                                    color: 'var(--accent-color, #2563eb)',
-                                    fontSize: '0.76rem',
-                                    fontWeight: 600,
-                                    cursor: 'pointer',
-                                    transition: 'all 0.15s ease'
-                                  }}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-solid border-accent bg-accent/10 hover:bg-accent/15 text-accent text-xs font-semibold cursor-pointer transition-colors"
                                   title="Directly correct this attendance record"
                                 >
                                   <Edit2 size={12} /> Sahi Karein
@@ -8088,74 +7135,53 @@ export default function AttendanceModule({
                       )}
                     </tbody>
                   </table></MobileTableView>
-                </div>
+                   )}
+                </AttendancePage>
               </div>
             </>
           )}
 
           {/* VIEW 3: TEAM LEAVE BALANCES & AUDIT LEDGER REPORT */}
           {teamReportView === 'LEAVE_LEDGER' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-              {leaveReportError && <div role="alert" style={{ padding: '0.75rem', color: '#92400e', background: '#fffbeb', borderRadius: '8px' }}>{leaveReportError}</div>}
+            <div className="flex flex-col gap-5">
+              {leaveReportError && <div role="alert" className="p-3 text-amber-800 dark:text-amber-300 bg-amber-500/12 border border-solid border-amber-500/25 rounded-lg text-xs font-medium">{leaveReportError}</div>}
               {/* KPI Summary Cards */}
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-                gap: '1rem'
-              }}>
-                <div className="card" style={{ padding: '1rem', background: 'var(--bg-surface)', borderRadius: '12px', border: '1px solid var(--border-light)' }}>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase' }}>Total Employees</div>
-                  <div style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '0.2rem' }}>
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-4">
+                <div className="crm-saas-card p-4 bg-view-surface rounded-2xl border border-solid border-line">
+                  <div className="text-xs text-muted font-semibold uppercase tracking-wide">Total Employees</div>
+                  <div className="text-2xl font-extrabold text-ink mt-1 tabular-nums">
                     {teamLeaveReportData?.kpis?.totalEmployees ?? 0}
                   </div>
                 </div>
-                <div className="card" style={{ padding: '1rem', background: 'var(--bg-surface)', borderRadius: '12px', border: '1px solid var(--border-light)', borderLeft: '4px solid #16a34a' }}>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase' }}>Total Leaves Availed</div>
-                  <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#16a34a', marginTop: '0.2rem' }}>
-                    {teamLeaveReportData?.kpis?.totalLeavesTaken ?? 0} <span style={{ fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-secondary)' }}>days</span>
+                <div className="crm-saas-card p-4 bg-view-surface rounded-2xl border border-solid border-line border-l-4 border-l-emerald-600">
+                  <div className="text-xs text-muted font-semibold uppercase tracking-wide">Total Leaves Availed</div>
+                  <div className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
+                    {teamLeaveReportData?.kpis?.totalLeavesTaken ?? 0} <span className="text-xs font-medium text-muted">days</span>
                   </div>
                 </div>
-                <div className="card" style={{ padding: '1rem', background: 'var(--bg-surface)', borderRadius: '12px', border: '1px solid var(--border-light)', borderLeft: '4px solid #f59e0b' }}>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase' }}>Pending Approvals</div>
-                  <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#d97706', marginTop: '0.2rem' }}>
+                <div className="crm-saas-card p-4 bg-view-surface rounded-2xl border border-solid border-line border-l-4 border-l-amber-500">
+                  <div className="text-xs text-muted font-semibold uppercase tracking-wide">Pending Approvals</div>
+                  <div className="text-2xl font-extrabold text-amber-600 dark:text-amber-400 mt-1 tabular-nums">
                     {teamLeaveReportData?.kpis?.pendingApprovals ?? 0}
                   </div>
                 </div>
-                <div className="card" style={{ padding: '1rem', background: 'var(--bg-surface)', borderRadius: '12px', border: '1px solid var(--border-light)', borderLeft: '4px solid #4f46e5' }}>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase' }}>Active CPL Pool</div>
-                  <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#4f46e5', marginTop: '0.2rem' }}>
-                    {teamLeaveReportData?.kpis?.activeCplPool ?? 0} <span style={{ fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-secondary)' }}>days</span>
+                <div className="crm-saas-card p-4 bg-view-surface rounded-2xl border border-solid border-line border-l-4 border-l-indigo-600">
+                  <div className="text-xs text-muted font-semibold uppercase tracking-wide">Active CPL Pool</div>
+                  <div className="text-2xl font-extrabold text-indigo-600 dark:text-indigo-400 mt-1 tabular-nums">
+                    {teamLeaveReportData?.kpis?.activeCplPool ?? 0} <span className="text-xs font-medium text-muted">days</span>
                   </div>
                 </div>
               </div>
 
               {/* Action & Export Bar */}
-              <div className="card" style={{
-                padding: '1rem 1.25rem',
-                background: 'var(--bg-surface)',
-                borderRadius: '12px',
-                border: '1px solid var(--border-light)',
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '0.75rem'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <div data-panel-toolbar="" className="crm-saas-card px-5 py-4 bg-view-surface rounded-2xl border border-solid border-line flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2 flex-wrap">
                   {/* Department Filter */}
                   <select
+                    className="crm-saas-input px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-[13px] outline-none"
                     value={leaveReportDept}
                     onChange={(e) => {
                       setLeaveReportDept(e.target.value);
-                    }}
-                    style={{
-                      padding: '0.45rem 0.75rem',
-                      borderRadius: '8px',
-                      border: '1px solid var(--border-light)',
-                      background: 'var(--bg-primary)',
-                      color: 'var(--text-primary)',
-                      fontSize: '0.82rem',
-                      outline: 'none'
                     }}
                   >
                     <option value="All">All Departments</option>
@@ -8165,64 +7191,31 @@ export default function AttendanceModule({
                   </select>
 
                   {/* Search Input */}
-                  <div style={{ position: 'relative' }}>
-                    <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
+                  <div className="relative">
+                    <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                     <input
+                      className="crm-saas-input py-2 pr-3 pl-8 rounded-lg border border-solid border-line bg-canvas text-ink text-[13px] outline-none w-[200px]"
                       type="text"
                       placeholder="Search employee or code..."
                       value={leaveReportSearch}
                       onChange={(e) => setLeaveReportSearch(e.target.value)}
-                      style={{
-                        padding: '0.45rem 0.75rem 0.45rem 2rem',
-                        borderRadius: '8px',
-                        border: '1px solid var(--border-light)',
-                        background: 'var(--bg-primary)',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.82rem',
-                        outline: 'none',
-                        width: '200px'
-                      }}
                     />
                   </div>
                 </div>
 
                 {/* CSV Export Actions (always right-aligned; Refresh & Layout Toggle are unified at top header) */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginLeft: 'auto', flexShrink: 0, justifyContent: 'flex-end' }}>
+                <div className="flex items-center gap-2 flex-wrap ml-auto shrink-0 justify-end">
                   <button
                     type="button"
                     onClick={handleExportLeaveRosterCSV}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.35rem',
-                      padding: '0.45rem 0.85rem',
-                      borderRadius: '8px',
-                      border: '1px solid #bbf7d0',
-                      background: '#f0fdf4',
-                      color: '#166534',
-                      fontWeight: 700,
-                      fontSize: '0.8rem',
-                      cursor: 'pointer'
-                    }}
+                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-solid border-emerald-500/35 bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold text-xs cursor-pointer transition-colors"
                   >
                     <Download size={14} /> 📥 Export Balances CSV
                   </button>
                   <button
                     type="button"
                     onClick={handleExportLeaveHistoryCSV}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.35rem',
-                      padding: '0.45rem 0.85rem',
-                      borderRadius: '8px',
-                      border: '1px solid #e9d5ff',
-                      background: '#faf5ff',
-                      color: '#6b21a8',
-                      fontWeight: 700,
-                      fontSize: '0.8rem',
-                      cursor: 'pointer'
-                    }}
+                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-solid border-violet-500/35 bg-violet-500/12 hover:bg-violet-500/20 text-violet-700 dark:text-violet-300 font-bold text-xs cursor-pointer transition-colors"
                   >
                     <Download size={14} /> 📥 Export Audit Log CSV
                   </button>
@@ -8230,52 +7223,22 @@ export default function AttendanceModule({
               </div>
 
               {/* Table 1: All-Employee Leave Balance Ledger */}
-              <div className="card" style={{
-                padding: '1.25rem',
-                background: 'var(--bg-surface)',
-                borderRadius: '16px',
-                border: '1px solid var(--border-light)'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <Users size={18} color="var(--accent-color, #2563eb)" />
-                    <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0 }}>All-Employee Leave Balances Ledger</h3>
-                    <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', background: 'var(--bg-primary)', padding: '0.15rem 0.5rem', borderRadius: '6px' }}>Annual Quota vs Balance</span>
+              <div className="crm-saas-card p-5 bg-view-surface rounded-2xl border border-solid border-line">
+                <div data-panel-toolbar="" className="flex items-center justify-between flex-wrap gap-2 mb-4">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Users size={18} className="text-accent" />
+                    <h3 className="text-base font-bold m-0 text-ink">All-Employee Leave Balances Ledger</h3>
+                    <span className="text-[11px] text-muted bg-canvas px-2 py-0.5 rounded-md border border-solid border-line">Annual Quota vs Balance</span>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginLeft: 'auto', flexShrink: 0 }}>
-                    <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                  <div className="flex items-center gap-3 ml-auto shrink-0">
+                    <span className="text-xs text-muted tabular-nums">
                       Total: {teamLeaveReportData?.roster?.length || 0} employees
                     </span>
                   </div>
                 </div>
 
-                <div style={{ overflowX: 'auto', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
-                  <MobileTableView tableId="team_leave_balances_roster" view={teamViewMode} hideToggle={true}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.82rem' }}>
-                      <thead>
-                        <tr style={{ background: 'var(--bg-primary)', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)', fontSize: '0.75rem' }}>
-                          <th style={{ padding: '0.75rem 0.85rem', fontWeight: 600 }}>Employee</th>
-                          <th style={{ padding: '0.75rem 0.85rem', fontWeight: 600 }}>Department</th>
-                          <th style={{ padding: '0.75rem 0.85rem', fontWeight: 600 }}>Joining & Tenure</th>
-                          <th style={{ padding: '0.75rem 0.85rem', fontWeight: 600, color: '#2563eb' }}>CL (Left / Quota)</th>
-                          <th style={{ padding: '0.75rem 0.85rem', fontWeight: 600, color: '#16a34a' }}>SL (Left / Quota)</th>
-                          <th style={{ padding: '0.75rem 0.85rem', fontWeight: 600, color: '#9333ea' }}>EL (Left / Quota)</th>
-                          <th style={{ padding: '0.75rem 0.85rem', fontWeight: 600, color: '#4f46e5' }}>CPL (Avail / Earned)</th>
-                          <th style={{ padding: '0.75rem 0.85rem', fontWeight: 600, color: '#4b5563' }}>LWP</th>
-                          <th style={{ padding: '0.75rem 0.85rem', fontWeight: 700 }}>Total Availed</th>
-                          <th style={{ padding: '0.75rem 0.85rem', fontWeight: 600, textAlign: 'right' }}>Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {(!teamLeaveReportData?.roster || teamLeaveReportData.roster.length === 0) ? (
-                          <tr>
-                            <td colSpan={10} style={{ padding: '3rem 1rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-                              <Users size={32} style={{ margin: '0 auto 0.5rem auto', opacity: 0.35, display: 'block' }} />
-                              <div>No employee records found.</div>
-                            </td>
-                          </tr>
-                        ) : (
-                          teamLeaveReportData.roster
+                <AttendanceGrid id="balances" widths={{ employee: 220, department: 150, joined: 175, cl: 145, sl: 145, el: 145, cpl: 145, lwp: 95, taken: 145, actions: 135 }}
+                  rows={(teamLeaveReportData?.roster || [])
                             .filter(r => {
                               if (!leaveReportSearch.trim()) return true;
                               const q = leaveReportSearch.toLowerCase().trim();
@@ -8285,49 +7248,75 @@ export default function AttendanceModule({
                                 (r.email && r.email.toLowerCase().includes(q)) ||
                                 (r.department && r.department.toLowerCase().includes(q))
                               );
-                            })
-                            .map((r, idx) => (
-                              <tr key={r.userId || idx} style={{ borderBottom: '1px solid var(--border-light)' }}>
-                                <td style={{ padding: '0.75rem 0.85rem' }}>
-                                  <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{r.empName}</div>
-                                  <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>{r.email} {r.empCode ? `• ${r.empCode}` : ''}</div>
+                            })} filters={[leaveReportSearch, leaveReportDept]}>
+                  {(grid, mapRows) => (
+                  <MobileTableView tableId="team_leave_balances_roster" view={teamViewMode} hideToggle={true}>
+                    <table data-column-resize-managed="true" className="w-full table-fixed border-collapse text-left text-[13px]" style={{ minWidth: grid.minWidth }}>
+                      <thead>
+                        <tr className="bg-canvas border-b border-solid border-line text-muted text-xs">
+                          <th className="py-3 px-3.5 font-semibold" style={grid.column('employee')}>Employee{grid.handle('employee')}</th>
+                          <th className="py-3 px-3.5 font-semibold" style={grid.column('department')}>Department{grid.handle('department')}</th>
+                          <th className="py-3 px-3.5 font-semibold" style={grid.column('joined')}>Joining & Tenure{grid.handle('joined')}</th>
+                          <th className="py-3 px-3.5 font-semibold text-blue-600 dark:text-blue-400" style={grid.column('cl')}>CL (Left / Quota){grid.handle('cl')}</th>
+                          <th className="py-3 px-3.5 font-semibold text-emerald-600 dark:text-emerald-400" style={grid.column('sl')}>SL (Left / Quota){grid.handle('sl')}</th>
+                          <th className="py-3 px-3.5 font-semibold text-purple-600 dark:text-purple-400" style={grid.column('el')}>EL (Left / Quota){grid.handle('el')}</th>
+                          <th className="py-3 px-3.5 font-semibold text-indigo-600 dark:text-indigo-400" style={grid.column('cpl')}>CPL (Avail / Earned){grid.handle('cpl')}</th>
+                          <th className="py-3 px-3.5 font-semibold text-muted" style={grid.column('lwp')}>LWP{grid.handle('lwp')}</th>
+                          <th className="py-3 px-3.5 font-bold" style={grid.column('taken')}>Total Availed{grid.handle('taken')}</th>
+                          <th className="py-3 px-3.5 font-semibold text-right" style={grid.column('actions')}>Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(!teamLeaveReportData?.roster || teamLeaveReportData.roster.length === 0) ? (
+                          <tr>
+                            <td colSpan={10} className="py-12 px-4 text-center text-muted">
+                              <Users size={32} className="mx-auto mb-2 opacity-35 block" />
+                              <div>No employee records found.</div>
+                            </td>
+                          </tr>
+                        ) : (
+                          mapRows((r, idx) => (
+                              <tr key={r.userId || idx} className="border-b border-solid border-line hover:bg-view-raised/60 transition-colors">
+                                <td className="py-3 px-3.5">
+                                  <div className="font-bold text-ink">{r.empName}</div>
+                                  <div className="text-[11px] text-muted">{r.email} {r.empCode ? `• ${r.empCode}` : ''}</div>
                                 </td>
-                                <td style={{ padding: '0.75rem 0.85rem' }}>
-                                  <span style={{ fontSize: '0.75rem', padding: '0.15rem 0.5rem', borderRadius: '6px', background: 'var(--bg-primary)', border: '1px solid var(--border-light)' }}>
+                                <td className="py-3 px-3.5">
+                                  <span className="text-xs px-2 py-0.5 rounded-md bg-canvas border border-solid border-line text-ink">
                                     {r.department}
                                   </span>
                                 </td>
-                                <td style={{ padding: '0.75rem 0.85rem', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                                <td className="py-3 px-3.5 text-xs text-muted tabular-nums">
                                   <div>{r.doj ? formatDateIST(r.doj, { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}</div>
                                   <div>{r.tenureMonths} month(s)</div>
                                 </td>
-                                <td style={{ padding: '0.75rem 0.85rem', fontWeight: 700, color: '#2563eb' }}>
-                                  {r.cl?.balance ?? 8} <span style={{ fontSize: '0.7rem', fontWeight: 500, color: 'var(--text-secondary)' }}>/ {r.cl?.quota ?? 8}</span>
+                                <td className="py-3 px-3.5 font-bold text-blue-600 dark:text-blue-400 tabular-nums">
+                                  {r.cl?.balance ?? 8} <span className="text-[11px] font-medium text-muted">/ {r.cl?.quota ?? 8}</span>
                                 </td>
-                                <td style={{ padding: '0.75rem 0.85rem', fontWeight: 700, color: '#16a34a' }}>
-                                  {r.sl?.balance ?? 6} <span style={{ fontSize: '0.7rem', fontWeight: 500, color: 'var(--text-secondary)' }}>/ {r.sl?.quota ?? 6}</span>
+                                <td className="py-3 px-3.5 font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                                  {r.sl?.balance ?? 6} <span className="text-[11px] font-medium text-muted">/ {r.sl?.quota ?? 6}</span>
                                 </td>
-                                <td style={{ padding: '0.75rem 0.85rem' }}>
+                                <td className="py-3 px-3.5 tabular-nums">
                                   {r.el?.status === 'LOCKED' ? (
-                                    <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#d97706', background: '#fef3c7', padding: '0.15rem 0.4rem', borderRadius: '4px' }}>
+                                    <span className="text-[11px] font-bold text-amber-700 dark:text-amber-300 bg-amber-500/15 px-1.5 py-0.5 rounded">
                                       🔒 1-Yr Lock
                                     </span>
                                   ) : (
-                                    <span style={{ fontWeight: 700, color: '#9333ea' }}>
-                                      {r.el?.balance ?? 15} <span style={{ fontSize: '0.7rem', fontWeight: 500, color: 'var(--text-secondary)' }}>/ {r.el?.quota ?? 15}</span>
+                                    <span className="font-bold text-purple-600 dark:text-purple-400">
+                                      {r.el?.balance ?? 15} <span className="text-[11px] font-medium text-muted">/ {r.el?.quota ?? 15}</span>
                                     </span>
                                   )}
                                 </td>
-                                <td style={{ padding: '0.75rem 0.85rem', fontWeight: 700, color: '#4f46e5' }}>
-                                  {r.cpl?.balance ?? 0} <span style={{ fontSize: '0.7rem', fontWeight: 500, color: 'var(--text-secondary)' }}>/ {r.cpl?.earned ?? 0}</span>
+                                <td className="py-3 px-3.5 font-bold text-indigo-600 dark:text-indigo-400 tabular-nums">
+                                  {r.cpl?.balance ?? 0} <span className="text-[11px] font-medium text-muted">/ {r.cpl?.earned ?? 0}</span>
                                 </td>
-                                <td style={{ padding: '0.75rem 0.85rem', color: '#4b5563' }}>
+                                <td className="py-3 px-3.5 text-muted tabular-nums">
                                   {r.lwp?.availed ?? 0} d
                                 </td>
-                                <td style={{ padding: '0.75rem 0.85rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                                <td className="py-3 px-3.5 font-extrabold text-ink tabular-nums">
                                   {r.totalLeavesAvailed ?? 0} d
                                 </td>
-                                <td style={{ padding: '0.75rem 0.85rem', textAlign: 'right' }}>
+                                <td className="py-3 px-3.5 text-right">
                                   <button
                                     type="button"
                                     onClick={() => setCplGrantModal({
@@ -8339,16 +7328,7 @@ export default function AttendanceModule({
                                       workDate: getTodayDateString(),
                                       validityDays: 60
                                     })}
-                                    style={{
-                                      padding: '0.25rem 0.55rem',
-                                      borderRadius: '6px',
-                                      border: '1px solid #c7d2fe',
-                                      background: '#eef2ff',
-                                      color: '#4338ca',
-                                      fontSize: '0.75rem',
-                                      fontWeight: 700,
-                                      cursor: 'pointer'
-                                    }}
+                                    className="px-2.5 py-1 rounded-md border border-solid border-indigo-500/35 bg-indigo-500/12 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-xs font-bold cursor-pointer transition-colors"
                                   >
                                     + Grant CPL
                                   </button>
@@ -8359,95 +7339,93 @@ export default function AttendanceModule({
                       </tbody>
                     </table>
                   </MobileTableView>
-                </div>
+                   )}
+                </AttendanceGrid>
               </div>
 
               {/* Table 2: Leave Applications Transaction Audit Log */}
-              <div className="card" style={{
-                padding: '1.25rem',
-                background: 'var(--bg-surface)',
-                borderRadius: '16px',
-                border: '1px solid var(--border-light)'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <Calendar size={18} color="#9333ea" />
-                    <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0 }}>Leave Applications Audit History Log</h3>
+              <div className="crm-saas-card p-5 bg-view-surface rounded-2xl border border-solid border-line">
+                <div data-panel-toolbar="" className="flex items-center justify-between flex-wrap gap-2 mb-4">
+                  <div className="flex items-center gap-2">
+                    <Calendar size={18} className="text-purple-600 dark:text-purple-400" />
+                    <h3 className="text-base font-bold m-0 text-ink">Leave Applications Audit History Log</h3>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginLeft: 'auto', flexShrink: 0 }}>
-                    <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                  <div className="flex items-center gap-3 ml-auto shrink-0">
+                    <span className="text-xs text-muted tabular-nums">
                       Total requests: {teamLeaveReportData?.history?.length || 0}
                     </span>
                   </div>
                 </div>
 
-                <div style={{ overflowX: 'auto', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
+                <AttendanceGrid id="history" widths={{ employee: 205, type: 115, duration: 190, days: 95, reason: 230, status: 135, action: 195 }}
+                  rows={teamLeaveReportData?.history || []} filters={[leaveReportDept]}>
+                  {(grid, mapRows) => (
                   <MobileTableView tableId="team_leave_history_audit" view={teamViewMode} hideToggle={true}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.82rem' }}>
+                    <table data-column-resize-managed="true" className="w-full table-fixed border-collapse text-left text-[13px]" style={{ minWidth: grid.minWidth }}>
                       <thead>
-                        <tr style={{ background: 'var(--bg-primary)', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)', fontSize: '0.75rem' }}>
-                          <th style={{ padding: '0.75rem 0.85rem', fontWeight: 600 }}>Employee</th>
-                          <th style={{ padding: '0.75rem 0.85rem', fontWeight: 600 }}>Type</th>
-                          <th style={{ padding: '0.75rem 0.85rem', fontWeight: 600 }}>Duration</th>
-                          <th style={{ padding: '0.75rem 0.85rem', fontWeight: 600 }}>Days</th>
-                          <th style={{ padding: '0.75rem 0.85rem', fontWeight: 600 }}>Reason</th>
-                          <th style={{ padding: '0.75rem 0.85rem', fontWeight: 600 }}>Status</th>
-                          <th style={{ padding: '0.75rem 0.85rem', fontWeight: 600 }}>Action Details</th>
+                        <tr className="bg-canvas border-b border-solid border-line text-muted text-xs">
+                          <th className="py-3 px-3.5 font-semibold" style={grid.column('employee')}>Employee{grid.handle('employee')}</th>
+                          <th className="py-3 px-3.5 font-semibold" style={grid.column('type')}>Type{grid.handle('type')}</th>
+                          <th className="py-3 px-3.5 font-semibold" style={grid.column('duration')}>Duration{grid.handle('duration')}</th>
+                          <th className="py-3 px-3.5 font-semibold" style={grid.column('days')}>Days{grid.handle('days')}</th>
+                          <th className="py-3 px-3.5 font-semibold" style={grid.column('reason')}>Reason{grid.handle('reason')}</th>
+                          <th className="py-3 px-3.5 font-semibold" style={grid.column('status')}>Status{grid.handle('status')}</th>
+                          <th className="py-3 px-3.5 font-semibold" style={grid.column('action')}>Action Details</th>
                         </tr>
                       </thead>
                       <tbody>
                         {(!teamLeaveReportData?.history || teamLeaveReportData.history.length === 0) ? (
                           <tr>
-                            <td colSpan={7} style={{ padding: '2.5rem 1rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                            <td colSpan={7} className="py-10 px-4 text-center text-muted">
                               <div>No leave history records logged yet.</div>
                             </td>
                           </tr>
                         ) : (
-                          teamLeaveReportData.history.map((h) => (
-                            <tr key={h.id} style={{ borderBottom: '1px solid var(--border-light)' }}>
-                              <td style={{ padding: '0.75rem 0.85rem' }}>
-                                <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{h.emp_name}</div>
-                                <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>{h.email}</div>
+                          mapRows((h) => (
+                            <tr key={h.id} className="border-b border-solid border-line hover:bg-view-raised/60 transition-colors">
+                              <td className="py-3 px-3.5">
+                                <div className="font-bold text-ink">{h.emp_name}</div>
+                                <div className="text-[11px] text-muted">{h.email}</div>
                               </td>
-                              <td style={{ padding: '0.75rem 0.85rem' }}>
-                                <span style={{
-                                  display: 'inline-block',
-                                  padding: '0.15rem 0.5rem',
-                                  borderRadius: '5px',
-                                  fontSize: '0.75rem',
-                                  fontWeight: 800,
-                                  background: h.leave_type === 'CL' ? '#eff6ff' : h.leave_type === 'SL' ? '#f0fdf4' : h.leave_type === 'EL' ? '#faf5ff' : h.leave_type === 'CPL' ? '#eef2ff' : '#f3f4f6',
-                                  color: h.leave_type === 'CL' ? '#2563eb' : h.leave_type === 'SL' ? '#16a34a' : h.leave_type === 'EL' ? '#9333ea' : h.leave_type === 'CPL' ? '#4f46e5' : '#4b5563'
-                                }}>
+                              <td className="py-3 px-3.5">
+                                <span className={`inline-block px-2 py-0.5 rounded-md text-xs font-extrabold border border-solid ${
+                                  h.leave_type === 'CL'
+                                    ? 'bg-blue-500/12 text-blue-700 dark:text-blue-300 border-blue-500/25'
+                                    : h.leave_type === 'SL'
+                                      ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
+                                      : h.leave_type === 'EL'
+                                        ? 'bg-purple-500/12 text-purple-700 dark:text-purple-300 border-purple-500/25'
+                                        : h.leave_type === 'CPL'
+                                          ? 'bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 border-indigo-500/25'
+                                          : 'bg-view-raised text-muted border-view-border'
+                                }`}>
                                   {h.leave_type}
                                 </span>
                               </td>
-                              <td style={{ padding: '0.75rem 0.85rem', fontSize: '0.78rem' }}>
+                              <td className="py-3 px-3.5 text-xs text-ink tabular-nums">
                                 {h.from_date === h.to_date ? h.from_date : `${h.from_date} to ${h.to_date}`}
                               </td>
-                              <td style={{ padding: '0.75rem 0.85rem', fontWeight: 700 }}>
+                              <td className="py-3 px-3.5 font-bold text-ink tabular-nums">
                                 {h.total_days} d
                               </td>
-                              <td style={{ padding: '0.75rem 0.85rem', fontSize: '0.78rem', color: 'var(--text-secondary)', maxWidth: '220px' }}>
+                              <td className="py-3 px-3.5 text-xs text-muted max-w-[220px]">
                                 {h.reason || '—'}
                               </td>
-                              <td style={{ padding: '0.75rem 0.85rem' }}>
-                                <span style={{
-                                  display: 'inline-block',
-                                  padding: '0.15rem 0.5rem',
-                                  borderRadius: '5px',
-                                  fontSize: '0.72rem',
-                                  fontWeight: 700,
-                                  background: h.status === 'APPROVED' ? '#dcfce7' : h.status === 'REJECTED' ? '#fee2e2' : '#fef3c7',
-                                  color: h.status === 'APPROVED' ? '#166534' : h.status === 'REJECTED' ? '#991b1b' : '#92400e'
-                                }}>
+                              <td className="py-3 px-3.5">
+                                <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-bold border border-solid ${
+                                  h.status === 'APPROVED'
+                                    ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/25'
+                                    : h.status === 'REJECTED'
+                                      ? 'bg-red-500/15 text-red-800 dark:text-red-300 border-red-500/25'
+                                      : 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/25'
+                                }`}>
                                   {h.status}
                                 </span>
                               </td>
-                              <td style={{ padding: '0.75rem 0.85rem', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                              <td className="py-3 px-3.5 text-xs text-muted">
                                 {h.approver_name ? (
                                   <div>
-                                    <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{h.approver_name}</div>
+                                    <div className="font-semibold text-ink">{h.approver_name}</div>
                                     <div>{h.approver_remarks || ''}</div>
                                   </div>
                                 ) : '—'}
@@ -8458,7 +7436,8 @@ export default function AttendanceModule({
                       </tbody>
                     </table>
                   </MobileTableView>
-                </div>
+                   )}
+                </AttendanceGrid>
               </div>
             </div>
           )}
@@ -8469,104 +7448,82 @@ export default function AttendanceModule({
           {teamReportView === 'MONTHLY_MATRIX' && (
             <>
               {/* Monthly Matrix Summary KPIs */}
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
-                gap: '0.75rem'
-              }}>
-                <div style={{ padding: '0.85rem', borderRadius: '12px', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', textAlign: 'center' }}>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600 }}>
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,140px),1fr))] gap-3">
+                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
+                  <span className="text-[11px] text-muted block font-semibold tracking-wide">
                     {attendanceFilterMode === 'ACTIVE_PUNCH_ONLY' ? 'ATTENDANCE LAGANE WALE' : (attendanceFilterMode === 'NO_PUNCH_ONLY' ? 'BINA ATTENDANCE WALE' : 'TOTAL EMPLOYEES')}
                   </span>
-                  <span style={{ fontSize: '1.35rem', fontWeight: 800, color: attendanceFilterMode === 'ACTIVE_PUNCH_ONLY' ? '#16a34a' : (attendanceFilterMode === 'NO_PUNCH_ONLY' ? '#dc2626' : 'var(--text-primary)') }}>
+                  <span className={`text-xl font-extrabold tabular-nums ${attendanceFilterMode === 'ACTIVE_PUNCH_ONLY' ? 'text-emerald-600 dark:text-emerald-400' : (attendanceFilterMode === 'NO_PUNCH_ONLY' ? 'text-red-600 dark:text-red-400' : 'text-ink')}`}>
                     {filteredMatrixRows.length}
                     {attendanceFilterMode !== 'ALL' && (
-                      <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginLeft: '0.35rem' }}>
+                      <span className="text-[13px] font-semibold text-muted ml-1.5">
                         / {monthlyMatrixData?.summary?.totalEmployees || monthlyMatrixData?.rows?.length || 0}
                       </span>
                     )}
                   </span>
                 </div>
-                <div style={{ padding: '0.85rem', borderRadius: '12px', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', textAlign: 'center' }}>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600 }}>
+                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
+                  <span className="text-[11px] text-muted block font-semibold tracking-wide">
                     {monthlyMatrixData?.periodDays && monthlyMatrixData.periodDays !== monthlyMatrixData.daysInMonth 
                       ? `DAYS IN PERIOD (${monthlyMatrixData.startDay || 1}-${monthlyMatrixData.endDay || 15})`
                       : 'DAYS IN MONTH'}
                   </span>
-                  <span style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--accent-color)' }}>
+                  <span className="text-xl font-extrabold text-accent tabular-nums">
                     {monthlyMatrixData?.periodDays || monthlyMatrixData?.daysInMonth || new Date(matrixYear, matrixMonth, 0).getDate()}
                   </span>
                 </div>
-                <div style={{ padding: '0.85rem', borderRadius: '12px', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', textAlign: 'center' }}>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600 }}>WORKING DAYS</span>
-                  <span style={{ fontSize: '1.35rem', fontWeight: 800, color: '#16a34a' }}>
+                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
+                  <span className="text-[11px] text-muted block font-semibold tracking-wide">WORKING DAYS</span>
+                  <span className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
                     {(monthlyMatrixData?.monthDates || []).filter(d => !d.isSunday && !d.isHoliday).length}
                   </span>
                 </div>
-                <div style={{ padding: '0.85rem', borderRadius: '12px', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', textAlign: 'center' }}>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600 }}>SUNDAYS / OFF DAYS</span>
-                  <span style={{ fontSize: '1.35rem', fontWeight: 800, color: '#64748b' }}>
+                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
+                  <span className="text-[11px] text-muted block font-semibold tracking-wide">SUNDAYS / OFF DAYS</span>
+                  <span className="text-xl font-extrabold text-muted tabular-nums">
                     {(monthlyMatrixData?.monthDates || []).filter(d => d.isSunday).length}
                   </span>
                 </div>
-                <div style={{ padding: '0.85rem', borderRadius: '12px', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', textAlign: 'center' }}>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600 }}>OFFICIAL HOLIDAYS</span>
-                  <span style={{ fontSize: '1.35rem', fontWeight: 800, color: '#0284c7' }}>
+                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
+                  <span className="text-[11px] text-muted block font-semibold tracking-wide">OFFICIAL HOLIDAYS</span>
+                  <span className="text-xl font-extrabold text-sky-600 dark:text-sky-400 tabular-nums">
                     {monthlyMatrixData?.summary?.totalHolidaysCount ?? (monthlyMatrixData?.monthDates || []).filter(d => d.isHoliday).length}
                   </span>
                 </div>
               </div>
 
               {/* Legend Bar & Sunday Policy Explanation */}
-              <div style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.6rem',
-                padding: '0.85rem 1.15rem',
-                background: 'var(--bg-surface)',
-                borderRadius: '12px',
-                border: '1px solid var(--border-light)',
-                fontSize: '0.75rem'
-              }}>
-                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.75rem' }}>
-                  <span style={{ fontWeight: 700, color: 'var(--text-secondary)' }}>Status Key:</span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                    <span style={{ padding: '0.15rem 0.45rem', borderRadius: '4px', background: '#dcfce7', color: '#166534', fontWeight: 700 }}>P</span> Present
+              <div className="crm-saas-card flex flex-col gap-2.5 px-4 py-3.5 bg-surface rounded-xl border border-solid border-line text-xs">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="font-bold text-muted">Status Key:</span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold">P</span> Present
                   </span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                    <span style={{ padding: '0.15rem 0.45rem', borderRadius: '4px', background: '#fee2e2', color: '#991b1b', fontWeight: 700 }}>A</span> Absent (&lt; 4:30h / Sunday Disallowed)
+                  <span className="inline-flex items-center gap-1">
+                    <span className="px-1.5 py-0.5 rounded bg-red-500/15 text-red-700 dark:text-red-300 font-bold">A</span> Absent (&lt; 4:30h / Sunday Disallowed)
                   </span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                    <span style={{ padding: '0.15rem 0.45rem', borderRadius: '4px', background: '#ffedd5', color: '#9a3412', fontWeight: 700 }}>HD</span> Half Day
+                  <span className="inline-flex items-center gap-1">
+                    <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-800 dark:text-amber-300 font-bold">HD</span> Half Day
                   </span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                    <span style={{ padding: '0.15rem 0.45rem', borderRadius: '4px', background: '#f3e8ff', color: '#7e22ce', fontWeight: 700 }}>SL</span> Short Leave
+                  <span className="inline-flex items-center gap-1">
+                    <span className="px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-700 dark:text-violet-300 font-bold">SL</span> Short Leave
                   </span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                    <span style={{ padding: '0.15rem 0.45rem', borderRadius: '4px', background: '#e0e7ff', color: '#3730a3', fontWeight: 700 }}>PR</span> Present Regularized
+                  <span className="inline-flex items-center gap-1">
+                    <span className="px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-bold">PR</span> Present Regularized
                   </span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                    <span style={{ padding: '0.15rem 0.45rem', borderRadius: '4px', background: '#f1f5f9', color: '#475569', fontWeight: 700 }}>WO</span> Paid Week Off
+                  <span className="inline-flex items-center gap-1">
+                    <span className="px-1.5 py-0.5 rounded bg-view-raised text-muted font-bold">WO</span> Paid Week Off
                   </span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                    <span style={{ padding: '0.15rem 0.45rem', borderRadius: '4px', background: '#e0f2fe', color: '#0369a1', fontWeight: 700 }}>H</span> Paid Holiday
+                  <span className="inline-flex items-center gap-1">
+                    <span className="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-700 dark:text-sky-300 font-bold">H</span> Paid Holiday
                   </span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                    <span style={{ padding: '0.15rem 0.45rem', borderRadius: '4px', background: '#ecfdf5', color: '#047857', fontWeight: 700 }}>H-P</span> Holiday Work
+                  <span className="inline-flex items-center gap-1">
+                    <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold">H-P</span> Holiday Work
                   </span>
                 </div>
-                <div style={{ 
-                  display: 'flex', 
-                  flexWrap: 'wrap', 
-                  alignItems: 'center', 
-                  gap: '1rem', 
-                  paddingTop: '0.4rem', 
-                  borderTop: '1px dashed var(--border-light)',
-                  color: 'var(--text-secondary)',
-                  fontSize: '0.72rem'
-                }}>
-                  <span style={{ fontWeight: 700, color: 'var(--accent-color)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                    <span className="material-symbols-outlined" style={{ fontSize: '0.95rem' }}>policy</span> Sunday Rules Active:
+                <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-dashed border-line text-muted text-[11px]">
+                  <span className="font-bold text-accent inline-flex items-center gap-1">
+                    <span className="material-symbols-outlined text-[15px]">policy</span> Sunday Rules Active:
                   </span>
                   <span>• <strong>Rule 1</strong>: Week me min. 3 days present hona mandatory hai, varna Sunday Absent count hoga.</span>
                   <span>• <strong>Rule 2 (Sandwich)</strong>: Saturday &amp; Monday dono din absent/leave hone par Sunday Absent count hoga.</span>
@@ -8574,71 +7531,70 @@ export default function AttendanceModule({
               </div>
 
               {/* Monthly Master Matrix Grid Table */}
-              <div className="card" style={{ padding: '1.25rem', background: 'var(--bg-surface)', borderRadius: '16px', border: '1px solid var(--border-light)' }}>
-                <div style={{ overflowX: 'auto', borderRadius: '10px', border: '1px solid var(--border-light)', maxHeight: '680px', overflowY: 'auto' }}>
-                  <MobileTableView id="Attendance/AttendanceModule-5" view={teamViewMode} hideToggle={true}><table style={{ width: '100%', minWidth: '100%', borderCollapse: 'collapse', textAlign: 'center', fontSize: '0.78rem' }}>
-                    <thead style={{ position: 'sticky', top: 0, zIndex: 3, background: 'var(--bg-primary)' }}>
-                      <tr style={{ borderBottom: '2px solid var(--border-light)', color: 'var(--text-secondary)' }}>
-                        <th style={{ padding: '0.65rem 0.75rem', fontWeight: 700, textAlign: 'left', minWidth: '90px', position: 'sticky', left: 0, background: 'var(--bg-primary)', zIndex: 4 }}>Emp ID</th>
-                        <th style={{ padding: '0.65rem 0.75rem', fontWeight: 700, textAlign: 'left', minWidth: '175px', position: 'sticky', left: '90px', background: 'var(--bg-primary)', zIndex: 4 }}>Employee Name</th>
-                        <th style={{ padding: '0.65rem 0.75rem', fontWeight: 700, textAlign: 'left', minWidth: '100px' }}>Dept</th>
+              <div className="crm-saas-card p-5 bg-view-surface rounded-2xl border border-solid border-line">
+                <AttendanceGrid id="matrix" widths={{ employee: 105, name: 195, dept: 140, ...Object.fromEntries((monthlyMatrixData?.monthDates || []).map(d => ['day' + d.dateStr.slice(-2), 56])), p: 65, a: 65, hd: 65, sl: 65, h: 65, wo: 65, l: 65, payable: 115, hours: 100 }}
+                  rows={filteredMatrixRows} filters={[teamSearchQuery, teamMasterDepartment, attendanceFilterMode, matrixYear, matrixMonth, matrixPeriodType, matrixCustomStartDay, matrixCustomEndDay]}>
+                  {(grid, mapRows) => (
+                  <MobileTableView id="Attendance/AttendanceModule-5" view={teamViewMode} hideToggle={true}><table data-column-resize-managed="true" className="w-full table-fixed border-collapse text-center text-xs" style={{ minWidth: grid.minWidth }}>
+                    <thead className="sticky top-0 z-[3] bg-canvas">
+                      <tr className="border-b-2 border-solid border-line text-muted">
+                        <th className="py-2.5 px-3 font-bold text-left sticky left-0 bg-canvas z-[4]" style={grid.column('employee')}>Emp ID{grid.handle('employee')}</th>
+                        <th className="py-2.5 px-3 font-bold text-left sticky bg-canvas z-[4]" style={{ left: grid.width('employee'), ...grid.column('name') }}>Employee Name{grid.handle('name')}</th>
+                        <th className="py-2.5 px-3 font-bold text-left" style={grid.column('dept')}>Dept{grid.handle('dept')}</th>
 
                         {/* Date Columns 1 to Last Day */}
                         {(monthlyMatrixData?.monthDates || []).map(d => (
                           <th 
                             key={d.dateStr} 
-                            style={{
-                              padding: '0.4rem 0.25rem',
-                              fontWeight: 700,
-                              minWidth: '34px',
-                              background: d.isHoliday ? 'rgba(14, 165, 233, 0.12)' : (d.isSunday ? 'rgba(239, 68, 68, 0.08)' : 'var(--bg-primary)'),
-                              color: d.isHoliday ? '#0284c7' : (d.isSunday ? '#dc2626' : 'var(--text-primary)'),
-                              borderLeft: '1px solid var(--border-light)'
-                            }}
+                            className={`py-1.5 px-1 font-bold border-l border-solid border-line ${
+                              d.isHoliday
+                                ? 'bg-sky-500/12 text-sky-700 dark:text-sky-300'
+                                : d.isSunday
+                                  ? 'bg-red-500/8 text-red-600 dark:text-red-400'
+                                  : 'bg-canvas text-ink'
+                            }`}
+                            style={grid.column('day' + d.dateStr.slice(-2))}
                             title={d.isHoliday ? `Official Holiday: ${d.holidayName}` : (d.isSunday ? 'Sunday Week Off' : d.dateStr)}
                           >
-                            <div style={{ fontSize: '0.8rem' }}>{d.dayNumber}</div>
-                            <div style={{ fontSize: '0.65rem', fontWeight: 500, color: d.isHoliday ? '#0284c7' : (d.isSunday ? '#dc2626' : 'var(--text-secondary)') }}>{d.dayNameShort}</div>
-                          </th>
+                            <div className="text-xs tabular-nums">{d.dayNumber}</div>
+                            <div className={`text-[10px] font-medium ${d.isHoliday ? 'text-sky-700 dark:text-sky-300' : (d.isSunday ? 'text-red-600 dark:text-red-400' : 'text-muted')}`}>{d.dayNameShort}</div>
+                          {grid.handle('day' + d.dateStr.slice(-2))}</th>
                         ))}
 
                         {/* Summary Column Headers */}
-                        <th style={{ padding: '0.65rem 0.5rem', fontWeight: 700, color: '#16a34a', borderLeft: '2px solid var(--border-light)', minWidth: '45px' }}>P</th>
-                        <th style={{ padding: '0.65rem 0.5rem', fontWeight: 700, color: '#ef4444', minWidth: '45px' }}>A</th>
-                        <th style={{ padding: '0.65rem 0.5rem', fontWeight: 700, color: '#ea580c', minWidth: '45px' }}>HD</th>
-                        <th style={{ padding: '0.65rem 0.5rem', fontWeight: 700, color: '#7e22ce', minWidth: '45px' }}>SL</th>
-                        <th style={{ padding: '0.65rem 0.5rem', fontWeight: 700, color: '#0284c7', minWidth: '45px' }} title="Paid Holidays (Holidays Calendar Config)">H</th>
-                        <th style={{ padding: '0.65rem 0.5rem', fontWeight: 700, color: '#475569', minWidth: '45px' }} title="Paid Week Offs (Sundays / Approved)">WO</th>
-                        <th style={{ padding: '0.65rem 0.5rem', fontWeight: 700, color: '#059669', minWidth: '45px' }} title="Approved Paid Leaves (CL/SL/EL)">L</th>
-                        <th style={{ padding: '0.65rem 0.75rem', fontWeight: 800, color: '#16a34a', background: 'rgba(22, 163, 74, 0.08)', minWidth: '70px' }}>Payable</th>
-                        <th style={{ padding: '0.65rem 0.75rem', fontWeight: 700, color: 'var(--accent-color)', minWidth: '75px' }}>Hours</th>
+                        <th className="py-2.5 px-2 font-bold text-emerald-600 dark:text-emerald-400 border-l-2 border-solid border-line" style={grid.column('p')}>P{grid.handle('p')}</th>
+                        <th className="py-2.5 px-2 font-bold text-red-500 dark:text-red-400" style={grid.column('a')}>A{grid.handle('a')}</th>
+                        <th className="py-2.5 px-2 font-bold text-orange-600 dark:text-orange-400" style={grid.column('hd')}>HD{grid.handle('hd')}</th>
+                        <th className="py-2.5 px-2 font-bold text-purple-600 dark:text-purple-400" style={grid.column('sl')}>SL{grid.handle('sl')}</th>
+                        <th className="py-2.5 px-2 font-bold text-sky-600 dark:text-sky-400" style={grid.column('h')} title="Paid Holidays (Holidays Calendar Config)">H{grid.handle('h')}</th>
+                        <th className="py-2.5 px-2 font-bold text-muted" style={grid.column('wo')} title="Paid Week Offs (Sundays / Approved)">WO{grid.handle('wo')}</th>
+                        <th className="py-2.5 px-2 font-bold text-emerald-600 dark:text-emerald-400" style={grid.column('l')} title="Approved Paid Leaves (CL/SL/EL)">L{grid.handle('l')}</th>
+                        <th className="py-2.5 px-3 font-extrabold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10" style={grid.column('payable')}>Payable{grid.handle('payable')}</th>
+                        <th className="py-2.5 px-3 font-bold text-accent" style={grid.column('hours')}>Hours</th>
                       </tr>
                     </thead>
                     <tbody>
                       {filteredMatrixRows.length === 0 ? (
                         <tr>
-                          <td colSpan={(monthlyMatrixData?.monthDates?.length || 31) + 11} style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                          <td colSpan={(monthlyMatrixData?.monthDates?.length || 31) + 11} className="p-12 text-center text-muted">
                             No employee records found for {matrixMonth}/{matrixYear}.
                           </td>
                         </tr>
                       ) : (
-                        filteredMatrixRows.map((row, idx) => (
+                        mapRows((row, idx) => (
                           <tr 
                             key={row.email || idx} 
-                            style={{ 
-                              borderBottom: '1px solid var(--border-light)', 
-                              backgroundColor: idx % 2 === 0 ? 'transparent' : 'var(--table-alt-row, rgba(0,0,0,0.01))' 
-                            }}
+                            className={`border-b border-solid border-line transition-colors hover:bg-view-raised/60 ${idx % 2 === 1 ? 'bg-view-raised/30' : ''}`}
                           >
-                            <td style={{ padding: '0.55rem 0.75rem', fontWeight: 700, color: 'var(--accent-color)', fontFamily: 'inherit', letterSpacing: '0.02em', textAlign: 'left', position: 'sticky', left: 0, background: 'var(--bg-surface)', zIndex: 2 }}>
+                            <td className="py-2 px-3 font-bold text-accent tracking-wide text-left sticky left-0 bg-surface z-[2] tabular-nums">
                               {row.emp_id || '—'}
                             </td>
-                            <td style={{ padding: '0.55rem 0.75rem', fontWeight: 600, textAlign: 'left', position: 'sticky', left: '90px', background: 'var(--bg-surface)', zIndex: 2, minWidth: '175px' }}>
-                              <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '170px' }} title={row.emp_name}>
+                            <td className="py-2 px-3 font-semibold text-ink text-left sticky bg-surface z-[2] min-w-[175px]" style={{ left: grid.width('employee') }}>
+                              <div className="truncate max-w-[170px]" title={row.emp_name}>
                                 {row.emp_name}
                               </div>
                             </td>
-                            <td style={{ padding: '0.55rem 0.75rem', color: 'var(--text-secondary)', textAlign: 'left' }}>
+                            <td className="py-2 px-3 text-muted text-left">
                               {row.department}
                             </td>
 
@@ -8646,70 +7602,32 @@ export default function AttendanceModule({
                             {(row.days || []).map((day, dIdx) => {
                               const cellDateStr = day.dateStr || monthlyMatrixData?.monthDates?.[dIdx]?.dateStr || '';
                               const isClickable = (isAdmin || isHodOrManager) && day.code !== '—' && Boolean(cellDateStr);
-                              let cellBg = 'transparent';
-                              let cellColor = 'inherit';
-                              let cellFontWeight = 400;
+                              let badgeCls = 'bg-transparent text-inherit font-normal';
 
-                              if (day.code === 'P') {
-                                cellBg = '#dcfce7';
-                                cellColor = '#166534';
-                                cellFontWeight = 700;
+                              if (day.code === 'P' || day.code === 'WO-P') {
+                                badgeCls = 'bg-emerald-500/18 text-emerald-800 dark:text-emerald-300 font-bold';
                               } else if (day.code === 'A') {
-                                cellBg = '#fee2e2';
-                                cellColor = '#991b1b';
-                                cellFontWeight = 700;
-                              } else if (day.code === 'HD') {
-                                cellBg = '#ffedd5';
-                                cellColor = '#9a3412';
-                                cellFontWeight = 700;
+                                badgeCls = 'bg-red-500/18 text-red-800 dark:text-red-300 font-bold';
+                              } else if (day.code === 'HD' || day.code === 'HD-L') {
+                                badgeCls = 'bg-orange-500/18 text-orange-800 dark:text-orange-300 font-bold';
                               } else if (day.code === 'SL20' || day.code === 'SL2H') {
-                                cellBg = '#f3e8ff';
-                                cellColor = '#7e22ce';
-                                cellFontWeight = 700;
+                                badgeCls = 'bg-purple-500/18 text-purple-800 dark:text-purple-300 font-bold';
                               } else if (day.code === 'PR' || day.code === 'R') {
-                                cellBg = '#e0e7ff';
-                                cellColor = '#3730a3';
-                                cellFontWeight = 700;
+                                badgeCls = 'bg-indigo-500/18 text-indigo-800 dark:text-indigo-300 font-bold';
                               } else if (day.code === 'WO') {
-                                cellBg = '#f1f5f9';
-                                cellColor = '#475569';
-                                cellFontWeight = 700;
-                              } else if (day.code === 'WO-P') {
-                                cellBg = '#dcfce7';
-                                cellColor = '#166534';
-                                cellFontWeight = 700;
+                                badgeCls = 'bg-view-raised text-muted font-bold';
                               } else if (day.code === 'H') {
-                                cellBg = '#e0f2fe';
-                                cellColor = '#0369a1';
-                                cellFontWeight = 700;
-                              } else if (day.code === 'H-P') {
-                                cellBg = '#ecfdf5';
-                                cellColor = '#047857';
-                                cellFontWeight = 700;
+                                badgeCls = 'bg-sky-500/18 text-sky-800 dark:text-sky-300 font-bold';
+                              } else if (day.code === 'H-P' || day.code === 'CPL') {
+                                badgeCls = 'bg-teal-500/18 text-teal-800 dark:text-teal-300 font-bold';
                               } else if (day.code === 'CL') {
-                                cellBg = '#eff6ff';
-                                cellColor = '#2563eb';
-                                cellFontWeight = 700;
+                                badgeCls = 'bg-blue-500/15 text-blue-700 dark:text-blue-300 font-bold';
                               } else if (day.code === 'SL') {
-                                cellBg = '#f0fdf4';
-                                cellColor = '#16a34a';
-                                cellFontWeight = 700;
+                                badgeCls = 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold';
                               } else if (day.code === 'EL') {
-                                cellBg = '#faf5ff';
-                                cellColor = '#9333ea';
-                                cellFontWeight = 700;
+                                badgeCls = 'bg-fuchsia-500/15 text-fuchsia-700 dark:text-fuchsia-300 font-bold';
                               } else if (day.code === 'LWP') {
-                                cellBg = '#fef9c3';
-                                cellColor = '#854d0e';
-                                cellFontWeight = 700;
-                              } else if (day.code === 'CPL') {
-                                cellBg = '#ecfdf5';
-                                cellColor = '#065f46';
-                                cellFontWeight = 700;
-                              } else if (day.code === 'HD-L') {
-                                cellBg = '#ffedd5';
-                                cellColor = '#d97706';
-                                cellFontWeight = 700;
+                                badgeCls = 'bg-amber-500/18 text-amber-800 dark:text-amber-300 font-bold';
                               }
 
                               return (
@@ -8735,26 +7653,14 @@ export default function AttendanceModule({
                                     });
                                   }}
                                   title={`${row.emp_name} - Day ${dIdx + 1}: ${day.label}${isClickable ? ' (Click to Add Manual Attendance)' : ''}`}
-                                  style={{
-                                    padding: '0.35rem 0.2rem',
-                                    borderLeft: '1px solid var(--border-light)',
-                                    background: day.code === 'WO' ? 'rgba(0,0,0,0.02)' : (day.code === 'H' ? 'rgba(14, 165, 233, 0.05)' : 'transparent'),
-                                    cursor: isClickable ? 'pointer' : 'default'
-                                  }}
+                                  className={`py-1.5 px-1 border-l border-solid border-line ${
+                                    day.code === 'WO' ? 'bg-view-raised/50' : (day.code === 'H' ? 'bg-sky-500/8' : '')
+                                  } ${isClickable ? 'cursor-pointer hover:bg-accent/10' : 'cursor-default'}`}
                                 >
                                   {day.code === '—' ? (
-                                    <span style={{ color: 'var(--text-secondary)', opacity: 0.4 }}>—</span>
+                                    <span className="text-muted opacity-40">—</span>
                                   ) : (
-                                    <span style={{
-                                      display: 'inline-block',
-                                      minWidth: '24px',
-                                      padding: '0.15rem 0.2rem',
-                                      borderRadius: '4px',
-                                      background: cellBg,
-                                      color: cellColor,
-                                      fontWeight: cellFontWeight,
-                                      fontSize: '0.72rem'
-                                    }}>
+                                    <span className={`inline-block min-w-[24px] py-0.5 px-1 rounded text-[11px] ${badgeCls}`}>
                                       {day.code}
                                     </span>
                                   )}
@@ -8763,31 +7669,31 @@ export default function AttendanceModule({
                             })}
 
                             {/* Summary Columns */}
-                            <td style={{ padding: '0.55rem 0.5rem', fontWeight: 700, color: '#16a34a', borderLeft: '2px solid var(--border-light)' }}>
+                            <td className="py-2 px-2 font-bold text-emerald-600 dark:text-emerald-400 border-l-2 border-solid border-line tabular-nums">
                               {row.summary?.totalPresent || 0}
                             </td>
-                            <td style={{ padding: '0.55rem 0.5rem', fontWeight: 700, color: '#ef4444' }}>
+                            <td className="py-2 px-2 font-bold text-red-500 dark:text-red-400 tabular-nums">
                               {row.summary?.totalAbsent || 0}
                             </td>
-                            <td style={{ padding: '0.55rem 0.5rem', fontWeight: 700, color: '#ea580c' }}>
+                            <td className="py-2 px-2 font-bold text-orange-600 dark:text-orange-400 tabular-nums">
                               {row.summary?.totalHalfDays || 0}
                             </td>
-                            <td style={{ padding: '0.55rem 0.5rem', fontWeight: 700, color: '#7e22ce' }}>
+                            <td className="py-2 px-2 font-bold text-purple-600 dark:text-purple-400 tabular-nums">
                               {row.summary?.totalShortLeaves || 0}
                             </td>
-                            <td style={{ padding: '0.55rem 0.5rem', fontWeight: 700, color: '#0284c7' }} title="Paid Holidays">
+                            <td className="py-2 px-2 font-bold text-sky-600 dark:text-sky-400 tabular-nums" title="Paid Holidays">
                               {row.summary?.totalHolidays || 0}
                             </td>
-                            <td style={{ padding: '0.55rem 0.5rem', fontWeight: 700, color: '#475569' }} title="Paid Week Offs">
+                            <td className="py-2 px-2 font-bold text-muted tabular-nums" title="Paid Week Offs">
                               {row.summary?.totalSundays || 0}
                             </td>
-                            <td style={{ padding: '0.55rem 0.5rem', fontWeight: 700, color: '#059669', fontSize: '0.82rem' }}>
+                            <td className="py-2 px-2 font-bold text-emerald-600 dark:text-emerald-400 text-[13px] tabular-nums">
                               {row.summary?.totalApprovedLeaves || 0}
                             </td>
-                            <td style={{ padding: '0.55rem 0.75rem', fontWeight: 800, color: '#16a34a', background: 'rgba(22, 163, 74, 0.08)', fontSize: '0.85rem' }}>
+                            <td className="py-2 px-3 font-extrabold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 text-[13px] tabular-nums">
                               {row.summary?.totalPayableDays || 0}
                             </td>
-                            <td style={{ padding: '0.55rem 0.75rem', fontWeight: 700, color: 'var(--accent-color)', fontSize: '0.78rem' }}>
+                            <td className="py-2 px-3 font-bold text-accent text-xs tabular-nums">
                               {row.summary?.totalHoursFormatted || '0h'}
                             </td>
                           </tr>
@@ -8795,7 +7701,8 @@ export default function AttendanceModule({
                       )}
                     </tbody>
                   </table></MobileTableView>
-                </div>
+                   )}
+                </AttendanceGrid>
               </div>
             </>
           )}
@@ -8806,198 +7713,160 @@ export default function AttendanceModule({
           {teamReportView === 'MONTHLY_TIMESHEET' && (
             <>
               {/* Summary KPIs */}
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
-                gap: '0.75rem'
-              }}>
-                <div style={{ padding: '0.85rem', borderRadius: '12px', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', textAlign: 'center' }}>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600 }}>TOTAL EMPLOYEES</span>
-                  <span style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,130px),1fr))] gap-3">
+                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
+                  <span className="text-[11px] text-muted block font-semibold tracking-wide">TOTAL EMPLOYEES</span>
+                  <span className="text-xl font-extrabold text-ink tabular-nums">
                     {timesheetSummary.totalEmployees}
                   </span>
-                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', display: 'block' }}>
+                  <span className="text-[11px] text-muted block tabular-nums">
                     ({timesheetSummary.totalEntries} Day Entries)
                   </span>
                 </div>
 
-                <div style={{ padding: '0.85rem', borderRadius: '12px', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', textAlign: 'center' }}>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600 }}>
+                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
+                  <span className="text-[11px] text-muted block font-semibold tracking-wide">
                     {monthlyMatrixData?.periodDays ? `DAYS IN PERIOD (${monthlyMatrixData?.startDay || 1}-${monthlyMatrixData?.endDay || 15})` : 'DAYS IN MONTH'}
                   </span>
-                  <span style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--accent-color)' }}>
+                  <span className="text-xl font-extrabold text-accent tabular-nums">
                     {timesheetSummary.periodDays}
                   </span>
                 </div>
 
-                <div style={{ padding: '0.85rem', borderRadius: '12px', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', textAlign: 'center' }}>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600 }}>TOTAL WORKING HOURS</span>
-                  <span style={{ fontSize: '1.35rem', fontWeight: 800, color: '#2563eb' }}>
+                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
+                  <span className="text-[11px] text-muted block font-semibold tracking-wide">TOTAL WORKING HOURS</span>
+                  <span className="text-xl font-extrabold text-blue-600 dark:text-blue-400 tabular-nums">
                     {timesheetSummary.totalHoursFormatted}
                   </span>
                 </div>
 
-                <div style={{ padding: '0.85rem', borderRadius: '12px', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', textAlign: 'center' }}>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600 }}>PRESENT DAYS</span>
-                  <span style={{ fontSize: '1.35rem', fontWeight: 800, color: '#16a34a' }}>
+                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
+                  <span className="text-[11px] text-muted block font-semibold tracking-wide">PRESENT DAYS</span>
+                  <span className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
                     {timesheetSummary.presentCount}
                   </span>
                 </div>
 
-                <div style={{ padding: '0.85rem', borderRadius: '12px', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', textAlign: 'center' }}>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600 }}>HALF DAY / SL</span>
-                  <span style={{ fontSize: '1.35rem', fontWeight: 800, color: '#ea580c' }}>
+                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
+                  <span className="text-[11px] text-muted block font-semibold tracking-wide">HALF DAY / SL</span>
+                  <span className="text-xl font-extrabold text-orange-600 dark:text-orange-400 tabular-nums">
                     {timesheetSummary.halfDayCount}
                   </span>
                 </div>
 
-                <div style={{ padding: '0.85rem', borderRadius: '12px', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', textAlign: 'center' }}>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600 }}>WEEK OFF / HOLIDAY</span>
-                  <span style={{ fontSize: '1.35rem', fontWeight: 800, color: '#0284c7' }}>
+                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
+                  <span className="text-[11px] text-muted block font-semibold tracking-wide">WEEK OFF / HOLIDAY</span>
+                  <span className="text-xl font-extrabold text-sky-600 dark:text-sky-400 tabular-nums">
                     {timesheetSummary.weekOffCount + timesheetSummary.holidayCount}
                   </span>
                 </div>
 
-                <div style={{ padding: '0.85rem', borderRadius: '12px', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', textAlign: 'center' }}>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600 }}>ABSENT</span>
-                  <span style={{ fontSize: '1.35rem', fontWeight: 800, color: '#ef4444' }}>
+                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
+                  <span className="text-[11px] text-muted block font-semibold tracking-wide">ABSENT</span>
+                  <span className="text-xl font-extrabold text-red-500 dark:text-red-400 tabular-nums">
                     {timesheetSummary.absentCount}
                   </span>
                 </div>
               </div>
 
               {/* Status Guide & Instructions */}
-              <div style={{
-                background: 'var(--bg-surface)',
-                borderRadius: '12px',
-                padding: '0.75rem 1rem',
-                border: '1px solid var(--border-light)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.5rem',
-                fontSize: '0.75rem'
-              }}>
-                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.85rem' }}>
-                  <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>Timesheet Key:</span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                    <span style={{ padding: '0.15rem 0.45rem', borderRadius: '4px', background: '#dcfce7', color: '#166534', fontWeight: 700 }}>P</span> Present (Duration + In/Out)
+              <div className="crm-saas-card bg-surface rounded-xl px-4 py-3 border border-solid border-line flex flex-col gap-2 text-xs">
+                <div className="flex flex-wrap items-center gap-3.5">
+                  <span className="font-bold text-ink">Timesheet Key:</span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold">P</span> Present (Duration + In/Out)
                   </span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                    <span style={{ padding: '0.15rem 0.45rem', borderRadius: '4px', background: '#ffedd5', color: '#9a3412', fontWeight: 700 }}>HD</span> Half Day
+                  <span className="inline-flex items-center gap-1">
+                    <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-800 dark:text-amber-300 font-bold">HD</span> Half Day
                   </span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                    <span style={{ padding: '0.15rem 0.45rem', borderRadius: '4px', background: '#f3e8ff', color: '#7e22ce', fontWeight: 700 }}>SL</span> Short Leave
+                  <span className="inline-flex items-center gap-1">
+                    <span className="px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-700 dark:text-violet-300 font-bold">SL</span> Short Leave
                   </span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                    <span style={{ padding: '0.15rem 0.45rem', borderRadius: '4px', background: '#f1f5f9', color: '#475569', fontWeight: 700 }}>WO</span> Week Off
+                  <span className="inline-flex items-center gap-1">
+                    <span className="px-1.5 py-0.5 rounded bg-view-raised text-muted font-bold">WO</span> Week Off
                   </span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                    <span style={{ padding: '0.15rem 0.45rem', borderRadius: '4px', background: '#e0f2fe', color: '#0369a1', fontWeight: 700 }}>H</span> Holiday
+                  <span className="inline-flex items-center gap-1">
+                    <span className="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-700 dark:text-sky-300 font-bold">H</span> Holiday
                   </span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                    <span style={{ padding: '0.15rem 0.45rem', borderRadius: '4px', background: '#fee2e2', color: '#991b1b', fontWeight: 700 }}>A</span> Absent
+                  <span className="inline-flex items-center gap-1">
+                    <span className="px-1.5 py-0.5 rounded bg-red-500/15 text-red-700 dark:text-red-300 font-bold">A</span> Absent
                   </span>
                 </div>
-                <div style={{ color: 'var(--text-secondary)', fontSize: '0.72rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <Sparkles size={13} color="var(--accent-color)" />
+                <div className="text-muted text-[11px] flex items-center gap-1.5">
+                  <Sparkles size={13} className="text-accent shrink-0" />
                   <span>Har date column mein <strong>In &amp; Out Punch Timestamps</strong> aur <strong>Daily Duration</strong> display ho raha hai. Kisi bhi date cell par click karke direct <strong>Sahi Karein</strong> (Punch Correction) modal open karein.</span>
                 </div>
               </div>
 
               {/* Columnar Monthly Timesheet Grid Table Card */}
-              <div className="card" style={{ padding: '1.25rem', background: 'var(--bg-surface)', borderRadius: '16px', border: '1px solid var(--border-light)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <Clock size={18} color="var(--accent-color)" />
-                    <h3 style={{ fontSize: '0.95rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+              <div className="crm-saas-card p-5 bg-view-surface rounded-2xl border border-solid border-line">
+                <div data-panel-toolbar="" className="flex items-center justify-between mb-3.5 flex-wrap gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Clock size={18} className="text-accent" />
+                    <h3 className="text-[15px] font-bold m-0 text-ink">
                       All-Employee Columnar Monthly Timesheet ({new Date(matrixYear, matrixMonth - 1, 1).toLocaleString('en-US', { month: 'long' })} {matrixYear})
                     </h3>
-                    <span style={{ fontSize: '0.75rem', padding: '0.15rem 0.5rem', borderRadius: '20px', background: 'rgba(37,99,235,0.08)', color: 'var(--accent-color)', fontWeight: 600 }}>
+                    <span className="text-xs px-2.5 py-0.5 rounded-full bg-accent/10 text-accent font-semibold tabular-nums">
                       Days {monthlyMatrixData?.startDay || 1} to {monthlyMatrixData?.endDay || monthlyMatrixData?.daysInMonth || 15}
                     </span>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                    <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                      Showing <strong>{timesheetRows.length === 0 ? 0 : (timesheetPage - 1) * (timesheetPageSize === -1 ? timesheetRows.length : timesheetPageSize) + 1}</strong> to <strong>{timesheetPageSize === -1 ? timesheetRows.length : Math.min(timesheetPage * timesheetPageSize, timesheetRows.length)}</strong> of <strong>{timesheetRows.length}</strong> staff
-                    </span>
-                    <select
-                      value={timesheetPageSize}
-                      onChange={(e) => {
-                        setTimesheetPageSize(parseInt(e.target.value, 10));
-                        setTimesheetPage(1);
-                      }}
-                      style={{
-                        padding: '0.3rem 0.5rem',
-                        borderRadius: '6px',
-                        border: '1px solid var(--border-light)',
-                        background: 'var(--bg-primary)',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.78rem',
-                        outline: 'none'
-                      }}
-                    >
-                      <option value={25}>25 / page</option>
-                      <option value={50}>50 / page</option>
-                      <option value={100}>100 / page</option>
-                      <option value={-1}>All staff</option>
-                    </select>
-                  </div>
                 </div>
 
-                <div style={{ overflowX: 'auto', borderRadius: '10px', border: '1px solid var(--border-light)', maxHeight: '680px', overflowY: 'auto' }}>
-                  <table style={{ width: '100%', minWidth: '100%', borderCollapse: 'collapse', textAlign: 'center', fontSize: '0.78rem' }}>
-                    <thead style={{ position: 'sticky', top: 0, zIndex: 3, background: 'var(--bg-primary)' }}>
-                      <tr style={{ borderBottom: '2px solid var(--border-light)', color: 'var(--text-secondary)' }}>
-                        <th style={{ padding: '0.65rem 0.75rem', fontWeight: 700, textAlign: 'left', minWidth: '85px', position: 'sticky', left: 0, background: 'var(--bg-primary)', zIndex: 4 }}>Emp ID</th>
-                        <th style={{ padding: '0.65rem 0.75rem', fontWeight: 700, textAlign: 'left', minWidth: '175px', position: 'sticky', left: '85px', background: 'var(--bg-primary)', zIndex: 4 }}>Employee Name</th>
-                        <th style={{ padding: '0.65rem 0.75rem', fontWeight: 700, textAlign: 'left', minWidth: '95px' }}>Dept</th>
+                <AttendanceGrid id="timesheet" widths={{ employee: 105, name: 195, dept: 140, ...Object.fromEntries((monthlyMatrixData?.monthDates || []).map(d => ['day' + d.dateStr.slice(-2), 128])), total: 122, present: 115, average: 115 }}
+                  rows={timesheetRows} filters={[teamSearchQuery, teamMasterDepartment, attendanceFilterMode, matrixYear, matrixMonth, matrixPeriodType, matrixCustomStartDay, matrixCustomEndDay, timesheetEmployeeFilter]}>
+                  {(grid, mapRows) => (
+                  <table data-column-resize-managed="true" className="w-full table-fixed border-collapse text-center text-xs" style={{ minWidth: grid.minWidth }}>
+                    <thead className="sticky top-0 z-[3] bg-canvas">
+                      <tr className="border-b-2 border-solid border-line text-muted">
+                        <th className="py-2.5 px-3 font-bold text-left sticky left-0 bg-canvas z-[4]" style={grid.column('employee')}>Emp ID{grid.handle('employee')}</th>
+                        <th className="py-2.5 px-3 font-bold text-left sticky bg-canvas z-[4]" style={{ left: grid.width('employee'), ...grid.column('name') }}>Employee Name{grid.handle('name')}</th>
+                        <th className="py-2.5 px-3 font-bold text-left" style={grid.column('dept')}>Dept{grid.handle('dept')}</th>
 
                         {/* Date Columns (1 to 30 or selected period) */}
                         {(monthlyMatrixData?.monthDates || []).map(d => (
                           <th 
                             key={d.dateStr} 
-                            style={{
-                              padding: '0.45rem 0.35rem',
-                              fontWeight: 700,
-                              minWidth: '96px',
-                              maxWidth: '120px',
-                              background: d.isHoliday ? 'rgba(14, 165, 233, 0.12)' : (d.isSunday ? 'rgba(239, 68, 68, 0.08)' : 'var(--bg-primary)'),
-                              color: d.isHoliday ? '#0284c7' : (d.isSunday ? '#dc2626' : 'var(--text-primary)'),
-                              borderLeft: '1px solid var(--border-light)'
-                            }}
+                            className={`py-2 px-1.5 font-bold border-l border-solid border-line ${
+                              d.isHoliday
+                                ? 'bg-sky-500/12 text-sky-700 dark:text-sky-300'
+                                : d.isSunday
+                                  ? 'bg-red-500/8 text-red-600 dark:text-red-400'
+                                  : 'bg-canvas text-ink'
+                            }`}
+                            style={grid.column('day' + d.dateStr.slice(-2))}
                             title={d.isHoliday ? `Official Holiday: ${d.holidayName}` : (d.isSunday ? 'Sunday Week Off' : d.dateStr)}
                           >
-                            <div style={{ fontSize: '0.82rem' }}>Day {d.dayNumber}</div>
-                            <div style={{ fontSize: '0.68rem', fontWeight: 600, color: d.isHoliday ? '#0284c7' : (d.isSunday ? '#dc2626' : 'var(--text-secondary)') }}>
+                            <div className="text-[13px] tabular-nums">Day {d.dayNumber}</div>
+                            <div className={`text-[10px] font-semibold tabular-nums ${d.isHoliday ? 'text-sky-700 dark:text-sky-300' : (d.isSunday ? 'text-red-600 dark:text-red-400' : 'text-muted')}`}>
                               {d.dayNameShort} • {d.dateStr?.slice(5)}
                             </div>
-                          </th>
+                          {grid.handle('day' + d.dateStr.slice(-2))}</th>
                         ))}
 
                         {/* Summary Column Headers */}
-                        <th style={{ padding: '0.65rem 0.75rem', fontWeight: 800, color: '#2563eb', borderLeft: '2px solid var(--border-light)', minWidth: '85px', background: 'rgba(37, 99, 235, 0.06)' }}>Total Hours</th>
-                        <th style={{ padding: '0.65rem 0.5rem', fontWeight: 700, color: '#16a34a', minWidth: '65px' }}>Present</th>
-                        <th style={{ padding: '0.65rem 0.5rem', fontWeight: 700, color: '#0284c7', minWidth: '75px' }}>Avg/Day</th>
+                        <th className="py-2.5 px-3 font-extrabold text-blue-600 dark:text-blue-400 border-l-2 border-solid border-line bg-blue-500/8" style={grid.column('total')}>Total Hours{grid.handle('total')}</th>
+                        <th className="py-2.5 px-2 font-bold text-emerald-600 dark:text-emerald-400" style={grid.column('present')}>Present{grid.handle('present')}</th>
+                        <th className="py-2.5 px-2 font-bold text-sky-600 dark:text-sky-400" style={grid.column('average')}>Avg/Day</th>
                       </tr>
                     </thead>
                     <tbody>
                       {loadingMonthlyMatrix ? (
                         <tr>
-                          <td colSpan={(monthlyMatrixData?.monthDates?.length || 30) + 6} style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
-                              <RefreshCw size={18} className="animate-spin" color="var(--accent-color)" />
+                          <td colSpan={(monthlyMatrixData?.monthDates?.length || 30) + 6} className="p-12 text-center text-muted">
+                            <div className="inline-flex items-center gap-2">
+                              <RefreshCw size={18} className="animate-spin text-accent" />
                               <span>Loading monthly timesheet data...</span>
                             </div>
                           </td>
                         </tr>
-                      ) : paginatedTimesheetRows.length === 0 ? (
+                      ) : timesheetRows.length === 0 ? (
                         <tr>
-                          <td colSpan={(monthlyMatrixData?.monthDates?.length || 30) + 6} style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                          <td colSpan={(monthlyMatrixData?.monthDates?.length || 30) + 6} className="p-12 text-center text-muted">
                             No timesheet records found for {matrixMonth}/{matrixYear}.
                           </td>
                         </tr>
                       ) : (
-                        paginatedTimesheetRows.map((row, idx) => {
+                        mapRows((row, idx) => {
                           const avgDailyHours = (row.summary?.totalMinutesWorked && row.summary?.totalPresent)
                             ? formatMinutesToHours(Math.round(row.summary.totalMinutesWorked / row.summary.totalPresent))
                             : '0h';
@@ -9005,72 +7874,53 @@ export default function AttendanceModule({
                           return (
                             <tr 
                               key={row.email || idx} 
-                              style={{ 
-                                borderBottom: '1px solid var(--border-light)', 
-                                backgroundColor: idx % 2 === 0 ? 'transparent' : 'var(--table-alt-row, rgba(0,0,0,0.01))' 
-                              }}
+                              className={`border-b border-solid border-line transition-colors hover:bg-view-raised/60 ${idx % 2 === 1 ? 'bg-view-raised/30' : ''}`}
                             >
-                              <td style={{ padding: '0.55rem 0.75rem', fontWeight: 700, color: 'var(--accent-color)', fontFamily: 'inherit', letterSpacing: '0.02em', textAlign: 'left', position: 'sticky', left: 0, background: 'var(--bg-surface)', zIndex: 2 }}>
+                              <td className="py-2 px-3 font-bold text-accent tracking-wide text-left sticky left-0 bg-surface z-[2] tabular-nums">
                                 {row.emp_id || '—'}
                               </td>
-                              <td style={{ padding: '0.55rem 0.75rem', fontWeight: 600, textAlign: 'left', position: 'sticky', left: '85px', background: 'var(--bg-surface)', zIndex: 2, minWidth: '175px' }}>
-                                <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '170px' }} title={row.emp_name}>
+                              <td className="py-2 px-3 font-semibold text-ink text-left sticky bg-surface z-[2] min-w-[175px]" style={{ left: grid.width('employee') }}>
+                                <div className="truncate max-w-[170px]" title={row.emp_name}>
                                   {row.emp_name}
                                 </div>
-                                <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '170px' }}>
+                                <div className="text-[11px] text-muted truncate max-w-[170px]">
                                   {row.email}
                                 </div>
                               </td>
-                              <td style={{ padding: '0.55rem 0.75rem', color: 'var(--text-secondary)', textAlign: 'left' }}>
+                              <td className="py-2 px-3 text-muted text-left">
                                 {row.department}
                               </td>
 
                               {/* Day Columns (Column-wise In/Out + Duration Cell) */}
                               {(row.days || []).map((day, dIdx) => {
                                 const cellDateStr = day.dateStr || monthlyMatrixData?.monthDates?.[dIdx]?.dateStr || '';
-                                let cellBg = 'transparent';
-                                let cellBorder = 'var(--border-light)';
-                                let tagBg = '#f1f5f9';
-                                let tagColor = '#475569';
+                                let boxCls = 'bg-transparent border-line';
+                                let tagCls = 'bg-view-raised text-muted';
                                 const minutes = day.record?.total_working_minutes || 0;
                                 const inTimeFormatted = formatPunchTime(day.record?.in_time);
                                 const outTimeFormatted = formatPunchTime(day.record?.out_time);
 
                                 if (day.code === 'P') {
-                                  cellBg = 'rgba(22, 163, 74, 0.06)';
-                                  cellBorder = '#bbf7d0';
-                                  tagBg = '#dcfce7';
-                                  tagColor = '#166534';
+                                  boxCls = 'bg-emerald-500/8 border-emerald-500/25';
+                                  tagCls = 'bg-emerald-500/18 text-emerald-800 dark:text-emerald-300';
                                 } else if (day.code === 'HD') {
-                                  cellBg = 'rgba(234, 88, 12, 0.06)';
-                                  cellBorder = '#fed7aa';
-                                  tagBg = '#ffedd5';
-                                  tagColor = '#9a3412';
+                                  boxCls = 'bg-orange-500/8 border-orange-500/25';
+                                  tagCls = 'bg-orange-500/18 text-orange-800 dark:text-orange-300';
                                 } else if (typeof day.code === 'string' && day.code.startsWith('SL')) {
-                                  cellBg = 'rgba(126, 34, 206, 0.06)';
-                                  cellBorder = '#e9d5ff';
-                                  tagBg = '#f3e8ff';
-                                  tagColor = '#7e22ce';
+                                  boxCls = 'bg-purple-500/8 border-purple-500/25';
+                                  tagCls = 'bg-purple-500/18 text-purple-800 dark:text-purple-300';
                                 } else if (day.code === 'PR' || day.code === 'R') {
-                                  cellBg = 'rgba(55, 48, 163, 0.06)';
-                                  cellBorder = '#c7d2fe';
-                                  tagBg = '#e0e7ff';
-                                  tagColor = '#3730a3';
+                                  boxCls = 'bg-indigo-500/8 border-indigo-500/25';
+                                  tagCls = 'bg-indigo-500/18 text-indigo-800 dark:text-indigo-300';
                                 } else if (day.code === 'WO' || day.code === 'WO-P') {
-                                  cellBg = 'rgba(71, 85, 105, 0.04)';
-                                  cellBorder = '#e2e8f0';
-                                  tagBg = '#f1f5f9';
-                                  tagColor = '#475569';
+                                  boxCls = 'bg-view-raised/50 border-line';
+                                  tagCls = 'bg-view-raised text-muted';
                                 } else if (day.code === 'H' || day.code === 'H-P') {
-                                  cellBg = 'rgba(2, 132, 199, 0.06)';
-                                  cellBorder = '#bae6fd';
-                                  tagBg = '#e0f2fe';
-                                  tagColor = '#0369a1';
+                                  boxCls = 'bg-sky-500/8 border-sky-500/25';
+                                  tagCls = 'bg-sky-500/18 text-sky-800 dark:text-sky-300';
                                 } else if (day.code === 'A') {
-                                  cellBg = 'rgba(239, 68, 68, 0.05)';
-                                  cellBorder = '#fecaca';
-                                  tagBg = '#fee2e2';
-                                  tagColor = '#991b1b';
+                                  boxCls = 'bg-red-500/8 border-red-500/25';
+                                  tagCls = 'bg-red-500/18 text-red-800 dark:text-red-300';
                                 }
 
                                 const isClickable = (isAdmin || isHodOrManager) && day.code !== '—' && Boolean(cellDateStr);
@@ -9078,13 +7928,7 @@ export default function AttendanceModule({
                                 return (
                                   <td 
                                     key={cellDateStr || dIdx} 
-                                    style={{
-                                      padding: '0.35rem 0.25rem',
-                                      borderLeft: '1px solid var(--border-light)',
-                                      minWidth: '96px',
-                                      maxWidth: '120px',
-                                      verticalAlign: 'middle'
-                                    }}
+                                    className="py-1.5 px-1 border-l border-solid border-line min-w-[96px] max-w-[120px] align-middle"
                                   >
                                     <div
                                       onClick={() => {
@@ -9104,23 +7948,15 @@ export default function AttendanceModule({
                                           remarks: day.record?.remarks || (day.code === 'A' ? 'Manual Attendance by Admin/HOD' : '')
                                         });
                                       }}
-                                      style={{
-                                        padding: '0.35rem 0.3rem',
-                                        borderRadius: '8px',
-                                        background: cellBg,
-                                        border: `1px solid ${cellBorder}`,
-                                        textAlign: 'center',
-                                        cursor: isClickable ? 'pointer' : 'default',
-                                        transition: 'all 0.15s ease'
-                                      }}
+                                      className={`p-1.5 rounded-lg border border-solid text-center transition-all ${boxCls} ${isClickable ? 'cursor-pointer hover:brightness-95 dark:hover:brightness-110' : 'cursor-default'}`}
                                       title={`Date: ${cellDateStr || '—'}\nIn: ${inTimeFormatted || '—'}\nOut: ${outTimeFormatted || (day.record?.in_time ? 'Working...' : '—')}\nDuration: ${minutes > 0 ? formatMinutesToHours(minutes) : (day.record?.in_time ? '0h' : '0h')}\nStatus: ${day.label || day.code}${isClickable ? '\n(Click to correct punch)' : ''}`}
                                     >
                                       {/* Line 1: Code Tag + Working Hours */}
-                                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.25rem', fontSize: '0.72rem', fontWeight: 700 }}>
-                                        <span style={{ fontSize: '0.65rem', padding: '0.05rem 0.25rem', borderRadius: '4px', background: tagBg, color: tagColor }}>
+                                      <div className="flex items-center justify-center gap-1 text-[11px] font-bold tabular-nums">
+                                        <span className={`text-[10px] px-1 py-0.5 rounded ${tagCls}`}>
                                           {day.code}
                                         </span>
-                                        <span style={{ color: minutes > 0 ? (minutes >= 480 ? '#166534' : '#9a3412') : 'inherit' }}>
+                                        <span className={minutes > 0 ? (minutes >= 480 ? 'text-emerald-700 dark:text-emerald-400' : 'text-orange-700 dark:text-orange-400') : 'text-inherit'}>
                                           {minutes > 0 
                                             ? formatMinutesToHours(minutes) 
                                             : (day.code === 'WO' ? 'Week Off' : (day.code === 'H' ? 'Holiday' : (day.code === 'A' ? '0h' : '—')))}
@@ -9128,17 +7964,17 @@ export default function AttendanceModule({
                                       </div>
 
                                       {/* Line 2: In - Out Timestamps */}
-                                      <div style={{ fontSize: '0.65rem', marginTop: '0.15rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                      <div className="text-[10px] mt-0.5 truncate tabular-nums">
                                         {inTimeFormatted ? (
                                           <>
-                                            <span style={{ color: '#16a34a', fontWeight: 600 }}>{inTimeFormatted}</span>
-                                            <span style={{ margin: '0 0.15rem', color: 'var(--text-secondary)' }}>-</span>
-                                            <span style={{ color: outTimeFormatted ? '#2563eb' : '#ea580c', fontWeight: 600 }}>
+                                            <span className="text-emerald-600 dark:text-emerald-400 font-semibold">{inTimeFormatted}</span>
+                                            <span className="mx-0.5 text-muted">-</span>
+                                            <span className={`font-semibold ${outTimeFormatted ? 'text-blue-600 dark:text-blue-400' : 'text-orange-600 dark:text-orange-400'}`}>
                                               {outTimeFormatted || 'Work...'}
                                             </span>
                                           </>
                                         ) : (
-                                          <span style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>
+                                          <span className="text-muted opacity-60">
                                             {day.code === 'WO' ? 'Sunday' : (day.code === 'H' ? 'Holiday' : 'No Punch')}
                                           </span>
                                         )}
@@ -9149,13 +7985,13 @@ export default function AttendanceModule({
                               })}
 
                               {/* Summary Columns */}
-                              <td style={{ padding: '0.55rem 0.75rem', fontWeight: 800, color: '#2563eb', background: 'rgba(37, 99, 235, 0.06)', borderLeft: '2px solid var(--border-light)', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
+                              <td className="py-2 px-3 font-extrabold text-blue-600 dark:text-blue-400 bg-blue-500/8 border-l-2 border-solid border-line text-[13px] whitespace-nowrap tabular-nums">
                                 {row.summary?.totalHoursFormatted || '0h'}
                               </td>
-                              <td style={{ padding: '0.55rem 0.5rem', fontWeight: 700, color: '#16a34a', fontSize: '0.82rem' }}>
+                              <td className="py-2 px-2 font-bold text-emerald-600 dark:text-emerald-400 text-[13px] tabular-nums">
                                 {row.summary?.totalPresent || 0}
                               </td>
-                              <td style={{ padding: '0.55rem 0.5rem', fontWeight: 700, color: '#0284c7', fontSize: '0.78rem', whiteSpace: 'nowrap' }}>
+                              <td className="py-2 px-2 font-bold text-sky-600 dark:text-sky-400 text-xs whitespace-nowrap tabular-nums">
                                 {avgDailyHours}
                               </td>
                             </tr>
@@ -9164,52 +8000,8 @@ export default function AttendanceModule({
                       )}
                     </tbody>
                   </table>
-                </div>
-
-                {/* Columnar Timesheet Pagination Controls */}
-                {timesheetRows.length > 0 && timesheetPageSize !== -1 && (
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-                    <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                      Page <strong>{timesheetPage}</strong> of <strong>{Math.ceil(timesheetRows.length / timesheetPageSize)}</strong> ({timesheetRows.length} total staff)
-                    </span>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                      <button
-                        type="button"
-                        disabled={timesheetPage <= 1}
-                        onClick={() => setTimesheetPage(p => Math.max(1, p - 1))}
-                        style={{
-                          padding: '0.35rem 0.75rem',
-                          borderRadius: '6px',
-                          border: '1px solid var(--border-light)',
-                          background: 'var(--bg-primary)',
-                          color: timesheetPage <= 1 ? 'var(--text-secondary)' : 'var(--text-primary)',
-                          cursor: timesheetPage <= 1 ? 'not-allowed' : 'pointer',
-                          fontSize: '0.78rem',
-                          opacity: timesheetPage <= 1 ? 0.5 : 1
-                        }}
-                      >
-                        Previous
-                      </button>
-                      <button
-                        type="button"
-                        disabled={timesheetPage >= Math.ceil(timesheetRows.length / timesheetPageSize)}
-                        onClick={() => setTimesheetPage(p => p + 1)}
-                        style={{
-                          padding: '0.35rem 0.75rem',
-                          borderRadius: '6px',
-                          border: '1px solid var(--border-light)',
-                          background: 'var(--bg-primary)',
-                          color: timesheetPage >= Math.ceil(timesheetRows.length / timesheetPageSize) ? 'var(--text-secondary)' : 'var(--text-primary)',
-                          cursor: timesheetPage >= Math.ceil(timesheetRows.length / timesheetPageSize) ? 'not-allowed' : 'pointer',
-                          fontSize: '0.78rem',
-                          opacity: timesheetPage >= Math.ceil(timesheetRows.length / timesheetPageSize) ? 0.5 : 1
-                        }}
-                      >
-                        Next
-                      </button>
-                    </div>
-                  </div>
-                )}
+                   )}
+                </AttendanceGrid>
               </div>
             </>
           )}
@@ -9222,200 +8014,33 @@ export default function AttendanceModule({
       {/* TAB 6: SHIFT RULES */}
       {/* ========================================================================================= */}
       {activeTab === 'shift_rules' && visibleTabs.some(t => t.id === 'shift_rules') && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-          
-          {/* Header Banner with Multi-Tenant & Branch Selectors */}
-          <div className="card" style={{
-            padding: '1.5rem',
-            background: 'linear-gradient(135deg, var(--bg-surface) 0%, rgba(37, 99, 235, 0.08) 100%)',
-            border: '1px solid var(--border-light)',
-            borderRadius: '16px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '1rem'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-              <div style={{
-                width: '48px',
-                height: '48px',
-                borderRadius: '12px',
-                background: 'var(--accent-color)',
-                color: '#ffffff',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                boxShadow: '0 4px 12px rgba(37, 99, 235, 0.3)'
-              }}>
-                <BookOpen size={26} />
-              </div>
-              <div>
-                <h2 style={{ fontSize: '1.3rem', fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>
-                  Official Shift Policy & Attendance Rules
-                </h2>
-                <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', margin: '0.2rem 0 0 0' }}>
-                  {tenantShiftPolicy?.company_name || selectedShiftPolicyCompany} Enterprise Guidelines • {selectedShiftPolicyBranch}
-                </p>
-              </div>
-            </div>
-
-            {/* Tenant, Branch & Admin Controls */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-              {/* Company Selector for Master Admin / Locked Badge for Tenant Admin */}
-              {isMasterAdmin ? (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <Building size={15} style={{ color: 'var(--text-secondary)' }} />
-                  <select
-                    value={selectedShiftPolicyCompany}
-                    onChange={(e) => {
-                      setSelectedShiftPolicyCompany(e.target.value);
-                      setSelectedShiftPolicyBranch('All Branches');
-                      setActiveShiftIndex(0);
-                    }}
-                    style={{
-                      padding: '0.45rem 0.75rem',
-                      borderRadius: '8px',
-                      border: '1px solid var(--border-light)',
-                      background: 'var(--bg-primary)',
-                      color: 'var(--text-primary)',
-                      fontSize: '0.82rem',
-                      fontWeight: 600,
-                      outline: 'none'
-                    }}
-                    title="Select Company / Tenant"
-                  >
-                    <option value="New Swan Group">New Swan Group</option>
-                    <option value="SuPuja Creations">SuPuja Creations</option>
-                    <option value="Testing New Swan Group">Testing New Swan Group</option>
-                  </select>
-                </div>
-              ) : (
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  padding: '0.45rem 0.75rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light)',
-                  background: 'var(--bg-primary)',
-                  fontSize: '0.82rem',
-                  fontWeight: 600,
-                  color: 'var(--text-primary)'
-                }} title="Company Workspace">
-                  <Building size={15} style={{ color: 'var(--accent-color, #2563eb)' }} />
-                  <span>{resolvedWorkspaceCompany || selectedShiftPolicyCompany} ({resolvedTenantCode})</span>
-                </div>
-              )}
-
-              {/* Branch / Plant Selector */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                <MapPin size={15} style={{ color: 'var(--text-secondary)' }} />
-                <select
-                  value={selectedShiftPolicyBranch}
-                  onChange={(e) => {
-                    setSelectedShiftPolicyBranch(e.target.value);
-                    setActiveShiftIndex(0);
-                  }}
-                  style={{
-                    padding: '0.45rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-primary)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.82rem',
-                    fontWeight: 600,
-                    outline: 'none'
-                  }}
-                  title="Select Branch / Plant"
-                >
-                  {(effectiveBranchAccess?.isAllBranches || isAdmin || isMasterAdmin || scopedPolicyBranches.length > 1) && (
-                    <option value="All Branches">All Branches (Default)</option>
-                  )}
-                  {scopedPolicyBranches.map((b) => {
-                    const bName = typeof b === 'string' ? b : (b.name || b.branch_name || b.code);
-                    const bCode = b?.branch_code || b?.id || '';
-                    return (
-                      <option key={b.id || bName} value={bName}>
-                        {bCode ? `${bCode} — ` : ''}{bName}
-                      </option>
-                    );
-                  })}
-                </select>
-              </div>
-
-              {/* Configure Shifts Button (Admin / Master Admin) */}
-              {(isAdmin || isMasterAdmin) && (
-                <button
-                  type="button"
-                  onClick={handleOpenShiftConfig}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.4rem',
-                    padding: '0.45rem 0.85rem',
-                    borderRadius: '8px',
-                    border: 'none',
-                    background: 'var(--accent-color)',
-                    color: '#ffffff',
-                    fontSize: '0.82rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    boxShadow: '0 2px 6px rgba(37,99,235,0.25)'
-                  }}
-                  title="Configure Shift Timings & Quotas"
-                >
-                  <Settings size={15} /> Configure Shifts
-                </button>
-              )}
-
-              <span style={{ fontSize: '0.8rem', padding: '0.35rem 0.85rem', borderRadius: '20px', background: 'rgba(22, 163, 74, 0.15)', color: '#16a34a', fontWeight: 700, border: '1px solid rgba(22, 163, 74, 0.3)' }}>
-                ✅ Active Policy {tenantShiftPolicy?.policy_version || 'v2.4'}
-              </span>
-            </div>
-          </div>
-
-          {/* Multi-Shift Selector Navigation Bar */}
+        <div className="flex flex-col gap-2.5">
+          {/* Multi-Shift Selector Navigation Bar (Company/Branch/Configure/Badge are unified in Bar 1 + Bar 2 Row 2) */}
           {activeShiftsList.length > 1 && (
-            <div className="card" style={{
-              padding: '0.75rem 1rem',
-              background: 'var(--bg-surface)',
-              borderRadius: '12px',
-              border: '1px solid var(--border-light)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.6rem',
-              flexWrap: 'wrap'
-            }}>
-              <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+            <div className="crm-saas-card card px-4 py-3 bg-surface rounded-xl border border-solid border-line flex items-center gap-2.5 flex-wrap">
+              <span className="text-[13px] font-bold text-muted">
                 Configured Shifts ({activeShiftsList.length}):
               </span>
-              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <div className="flex gap-2 flex-wrap">
                 {activeShiftsList.map((shift, idx) => (
                   <button
                     key={shift.id || idx}
                     type="button"
                     onClick={() => setActiveShiftIndex(idx)}
-                    style={{
-                      padding: '0.4rem 0.85rem',
-                      borderRadius: '8px',
-                      border: activeShiftIndex === idx ? '1px solid var(--accent-color)' : '1px solid var(--border-light)',
-                      background: activeShiftIndex === idx ? 'var(--accent-color)' : 'var(--bg-primary)',
-                      color: activeShiftIndex === idx ? '#ffffff' : 'var(--text-primary)',
-                      fontSize: '0.82rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.35rem'
-                    }}
+                    className={`px-3.5 py-1.5 rounded-lg border border-solid text-[13px] font-bold cursor-pointer flex items-center gap-1.5 transition-all ${
+                      activeShiftIndex === idx
+                        ? 'border-accent bg-accent text-white shadow-xs'
+                        : 'border-line bg-canvas text-ink hover:border-accent/40'
+                    }`}
                   >
                     <span>{shift.shift_name}</span>
-                    <span style={{ opacity: 0.85, fontSize: '0.74rem', fontWeight: 500 }}>
+                    <span className="opacity-85 text-xs font-medium tabular-nums">
                       ({formatTime12h(shift.start_time)} – {formatTime12h(shift.end_time)})
                     </span>
                     {shift.is_default && (
-                      <span style={{ fontSize: '0.68rem', padding: '0.1rem 0.35rem', borderRadius: '4px', background: activeShiftIndex === idx ? 'rgba(255,255,255,0.25)' : 'rgba(22,163,74,0.15)', color: activeShiftIndex === idx ? '#fff' : '#16a34a', fontWeight: 800 }}>
+                      <span className={`text-[11px] px-1.5 py-0.5 rounded font-extrabold ${
+                        activeShiftIndex === idx ? 'bg-white/25 text-white' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                      }`}>
                         Default
                       </span>
                     )}
@@ -9426,46 +8051,46 @@ export default function AttendanceModule({
           )}
 
           {/* Grid Layout: Active Shift Timings & Short Leaves */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.25rem' }}>
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] gap-5">
             
             {/* Card 1: Shift Hours */}
-            <div className="card" style={{ padding: '1.5rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '16px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                  <Clock style={{ color: 'var(--accent-color)' }} size={20} />
-                  <h3 style={{ fontSize: '1.05rem', fontWeight: 700, margin: 0 }}>
+            <div className="crm-saas-card p-6 bg-view-surface border border-solid border-line rounded-2xl">
+              <div data-panel-toolbar="" className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-2.5">
+                  <Clock className="text-accent" size={20} />
+                  <h3 className="text-base font-bold m-0 text-ink">
                     {currentShift.shift_name || 'Regular Shift'} Timings
                   </h3>
                 </div>
                 {currentShift.is_default && (
-                  <span style={{ fontSize: '0.75rem', padding: '0.2rem 0.55rem', borderRadius: '12px', background: 'rgba(37,99,235,0.1)', color: 'var(--accent-color)', fontWeight: 700 }}>
+                  <span className="text-xs px-2.5 py-0.5 rounded-full bg-accent/10 text-accent font-bold">
                     Primary Shift
                   </span>
                 )}
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.75rem 1rem', background: 'var(--bg-primary)', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
+              <div className="flex flex-col gap-3">
+                <div data-panel-toolbar="" className="flex items-center justify-between px-4 py-3 bg-canvas rounded-xl border border-solid border-line">
                   <div>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase', fontWeight: 600 }}>Shift Start Time</span>
-                    <div style={{ fontSize: '1.2rem', fontWeight: 800, color: '#16a34a' }}>
+                    <span className="text-[11px] text-muted uppercase font-semibold tracking-wide">Shift Start Time</span>
+                    <div className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
                       {formatTime12h(currentShift.start_time)}
                     </div>
                   </div>
-                  <ArrowRight size={18} style={{ color: 'var(--text-secondary)' }} />
+                  <ArrowRight size={18} className="text-muted" />
                   <div>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase', fontWeight: 600 }}>Shift End Time</span>
-                    <div style={{ fontSize: '1.2rem', fontWeight: 800, color: '#2563eb' }}>
+                    <span className="text-[11px] text-muted uppercase font-semibold tracking-wide">Shift End Time</span>
+                    <div className="text-xl font-extrabold text-blue-600 dark:text-blue-400 tabular-nums">
                       {formatTime12h(currentShift.end_time)}
                     </div>
                   </div>
                 </div>
 
-                <div style={{ padding: '0.75rem 1rem', background: 'rgba(22, 163, 74, 0.08)', borderRadius: '10px', border: '1px solid rgba(22, 163, 74, 0.25)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: '#16a34a', fontWeight: 700, fontSize: '0.85rem' }}>
+                <div className="px-4 py-3 bg-emerald-500/8 rounded-xl border border-solid border-emerald-500/25">
+                  <div className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-bold text-[13px]">
                     <Sparkles size={15} /> {currentShift.grace_minutes ?? 5}-Minute Morning Grace Period
                   </div>
-                  <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', margin: '0.25rem 0 0 0', lineHeight: 1.4 }}>
+                  <p className="text-xs text-muted m-0 mt-1 leading-relaxed">
                     Punching in within <strong>{currentShift.grace_minutes ?? 5} minutes</strong> of shift start time ({formatTime12h(currentShift.start_time)}) is marked as <strong>Present (0 deduction)</strong>. No short leave is consumed.
                   </p>
                 </div>
@@ -9473,45 +8098,45 @@ export default function AttendanceModule({
             </div>
 
             {/* Card 2: Monthly Short Leave Quota */}
-            <div className="card" style={{ padding: '1.5rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '16px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                  <Calendar style={{ color: '#d97706' }} size={20} />
-                  <h3 style={{ fontSize: '1.05rem', fontWeight: 700, margin: 0 }}>Monthly Short Leaves</h3>
+            <div className="crm-saas-card p-6 bg-view-surface border border-solid border-line rounded-2xl">
+              <div data-panel-toolbar="" className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-2.5">
+                  <Calendar className="text-amber-600 dark:text-amber-400" size={20} />
+                  <h3 className="text-base font-bold m-0 text-ink">Monthly Short Leaves</h3>
                 </div>
-                <span style={{ fontSize: '0.78rem', padding: '0.2rem 0.6rem', borderRadius: '12px', background: '#fef3c7', color: '#b45309', fontWeight: 800 }}>
+                <span className="text-xs px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 font-extrabold tabular-nums">
                   Total: {Number(currentShift.short_leave_1_quota ?? 2) + Number(currentShift.short_leave_2_quota ?? 2)} / Month
                 </span>
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+              <div className="flex flex-col gap-3">
                 {/* Short Leave 1 */}
-                <div style={{ padding: '0.75rem 1rem', background: 'var(--bg-primary)', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                <div className="px-4 py-3 bg-canvas rounded-xl border border-solid border-line">
+                  <div data-panel-toolbar="" className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-bold text-ink">
                       {currentShift.short_leave_1_name || '20-Minute Short Leave'}
                     </span>
-                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#2563eb', background: 'rgba(37,99,235,0.1)', padding: '0.15rem 0.5rem', borderRadius: '6px' }}>
+                    <span className="text-xs font-bold text-blue-700 dark:text-blue-300 bg-blue-500/12 px-2 py-0.5 rounded-md tabular-nums">
                       Quota: {currentShift.short_leave_1_quota ?? 2} Allowed
                     </span>
                   </div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.35rem', lineHeight: 1.4 }}>
+                  <div className="text-xs text-muted mt-1.5 leading-relaxed">
                     • Duration Allowance: <strong>{currentShift.short_leave_1_minutes ?? 20} Minutes</strong><br />
                     • Permitted for morning late arrivals or evening early departures.
                   </div>
                 </div>
 
                 {/* Short Leave 2 */}
-                <div style={{ padding: '0.75rem 1rem', background: 'var(--bg-primary)', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                <div className="px-4 py-3 bg-canvas rounded-xl border border-solid border-line">
+                  <div data-panel-toolbar="" className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-bold text-ink">
                       {currentShift.short_leave_2_name || '2-Hour Short Leave'}
                     </span>
-                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#7e22ce', background: 'rgba(126,34,206,0.1)', padding: '0.15rem 0.5rem', borderRadius: '6px' }}>
+                    <span className="text-xs font-bold text-purple-700 dark:text-purple-300 bg-purple-500/12 px-2 py-0.5 rounded-md tabular-nums">
                       Quota: {currentShift.short_leave_2_quota ?? 2} Allowed
                     </span>
                   </div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.35rem', lineHeight: 1.4 }}>
+                  <div className="text-xs text-muted mt-1.5 leading-relaxed">
                     • Duration Allowance: <strong>{currentShift.short_leave_2_minutes ?? 120} Minutes</strong><br />
                     • Permitted for emergency doctor visits or official external duties.
                   </div>
@@ -9522,41 +8147,29 @@ export default function AttendanceModule({
           </div>
 
           {/* Configured Shifts Master Table (Interactive Column Resizing & Multi-Shift Overview) */}
-          <div className="card" style={{ padding: '1.5rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '16px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+          <div className="crm-saas-card p-6 bg-view-surface border border-solid border-line rounded-2xl">
+            <div data-panel-toolbar="" className="flex items-center justify-between mb-4 flex-wrap gap-3">
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                  <FileSpreadsheet style={{ color: 'var(--accent-color)' }} size={20} />
-                  <h3 style={{ fontSize: '1.1rem', fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <FileSpreadsheet className="text-accent" size={20} />
+                  <h3 className="text-lg font-extrabold m-0 text-ink">
                     Configured Shifts Master Table
                   </h3>
-                  <span style={{ fontSize: '0.75rem', padding: '0.2rem 0.6rem', borderRadius: '12px', background: 'rgba(37,99,235,0.1)', color: 'var(--accent-color)', fontWeight: 700 }}>
+                  <span className="text-xs px-2.5 py-0.5 rounded-full bg-accent/10 text-accent font-bold tabular-nums">
                     {activeShiftsList.length} {activeShiftsList.length === 1 ? 'Shift' : 'Shifts'} Registered
                   </span>
                 </div>
-                <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '0.25rem 0 0 0' }}>
+                <p className="text-xs text-muted m-0 mt-1">
                   {tenantShiftPolicy?.company_name || selectedShiftPolicyCompany} • Plant: {selectedShiftPolicyBranch}. Click any row to view its penalty matrix or click Edit to modify.
                 </p>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginLeft: 'auto', flexShrink: 0, justifyContent: 'flex-end' }}>
+              <div className="flex items-center gap-2 flex-wrap ml-auto shrink-0 justify-end">
                 {(isAdmin || isMasterAdmin) && (
                   <button
                     type="button"
                     onClick={() => handleOpenShiftConfig()}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.4rem',
-                      padding: '0.45rem 0.85rem',
-                      borderRadius: '8px',
-                      border: '1px solid var(--accent-color)',
-                      background: 'rgba(37, 99, 235, 0.08)',
-                      color: 'var(--accent-color)',
-                      fontSize: '0.82rem',
-                      fontWeight: 700,
-                      cursor: 'pointer'
-                    }}
+                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-solid border-accent bg-accent/10 hover:bg-accent/15 text-accent text-[13px] font-bold cursor-pointer transition-colors"
                     title="Add or Edit Shifts"
                   >
                     <Plus size={15} /> Add / Manage Shifts
@@ -9565,133 +8178,115 @@ export default function AttendanceModule({
               </div>
             </div>
 
-            <div style={{ overflowX: 'auto', border: '1px solid var(--border-light)', borderRadius: '10px' }}>
+            <AttendancePage
+              rows={activeShiftsList} filters={[selectedShiftPolicyCompany, selectedShiftPolicyBranch]}>
+              {mapRows => (
               <MobileTableView id="Attendance/AttendanceModule-ShiftsMaster" view={shiftViewMode} hideToggle={true}>
-                <table style={{ width: '100%', minWidth: `${getShiftTotalWidth()}px`, borderCollapse: 'collapse', fontSize: '0.83rem' }}>
+                <table data-column-resize-managed="true" className="w-full table-fixed border-collapse text-left text-[13px]" style={{ minWidth: `${getShiftTotalWidth()}px` }}>
                   <thead>
-                    <tr style={{ background: 'var(--bg-primary)', borderBottom: '2px solid var(--border-light)', textAlign: 'left' }}>
-                      <th style={{ width: `${shiftColWidths.code}px`, padding: '0.75rem 0.85rem', fontWeight: 700, position: 'relative', boxSizing: 'border-box' }}>
+                    <tr className="bg-canvas border-b-2 border-solid border-line text-left">
+                      <th className="py-3 px-3.5 font-bold relative box-border" style={{ width: `${shiftColWidths.code}px` }}>
                         <span>Shift Code</span>
                         <ColumnResizer colKey="code" isResizing={shiftResizingCol === 'code'} onResizeStart={handleShiftResizeStart} onReset={resetShiftColWidth} />
                       </th>
-                      <th style={{ width: `${shiftColWidths.shift_name}px`, padding: '0.75rem 0.85rem', fontWeight: 700, position: 'relative', boxSizing: 'border-box' }}>
+                      <th className="py-3 px-3.5 font-bold relative box-border" style={{ width: `${shiftColWidths.shift_name}px` }}>
                         <span>Shift Name</span>
                         <ColumnResizer colKey="shift_name" isResizing={shiftResizingCol === 'shift_name'} onResizeStart={handleShiftResizeStart} onReset={resetShiftColWidth} />
                       </th>
-                      <th style={{ width: `${shiftColWidths.timings}px`, padding: '0.75rem 0.85rem', fontWeight: 700, position: 'relative', boxSizing: 'border-box' }}>
+                      <th className="py-3 px-3.5 font-bold relative box-border" style={{ width: `${shiftColWidths.timings}px` }}>
                         <span>Timings (Start – End)</span>
                         <ColumnResizer colKey="timings" isResizing={shiftResizingCol === 'timings'} onResizeStart={handleShiftResizeStart} onReset={resetShiftColWidth} />
                       </th>
-                      <th style={{ width: `${shiftColWidths.grace}px`, padding: '0.75rem 0.85rem', fontWeight: 700, position: 'relative', boxSizing: 'border-box' }}>
+                      <th className="py-3 px-3.5 font-bold relative box-border" style={{ width: `${shiftColWidths.grace}px` }}>
                         <span>Grace Period</span>
                         <ColumnResizer colKey="grace" isResizing={shiftResizingCol === 'grace'} onResizeStart={handleShiftResizeStart} onReset={resetShiftColWidth} />
                       </th>
-                      <th style={{ width: `${shiftColWidths.short_leave_1}px`, padding: '0.75rem 0.85rem', fontWeight: 700, position: 'relative', boxSizing: 'border-box' }}>
+                      <th className="py-3 px-3.5 font-bold relative box-border" style={{ width: `${shiftColWidths.short_leave_1}px` }}>
                         <span>Short Leave 1</span>
                         <ColumnResizer colKey="short_leave_1" isResizing={shiftResizingCol === 'short_leave_1'} onResizeStart={handleShiftResizeStart} onReset={resetShiftColWidth} />
                       </th>
-                      <th style={{ width: `${shiftColWidths.short_leave_2}px`, padding: '0.75rem 0.85rem', fontWeight: 700, position: 'relative', boxSizing: 'border-box' }}>
+                      <th className="py-3 px-3.5 font-bold relative box-border" style={{ width: `${shiftColWidths.short_leave_2}px` }}>
                         <span>Short Leave 2</span>
                         <ColumnResizer colKey="short_leave_2" isResizing={shiftResizingCol === 'short_leave_2'} onResizeStart={handleShiftResizeStart} onReset={resetShiftColWidth} />
                       </th>
-                      <th style={{ width: `${shiftColWidths.min_hours}px`, padding: '0.75rem 0.85rem', fontWeight: 700, position: 'relative', boxSizing: 'border-box' }}>
+                      <th className="py-3 px-3.5 font-bold relative box-border" style={{ width: `${shiftColWidths.min_hours}px` }}>
                         <span>Min Work Mins</span>
                         <ColumnResizer colKey="min_hours" isResizing={shiftResizingCol === 'min_hours'} onResizeStart={handleShiftResizeStart} onReset={resetShiftColWidth} />
                       </th>
-                      <th style={{ width: `${shiftColWidths.status}px`, padding: '0.75rem 0.85rem', fontWeight: 700, position: 'relative', boxSizing: 'border-box' }}>
+                      <th className="py-3 px-3.5 font-bold relative box-border" style={{ width: `${shiftColWidths.status}px` }}>
                         <span>Default Status</span>
                         <ColumnResizer colKey="status" isResizing={shiftResizingCol === 'status'} onResizeStart={handleShiftResizeStart} onReset={resetShiftColWidth} />
                       </th>
-                      <th style={{ width: `${shiftColWidths.actions}px`, padding: '0.75rem 0.85rem', fontWeight: 700, position: 'relative', boxSizing: 'border-box' }}>
+                      <th className="min-w-[110px] py-3 px-3.5 font-bold relative box-border">
                         <span>Action</span>
-                        <ColumnResizer colKey="actions" isResizing={shiftResizingCol === 'actions'} onResizeStart={handleShiftResizeStart} onReset={resetShiftColWidth} />
                       </th>
                     </tr>
                   </thead>
                   <tbody>
-                    {activeShiftsList.map((shift, idx) => {
+                    {mapRows((shift, idx) => {
                       const isSelected = activeShiftIndex === idx;
                       return (
                         <tr
                           key={shift.id || idx}
                           onClick={() => setActiveShiftIndex(idx)}
-                          style={{
-                            borderBottom: '1px solid var(--border-light)',
-                            background: isSelected ? 'rgba(37, 99, 235, 0.08)' : 'transparent',
-                            cursor: 'pointer',
-                            transition: 'background 0.15s'
-                          }}
+                          className={`border-b border-solid border-line cursor-pointer transition-colors ${isSelected ? 'bg-blue-500/8' : 'hover:bg-view-raised/60'}`}
                         >
-                          <td style={{ padding: '0.75rem 0.85rem' }}>
-                            <span style={{
-                              fontFamily: 'monospace',
-                              fontWeight: 700,
-                              fontSize: '0.78rem',
-                              padding: '0.2rem 0.45rem',
-                              borderRadius: '4px',
-                              background: 'var(--bg-primary)',
-                              border: '1px solid var(--border-light)',
-                              color: 'var(--text-primary)'
-                            }}>
+                          <td className="py-3 px-3.5">
+                            <span className="font-mono font-bold text-xs px-2 py-0.5 rounded bg-canvas border border-solid border-line text-ink">
                               {shift.shift_code || `SHIFT_${idx + 1}`}
                             </span>
                           </td>
-                          <td style={{ padding: '0.75rem 0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                          <td className="py-3 px-3.5 font-bold text-ink">
+                            <div className="flex items-center gap-1.5">
                               <span>{shift.shift_name}</span>
                               {shift.is_default && (
-                                <span style={{ fontSize: '0.68rem', padding: '0.1rem 0.4rem', borderRadius: '10px', background: 'rgba(22,163,74,0.15)', color: '#16a34a', fontWeight: 800 }}>
+                                <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-extrabold">
                                   Default
                                 </span>
                               )}
                             </div>
                           </td>
-                          <td style={{ padding: '0.75rem 0.85rem' }}>
-                            <span style={{ fontWeight: 700, color: '#2563eb' }}>
+                          <td className="py-3 px-3.5 tabular-nums">
+                            <span className="font-bold text-blue-600 dark:text-blue-400">
                               {formatTime12h(shift.start_time)}
                             </span>
-                            <span style={{ margin: '0 0.35rem', color: 'var(--text-secondary)' }}>–</span>
-                            <span style={{ fontWeight: 700, color: '#16a34a' }}>
+                            <span className="mx-1.5 text-muted">–</span>
+                            <span className="font-bold text-emerald-600 dark:text-emerald-400">
                               {formatTime12h(shift.end_time)}
                             </span>
                           </td>
-                          <td style={{ padding: '0.75rem 0.85rem', fontWeight: 600 }}>
+                          <td className="py-3 px-3.5 font-semibold text-ink tabular-nums">
                             {shift.grace_minutes ?? 5} Mins
                           </td>
-                          <td style={{ padding: '0.75rem 0.85rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                            <strong style={{ color: 'var(--text-primary)' }}>{shift.short_leave_1_minutes ?? 20}m</strong> ({shift.short_leave_1_quota ?? 2}/mo)
+                          <td className="py-3 px-3.5 text-xs text-muted tabular-nums">
+                            <strong className="text-ink">{shift.short_leave_1_minutes ?? 20}m</strong> ({shift.short_leave_1_quota ?? 2}/mo)
                           </td>
-                          <td style={{ padding: '0.75rem 0.85rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                            <strong style={{ color: 'var(--text-primary)' }}>{shift.short_leave_2_minutes ?? 120}m</strong> ({shift.short_leave_2_quota ?? 2}/mo)
+                          <td className="py-3 px-3.5 text-xs text-muted tabular-nums">
+                            <strong className="text-ink">{shift.short_leave_2_minutes ?? 120}m</strong> ({shift.short_leave_2_quota ?? 2}/mo)
                           </td>
-                          <td style={{ padding: '0.75rem 0.85rem', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                          <td className="py-3 px-3.5 text-xs text-muted tabular-nums">
                             Half: {shift.min_half_day_minutes ?? 270}m • Full: {shift.min_full_day_minutes ?? 450}m
                           </td>
-                          <td style={{ padding: '0.75rem 0.85rem' }}>
+                          <td className="py-3 px-3.5">
                             {shift.is_default ? (
-                              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#16a34a' }}>✅ Primary Default</span>
+                              <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">✅ Primary Default</span>
                             ) : (
-                              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Alternative</span>
+                              <span className="text-xs text-muted">Alternative</span>
                             )}
                           </td>
-                          <td style={{ padding: '0.75rem 0.85rem' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                          <td className="py-3 px-3.5">
+                            <div className="flex items-center gap-1.5">
                               <button
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   setActiveShiftIndex(idx);
                                 }}
-                                style={{
-                                  padding: '0.3rem 0.6rem',
-                                  borderRadius: '6px',
-                                  border: isSelected ? '1px solid var(--accent-color)' : '1px solid var(--border-light)',
-                                  background: isSelected ? 'var(--accent-color)' : 'var(--bg-primary)',
-                                  color: isSelected ? '#ffffff' : 'var(--text-primary)',
-                                  fontSize: '0.74rem',
-                                  fontWeight: 700,
-                                  cursor: 'pointer'
-                                }}
+                                className={`px-2.5 py-1 rounded-md border border-solid text-xs font-bold cursor-pointer transition-colors ${
+                                  isSelected
+                                    ? 'border-accent bg-accent text-white'
+                                    : 'border-line bg-canvas text-ink hover:border-accent/40'
+                                }`}
                               >
                                 {isSelected ? 'Viewing' : 'Select'}
                               </button>
@@ -9702,19 +8297,7 @@ export default function AttendanceModule({
                                     e.stopPropagation();
                                     handleOpenShiftConfig(idx);
                                   }}
-                                  style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '0.25rem',
-                                    padding: '0.3rem 0.6rem',
-                                    borderRadius: '6px',
-                                    border: '1px solid var(--border-light)',
-                                    background: 'var(--bg-surface)',
-                                    color: 'var(--text-primary)',
-                                    fontSize: '0.74rem',
-                                    fontWeight: 700,
-                                    cursor: 'pointer'
-                                  }}
+                                  className="crm-saas-btn-secondary flex items-center gap-1 px-2.5 py-1 rounded-md border border-solid border-line text-xs font-bold cursor-pointer"
                                   title="Edit Shift"
                                 >
                                   <Edit2 size={12} /> Edit
@@ -9728,82 +8311,84 @@ export default function AttendanceModule({
                   </tbody>
                 </table>
               </MobileTableView>
-            </div>
+               )}
+            </AttendancePage>
           </div>
 
           {/* Rules Matrix & Penalties Table */}
-
-          <div className="card" style={{ padding: '1.5rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '16px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                <AlertTriangle style={{ color: '#ea580c' }} size={20} />
-                <h3 style={{ fontSize: '1.05rem', fontWeight: 700, margin: 0 }}>
+          <div className="crm-saas-card p-6 bg-view-surface border border-solid border-line rounded-2xl">
+            <div data-panel-toolbar="" className="flex items-center justify-between mb-4 flex-wrap gap-2">
+              <div className="flex items-center gap-2.5">
+                <AlertTriangle className="text-orange-600 dark:text-orange-400" size={20} />
+                <h3 className="text-base font-bold m-0 text-ink">
                   Attendance Status & Penalty Evaluation Matrix ({currentShift.shift_name})
                 </h3>
               </div>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
+              <span className="text-xs text-muted italic tabular-nums">
                 Evaluated against {formatTime12h(currentShift.start_time)} to {formatTime12h(currentShift.end_time)}
               </span>
             </div>
 
-            <div style={{ overflowX: 'auto' }}>
-              <MobileTableView id="Attendance/AttendanceModule-6" hideToggle={true}><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem' }}>
+            <AttendanceGrid id="thresholds" widths={{ condition: 245, threshold: 260, status: 185, credit: 165 }}>
+              {grid => (
+              <MobileTableView id="Attendance/AttendanceModule-6" view={shiftViewMode} hideToggle={true}><table data-column-resize-managed="true" className="w-full table-fixed border-collapse text-left text-[13px]" style={{ minWidth: grid.minWidth }}>
                 <thead>
-                  <tr style={{ background: 'var(--bg-primary)', borderBottom: '2px solid var(--border-light)', textAlign: 'left' }}>
-                    <th style={{ padding: '0.75rem 1rem', fontWeight: 700 }}>Condition / Scenario</th>
-                    <th style={{ padding: '0.75rem 1rem', fontWeight: 700 }}>Time Window / Threshold</th>
-                    <th style={{ padding: '0.75rem 1rem', fontWeight: 700 }}>Resulting Status</th>
-                    <th style={{ padding: '0.75rem 1rem', fontWeight: 700 }}>Payable Credit</th>
+                  <tr className="bg-canvas border-b-2 border-solid border-line text-left">
+                    <th className="py-3 px-4 font-bold" style={grid.column('condition')}>Condition / Scenario{grid.handle('condition')}</th>
+                    <th className="py-3 px-4 font-bold" style={grid.column('threshold')}>Time Window / Threshold{grid.handle('threshold')}</th>
+                    <th className="py-3 px-4 font-bold" style={grid.column('status')}>Resulting Status{grid.handle('status')}</th>
+                    <th className="py-3 px-4 font-bold" style={grid.column('credit')}>Payable Credit</th>
                   </tr>
                 </thead>
                 <tbody>
-                  <tr style={{ borderBottom: '1px solid var(--border-light)' }}>
-                    <td style={{ padding: '0.75rem 1rem', fontWeight: 600 }}>On-Time Arrival / Grace Period</td>
-                    <td style={{ padding: '0.75rem 1rem', color: 'var(--text-secondary)' }}>Within {currentShift.grace_minutes ?? 5} mins of {formatTime12h(currentShift.start_time)}</td>
-                    <td style={{ padding: '0.75rem 1rem' }}><span style={{ color: '#16a34a', fontWeight: 700 }}>✅ Present</span></td>
-                    <td style={{ padding: '0.75rem 1rem', fontWeight: 700 }}>1.0 Day</td>
+                  <tr className="border-b border-solid border-line">
+                    <td className="py-3 px-4 font-semibold text-ink">On-Time Arrival / Grace Period</td>
+                    <td className="py-3 px-4 text-muted">Within {currentShift.grace_minutes ?? 5} mins of {formatTime12h(currentShift.start_time)}</td>
+                    <td className="py-3 px-4"><span className="text-emerald-600 dark:text-emerald-400 font-bold">✅ Present</span></td>
+                    <td className="py-3 px-4 font-bold text-ink tabular-nums">1.0 Day</td>
                   </tr>
-                  <tr style={{ borderBottom: '1px solid var(--border-light)' }}>
-                    <td style={{ padding: '0.75rem 1rem', fontWeight: 600 }}>{currentShift.short_leave_1_name || 'Short Leave 1'}</td>
-                    <td style={{ padding: '0.75rem 1rem', color: 'var(--text-secondary)' }}>Within {currentShift.short_leave_1_minutes ?? 20} mins after grace period</td>
-                    <td style={{ padding: '0.75rem 1rem' }}><span style={{ color: '#2563eb', fontWeight: 700 }}>🔵 Short Leave ({currentShift.short_leave_1_minutes ?? 20}M)</span></td>
-                    <td style={{ padding: '0.75rem 1rem', fontWeight: 700 }}>1.0 Day</td>
+                  <tr className="border-b border-solid border-line">
+                    <td className="py-3 px-4 font-semibold text-ink">{currentShift.short_leave_1_name || 'Short Leave 1'}</td>
+                    <td className="py-3 px-4 text-muted">Within {currentShift.short_leave_1_minutes ?? 20} mins after grace period</td>
+                    <td className="py-3 px-4"><span className="text-blue-600 dark:text-blue-400 font-bold">🔵 Short Leave ({currentShift.short_leave_1_minutes ?? 20}M)</span></td>
+                    <td className="py-3 px-4 font-bold text-ink tabular-nums">1.0 Day</td>
                   </tr>
-                  <tr style={{ borderBottom: '1px solid var(--border-light)' }}>
-                    <td style={{ padding: '0.75rem 1rem', fontWeight: 600 }}>{currentShift.short_leave_2_name || 'Short Leave 2'}</td>
-                    <td style={{ padding: '0.75rem 1rem', color: 'var(--text-secondary)' }}>Within {currentShift.short_leave_2_minutes ?? 120} mins of shift start</td>
-                    <td style={{ padding: '0.75rem 1rem' }}><span style={{ color: '#7e22ce', fontWeight: 700 }}>🟣 Short Leave ({Math.round((currentShift.short_leave_2_minutes ?? 120) / 60)}H)</span></td>
-                    <td style={{ padding: '0.75rem 1rem', fontWeight: 700 }}>1.0 Day</td>
+                  <tr className="border-b border-solid border-line">
+                    <td className="py-3 px-4 font-semibold text-ink">{currentShift.short_leave_2_name || 'Short Leave 2'}</td>
+                    <td className="py-3 px-4 text-muted">Within {currentShift.short_leave_2_minutes ?? 120} mins of shift start</td>
+                    <td className="py-3 px-4"><span className="text-purple-600 dark:text-purple-400 font-bold">🟣 Short Leave ({Math.round((currentShift.short_leave_2_minutes ?? 120) / 60)}H)</span></td>
+                    <td className="py-3 px-4 font-bold text-ink tabular-nums">1.0 Day</td>
                   </tr>
-                  <tr style={{ borderBottom: '1px solid var(--border-light)', background: 'rgba(234, 88, 12, 0.04)' }}>
-                    <td style={{ padding: '0.75rem 1rem', fontWeight: 600 }}>Late Arrival after Short Leave Cutoff</td>
-                    <td style={{ padding: '0.75rem 1rem', color: 'var(--text-secondary)' }}>Beyond {currentShift.short_leave_2_minutes ?? 120} minutes</td>
-                    <td style={{ padding: '0.75rem 1rem' }}><span style={{ color: '#ea580c', fontWeight: 700 }}>⚠️ Half Day</span></td>
-                    <td style={{ padding: '0.75rem 1rem', fontWeight: 700, color: '#ea580c' }}>0.5 Day</td>
+                  <tr className="border-b border-solid border-line bg-orange-500/5">
+                    <td className="py-3 px-4 font-semibold text-ink">Late Arrival after Short Leave Cutoff</td>
+                    <td className="py-3 px-4 text-muted">Beyond {currentShift.short_leave_2_minutes ?? 120} minutes</td>
+                    <td className="py-3 px-4"><span className="text-orange-600 dark:text-orange-400 font-bold">⚠️ Half Day</span></td>
+                    <td className="py-3 px-4 font-bold text-orange-600 dark:text-orange-400 tabular-nums">0.5 Day</td>
                   </tr>
-                  <tr style={{ borderBottom: '1px solid var(--border-light)', background: 'rgba(234, 88, 12, 0.04)' }}>
-                    <td style={{ padding: '0.75rem 1rem', fontWeight: 600 }}>Early Departure before Shift End</td>
-                    <td style={{ padding: '0.75rem 1rem', color: 'var(--text-secondary)' }}>Before {formatTime12h(currentShift.end_time)} without approved leave</td>
-                    <td style={{ padding: '0.75rem 1rem' }}><span style={{ color: '#ea580c', fontWeight: 700 }}>⚠️ Half Day</span></td>
-                    <td style={{ padding: '0.75rem 1rem', fontWeight: 700, color: '#ea580c' }}>0.5 Day</td>
+                  <tr className="border-b border-solid border-line bg-orange-500/5">
+                    <td className="py-3 px-4 font-semibold text-ink">Early Departure before Shift End</td>
+                    <td className="py-3 px-4 text-muted">Before {formatTime12h(currentShift.end_time)} without approved leave</td>
+                    <td className="py-3 px-4"><span className="text-orange-600 dark:text-orange-400 font-bold">⚠️ Half Day</span></td>
+                    <td className="py-3 px-4 font-bold text-orange-600 dark:text-orange-400 tabular-nums">0.5 Day</td>
                   </tr>
-                  <tr style={{ borderBottom: '1px solid var(--border-light)', background: 'rgba(239, 68, 68, 0.04)' }}>
-                    <td style={{ padding: '0.75rem 1rem', fontWeight: 600 }}>Total Working Hours &lt; {Math.round(((currentShift.min_half_day_minutes ?? 270) / 60) * 10) / 10}h</td>
-                    <td style={{ padding: '0.75rem 1rem', color: 'var(--text-secondary)' }}>Under {currentShift.min_half_day_minutes ?? 270} Total Minutes</td>
-                    <td style={{ padding: '0.75rem 1rem' }}><span style={{ color: '#dc2626', fontWeight: 700 }}>❌ Absent</span></td>
-                    <td style={{ padding: '0.75rem 1rem', fontWeight: 700, color: '#dc2626' }}>0.0 Day</td>
+                  <tr className="border-b border-solid border-line bg-red-500/5">
+                    <td className="py-3 px-4 font-semibold text-ink">Total Working Hours &lt; {Math.round(((currentShift.min_half_day_minutes ?? 270) / 60) * 10) / 10}h</td>
+                    <td className="py-3 px-4 text-muted">Under {currentShift.min_half_day_minutes ?? 270} Total Minutes</td>
+                    <td className="py-3 px-4"><span className="text-red-600 dark:text-red-400 font-bold">❌ Absent</span></td>
+                    <td className="py-3 px-4 font-bold text-red-600 dark:text-red-400 tabular-nums">0.0 Day</td>
                   </tr>
                 </tbody>
               </table></MobileTableView>
-            </div>
+               )}
+            </AttendanceGrid>
           </div>
 
           {/* Policy Notes / Guidelines */}
-          <div className="card" style={{ padding: '1.25rem 1.5rem', background: 'rgba(37, 99, 235, 0.05)', border: '1px solid rgba(37, 99, 235, 0.2)', borderRadius: '16px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem', color: 'var(--accent-color)', fontWeight: 700, fontSize: '0.92rem' }}>
+          <div className="crm-saas-card card px-6 py-5 bg-blue-500/6 border border-solid border-blue-500/20 rounded-2xl">
+            <div className="flex items-center gap-2 mb-2 text-accent font-bold text-sm">
               <Info size={18} /> Important Policy Notes
             </div>
-            <ul style={{ margin: 0, paddingLeft: '1.2rem', fontSize: '0.82rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+            <ul className="m-0 pl-5 text-[13px] text-muted leading-relaxed space-y-1">
               <li><strong>Multi-Shift Assignment</strong>: Employees are evaluated against their assigned shift in User Management. Auto-detect assigns the primary default shift.</li>
               <li><strong>Max 1 Short Leave Per Day</strong>: An employee can avail only 1 short leave per calendar day (either arrival or departure).</li>
               <li><strong>Quota Exhaustion</strong>: Once monthly short leaves are consumed, late arrivals automatically trigger a <strong>Half Day</strong> deduction.</li>
@@ -9814,36 +8399,16 @@ export default function AttendanceModule({
 
           {/* Configure Shift Policy Modal (Admin/Master Admin) */}
           {showShiftConfigModal && shiftConfigForm && (
-            <div style={{
-              position: 'fixed',
-              inset: 0,
-              backgroundColor: 'rgba(0,0,0,0.65)',
-              backdropFilter: 'blur(4px)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              zIndex: 9999,
-              padding: '1rem'
-            }}>
-              <div className="card" style={{
-                width: '100%',
-                maxWidth: '750px',
-                background: 'var(--bg-surface)',
-                borderRadius: '16px',
-                border: '1px solid var(--border-light)',
-                padding: '1.5rem',
-                boxShadow: '0 20px 40px rgba(0,0,0,0.35)',
-                maxHeight: '90vh',
-                overflowY: 'auto'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem', borderBottom: '1px solid var(--border-light)', paddingBottom: '0.75rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                    <Settings size={22} color="var(--accent-color)" />
+            <div className="crm-saas-modal-backdrop fixed inset-0 z-[9999] flex items-center justify-center p-4">
+              <div data-panel-dialog="" className="crm-saas-modal w-full max-w-[750px] rounded-2xl p-6 max-h-[90vh] overflow-y-auto">
+                <div data-panel-toolbar="" className="flex items-center justify-between mb-5 border-b border-solid border-line pb-3">
+                  <div className="flex items-center gap-2.5">
+                    <Settings size={22} className="text-accent" />
                     <div>
-                      <h3 style={{ fontSize: '1.15rem', fontWeight: 800, margin: 0 }}>
+                      <h3 className="text-lg font-extrabold m-0 text-ink">
                         Configure Shift Policy ({shiftConfigForm.company_name})
                       </h3>
-                      <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', margin: '0.15rem 0 0 0' }}>
+                      <p className="text-xs text-muted m-0 mt-0.5">
                         Plant/Branch: {shiftConfigForm.branch_name} • Add, update or reconfigure shift timings
                       </p>
                     </div>
@@ -9851,47 +8416,34 @@ export default function AttendanceModule({
                   <button
                     type="button"
                     onClick={() => setShowShiftConfigModal(false)}
-                    style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}
+                    className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-1 rounded-lg transition-colors"
                   >
                     <X size={20} />
                   </button>
                 </div>
 
                 {shiftConfigToast && (
-                  <div style={{
-                    padding: '0.75rem 1rem',
-                    borderRadius: '8px',
-                    marginBottom: '1rem',
-                    fontSize: '0.84rem',
-                    fontWeight: 600,
-                    background: shiftConfigToast.type === 'success' ? 'rgba(22,163,74,0.1)' : 'rgba(239,68,68,0.1)',
-                    color: shiftConfigToast.type === 'success' ? '#16a34a' : '#ef4444',
-                    border: shiftConfigToast.type === 'success' ? '1px solid rgba(22,163,74,0.3)' : '1px solid rgba(239,68,68,0.3)'
-                  }}>
+                  <div className={`px-4 py-3 rounded-lg mb-4 text-[13px] font-semibold border border-solid ${
+                    shiftConfigToast.type === 'success'
+                      ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                      : 'bg-red-500/10 text-red-700 dark:text-red-300 border-red-500/30'
+                  }`}>
                     {shiftConfigToast.message}
                   </div>
                 )}
 
-                <form onSubmit={handleSaveShiftConfig} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                <form onSubmit={handleSaveShiftConfig} className="flex flex-col gap-5">
                   
                   {/* Shifts List Editor */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                  <div className="flex flex-col gap-4">
                     {shiftConfigForm.shifts.map((shift, idx) => (
-                      <div key={shift.id || idx} style={{
-                        padding: '1rem',
-                        borderRadius: '12px',
-                        border: '1px solid var(--border-light)',
-                        background: 'var(--bg-primary)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '0.75rem'
-                      }}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border-light)', paddingBottom: '0.4rem' }}>
-                          <span style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--accent-color)' }}>
+                      <div className="crm-saas-card p-4 rounded-2xl border border-solid border-line bg-view-surface flex flex-col gap-3" key={shift.id || idx}>
+                        <div data-panel-toolbar="" className="flex items-center justify-between border-b border-solid border-line pb-2">
+                          <span className="text-sm font-extrabold text-accent">
                             Shift #{idx + 1}
                           </span>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                            <label style={{ fontSize: '0.78rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.35rem', cursor: 'pointer' }}>
+                          <div className="flex items-center gap-3">
+                            <label className="text-xs font-semibold flex items-center gap-1.5 cursor-pointer text-ink">
                               <input
                                 type="checkbox"
                                 checked={!!shift.is_default}
@@ -9916,7 +8468,7 @@ export default function AttendanceModule({
                                   }
                                   setShiftConfigForm({ ...shiftConfigForm, shifts: filtered });
                                 }}
-                                style={{ background: 'transparent', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: '0.75rem', fontWeight: 700 }}
+                                className="bg-transparent border-0 text-red-500 hover:text-red-600 cursor-pointer text-xs font-bold"
                               >
                                 Remove
                               </button>
@@ -9925,12 +8477,13 @@ export default function AttendanceModule({
                         </div>
 
                         {/* Name & Code */}
-                        <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '0.75rem' }}>
+                        <div data-form-grid="" className="grid grid-cols-[2fr_1fr] gap-3">
                           <div>
-                            <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                            <label className="block text-xs font-semibold text-muted mb-1">
                               Shift Name *
                             </label>
                             <input
+                              className="crm-saas-input w-full px-2.5 py-2 rounded-lg border border-solid border-line bg-surface text-ink text-[13px]"
                               type="text"
                               required
                               value={shift.shift_name}
@@ -9939,23 +8492,15 @@ export default function AttendanceModule({
                                 updated[idx].shift_name = e.target.value;
                                 setShiftConfigForm({ ...shiftConfigForm, shifts: updated });
                               }}
-                              style={{
-                                width: '100%',
-                                padding: '0.45rem 0.65rem',
-                                borderRadius: '6px',
-                                border: '1px solid var(--border-light)',
-                                background: 'var(--bg-surface)',
-                                color: 'var(--text-primary)',
-                                fontSize: '0.82rem'
-                              }}
                             />
                           </div>
 
                           <div>
-                            <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                            <label className="block text-xs font-semibold text-muted mb-1">
                               Shift Code *
                             </label>
                             <input
+                              className="crm-saas-input w-full px-2.5 py-2 rounded-lg border border-solid border-line bg-surface text-ink text-[13px] font-mono"
                               type="text"
                               required
                               value={shift.shift_code}
@@ -9964,26 +8509,18 @@ export default function AttendanceModule({
                                 updated[idx].shift_code = e.target.value.toUpperCase();
                                 setShiftConfigForm({ ...shiftConfigForm, shifts: updated });
                               }}
-                              style={{
-                                width: '100%',
-                                padding: '0.45rem 0.65rem',
-                                borderRadius: '6px',
-                                border: '1px solid var(--border-light)',
-                                background: 'var(--bg-surface)',
-                                color: 'var(--text-primary)',
-                                fontSize: '0.82rem'
-                              }}
                             />
                           </div>
                         </div>
 
                         {/* Start Time, End Time & Grace */}
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.75rem' }}>
+                        <div data-form-grid="" className="grid grid-cols-3 gap-3">
                           <div>
-                            <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                            <label className="block text-xs font-semibold text-muted mb-1">
                               Start Time (24h) *
                             </label>
                             <input
+                              className="crm-saas-input w-full px-2.5 py-2 rounded-lg border border-solid border-line bg-surface text-ink text-[13px] tabular-nums"
                               type="time"
                               required
                               value={shift.start_time}
@@ -9992,23 +8529,15 @@ export default function AttendanceModule({
                                 updated[idx].start_time = e.target.value;
                                 setShiftConfigForm({ ...shiftConfigForm, shifts: updated });
                               }}
-                              style={{
-                                width: '100%',
-                                padding: '0.45rem 0.65rem',
-                                borderRadius: '6px',
-                                border: '1px solid var(--border-light)',
-                                background: 'var(--bg-surface)',
-                                color: 'var(--text-primary)',
-                                fontSize: '0.82rem'
-                              }}
                             />
                           </div>
 
                           <div>
-                            <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                            <label className="block text-xs font-semibold text-muted mb-1">
                               End Time (24h) *
                             </label>
                             <input
+                              className="crm-saas-input w-full px-2.5 py-2 rounded-lg border border-solid border-line bg-surface text-ink text-[13px] tabular-nums"
                               type="time"
                               required
                               value={shift.end_time}
@@ -10017,23 +8546,15 @@ export default function AttendanceModule({
                                 updated[idx].end_time = e.target.value;
                                 setShiftConfigForm({ ...shiftConfigForm, shifts: updated });
                               }}
-                              style={{
-                                width: '100%',
-                                padding: '0.45rem 0.65rem',
-                                borderRadius: '6px',
-                                border: '1px solid var(--border-light)',
-                                background: 'var(--bg-surface)',
-                                color: 'var(--text-primary)',
-                                fontSize: '0.82rem'
-                              }}
                             />
                           </div>
 
                           <div>
-                            <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                            <label className="block text-xs font-semibold text-muted mb-1">
                               Grace Period (Mins) *
                             </label>
                             <input
+                              className="crm-saas-input w-full px-2.5 py-2 rounded-lg border border-solid border-line bg-surface text-ink text-[13px] tabular-nums"
                               type="number"
                               min="0"
                               max="60"
@@ -10044,27 +8565,19 @@ export default function AttendanceModule({
                                 updated[idx].grace_minutes = Number(e.target.value);
                                 setShiftConfigForm({ ...shiftConfigForm, shifts: updated });
                               }}
-                              style={{
-                                width: '100%',
-                                padding: '0.45rem 0.65rem',
-                                borderRadius: '6px',
-                                border: '1px solid var(--border-light)',
-                                background: 'var(--bg-surface)',
-                                color: 'var(--text-primary)',
-                                fontSize: '0.82rem'
-                              }}
                             />
                           </div>
                         </div>
 
                         {/* Short Leaves 1 & 2 */}
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                        <div data-form-grid="" className="grid grid-cols-2 gap-3">
                           <div>
-                            <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                            <label className="block text-xs font-semibold text-muted mb-1">
                               Short Leave 1 Mins & Quota
                             </label>
-                            <div style={{ display: 'flex', gap: '0.4rem' }}>
+                            <div className="flex gap-1.5">
                               <input
+                                className="crm-saas-input flex-1 px-2 py-2 rounded-lg border border-solid border-line bg-surface text-ink text-xs tabular-nums"
                                 type="number"
                                 min="5"
                                 max="60"
@@ -10075,9 +8588,9 @@ export default function AttendanceModule({
                                   updated[idx].short_leave_1_minutes = Number(e.target.value);
                                   setShiftConfigForm({ ...shiftConfigForm, shifts: updated });
                                 }}
-                                style={{ flex: 1, padding: '0.45rem 0.5rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.8rem' }}
                               />
                               <input
+                                className="crm-saas-input w-20 px-2 py-2 rounded-lg border border-solid border-line bg-surface text-ink text-xs tabular-nums"
                                 type="number"
                                 min="0"
                                 max="10"
@@ -10088,17 +8601,17 @@ export default function AttendanceModule({
                                   updated[idx].short_leave_1_quota = Number(e.target.value);
                                   setShiftConfigForm({ ...shiftConfigForm, shifts: updated });
                                 }}
-                                style={{ width: '80px', padding: '0.45rem 0.5rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.8rem' }}
                               />
                             </div>
                           </div>
 
                           <div>
-                            <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                            <label className="block text-xs font-semibold text-muted mb-1">
                               Short Leave 2 Mins & Quota
                             </label>
-                            <div style={{ display: 'flex', gap: '0.4rem' }}>
+                            <div className="flex gap-1.5">
                               <input
+                                className="crm-saas-input flex-1 px-2 py-2 rounded-lg border border-solid border-line bg-surface text-ink text-xs tabular-nums"
                                 type="number"
                                 min="30"
                                 max="240"
@@ -10109,9 +8622,9 @@ export default function AttendanceModule({
                                   updated[idx].short_leave_2_minutes = Number(e.target.value);
                                   setShiftConfigForm({ ...shiftConfigForm, shifts: updated });
                                 }}
-                                style={{ flex: 1, padding: '0.45rem 0.5rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.8rem' }}
                               />
                               <input
+                                className="crm-saas-input w-20 px-2 py-2 rounded-lg border border-solid border-line bg-surface text-ink text-xs tabular-nums"
                                 type="number"
                                 min="0"
                                 max="10"
@@ -10122,7 +8635,6 @@ export default function AttendanceModule({
                                   updated[idx].short_leave_2_quota = Number(e.target.value);
                                   setShiftConfigForm({ ...shiftConfigForm, shifts: updated });
                                 }}
-                                style={{ width: '80px', padding: '0.45rem 0.5rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.8rem' }}
                               />
                             </div>
                           </div>
@@ -10157,57 +8669,25 @@ export default function AttendanceModule({
                           shifts: [...shiftConfigForm.shifts, newShift]
                         });
                       }}
-                      style={{
-                        padding: '0.6rem 1rem',
-                        borderRadius: '8px',
-                        border: '1px dashed var(--accent-color)',
-                        background: 'rgba(37,99,235,0.05)',
-                        color: 'var(--accent-color)',
-                        fontSize: '0.84rem',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '0.4rem'
-                      }}
+                      className="py-2.5 px-4 rounded-lg border border-dashed border-accent bg-accent/6 hover:bg-accent/12 text-accent text-[13px] font-bold cursor-pointer flex items-center justify-center gap-1.5 transition-colors"
                     >
                       <Plus size={16} /> Add Another Shift
                     </button>
                   </div>
 
                   {/* Actions */}
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.75rem', borderTop: '1px solid var(--border-light)', paddingTop: '1rem' }}>
+                  <div className="flex items-center justify-end gap-3 border-t border-solid border-line pt-4">
                     <button
                       type="button"
                       onClick={() => setShowShiftConfigModal(false)}
-                      style={{
-                        padding: '0.55rem 1rem',
-                        borderRadius: '8px',
-                        border: '1px solid var(--border-light)',
-                        background: 'var(--bg-primary)',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.85rem',
-                        fontWeight: 600,
-                        cursor: 'pointer'
-                      }}
+                      className="crm-saas-btn-secondary px-4 py-2 rounded-lg border border-solid border-line text-[13px] font-semibold cursor-pointer"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
                       disabled={savingShiftConfig}
-                      style={{
-                        padding: '0.55rem 1.25rem',
-                        borderRadius: '8px',
-                        border: 'none',
-                        background: 'var(--accent-color)',
-                        color: '#ffffff',
-                        fontSize: '0.85rem',
-                        fontWeight: 700,
-                        cursor: savingShiftConfig ? 'not-allowed' : 'pointer',
-                        boxShadow: '0 2px 8px rgba(37,99,235,0.3)'
-                      }}
+                      className="crm-saas-btn-primary px-5 py-2 rounded-lg border-0 text-white text-[13px] font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 shadow-xs"
                     >
                       {savingShiftConfig ? 'Saving Changes...' : 'Save Shift Policy'}
                     </button>
@@ -10224,239 +8704,95 @@ export default function AttendanceModule({
       {/* TAB 7: COMPANY LEAVE POLICY & CPL RULES */}
       {/* ========================================================================================= */}
       {activeTab === 'leave_policy' && visibleTabs.some(t => t.id === 'leave_policy') && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-          
-          {/* Header Banner */}
-          <div className="card" style={{
-            padding: '1.5rem',
-            background: 'linear-gradient(135deg, var(--bg-surface) 0%, rgba(16, 185, 129, 0.08) 100%)',
-            border: '1px solid var(--border-light)',
-            borderRadius: '16px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '1rem'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-              <div style={{
-                width: '48px',
-                height: '48px',
-                borderRadius: '12px',
-                background: '#10b981',
-                color: '#ffffff',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                boxShadow: '0 4px 12px rgba(16, 185, 129, 0.3)'
-              }}>
-                <Award size={26} />
-              </div>
-              <div>
-                <h2 style={{ fontSize: '1.3rem', fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>
-                  Official Company Leave & CPL Policy
-                </h2>
-                <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', margin: '0.2rem 0 0 0' }}>
-                  {selectedLeaveCompany} Enterprise Leave Rules • {selectedLeaveBranch} (CL, SL, 1-Year EL Lock, CPL Accrual & Sandwich)
-                </p>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-              {isMasterAdmin ? (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <Building size={15} style={{ color: 'var(--text-secondary)' }} />
-                  <select
-                    value={selectedLeaveCompany}
-                    onChange={(e) => {
-                      setSelectedLeaveCompany(e.target.value);
-                      setSelectedLeaveBranch('All Branches');
-                    }}
-                    style={{
-                      padding: '0.45rem 0.75rem',
-                      borderRadius: '8px',
-                      border: '1px solid var(--border-light)',
-                      background: 'var(--bg-primary)',
-                      color: 'var(--text-primary)',
-                      fontSize: '0.82rem',
-                      fontWeight: 600,
-                      outline: 'none'
-                    }}
-                    title="Select Company / Tenant"
-                  >
-                    <option value="New Swan Group">New Swan Group</option>
-                    <option value="SuPuja Creations">SuPuja Creations</option>
-                    <option value="Testing New Swan Group">Testing New Swan Group</option>
-                  </select>
-                </div>
-              ) : (
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  padding: '0.45rem 0.75rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light)',
-                  background: 'var(--bg-primary)',
-                  fontSize: '0.82rem',
-                  fontWeight: 600,
-                  color: 'var(--text-primary)'
-                }} title="Company Workspace">
-                  <Building size={15} style={{ color: '#10b981' }} />
-                  <span>{resolvedWorkspaceCompany || selectedLeaveCompany} ({resolvedTenantCode})</span>
-                </div>
-              )}
-
-              {/* Branch / Plant Selector for Leave Policy */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                <MapPin size={15} style={{ color: 'var(--text-secondary)' }} />
-                <select
-                  value={selectedLeaveBranch}
-                  onChange={(e) => setSelectedLeaveBranch(e.target.value)}
-                  style={{
-                    padding: '0.45rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-primary)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.82rem',
-                    fontWeight: 600,
-                    outline: 'none'
-                  }}
-                  title="Select Branch / Plant"
-                >
-                  <option value="All Branches">All Branches (Default)</option>
-                  {availableLeaveBranches.map((b) => {
-                    const bName = typeof b === 'string' ? b : (b.name || b.branch_name || b.code);
-                    const bCode = b?.branch_code || b?.id || '';
-                    return (
-                      <option key={b.id || bName} value={bName}>
-                        {bCode ? `${bCode} — ` : ''}{bName}
-                      </option>
-                    );
-                  })}
-                </select>
-              </div>
-
-              {(isAdmin || isMasterAdmin) && (
-                <button
-                  type="button"
-                  disabled={savingLeavePolicy}
-                  onClick={handleSaveLeavePolicy}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.4rem',
-                    padding: '0.45rem 0.95rem',
-                    borderRadius: '8px',
-                    border: 'none',
-                    background: '#10b981',
-                    color: '#ffffff',
-                    fontSize: '0.82rem',
-                    fontWeight: 700,
-                    cursor: savingLeavePolicy ? 'not-allowed' : 'pointer',
-                    boxShadow: '0 2px 6px rgba(16, 185, 129, 0.3)'
-                  }}
-                  title="Save Company Leave Policy"
-                >
-                  <ShieldCheck size={15} /> {savingLeavePolicy ? 'Saving...' : 'Save Policy'}
-                </button>
-              )}
-
-              <span style={{ fontSize: '0.8rem', padding: '0.35rem 0.85rem', borderRadius: '20px', background: 'rgba(16, 185, 129, 0.15)', color: '#059669', fontWeight: 700, border: '1px solid rgba(16, 185, 129, 0.3)' }}>
-                🌴 Active for {selectedLeaveCompany}
-              </span>
-            </div>
-          </div>
-
-          {/* Admin/HOD Policy Configurator Card */}
+        <div className="flex flex-col gap-2.5">
+          {/* Admin/HOD Policy Configurator Card (Company/Branch/Save/Badge are unified in Bar 1 + Bar 2 Row 2) */}
               {isHodOrManager ? (
-                <div className="card" style={{ padding: '1.5rem', background: 'var(--bg-surface)', borderRadius: '16px', border: '1px solid var(--border-light)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                      <Settings size={22} color="var(--accent-color, #2563eb)" />
+                <div className="crm-saas-card p-4 bg-view-surface rounded-2xl border border-solid border-line">
+                  <div data-panel-toolbar="" className="flex items-center justify-between mb-3 flex-wrap gap-2">
+                    <div className="flex items-center gap-2">
+                      <Settings size={18} className="text-accent" />
                       <div>
-                        <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0 }}>Company Leave Policy & Quota Settings ({selectedLeaveCompany} • {selectedLeaveBranch})</h3>
-                        <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', margin: '0.15rem 0 0 0' }}>
-                          Configure annual leave quotas, EL 1-year probation lock-in, CPL earning & validity rules, and weekly attendance rules.
+                        <h3 className="text-sm font-bold m-0 text-ink">Leave Policy &amp; Quota Settings ({selectedLeaveCompany} • {selectedLeaveBranch})</h3>
+                        <p className="text-[11.5px] text-muted m-0">
+                          Annual quotas, EL 1-year lock-in, CPL rules &amp; weekly attendance policy
                         </p>
                       </div>
                     </div>
                   </div>
 
-                  <form onSubmit={handleSaveLeavePolicy} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                  <form onSubmit={handleSaveLeavePolicy} className="flex flex-col gap-5">
                     {/* Section 1: Core Annual Quotas */}
                     <div>
-                      <h4 style={{ fontSize: '0.9rem', fontWeight: 700, margin: '0 0 0.75rem 0', color: 'var(--text-primary)' }}>1. Annual Leave Quotas & Entitlements</h4>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
+                      <h4 className="text-sm font-bold m-0 mb-3 text-ink">1. Annual Leave Quotas & Entitlements</h4>
+                      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-4">
                         <div>
-                          <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                          <label className="block text-xs font-semibold text-muted mb-1.5">
                             Casual Leave (CL) Quota (Days/Year)
                           </label>
                           <input
+                            className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm tabular-nums"
                             type="number"
                             min="0"
                             max="30"
                             value={leavePolicyForm.cl_quota_annual}
                             onChange={(e) => setLeavePolicyForm({ ...leavePolicyForm, cl_quota_annual: e.target.value })}
-                            style={{ width: '100%', padding: '0.5rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontSize: '0.85rem' }}
                           />
-                          <span style={{ fontSize: '0.7rem', color: '#16a34a' }}>Unlocked from Day-1 of joining</span>
+                          <span className="text-[11px] text-emerald-600 dark:text-emerald-400">Unlocked from Day-1 of joining</span>
                         </div>
 
                         <div>
-                          <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                          <label className="block text-xs font-semibold text-muted mb-1.5">
                             Sick Leave (SL) Quota (Days/Year)
                           </label>
                           <input
+                            className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm tabular-nums"
                             type="number"
                             min="0"
                             max="30"
                             value={leavePolicyForm.sl_quota_annual}
                             onChange={(e) => setLeavePolicyForm({ ...leavePolicyForm, sl_quota_annual: e.target.value })}
-                            style={{ width: '100%', padding: '0.5rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontSize: '0.85rem' }}
                           />
-                          <span style={{ fontSize: '0.7rem', color: '#16a34a' }}>Medical and health emergencies</span>
+                          <span className="text-[11px] text-emerald-600 dark:text-emerald-400">Medical and health emergencies</span>
                         </div>
 
                         <div>
-                          <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                          <label className="block text-xs font-semibold text-muted mb-1.5">
                             Earned Leave (EL) Quota (Days/Year)
                           </label>
                           <input
+                            className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm tabular-nums"
                             type="number"
                             min="0"
                             max="45"
                             value={leavePolicyForm.el_quota_annual}
                             onChange={(e) => setLeavePolicyForm({ ...leavePolicyForm, el_quota_annual: e.target.value })}
-                            style={{ width: '100%', padding: '0.5rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontSize: '0.85rem' }}
                           />
-                          <span style={{ fontSize: '0.7rem', color: '#9333ea' }}>Annual privilege leave accumulation</span>
+                          <span className="text-[11px] text-purple-600 dark:text-purple-400">Annual privilege leave accumulation</span>
                         </div>
 
                         <div>
-                          <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                          <label className="block text-xs font-semibold text-muted mb-1.5">
                             EL Probation Lock-in (Months)
                           </label>
                           <input
+                            className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm tabular-nums"
                             type="number"
                             min="0"
                             max="24"
                             value={leavePolicyForm.el_lockin_months}
                             onChange={(e) => setLeavePolicyForm({ ...leavePolicyForm, el_lockin_months: e.target.value })}
-                            style={{ width: '100%', padding: '0.5rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontSize: '0.85rem' }}
                           />
-                          <span style={{ fontSize: '0.7rem', color: '#d97706' }}>Blocked for first 12 months (probation)</span>
+                          <span className="text-[11px] text-amber-600 dark:text-amber-400">Blocked for first 12 months (probation)</span>
                         </div>
                       </div>
                     </div>
 
                     {/* Section 2: Compensatory Off (CPL) Policy */}
-                    <div style={{ borderTop: '1px dashed var(--border-light)', paddingTop: '1rem' }}>
-                      <h4 style={{ fontSize: '0.9rem', fontWeight: 700, margin: '0 0 0.75rem 0', color: 'var(--text-primary)' }}>2. Compensatory Off (CPL) Earning & Expiry Rules</h4>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
+                    <div className="border-t border-dashed border-line pt-4">
+                      <h4 className="text-sm font-bold m-0 mb-3 text-ink">2. Compensatory Off (CPL) Earning & Expiry Rules</h4>
+                      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-4">
                         <div>
-                          <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)', cursor: 'pointer', marginBottom: '0.4rem' }}>
+                          <label className="flex items-center gap-2 text-[13px] font-semibold text-ink cursor-pointer mb-1.5">
                             <input
                               type="checkbox"
                               checked={leavePolicyForm.cpl_enabled}
@@ -10464,11 +8800,11 @@ export default function AttendanceModule({
                             />
                             Enable Compensatory Off (CPL)
                           </label>
-                          <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Allows employees to earn and avail comp-off days</span>
+                          <span className="text-[11px] text-muted">Allows employees to earn and avail comp-off days</span>
                         </div>
 
                         <div>
-                          <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)', cursor: 'pointer', marginBottom: '0.4rem' }}>
+                          <label className="flex items-center gap-2 text-[13px] font-semibold text-ink cursor-pointer mb-1.5">
                             <input
                               type="checkbox"
                               checked={leavePolicyForm.cpl_auto_sunday}
@@ -10476,57 +8812,57 @@ export default function AttendanceModule({
                             />
                             Auto-credit CPL on Sunday / Holiday Work
                           </label>
-                          <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Automatically awards CPL credit when working on weekly offs</span>
+                          <span className="text-[11px] text-muted">Automatically awards CPL credit when working on weekly offs</span>
                         </div>
 
                         <div>
-                          <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                          <label className="block text-xs font-semibold text-muted mb-1.5">
                             CPL Validity Window (Days)
                           </label>
                           <input
+                            className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm tabular-nums"
                             type="number"
                             min="15"
                             max="365"
                             value={leavePolicyForm.cpl_validity_days}
                             onChange={(e) => setLeavePolicyForm({ ...leavePolicyForm, cpl_validity_days: e.target.value })}
-                            style={{ width: '100%', padding: '0.5rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontSize: '0.85rem' }}
                           />
-                          <span style={{ fontSize: '0.7rem', color: '#4f46e5' }}>CPL expires after 60 days if unavailed</span>
+                          <span className="text-[11px] text-indigo-600 dark:text-indigo-400">CPL expires after 60 days if unavailed</span>
                         </div>
 
                         <div>
-                          <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                          <label className="block text-xs font-semibold text-muted mb-1.5">
                             Min Hours for 1 CPL / 0.5 CPL
                           </label>
-                          <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+                          <div className="flex gap-1.5 items-center">
                             <input
+                              className="crm-saas-input w-1/2 px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm tabular-nums"
                               type="number"
                               step="0.5"
                               value={leavePolicyForm.cpl_min_hours_full}
                               onChange={(e) => setLeavePolicyForm({ ...leavePolicyForm, cpl_min_hours_full: e.target.value })}
-                              style={{ width: '50%', padding: '0.5rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontSize: '0.85rem' }}
                               placeholder="Full (8h)"
                             />
                             <input
+                              className="crm-saas-input w-1/2 px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm tabular-nums"
                               type="number"
                               step="0.5"
                               value={leavePolicyForm.cpl_min_hours_half}
                               onChange={(e) => setLeavePolicyForm({ ...leavePolicyForm, cpl_min_hours_half: e.target.value })}
-                              style={{ width: '50%', padding: '0.5rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontSize: '0.85rem' }}
                               placeholder="Half (4.5h)"
                             />
                           </div>
-                          <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Full day hours (8h) / Half day hours (4.5h)</span>
+                          <span className="text-[11px] text-muted">Full day hours (8h) / Half day hours (4.5h)</span>
                         </div>
                       </div>
                     </div>
 
                     {/* Section 3: Sunday & Sandwich Rules */}
-                    <div style={{ borderTop: '1px dashed var(--border-light)', paddingTop: '1rem' }}>
-                      <h4 style={{ fontSize: '0.9rem', fontWeight: 700, margin: '0 0 0.75rem 0', color: 'var(--text-primary)' }}>3. Weekly Attendance & Sandwich Rule Enforcement</h4>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem' }}>
-                        <div style={{ padding: '0.85rem', background: 'var(--bg-primary)', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
-                          <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)', cursor: 'pointer', marginBottom: '0.4rem' }}>
+                    <div className="border-t border-dashed border-line pt-4">
+                      <h4 className="text-sm font-bold m-0 mb-3 text-ink">3. Weekly Attendance & Sandwich Rule Enforcement</h4>
+                      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-4">
+                        <div className="p-3.5 bg-canvas rounded-xl border border-solid border-line">
+                          <label className="flex items-center gap-2 text-[13px] font-bold text-ink cursor-pointer mb-1.5">
                             <input
                               type="checkbox"
                               checked={leavePolicyForm.enable_min_weekly_days_for_sunday}
@@ -10534,24 +8870,24 @@ export default function AttendanceModule({
                             />
                             Require Min 3 Working Days for Paid Sunday
                           </label>
-                          <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', margin: '0 0 0.4rem 0', lineHeight: 1.4 }}>
+                          <p className="text-xs text-muted m-0 mb-2 leading-snug">
                             If employee takes &gt; 3 days leave in a week, Sunday weekly off is deducted as unpaid. (Optional policy toggle).
                           </p>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                            <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Min Days:</span>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs text-muted">Min Days:</span>
                             <input
+                              className="crm-saas-input w-[70px] px-2 py-1.5 rounded-lg border border-solid border-line bg-surface text-ink text-[13px] tabular-nums"
                               type="number"
                               min="1"
                               max="6"
                               value={leavePolicyForm.min_weekly_working_days}
                               onChange={(e) => setLeavePolicyForm({ ...leavePolicyForm, min_weekly_working_days: e.target.value })}
-                              style={{ width: '70px', padding: '0.35rem 0.5rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.82rem' }}
                             />
                           </div>
                         </div>
 
-                        <div style={{ padding: '0.85rem', background: 'var(--bg-primary)', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
-                          <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)', cursor: 'pointer', marginBottom: '0.4rem' }}>
+                        <div className="p-3.5 bg-canvas rounded-xl border border-solid border-line">
+                          <label className="flex items-center gap-2 text-[13px] font-bold text-ink cursor-pointer mb-1.5">
                             <input
                               type="checkbox"
                               checked={leavePolicyForm.enable_sandwich_rule}
@@ -10559,15 +8895,15 @@ export default function AttendanceModule({
                             />
                             Sandwich Rule on Unapproved Leaves
                           </label>
-                          <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', margin: '0 0 0.4rem 0', lineHeight: 1.4 }}>
+                          <p className="text-xs text-muted m-0 mb-2 leading-snug">
                             Deducts weekend as unpaid if employee is absent without prior approved leave on both Saturday and Monday.
                           </p>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                            <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Mode:</span>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs text-muted">Mode:</span>
                             <select
+                              className="crm-saas-input px-2.5 py-1.5 rounded-lg border border-solid border-line bg-surface text-ink text-[13px]"
                               value={leavePolicyForm.sandwich_mode}
                               onChange={(e) => setLeavePolicyForm({ ...leavePolicyForm, sandwich_mode: e.target.value })}
-                              style={{ padding: '0.35rem 0.5rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.82rem' }}
                             >
                               <option value="UNAPPROVED_ONLY">Unapproved Leaves Only (Approved CL/SL protected)</option>
                               <option value="STRICT">Strict (All Leaves sandwich weekend)</option>
@@ -10578,24 +8914,11 @@ export default function AttendanceModule({
                     </div>
 
                     {/* Submit Button */}
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.5rem' }}>
+                    <div className="flex justify-end mt-1">
                       <button
                         type="submit"
                         disabled={savingLeavePolicy}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.4rem',
-                          padding: '0.65rem 1.4rem',
-                          borderRadius: '8px',
-                          border: 'none',
-                          background: 'var(--accent-color, #2563eb)',
-                          color: '#ffffff',
-                          fontWeight: 700,
-                          fontSize: '0.88rem',
-                          cursor: savingLeavePolicy ? 'not-allowed' : 'pointer',
-                          boxShadow: '0 2px 8px rgba(37, 99, 235, 0.3)'
-                        }}
+                        className="crm-saas-btn-primary flex items-center gap-1.5 px-5 py-2.5 rounded-lg border-0 text-white font-bold text-sm cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 shadow-sm"
                       >
                         <Check size={16} /> {savingLeavePolicy ? 'Saving Changes...' : 'Save Leave Policy'}
                       </button>
@@ -10605,31 +8928,31 @@ export default function AttendanceModule({
               ) : null}
 
               {/* Employee Handbook & Guidelines Cards */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem' }}>
-                <div className="card" style={{ padding: '1.25rem', background: 'var(--bg-surface)', borderRadius: '14px', border: '1px solid var(--border-light)', borderTop: '3px solid #2563eb' }}>
-                  <h4 style={{ margin: '0 0 0.5rem 0', fontSize: '0.95rem', fontWeight: 700, color: '#2563eb' }}>Casual Leave (CL) Guidelines</h4>
-                  <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-4">
+                <div className="crm-saas-card p-5 bg-view-surface rounded-2xl border border-solid border-line border-t-[3px] border-t-blue-600">
+                  <h4 className="m-0 mb-2 text-[15px] font-bold text-blue-600 dark:text-blue-400">Casual Leave (CL) Guidelines</h4>
+                  <p className="m-0 text-xs text-muted leading-relaxed">
                     8 days annual entitlement. Unlocked on Day-1 of joining. Used for urgent personal matters, festivals, or family events with prior intimation to HOD.
                   </p>
                 </div>
 
-                <div className="card" style={{ padding: '1.25rem', background: 'var(--bg-surface)', borderRadius: '14px', border: '1px solid var(--border-light)', borderTop: '3px solid #16a34a' }}>
-                  <h4 style={{ margin: '0 0 0.5rem 0', fontSize: '0.95rem', fontWeight: 700, color: '#16a34a' }}>Sick Leave (SL) Guidelines</h4>
-                  <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                <div className="crm-saas-card p-5 bg-view-surface rounded-2xl border border-solid border-line border-t-[3px] border-t-emerald-600">
+                  <h4 className="m-0 mb-2 text-[15px] font-bold text-emerald-600 dark:text-emerald-400">Sick Leave (SL) Guidelines</h4>
+                  <p className="m-0 text-xs text-muted leading-relaxed">
                     6 days annual entitlement. Unlocked on Day-1 of joining for medical illnesses and unexpected health recovery. HOD may request medical certificate for absences &gt; 2 days.
                   </p>
                 </div>
 
-                <div className="card" style={{ padding: '1.25rem', background: 'var(--bg-surface)', borderRadius: '14px', border: '1px solid var(--border-light)', borderTop: '3px solid #9333ea' }}>
-                  <h4 style={{ margin: '0 0 0.5rem 0', fontSize: '0.95rem', fontWeight: 700, color: '#9333ea' }}>Earned Leave (EL) & Probation Rules</h4>
-                  <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                <div className="crm-saas-card p-5 bg-view-surface rounded-2xl border border-solid border-line border-t-[3px] border-t-purple-600">
+                  <h4 className="m-0 mb-2 text-[15px] font-bold text-purple-600 dark:text-purple-400">Earned Leave (EL) & Probation Rules</h4>
+                  <p className="m-0 text-xs text-muted leading-relaxed">
                     15 days/year accrual. Locked during the 1st year (12 months probation). Unlocks on the 1st work anniversary and remains valid for 3 years, eligible for encashment as per policy.
                   </p>
                 </div>
 
-                <div className="card" style={{ padding: '1.25rem', background: 'var(--bg-surface)', borderRadius: '14px', border: '1px solid var(--border-light)', borderTop: '3px solid #4f46e5' }}>
-                  <h4 style={{ margin: '0 0 0.5rem 0', fontSize: '0.95rem', fontWeight: 700, color: '#4f46e5' }}>Compensatory Off (CPL) Policy</h4>
-                  <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                <div className="crm-saas-card p-5 bg-view-surface rounded-2xl border border-solid border-line border-t-[3px] border-t-indigo-600">
+                  <h4 className="m-0 mb-2 text-[15px] font-bold text-indigo-600 dark:text-indigo-400">Compensatory Off (CPL) Policy</h4>
+                  <p className="m-0 text-xs text-muted leading-relaxed">
                     Earned when working on Sundays or Gazetted Holidays (8h = 1 day, 4.5h = 0.5 day) or granted by HOD. Valid for 60 days from work date. 100% paid when availed.
                   </p>
                 </div>
@@ -10638,34 +8961,17 @@ export default function AttendanceModule({
               {/* ========================================================================================= */}
               {/* CONFIGURED COMPANY LEAVE POLICIES MASTER DIRECTORY TABLE */}
               {/* ========================================================================================= */}
-              <div className="card" style={{
-                padding: '1.25rem',
-                background: 'var(--bg-surface)',
-                borderRadius: '14px',
-                border: '1px solid var(--border-light)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '1rem'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                    <div style={{
-                      width: '38px',
-                      height: '38px',
-                      borderRadius: '10px',
-                      background: 'rgba(16, 185, 129, 0.12)',
-                      color: '#10b981',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center'
-                    }}>
+              <div className="crm-saas-card p-5 bg-view-surface rounded-2xl border border-solid border-line flex flex-col gap-4">
+                <div data-panel-toolbar="" className="flex items-center justify-between flex-wrap gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
                       <Building size={20} />
                     </div>
                     <div>
-                      <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                      <h3 className="m-0 text-base font-bold text-ink">
                         {isMasterAdmin ? 'Configured Company Leave Policies Directory' : `${resolvedWorkspaceCompany || selectedLeaveCompany} Leave Policy Overview`}
                       </h3>
-                      <p style={{ margin: '0.15rem 0 0 0', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                      <p className="m-0 mt-0.5 text-xs text-muted">
                         {isMasterAdmin
                           ? 'Live multi-tenant summary of configured annual leave quotas, CPL accrual rules, and sandwich policies across all entities.'
                           : `Configured annual leave quotas, CPL accrual rules, and sandwich policies for ${resolvedWorkspaceCompany || selectedLeaveCompany}.`}
@@ -10674,61 +8980,55 @@ export default function AttendanceModule({
                   </div>
                 </div>
 
-                <div style={{ overflowX: 'auto', border: '1px solid var(--border-light)', borderRadius: '10px' }}>
+                <AttendancePage
+                  rows={displayedPolicies} filters={[selectedLeaveCompany, selectedLeaveBranch]}>
+                  {mapRows => (
                   <MobileTableView id="Attendance/AttendanceModule-LeavePoliciesMaster" view={leavePolicyViewMode} hideToggle={true}>
-                    <table style={{ width: '100%', minWidth: `${getLeaveTotalWidth()}px`, borderCollapse: 'collapse', fontSize: '0.83rem' }}>
+                    <table data-column-resize-managed="true" className="w-full table-fixed border-collapse text-left text-[13px]" style={{ minWidth: `${getLeaveTotalWidth()}px` }}>
                       <thead>
-                        <tr style={{ background: 'var(--bg-primary)', borderBottom: '2px solid var(--border-light)', textAlign: 'left' }}>
-                          <th style={{ width: `${leaveColWidths.company}px`, padding: '0.75rem 0.85rem', fontWeight: 700, position: 'relative', boxSizing: 'border-box' }}>
+                        <tr className="bg-canvas border-b-2 border-solid border-line text-left">
+                          <th className="py-3 px-3.5 font-bold relative box-border" style={{ width: `${leaveColWidths.company}px` }}>
                             <span>Company / Tenant</span>
                             <ColumnResizer colKey="company" isResizing={leaveResizingCol === 'company'} onResizeStart={handleLeaveResizeStart} onReset={resetLeaveColWidth} />
                           </th>
-                          <th style={{ width: `${leaveColWidths.cl_sl}px`, padding: '0.75rem 0.85rem', fontWeight: 700, position: 'relative', boxSizing: 'border-box' }}>
+                          <th className="py-3 px-3.5 font-bold relative box-border" style={{ width: `${leaveColWidths.cl_sl}px` }}>
                             <span>CL & SL Quotas</span>
                             <ColumnResizer colKey="cl_sl" isResizing={leaveResizingCol === 'cl_sl'} onResizeStart={handleLeaveResizeStart} onReset={resetLeaveColWidth} />
                           </th>
-                          <th style={{ width: `${leaveColWidths.el}px`, padding: '0.75rem 0.85rem', fontWeight: 700, position: 'relative', boxSizing: 'border-box' }}>
+                          <th className="py-3 px-3.5 font-bold relative box-border" style={{ width: `${leaveColWidths.el}px` }}>
                             <span>Earned Leave (EL)</span>
                             <ColumnResizer colKey="el" isResizing={leaveResizingCol === 'el'} onResizeStart={handleLeaveResizeStart} onReset={resetLeaveColWidth} />
                           </th>
-                          <th style={{ width: `${leaveColWidths.cpl}px`, padding: '0.75rem 0.85rem', fontWeight: 700, position: 'relative', boxSizing: 'border-box' }}>
+                          <th className="py-3 px-3.5 font-bold relative box-border" style={{ width: `${leaveColWidths.cpl}px` }}>
                             <span>Comp-Off (CPL)</span>
                             <ColumnResizer colKey="cpl" isResizing={leaveResizingCol === 'cpl'} onResizeStart={handleLeaveResizeStart} onReset={resetLeaveColWidth} />
                           </th>
-                          <th style={{ width: `${leaveColWidths.rules}px`, padding: '0.75rem 0.85rem', fontWeight: 700, position: 'relative', boxSizing: 'border-box' }}>
+                          <th className="py-3 px-3.5 font-bold relative box-border" style={{ width: `${leaveColWidths.rules}px` }}>
                             <span>Attendance Rules</span>
                             <ColumnResizer colKey="rules" isResizing={leaveResizingCol === 'rules'} onResizeStart={handleLeaveResizeStart} onReset={resetLeaveColWidth} />
                           </th>
-                          <th style={{ width: `${leaveColWidths.updated}px`, padding: '0.75rem 0.85rem', fontWeight: 700, position: 'relative', boxSizing: 'border-box' }}>
+                          <th className="py-3 px-3.5 font-bold relative box-border" style={{ width: `${leaveColWidths.updated}px` }}>
                             <span>Last Updated</span>
                             <ColumnResizer colKey="updated" isResizing={leaveResizingCol === 'updated'} onResizeStart={handleLeaveResizeStart} onReset={resetLeaveColWidth} />
                           </th>
-                          <th style={{ width: `${leaveColWidths.actions}px`, padding: '0.75rem 0.85rem', fontWeight: 700, position: 'relative', boxSizing: 'border-box' }}>
+                          <th className="min-w-[110px] py-3 px-3.5 font-bold relative box-border">
                             <span>Action</span>
-                            <ColumnResizer colKey="actions" isResizing={leaveResizingCol === 'actions'} onResizeStart={handleLeaveResizeStart} onReset={resetLeaveColWidth} />
                           </th>
                         </tr>
                       </thead>
                       <tbody>
                         {(() => {
-                          const displayedPolicies = isMasterAdmin
-                            ? allTenantLeavePolicies
-                            : allTenantLeavePolicies.filter(pol => (
-                                pol.company_name === (resolvedWorkspaceCompany || selectedLeaveCompany) ||
-                                (tenantId && pol.tenant_id === tenantId)
-                              ));
-
                           if (displayedPolicies.length === 0) {
                             return (
                               <tr>
-                                <td colSpan={7} style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                                <td colSpan={7} className="p-8 text-center text-muted">
                                   {loadingAllLeavePolicies ? 'Loading configured leave policies...' : 'No leave policies configured yet.'}
                                 </td>
                               </tr>
                             );
                           }
 
-                          return displayedPolicies.map((pol) => {
+                          return mapRows((pol) => {
                             const isSelected = pol.company_name === selectedLeaveCompany;
                             const lp = pol.leave_policy || {};
                             const cp = lp.cpl_policy || {};
@@ -10736,120 +9036,89 @@ export default function AttendanceModule({
                             return (
                               <tr
                                 key={pol.tenant_id}
-                                style={{
-                                  borderBottom: '1px solid var(--border-light)',
-                                  background: isSelected ? 'rgba(16, 185, 129, 0.08)' : 'transparent',
-                                  transition: 'background 0.15s'
-                                }}
+                                className={`border-b border-solid border-line transition-colors ${isSelected ? 'bg-emerald-500/8' : 'hover:bg-view-raised/60'}`}
                               >
-                                <td style={{ padding: '0.75rem 0.85rem' }}>
-                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                                      <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
+                                <td className="py-3 px-3.5">
+                                  <div className="flex flex-col gap-0.5">
+                                    <div className="flex items-center gap-1.5">
+                                      <span className="font-bold text-ink">
                                         {pol.company_name}
                                       </span>
                                       {isSelected && (
-                                        <span style={{
-                                          fontSize: '0.68rem',
-                                          fontWeight: 700,
-                                          padding: '0.15rem 0.45rem',
-                                          borderRadius: '6px',
-                                          background: '#10b981',
-                                          color: '#ffffff'
-                                        }}>
+                                        <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-emerald-500 text-white">
                                           Active
                                         </span>
                                       )}
                                     </div>
-                                    <span style={{ fontSize: '0.74rem', color: 'var(--accent-color, #2563eb)', fontWeight: 700, fontFamily: 'monospace' }}>
+                                    <span className="text-xs text-accent font-bold font-mono">
                                       {pol.tenant_code || (pol.company_name?.includes('SuPuja') ? 'TNT00001' : pol.company_name?.includes('Testing') ? 'TNT00003' : 'TNT00002')}
                                     </span>
-                                    <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                                    <span className="text-[11px] text-muted">
                                       Branch: {pol.branch_name || 'All Branches (Default)'}
                                     </span>
                                   </div>
                                 </td>
 
-                                <td style={{ padding: '0.75rem 0.85rem' }}>
-                                  <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
-                                    <span style={{
-                                      fontSize: '0.75rem',
-                                      fontWeight: 700,
-                                      padding: '0.15rem 0.45rem',
-                                      borderRadius: '6px',
-                                      background: 'rgba(37, 99, 235, 0.12)',
-                                      color: '#2563eb'
-                                    }}>
+                                <td className="py-3 px-3.5">
+                                  <div className="flex gap-1.5 flex-wrap tabular-nums">
+                                    <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-blue-500/12 text-blue-700 dark:text-blue-300">
                                       {lp.cl_quota_annual ?? 8} CL/yr
                                     </span>
-                                    <span style={{
-                                      fontSize: '0.75rem',
-                                      fontWeight: 700,
-                                      padding: '0.15rem 0.45rem',
-                                      borderRadius: '6px',
-                                      background: 'rgba(22, 163, 74, 0.12)',
-                                      color: '#16a34a'
-                                    }}>
+                                    <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-500/12 text-emerald-700 dark:text-emerald-300">
                                       {lp.sl_quota_annual ?? 6} SL/yr
                                     </span>
                                   </div>
                                 </td>
 
-                                <td style={{ padding: '0.75rem 0.85rem' }}>
-                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-                                    <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                                <td className="py-3 px-3.5">
+                                  <div className="flex flex-col gap-0.5 tabular-nums">
+                                    <span className="font-semibold text-ink">
                                       {lp.el_quota_annual ?? 15} Days/yr
                                     </span>
-                                    <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
+                                    <span className="text-xs text-muted">
                                       Lock-in: {lp.el_lockin_months ?? 12}m • Valid: {lp.el_validity_years ?? 3}y
                                     </span>
                                   </div>
                                 </td>
 
-                                <td style={{ padding: '0.75rem 0.85rem' }}>
-                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                                      <span style={{
-                                        display: 'inline-block',
-                                        width: '7px',
-                                        height: '7px',
-                                        borderRadius: '50%',
-                                        background: cp.enabled !== false ? '#10b981' : '#ef4444'
-                                      }} />
-                                      <span style={{ fontWeight: 600, color: cp.enabled !== false ? 'var(--text-primary)' : 'var(--text-secondary)' }}>
+                                <td className="py-3 px-3.5">
+                                  <div className="flex flex-col gap-0.5 tabular-nums">
+                                    <div className="flex items-center gap-1.5">
+                                      <span className={`inline-block w-2 h-2 rounded-full ${cp.enabled !== false ? 'bg-emerald-500' : 'bg-red-500'}`} />
+                                      <span className={`font-semibold ${cp.enabled !== false ? 'text-ink' : 'text-muted'}`}>
                                         {cp.enabled !== false ? `Active (${cp.validity_days ?? 60}d)` : 'Disabled'}
                                       </span>
                                     </div>
-                                    <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
+                                    <span className="text-xs text-muted">
                                       Full: {cp.min_work_hours_full_cpl ?? 8.0}h • Half: {cp.min_work_hours_half_cpl ?? 4.5}h
                                       {cp.auto_credit_on_sunday_work !== false ? ' • Sunday Auto' : ''}
                                     </span>
                                   </div>
                                 </td>
 
-                                <td style={{ padding: '0.75rem 0.85rem' }}>
-                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                                    <span style={{ fontSize: '0.76rem', color: 'var(--text-primary)' }}>
+                                <td className="py-3 px-3.5">
+                                  <div className="flex flex-col gap-0.5">
+                                    <span className="text-xs text-ink">
                                       🥪 Sandwich: <strong>{lp.sandwich_mode === 'STRICT' ? 'Strict' : (lp.enable_sandwich_rule !== false ? 'Unapproved' : 'Off')}</strong>
                                     </span>
-                                    <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
+                                    <span className="text-xs text-muted">
                                       📅 Sunday: {lp.enable_min_weekly_days_for_sunday ? `Min ${lp.min_weekly_working_days ?? 3}d req` : 'Standard'}
                                     </span>
                                   </div>
                                 </td>
 
-                                <td style={{ padding: '0.75rem 0.85rem' }}>
-                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-                                    <span style={{ fontSize: '0.78rem', color: 'var(--text-primary)', fontWeight: 500 }}>
+                                <td className="py-3 px-3.5">
+                                  <div className="flex flex-col gap-0.5">
+                                    <span className="text-xs text-ink font-medium tabular-nums">
                                       {pol.updated_at ? new Date(pol.updated_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }) : 'System Default'}
                                     </span>
-                                    <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                                    <span className="text-[11px] text-muted">
                                       By: {pol.updated_by || 'Admin'}
                                     </span>
                                   </div>
                                 </td>
 
-                                <td style={{ padding: '0.75rem 0.85rem' }}>
+                                <td className="py-3 px-3.5">
                                   <button
                                     type="button"
                                     onClick={() => {
@@ -10859,17 +9128,11 @@ export default function AttendanceModule({
                                         window.scrollTo({ top: 300, behavior: 'smooth' });
                                       }
                                     }}
-                                    style={{
-                                      padding: '0.35rem 0.65rem',
-                                      borderRadius: '6px',
-                                      border: '1px solid var(--border-light)',
-                                      background: isSelected ? 'var(--accent-color, #2563eb)' : 'var(--bg-primary)',
-                                      color: isSelected ? '#ffffff' : 'var(--text-primary)',
-                                      fontSize: '0.75rem',
-                                      fontWeight: 600,
-                                      cursor: 'pointer',
-                                      transition: 'all 0.15s'
-                                    }}
+                                    className={`px-2.5 py-1.5 rounded-md border border-solid text-xs font-semibold cursor-pointer transition-colors ${
+                                      isSelected
+                                        ? 'border-accent bg-accent text-white'
+                                        : 'border-line bg-canvas text-ink hover:border-accent/40'
+                                    }`}
                                   >
                                     {isSelected ? 'Editing Now' : 'Select to Edit'}
                                   </button>
@@ -10881,7 +9144,8 @@ export default function AttendanceModule({
                       </tbody>
                     </table>
                   </MobileTableView>
-                </div>
+                   )}
+                </AttendancePage>
               </div>
 
         </div>
@@ -10892,259 +9156,77 @@ export default function AttendanceModule({
       {/* TAB 8: OFFICE GEOFENCING & GPS BOUNDARY POLICY */}
       {/* ========================================================================================= */}
       {activeTab === 'geofencing' && visibleTabs.some(t => t.id === 'geofencing') && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-          
-          {/* Header Banner with Multi-Tenant & Branch Selectors */}
-          <div className="card" style={{
-            padding: '1.5rem',
-            background: 'linear-gradient(135deg, var(--bg-surface) 0%, rgba(14, 165, 233, 0.08) 100%)',
-            border: '1px solid var(--border-light)',
-            borderRadius: '16px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '1rem'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-              <div style={{
-                width: '48px',
-                height: '48px',
-                borderRadius: '12px',
-                background: '#0ea5e9',
-                color: '#ffffff',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                boxShadow: '0 4px 12px rgba(14, 165, 233, 0.3)'
-              }}>
-                <MapPin size={26} />
-              </div>
-              <div>
-                <h2 style={{ fontSize: '1.3rem', fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>
-                  Office GPS Geofencing & Boundary Rules
-                </h2>
-                <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', margin: '0.2rem 0 0 0' }}>
-                  {tenantShiftPolicy?.company_name || selectedShiftPolicyCompany} Enterprise Guidelines • {selectedShiftPolicyBranch}
-                </p>
-              </div>
-            </div>
-
-            {/* Tenant, Branch & Save Controls */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-              {/* Company Selector for Master Admin / Locked Badge for Tenant Admin */}
-              {isMasterAdmin ? (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <Building size={15} style={{ color: 'var(--text-secondary)' }} />
-                  <select
-                    value={selectedShiftPolicyCompany}
-                    onChange={(e) => {
-                      setSelectedShiftPolicyCompany(e.target.value);
-                      handleSelectGeofenceBranch('All Branches');
-                    }}
-                    style={{
-                      padding: '0.45rem 0.75rem',
-                      borderRadius: '8px',
-                      border: '1px solid var(--border-light)',
-                      background: 'var(--bg-primary)',
-                      color: 'var(--text-primary)',
-                      fontSize: '0.82rem',
-                      fontWeight: 600,
-                      outline: 'none'
-                    }}
-                    title="Select Company / Tenant"
-                  >
-                    <option value="New Swan Group">New Swan Group</option>
-                    <option value="SuPuja Creations">SuPuja Creations</option>
-                    <option value="Testing New Swan Group">Testing New Swan Group</option>
-                  </select>
-                </div>
-              ) : (
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  padding: '0.45rem 0.75rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light)',
-                  background: 'var(--bg-primary)',
-                  fontSize: '0.82rem',
-                  fontWeight: 600,
-                  color: 'var(--text-primary)'
-                }} title="Company Workspace">
-                  <Building size={15} style={{ color: '#0ea5e9' }} />
-                  <span>{resolvedWorkspaceCompany || selectedShiftPolicyCompany} ({resolvedTenantCode})</span>
-                </div>
-              )}
-
-              {/* Branch / Plant Selector */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                <MapPin size={15} style={{ color: 'var(--text-secondary)' }} />
-                <select
-                  value={selectedShiftPolicyBranch}
-                  onChange={(e) => handleSelectGeofenceBranch(e.target.value)}
-                  style={{
-                    padding: '0.45rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-primary)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.82rem',
-                    fontWeight: 600,
-                    outline: 'none'
-                  }}
-                  title="Select Branch / Plant"
-                >
-                  {(effectiveBranchAccess?.isAllBranches || isAdmin || isMasterAdmin || scopedPolicyBranches.length > 1) && (
-                    <option value="All Branches">All Branches (Default)</option>
-                  )}
-                  {scopedPolicyBranches.map((b) => {
-                    const bName = typeof b === 'string' ? b : (b.name || b.branch_name || b.code);
-                    const bCode = b?.branch_code || b?.id || '';
-                    return (
-                      <option key={b.id || bName} value={bName}>
-                        {bCode ? `${bCode} — ` : ''}{bName}
-                      </option>
-                    );
-                  })}
-                </select>
-              </div>
-
-              {(isAdmin || isMasterAdmin) && (
-                <button
-                  type="button"
-                  disabled={savingGeofence}
-                  onClick={handleSaveGeofencePolicy}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.4rem',
-                    padding: '0.45rem 0.95rem',
-                    borderRadius: '8px',
-                    border: 'none',
-                    background: '#0ea5e9',
-                    color: '#ffffff',
-                    fontSize: '0.82rem',
-                    fontWeight: 700,
-                    cursor: savingGeofence ? 'not-allowed' : 'pointer',
-                    boxShadow: '0 2px 6px rgba(14, 165, 233, 0.3)'
-                  }}
-                  title="Save Geofence Policy"
-                >
-                  <ShieldCheck size={15} /> {savingGeofence ? 'Saving...' : 'Save Geofence Policy'}
-                </button>
-              )}
-
-              <span style={{
-                fontSize: '0.8rem',
-                padding: '0.35rem 0.85rem',
-                borderRadius: '20px',
-                background: geofenceSettings.enable_geofence ? 'rgba(22, 163, 74, 0.15)' : 'rgba(100, 116, 139, 0.15)',
-                color: geofenceSettings.enable_geofence ? '#16a34a' : '#64748b',
-                fontWeight: 700,
-                border: geofenceSettings.enable_geofence ? '1px solid rgba(22, 163, 74, 0.3)' : '1px solid rgba(100, 116, 139, 0.3)'
-              }}>
-                {geofenceSettings.enable_geofence ? '🟢 Geofencing Active' : '⚪ Geofencing Disabled'}
-              </span>
-            </div>
-          </div>
-
-          {/* Toast Notification */}
+        <div className="flex flex-col gap-2.5">
+          {/* Toast Notification (Company/Branch/Save/Status are unified in Bar 1 + Bar 2 Row 2) */}
           {geofenceToast && (
-            <div style={{
-              padding: '0.75rem 1rem',
-              borderRadius: '8px',
-              fontSize: '0.85rem',
-              fontWeight: 600,
-              background: geofenceToast.type === 'success' ? 'rgba(22, 163, 74, 0.1)' : 'rgba(239, 68, 68, 0.1)',
-              color: geofenceToast.type === 'success' ? '#16a34a' : '#ef4444',
-              border: geofenceToast.type === 'success' ? '1px solid rgba(22, 163, 74, 0.3)' : '1px solid rgba(239, 68, 68, 0.3)'
-            }}>
+            <div className={`px-3 py-2 rounded-lg text-xs font-semibold border border-solid ${
+              geofenceToast.type === 'success'
+                ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                : 'bg-red-500/10 text-red-700 dark:text-red-300 border-red-500/30'
+            }`}>
               {geofenceToast.message}
             </div>
           )}
 
           {/* Master Controls & Policy Configuration Cards */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))', gap: '1.25rem' }}>
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-2.5">
             
             {/* Card 1: Master Geofencing Enforcement */}
-            <div className="card" style={{ padding: '1.25rem 1.5rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '16px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
-                <span style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+            <div className="crm-saas-card px-6 py-5 bg-view-surface border border-solid border-line rounded-2xl">
+              <div data-panel-toolbar="" className="flex items-center justify-between mb-3">
+                <span className="text-[15px] font-bold text-ink">
                   1. GPS Geofence Enforcement
                 </span>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer' }}>
+                <label className="flex items-center gap-1.5 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={geofenceSettings.enable_geofence}
                     onChange={(e) => setGeofenceSettings({ ...geofenceSettings, enable_geofence: e.target.checked })}
-                    style={{ width: '18px', height: '18px', cursor: 'pointer' }}
+                    className="w-[18px] h-[18px] cursor-pointer"
                   />
-                  <span style={{ fontSize: '0.8rem', fontWeight: 700, color: geofenceSettings.enable_geofence ? '#16a34a' : 'var(--text-secondary)' }}>
+                  <span className={`text-xs font-bold ${geofenceSettings.enable_geofence ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted'}`}>
                     {geofenceSettings.enable_geofence ? 'ENABLED' : 'DISABLED'}
                   </span>
                 </label>
               </div>
-              <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.45 }}>
+              <p className="text-xs text-muted m-0 leading-relaxed">
                 When enabled, mobile & browser check-ins are verified against the physical GPS perimeter of configured office campuses.
               </p>
             </div>
 
             {/* Card 2: GPS Hardware Requirement Mode */}
-            <div className="card" style={{ padding: '1.25rem 1.5rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '16px' }}>
-              <span style={{ display: 'block', fontSize: '0.92rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.5rem' }}>
+            <div className="crm-saas-card px-6 py-5 bg-view-surface border border-solid border-line rounded-2xl">
+              <span className="block text-[15px] font-bold text-ink mb-2">
                 2. Device GPS Capture Mode
               </span>
               <select
+                className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-[13px] font-semibold outline-none mb-1.5"
                 value={geofenceSettings.require_gps}
                 onChange={(e) => setGeofenceSettings({ ...geofenceSettings, require_gps: e.target.value })}
-                style={{
-                  width: '100%',
-                  padding: '0.5rem 0.75rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light)',
-                  background: 'var(--bg-primary)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.84rem',
-                  fontWeight: 600,
-                  outline: 'none',
-                  marginBottom: '0.4rem'
-                }}
               >
                 <option value="OFF">OFF — GPS Capture Disabled</option>
                 <option value="AUTO">AUTO — Auto-capture GPS (Recommended with fallback)</option>
                 <option value="ON">ON — Strict Mandatory GPS (Blocks punch without location)</option>
               </select>
-              <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.4 }}>
+              <p className="text-xs text-muted m-0 leading-snug">
                 {geofenceSettings.require_gps === 'ON' ? '⚠️ Strict Mode: Punch will fail if employee denies GPS permission.' : 'Graceful Mode: Device GPS captured in background without blocking offline work.'}
               </p>
             </div>
 
             {/* Card 3: Boundary Violation Action */}
-            <div className="card" style={{ padding: '1.25rem 1.5rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '16px' }}>
-              <span style={{ display: 'block', fontSize: '0.92rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.5rem' }}>
+            <div className="crm-saas-card px-6 py-5 bg-view-surface border border-solid border-line rounded-2xl">
+              <span className="block text-[15px] font-bold text-ink mb-2">
                 3. Outside Boundary Violation Rule
               </span>
               <select
+                className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-[13px] font-semibold outline-none mb-1.5"
                 value={geofenceSettings.geofence_mode}
                 onChange={(e) => setGeofenceSettings({ ...geofenceSettings, geofence_mode: e.target.value })}
-                style={{
-                  width: '100%',
-                  padding: '0.5rem 0.75rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light)',
-                  background: 'var(--bg-primary)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.84rem',
-                  fontWeight: 600,
-                  outline: 'none',
-                  marginBottom: '0.4rem'
-                }}
               >
                 <option value="STRICT_BLOCK">STRICT BLOCK — Block punch if outside office radius</option>
                 <option value="FLAG_OUTSIDE">FLAG OUTSIDE — Allow punch with [Outside Geofence] flag</option>
               </select>
-              <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.4 }}>
+              <p className="text-xs text-muted m-0 leading-snug">
                 {geofenceSettings.geofence_mode === 'STRICT_BLOCK' ? '🚫 Punch is strictly rejected until employee arrives on campus.' : '⚠️ Allows punch for field staff or remote work, but flags distance in attendance logs.'}
               </p>
             </div>
@@ -11152,21 +9234,16 @@ export default function AttendanceModule({
           </div>
 
           {/* Live Device GPS Tester Card */}
-          <div className="card" style={{
-            padding: '1.25rem 1.5rem',
-            background: 'var(--bg-surface)',
-            border: '1px solid var(--border-light)',
-            borderRadius: '16px'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
+          <div className="crm-saas-card px-6 py-5 bg-view-surface border border-solid border-line rounded-2xl">
+            <div data-panel-toolbar="" className="flex items-center justify-between flex-wrap gap-3">
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <Navigation size={18} color="#0ea5e9" />
-                  <h3 style={{ fontSize: '1rem', fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>
+                <div className="flex items-center gap-2">
+                  <Navigation size={18} className="text-sky-500" />
+                  <h3 className="text-base font-extrabold m-0 text-ink">
                     Live GPS Terminal & Boundary Tester
                   </h3>
                 </div>
-                <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '0.2rem 0 0 0' }}>
+                <p className="text-xs text-muted m-0 mt-1">
                   Test your device GPS receiver right now to verify live coordinates and distance calculation against office campuses.
                 </p>
               </div>
@@ -11175,68 +9252,49 @@ export default function AttendanceModule({
                 type="button"
                 disabled={testingGps}
                 onClick={handleTestLiveGPS}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  padding: '0.45rem 1rem',
-                  borderRadius: '8px',
-                  border: '1px solid #0ea5e9',
-                  background: 'rgba(14, 165, 233, 0.1)',
-                  color: '#0ea5e9',
-                  fontSize: '0.82rem',
-                  fontWeight: 700,
-                  cursor: testingGps ? 'not-allowed' : 'pointer'
-                }}
+                className="flex items-center gap-1.5 px-4 py-2 rounded-lg border border-solid border-sky-500/50 bg-sky-500/10 hover:bg-sky-500/18 text-sky-600 dark:text-sky-400 text-[13px] font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 transition-colors"
               >
                 <MapPin size={15} /> {testingGps ? 'Capturing GPS...' : '📍 Test My Current GPS Location'}
               </button>
             </div>
 
             {liveGpsResult && (
-              <div style={{
-                marginTop: '1rem',
-                padding: '1rem',
-                borderRadius: '12px',
-                border: '1px solid var(--border-light)',
-                background: liveGpsResult.success ? 'var(--bg-primary)' : 'rgba(239, 68, 68, 0.08)'
-              }}>
+              <div className={`mt-4 p-4 rounded-xl border border-solid ${
+                liveGpsResult.success ? 'border-line bg-canvas' : 'border-red-500/30 bg-red-500/8'
+              }`}>
                 {liveGpsResult.success ? (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem', fontSize: '0.82rem' }}>
+                  <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-3 text-[13px]">
                     <div>
-                      <span style={{ color: 'var(--text-secondary)', display: 'block', fontSize: '0.74rem' }}>DEVICE GPS COORDINATES</span>
-                      <strong style={{ color: 'var(--text-primary)' }}>{Number(liveGpsResult.latitude).toFixed(5)}, {Number(liveGpsResult.longitude).toFixed(5)}</strong>
-                      <span style={{ color: 'var(--text-secondary)', marginLeft: '0.4rem', fontSize: '0.74rem' }}>(±{liveGpsResult.accuracy}m)</span>
+                      <span className="text-muted block text-[11px] font-semibold">DEVICE GPS COORDINATES</span>
+                      <strong className="text-ink font-mono tabular-nums">{Number(liveGpsResult.latitude).toFixed(5)}, {Number(liveGpsResult.longitude).toFixed(5)}</strong>
+                      <span className="text-muted ml-1.5 text-xs tabular-nums">(±{liveGpsResult.accuracy}m)</span>
                     </div>
 
                     <div>
-                      <span style={{ color: 'var(--text-secondary)', display: 'block', fontSize: '0.74rem' }}>NEAREST OFFICE CAMPUS</span>
-                      <strong style={{ color: 'var(--text-primary)' }}>
+                      <span className="text-muted block text-[11px] font-semibold">NEAREST OFFICE CAMPUS</span>
+                      <strong className="text-ink">
                         {liveGpsResult.nearestOffice ? liveGpsResult.nearestOffice.name : 'No office locations configured yet'}
                       </strong>
                     </div>
 
                     <div>
-                      <span style={{ color: 'var(--text-secondary)', display: 'block', fontSize: '0.74rem' }}>CALCULATED DISTANCE</span>
+                      <span className="text-muted block text-[11px] font-semibold">CALCULATED DISTANCE</span>
                       {liveGpsResult.minDistance !== null ? (
-                        <strong style={{ color: liveGpsResult.isWithin ? '#16a34a' : '#ea580c' }}>
+                        <strong className={`tabular-nums ${liveGpsResult.isWithin ? 'text-emerald-600 dark:text-emerald-400' : 'text-orange-600 dark:text-orange-400'}`}>
                           {liveGpsResult.minDistance} Meters Away
                         </strong>
                       ) : (
-                        <span style={{ color: 'var(--text-secondary)' }}>N/A</span>
+                        <span className="text-muted">N/A</span>
                       )}
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                    <div className="flex items-center gap-2.5 flex-wrap">
                       {liveGpsResult.isWithin !== null && (
-                        <span style={{
-                          padding: '0.3rem 0.65rem',
-                          borderRadius: '8px',
-                          fontWeight: 700,
-                          fontSize: '0.78rem',
-                          background: liveGpsResult.isWithin ? 'rgba(22, 163, 74, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-                          color: liveGpsResult.isWithin ? '#16a34a' : '#ef4444'
-                        }}>
+                        <span className={`px-2.5 py-1 rounded-lg font-bold text-xs ${
+                          liveGpsResult.isWithin
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-red-500/15 text-red-700 dark:text-red-300'
+                        }`}>
                           {liveGpsResult.isWithin ? '✅ Inside Allowed Boundary' : '🚫 Outside Boundary Radius'}
                         </span>
                       )}
@@ -11245,7 +9303,7 @@ export default function AttendanceModule({
                           href={liveGpsResult.mapsUrl}
                           target="_blank"
                           rel="noreferrer"
-                          style={{ color: '#0ea5e9', fontWeight: 600, fontSize: '0.78rem', textDecoration: 'none' }}
+                          className="text-sky-600 dark:text-sky-400 font-semibold text-xs no-underline hover:underline"
                         >
                           Google Maps ↗
                         </a>
@@ -11253,7 +9311,7 @@ export default function AttendanceModule({
                     </div>
                   </div>
                 ) : (
-                  <div style={{ color: '#ef4444', fontSize: '0.84rem', fontWeight: 600 }}>
+                  <div className="text-red-600 dark:text-red-400 text-[13px] font-semibold">
                     ⚠️ {liveGpsResult.error}
                   </div>
                 )}
@@ -11262,41 +9320,29 @@ export default function AttendanceModule({
           </div>
 
           {/* Configured Office Geofence Locations Master Table */}
-          <div className="card" style={{ padding: '1.5rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '16px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+          <div className="crm-saas-card p-6 bg-view-surface border border-solid border-line rounded-2xl">
+            <div data-panel-toolbar="" className="flex items-center justify-between mb-4 flex-wrap gap-3">
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                  <Building style={{ color: '#0ea5e9' }} size={20} />
-                  <h3 style={{ fontSize: '1.1rem', fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <Building className="text-sky-500" size={20} />
+                  <h3 className="text-lg font-extrabold m-0 text-ink">
                     Configured Office Geofence Locations
                   </h3>
-                  <span style={{ fontSize: '0.75rem', padding: '0.2rem 0.6rem', borderRadius: '12px', background: 'rgba(14, 165, 233, 0.1)', color: '#0ea5e9', fontWeight: 700 }}>
+                  <span className="text-xs px-2.5 py-0.5 rounded-full bg-sky-500/12 text-sky-600 dark:text-sky-400 font-bold tabular-nums">
                     {geofenceSettings.geofence_locations.length} {geofenceSettings.geofence_locations.length === 1 ? 'Location' : 'Locations'} Registered
                   </span>
                 </div>
-                <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '0.25rem 0 0 0' }}>
+                <p className="text-xs text-muted m-0 mt-1">
                   Campuses and manufacturing units where employee GPS punches are verified.
                 </p>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginLeft: 'auto', flexShrink: 0, justifyContent: 'flex-end' }}>
+              <div className="flex items-center gap-2 flex-wrap ml-auto shrink-0 justify-end">
                 {(isAdmin || isMasterAdmin) && (
                   <button
                     type="button"
                     onClick={handleOpenAddLocation}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.4rem',
-                      padding: '0.45rem 0.85rem',
-                      borderRadius: '8px',
-                      border: '1px solid #0ea5e9',
-                      background: 'rgba(14, 165, 233, 0.08)',
-                      color: '#0ea5e9',
-                      fontSize: '0.82rem',
-                      fontWeight: 700,
-                      cursor: 'pointer'
-                    }}
+                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-solid border-sky-500/50 bg-sky-500/10 hover:bg-sky-500/18 text-sky-600 dark:text-sky-400 text-[13px] font-bold cursor-pointer transition-colors"
                   >
                     <Plus size={15} /> Add Office Campus
                   </button>
@@ -11305,143 +9351,107 @@ export default function AttendanceModule({
             </div>
 
             {geofenceSettings.geofence_locations.length === 0 ? (
-              <div style={{
-                padding: '2.5rem 1rem',
-                textAlign: 'center',
-                background: 'var(--bg-primary)',
-                borderRadius: '12px',
-                border: '1px dashed var(--border-light)'
-              }}>
-                <MapPin size={36} color="var(--text-secondary)" style={{ margin: '0 auto 0.75rem auto', display: 'block', opacity: 0.6 }} />
-                <h4 style={{ margin: '0 0 0.35rem 0', fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+              <div className="py-10 px-4 text-center bg-canvas rounded-xl border border-dashed border-line">
+                <MapPin size={36} className="text-muted mx-auto mb-3 block opacity-60" />
+                <h4 className="m-0 mb-1.5 text-base font-bold text-ink">
                   No Office Locations Configured
                 </h4>
-                <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', margin: '0 0 1rem 0' }}>
+                <p className="text-[13px] text-muted m-0 mb-4">
                   Add your office or factory coordinates with an allowed boundary radius (e.g. 200m) to enforce attendance geofencing.
                 </p>
                 {(isAdmin || isMasterAdmin) && (
                   <button
                     type="button"
                     onClick={handleOpenAddLocation}
-                    style={{
-                      padding: '0.5rem 1rem',
-                      borderRadius: '8px',
-                      border: 'none',
-                      background: '#0ea5e9',
-                      color: '#ffffff',
-                      fontSize: '0.84rem',
-                      fontWeight: 700,
-                      cursor: 'pointer'
-                    }}
+                    className="px-4 py-2 rounded-lg border-0 bg-sky-500 hover:bg-sky-600 text-white text-[13px] font-bold cursor-pointer transition-colors"
                   >
                     + Add First Office Campus
                   </button>
                 )}
               </div>
             ) : (
-              <div style={{ overflowX: 'auto', border: '1px solid var(--border-light)', borderRadius: '10px' }}>
+              <AttendancePage
+                rows={geofenceSettings.geofence_locations} filters={[selectedShiftPolicyCompany, selectedShiftPolicyBranch]}>
+                {mapRows => (
                 <MobileTableView id="Attendance/AttendanceModule-GeofenceMaster" view={geofenceViewMode} hideToggle={true}>
-                  <table style={{ width: '100%', minWidth: `${getGeofenceTotalWidth()}px`, borderCollapse: 'collapse', fontSize: '0.83rem' }}>
+                  <table data-column-resize-managed="true" className="w-full table-fixed border-collapse text-left text-[13px]" style={{ minWidth: `${getGeofenceTotalWidth()}px` }}>
                     <thead>
-                      <tr style={{ background: 'var(--bg-primary)', borderBottom: '2px solid var(--border-light)', textAlign: 'left' }}>
-                        <th style={{ width: `${geofenceColWidths.name}px`, padding: '0.75rem 0.85rem', fontWeight: 700, position: 'relative', boxSizing: 'border-box' }}>
+                      <tr className="bg-canvas border-b-2 border-solid border-line text-left">
+                        <th className="py-3 px-3.5 font-bold relative box-border" style={{ width: `${geofenceColWidths.name}px` }}>
                           <span>Campus Name</span>
                           <ColumnResizer colKey="name" isResizing={geofenceResizingCol === 'name'} onResizeStart={handleGeofenceResizeStart} onReset={resetGeofenceColWidth} />
                         </th>
-                        <th style={{ width: `${geofenceColWidths.branch}px`, padding: '0.75rem 0.85rem', fontWeight: 700, position: 'relative', boxSizing: 'border-box' }}>
+                        <th className="py-3 px-3.5 font-bold relative box-border" style={{ width: `${geofenceColWidths.branch}px` }}>
                           <span>Branch / Plant</span>
                           <ColumnResizer colKey="branch" isResizing={geofenceResizingCol === 'branch'} onResizeStart={handleGeofenceResizeStart} onReset={resetGeofenceColWidth} />
                         </th>
-                        <th style={{ width: `${geofenceColWidths.coordinates}px`, padding: '0.75rem 0.85rem', fontWeight: 700, position: 'relative', boxSizing: 'border-box' }}>
+                        <th className="py-3 px-3.5 font-bold relative box-border" style={{ width: `${geofenceColWidths.coordinates}px` }}>
                           <span>GPS Coordinates</span>
                           <ColumnResizer colKey="coordinates" isResizing={geofenceResizingCol === 'coordinates'} onResizeStart={handleGeofenceResizeStart} onReset={resetGeofenceColWidth} />
                         </th>
-                        <th style={{ width: `${geofenceColWidths.radius}px`, padding: '0.75rem 0.85rem', fontWeight: 700, position: 'relative', boxSizing: 'border-box' }}>
+                        <th className="py-3 px-3.5 font-bold relative box-border" style={{ width: `${geofenceColWidths.radius}px` }}>
                           <span>Allowed Radius</span>
                           <ColumnResizer colKey="radius" isResizing={geofenceResizingCol === 'radius'} onResizeStart={handleGeofenceResizeStart} onReset={resetGeofenceColWidth} />
                         </th>
-                        <th style={{ width: `${geofenceColWidths.address}px`, padding: '0.75rem 0.85rem', fontWeight: 700, position: 'relative', boxSizing: 'border-box' }}>
+                        <th className="py-3 px-3.5 font-bold relative box-border" style={{ width: `${geofenceColWidths.address}px` }}>
                           <span>Address / Landmark</span>
                           <ColumnResizer colKey="address" isResizing={geofenceResizingCol === 'address'} onResizeStart={handleGeofenceResizeStart} onReset={resetGeofenceColWidth} />
                         </th>
-                        <th style={{ width: `${geofenceColWidths.status}px`, padding: '0.75rem 0.85rem', fontWeight: 700, position: 'relative', boxSizing: 'border-box' }}>
+                        <th className="py-3 px-3.5 font-bold relative box-border" style={{ width: `${geofenceColWidths.status}px` }}>
                           <span>Status</span>
                           <ColumnResizer colKey="status" isResizing={geofenceResizingCol === 'status'} onResizeStart={handleGeofenceResizeStart} onReset={resetGeofenceColWidth} />
                         </th>
-                        <th style={{ width: `${geofenceColWidths.actions}px`, padding: '0.75rem 0.85rem', fontWeight: 700, position: 'relative', boxSizing: 'border-box' }}>
+                        <th className="min-w-[110px] py-3 px-3.5 font-bold relative box-border">
                           <span>Actions</span>
-                          <ColumnResizer colKey="actions" isResizing={geofenceResizingCol === 'actions'} onResizeStart={handleGeofenceResizeStart} onReset={resetGeofenceColWidth} />
                         </th>
                       </tr>
                     </thead>
                     <tbody>
-                      {geofenceSettings.geofence_locations.map((loc, idx) => (
-                        <tr key={loc.id || idx} style={{ borderBottom: '1px solid var(--border-light)' }}>
-                          <td style={{ padding: '0.75rem 0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                              <MapPin size={16} color="#0ea5e9" />
+                      {mapRows((loc, idx) => (
+                        <tr key={loc.id || idx} className="border-b border-solid border-line hover:bg-view-raised/60 transition-colors">
+                          <td className="py-3 px-3.5 font-bold text-ink">
+                            <div className="flex items-center gap-1.5">
+                              <MapPin size={16} className="text-sky-500 shrink-0" />
                               <span>{loc.name}</span>
                             </div>
                           </td>
-                          <td style={{ padding: '0.75rem 0.85rem' }}>
-                            <span style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '0.35rem',
-                              padding: '0.25rem 0.6rem',
-                              borderRadius: '6px',
-                              background: 'var(--bg-secondary, rgba(14, 165, 233, 0.1))',
-                              color: 'var(--text-primary)',
-                              fontSize: '0.78rem',
-                              fontWeight: 600,
-                              border: '1px solid var(--border-light)'
-                            }}>
-                              <Building size={12} color="#0ea5e9" />
+                          <td className="py-3 px-3.5">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-view-raised text-ink text-xs font-semibold border border-solid border-line">
+                              <Building size={12} className="text-sky-500" />
                               <span>{loc.branch_name || (selectedShiftPolicyBranch !== 'All Branches' ? selectedShiftPolicyBranch : 'All Branches')}</span>
                             </span>
                           </td>
-                          <td style={{ padding: '0.75rem 0.85rem' }}>
+                          <td className="py-3 px-3.5">
                             <a
                               href={`https://www.google.com/maps?q=${loc.latitude},${loc.longitude}`}
                               target="_blank"
                               rel="noreferrer"
-                              style={{ fontFamily: 'monospace', fontWeight: 600, color: '#0ea5e9', textDecoration: 'none' }}
+                              className="font-mono font-semibold text-sky-600 dark:text-sky-400 no-underline hover:underline tabular-nums"
                             >
                               {Number(loc.latitude).toFixed(4)}, {Number(loc.longitude).toFixed(4)} ↗
                             </a>
                           </td>
-                          <td style={{ padding: '0.75rem 0.85rem', fontWeight: 700, color: '#16a34a' }}>
+                          <td className="py-3 px-3.5 font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
                             {loc.radius_meters || 200} Meters
                           </td>
-                          <td style={{ padding: '0.75rem 0.85rem', color: 'var(--text-secondary)' }}>
+                          <td className="py-3 px-3.5 text-muted">
                             {loc.address || '—'}
                           </td>
-                          <td style={{ padding: '0.75rem 0.85rem' }}>
+                          <td className="py-3 px-3.5">
                             {loc.is_active !== false ? (
-                              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#16a34a' }}>🟢 Active</span>
+                              <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">🟢 Active</span>
                             ) : (
-                              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>⚪ Inactive</span>
+                              <span className="text-xs text-muted">⚪ Inactive</span>
                             )}
                           </td>
-                          <td style={{ padding: '0.75rem 0.85rem' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                          <td className="py-3 px-3.5">
+                            <div className="flex items-center gap-1.5">
                               {(isAdmin || isMasterAdmin) && (
                                 <>
                                   <button
                                     type="button"
                                     onClick={() => handleEditLocation(idx)}
-                                    style={{
-                                      display: 'flex',
-                                      alignItems: 'center',
-                                      gap: '0.2rem',
-                                      padding: '0.3rem 0.55rem',
-                                      borderRadius: '6px',
-                                      border: '1px solid var(--border-light)',
-                                      background: 'var(--bg-surface)',
-                                      color: 'var(--text-primary)',
-                                      fontSize: '0.75rem',
-                                      cursor: 'pointer'
-                                    }}
+                                    className="crm-saas-btn-secondary flex items-center gap-1 px-2.5 py-1 rounded-md border border-solid border-line text-xs cursor-pointer"
                                     title="Edit Location"
                                   >
                                     <Edit2 size={12} /> Edit
@@ -11449,17 +9459,7 @@ export default function AttendanceModule({
                                   <button
                                     type="button"
                                     onClick={() => handleRemoveLocation(idx)}
-                                    style={{
-                                      display: 'flex',
-                                      alignItems: 'center',
-                                      padding: '0.3rem 0.55rem',
-                                      borderRadius: '6px',
-                                      border: '1px solid rgba(239, 68, 68, 0.3)',
-                                      background: 'rgba(239, 68, 68, 0.08)',
-                                      color: '#ef4444',
-                                      fontSize: '0.75rem',
-                                      cursor: 'pointer'
-                                    }}
+                                    className="flex items-center px-2 py-1 rounded-md border border-solid border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 text-xs cursor-pointer transition-colors"
                                     title="Remove Location"
                                   >
                                     <Trash2 size={12} />
@@ -11473,42 +9473,23 @@ export default function AttendanceModule({
                     </tbody>
                   </table>
                 </MobileTableView>
-              </div>
+                 )}
+              </AttendancePage>
             )}
           </div>
 
           {/* Add / Edit Office Campus Modal */}
           {showLocationModal && (
-            <div style={{
-              position: 'fixed',
-              inset: 0,
-              backgroundColor: 'rgba(0,0,0,0.65)',
-              backdropFilter: 'blur(4px)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              zIndex: 9999,
-              padding: '1rem'
-            }}>
-              <div className="card" style={{
-                width: '100%',
-                maxWidth: '560px',
-                background: 'var(--bg-surface)',
-                borderRadius: '16px',
-                border: '1px solid var(--border-light)',
-                padding: '1.5rem',
-                boxShadow: '0 20px 40px rgba(0,0,0,0.35)',
-                maxHeight: '90vh',
-                overflowY: 'auto'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem', borderBottom: '1px solid var(--border-light)', paddingBottom: '0.75rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                    <MapPin size={22} color="#0ea5e9" />
+            <div className="crm-saas-modal-backdrop fixed inset-0 z-[9999] flex items-center justify-center p-4">
+              <div data-panel-dialog="" className="crm-saas-modal w-full max-w-[560px] rounded-2xl p-6 max-h-[90vh] overflow-y-auto">
+                <div data-panel-toolbar="" className="flex items-center justify-between mb-5 border-b border-solid border-line pb-3">
+                  <div className="flex items-center gap-2.5">
+                    <MapPin size={22} className="text-sky-500" />
                     <div>
-                      <h3 style={{ fontSize: '1.15rem', fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>
+                      <h3 className="text-lg font-extrabold m-0 text-ink">
                         {editingLocationIndex !== null ? 'Edit Office Geofence' : 'Add Office Geofence Campus'}
                       </h3>
-                      <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', margin: '0.15rem 0 0 0' }}>
+                      <p className="text-xs text-muted m-0 mt-0.5">
                         Set campus coordinates and allowed check-in radius
                       </p>
                     </div>
@@ -11516,32 +9497,22 @@ export default function AttendanceModule({
                   <button
                     type="button"
                     onClick={() => setShowLocationModal(false)}
-                    style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}
+                    className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-1 rounded-lg transition-colors"
                   >
                     <X size={20} />
                   </button>
                 </div>
 
-                <form onSubmit={handleSaveLocationForm} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                <form onSubmit={handleSaveLocationForm} className="flex flex-col gap-4">
                   {/* Branch / Plant Selector */}
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
+                    <label className="block text-[13px] font-semibold text-ink mb-1.5">
                       Branch / Manufacturing Plant *
                     </label>
                     <select
+                      className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm font-semibold outline-none"
                       value={locationForm.branch_name || selectedShiftPolicyBranch}
                       onChange={(e) => setLocationForm({ ...locationForm, branch_name: e.target.value })}
-                      style={{
-                        width: '100%',
-                        padding: '0.55rem 0.75rem',
-                        borderRadius: '8px',
-                        border: '1px solid var(--border-light)',
-                        background: 'var(--bg-primary)',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.85rem',
-                        fontWeight: 600,
-                        outline: 'none'
-                      }}
                     >
                       {(effectiveBranchAccess?.isAllBranches || isAdmin || isMasterAdmin || scopedPolicyBranches.length > 1) && (
                         <option value="All Branches">All Branches (Company-wide Default)</option>
@@ -11559,133 +9530,85 @@ export default function AttendanceModule({
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
+                    <label className="block text-[13px] font-semibold text-ink mb-1.5">
                       Campus / Unit Name *
                     </label>
                     <input
+                      className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm"
                       type="text"
                       required
                       placeholder="e.g. Ludhiana Main Plant (NSMLR)"
                       value={locationForm.name}
                       onChange={(e) => setLocationForm({ ...locationForm, name: e.target.value })}
-                      style={{
-                        width: '100%',
-                        padding: '0.55rem 0.75rem',
-                        borderRadius: '8px',
-                        border: '1px solid var(--border-light)',
-                        background: 'var(--bg-primary)',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.85rem'
-                      }}
                     />
                   </div>
 
                   {/* Coordinates with Auto-Detect */}
                   <div>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
-                      <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                    <div data-panel-toolbar="" className="flex items-center justify-between mb-1.5 gap-2">
+                      <label className="text-[13px] font-semibold text-ink">
                         GPS Coordinates (Latitude & Longitude) *
                       </label>
                       <button
                         type="button"
                         onClick={handleFetchCurrentCoordsForForm}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.3rem',
-                          background: 'transparent',
-                          border: 'none',
-                          color: '#0ea5e9',
-                          cursor: 'pointer',
-                          fontSize: '0.78rem',
-                          fontWeight: 700
-                        }}
+                        className="flex items-center gap-1 bg-transparent border-0 text-sky-600 dark:text-sky-400 hover:underline cursor-pointer text-xs font-bold"
                       >
                         <Navigation size={13} /> Auto-Fill Current Device GPS
                       </button>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                    <div data-form-grid="" className="grid grid-cols-2 gap-3">
                       <input
+                        className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm tabular-nums"
                         type="number"
                         step="any"
                         required
                         placeholder="Latitude (e.g. 30.9010)"
                         value={locationForm.latitude}
                         onChange={(e) => setLocationForm({ ...locationForm, latitude: e.target.value })}
-                        style={{
-                          width: '100%',
-                          padding: '0.55rem 0.75rem',
-                          borderRadius: '8px',
-                          border: '1px solid var(--border-light)',
-                          background: 'var(--bg-primary)',
-                          color: 'var(--text-primary)',
-                          fontSize: '0.85rem'
-                        }}
                       />
                       <input
+                        className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm tabular-nums"
                         type="number"
                         step="any"
                         required
                         placeholder="Longitude (e.g. 75.8573)"
                         value={locationForm.longitude}
                         onChange={(e) => setLocationForm({ ...locationForm, longitude: e.target.value })}
-                        style={{
-                          width: '100%',
-                          padding: '0.55rem 0.75rem',
-                          borderRadius: '8px',
-                          border: '1px solid var(--border-light)',
-                          background: 'var(--bg-primary)',
-                          color: 'var(--text-primary)',
-                          fontSize: '0.85rem'
-                        }}
                       />
                     </div>
                   </div>
 
                   {/* Allowed Radius */}
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
+                    <label className="block text-[13px] font-semibold text-ink mb-1.5">
                       Allowed Check-in Radius (Meters) *
                     </label>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem' }}>
+                    <div className="flex items-center gap-2 mb-1.5">
                       <input
+                        className="crm-saas-input w-[120px] px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm font-bold tabular-nums"
                         type="number"
                         min="20"
                         max="10000"
                         required
                         value={locationForm.radius_meters}
                         onChange={(e) => setLocationForm({ ...locationForm, radius_meters: Number(e.target.value) })}
-                        style={{
-                          width: '120px',
-                          padding: '0.55rem 0.75rem',
-                          borderRadius: '8px',
-                          border: '1px solid var(--border-light)',
-                          background: 'var(--bg-primary)',
-                          color: 'var(--text-primary)',
-                          fontSize: '0.85rem',
-                          fontWeight: 700
-                        }}
                       />
-                      <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Meters</span>
+                      <span className="text-[13px] text-muted">Meters</span>
                     </div>
 
-                    <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                    <div className="flex gap-1.5 flex-wrap">
                       {[100, 200, 300, 500, 1000].map((r) => (
                         <button
                           key={r}
                           type="button"
                           onClick={() => setLocationForm({ ...locationForm, radius_meters: r })}
-                          style={{
-                            padding: '0.25rem 0.6rem',
-                            borderRadius: '6px',
-                            border: locationForm.radius_meters === r ? '1px solid #0ea5e9' : '1px solid var(--border-light)',
-                            background: locationForm.radius_meters === r ? 'rgba(14, 165, 233, 0.15)' : 'var(--bg-primary)',
-                            color: locationForm.radius_meters === r ? '#0ea5e9' : 'var(--text-secondary)',
-                            fontSize: '0.76rem',
-                            fontWeight: 600,
-                            cursor: 'pointer'
-                          }}
+                          className={`px-2.5 py-1 rounded-md border border-solid text-xs font-semibold cursor-pointer tabular-nums transition-colors ${
+                            locationForm.radius_meters === r
+                              ? 'border-sky-500 bg-sky-500/15 text-sky-600 dark:text-sky-400'
+                              : 'border-line bg-canvas text-muted hover:text-ink'
+                          }`}
                         >
                           {r}m {r === 200 ? '(Recommended)' : ''}
                         </button>
@@ -11695,67 +9618,41 @@ export default function AttendanceModule({
 
                   {/* Address */}
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
+                    <label className="block text-[13px] font-semibold text-ink mb-1.5">
                       Plant Address / Landmark
                     </label>
                     <input
+                      className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm"
                       type="text"
                       placeholder="e.g. Focal Point Phase V, Ludhiana"
                       value={locationForm.address}
                       onChange={(e) => setLocationForm({ ...locationForm, address: e.target.value })}
-                      style={{
-                        width: '100%',
-                        padding: '0.55rem 0.75rem',
-                        borderRadius: '8px',
-                        border: '1px solid var(--border-light)',
-                        background: 'var(--bg-primary)',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.85rem'
-                      }}
                     />
                   </div>
 
                   {/* Active Status */}
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer', fontSize: '0.84rem', fontWeight: 600 }}>
+                  <label className="flex items-center gap-2 cursor-pointer text-[13px] font-semibold text-ink">
                     <input
                       type="checkbox"
                       checked={locationForm.is_active}
                       onChange={(e) => setLocationForm({ ...locationForm, is_active: e.target.checked })}
-                      style={{ width: '16px', height: '16px' }}
+                      className="w-4 h-4"
                     />
                     Location is Active
                   </label>
 
                   {/* Actions */}
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.75rem', borderTop: '1px solid var(--border-light)', paddingTop: '1rem' }}>
+                  <div className="flex items-center justify-end gap-3 border-t border-solid border-line pt-4">
                     <button
                       type="button"
                       onClick={() => setShowLocationModal(false)}
-                      style={{
-                        padding: '0.55rem 1rem',
-                        borderRadius: '8px',
-                        border: '1px solid var(--border-light)',
-                        background: 'var(--bg-primary)',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.85rem',
-                        fontWeight: 600,
-                        cursor: 'pointer'
-                      }}
+                      className="crm-saas-btn-secondary px-4 py-2 rounded-lg border border-solid border-line text-[13px] font-semibold cursor-pointer"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
-                      style={{
-                        padding: '0.55rem 1.25rem',
-                        borderRadius: '8px',
-                        border: 'none',
-                        background: '#0ea5e9',
-                        color: '#ffffff',
-                        fontSize: '0.85rem',
-                        fontWeight: 700,
-                        cursor: 'pointer'
-                      }}
+                      className="px-5 py-2 rounded-lg border-0 bg-sky-500 hover:bg-sky-600 text-white text-[13px] font-bold cursor-pointer transition-colors"
                     >
                       {editingLocationIndex !== null ? 'Save Changes' : 'Add Campus'}
                     </button>
@@ -11772,78 +9669,49 @@ export default function AttendanceModule({
       {/* MODAL 1: APPLY MISSING ATTENDANCE / REGULARIZATION */}
       {/* ========================================================================================= */}
       {showApplyModal && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          backgroundColor: 'rgba(0,0,0,0.6)',
-          backdropFilter: 'blur(4px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 9999,
-          padding: '1rem'
-        }}>
-          <div className="card" style={{
-            width: '100%',
-            maxWidth: '520px',
-            background: 'var(--bg-surface)',
-            borderRadius: '16px',
-            border: '1px solid var(--border-light)',
-            padding: '1.5rem',
-            boxShadow: '0 20px 40px rgba(0,0,0,0.3)',
-            maxHeight: '90vh',
-            overflowY: 'auto'
-          }}>
+        <div className="crm-saas-modal-backdrop fixed inset-0 z-[9999] flex items-center justify-center p-4">
+          <div data-panel-dialog="" className="crm-saas-modal w-full max-w-[520px] rounded-2xl p-6 max-h-[90vh] overflow-y-auto">
             
             {/* Modal Header */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem', borderBottom: '1px solid var(--border-light)', paddingBottom: '0.75rem' }}>
+            <div data-panel-toolbar="" className="flex items-center justify-between mb-5 border-b border-solid border-line pb-3">
               <div>
-                <h3 style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0 }}>Apply Missing Attendance</h3>
-                <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', margin: '0.15rem 0 0 0' }}>
+                <h3 className="text-lg font-bold m-0 text-ink">Apply Missing Attendance</h3>
+                <p className="text-xs text-muted m-0 mt-0.5">
                   Request HOD approval for missed in/out punches
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowApplyModal(false)}
-                style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}
+                className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-1 rounded-lg transition-colors"
               >
                 <X size={20} />
               </button>
             </div>
 
-            <form onSubmit={handleSubmitRegularization} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <form onSubmit={handleSubmitRegularization} className="flex flex-col gap-4">
               
               {/* Date */}
               <div>
-                <label style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '0.35rem' }}>
+                <label className="text-[13px] font-semibold text-muted block mb-1.5">
                   Date of Missing Attendance *
                 </label>
                 <input
+                  className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm outline-none tabular-nums"
                   type="date"
                   required
                   max={getTodayDateString()}
                   value={applyForm.attendanceDate}
                   onChange={(e) => setApplyForm({ ...applyForm, attendanceDate: e.target.value })}
-                  style={{
-                    width: '100%',
-                    padding: '0.55rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-primary)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.88rem',
-                    outline: 'none'
-                  }}
                 />
               </div>
 
               {/* Request Type */}
               <div>
-                <label style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '0.35rem' }}>
+                <label className="text-[13px] font-semibold text-muted block mb-1.5">
                   What punch was missed? *
                 </label>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.5rem' }}>
+                <div data-form-grid="" className="grid grid-cols-3 gap-2">
                   {[
                     { id: 'MISSED_IN', label: 'Missed In' },
                     { id: 'MISSED_OUT', label: 'Missed Out' },
@@ -11853,16 +9721,11 @@ export default function AttendanceModule({
                       key={t.id}
                       type="button"
                       onClick={() => setApplyForm({ ...applyForm, requestType: t.id })}
-                      style={{
-                        padding: '0.5rem',
-                        borderRadius: '8px',
-                        border: applyForm.requestType === t.id ? '2px solid var(--accent-color)' : '1px solid var(--border-light)',
-                        background: applyForm.requestType === t.id ? 'var(--nav-active-bg)' : 'var(--bg-primary)',
-                        color: applyForm.requestType === t.id ? 'var(--accent-color)' : 'var(--text-primary)',
-                        fontWeight: 600,
-                        fontSize: '0.78rem',
-                        cursor: 'pointer'
-                      }}
+                      className={`p-2 rounded-lg border border-solid font-semibold text-xs cursor-pointer transition-all ${
+                        applyForm.requestType === t.id
+                          ? 'border-accent bg-accent/12 text-accent ring-1 ring-accent/40'
+                          : 'border-line bg-canvas text-ink hover:border-accent/40'
+                      }`}
                     >
                       {t.label}
                     </button>
@@ -11871,51 +9734,33 @@ export default function AttendanceModule({
               </div>
 
               {/* Requested In Time & Out Time */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+              <div data-form-grid="" className="grid grid-cols-2 gap-3">
                 {(applyForm.requestType === 'MISSED_IN' || applyForm.requestType === 'BOTH') && (
                   <div>
-                    <label style={{ fontSize: '0.82rem', fontWeight: 600, color: '#16a34a', display: 'block', marginBottom: '0.35rem' }}>
+                    <label className="text-[13px] font-semibold text-emerald-600 dark:text-emerald-400 block mb-1.5">
                       Correct In Time *
                     </label>
                     <input
+                      className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm outline-none tabular-nums"
                       type="time"
                       required
                       value={applyForm.requestedInTime}
                       onChange={(e) => setApplyForm({ ...applyForm, requestedInTime: e.target.value })}
-                      style={{
-                        width: '100%',
-                        padding: '0.55rem 0.75rem',
-                        borderRadius: '8px',
-                        border: '1px solid var(--border-light)',
-                        background: 'var(--bg-primary)',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.88rem',
-                        outline: 'none'
-                      }}
                     />
                   </div>
                 )}
 
                 {(applyForm.requestType === 'MISSED_OUT' || applyForm.requestType === 'BOTH') && (
                   <div>
-                    <label style={{ fontSize: '0.82rem', fontWeight: 600, color: '#dc2626', display: 'block', marginBottom: '0.35rem' }}>
+                    <label className="text-[13px] font-semibold text-red-600 dark:text-red-400 block mb-1.5">
                       Correct Out Time *
                     </label>
                     <input
+                      className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm outline-none tabular-nums"
                       type="time"
                       required
                       value={applyForm.requestedOutTime}
                       onChange={(e) => setApplyForm({ ...applyForm, requestedOutTime: e.target.value })}
-                      style={{
-                        width: '100%',
-                        padding: '0.55rem 0.75rem',
-                        borderRadius: '8px',
-                        border: '1px solid var(--border-light)',
-                        background: 'var(--bg-primary)',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.88rem',
-                        outline: 'none'
-                      }}
                     />
                   </div>
                 )}
@@ -11923,22 +9768,13 @@ export default function AttendanceModule({
 
               {/* Reason Category */}
               <div>
-                <label style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '0.35rem' }}>
+                <label className="text-[13px] font-semibold text-muted block mb-1.5">
                   Reason Category *
                 </label>
                 <select
+                  className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm outline-none"
                   value={applyForm.reasonType}
                   onChange={(e) => setApplyForm({ ...applyForm, reasonType: e.target.value })}
-                  style={{
-                    width: '100%',
-                    padding: '0.55rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-primary)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.88rem',
-                    outline: 'none'
-                  }}
                 >
                   {REASON_CATEGORIES.map(c => (
                     <option key={c} value={c}>{c}</option>
@@ -11948,74 +9784,44 @@ export default function AttendanceModule({
 
               {/* Explanation Textarea */}
               <div>
-                <label style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '0.35rem' }}>
+                <label className="text-[13px] font-semibold text-muted block mb-1.5">
                   Explanation & Details for HOD *
                 </label>
                 <textarea
+                  className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm outline-none resize-y"
                   rows={3}
                   required
                   placeholder="Explain why you missed punching in/out and provide necessary context..."
                   value={applyForm.reasonDetails}
                   onChange={(e) => setApplyForm({ ...applyForm, reasonDetails: e.target.value })}
-                  style={{
-                    width: '100%',
-                    padding: '0.55rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-primary)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.85rem',
-                    outline: 'none',
-                    resize: 'vertical'
-                  }}
                 />
               </div>
 
               {/* Error or Success feedback */}
               {applyError && (
-                <div style={{ padding: '0.6rem', borderRadius: '8px', background: '#fee2e2', color: '#991b1b', fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                <div className="p-2.5 rounded-lg bg-red-500/12 border border-solid border-red-500/25 text-red-700 dark:text-red-300 text-[13px] flex items-center gap-1.5">
                   <AlertCircle size={15} /> {applyError}
                 </div>
               )}
               {applySuccess && (
-                <div style={{ padding: '0.6rem', borderRadius: '8px', background: '#dcfce7', color: '#166534', fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                <div className="p-2.5 rounded-lg bg-emerald-500/12 border border-solid border-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-[13px] flex items-center gap-1.5">
                   <CheckCircle2 size={15} /> {applySuccess}
                 </div>
               )}
 
               {/* Submit Buttons */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.5rem' }}>
+              <div className="flex items-center justify-end gap-3 mt-1">
                 <button
                   type="button"
                   onClick={() => setShowApplyModal(false)}
-                  style={{
-                    padding: '0.55rem 1rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-primary)',
-                    color: 'var(--text-secondary)',
-                    fontSize: '0.85rem',
-                    cursor: 'pointer'
-                  }}
+                  className="crm-saas-btn-secondary px-4 py-2 rounded-lg border border-solid border-line text-[13px] font-semibold cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={applying}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.4rem',
-                    padding: '0.55rem 1.25rem',
-                    borderRadius: '8px',
-                    border: 'none',
-                    background: 'var(--accent-color)',
-                    color: '#ffffff',
-                    fontSize: '0.85rem',
-                    fontWeight: 600,
-                    cursor: applying ? 'not-allowed' : 'pointer'
-                  }}
+                  className="crm-saas-btn-primary flex items-center gap-1.5 px-5 py-2 rounded-lg border-0 text-white text-[13px] font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <Send size={15} /> {applying ? 'Submitting...' : 'Submit to HOD'}
                 </button>
@@ -12030,97 +9836,56 @@ export default function AttendanceModule({
       {/* MODAL 2: HOD ACTION (APPROVE / REJECT) */}
       {/* ========================================================================================= */}
       {actionModal && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          backgroundColor: 'rgba(0,0,0,0.6)',
-          backdropFilter: 'blur(4px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 9999,
-          padding: '1rem'
-        }}>
-          <div className="card" style={{
-            width: '100%',
-            maxWidth: '460px',
-            background: 'var(--bg-surface)',
-            borderRadius: '16px',
-            border: '1px solid var(--border-light)',
-            padding: '1.5rem',
-            boxShadow: '0 20px 40px rgba(0,0,0,0.3)'
-          }}>
+        <div className="crm-saas-modal-backdrop fixed inset-0 z-[9999] flex items-center justify-center p-4">
+          <div data-panel-dialog="" className="crm-saas-modal w-full max-w-[460px] rounded-2xl p-6">
             
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '1rem' }}>
-              <div style={{
-                width: '36px',
-                height: '36px',
-                borderRadius: '10px',
-                background: actionModal.type === 'APPROVE' ? '#dcfce7' : '#fee2e2',
-                color: actionModal.type === 'APPROVE' ? '#166534' : '#991b1b',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}>
+            <div className="flex items-center gap-2.5 mb-4">
+              <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                actionModal.type === 'APPROVE'
+                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-red-500/15 text-red-700 dark:text-red-300'
+              }`}>
                 {actionModal.type === 'APPROVE' ? <CheckCircle2 size={20} /> : <XCircle size={20} />}
               </div>
               <div>
-                <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0 }}>
+                <h3 className="text-lg font-bold m-0 text-ink">
                   {actionModal.type === 'APPROVE' ? 'Approve Regularization' : 'Reject Regularization'}
                 </h3>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                  Employee: <strong>{actionModal.request?.emp_name}</strong> • Date: <strong>{actionModal.request?.attendance_date}</strong>
+                <span className="text-xs text-muted">
+                  Employee: <strong className="text-ink">{actionModal.request?.emp_name}</strong> • Date: <strong className="text-ink tabular-nums">{actionModal.request?.attendance_date}</strong>
                 </span>
               </div>
             </div>
 
             {actionModal.type === 'APPROVE' ? (
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-primary)', lineHeight: 1.5, marginBottom: '1rem' }}>
+              <p className="text-sm text-ink leading-relaxed m-0 mb-4">
                 Approving this request will <strong>immediately update this employee's attendance record</strong> on <strong>{actionModal.request?.attendance_date}</strong> with the requested punch times.
               </p>
             ) : (
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-primary)', lineHeight: 1.5, marginBottom: '1rem' }}>
+              <p className="text-sm text-ink leading-relaxed m-0 mb-4">
                 Please specify the reason for rejecting this regularization request.
               </p>
             )}
 
-            <div style={{ marginBottom: '1.25rem' }}>
-              <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '0.35rem' }}>
+            <div className="mb-5">
+              <label className="text-xs font-semibold text-muted block mb-1.5">
                 HOD Remarks {actionModal.type === 'REJECT' ? '*' : '(Optional)'}
               </label>
               <textarea
+                className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm outline-none resize-y"
                 rows={2}
                 placeholder={actionModal.type === 'APPROVE' ? 'e.g., Approved, verified with client schedule.' : 'e.g., Rejected due to unverified attendance.'}
                 value={actionRemarks}
                 onChange={(e) => setActionRemarks(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '0.5rem 0.75rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light)',
-                  background: 'var(--bg-primary)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.85rem',
-                  outline: 'none',
-                  resize: 'vertical'
-                }}
               />
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.75rem' }}>
+            <div className="flex items-center justify-end gap-3">
               <button
                 type="button"
                 disabled={processingAction}
                 onClick={() => { setActionModal(null); setActionRemarks(''); }}
-                style={{
-                  padding: '0.5rem 1rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light)',
-                  background: 'var(--bg-primary)',
-                  color: 'var(--text-secondary)',
-                  fontSize: '0.85rem',
-                  cursor: 'pointer'
-                }}
+                className="crm-saas-btn-secondary px-4 py-2 rounded-lg border border-solid border-line text-[13px] font-semibold cursor-pointer"
               >
                 Cancel
               </button>
@@ -12128,16 +9893,9 @@ export default function AttendanceModule({
                 type="button"
                 disabled={processingAction}
                 onClick={handleExecuteHodAction}
-                style={{
-                  padding: '0.5rem 1.25rem',
-                  borderRadius: '8px',
-                  border: 'none',
-                  background: actionModal.type === 'APPROVE' ? '#16a34a' : '#dc2626',
-                  color: '#ffffff',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  cursor: processingAction ? 'not-allowed' : 'pointer'
-                }}
+                className={`px-5 py-2 rounded-lg border-0 text-white text-[13px] font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 transition-colors ${
+                  actionModal.type === 'APPROVE' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-red-600 hover:bg-red-700'
+                }`}
               >
                 {processingAction ? 'Processing...' : (actionModal.type === 'APPROVE' ? 'Confirm Approval' : 'Confirm Rejection')}
               </button>
@@ -12151,97 +9909,56 @@ export default function AttendanceModule({
       {/* MODAL 3: BULK HOD ACTION (BATCH APPROVE / BATCH REJECT) */}
       {/* ========================================================================================= */}
       {bulkActionModal && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          backgroundColor: 'rgba(0,0,0,0.6)',
-          backdropFilter: 'blur(4px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 9999,
-          padding: '1rem'
-        }}>
-          <div className="card" style={{
-            width: '100%',
-            maxWidth: '480px',
-            background: 'var(--bg-surface)',
-            borderRadius: '16px',
-            border: '1px solid var(--border-light)',
-            padding: '1.5rem',
-            boxShadow: '0 20px 40px rgba(0,0,0,0.3)'
-          }}>
+        <div className="crm-saas-modal-backdrop fixed inset-0 z-[9999] flex items-center justify-center p-4">
+          <div data-panel-dialog="" className="crm-saas-modal w-full max-w-[480px] rounded-2xl p-6">
             
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '1rem' }}>
-              <div style={{
-                width: '38px',
-                height: '38px',
-                borderRadius: '10px',
-                background: bulkActionModal.type === 'APPROVE' ? '#dcfce7' : '#fee2e2',
-                color: bulkActionModal.type === 'APPROVE' ? '#166534' : '#991b1b',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}>
+            <div className="flex items-center gap-2.5 mb-4">
+              <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                bulkActionModal.type === 'APPROVE'
+                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-red-500/15 text-red-700 dark:text-red-300'
+              }`}>
                 {bulkActionModal.type === 'APPROVE' ? <CheckCircle2 size={22} /> : <XCircle size={22} />}
               </div>
               <div>
-                <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0 }}>
+                <h3 className="text-lg font-bold m-0 text-ink">
                   {bulkActionModal.type === 'APPROVE' ? 'Batch Approve Requests' : 'Batch Reject Requests'}
                 </h3>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                  Total Selected: <strong>{selectedHodRequests.size} requests</strong>
+                <span className="text-xs text-muted">
+                  Total Selected: <strong className="text-ink tabular-nums">{selectedHodRequests.size} requests</strong>
                 </span>
               </div>
             </div>
 
             {bulkActionModal.type === 'APPROVE' ? (
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-primary)', lineHeight: 1.5, marginBottom: '1rem' }}>
-                Are you sure you want to approve all <strong>{selectedHodRequests.size}</strong> selected regularization requests? This will <strong>instantly update all attendance records</strong> for their respective dates.
+              <p className="text-sm text-ink leading-relaxed m-0 mb-4">
+                Are you sure you want to approve all <strong className="tabular-nums">{selectedHodRequests.size}</strong> selected regularization requests? This will <strong>instantly update all attendance records</strong> for their respective dates.
               </p>
             ) : (
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-primary)', lineHeight: 1.5, marginBottom: '1rem' }}>
-                Please specify a reason for batch rejecting <strong>{selectedHodRequests.size}</strong> selected requests.
+              <p className="text-sm text-ink leading-relaxed m-0 mb-4">
+                Please specify a reason for batch rejecting <strong className="tabular-nums">{selectedHodRequests.size}</strong> selected requests.
               </p>
             )}
 
-            <div style={{ marginBottom: '1.25rem' }}>
-              <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '0.35rem' }}>
+            <div className="mb-5">
+              <label className="text-xs font-semibold text-muted block mb-1.5">
                 Batch Remarks {bulkActionModal.type === 'REJECT' ? '*' : '(Optional)'}
               </label>
               <textarea
+                className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm outline-none resize-y"
                 rows={2}
                 placeholder={bulkActionModal.type === 'APPROVE' ? 'e.g., Bulk approved after team verification.' : 'e.g., Rejected due to invalid punch requests.'}
                 value={bulkRemarks}
                 onChange={(e) => setBulkRemarks(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '0.5rem 0.75rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light)',
-                  background: 'var(--bg-primary)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.85rem',
-                  outline: 'none',
-                  resize: 'vertical'
-                }}
               />
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.75rem' }}>
+            <div className="flex items-center justify-end gap-3">
               <button
                 type="button"
                 disabled={bulkActionLoading}
                 onClick={() => { setBulkActionModal(null); setBulkRemarks(''); }}
-                style={{
-                  padding: '0.5rem 1rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light)',
-                  background: 'var(--bg-primary)',
-                  color: 'var(--text-secondary)',
-                  fontSize: '0.85rem',
-                  cursor: 'pointer'
-                }}
+                className="crm-saas-btn-secondary px-4 py-2 rounded-lg border border-solid border-line text-[13px] font-semibold cursor-pointer"
               >
                 Cancel
               </button>
@@ -12249,16 +9966,9 @@ export default function AttendanceModule({
                 type="button"
                 disabled={bulkActionLoading}
                 onClick={handleProcessBulkHodAction}
-                style={{
-                  padding: '0.5rem 1.25rem',
-                  borderRadius: '8px',
-                  border: 'none',
-                  background: bulkActionModal.type === 'APPROVE' ? '#16a34a' : '#dc2626',
-                  color: '#ffffff',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  cursor: bulkActionLoading ? 'not-allowed' : 'pointer'
-                }}
+                className={`px-5 py-2 rounded-lg border-0 text-white text-[13px] font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 transition-colors ${
+                  bulkActionModal.type === 'APPROVE' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-red-600 hover:bg-red-700'
+                }`}
               >
                 {bulkActionLoading ? 'Processing Batch...' : (bulkActionModal.type === 'APPROVE' ? `Confirm Approve (${selectedHodRequests.size})` : `Confirm Reject (${selectedHodRequests.size})`)}
               </button>
@@ -12270,55 +9980,23 @@ export default function AttendanceModule({
 
       {/* Modal 1: Apply Leave Modal */}
       {showApplyLeaveModal && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(0, 0, 0, 0.65)',
-          zIndex: 9999,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '1rem',
-          backdropFilter: 'blur(3px)'
-        }}>
-          <div className="card" style={{
-            background: 'var(--bg-surface)',
-            border: '1px solid var(--border-light)',
-            borderRadius: '16px',
-            padding: '1.5rem',
-            maxWidth: '560px',
-            width: '100%',
-            maxHeight: '90vh',
-            overflowY: 'auto',
-            boxShadow: '0 20px 40px rgba(0,0,0,0.3)'
-          }}>
+        <div className="crm-saas-modal-backdrop fixed inset-0 z-[9999] flex items-center justify-center p-4">
+          <div data-panel-dialog="" className="crm-saas-modal w-full max-w-[560px] max-h-[90vh] overflow-y-auto rounded-2xl p-6">
             {/* Header */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                <div style={{
-                  width: '38px',
-                  height: '38px',
-                  borderRadius: '10px',
-                  background: 'rgba(37, 99, 235, 0.1)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: 'var(--accent-color, #2563eb)'
-                }}>
+            <div data-panel-toolbar="" className="flex items-center justify-between mb-5">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-xl bg-accent/12 flex items-center justify-center text-accent shrink-0">
                   <Calendar size={20} />
                 </div>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)' }}>Apply for Leave</h3>
-                  <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Submit official leave request to your HOD</p>
+                  <h3 className="m-0 text-lg font-bold text-ink">Apply for Leave</h3>
+                  <p className="m-0 text-xs text-muted">Submit official leave request to your HOD</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setShowApplyLeaveModal(false)}
-                style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}
+                className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-1 rounded-lg transition-colors"
               >
                 <X size={20} />
               </button>
@@ -12326,60 +10004,43 @@ export default function AttendanceModule({
 
             {/* Mini Balance Ledger Overview */}
             {leaveBalance && (
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(3, 1fr)',
-                gap: '0.6rem',
-                padding: '0.75rem',
-                background: 'var(--bg-primary)',
-                borderRadius: '10px',
-                border: '1px solid var(--border-light)',
-                marginBottom: '1.25rem'
-              }}>
-                <div style={{ textAlign: 'center' }}>
-                  <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Casual (CL)</div>
-                  <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#2563eb' }}>{leaveBalance.cl?.remaining ?? 0} <span style={{ fontSize: '0.7rem', fontWeight: 500, color: 'var(--text-secondary)' }}>/ {leaveBalance.cl?.quota ?? 8}</span></div>
+              <div data-form-grid="" className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3 bg-canvas rounded-xl border border-solid border-line mb-5">
+                <div className="text-center">
+                  <div className="text-[11px] text-muted font-semibold">Casual (CL)</div>
+                  <div className="text-lg font-extrabold text-blue-600 dark:text-blue-400 tabular-nums">{leaveBalance.cl?.remaining ?? 0} <span className="text-[11px] font-medium text-muted">/ {leaveBalance.cl?.quota ?? 8}</span></div>
                 </div>
-                <div style={{ textAlign: 'center' }}>
-                  <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Sick (SL)</div>
-                  <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#16a34a' }}>{leaveBalance.sl?.remaining ?? 0} <span style={{ fontSize: '0.7rem', fontWeight: 500, color: 'var(--text-secondary)' }}>/ {leaveBalance.sl?.quota ?? 6}</span></div>
+                <div className="text-center">
+                  <div className="text-[11px] text-muted font-semibold">Sick (SL)</div>
+                  <div className="text-lg font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">{leaveBalance.sl?.remaining ?? 0} <span className="text-[11px] font-medium text-muted">/ {leaveBalance.sl?.quota ?? 6}</span></div>
                 </div>
-                <div style={{ textAlign: 'center' }}>
-                  <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Earned (EL)</div>
+                <div className="text-center">
+                  <div className="text-[11px] text-muted font-semibold">Earned (EL)</div>
                   {leaveBalance.el?.isLocked ? (
                     <div>
-                      <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#d97706', background: '#fef3c7', padding: '0.15rem 0.4rem', borderRadius: '4px' }}>🔒 Locked</span>
-                      <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', marginTop: '2px' }}>{leaveBalance.el?.lockReason || '1-Yr Lockin'}</div>
+                      <span className="text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-500/15 px-1.5 py-0.5 rounded">🔒 Locked</span>
+                      <div className="text-[10px] text-muted mt-0.5">{leaveBalance.el?.lockReason || '1-Yr Lockin'}</div>
                     </div>
                   ) : (
-                    <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#9333ea' }}>{leaveBalance.el?.remaining ?? 0} <span style={{ fontSize: '0.7rem', fontWeight: 500, color: 'var(--text-secondary)' }}>/ {leaveBalance.el?.quota ?? 15}</span></div>
+                    <div className="text-lg font-extrabold text-purple-600 dark:text-purple-400 tabular-nums">{leaveBalance.el?.remaining ?? 0} <span className="text-[11px] font-medium text-muted">/ {leaveBalance.el?.quota ?? 15}</span></div>
                   )}
                 </div>
-                <div style={{ textAlign: 'center' }}>
-                  <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Comp-Off (CPL)</div>
-                  <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#4f46e5' }}>{leaveBalance.cpl?.balance ?? 0} <span style={{ fontSize: '0.7rem', fontWeight: 500, color: 'var(--text-secondary)' }}>/ {leaveBalance.cpl?.earned ?? 0}</span></div>
+                <div className="text-center">
+                  <div className="text-[11px] text-muted font-semibold">Comp-Off (CPL)</div>
+                  <div className="text-lg font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums">{leaveBalance.cpl?.balance ?? 0} <span className="text-[11px] font-medium text-muted">/ {leaveBalance.cpl?.earned ?? 0}</span></div>
                 </div>
               </div>
             )}
 
             {/* Form */}
-            <form onSubmit={handleApplyLeaveSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <form onSubmit={handleApplyLeaveSubmit} className="flex flex-col gap-4">
               <div>
-                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
+                <label className="block text-[13px] font-semibold text-ink mb-1.5">
                   Leave Type *
                 </label>
                 <select
+                  className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm"
                   value={leaveForm.leave_type}
                   onChange={(e) => setLeaveForm({ ...leaveForm, leave_type: e.target.value })}
-                  style={{
-                    width: '100%',
-                    padding: '0.55rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-primary)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.85rem'
-                  }}
                 >
                   <option value="CL">Casual Leave (CL) - Short notice / Personal</option>
                   <option value="SL">Sick Leave (SL) - Health & Medical</option>
@@ -12391,7 +10052,7 @@ export default function AttendanceModule({
                   <option value="LWP">Leave Without Pay (LWP / Loss of Pay)</option>
                 </select>
                 {leaveForm.leave_type === 'EL' && leaveBalance?.el?.isLocked && (
-                  <p style={{ margin: '0.3rem 0 0 0', fontSize: '0.75rem', color: '#dc2626' }}>
+                  <p className="m-0 mt-1 text-xs text-red-600 dark:text-red-400">
                     ⚠️ EL is locked during your 1-year probation period. It will unlock on {leaveBalance.el.unlocksOn || 'completion of 12 months'}.
                   </p>
                 )}
@@ -12399,21 +10060,13 @@ export default function AttendanceModule({
 
               {leaveForm.leave_type === 'HD-L' && (
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
+                  <label className="block text-[13px] font-semibold text-ink mb-1.5">
                     Session
                   </label>
                   <select
+                    className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm"
                     value={leaveForm.half_day_session}
                     onChange={(e) => setLeaveForm({ ...leaveForm, half_day_session: e.target.value })}
-                    style={{
-                      width: '100%',
-                      padding: '0.55rem 0.75rem',
-                      borderRadius: '8px',
-                      border: '1px solid var(--border-light)',
-                      background: 'var(--bg-primary)',
-                      color: 'var(--text-primary)',
-                      fontSize: '0.85rem'
-                    }}
                   >
                     <option value="FIRST_HALF">First Half (Morning to Midday)</option>
                     <option value="SECOND_HALF">Second Half (Post Lunch to Evening)</option>
@@ -12421,12 +10074,13 @@ export default function AttendanceModule({
                 </div>
               )}
 
-              <div style={{ display: 'grid', gridTemplateColumns: leaveForm.leave_type === 'HD-L' ? '1fr' : '1fr 1fr', gap: '0.75rem' }}>
+              <div className={`grid gap-3 ${leaveForm.leave_type === 'HD-L' ? 'grid-cols-1' : 'grid-cols-2'}`}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
+                  <label className="block text-[13px] font-semibold text-ink mb-1.5">
                     {leaveForm.leave_type === 'HD-L' ? 'Leave Date *' : 'From Date *'}
                   </label>
                   <input
+                    className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm tabular-nums"
                     type="date"
                     required
                     value={leaveForm.from_date}
@@ -12438,95 +10092,51 @@ export default function AttendanceModule({
                         to_date: prev.leave_type === 'HD-L' ? val : (prev.to_date < val ? val : prev.to_date)
                       }));
                     }}
-                    style={{
-                      width: '100%',
-                      padding: '0.55rem 0.75rem',
-                      borderRadius: '8px',
-                      border: '1px solid var(--border-light)',
-                      background: 'var(--bg-primary)',
-                      color: 'var(--text-primary)',
-                      fontSize: '0.85rem'
-                    }}
                   />
                 </div>
                 {leaveForm.leave_type !== 'HD-L' && (
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
+                    <label className="block text-[13px] font-semibold text-ink mb-1.5">
                       To Date *
                     </label>
                     <input
+                      className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm tabular-nums"
                       type="date"
                       required
                       min={leaveForm.from_date}
                       value={leaveForm.to_date}
                       onChange={(e) => setLeaveForm({ ...leaveForm, to_date: e.target.value })}
-                      style={{
-                        width: '100%',
-                        padding: '0.55rem 0.75rem',
-                        borderRadius: '8px',
-                        border: '1px solid var(--border-light)',
-                        background: 'var(--bg-primary)',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.85rem'
-                      }}
                     />
                   </div>
                 )}
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
+                <label className="block text-[13px] font-semibold text-ink mb-1.5">
                   Reason for Leave *
                 </label>
                 <textarea
+                  className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm resize-y"
                   required
                   rows={3}
                   placeholder="Please describe reason for leave application..."
                   value={leaveForm.reason}
                   onChange={(e) => setLeaveForm({ ...leaveForm, reason: e.target.value })}
-                  style={{
-                    width: '100%',
-                    padding: '0.55rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-primary)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.85rem',
-                    resize: 'vertical'
-                  }}
                 />
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.5rem' }}>
+              <div className="flex items-center justify-end gap-3 mt-1">
                 <button
                   type="button"
                   onClick={() => setShowApplyLeaveModal(false)}
-                  style={{
-                    padding: '0.55rem 1rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-primary)',
-                    color: 'var(--text-secondary)',
-                    fontSize: '0.85rem',
-                    cursor: 'pointer'
-                  }}
+                  className="crm-saas-btn-secondary px-4 py-2 rounded-lg border border-solid border-line text-[13px] font-semibold cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={applyingLeave || (leaveForm.leave_type === 'EL' && leaveBalance?.el?.isLocked)}
-                  style={{
-                    padding: '0.55rem 1.25rem',
-                    borderRadius: '8px',
-                    border: 'none',
-                    background: 'var(--accent-color, #2563eb)',
-                    color: '#ffffff',
-                    fontSize: '0.85rem',
-                    fontWeight: 700,
-                    cursor: (applyingLeave || (leaveForm.leave_type === 'EL' && leaveBalance?.el?.isLocked)) ? 'not-allowed' : 'pointer',
-                    opacity: (applyingLeave || (leaveForm.leave_type === 'EL' && leaveBalance?.el?.isLocked)) ? 0.6 : 1
-                  }}
+                  className="crm-saas-btn-primary px-5 py-2 rounded-lg border-0 text-white text-[13px] font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {applyingLeave ? 'Submitting...' : 'Submit Application'}
                 </button>
@@ -12538,110 +10148,60 @@ export default function AttendanceModule({
 
       {/* Modal 2: HOD Leave Approve / Reject Action Modal */}
       {leaveActionModal && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(0, 0, 0, 0.65)',
-          zIndex: 9999,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '1rem',
-          backdropFilter: 'blur(3px)'
-        }}>
-          <div className="card" style={{
-            background: 'var(--bg-surface)',
-            border: '1px solid var(--border-light)',
-            borderRadius: '16px',
-            padding: '1.5rem',
-            maxWidth: '480px',
-            width: '100%',
-            boxShadow: '0 20px 40px rgba(0,0,0,0.3)'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '1rem' }}>
-              <div style={{
-                width: '38px',
-                height: '38px',
-                borderRadius: '10px',
-                background: leaveActionModal.type === 'APPROVE' ? 'rgba(22, 163, 74, 0.1)' : 'rgba(220, 38, 38, 0.1)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: leaveActionModal.type === 'APPROVE' ? '#16a34a' : '#dc2626'
-              }}>
+        <div className="crm-saas-modal-backdrop fixed inset-0 z-[9999] flex items-center justify-center p-4">
+          <div data-panel-dialog="" className="crm-saas-modal w-full max-w-[480px] rounded-2xl p-6">
+            <div className="flex items-center gap-2.5 mb-4">
+              <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                leaveActionModal.type === 'APPROVE'
+                  ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+                  : 'bg-red-500/12 text-red-600 dark:text-red-400'
+              }`}>
                 {leaveActionModal.type === 'APPROVE' ? <CheckCircle2 size={22} /> : <XCircle size={22} />}
               </div>
               <div>
-                <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                <h3 className="m-0 text-lg font-bold text-ink">
                   {leaveActionModal.type === 'APPROVE' ? 'Approve Leave Request' : 'Reject Leave Request'}
                 </h3>
-                <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                  Employee: <strong>{leaveActionModal.request?.emp_name}</strong> ({leaveActionModal.request?.emp_email})
+                <p className="m-0 text-xs text-muted">
+                  Employee: <strong className="text-ink">{leaveActionModal.request?.emp_name}</strong> ({leaveActionModal.request?.emp_email})
                 </p>
               </div>
             </div>
 
-            <div style={{
-              background: 'var(--bg-primary)',
-              padding: '0.85rem',
-              borderRadius: '10px',
-              border: '1px solid var(--border-light)',
-              marginBottom: '1rem',
-              fontSize: '0.82rem'
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
-                <span style={{ color: 'var(--text-secondary)' }}>Leave Type:</span>
-                <strong>{leaveActionModal.request?.leave_type}</strong>
+            <div className="bg-canvas p-3.5 rounded-xl border border-solid border-line mb-4 text-[13px]">
+              <div className="flex justify-between mb-1.5">
+                <span className="text-muted">Leave Type:</span>
+                <strong className="text-ink">{leaveActionModal.request?.leave_type}</strong>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
-                <span style={{ color: 'var(--text-secondary)' }}>Duration:</span>
-                <strong>{leaveActionModal.request?.from_date} to {leaveActionModal.request?.to_date} ({leaveActionModal.request?.days_count} day(s))</strong>
+              <div className="flex justify-between mb-1.5">
+                <span className="text-muted">Duration:</span>
+                <strong className="text-ink tabular-nums">{leaveActionModal.request?.from_date} to {leaveActionModal.request?.to_date} ({leaveActionModal.request?.days_count} day(s))</strong>
               </div>
               <div>
-                <span style={{ color: 'var(--text-secondary)' }}>Reason: </span>
-                <span style={{ fontStyle: 'italic' }}>"{leaveActionModal.request?.reason}"</span>
+                <span className="text-muted">Reason: </span>
+                <span className="italic text-ink">"{leaveActionModal.request?.reason}"</span>
               </div>
             </div>
 
-            <div style={{ marginBottom: '1.25rem' }}>
-              <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
+            <div className="mb-5">
+              <label className="block text-[13px] font-semibold text-ink mb-1.5">
                 HOD Remarks {leaveActionModal.type === 'REJECT' ? '*' : '(Optional)'}
               </label>
               <textarea
+                className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm resize-y"
                 rows={2}
                 placeholder={leaveActionModal.type === 'APPROVE' ? 'e.g., Approved as per discussion.' : 'e.g., Project delivery pending on selected dates.'}
                 value={leaveActionModal.remarks || ''}
                 onChange={(e) => setLeaveActionModal({ ...leaveActionModal, remarks: e.target.value })}
-                style={{
-                  width: '100%',
-                  padding: '0.55rem 0.75rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light)',
-                  background: 'var(--bg-primary)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.85rem',
-                  resize: 'vertical'
-                }}
               />
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.75rem' }}>
+            <div className="flex items-center justify-end gap-3">
               <button
                 type="button"
                 disabled={processingLeaveAction}
                 onClick={() => setLeaveActionModal(null)}
-                style={{
-                  padding: '0.55rem 1rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light)',
-                  background: 'var(--bg-primary)',
-                  color: 'var(--text-secondary)',
-                  fontSize: '0.85rem',
-                  cursor: 'pointer'
-                }}
+                className="crm-saas-btn-secondary px-4 py-2 rounded-lg border border-solid border-line text-[13px] font-semibold cursor-pointer"
               >
                 Cancel
               </button>
@@ -12649,16 +10209,9 @@ export default function AttendanceModule({
                 type="button"
                 disabled={processingLeaveAction || (leaveActionModal.type === 'REJECT' && !leaveActionModal.remarks?.trim())}
                 onClick={handleProcessLeaveAction}
-                style={{
-                  padding: '0.55rem 1.25rem',
-                  borderRadius: '8px',
-                  border: 'none',
-                  background: leaveActionModal.type === 'APPROVE' ? '#16a34a' : '#dc2626',
-                  color: '#ffffff',
-                  fontSize: '0.85rem',
-                  fontWeight: 700,
-                  cursor: processingLeaveAction ? 'not-allowed' : 'pointer'
-                }}
+                className={`px-5 py-2 rounded-lg border-0 text-white text-[13px] font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 transition-colors ${
+                  leaveActionModal.type === 'APPROVE' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-red-600 hover:bg-red-700'
+                }`}
               >
                 {processingLeaveAction ? 'Processing...' : (leaveActionModal.type === 'APPROVE' ? 'Confirm Approval' : 'Confirm Rejection')}
               </button>
@@ -12669,91 +10222,42 @@ export default function AttendanceModule({
 
       {/* Modal 3: Leave Adjustment in Export Prompt Modal (User Requested!) */}
       {showLeaveAdjustPromptModal && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(0, 0, 0, 0.65)',
-          zIndex: 9999,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '1rem',
-          backdropFilter: 'blur(3px)'
-        }}>
-          <div className="card" style={{
-            background: 'var(--bg-surface)',
-            border: '1px solid var(--border-light)',
-            borderRadius: '16px',
-            padding: '1.75rem',
-            maxWidth: '520px',
-            width: '100%',
-            boxShadow: '0 20px 40px rgba(0,0,0,0.3)'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
-              <div style={{
-                width: '42px',
-                height: '42px',
-                borderRadius: '12px',
-                background: 'rgba(37, 99, 235, 0.1)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--accent-color, #2563eb)'
-              }}>
+        <div className="crm-saas-modal-backdrop fixed inset-0 z-[9999] flex items-center justify-center p-4">
+          <div data-panel-dialog="" className="crm-saas-modal w-full max-w-[520px] rounded-2xl p-7">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-11 h-11 rounded-xl bg-accent/12 flex items-center justify-center text-accent shrink-0">
                 <Download size={22} />
               </div>
               <div>
-                <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                <h3 className="m-0 text-lg font-extrabold text-ink">
                   Export Monthly Attendance Report
                 </h3>
-                <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                <p className="m-0 text-xs text-muted">
                   Choose how approved employee leaves should be processed in this export
                 </p>
               </div>
             </div>
 
-            <div style={{
-              background: 'rgba(37, 99, 235, 0.05)',
-              border: '1px solid rgba(37, 99, 235, 0.2)',
-              borderRadius: '12px',
-              padding: '1rem',
-              marginBottom: '1.25rem'
-            }}>
-              <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-primary)', lineHeight: 1.5 }}>
+            <div className="bg-blue-500/8 border border-solid border-blue-500/20 rounded-xl p-4 mb-5">
+              <p className="m-0 text-sm text-ink leading-relaxed">
                 <strong>Aapki report me Approved Leaves ko salary me adjust karna chahte hain ya Raw Attendance nikalni hai?</strong>
               </p>
-              <p style={{ margin: '0.5rem 0 0 0', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+              <p className="m-0 mt-2 text-xs text-muted leading-relaxed">
                 • <strong>Adjust Leaves (Paid)</strong>: CL, SL aur EL ko paid days me count karke Net Salary and Payable Days calculate honge.<br />
                 • <strong>Raw Attendance Only</strong>: Sirf physical/biometric punch aur present/absent data aayega, bina leaves credit ke.
               </p>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+            <div className="flex flex-col gap-2.5">
               <button
                 type="button"
                 onClick={() => {
                   setShowLeaveAdjustPromptModal(false);
                   executeExportMonthlyMatrixCSV(true);
                 }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '0.85rem 1.2rem',
-                  borderRadius: '10px',
-                  border: 'none',
-                  background: '#16a34a',
-                  color: '#ffffff',
-                  fontWeight: 700,
-                  fontSize: '0.88rem',
-                  cursor: 'pointer',
-                  boxShadow: '0 4px 12px rgba(22, 163, 74, 0.25)'
-                }}
+                className="flex items-center justify-between px-5 py-3.5 rounded-xl border-0 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm cursor-pointer shadow-sm transition-colors"
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <div className="flex items-center gap-2">
                   <CheckCircle2 size={18} />
                   <span>🟢 Adjust Approved Leaves (Paid in Salary)</span>
                 </div>
@@ -12766,41 +10270,19 @@ export default function AttendanceModule({
                   setShowLeaveAdjustPromptModal(false);
                   executeExportMonthlyMatrixCSV(false);
                 }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '0.85rem 1.2rem',
-                  borderRadius: '10px',
-                  border: '1px solid var(--border-light)',
-                  background: 'var(--bg-primary)',
-                  color: 'var(--text-primary)',
-                  fontWeight: 600,
-                  fontSize: '0.88rem',
-                  cursor: 'pointer'
-                }}
+                className="crm-saas-btn-secondary flex items-center justify-between px-5 py-3.5 rounded-xl border border-solid border-line font-semibold text-sm cursor-pointer"
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <FileSpreadsheet size={18} color="var(--text-secondary)" />
+                <div className="flex items-center gap-2">
+                  <FileSpreadsheet size={18} className="text-muted" />
                   <span>⚪ Raw Attendance Only (Without Leaves)</span>
                 </div>
-                <ArrowRight size={16} color="var(--text-secondary)" />
+                <ArrowRight size={16} className="text-muted" />
               </button>
 
               <button
                 type="button"
                 onClick={() => setShowLeaveAdjustPromptModal(false)}
-                style={{
-                  padding: '0.55rem',
-                  borderRadius: '8px',
-                  border: 'none',
-                  background: 'transparent',
-                  color: 'var(--text-secondary)',
-                  fontSize: '0.82rem',
-                  cursor: 'pointer',
-                  textAlign: 'center',
-                  marginTop: '0.25rem'
-                }}
+                className="p-2 rounded-lg border-0 bg-transparent text-muted hover:text-ink text-[13px] cursor-pointer text-center mt-1"
               >
                 Cancel
               </button>
@@ -12811,28 +10293,15 @@ export default function AttendanceModule({
 
       {/* Toast Notification Alert */}
       {leaveToast && (
-        <div style={{
-          position: 'fixed',
-          bottom: '24px',
-          right: '24px',
-          zIndex: 10000,
-          background: leaveToast.type === 'success' ? '#16a34a' : leaveToast.type === 'warning' ? '#b45309' : '#dc2626',
-          color: '#ffffff',
-          padding: '0.75rem 1.25rem',
-          borderRadius: '10px',
-          boxShadow: '0 8px 24px rgba(0,0,0,0.2)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.6rem',
-          fontSize: '0.85rem',
-          fontWeight: 600
-        }}>
+        <div className={`fixed bottom-6 right-6 z-[10000] text-white px-5 py-3 rounded-xl shadow-xl flex items-center gap-2.5 text-sm font-semibold ${
+          leaveToast.type === 'success' ? 'bg-emerald-600' : leaveToast.type === 'warning' ? 'bg-amber-700' : 'bg-red-600'
+        }`}>
           {leaveToast.type === 'success' ? <CheckCircle2 size={18} /> : <AlertTriangle size={18} />}
           <span>{leaveToast.message}</span>
           <button
             type="button"
             onClick={() => setLeaveToast(null)}
-            style={{ background: 'transparent', border: 'none', color: '#ffffff', cursor: 'pointer', padding: 0, marginLeft: '0.5rem' }}
+            className="bg-transparent border-0 text-white cursor-pointer p-0 ml-2 opacity-80 hover:opacity-100"
           >
             <X size={16} />
           </button>
@@ -12841,97 +10310,51 @@ export default function AttendanceModule({
 
       {/* Modal 4: Grant CPL Credit Modal (Admin / HOD) */}
       {cplGrantModal.show && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(0, 0, 0, 0.65)',
-          zIndex: 9999,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '1rem',
-          backdropFilter: 'blur(3px)'
-        }}>
-          <div className="card" style={{
-            background: 'var(--bg-surface)',
-            border: '1px solid var(--border-light)',
-            borderRadius: '16px',
-            padding: '1.5rem',
-            maxWidth: '520px',
-            width: '100%',
-            boxShadow: '0 20px 40px rgba(0,0,0,0.3)'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                <div style={{
-                  width: '38px',
-                  height: '38px',
-                  borderRadius: '10px',
-                  background: 'rgba(79, 70, 229, 0.1)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#4f46e5'
-                }}>
+        <div className="crm-saas-modal-backdrop fixed inset-0 z-[9999] flex items-center justify-center p-4">
+          <div data-panel-dialog="" className="crm-saas-modal w-full max-w-[520px] rounded-2xl p-6">
+            <div data-panel-toolbar="" className="flex items-center justify-between mb-5">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-xl bg-indigo-500/12 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0">
                   <Award size={20} />
                 </div>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)' }}>Grant Compensatory Off (CPL)</h3>
-                  <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Credit CPL to employee for Sunday or Holiday extra work</p>
+                  <h3 className="m-0 text-lg font-bold text-ink">Grant Compensatory Off (CPL)</h3>
+                  <p className="m-0 text-xs text-muted">Credit CPL to employee for Sunday or Holiday extra work</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setCplGrantModal({ show: false, email: '', empName: '', days: 1.0, reason: '', workDate: getTodayDateString(), validityDays: 60 })}
-                style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}
+                className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-1 rounded-lg transition-colors"
               >
                 <X size={20} />
               </button>
             </div>
 
-            <form onSubmit={handleGrantCplSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <form onSubmit={handleGrantCplSubmit} className="flex flex-col gap-4">
               <div>
-                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
+                <label className="block text-[13px] font-semibold text-ink mb-1.5">
                   Employee Email *
                 </label>
                 <input
+                  className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm"
                   type="email"
                   required
                   placeholder="employee@domain.com"
                   value={cplGrantModal.email}
                   onChange={(e) => setCplGrantModal({ ...cplGrantModal, email: e.target.value })}
-                  style={{
-                    width: '100%',
-                    padding: '0.55rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-primary)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.85rem'
-                  }}
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+              <div data-form-grid="" className="grid grid-cols-2 gap-3">
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
+                  <label className="block text-[13px] font-semibold text-ink mb-1.5">
                     Credit Days *
                   </label>
                   <select
+                    className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm"
                     value={cplGrantModal.days}
                     onChange={(e) => setCplGrantModal({ ...cplGrantModal, days: Number(e.target.value) })}
-                    style={{
-                      width: '100%',
-                      padding: '0.55rem 0.75rem',
-                      borderRadius: '8px',
-                      border: '1px solid var(--border-light)',
-                      background: 'var(--bg-primary)',
-                      color: 'var(--text-primary)',
-                      fontSize: '0.85rem'
-                    }}
                   >
                     <option value={1.0}>1.0 Day (Full CPL)</option>
                     <option value={0.5}>0.5 Day (Half CPL)</option>
@@ -12939,81 +10362,45 @@ export default function AttendanceModule({
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
+                  <label className="block text-[13px] font-semibold text-ink mb-1.5">
                     Work Date *
                   </label>
                   <input
+                    className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm tabular-nums"
                     type="date"
                     required
                     value={cplGrantModal.workDate}
                     onChange={(e) => setCplGrantModal({ ...cplGrantModal, workDate: e.target.value })}
-                    style={{
-                      width: '100%',
-                      padding: '0.55rem 0.75rem',
-                      borderRadius: '8px',
-                      border: '1px solid var(--border-light)',
-                      background: 'var(--bg-primary)',
-                      color: 'var(--text-primary)',
-                      fontSize: '0.85rem'
-                    }}
                   />
                 </div>
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
+                <label className="block text-[13px] font-semibold text-ink mb-1.5">
                   Reason / Assignment Note *
                 </label>
                 <textarea
+                  className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm resize-none"
                   required
                   rows={3}
                   placeholder="e.g. Worked on Sunday for emergency maintenance / inventory audit"
                   value={cplGrantModal.reason}
                   onChange={(e) => setCplGrantModal({ ...cplGrantModal, reason: e.target.value })}
-                  style={{
-                    width: '100%',
-                    padding: '0.55rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-primary)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.85rem',
-                    resize: 'none'
-                  }}
                 />
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.6rem', marginTop: '0.5rem' }}>
+              <div className="flex items-center justify-end gap-2.5 mt-1">
                 <button
                   type="button"
                   onClick={() => setCplGrantModal({ show: false, email: '', empName: '', days: 1.0, reason: '', workDate: getTodayDateString(), validityDays: 60 })}
-                  style={{
-                    padding: '0.55rem 1rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-primary)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.85rem',
-                    fontWeight: 600,
-                    cursor: 'pointer'
-                  }}
+                  className="crm-saas-btn-secondary px-4 py-2 rounded-lg border border-solid border-line text-[13px] font-semibold cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={processingCplGrant}
-                  style={{
-                    padding: '0.55rem 1.25rem',
-                    borderRadius: '8px',
-                    border: 'none',
-                    background: '#4f46e5',
-                    color: '#ffffff',
-                    fontSize: '0.85rem',
-                    fontWeight: 700,
-                    cursor: processingCplGrant ? 'not-allowed' : 'pointer',
-                    boxShadow: '0 2px 8px rgba(79, 70, 229, 0.3)'
-                  }}
+                  className="crm-saas-btn-primary px-5 py-2 rounded-lg border-0 text-white text-[13px] font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 shadow-xs"
                 >
                   {processingCplGrant ? 'Crediting...' : 'Confirm Credit CPL'}
                 </button>
@@ -13025,42 +10412,19 @@ export default function AttendanceModule({
 
       {/* Modal 5: Direct Attendance Correction Modal (Admin / HOD) */}
       {correctionModalOpen && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          backgroundColor: 'rgba(0, 0, 0, 0.65)',
-          zIndex: 9999,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '1rem',
-          backdropFilter: 'blur(3px)'
-        }}>
-          <div style={{
-            background: 'var(--bg-surface, #ffffff)',
-            borderRadius: '16px',
-            border: '1px solid var(--border-light, #e2e8f0)',
-            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 10px 10px -5px rgba(0, 0, 0, 0.08)',
-            width: '100%',
-            maxWidth: '560px',
-            maxHeight: '90vh',
-            overflowY: 'auto',
-            padding: '1.5rem',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '1.25rem'
-          }}>
+        <div className="crm-saas-modal-backdrop fixed inset-0 z-[9999] flex items-center justify-center p-4">
+          <div data-panel-dialog="" className="crm-saas-modal w-full max-w-[560px] max-h-[90vh] overflow-y-auto rounded-2xl p-6 flex flex-col gap-5">
             {/* Modal Header */}
-            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', borderBottom: '1px solid var(--border-light, #e2e8f0)', paddingBottom: '0.85rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: 'rgba(37, 99, 235, 0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-color, #2563eb)' }}>
+            <div data-panel-toolbar="" className="flex items-start justify-between border-b border-solid border-line pb-3.5">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-xl bg-accent/12 flex items-center justify-center text-accent shrink-0">
                   <Plus size={22} />
                 </div>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                  <h3 className="m-0 text-lg font-bold text-ink">
                     + Add Manual Attendance
                   </h3>
-                  <p style={{ margin: '0.15rem 0 0 0', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                  <p className="m-0 mt-0.5 text-xs text-muted">
                     Admin / HOD Manual Attendance Entry & Override
                   </p>
                 </div>
@@ -13069,14 +10433,7 @@ export default function AttendanceModule({
                 type="button"
                 onClick={() => setCorrectionModalOpen(false)}
                 disabled={savingCorrection}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  color: 'var(--text-secondary)',
-                  cursor: 'pointer',
-                  padding: '0.25rem',
-                  borderRadius: '6px'
-                }}
+                className="bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-1 rounded-md transition-colors"
               >
                 <X size={18} />
               </button>
@@ -13084,31 +10441,21 @@ export default function AttendanceModule({
 
             {/* Error Banner */}
             {correctionError && (
-              <div style={{
-                padding: '0.75rem 1rem',
-                borderRadius: '8px',
-                background: '#fef2f2',
-                border: '1px solid #fecaca',
-                color: '#b91c1c',
-                fontSize: '0.82rem',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem'
-              }}>
-                <AlertCircle size={15} />
+              <div className="px-4 py-3 rounded-lg bg-red-500/10 border border-solid border-red-500/30 text-red-700 dark:text-red-300 text-[13px] flex items-center gap-2">
+                <AlertCircle size={15} className="shrink-0" />
                 <span>{correctionError}</span>
               </div>
             )}
 
             {/* Employee Selection / Display with Search & Select Combobox */}
-            <div ref={empDropdownRef} style={{ position: 'relative' }}>
-              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+            <div ref={empDropdownRef} className="relative">
+              <label className="block text-xs font-semibold text-muted mb-1.5">
                 Employee (Search & Select)
               </label>
 
               {/* Search input field */}
-              <div style={{ position: 'relative' }}>
-                <Search size={15} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)', pointerEvents: 'none' }} />
+              <div className="relative">
+                <Search size={15} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                 <input
                   type="text"
                   placeholder="Type name, Emp ID, department, or designation..."
@@ -13118,17 +10465,9 @@ export default function AttendanceModule({
                     setEmpSearchQuery(e.target.value);
                     setEmpDropdownOpen(true);
                   }}
-                  style={{
-                    width: '100%',
-                    padding: '0.55rem 2rem 0.55rem 2.1rem',
-                    borderRadius: '8px',
-                    border: '1px solid ' + (empDropdownOpen ? 'var(--accent-color, #2563eb)' : 'var(--border-light, #e2e8f0)'),
-                    background: 'var(--bg-primary, #f8fafc)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.85rem',
-                    outline: 'none',
-                    boxSizing: 'border-box'
-                  }}
+                  className={`crm-saas-input w-full py-2 pr-8 pl-8 rounded-lg border border-solid bg-canvas text-ink text-sm outline-none box-border ${
+                    empDropdownOpen ? 'border-accent' : 'border-line'
+                  }`}
                 />
                 {empSearchQuery && (
                   <button
@@ -13138,17 +10477,7 @@ export default function AttendanceModule({
                       setCorrectionTarget(prev => ({ ...prev, email: '', emp_name: '', emp_code: '', department: '', designation: '' }));
                       setEmpDropdownOpen(true);
                     }}
-                    style={{
-                      position: 'absolute',
-                      right: '10px',
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      background: 'transparent',
-                      border: 'none',
-                      color: 'var(--text-secondary)',
-                      cursor: 'pointer',
-                      padding: 0
-                    }}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-0"
                     title="Clear search"
                   >
                     <X size={14} />
@@ -13158,26 +10487,16 @@ export default function AttendanceModule({
 
               {/* Selected Employee summary card (Shows Name without duplicate ID, and Department • Designation) */}
               {correctionTarget.email && (
-                <div style={{
-                  marginTop: '0.45rem',
-                  padding: '0.65rem 0.85rem',
-                  borderRadius: '8px',
-                  background: 'rgba(37, 99, 235, 0.08)',
-                  border: '1px solid rgba(37, 99, 235, 0.25)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '0.5rem'
-                }}>
+                <div data-panel-toolbar="" className="mt-2 px-3.5 py-2.5 rounded-lg bg-blue-500/8 border border-solid border-blue-500/25 flex items-center justify-between gap-2">
                   <div>
-                    <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-primary)' }}>
+                    <div className="font-bold text-sm text-ink">
                       {formatEmpDisplayName(correctionTarget)}
                     </div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--accent-color, #2563eb)', fontWeight: 600, marginTop: '0.1rem' }}>
+                    <div className="text-xs text-accent font-semibold mt-0.5">
                       {formatEmpSubDetails(correctionTarget)}
                     </div>
                   </div>
-                  <span style={{ fontSize: '0.72rem', padding: '0.2rem 0.5rem', borderRadius: '6px', background: '#dcfce7', color: '#166534', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                  <span className="text-[11px] px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold inline-flex items-center gap-1">
                     <Check size={12} /> Selected
                   </span>
                 </div>
@@ -13185,29 +10504,16 @@ export default function AttendanceModule({
 
               {/* Floating filtered results dropdown */}
               {empDropdownOpen && (
-                <div style={{
-                  position: 'absolute',
-                  top: '100%',
-                  left: 0,
-                  right: 0,
-                  marginTop: '4px',
-                  background: 'var(--bg-surface, #ffffff)',
-                  border: '1px solid var(--border-light, #e2e8f0)',
-                  borderRadius: '10px',
-                  boxShadow: '0 12px 24px -4px rgba(0, 0, 0, 0.15), 0 4px 6px -2px rgba(0, 0, 0, 0.05)',
-                  maxHeight: '220px',
-                  overflowY: 'auto',
-                  zIndex: 100
-                }}>
+                <div className="absolute top-full left-0 right-0 mt-1 bg-surface border border-solid border-line rounded-xl shadow-xl max-h-[220px] overflow-y-auto z-[100]">
                   {filteredEmployeesForModal.length === 0 ? (
-                    <div style={{ padding: '1rem', textAlign: 'center', color: 'var(--text-secondary)', fontSize: '0.82rem' }}>
+                    <div className="p-4 text-center text-muted text-[13px]">
                       Koi employee nahi mila {empSearchQuery ? `("${empSearchQuery}")` : ''}
                     </div>
                   ) : (
                     filteredEmployeesForModal.map(emp => {
                       const isSelected = correctionTarget.email === emp.email;
                       return (
-                        <div
+                        <div data-panel-toolbar=""
                           key={emp.email}
                           onClick={() => {
                             setCorrectionTarget(prev => ({
@@ -13221,29 +10527,20 @@ export default function AttendanceModule({
                             setEmpSearchQuery(formatEmpDisplayName(emp));
                             setEmpDropdownOpen(false);
                           }}
-                          style={{
-                            padding: '0.65rem 0.85rem',
-                            borderBottom: '1px solid var(--border-light, #f1f5f9)',
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            backgroundColor: isSelected ? 'rgba(37, 99, 235, 0.08)' : 'transparent',
-                            transition: 'background-color 0.15s ease'
-                          }}
-                          onMouseEnter={(e) => { if (!isSelected) e.currentTarget.style.backgroundColor = 'var(--bg-primary, #f8fafc)'; }}
-                          onMouseLeave={(e) => { if (!isSelected) e.currentTarget.style.backgroundColor = 'transparent'; }}
+                          className={`px-3.5 py-2.5 border-b border-solid border-line cursor-pointer flex items-center justify-between transition-colors ${
+                            isSelected ? 'bg-blue-500/10' : 'hover:bg-canvas'
+                          }`}
                         >
                           <div>
-                            <div style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-primary)' }}>
+                            <div className="font-semibold text-sm text-ink">
                               {formatEmpDisplayName(emp)}
                             </div>
-                            <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
+                            <div className="text-xs text-muted mt-0.5">
                               {formatEmpSubDetails(emp)}
                             </div>
                           </div>
                           {isSelected && (
-                            <Check size={15} color="var(--accent-color, #2563eb)" />
+                            <Check size={15} className="text-accent shrink-0" />
                           )}
                         </div>
                       );
@@ -13254,34 +10551,25 @@ export default function AttendanceModule({
             </div>
 
             {/* Date & Status Grid */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem' }}>
+            <div data-form-grid="" className="grid grid-cols-2 gap-3.5">
               <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                <label className="block text-xs font-semibold text-muted mb-1.5">
                   Attendance Date
                 </label>
                 <input
+                  className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm outline-none box-border tabular-nums"
                   type="date"
                   value={correctionTarget.attendance_date}
                   onChange={(e) => setCorrectionTarget(prev => ({ ...prev, attendance_date: e.target.value }))}
-                  style={{
-                    width: '100%',
-                    padding: '0.55rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light, #e2e8f0)',
-                    background: 'var(--bg-primary, #f8fafc)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.85rem',
-                    outline: 'none',
-                    boxSizing: 'border-box'
-                  }}
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                <label className="block text-xs font-semibold text-muted mb-1.5">
                   Attendance Status
                 </label>
                 <select
+                  className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm outline-none box-border"
                   value={correctionTarget.status}
                   onChange={(e) => {
                     const st = e.target.value;
@@ -13292,17 +10580,6 @@ export default function AttendanceModule({
                       in_time: isNoPunch ? '' : (prev.in_time || '09:00'),
                       out_time: isNoPunch ? '' : (prev.out_time || '18:30')
                     }));
-                  }}
-                  style={{
-                    width: '100%',
-                    padding: '0.55rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light, #e2e8f0)',
-                    background: 'var(--bg-primary, #f8fafc)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.85rem',
-                    outline: 'none',
-                    boxSizing: 'border-box'
                   }}
                 >
                   <option value="PRESENT">🟢 Present (Full Day)</option>
@@ -13318,68 +10595,40 @@ export default function AttendanceModule({
 
             {/* Punch In / Out Times (Enabled for Present / Half Day / Regularized) */}
             {correctionTarget.status !== 'ABSENT' && correctionTarget.status !== 'WEEK_OFF' && correctionTarget.status !== 'LWP' && correctionTarget.status !== 'CPL' ? (
-              <div style={{
-                background: 'var(--bg-primary, #f8fafc)',
-                padding: '0.85rem',
-                borderRadius: '10px',
-                border: '1px solid var(--border-light, #e2e8f0)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.75rem'
-              }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem' }}>
+              <div className="bg-canvas p-3.5 rounded-xl border border-solid border-line flex flex-col gap-3">
+                <div data-form-grid="" className="grid grid-cols-2 gap-3.5">
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: '#16a34a', marginBottom: '0.35rem' }}>
+                    <label className="block text-xs font-semibold text-emerald-600 dark:text-emerald-400 mb-1.5">
                       Punch In Time (IST)
                     </label>
                     <input
+                      className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-surface text-ink text-sm outline-none box-border tabular-nums"
                       type="time"
                       value={correctionTarget.in_time}
                       onChange={(e) => setCorrectionTarget(prev => ({ ...prev, in_time: e.target.value }))}
-                      style={{
-                        width: '100%',
-                        padding: '0.55rem 0.75rem',
-                        borderRadius: '8px',
-                        border: '1px solid var(--border-light, #e2e8f0)',
-                        background: 'var(--bg-surface, #ffffff)',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.85rem',
-                        outline: 'none',
-                        boxSizing: 'border-box'
-                      }}
                     />
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: '#dc2626', marginBottom: '0.35rem' }}>
+                    <label className="block text-xs font-semibold text-red-600 dark:text-red-400 mb-1.5">
                       Punch Out Time (IST)
                     </label>
                     <input
+                      className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-surface text-ink text-sm outline-none box-border tabular-nums"
                       type="time"
                       value={correctionTarget.out_time}
                       onChange={(e) => setCorrectionTarget(prev => ({ ...prev, out_time: e.target.value }))}
-                      style={{
-                        width: '100%',
-                        padding: '0.55rem 0.75rem',
-                        borderRadius: '8px',
-                        border: '1px solid var(--border-light, #e2e8f0)',
-                        background: 'var(--bg-surface, #ffffff)',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.85rem',
-                        outline: 'none',
-                        boxSizing: 'border-box'
-                      }}
                     />
                   </div>
                 </div>
 
-                <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <div className="text-xs text-muted flex items-center gap-1.5">
                   <Info size={13} />
                   <span>Punch Out समय डालने पर working duration अपने आप कैलकुलेट हो जाएगा।</span>
                 </div>
               </div>
             ) : (
-              <div style={{ padding: '0.75rem 1rem', borderRadius: '8px', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+              <div className="px-4 py-3 rounded-lg bg-canvas border border-solid border-line text-xs text-muted">
                 {correctionTarget.status === 'ABSENT' && '🔴 Absent स्टेटस में Punch In / Out समय खाली रखा जाएगा।'}
                 {correctionTarget.status === 'WEEK_OFF' && '🟣 Week Off स्टेटस में Punch In / Out समय खाली रखा जाएगा।'}
                 {correctionTarget.status === 'LWP' && '🟡 LWP (Leave Without Pay) स्टेटस में Punch In / Out समय खाली रखा जाएगा।'}
@@ -13389,44 +10638,25 @@ export default function AttendanceModule({
 
             {/* Remarks / Reason */}
             <div>
-              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+              <label className="block text-xs font-semibold text-muted mb-1.5">
                 Correction Reason / Admin Remarks
               </label>
               <input
+                className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm outline-none box-border"
                 type="text"
                 placeholder="e.g. Biometric machine glitch / On-field duty / Admin approval"
                 value={correctionTarget.remarks}
                 onChange={(e) => setCorrectionTarget(prev => ({ ...prev, remarks: e.target.value }))}
-                style={{
-                  width: '100%',
-                  padding: '0.55rem 0.75rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light, #e2e8f0)',
-                  background: 'var(--bg-primary, #f8fafc)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.85rem',
-                  outline: 'none',
-                  boxSizing: 'border-box'
-                }}
               />
             </div>
 
             {/* Modal Actions */}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', borderTop: '1px solid var(--border-light, #e2e8f0)', paddingTop: '1rem' }}>
+            <div className="flex justify-end gap-3 border-t border-solid border-line pt-4">
               <button
                 type="button"
                 onClick={() => setCorrectionModalOpen(false)}
                 disabled={savingCorrection}
-                style={{
-                  padding: '0.5rem 1rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light, #e2e8f0)',
-                  background: 'transparent',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  cursor: 'pointer'
-                }}
+                className="crm-saas-btn-secondary px-4 py-2 rounded-lg border border-solid border-line text-sm font-semibold cursor-pointer"
               >
                 Cancel
               </button>
@@ -13435,20 +10665,7 @@ export default function AttendanceModule({
                 type="button"
                 onClick={handleSaveCorrection}
                 disabled={savingCorrection}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  padding: '0.5rem 1.25rem',
-                  borderRadius: '8px',
-                  border: 'none',
-                  background: 'var(--accent-color, #2563eb)',
-                  color: '#ffffff',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  cursor: savingCorrection ? 'not-allowed' : 'pointer',
-                  opacity: savingCorrection ? 0.7 : 1
-                }}
+                className="crm-saas-btn-primary inline-flex items-center gap-1.5 px-5 py-2 rounded-lg border-0 text-white text-sm font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
               >
                 {savingCorrection ? (
                   <>
@@ -13471,65 +10688,32 @@ export default function AttendanceModule({
           onClick={() => {
             if (!cancellingLeaveId && !cancellingRequestId) setCancelConfirmModal(null);
           }}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(15, 23, 42, 0.6)',
-            zIndex: 10000,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '1rem',
-            backdropFilter: 'blur(3px)'
-          }}
+          className="crm-saas-modal-backdrop fixed inset-0 z-[10000] flex items-center justify-center p-4"
         >
-          <div
+          <div data-panel-dialog="" className="crm-saas-modal w-full max-w-[430px] rounded-2xl p-6 flex flex-col gap-4"
             onClick={(e) => e.stopPropagation()}
-            style={{
-              background: 'var(--bg-surface, #ffffff)',
-              borderRadius: '16px',
-              border: '1px solid var(--border-light, #e2e8f0)',
-              boxShadow: '0 24px 48px -12px rgba(15, 23, 42, 0.28)',
-              width: '100%',
-              maxWidth: '430px',
-              padding: '1.5rem',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '1rem'
-            }}
           >
-            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.85rem' }}>
-              <div style={{
-                width: '42px',
-                height: '42px',
-                borderRadius: '12px',
-                background: '#fef2f2',
-                border: '1px solid #fecaca',
-                color: '#dc2626',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0
-              }}>
+            <div className="flex items-start gap-3.5">
+              <div className="w-11 h-11 rounded-xl bg-red-500/12 border border-solid border-red-500/30 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
                 <AlertTriangle size={20} />
               </div>
-              <div style={{ flex: 1 }}>
-                <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+              <div className="flex-1">
+                <h3 className="m-0 text-base font-bold text-ink">
                   {cancelConfirmModal.type === 'LEAVE'
                     ? 'Cancel Leave Application?'
                     : 'Cancel Missing Punch Request?'}
                 </h3>
-                <p style={{ margin: '0.35rem 0 0 0', fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                <p className="m-0 mt-1.5 text-[13px] text-muted leading-relaxed">
                   {cancelConfirmModal.type === 'LEAVE' ? (
                     <>
                       Are you sure you want to cancel your pending{' '}
-                      <strong>
+                      <strong className="text-ink">
                         {cancelConfirmModal.record.leave_type === 'HALF_DAY'
                           ? 'Half Day'
                           : cancelConfirmModal.record.leave_type}
                       </strong>{' '}
                       leave for{' '}
-                      <strong>
+                      <strong className="text-ink tabular-nums">
                         {cancelConfirmModal.record.from_date}
                         {cancelConfirmModal.record.to_date !== cancelConfirmModal.record.from_date
                           ? ` to ${cancelConfirmModal.record.to_date}`
@@ -13540,34 +10724,19 @@ export default function AttendanceModule({
                   ) : (
                     <>
                       Are you sure you want to cancel your pending missing punch application for{' '}
-                      <strong>{cancelConfirmModal.record.attendance_date}</strong>?
+                      <strong className="text-ink tabular-nums">{cancelConfirmModal.record.attendance_date}</strong>?
                     </>
                   )}
                 </p>
               </div>
             </div>
 
-            <div style={{
-              display: 'flex',
-              justifyContent: 'flex-end',
-              gap: '0.65rem',
-              paddingTop: '0.75rem',
-              borderTop: '1px solid var(--border-light, #e2e8f0)'
-            }}>
+            <div className="flex justify-end gap-2.5 pt-3 border-t border-solid border-line">
               <button
                 type="button"
                 disabled={Boolean(cancellingLeaveId || cancellingRequestId)}
                 onClick={() => setCancelConfirmModal(null)}
-                style={{
-                  padding: '0.5rem 1rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light, #e2e8f0)',
-                  background: 'var(--bg-primary, #f8fafc)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.84rem',
-                  fontWeight: 600,
-                  cursor: 'pointer'
-                }}
+                className="crm-saas-btn-secondary px-4 py-2 rounded-lg border border-solid border-line text-[13px] font-semibold cursor-pointer"
               >
                 No, Keep It
               </button>
@@ -13575,20 +10744,7 @@ export default function AttendanceModule({
                 type="button"
                 disabled={Boolean(cancellingLeaveId || cancellingRequestId)}
                 onClick={handleConfirmCancelAction}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  padding: '0.5rem 1.15rem',
-                  borderRadius: '8px',
-                  border: 'none',
-                  background: '#dc2626',
-                  color: '#ffffff',
-                  fontSize: '0.84rem',
-                  fontWeight: 600,
-                  cursor: (cancellingLeaveId || cancellingRequestId) ? 'not-allowed' : 'pointer',
-                  opacity: (cancellingLeaveId || cancellingRequestId) ? 0.7 : 1
-                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border-0 bg-red-600 hover:bg-red-700 text-white text-[13px] font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-70 transition-colors"
               >
                 {(cancellingLeaveId || cancellingRequestId) ? (
                   <>
@@ -13606,7 +10762,7 @@ export default function AttendanceModule({
       )}
 
       {/* Hidden Audio Player for Human Voice Announcements */}
-      <audio ref={audioPlayerRef} preload="auto" style={{ display: 'none' }} />
+      <audio ref={audioPlayerRef} preload="auto" className="hidden" />
 
     </div>
   );

@@ -1015,66 +1015,26 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
   return (
     <div
       role="presentation"
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 1100,
-        background: 'rgba(15, 23, 42, 0.7)',
-        backdropFilter: 'blur(4px)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '1rem'
-      }}
+      className="crm-saas-modal-backdrop z-[1100]"
     >
       <form
         onSubmit={handleSubmit}
         role="dialog"
         aria-modal="true"
         aria-labelledby="add-role-title"
-        style={{
-          width: 'min(1280px, 98vw)',
-          height: '92vh',
-          maxHeight: '92vh',
-          overflow: 'hidden',
-          display: 'flex',
-          flexDirection: 'column',
-          borderRadius: '16px',
-          background: 'var(--bg-surface)',
-          color: 'var(--text-primary)',
-          border: '1px solid var(--border-light)',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.35)'
-        }}
+        className="crm-saas-modal w-[min(1280px,98vw)] h-[92vh] max-h-[92vh] overflow-hidden flex flex-col"
       >
         {/* Modal Header */}
-        <div
-          style={{
-            flexShrink: 0,
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            padding: '1.25rem 1.75rem',
-            borderBottom: '1px solid var(--border-light)',
-            background: 'var(--bg-surface)'
-          }}
-        >
+        <div className="shrink-0 flex justify-between items-center px-7 py-5 border-0 border-b border-solid border-line bg-surface">
           <div>
             <h3
               id="add-role-title"
-              style={{
-                margin: 0,
-                fontSize: '1.25rem',
-                fontWeight: 700,
-                color: 'var(--text-primary)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.6rem'
-              }}
+              className="m-0 text-[1.2rem] font-bold text-ink flex items-center gap-2.5 tracking-[-0.01em]"
             >
-              <ShieldPlus size={22} style={{ color: 'var(--accent-color, #2563eb)' }} />
+              <ShieldPlus size={22} className="text-accent shrink-0" />
               {isEdit ? `Edit Role Template: ${initialRole.name}` : 'Add Role & Permission Matrix'}
             </h3>
-            <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+            <p className="m-0 mt-1 text-[0.82rem] text-muted">
               {isEdit
                 ? `Update role identity, global operational privileges, and granular module access for "${initialRole.name}"`
                 : 'Configure role identity, global operational privileges, granular module access, and assign to staff members'}
@@ -1085,85 +1045,38 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
             onClick={onClose}
             disabled={saving}
             aria-label="Close dialog"
-            style={{
-              border: 0,
-              background: 'transparent',
-              color: 'var(--text-secondary)',
-              cursor: 'pointer',
-              padding: '0.4rem',
-              borderRadius: '6px'
-            }}
+            className="border-0 bg-transparent hover:bg-raised text-muted hover:text-ink cursor-pointer disabled:cursor-not-allowed p-1.5 rounded-lg flex items-center justify-center transition-colors"
           >
             <X size={22} />
           </button>
         </div>
 
         {/* Scrollable Content */}
-        <div
-          style={{
-            flex: 1,
-            minHeight: 0,
-            overflowY: 'auto',
-            padding: '1.5rem',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '1.5rem',
-            background: 'var(--bg-default)'
-          }}
-        >
+        <div className="flex-1 min-h-0 overflow-y-auto p-6 flex flex-col gap-6 bg-canvas">
           {error && (
             <div
               role="alert"
-              style={{
-                padding: '0.75rem 1rem',
-                borderRadius: '8px',
-                background: '#fef2f2',
-                border: '1px solid #fecaca',
-                color: '#dc2626',
-                fontSize: '0.85rem',
-                fontWeight: 600,
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem'
-              }}
+              className="px-4 py-3 rounded-xl bg-red-500/10 border border-solid border-red-500/25 text-red-600 text-[0.85rem] font-semibold flex items-center gap-2"
             >
-              <Info size={16} />
+              <Info size={16} className="shrink-0" />
               {error}
             </div>
           )}
 
           {/* Section 1: Role Identity & Preset Selector */}
-          <div
-            style={{
-              flexShrink: 0,
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--border-light)',
-              borderRadius: '12px',
-              padding: '1.25rem'
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-              <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <Shield size={18} style={{ color: '#0284c7' }} /> Role Identity & Template Preset
+          <div className="crm-saas-card shrink-0 p-5">
+            <div className="flex justify-between items-center mb-4 flex-wrap gap-2">
+              <div className="font-bold text-[0.95rem] text-ink flex items-center gap-1.5">
+                <Shield size={18} className="text-sky-600 shrink-0" /> Role Identity & Template Preset
               </div>
               {/* Preset Selector Dropdown */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <Sparkles size={16} style={{ color: '#d97706' }} />
-                <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Load Preset:</span>
+              <div className="flex items-center gap-2 flex-wrap">
+                <Sparkles size={16} className="text-amber-600 shrink-0" />
+                <span className="text-[0.8rem] font-semibold text-muted">Load Preset:</span>
                 <select
                   value={selectedPresetKey}
                   onChange={(e) => handleApplyPreset(e.target.value)}
-                  style={{
-                    padding: '0.4rem 0.75rem',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-primary)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.82rem',
-                    fontWeight: 600,
-                    outline: 'none',
-                    cursor: 'pointer'
-                  }}
+                  className="crm-saas-input border border-solid border-line-strong px-3 py-1.5 text-[0.82rem] font-semibold cursor-pointer bg-raised"
                 >
                   <option value="">— Select a Role Preset —</option>
                   {availablePresets.map(preset => (
@@ -1175,11 +1088,11 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem', alignItems: 'start' }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4 items-start">
+              <div className="flex flex-col gap-1.5">
+                <label className="inline-flex items-center gap-1 text-[0.85rem] font-semibold text-ink">
                   <span>Role Name</span>
-                  <span style={{ color: '#dc2626' }}>*</span>
+                  <span className="text-red-600">*</span>
                 </label>
                 <input
                   type="text"
@@ -1189,22 +1102,12 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
                   value={name}
                   onChange={e => setName(e.target.value)}
                   placeholder="e.g. Sales Coordinator / HR Executive"
-                  style={{
-                    padding: '0.65rem 0.85rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-primary)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.9rem',
-                    outline: 'none',
-                    height: '42px',
-                    boxSizing: 'border-box'
-                  }}
+                  className="crm-saas-input border border-solid border-line-strong px-3.5 py-2.5 text-[0.9rem] h-[42px] box-border bg-canvas/60"
                 />
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                <label style={{ display: 'inline-flex', alignItems: 'center', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+              <div className="flex flex-col gap-1.5">
+                <label className="inline-flex items-center text-[0.85rem] font-semibold text-ink">
                   <span>Description</span>
                 </label>
                 <input
@@ -1213,60 +1116,24 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
                   value={description}
                   onChange={e => setDescription(e.target.value)}
                   placeholder="Briefly describe responsibilities and privilege scope"
-                  style={{
-                    padding: '0.65rem 0.85rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-primary)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.9rem',
-                    outline: 'none',
-                    height: '42px',
-                    boxSizing: 'border-box'
-                  }}
+                  className="crm-saas-input border border-solid border-line-strong px-3.5 py-2.5 text-[0.9rem] h-[42px] box-border bg-canvas/60"
                 />
               </div>
             </div>
           </div>
 
           {/* Section 2: Global Operational Powers (11 Powers Grid) */}
-          <div
-            style={{
-              flexShrink: 0,
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--border-light)',
-              borderRadius: '12px',
-              overflow: 'hidden'
-            }}
-          >
-            <div
-              style={{
-                padding: '0.75rem 1.25rem',
-                background: 'var(--bg-primary)',
-                borderBottom: '1px solid var(--border-light)',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: '0.5rem'
-              }}
-            >
-              <div style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+          <div className="crm-saas-card shrink-0 overflow-hidden">
+            <div className="px-5 py-3 bg-raised border-0 border-b border-solid border-line flex justify-between items-center flex-wrap gap-2">
+              <div className="font-bold text-[0.92rem] text-ink flex items-center gap-1.5">
                 ⚡ Additional System & Operational Powers
               </div>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
+              <span className="text-xs text-muted font-medium">
                 Global action overrides & privileges
               </span>
             </div>
 
-            <div
-              style={{
-                padding: '1rem',
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(270px, 1fr))',
-                gap: '0.85rem'
-              }}
-            >
+            <div className="p-4 grid grid-cols-[repeat(auto-fit,minmax(270px,1fr))] gap-3.5">
               {OPERATIONAL_POWERS.map(power => {
                 const isActivePower = power.defaultOn
                   ? permissions[power.key] !== false
@@ -1274,37 +1141,23 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
                 return (
                   <label
                     key={power.key}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'flex-start',
-                      gap: '0.7rem',
-                      padding: '0.7rem 0.85rem',
-                      borderRadius: '8px',
-                      border: '1px solid',
-                      borderColor: isActivePower ? 'var(--accent-color, #2563eb)' : 'var(--border-light)',
-                      background: isActivePower ? 'var(--nav-active-bg, #eff6ff)' : 'var(--bg-primary)',
-                      cursor: 'pointer',
-                      transition: 'all 0.15s ease'
-                    }}
+                    className={`flex items-start gap-2.5 px-3.5 py-3 rounded-xl border border-solid cursor-pointer transition-all ${
+                      isActivePower
+                        ? 'border-accent/60 bg-accent/10'
+                        : 'border-line bg-canvas/60 hover:border-line-strong'
+                    }`}
                   >
                     <input
                       type="checkbox"
                       checked={isActivePower}
                       onChange={() => handleTogglePower(power.key)}
-                      style={{
-                        width: '1.1rem',
-                        height: '1.1rem',
-                        accentColor: 'var(--accent-color, #2563eb)',
-                        marginTop: '0.15rem',
-                        flexShrink: 0,
-                        cursor: 'pointer'
-                      }}
+                      className="border-0 w-[1.1rem] h-[1.1rem] accent-accent mt-0.5 shrink-0 cursor-pointer"
                     />
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                    <div className="min-w-0">
+                      <div className="text-[0.84rem] font-semibold text-ink">
                         {power.label}
                       </div>
-                      <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.15rem', lineHeight: '1.3' }}>
+                      <div className="text-[0.72rem] text-muted mt-0.5 leading-snug">
                         {power.desc}
                       </div>
                     </div>
@@ -1322,120 +1175,50 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
           />
 
           {/* Section 3: Granular Module Access Matrix */}
-          <div
-            style={{
-              flexShrink: 0,
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--border-light)',
-              borderRadius: '12px',
-              overflow: 'hidden'
-            }}
-          >
+          <div className="crm-saas-card shrink-0 overflow-hidden">
             {/* Toolbar */}
-            <div
-              style={{
-                padding: '0.85rem 1.25rem',
-                borderBottom: '1px solid var(--border-light)',
-                background: 'var(--bg-primary)',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: '0.75rem'
-              }}
-            >
-              <div style={{ flex: 1, minWidth: '220px', position: 'relative' }}>
+            <div className="px-5 py-3.5 border-0 border-b border-solid border-line bg-raised flex justify-between items-center flex-wrap gap-3">
+              <div className="flex-1 min-w-[220px] relative">
                 <Search
                   size={16}
-                  style={{
-                    position: 'absolute',
-                    left: '0.75rem',
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    color: 'var(--text-secondary)'
-                  }}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none"
                 />
                 <input
                   type="text"
                   value={search}
                   onChange={e => setSearch(e.target.value)}
                   placeholder="Search page, sub-page, tab, or department..."
-                  style={{
-                    width: '100%',
-                    padding: '0.5rem 0.75rem 0.5rem 2.25rem',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-surface)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.85rem',
-                    outline: 'none'
-                  }}
+                  className="crm-saas-input border border-solid border-line-strong w-full py-2 pr-3 pl-9 text-[0.85rem] box-border"
                 />
               </div>
 
               {/* Quick Batch Actions */}
-              <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+              <div className="flex gap-1.5 flex-wrap">
                 <button
                   type="button"
                   onClick={handleGrantAllView}
-                  style={{
-                    padding: '0.35rem 0.65rem',
-                    fontSize: '0.75rem',
-                    background: 'var(--bg-surface)',
-                    border: '1px solid #bfdbfe',
-                    borderRadius: '5px',
-                    cursor: 'pointer',
-                    color: '#0284c7',
-                    fontWeight: 600
-                  }}
+                  className="px-2.5 py-1.5 text-xs bg-sky-500/10 hover:bg-sky-500/15 border border-solid border-sky-500/25 rounded-lg cursor-pointer text-sky-600 font-semibold transition-colors"
                 >
                   + Grant All VIEW
                 </button>
                 <button
                   type="button"
                   onClick={handleGrantFullAccess}
-                  style={{
-                    padding: '0.35rem 0.65rem',
-                    fontSize: '0.75rem',
-                    background: 'var(--bg-surface)',
-                    border: '1px solid #bbf7d0',
-                    borderRadius: '5px',
-                    cursor: 'pointer',
-                    color: '#16a34a',
-                    fontWeight: 600
-                  }}
+                  className="px-2.5 py-1.5 text-xs bg-emerald-500/10 hover:bg-emerald-500/15 border border-solid border-emerald-500/25 rounded-lg cursor-pointer text-emerald-600 font-semibold transition-colors"
                 >
                   + Grant Full Access
                 </button>
                 <button
                   type="button"
                   onClick={handleSetReadOnly}
-                  style={{
-                    padding: '0.35rem 0.65rem',
-                    fontSize: '0.75rem',
-                    background: 'var(--bg-surface)',
-                    border: '1px solid #fef08a',
-                    borderRadius: '5px',
-                    cursor: 'pointer',
-                    color: '#d97706',
-                    fontWeight: 600
-                  }}
+                  className="px-2.5 py-1.5 text-xs bg-amber-500/10 hover:bg-amber-500/15 border border-solid border-amber-500/25 rounded-lg cursor-pointer text-amber-600 font-semibold transition-colors"
                 >
                   Set Read-Only
                 </button>
                 <button
                   type="button"
                   onClick={handleClearAll}
-                  style={{
-                    padding: '0.35rem 0.65rem',
-                    fontSize: '0.75rem',
-                    background: 'var(--bg-surface)',
-                    border: '1px solid #fecaca',
-                    borderRadius: '5px',
-                    cursor: 'pointer',
-                    color: '#dc2626',
-                    fontWeight: 600
-                  }}
+                  className="px-2.5 py-1.5 text-xs bg-red-500/10 hover:bg-red-500/15 border border-solid border-red-500/25 rounded-lg cursor-pointer text-red-600 font-semibold transition-colors"
                 >
                   Clear All
                 </button>
@@ -1443,16 +1226,10 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
             </div>
 
             {/* Interactive Resizable Table */}
-            <div style={{ overflow: 'auto', height: '360px', maxHeight: '420px', minHeight: '300px' }}>
+            <div className="overflow-auto h-[360px] max-h-[420px] min-h-[300px]">
               <table
-                style={{
-                  borderCollapse: 'separate',
-                  borderSpacing: 0,
-                  tableLayout: 'fixed',
-                  width: '100%',
-                  minWidth: `${tableWidth}px`,
-                  fontSize: '0.82rem'
-                }}
+                className="border-separate border-spacing-0 table-fixed w-full text-[0.82rem]"
+                style={{ minWidth: `${tableWidth}px` }}
               >
                 <colgroup>
                   {TABLE_COLUMNS.map(column => (
@@ -1465,25 +1242,15 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
                       <th
                         key={column.id}
                         scope="col"
-                        style={{
-                          position: 'sticky',
-                          top: 0,
-                          zIndex: 3,
-                          padding: '0.7rem 0.8rem',
-                          paddingRight: '1.2rem',
-                          textAlign: column.id === 'page' ? 'left' : 'center',
-                          background: 'var(--bg-primary)',
-                          borderBottom: '1px solid var(--border-light)',
-                          borderRight: '1px solid var(--border-light)',
-                          whiteSpace: 'nowrap',
-                          fontWeight: 700,
-                          color:
-                            column.id === 'view' ? '#0284c7' :
-                            column.id === 'add' ? '#16a34a' :
-                            column.id === 'edit' ? '#d97706' :
-                            column.id === 'delete' ? '#dc2626' :
-                            column.id === 'platforms' ? '#7c3aed' : 'var(--text-primary)'
-                        }}
+                        className={`sticky top-0 z-[3] py-2.5 px-3 pr-5 bg-raised border-0 border-b border-r border-solid border-line whitespace-nowrap font-bold ${
+                          column.id === 'page' ? 'text-left' : 'text-center'
+                        } ${
+                          column.id === 'view' ? 'text-sky-600' :
+                          column.id === 'add' ? 'text-emerald-600' :
+                          column.id === 'edit' ? 'text-amber-600' :
+                          column.id === 'delete' ? 'text-red-600' :
+                          column.id === 'platforms' ? 'text-violet-600' : 'text-ink'
+                        }`}
                       >
                         {column.label}
                         <span
@@ -1513,30 +1280,14 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
                               saveColumnWidths(widthsRef.current);
                             }
                           }}
-                          style={{
-                            position: 'absolute',
-                            top: 0,
-                            right: 0,
-                            height: '100%',
-                            width: '12px',
-                            cursor: 'col-resize',
-                            userSelect: 'none',
-                            touchAction: 'none',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center'
-                          }}
+                          className="absolute top-0 right-0 h-full w-3 cursor-col-resize select-none touch-none flex items-center justify-center"
                         >
                           <span
-                            style={{
-                              height: '65%',
-                              width: '3px',
-                              borderRadius: '3px',
-                              background:
-                                resizingColumn === column.id || hoveredColumn === column.id
-                                  ? 'var(--accent-color, #2563eb)'
-                                  : 'var(--border-light)'
-                            }}
+                            className={`h-[65%] w-[3px] rounded-sm transition-colors ${
+                              resizingColumn === column.id || hoveredColumn === column.id
+                                ? 'bg-accent'
+                                : 'bg-line-strong'
+                            }`}
                           />
                         </span>
                       </th>
@@ -1553,13 +1304,7 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
                         <tr>
                           <td
                             colSpan={COLUMN_COUNT}
-                            style={{
-                              padding: '0.6rem 1rem',
-                              fontWeight: 700,
-                              background: 'var(--bg-primary)',
-                              borderBottom: '1px solid var(--border-light)',
-                              color: 'var(--text-primary)'
-                            }}
+                            className="py-2.5 px-4 font-bold bg-raised border-0 border-b border-solid border-line text-ink text-[0.78rem] uppercase tracking-wider"
                           >
                             {category === 'General'
                               ? 'Core Features & Dashboards'
@@ -1586,60 +1331,42 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
                           return (
                             <React.Fragment key={module.id}>
                               <tr
-                                style={{
-                                  background: mPerms.view ? 'var(--nav-active-bg, #eff6ff)' : 'var(--bg-surface)',
-                                  transition: 'background-color 0.15s ease'
-                                }}
+                                className={`transition-colors ${
+                                  mPerms.view ? 'bg-accent/5' : 'bg-surface hover:bg-raised/60'
+                                }`}
                               >
                                 {/* Module Name / Expand Toggle */}
-                                <td
-                                  style={{
-                                    padding: '0.6rem 0.8rem',
-                                    borderBottom: '1px solid var(--border-light)',
-                                    overflowWrap: 'anywhere'
-                                  }}
-                                >
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                <td className="py-2.5 px-3 border-0 border-b border-solid border-line wrap-anywhere">
+                                  <div className="flex items-center gap-2">
                                     {hasSubs ? (
                                       <button
                                         type="button"
                                         onClick={() => toggleExpanded(module.id, children)}
                                         aria-label={`${expanded ? 'Collapse' : 'Expand'} ${module.label} tabs`}
                                         aria-expanded={expanded}
-                                        style={{
-                                          border: 0,
-                                          background: 'transparent',
-                                          color: 'var(--text-secondary)',
-                                          cursor: 'pointer',
-                                          display: 'flex',
-                                          padding: '0.15rem'
-                                        }}
+                                        className="border-0 bg-transparent text-muted hover:text-ink cursor-pointer flex items-center p-0.5 rounded"
                                       >
                                         {expanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
                                       </button>
                                     ) : (
-                                      <span style={{ width: '18px', flexShrink: 0 }} />
+                                      <span className="w-[18px] shrink-0" />
                                     )}
 
-                                    <div style={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                                    <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
                                       <span
                                         onClick={() => hasSubs && toggleExpanded(module.id, children)}
-                                        style={{ fontWeight: mPerms.view ? 700 : 500, color: 'var(--text-primary)', cursor: hasSubs ? 'pointer' : 'default' }}
+                                        className={`text-ink ${mPerms.view ? 'font-bold' : 'font-medium'} ${hasSubs ? 'cursor-pointer' : 'cursor-default'}`}
                                       >
                                         {module.label}
                                       </span>
                                       {hasSubs && (
                                         <span
                                           onClick={() => toggleExpanded(module.id, children)}
-                                          style={{
-                                            fontSize: '0.7rem',
-                                            padding: '0.1rem 0.45rem',
-                                            borderRadius: '10px',
-                                            background: activeSubCount > 0 ? '#dbeafe' : 'var(--border-light)',
-                                            color: activeSubCount > 0 ? '#1d4ed8' : 'var(--text-secondary)',
-                                            fontWeight: 600,
-                                            cursor: 'pointer'
-                                          }}
+                                          className={`text-[0.7rem] px-2 py-0.5 rounded-full font-semibold cursor-pointer tabular-nums border border-solid ${
+                                            activeSubCount > 0
+                                              ? 'bg-blue-500/10 text-blue-600 border-blue-500/20'
+                                              : 'bg-raised text-muted border-line'
+                                          }`}
                                         >
                                           {activeSubCount > 0
                                             ? `${activeSubCount}/${children.length} Tabs`
@@ -1647,7 +1374,7 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
                                         </span>
                                       )}
                                       {locked && (
-                                        <span style={{ fontSize: '0.72rem', color: '#dc2626', display: 'flex', alignItems: 'center', gap: '0.2rem' }}>
+                                        <span className="text-[0.72rem] text-red-600 flex items-center gap-1 font-medium">
                                           <LockKeyhole size={11} /> {module.roleRestrictionLabel || 'Master Admin only'}
                                         </span>
                                       )}
@@ -1656,64 +1383,64 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
                                 </td>
 
                                 {/* VIEW Checkbox */}
-                                <td style={{ textAlign: 'center', borderBottom: '1px solid var(--border-light)' }}>
+                                <td className="text-center border-0 border-b border-solid border-line">
                                   <input
                                     type="checkbox"
                                     ref={el => { if (el) el.indeterminate = isPartialSubs; }}
                                     checked={mPerms.view}
                                     disabled={locked}
                                     onChange={() => handleToggleModulePerm(module, 'view')}
-                                    style={{ width: '1.1rem', height: '1.1rem', accentColor: '#0284c7', cursor: locked ? 'not-allowed' : 'pointer' }}
+                                    className={`border-0 w-[1.1rem] h-[1.1rem] accent-sky-600 ${locked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
                                   />
                                 </td>
 
                                 {/* ADD Checkbox */}
-                                <td style={{ textAlign: 'center', borderBottom: '1px solid var(--border-light)' }}>
+                                <td className="text-center border-0 border-b border-solid border-line">
                                   {module.viewOnly || locked ? (
-                                    <span style={{ color: 'var(--text-secondary)', opacity: 0.5 }}>—</span>
+                                    <span className="text-muted opacity-50">—</span>
                                   ) : (
                                     <input
                                       type="checkbox"
                                       checked={mPerms.add}
                                       disabled={locked}
                                       onChange={() => handleToggleModulePerm(module, 'add')}
-                                      style={{ width: '1.1rem', height: '1.1rem', accentColor: '#16a34a', cursor: locked ? 'not-allowed' : 'pointer' }}
+                                      className={`border-0 w-[1.1rem] h-[1.1rem] accent-emerald-600 ${locked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
                                     />
                                   )}
                                 </td>
 
                                 {/* EDIT Checkbox */}
-                                <td style={{ textAlign: 'center', borderBottom: '1px solid var(--border-light)' }}>
+                                <td className="text-center border-0 border-b border-solid border-line">
                                   {module.viewOnly || locked ? (
-                                    <span style={{ color: 'var(--text-secondary)', opacity: 0.5 }}>—</span>
+                                    <span className="text-muted opacity-50">—</span>
                                   ) : (
                                     <input
                                       type="checkbox"
                                       checked={mPerms.edit}
                                       disabled={locked}
                                       onChange={() => handleToggleModulePerm(module, 'edit')}
-                                      style={{ width: '1.1rem', height: '1.1rem', accentColor: '#d97706', cursor: locked ? 'not-allowed' : 'pointer' }}
+                                      className={`border-0 w-[1.1rem] h-[1.1rem] accent-amber-600 ${locked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
                                     />
                                   )}
                                 </td>
 
                                 {/* DELETE Checkbox */}
-                                <td style={{ textAlign: 'center', borderBottom: '1px solid var(--border-light)' }}>
+                                <td className="text-center border-0 border-b border-solid border-line">
                                   {module.viewOnly || locked ? (
-                                    <span style={{ color: 'var(--text-secondary)', opacity: 0.5 }}>—</span>
+                                    <span className="text-muted opacity-50">—</span>
                                   ) : (
                                     <input
                                       type="checkbox"
                                       checked={mPerms.delete}
                                       disabled={locked}
                                       onChange={() => handleToggleModulePerm(module, 'delete')}
-                                      style={{ width: '1.1rem', height: '1.1rem', accentColor: '#dc2626', cursor: locked ? 'not-allowed' : 'pointer' }}
+                                      className={`border-0 w-[1.1rem] h-[1.1rem] accent-red-600 ${locked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
                                     />
                                   )}
                                 </td>
 
                                 {/* PLATFORMS (Web / Win / And / iOS) */}
-                                <td style={{ textAlign: 'center', padding: '0.4rem 0.5rem', borderBottom: '1px solid var(--border-light)' }}>
+                                <td className="text-center py-1.5 px-2 border-0 border-b border-solid border-line">
                                   <PlatformRowPills
                                     platforms={mAccess.platforms}
                                     disabled={locked || !mPerms.view}
@@ -1724,14 +1451,14 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
 
                               {/* Special Override Row for Leads / Recruiter */}
                               {isSpecialManager && mPerms.view && (
-                                <tr style={{ background: 'var(--bg-surface)' }}>
-                                  <td colSpan={COLUMN_COUNT} style={{ padding: '0.4rem 1rem 0.4rem 2.5rem', borderBottom: '1px dashed var(--border-light)' }}>
-                                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', color: '#0369a1', fontWeight: 600, fontSize: '0.8rem' }}>
+                                <tr className="bg-surface">
+                                  <td colSpan={COLUMN_COUNT} className="py-1.5 pr-4 pl-10 border-0 border-b border-dashed border-line">
+                                    <label className="flex items-center gap-2 cursor-pointer text-sky-600 font-semibold text-[0.8rem]">
                                       <input
                                         type="checkbox"
                                         checked={!!mAccess.is_manager}
                                         onChange={() => handleToggleManagerLevel(module.id)}
-                                        style={{ accentColor: '#0369a1' }}
+                                        className="border-0 accent-sky-600 cursor-pointer"
                                       />
                                       Full Manager / Supervisor Override (Unrestricted access across all stages & pipeline teams)
                                     </label>
@@ -1743,57 +1470,57 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
                               {hasSubs && expanded && (
                                 <>
                                   {/* Quick Sub-tab action row */}
-                                  <tr style={{ background: 'var(--bg-primary)' }}>
-                                    <td colSpan={COLUMN_COUNT} style={{ padding: '0.4rem 1rem 0.4rem 2.5rem', borderBottom: '1px solid var(--border-light)' }}>
-                                      <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', fontSize: '0.73rem', flexWrap: 'wrap' }}>
-                                        <span style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>Quick Tab Toggles:</span>
+                                  <tr className="bg-raised">
+                                    <td colSpan={COLUMN_COUNT} className="py-1.5 pr-4 pl-10 border-0 border-b border-solid border-line">
+                                      <div className="flex gap-1.5 items-center text-[0.73rem] flex-wrap">
+                                        <span className="font-semibold text-muted">Quick Tab Toggles:</span>
                                         <button
                                           type="button"
                                           onClick={() => handleSelectAllSubItems(module, 'view', true)}
-                                          style={{ padding: '0.15rem 0.45rem', borderRadius: '4px', border: '1px solid #bfdbfe', background: '#eff6ff', color: '#1d4ed8', cursor: 'pointer' }}
+                                          className="px-2 py-0.5 rounded-md border border-solid border-blue-500/25 bg-blue-500/10 hover:bg-blue-500/15 text-blue-600 font-semibold cursor-pointer transition-colors"
                                         >
                                           All View ON
                                         </button>
                                         <button
                                           type="button"
                                           onClick={() => handleSelectAllSubItems(module, 'view', false)}
-                                          style={{ padding: '0.15rem 0.45rem', borderRadius: '4px', border: '1px solid #fecdd3', background: '#fff1f2', color: '#be123c', cursor: 'pointer' }}
+                                          className="px-2 py-0.5 rounded-md border border-solid border-rose-500/25 bg-rose-500/10 hover:bg-rose-500/15 text-rose-600 font-semibold cursor-pointer transition-colors"
                                         >
                                           All View OFF
                                         </button>
                                         <button
                                           type="button"
                                           onClick={() => handleSelectAllSubItems(module, 'edit', true)}
-                                          style={{ padding: '0.15rem 0.45rem', borderRadius: '4px', border: '1px solid #fef08a', background: '#fefce8', color: '#a16207', cursor: 'pointer' }}
+                                          className="px-2 py-0.5 rounded-md border border-solid border-amber-500/25 bg-amber-500/10 hover:bg-amber-500/15 text-amber-600 font-semibold cursor-pointer transition-colors"
                                         >
                                           All Edit ON
                                         </button>
                                         <button
                                           type="button"
                                           onClick={() => handleSelectAllSubItems(module, 'delete', true)}
-                                          style={{ padding: '0.15rem 0.45rem', borderRadius: '4px', border: '1px solid #fecaca', background: '#fef2f2', color: '#b91c1c', cursor: 'pointer' }}
+                                          className="px-2 py-0.5 rounded-md border border-solid border-red-500/25 bg-red-500/10 hover:bg-red-500/15 text-red-600 font-semibold cursor-pointer transition-colors"
                                         >
                                           All Delete ON
                                         </button>
-                                        <span style={{ color: 'var(--border-light)' }}>|</span>
+                                        <span className="text-line-strong">|</span>
                                         <button
                                           type="button"
                                           onClick={() => handleBatchSubItemsPlatform(module, 'all')}
-                                          style={{ padding: '0.15rem 0.45rem', borderRadius: '4px', border: '1px solid #ddd6fe', background: '#f5f3ff', color: '#6d28d9', cursor: 'pointer' }}
+                                          className="px-2 py-0.5 rounded-md border border-solid border-violet-500/25 bg-violet-500/10 hover:bg-violet-500/15 text-violet-600 font-semibold cursor-pointer transition-colors"
                                         >
                                           All Platforms
                                         </button>
                                         <button
                                           type="button"
                                           onClick={() => handleBatchSubItemsPlatform(module, 'desktop')}
-                                          style={{ padding: '0.15rem 0.45rem', borderRadius: '4px', border: '1px solid #bfdbfe', background: '#eff6ff', color: '#1d4ed8', cursor: 'pointer' }}
+                                          className="px-2 py-0.5 rounded-md border border-solid border-blue-500/25 bg-blue-500/10 hover:bg-blue-500/15 text-blue-600 font-semibold cursor-pointer transition-colors"
                                         >
                                           Desktop Only (Web+Win)
                                         </button>
                                         <button
                                           type="button"
                                           onClick={() => handleBatchSubItemsPlatform(module, 'mobile')}
-                                          style={{ padding: '0.15rem 0.45rem', borderRadius: '4px', border: '1px solid #bbf7d0', background: '#f0fdf4', color: '#15803d', cursor: 'pointer' }}
+                                          className="px-2 py-0.5 rounded-md border border-solid border-emerald-500/25 bg-emerald-500/10 hover:bg-emerald-500/15 text-emerald-600 font-semibold cursor-pointer transition-colors"
                                         >
                                           Mobile Only (And+iOS)
                                         </button>
@@ -1804,14 +1531,14 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
                                   {children.map(sub => {
                                     if (isThemeConfig(module.id, sub.id)) {
                                       return (
-                                        <tr key={sub.id} style={{ background: 'var(--bg-primary)' }}>
-                                          <td style={{ padding: '0.45rem 0.8rem 0.45rem 2.8rem', borderBottom: '1px solid var(--border-light)' }}>
+                                        <tr key={sub.id} className="bg-raised/60">
+                                          <td className="py-2 pr-3 pl-11 border-0 border-b border-solid border-line text-muted">
                                             ↳ {sub.label}
                                           </td>
-                                          <td style={{ textAlign: 'center', borderBottom: '1px solid var(--border-light)' }}>
-                                            <input type="checkbox" checked={false} disabled aria-label="Theme Config view access is admin only" />
+                                          <td className="text-center border-0 border-b border-solid border-line">
+                                            <input type="checkbox" checked={false} disabled aria-label="Theme Config view access is admin only" className="border-0 cursor-not-allowed" />
                                           </td>
-                                          <td colSpan={COLUMN_COUNT - 2} style={{ padding: '0.45rem 0.8rem', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)' }}>
+                                          <td colSpan={COLUMN_COUNT - 2} className="py-2 px-3 border-0 border-b border-solid border-line text-muted text-xs">
                                             Admin only
                                           </td>
                                         </tr>
@@ -1832,29 +1559,16 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
                                     return (
                                       <React.Fragment key={sub.id}>
                                       {firstInGroup && (
-                                        <tr style={{ background: 'var(--nav-hover-bg, rgba(37, 99, 235, 0.05))' }}>
-                                          <td
-                                            style={{
-                                              padding: '0.65rem 0.8rem 0.65rem 2.8rem',
-                                              fontWeight: 700,
-                                              fontSize: '0.86rem',
-                                              color: 'var(--text-primary)',
-                                              borderBottom: '1px solid var(--border-light)',
-                                              borderTop: '1px solid var(--border-light)'
-                                            }}
-                                          >
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                                        <tr className="bg-blue-500/5">
+                                          <td className="py-2.5 pr-3 pl-11 font-bold text-[0.86rem] text-ink border-0 border-y border-solid border-line">
+                                            <div className="flex items-center gap-2 flex-wrap">
                                               <span>{group.label}</span>
                                               <span
-                                                style={{
-                                                  fontSize: '0.72rem',
-                                                  fontWeight: 600,
-                                                  padding: '0.1rem 0.45rem',
-                                                  borderRadius: '8px',
-                                                  background: groupActiveCount > 0 ? '#dbeafe' : 'var(--bg-surface)',
-                                                  border: '1px solid var(--border-light)',
-                                                  color: groupActiveCount > 0 ? '#1d4ed8' : 'var(--text-secondary)'
-                                                }}
+                                                className={`text-[0.72rem] font-semibold px-2 py-0.5 rounded-full border border-solid tabular-nums ${
+                                                  groupActiveCount > 0
+                                                    ? 'bg-blue-500/10 border-blue-500/25 text-blue-600'
+                                                    : 'bg-surface border-line text-muted'
+                                                }`}
                                               >
                                                 {groupActiveCount > 0
                                                   ? `${groupActiveCount}/${group.subItems.length} Tabs`
@@ -1862,7 +1576,7 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
                                               </span>
                                             </div>
                                           </td>
-                                          <td style={{ textAlign: 'center', borderBottom: '1px solid var(--border-light)', borderTop: '1px solid var(--border-light)' }}>
+                                          <td className="text-center border-0 border-y border-solid border-line">
                                             <input
                                               type="checkbox"
                                               ref={el => { if (el) el.indeterminate = groupSomeChecked; }}
@@ -1870,81 +1584,74 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
                                               disabled={locked}
                                               title={`Toggle all tabs in ${group.label}`}
                                               onChange={() => handleToggleGroupSubItems(module, group)}
-                                              style={{ width: '1rem', height: '1rem', accentColor: '#0284c7', cursor: locked ? 'not-allowed' : 'pointer' }}
+                                              className={`border-0 w-4 h-4 accent-sky-600 ${locked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
                                             />
                                           </td>
                                           <td
                                             colSpan={COLUMN_COUNT - 2}
-                                            style={{
-                                              borderBottom: '1px solid var(--border-light)',
-                                              borderTop: '1px solid var(--border-light)'
-                                            }}
+                                            className="border-0 border-y border-solid border-line"
                                           />
                                         </tr>
                                       )}
                                       <tr
-                                        style={{
-                                          background: subPerms.view ? 'var(--bg-surface)' : 'var(--bg-primary)'
-                                        }}
+                                        className={subPerms.view ? 'bg-surface' : 'bg-canvas/50'}
                                       >
                                         <td
-                                          style={{
-                                            padding: group ? '0.45rem 0.8rem 0.45rem 4rem' : '0.45rem 0.8rem 0.45rem 2.8rem',
-                                            borderBottom: '1px solid var(--border-light)',
-                                            color: subPerms.view ? 'var(--text-primary)' : 'var(--text-secondary)'
-                                          }}
+                                          className={`py-2 pr-3 border-0 border-b border-solid border-line ${
+                                            group ? 'pl-16' : 'pl-11'
+                                          } ${subPerms.view ? 'text-ink' : 'text-muted'}`}
                                         >
                                           ↳ {group ? sub.tabLabel : sub.label}
                                         </td>
-                                        <td style={{ textAlign: 'center', borderBottom: '1px solid var(--border-light)' }}>
+                                        <td className="text-center border-0 border-b border-solid border-line">
                                           <input
                                             type="checkbox"
                                             checked={subPerms.view}
                                             disabled={locked}
                                             onChange={() => handleToggleSubItemPerm(module, sub.id, 'view')}
-                                            style={{ width: '1rem', height: '1rem', accentColor: '#0284c7', cursor: locked ? 'not-allowed' : 'pointer' }}
+                                            className={`border-0 w-4 h-4 accent-sky-600 ${locked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
                                           />
                                         </td>
-                                        <td style={{ textAlign: 'center', borderBottom: '1px solid var(--border-light)' }}>
+                                        <td className="text-center border-0 border-b border-solid border-line">
                                           {isSubViewOnly || (action && action !== 'add') ? (
-                                            <span style={{ color: 'var(--text-secondary)', opacity: 0.5 }}>—</span>
+                                            <span className="text-muted opacity-50">—</span>
                                           ) : (
                                             <input
                                               type="checkbox"
                                               checked={subPerms.add}
                                               disabled={locked}
                                               onChange={() => handleToggleSubItemPerm(module, sub.id, 'add')}
-                                              style={{ width: '1rem', height: '1rem', accentColor: '#16a34a', cursor: locked ? 'not-allowed' : 'pointer' }}
+                                              className={`border-0 w-4 h-4 accent-emerald-600 ${locked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
                                             />
                                           )}
                                         </td>
-                                        <td style={{ textAlign: 'center', borderBottom: '1px solid var(--border-light)' }}>
+                                        <td className="text-center border-0 border-b border-solid border-line">
                                           {isSubViewOnly || (action && action !== 'edit') ? (
-                                            <span style={{ color: 'var(--text-secondary)', opacity: 0.5 }}>—</span>
+                                            <span className="text-muted opacity-50">—</span>
                                           ) : (
                                             <input
                                               type="checkbox"
                                               checked={subPerms.edit}
                                               disabled={locked}
                                               onChange={() => handleToggleSubItemPerm(module, sub.id, 'edit')}
-                                              style={{ width: '1rem', height: '1rem', accentColor: '#d97706', cursor: locked ? 'not-allowed' : 'pointer' }}
+                                              className={`border-0 w-4 h-4 accent-amber-600 ${locked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
                                             />
                                           )}
                                         </td>
-                                        <td style={{ textAlign: 'center', borderBottom: '1px solid var(--border-light)' }}>
+                                        <td className="text-center border-0 border-b border-solid border-line">
                                           {isSubViewOnly || (action && action !== 'delete') ? (
-                                            <span style={{ color: 'var(--text-secondary)', opacity: 0.5 }}>—</span>
+                                            <span className="text-muted opacity-50">—</span>
                                           ) : (
                                             <input
                                               type="checkbox"
                                               checked={subPerms.delete}
                                               disabled={locked}
                                               onChange={() => handleToggleSubItemPerm(module, sub.id, 'delete')}
-                                              style={{ width: '1rem', height: '1rem', accentColor: '#dc2626', cursor: locked ? 'not-allowed' : 'pointer' }}
+                                              className={`border-0 w-4 h-4 accent-red-600 ${locked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
                                             />
                                           )}
                                         </td>
-                                        <td style={{ textAlign: 'center', padding: '0.35rem 0.5rem', borderBottom: '1px solid var(--border-light)' }}>
+                                        <td className="text-center py-1.5 px-2 border-0 border-b border-solid border-line">
                                           <PlatformRowPills
                                             platforms={subRawPlatforms}
                                             parentPlatforms={mAccess.platforms}
@@ -1970,63 +1677,32 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
           </div>
 
           {/* Section 4: Role-Wise Staff Assignment (Optional / Immediate allocation) */}
-          <div
-            style={{
-              flexShrink: 0,
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--border-light)',
-              borderRadius: '12px',
-              padding: '1.25rem'
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: '0.85rem',
-                flexWrap: 'wrap',
-                gap: '0.5rem'
-              }}
-            >
+          <div className="crm-saas-card shrink-0 p-5">
+            <div className="flex justify-between items-center mb-3.5 flex-wrap gap-2">
               <div>
-                <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <Users size={18} style={{ color: '#7c3aed' }} /> Assign Role to Staff Members (Optional / Role-wise)
+                <div className="font-bold text-[0.95rem] text-ink flex items-center gap-1.5">
+                  <Users size={18} className="text-violet-600 shrink-0" /> Assign Role to Staff Members (Optional / Role-wise)
                 </div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
+                <div className="text-xs text-muted mt-0.5">
                   Select workplace team members to immediately apply this role and permissions upon creation
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--accent-color, #2563eb)' }}>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[0.78rem] font-semibold text-accent tabular-nums">
                   {selectedUserIds.length} member(s) selected
                 </span>
                 <button
                   type="button"
                   onClick={handleSelectAllStaff}
-                  style={{
-                    padding: '0.25rem 0.55rem',
-                    fontSize: '0.72rem',
-                    borderRadius: '4px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-primary)',
-                    cursor: 'pointer'
-                  }}
+                  className="px-2.5 py-1 text-[0.72rem] font-semibold rounded-md border border-solid border-line bg-raised hover:bg-canvas text-ink cursor-pointer transition-colors"
                 >
                   Select All
                 </button>
                 <button
                   type="button"
                   onClick={handleDeselectAllStaff}
-                  style={{
-                    padding: '0.25rem 0.55rem',
-                    fontSize: '0.72rem',
-                    borderRadius: '4px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-primary)',
-                    cursor: 'pointer'
-                  }}
+                  className="px-2.5 py-1 text-[0.72rem] font-semibold rounded-md border border-solid border-line bg-raised hover:bg-canvas text-ink cursor-pointer transition-colors"
                 >
                   Deselect All
                 </button>
@@ -2034,48 +1710,24 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
             </div>
 
             {/* Staff Search input */}
-            <div style={{ marginBottom: '0.85rem', position: 'relative' }}>
+            <div className="mb-3.5 relative">
               <Search
                 size={15}
-                style={{
-                  position: 'absolute',
-                  left: '0.75rem',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  color: 'var(--text-secondary)'
-                }}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none"
               />
               <input
                 type="text"
                 value={userSearch}
                 onChange={e => setUserSearch(e.target.value)}
                 placeholder="Search staff by name, email, department, or designation..."
-                style={{
-                  width: '100%',
-                  padding: '0.45rem 0.75rem 0.45rem 2.2rem',
-                  borderRadius: '6px',
-                  border: '1px solid var(--border-light)',
-                  background: 'var(--bg-primary)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.82rem',
-                  outline: 'none'
-                }}
+                className="crm-saas-input border border-solid border-line-strong w-full py-2 pr-3 pl-9 text-[0.82rem] box-border bg-canvas/60"
               />
             </div>
 
             {/* Staff selection grid */}
-            <div
-              style={{
-                maxHeight: '180px',
-                overflowY: 'auto',
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
-                gap: '0.5rem',
-                padding: '0.25rem'
-              }}
-            >
+            <div className="max-h-[180px] overflow-y-auto grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-2 p-1">
               {eligibleStaff.length === 0 ? (
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', padding: '0.5rem' }}>
+                <div className="text-[0.8rem] text-muted p-2">
                   No matching team members found.
                 </div>
               ) : (
@@ -2084,35 +1736,23 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
                   return (
                     <label
                       key={u.user_id}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.6rem',
-                        padding: '0.5rem 0.75rem',
-                        borderRadius: '6px',
-                        border: '1px solid',
-                        borderColor: isChecked ? '#7c3aed' : 'var(--border-light)',
-                        background: isChecked ? '#f5f3ff' : 'var(--bg-primary)',
-                        cursor: 'pointer',
-                        transition: 'all 0.1s ease'
-                      }}
+                      className={`flex items-center gap-2.5 px-3 py-2 rounded-lg border border-solid cursor-pointer transition-all ${
+                        isChecked
+                          ? 'border-violet-500/60 bg-violet-500/10'
+                          : 'border-line bg-canvas/60 hover:border-line-strong'
+                      }`}
                     >
                       <input
                         type="checkbox"
                         checked={isChecked}
                         onChange={() => handleToggleUserSelection(u.user_id)}
-                        style={{
-                          width: '1rem',
-                          height: '1rem',
-                          accentColor: '#7c3aed',
-                          cursor: 'pointer'
-                        }}
+                        className="border-0 w-4 h-4 accent-violet-600 cursor-pointer shrink-0"
                       />
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[0.82rem] font-semibold text-ink whitespace-nowrap overflow-hidden text-ellipsis">
                           {u.emp_name || 'Unnamed Employee'}
                         </div>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        <div className="text-[0.72rem] text-muted whitespace-nowrap overflow-hidden text-ellipsis">
                           {u.email} {u.emp_department ? `• ${u.emp_department}` : ''}
                         </div>
                       </div>
@@ -2126,76 +1766,47 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
 
         {/* Modal Footer */}
         <div
-          style={{
-            flexShrink: 0,
-            display: 'flex',
-            justifyContent: error ? 'space-between' : 'flex-end',
-            alignItems: 'center',
-            gap: '0.75rem',
-            padding: '1rem 1.75rem',
-            borderTop: '1px solid var(--border-light)',
-            background: 'var(--bg-surface)'
-          }}
+          className={`shrink-0 flex items-center gap-3 px-7 py-4 border-0 border-t border-solid border-line bg-surface ${
+            error ? 'justify-between' : 'justify-end'
+          }`}
         >
           {error && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: '#dc2626', fontSize: '0.82rem', fontWeight: 600, maxWidth: '65%' }}>
-              <Info size={15} style={{ flexShrink: 0 }} />
+            <div className="flex items-center gap-1.5 text-red-600 text-[0.82rem] font-semibold max-w-[65%]">
+              <Info size={15} className="shrink-0" />
               <span>{error}</span>
             </div>
           )}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={onClose}
               disabled={saving}
-            style={{
-              padding: '0.55rem 1.1rem',
-              borderRadius: '8px',
-              border: '1px solid var(--border-light)',
-              background: 'transparent',
-              color: 'var(--text-primary)',
-              cursor: 'pointer',
-              fontWeight: 600,
-              fontSize: '0.85rem'
-            }}
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={saving}
-            style={{
-              padding: '0.55rem 1.4rem',
-              borderRadius: '8px',
-              border: 0,
-              background: 'var(--primary-color, #2563eb)',
-              color: '#ffffff',
-              fontWeight: 700,
-              fontSize: '0.85rem',
-              cursor: saving ? 'wait' : 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-              boxShadow: '0 4px 12px rgba(37, 99, 235, 0.25)'
-            }}
-          >
-            {saving ? (
-              <>
-                <Loader2 size={16} className="animate-spin" />
-                Saving Role...
-              </>
-            ) : selectedUserIds.length > 0 ? (
-              <>
-                <CheckCircle2 size={16} />
-                Save & Assign to {selectedUserIds.length} Staff
-              </>
-            ) : (
-              <>
-                <ShieldPlus size={16} />
-                Save Role Template
-              </>
-            )}
-          </button>
+              className="crm-saas-btn-secondary border border-solid border-line-strong px-4.5 py-2 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 text-[0.85rem]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="crm-saas-btn-primary border-0 px-5.5 py-2 font-bold text-[0.85rem] cursor-pointer disabled:cursor-wait disabled:opacity-75 flex items-center gap-2 tabular-nums"
+            >
+              {saving ? (
+                <>
+                  <Loader2 size={16} className="animate-spin" />
+                  Saving Role...
+                </>
+              ) : selectedUserIds.length > 0 ? (
+                <>
+                  <CheckCircle2 size={16} />
+                  Save & Assign to {selectedUserIds.length} Staff
+                </>
+              ) : (
+                <>
+                  <ShieldPlus size={16} />
+                  Save Role Template
+                </>
+              )}
+            </button>
           </div>
         </div>
       </form>

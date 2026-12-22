@@ -492,26 +492,22 @@ export default function SessionExpiryTracker({ userEmail = '', userName = '', us
   const isUrgent = timeLeftSeconds <= (settings.warningSeconds || 60);
   const isLowTime = timeLeftSeconds <= 300;
 
-  let badgeBg = '#f0fdf4';
-  let badgeBorder = '#bbf7d0';
-  let badgeColor = '#15803d';
-  let dotColor = '#10b981';
+  let badgePillClass = 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-400';
+  let badgeTextClass = 'text-emerald-700 dark:text-emerald-400';
+  let dotClass = 'bg-emerald-500 shadow-[0_0_6px_#10b981]';
 
   if (currentBreak) {
-    badgeBg = '#fff7ed';
-    badgeBorder = '#ffedd5';
-    badgeColor = '#c2410c';
-    dotColor = '#f97316';
+    badgePillClass = 'bg-orange-500/10 border-orange-500/35 text-orange-700 dark:text-orange-400';
+    badgeTextClass = 'text-orange-700 dark:text-orange-400';
+    dotClass = 'bg-orange-500 shadow-[0_0_6px_#f97316]';
   } else if (isUrgent) {
-    badgeBg = '#fef2f2';
-    badgeBorder = '#fecaca';
-    badgeColor = '#b91c1c';
-    dotColor = '#ef4444';
+    badgePillClass = 'bg-rose-500/10 border-rose-500/40 text-rose-700 dark:text-rose-400 shadow-[0_0_10px_rgba(239,68,68,0.35)] animate-pulse';
+    badgeTextClass = 'text-rose-700 dark:text-rose-400';
+    dotClass = 'bg-rose-500 shadow-[0_0_6px_#ef4444]';
   } else if (isLowTime || isAway) {
-    badgeBg = '#fffbeb';
-    badgeBorder = '#fde68a';
-    badgeColor = '#b45309';
-    dotColor = '#f59e0b';
+    badgePillClass = 'bg-amber-500/10 border-amber-500/35 text-amber-700 dark:text-amber-400';
+    badgeTextClass = 'text-amber-700 dark:text-amber-400';
+    dotClass = 'bg-amber-500 shadow-[0_0_6px_#f59e0b]';
   }
 
   return (
@@ -519,30 +515,15 @@ export default function SessionExpiryTracker({ userEmail = '', userName = '', us
       {/* ========================================================================= */}
       {/* 1. TOPBAR LIVE SESSION TIMER & BREAK CONTROLS */}
       {/* ========================================================================= */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }} ref={dropdownContainerRef}>
+      <div className="flex items-center gap-2" ref={dropdownContainerRef}>
         
         {/* If ON BREAK: Show Prominent End Break Button */}
         {currentBreak ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-            <div 
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.45rem',
-                padding: '0.35rem 0.75rem',
-                backgroundColor: '#fff7ed',
-                border: '1px solid #fdba74',
-                borderRadius: '10px',
-                color: '#c2410c',
-                fontSize: '0.82rem',
-                fontWeight: 700,
-                boxShadow: '0 0 10px rgba(249, 115, 22, 0.25)',
-                animation: 'pulse 1.5s infinite'
-              }}
-            >
+          <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-[0.45rem] px-3 py-1.5 bg-orange-500/15 border border-solid border-orange-500/40 rounded-[10px] text-orange-700 dark:text-orange-300 text-[0.82rem] font-bold shadow-[0_0_10px_rgba(249,115,22,0.2)] animate-pulse">
               <span>{currentBreak.icon || '☕'}</span>
               <span>{currentBreak.type || 'On Break'}</span>
-              <span style={{ fontFamily: 'monospace', fontSize: '0.85rem' }}>
+              <span className="font-mono tabular-nums text-[0.85rem]">
                 ({formatTimeRemaining(breakElapsedSec)})
               </span>
             </div>
@@ -551,21 +532,7 @@ export default function SessionExpiryTracker({ userEmail = '', userName = '', us
               type="button"
               onClick={handleEndBreak}
               disabled={actionLoading}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                padding: '0.4rem 0.85rem',
-                backgroundColor: '#16a34a',
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: '8px',
-                fontWeight: 700,
-                fontSize: '0.8rem',
-                cursor: 'pointer',
-                boxShadow: '0 4px 10px rgba(22, 163, 74, 0.3)',
-                transition: 'all 0.15s'
-              }}
+              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white border-0 rounded-lg font-bold text-[0.8rem] cursor-pointer shadow-sm transition-colors disabled:opacity-60"
               title="Click to end break and resume working"
             >
               <Play size={14} fill="#ffffff" />
@@ -574,133 +541,81 @@ export default function SessionExpiryTracker({ userEmail = '', userName = '', us
           </div>
         ) : (
           /* Normal Working / Session Timer Click-to-Open Dropdown */
-          <div style={{ position: 'relative' }}>
+          <div className="relative">
             <div
               onClick={() => {
                 handleUserActivity();
                 setIsDropdownOpen(prev => !prev);
               }}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.45rem',
-                padding: '0.35rem 0.65rem',
-                backgroundColor: isDropdownOpen ? 'rgba(67, 56, 202, 0.08)' : badgeBg,
-                border: isDropdownOpen ? '1px solid var(--accent-color, #4338ca)' : `1px solid ${badgeBorder}`,
-                borderRadius: '10px',
-                color: isDropdownOpen ? 'var(--accent-color, #4338ca)' : badgeColor,
-                fontSize: '0.8rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-                userSelect: 'none',
-                transition: 'all 0.2s',
-                boxShadow: isUrgent ? '0 0 10px rgba(239, 68, 68, 0.4)' : (isDropdownOpen ? '0 0 0 2px rgba(67, 56, 202, 0.2)' : '0 1px 2px rgba(0,0,0,0.04)'),
-                animation: isUrgent ? 'pulse 1s infinite' : 'none'
-              }}
+              className={`flex items-center gap-[0.45rem] px-2.5 py-1.5 border border-solid rounded-[10px] text-[0.8rem] font-semibold cursor-pointer select-none transition-all duration-200 ${
+                isDropdownOpen
+                  ? 'bg-accent/10 border-accent text-accent ring-2 ring-accent/20'
+                  : `${badgePillClass} shadow-xs`
+              }`}
               title="Click to view work time or take a break"
             >
-              <span 
-                style={{
-                  width: '8px',
-                  height: '8px',
-                  borderRadius: '50%',
-                  backgroundColor: dotColor,
-                  display: 'inline-block',
-                  boxShadow: `0 0 6px ${dotColor}`
-                }}
-              />
+              <span className={`w-2 h-2 rounded-full inline-block shrink-0 ${dotClass}`} />
 
-              <Clock size={14} style={{ color: isDropdownOpen ? 'var(--accent-color, #4338ca)' : badgeColor }} />
+              <Clock size={14} className={isDropdownOpen ? 'text-accent' : badgeTextClass} />
               
-              <span style={{ fontFamily: 'monospace', letterSpacing: '0.5px', fontSize: '0.82rem' }}>
+              <span className="font-mono tabular-nums tracking-wide text-[0.82rem]">
                 {formatTimeRemaining(timeLeftSeconds)}
               </span>
 
-              <span style={{ fontSize: '0.7rem', opacity: 0.85, fontWeight: 500 }} className="desktop-only">
+              <span className="desktop-only text-[0.7rem] opacity-85 font-medium">
                 {isAway ? 'Away' : 'Active'}
               </span>
             </div>
 
             {/* Click-to-Open Dropdown Menu */}
             {isDropdownOpen && (
-              <div 
-                style={{
-                  position: 'absolute',
-                  top: 'calc(100% + 6px)',
-                  right: 0,
-                  width: '270px',
-                  backgroundColor: 'var(--bg-surface, #ffffff)',
-                  border: '1px solid var(--border-light, #e2e8f0)',
-                  borderRadius: '14px',
-                  padding: '1rem',
-                  boxShadow: '0 15px 35px -5px rgba(0,0,0,0.2), 0 5px 15px rgba(0,0,0,0.08)',
-                  zIndex: 100000,
-                  fontSize: '0.82rem',
-                  color: 'var(--text-primary, #0f172a)',
-                  animation: 'fadeIn 0.15s ease-out'
-                }}
+              <div
+                className="crm-saas-card absolute top-[calc(100%+6px)] right-0 w-[270px] p-4 shadow-xl z-[100000] text-[0.82rem] text-ink"
                 onClick={(e) => e.stopPropagation()}
               >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.65rem', borderBottom: '1px solid var(--border-light, #e2e8f0)', paddingBottom: '0.5rem' }}>
-                  <span style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem' }}>
-                    <Activity size={16} color="var(--accent-color, #4338ca)" /> Work & Session Time
+                <div className="flex items-center justify-between mb-2.5 border-b border-solid border-line pb-2">
+                  <span className="font-bold flex items-center gap-1.5 text-[0.85rem] text-ink">
+                    <Activity size={16} className="text-accent shrink-0" /> Work & Session Time
                   </span>
-                  <span style={{ 
-                    fontSize: '0.7rem', 
-                    padding: '0.15rem 0.45rem', 
-                    borderRadius: '10px', 
-                    backgroundColor: isAway ? '#fef3c7' : '#dcfce7',
-                    color: isAway ? '#b45309' : '#166534',
-                    fontWeight: 700
-                  }}>
+                  <span
+                    className={`text-[0.7rem] px-2 py-0.5 rounded-full font-bold ${
+                      isAway
+                        ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                        : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                    }`}
+                  >
                     {isAway ? '🟡 Away (Idle)' : '🟢 Working'}
                   </span>
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', color: 'var(--text-secondary, #64748b)', marginBottom: '0.85rem' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <div className="flex flex-col gap-1.5 text-muted mb-3.5 tabular-nums">
+                  <div className="flex justify-between">
                     <span>Inactivity Timeout:</span>
-                    <strong style={{ color: 'var(--text-primary, #0f172a)' }}>{settings.inactivityTimeoutMinutes} mins</strong>
+                    <strong className="text-ink">{settings.inactivityTimeoutMinutes} mins</strong>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <div className="flex justify-between">
                     <span>Remaining Before Logout:</span>
-                    <strong style={{ color: badgeColor, fontFamily: 'monospace' }}>{formatTimeRemaining(timeLeftSeconds)}</strong>
+                    <strong className={`font-mono ${badgeTextClass}`}>{formatTimeRemaining(timeLeftSeconds)}</strong>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <div className="flex justify-between">
                     <span>Active Work Today:</span>
-                    <strong style={{ color: '#16a34a' }}>{formatHoursMinutes(todayActiveSec)}</strong>
+                    <strong className="text-emerald-600 dark:text-emerald-400">{formatHoursMinutes(todayActiveSec)}</strong>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <div className="flex justify-between">
                     <span>Lunch / Breaks Today:</span>
-                    <strong style={{ color: '#d97706' }}>{formatHoursMinutes(todayIdleSec)}</strong>
+                    <strong className="text-amber-600 dark:text-amber-400">{formatHoursMinutes(todayIdleSec)}</strong>
                   </div>
                 </div>
 
                 {/* Take Break Button & Reset Button */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                <div className="flex flex-col gap-1.5">
                   <button
                     type="button"
                     onClick={() => {
                       setShowBreakModal(true);
                       setIsDropdownOpen(false);
                     }}
-                    style={{
-                      width: '100%',
-                      padding: '0.55rem',
-                      backgroundColor: '#ea580c',
-                      color: 'white',
-                      border: 'none',
-                      borderRadius: '8px',
-                      fontWeight: 700,
-                      fontSize: '0.82rem',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '0.45rem',
-                      boxShadow: '0 2px 8px rgba(234, 88, 12, 0.3)',
-                      transition: 'all 0.15s'
-                    }}
+                    className="w-full py-2 px-3 bg-orange-600 hover:bg-orange-700 text-white border-0 rounded-lg font-bold text-[0.82rem] cursor-pointer flex items-center justify-center gap-1.5 shadow-sm transition-colors"
                   >
                     <Coffee size={16} />
                     <span>☕ Take a Break (Tea / Rest)</span>
@@ -712,21 +627,7 @@ export default function SessionExpiryTracker({ userEmail = '', userName = '', us
                       handleUserActivity();
                       setIsDropdownOpen(false);
                     }}
-                    style={{
-                      width: '100%',
-                      padding: '0.5rem',
-                      backgroundColor: 'var(--bg-surface, #f8fafc)',
-                      color: 'var(--text-primary, #0f172a)',
-                      border: '1px solid var(--border-light, #cbd5e1)',
-                      borderRadius: '8px',
-                      fontWeight: 600,
-                      fontSize: '0.78rem',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '0.35rem'
-                    }}
+                    className="crm-saas-btn-secondary w-full py-2 px-3 border border-solid text-[0.78rem] cursor-pointer flex items-center justify-center gap-1.5"
                   >
                     <RefreshCw size={13} /> Reset / Extend Session
                   </button>
@@ -740,22 +641,7 @@ export default function SessionExpiryTracker({ userEmail = '', userName = '', us
                         window.history.pushState(null, '', '/settings/sessions');
                         window.dispatchEvent(new CustomEvent('setting_subtab_change', { detail: 'sessions' }));
                       }}
-                      style={{
-                        width: '100%',
-                        padding: '0.45rem',
-                        backgroundColor: 'transparent',
-                        color: 'var(--accent-color, #4338ca)',
-                        border: '1px dashed var(--border-light, #cbd5e1)',
-                        borderRadius: '8px',
-                        fontWeight: 600,
-                        fontSize: '0.75rem',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '0.35rem',
-                        marginTop: '0.1rem'
-                      }}
+                      className="w-full py-1.5 px-2 bg-transparent hover:bg-accent/10 text-accent border border-dashed border-line-strong rounded-lg font-semibold text-xs cursor-pointer flex items-center justify-center gap-1.5 mt-0.5 transition-colors"
                       title="Setup Inactivity Timeout, Work Hours & Break Rules"
                     >
                       <Sliders size={13} />
@@ -773,51 +659,30 @@ export default function SessionExpiryTracker({ userEmail = '', userName = '', us
       {/* 2. BREAK SELECTION MODAL (TEA, LUNCH, WASHROOM, REST, ETC.) */}
       {/* ========================================================================= */}
       {showBreakModal && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(15, 23, 42, 0.7)',
-          backdropFilter: 'blur(4px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 99999,
-          padding: '1rem'
-        }}>
-          <div style={{
-            backgroundColor: '#ffffff',
-            borderRadius: '16px',
-            maxWidth: '460px',
-            width: '100%',
-            padding: '1.5rem',
-            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.35)',
-            animation: 'scaleIn 0.2s ease-out'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.75rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <Coffee size={22} color="#ea580c" />
-                <h3 style={{ margin: 0, fontSize: '1.15rem', color: '#0f172a', fontWeight: 700 }}>
+        <div className="crm-saas-modal-backdrop z-[99999]">
+          <div className="crm-saas-modal max-w-[460px] w-full p-6">
+            <div className="flex items-center justify-between mb-4 border-b border-solid border-line pb-3">
+              <div className="flex items-center gap-2">
+                <Coffee size={22} className="text-orange-600 dark:text-orange-400" />
+                <h3 className="m-0 text-[1.15rem] text-ink font-bold">
                   Take a Break
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setShowBreakModal(false)}
-                style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: '#94a3b8' }}
+                className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink hover:bg-raised rounded-lg p-1 flex items-center justify-center transition-colors"
               >
                 <X size={18} />
               </button>
             </div>
 
-            <p style={{ fontSize: '0.85rem', color: '#64748b', margin: '0 0 1rem 0' }}>
+            <p className="text-[0.85rem] text-muted m-0 mb-4">
               Select your break reason. Exact Start Time and Duration will be tracked accurately for shift records.
             </p>
 
             {/* Break Options Grid */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '1.25rem' }}>
+            <div className="flex flex-col gap-2 mb-5">
               {((Array.isArray(settings.breakRules) && settings.breakRules.length > 0)
                 ? settings.breakRules.filter(b => b.enabled !== false)
                 : BREAK_TYPES
@@ -854,67 +719,43 @@ export default function SessionExpiryTracker({ userEmail = '', userName = '', us
                       handleStartBreak(b);
                     }}
                     disabled={actionLoading}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '0.75rem 1rem',
-                      borderRadius: '10px',
-                      border: isQuotaReached ? '1px solid #fecaca' : '1px solid #e2e8f0',
-                      backgroundColor: isQuotaReached ? '#fff5f5' : '#f8fafc',
-                      cursor: 'pointer',
-                      transition: 'all 0.15s',
-                      textAlign: 'left'
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.backgroundColor = isQuotaReached ? '#fee2e2' : '#fff7ed';
-                      e.currentTarget.style.borderColor = isQuotaReached ? '#f87171' : '#fdba74';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.backgroundColor = isQuotaReached ? '#fff5f5' : '#f8fafc';
-                      e.currentTarget.style.borderColor = isQuotaReached ? '#fecaca' : '#e2e8f0';
-                    }}
+                    className={`flex items-center justify-between px-4 py-3 rounded-[10px] border border-solid cursor-pointer transition-all text-left disabled:opacity-60 ${
+                      isQuotaReached
+                        ? 'border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 hover:border-rose-500/60'
+                        : 'border-line bg-raised hover:bg-orange-500/10 hover:border-orange-400/60'
+                    }`}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                      <span style={{ fontSize: '1.4rem' }}>{b.icon || '☕'}</span>
+                    <div className="flex items-center gap-3">
+                      <span className="text-[1.4rem]">{b.icon || '☕'}</span>
                       <div>
-                        <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                        <div className="font-bold text-[0.9rem] text-ink flex items-center gap-1.5 flex-wrap">
                           <span>{b.label}</span>
                           {isQuotaReached ? (
-                            <span style={{ fontSize: '0.68rem', padding: '0.15rem 0.45rem', borderRadius: '6px', backgroundColor: '#fee2e2', color: '#dc2626', fontWeight: 700, border: '1px solid #fca5a5' }}>
+                            <span className="text-[0.68rem] px-1.5 py-0.5 rounded-md bg-rose-500/15 text-rose-600 dark:text-rose-400 font-bold border border-solid border-rose-500/35 tabular-nums">
                               Quota Reached ({timesTaken}/{maxLimit})
                             </span>
                           ) : maxLimit > 0 ? (
-                            <span style={{ fontSize: '0.68rem', padding: '0.15rem 0.45rem', borderRadius: '6px', backgroundColor: '#dcfce7', color: '#166534', fontWeight: 700, border: '1px solid #bbf7d0' }}>
+                            <span className="text-[0.68rem] px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 font-bold border border-solid border-emerald-500/35 tabular-nums">
                               {timesTaken}/{maxLimit} used
                             </span>
                           ) : null}
                         </div>
-                        <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.1rem' }}>
+                        <div className="text-xs text-muted mt-0.5 tabular-nums">
                           Limit: <b>{b.defaultMins} mins</b> {maxLimit > 0 ? `• Max: ${maxLimit} times/day` : '• Unlimited per day'}
                         </div>
                       </div>
                     </div>
-                    <ChevronRight size={16} color={isQuotaReached ? '#dc2626' : '#94a3b8'} />
+                    <ChevronRight size={16} className={isQuotaReached ? 'text-rose-600 dark:text-rose-400' : 'text-muted'} />
                   </button>
                 );
               })}
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <div className="flex justify-end">
               <button
                 type="button"
                 onClick={() => setShowBreakModal(false)}
-                style={{
-                  padding: '0.5rem 1rem',
-                  borderRadius: '8px',
-                  border: '1px solid #cbd5e1',
-                  backgroundColor: '#ffffff',
-                  color: '#475569',
-                  fontWeight: 600,
-                  fontSize: '0.85rem',
-                  cursor: 'pointer'
-                }}
+                className="crm-saas-btn-secondary border border-solid px-4 py-2 text-[0.85rem] cursor-pointer"
               >
                 Cancel
               </button>
@@ -927,93 +768,31 @@ export default function SessionExpiryTracker({ userEmail = '', userName = '', us
       {/* 3. SESSION EXPIRY WARNING MODAL (< 60 SECONDS) */}
       {/* ========================================================================= */}
       {showWarningModal && !currentBreak && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(15, 23, 42, 0.75)',
-          backdropFilter: 'blur(6px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 99999,
-          padding: '1rem'
-        }}>
-          <div style={{
-            backgroundColor: '#ffffff',
-            borderRadius: '16px',
-            maxWidth: '440px',
-            width: '100%',
-            padding: '2rem 1.75rem',
-            textAlign: 'center',
-            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.35)',
-            border: '2px solid #f87171',
-            animation: 'scaleIn 0.2s ease-out'
-          }}>
-            <div style={{
-              width: '64px',
-              height: '64px',
-              borderRadius: '50%',
-              backgroundColor: '#fee2e2',
-              color: '#dc2626',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginBottom: '1rem'
-            }}>
+        <div className="crm-saas-modal-backdrop z-[99999]">
+          <div className="crm-saas-modal max-w-[440px] w-full px-7 py-8 text-center border-2 border-solid border-rose-500/70">
+            <div className="w-16 h-16 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400 inline-flex items-center justify-center mb-4">
               <AlertTriangle size={34} />
             </div>
 
-            <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#0f172a', margin: '0 0 0.5rem 0' }}>
+            <h2 className="text-xl font-bold text-ink m-0 mb-2">
               Session Expiry Warning!
             </h2>
 
-            <p style={{ fontSize: '0.9rem', color: '#475569', marginBottom: '1.25rem', lineHeight: 1.5 }}>
+            <p className="text-[0.9rem] text-muted m-0 mb-5 leading-relaxed">
               You have been inactive for a while. For data security, your session will automatically terminate in:
             </p>
 
-            <div style={{
-              backgroundColor: '#fef2f2',
-              border: '2px dashed #fca5a5',
-              padding: '0.75rem',
-              borderRadius: '12px',
-              marginBottom: '1.5rem',
-              display: 'inline-block',
-              minWidth: '180px'
-            }}>
-              <span style={{
-                fontSize: '2.25rem',
-                fontWeight: 800,
-                fontFamily: 'monospace',
-                color: '#dc2626',
-                letterSpacing: '2px'
-              }}>
+            <div className="bg-rose-500/10 border-2 border-dashed border-rose-500/45 p-3 rounded-xl mb-6 inline-block min-w-[180px]">
+              <span className="text-4xl font-extrabold font-mono tabular-nums text-rose-600 dark:text-rose-400 tracking-wider">
                 {formatTimeRemaining(timeLeftSeconds)}
               </span>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            <div className="flex flex-col gap-2">
               <button
                 type="button"
                 onClick={handleUserActivity}
-                style={{
-                  width: '100%',
-                  padding: '0.85rem',
-                  backgroundColor: '#16a34a',
-                  color: '#ffffff',
-                  border: 'none',
-                  borderRadius: '10px',
-                  fontWeight: 700,
-                  fontSize: '1rem',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.5rem',
-                  boxShadow: '0 4px 12px rgba(22, 163, 74, 0.3)'
-                }}
+                className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white border-0 rounded-[10px] font-bold text-base cursor-pointer flex items-center justify-center gap-2 shadow-md transition-colors"
               >
                 <UserCheck size={18} /> I Am Still Working (Keep Active)
               </button>
@@ -1021,16 +800,7 @@ export default function SessionExpiryTracker({ userEmail = '', userName = '', us
               <button
                 type="button"
                 onClick={handleAutoLogout}
-                style={{
-                  width: '100%',
-                  padding: '0.65rem',
-                  backgroundColor: 'transparent',
-                  color: '#64748b',
-                  border: 'none',
-                  fontWeight: 500,
-                  fontSize: '0.85rem',
-                  cursor: 'pointer'
-                }}
+                className="w-full py-2.5 bg-transparent hover:bg-raised text-muted hover:text-ink border-0 rounded-lg font-medium text-[0.85rem] cursor-pointer transition-colors"
               >
                 Log Out Now
               </button>

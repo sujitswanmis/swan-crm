@@ -14,6 +14,18 @@ import { Eye, EyeOff, KeyRound, ArrowLeft, CheckCircle2, ShieldCheck, Mail, Refr
 import { PremiumProgressLoader } from '@/components/PremiumProgressLoader';
 import pkg from '../../../package.json';
 
+function formatLoginWaitTime(totalSeconds) {
+  const sec = Math.max(0, Math.ceil(Number(totalSeconds) || 0));
+  if (sec < 60) return `${sec}s`;
+  const hours = Math.floor(sec / 3600);
+  const minutes = Math.floor((sec % 3600) / 60);
+  const remSec = sec % 60;
+  if (hours > 0) {
+    return remSec > 0 ? `${hours}h ${minutes}m ${remSec}s` : `${hours}h ${minutes}m`;
+  }
+  return remSec > 0 ? `${minutes}m ${remSec}s` : `${minutes}m`;
+}
+
 const DEPARTMENTS = [
   "Accounts & Finance", "Administration", "Audit", "Dispatch", "Director",
   "Corporate Strategy and Planning", "Electrical & Maintenance", "Human Resource",
@@ -235,22 +247,35 @@ function LoginFormContent() {
     setLoginOtpLoading(true);
     setError(null);
     setLoginOtp('');
-    setLoginOtpChallenge(null);
     setLoginOtpSuccessMsg(null);
-    loginOtpResendAt.current = Date.now() + 60_000;
-    setLoginOtpCooldown(60);
+    if (loginOtpStep === 1) {
+      setLoginOtpChallenge(null);
+    }
     try {
       const res = await requestEmailLoginOtp(requestedEmail);
       if (res.success) {
+        const waitSec = Math.max(60, Number(res.nextCooldownSeconds) || 60);
+        loginOtpResendAt.current = Date.now() + waitSec * 1000;
+        setLoginOtpCooldown(waitSec);
         setEmail(requestedEmail);
         setLoginOtpChallenge({ email: requestedEmail, verificationEmail: res.verificationEmail, otpLength: res.otpLength });
         setLoginOtpStep(2);
         setLoginOtpSuccessMsg(res.message);
       } else {
-        setLoginOtpStep(1);
+        if (Number(res?.retryAfterSeconds) > 0) {
+          const waitSec = Math.ceil(Number(res.retryAfterSeconds));
+          loginOtpResendAt.current = Date.now() + waitSec * 1000;
+          setLoginOtpCooldown(waitSec);
+        } else {
+          loginOtpResendAt.current = 0;
+          setLoginOtpCooldown(0);
+          setLoginOtpStep(1);
+        }
         setError(res.error);
       }
     } catch {
+      loginOtpResendAt.current = 0;
+      setLoginOtpCooldown(0);
       setLoginOtpStep(1);
       setError('Could not send the login code. Please try again shortly or sign in with password.');
     } finally {
@@ -596,7 +621,7 @@ function LoginFormContent() {
                   className={styles.primary}
                 >
                   {loginOtpLoading ? <RefreshCw size={16} className="animate-spin" /> : <Mail size={16} />}
-                  {loginOtpLoading ? 'Sending Login Code...' : loginOtpCooldown > 0 ? `Send again in ${loginOtpCooldown}s` : 'Send Login OTP'}
+                  {loginOtpLoading ? 'Sending Login Code...' : loginOtpCooldown > 0 ? `Send again in ${formatLoginWaitTime(loginOtpCooldown)}` : 'Send Login OTP'}
                 </button>
               </div>
             ) : (
@@ -610,7 +635,7 @@ function LoginFormContent() {
                       disabled={loginOtpLoading || loginOtpCooldown > 0}
                       className={styles.textButton}
                     >
-                      {loginOtpCooldown > 0 ? `Resend in ${loginOtpCooldown}s` : 'Resend Code'}
+                      {loginOtpCooldown > 0 ? `Resend in ${formatLoginWaitTime(loginOtpCooldown)}` : 'Resend Code'}
                     </button>
                   </div>
                   <input

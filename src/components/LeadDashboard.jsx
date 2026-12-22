@@ -1,6 +1,8 @@
 'use client';
 
-import MobileTableView from '@/components/common/MobileTableView';
+import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
+import StandardTablePagination from '@/components/common/StandardTablePagination';
+import useTableColumnResize, { ColumnResizer } from '@/utils/tableColumnResize';
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer,
@@ -267,6 +269,64 @@ function isSystemLogOrAssignmentNote(noteText) {
   );
 }
 
+// Dashboard and session tables share a viewport. Filters only reset the page, never the source rows or totals.
+export function LeadWorkspaceTable({ id, rows, widths, view: controlledView, query, children }) {
+  const [view, setView] = useTableViewPreference(id);
+  const { colWidths, resizingCol, handleResizeStart, resetColWidth } = useTableColumnResize(
+    'crm_widths_' + id, widths, { select: 36, serialNo: 42 }
+  );
+  const keys = Object.keys(widths);
+  const last = keys[keys.length - 1];
+  const width = key => Number(colWidths[key]) > 0 ? Number(colWidths[key]) : widths[key];
+  const grid = {
+    count: keys.length,
+    minWidth: keys.reduce((total, key) => total + width(key), 0),
+    columns: (
+      <colgroup>
+        {keys.map(key => <col key={key} style={key === last ? undefined : { width: width(key) }} />)}
+      </colgroup>
+    ),
+    handle: key => key === last ? null : (
+      <ColumnResizer colKey={key} isResizing={resizingCol === key}
+        onResizeStart={handleResizeStart} onReset={resetColWidth} />
+    )
+  };
+  const [size, setSize] = useState(() => {
+    try {
+      const value = JSON.parse(localStorage.getItem('crmPageNavSettings') || '{}').defaultPageSize;
+      return value === 'All' ? 100000 : Math.max(1, parseInt(value, 10) || 25);
+    } catch { return 25; }
+  });
+  const [page, setPage] = useState(1);
+  const queryKey = JSON.stringify(query);
+  const [previousQuery, setPreviousQuery] = useState(queryKey);
+  if (previousQuery !== queryKey) {
+    setPreviousQuery(queryKey);
+    setPage(1);
+  }
+  const current = Math.min(page, Math.max(1, Math.ceil(rows.length / size)));
+  const start = (current - 1) * size;
+  const mapRows = render => rows.slice(start, start + size).map((row, index) => render(row, start + index));
+  const pagination = rows.length > 0 && (
+    <StandardTablePagination currentPage={current} pageSize={size} totalRecords={rows.length}
+      onPageChange={setPage} onPageSizeChange={next => { setSize(next); setPage(1); }}
+      style={{ padding: '8px 12px' }} />
+  );
+  return (
+    <div className="lead-grid">
+      {!controlledView && <div className="lead-grid-toolbar">
+        <TableViewToggle view={view} onChange={setView} />
+      </div>}
+      <div key={current + '-' + size + '-' + queryKey} className="lead-grid-scroll">
+        <MobileTableView id={id} view={controlledView || view} hideToggle>
+          {children(grid, mapRows)}
+        </MobileTableView>
+      </div>
+      {pagination}
+    </div>
+  );
+}
+
 export default function LeadDashboard({ 
   leads = [], 
   teamMembers = [], 
@@ -391,13 +451,17 @@ export default function LeadDashboard({
   }, [activeDashboardTab, canViewHourlyWork]);
 
   // Table search and sorting states for Team Lead Allocation & Action Summary
+  const [summaryView, setSummaryView] = useTableViewPreference('LeadDashboard-1');
   const [tableSearch, setTableSearch] = useState('');
   const [tableSortKey, setTableSortKey] = useState('totalAssigned');
   const [tableSortDir, setTableSortDir] = useState('desc');
 
   // Hourly Work states
   const [selectedHourlySlot, setSelectedHourlySlot] = useState('all');
-  const [hourlyViewMode, setHourlyViewMode] = useState('timeline'); // 'timeline' | 'table' | 'matrix'
+  const [hourlyViewMode, setHourlyViewMode] = useState('timeline');
+  const hourlyId = hourlyViewMode === 'matrix' ? 'LeadDashboard-4' : hourlyViewMode === 'table' ? 'LeadDashboard-3' : 'LeadDashboard-2';
+  const [hourlyLayout, setHourlyLayout] = useTableViewPreference(hourlyId);
+  const [detailView, setDetailView] = useTableViewPreference('LeadDashboard-5');
   const [hourlyTableSearch, setHourlyTableSearch] = useState('');
   const [hourlyTableSortKey, setHourlyTableSortKey] = useState('totalActions');
   const [hourlyTableSortDir, setHourlyTableSortDir] = useState('desc');
@@ -1626,107 +1690,64 @@ export default function LeadDashboard({
   }, [drilldownItems, drilldownSearch]);
 
   return (
-    <div style={{ padding: '0.5rem 0.75rem', display: 'flex', flexDirection: 'column', gap: '1.25rem', background: 'var(--bg-primary, #f8fafc)', minHeight: '100%' }}>
+    <div className="lead-dashboard">
       
       {/* Top Header & Interactive Filter Bar */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', background: 'var(--bg-surface)', padding: '1.1rem 1.25rem', borderRadius: '12px', border: '1px solid var(--border-light)', boxShadow: '0 2px 8px rgba(0,0,0,0.03)' }}>
-        
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+      <div className="crm-saas-card flex flex-col gap-3 px-4 py-3.5">
+        <div className="flex justify-between items-center flex-wrap gap-3">
           <div>
-            <h2 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Sparkles size={22} style={{ color: 'var(--accent-color)' }} />
+            <h2 className="m-0 text-lg font-bold text-ink flex items-center gap-2">
+              <Sparkles size={22} className="text-accent shrink-0" />
               {canViewAll ? 'Enterprise Lead Dashboard' : `${userName}'s Lead Performance Dashboard`}
             </h2>
-            <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+            <p className="m-0 mt-1 text-xs text-muted">
               {canViewAll ? 'Role-based summary across all team leads, pipeline stages, & agent allocations.' : 'Personalized summary of your assigned leads, stage progress, & urgent follow-ups.'}
             </p>
           </div>
 
           {/* Filter Bar Controls */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <div className="flex items-center gap-2.5 flex-wrap">
             
             {/* Multi-Select Employee Filter with Chips (Admin / Manager Only) */}
             {canViewAll && (
-              <div ref={agentDropdownRef} style={{ position: 'relative', minWidth: '220px' }}>
+              <div ref={agentDropdownRef} className="relative min-w-[min(100%,220px)]">
                 <div 
                   onClick={() => setIsAgentDropdownOpen(!isAgentDropdownOpen)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justify: 'space-between',
-                    padding: '0.45rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-surface)',
-                    cursor: 'pointer',
-                    fontSize: '0.83rem',
-                    color: 'var(--text-primary)'
-                  }}
+                  className="crm-saas-input flex items-center justify-between px-3 py-1.5 cursor-pointer text-xs sm:text-sm text-ink"
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                    <Users size={16} style={{ color: 'var(--accent-color)' }} />
-                    <span style={{ fontWeight: 500 }}>
+                  <div className="flex items-center gap-1.5">
+                    <Users size={16} className="text-accent shrink-0" />
+                    <span className="font-medium tabular-nums">
                       {selectedAgents.length === 0 ? 'All Employees' : `${selectedAgents.length} Selected`}
                     </span>
                   </div>
-                  <ChevronDown size={16} style={{ color: 'var(--text-secondary)' }} />
+                  <ChevronDown size={16} className="text-muted shrink-0" />
                 </div>
 
                 {isAgentDropdownOpen && (
-                  <div style={{
-                    position: 'absolute',
-                    top: '105%',
-                    left: 0,
-                    minWidth: '280px',
-                    maxHeight: '260px',
-                    overflowY: 'auto',
-                    overflowX: 'hidden',
-                    background: 'var(--bg-surface, #ffffff)',
-                    border: '1px solid var(--border-light, #e2e8f0)',
-                    borderRadius: '8px',
-                    boxShadow: '0 10px 25px rgba(0,0,0,0.18)',
-                    zIndex: 9999,
-                    padding: '0.5rem'
-                  }}>
+                  <div className="crm-saas-card absolute top-[105%] left-0 min-w-[min(280px,calc(100vw-48px))] max-h-[260px] overflow-y-auto overflow-x-hidden shadow-xl z-[9999] p-2">
                     <input
                       type="text"
                       autoComplete="off"
                       value={agentSearch}
                       onChange={(e) => setAgentSearch(e.target.value)}
                       placeholder="Search employee..."
-                      style={{
-                        width: '100%',
-                        padding: '0.45rem 0.65rem',
-                        borderRadius: '6px',
-                        border: '1px solid var(--border-light)',
-                        fontSize: '0.83rem',
-                        outline: 'none',
-                        marginBottom: '0.5rem',
-                        background: 'var(--bg-primary)'
-                      }}
+                      className="crm-saas-input w-full px-2.5 py-1.5 text-xs mb-2 box-border"
                     />
 
                     <div
                       onClick={() => { setSelectedAgents([]); setIsAgentDropdownOpen(false); }}
-                      style={{
-                        padding: '0.45rem 0.65rem',
-                        cursor: 'pointer',
-                        fontSize: '0.83rem',
-                        fontWeight: 600,
-                        color: selectedAgents.length === 0 ? '#2563eb' : 'var(--text-primary)',
-                        background: selectedAgents.length === 0 ? '#eff6ff' : 'transparent',
-                        borderRadius: '4px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justify: 'space-between',
-                        marginBottom: '0.25rem'
-                      }}
+                      className={`px-2.5 py-1.5 cursor-pointer text-xs font-semibold rounded-md flex items-center justify-between mb-1 transition-colors ${
+                        selectedAgents.length === 0
+                          ? 'text-blue-700 dark:text-blue-300 bg-blue-500/10'
+                          : 'text-ink bg-transparent hover:bg-raised'
+                      }`}
                     >
                       <span>👥 All Employees</span>
-                      {selectedAgents.length === 0 && <Check size={14} style={{ color: '#2563eb' }} />}
+                      {selectedAgents.length === 0 && <Check size={14} className="text-blue-600 dark:text-blue-400" />}
                     </div>
 
-                    <div style={{ borderTop: '1px solid var(--border-light)', paddingTop: '0.25rem' }}>
+                    <div className="border-0 border-t border-solid border-line pt-1">
                       {filteredAgentOptions.length > 0 ? (
                         filteredAgentOptions.map((m) => {
                           const agentId = m.user_id || m.id;
@@ -1735,36 +1756,22 @@ export default function LeadDashboard({
                             <div
                               key={agentId}
                               onClick={() => toggleAgentSelection(agentId)}
-                              style={{
-                                padding: '0.45rem 0.65rem',
-                                cursor: 'pointer',
-                                fontSize: '0.83rem',
-                                background: isSelected ? '#eef2ff' : 'transparent',
-                                color: isSelected ? '#4338ca' : 'var(--text-primary)',
-                                fontWeight: isSelected ? 600 : 400,
-                                borderRadius: '4px',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                                marginBottom: '0.15rem'
-                              }}
-                              onMouseEnter={(e) => {
-                                if (!isSelected) e.currentTarget.style.background = 'var(--bg-primary, #f8fafc)';
-                              }}
-                              onMouseLeave={(e) => {
-                                if (!isSelected) e.currentTarget.style.background = isSelected ? '#eef2ff' : 'transparent';
-                              }}
+                              className={`px-2.5 py-1.5 cursor-pointer text-xs rounded-md flex items-center justify-between mb-0.5 transition-colors ${
+                                isSelected
+                                  ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-semibold'
+                                  : 'bg-transparent text-ink font-normal hover:bg-raised'
+                              }`}
                             >
                               <div>
                                 <div>{m.emp_name}</div>
-                                {m.emp_department && <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>{m.emp_department}</div>}
+                                {m.emp_department && <div className="text-[0.72rem] text-muted">{m.emp_department}</div>}
                               </div>
-                              {isSelected && <Check size={14} style={{ color: '#4338ca' }} />}
+                              {isSelected && <Check size={14} className="text-indigo-600 dark:text-indigo-300 shrink-0" />}
                             </div>
                           );
                         })
                       ) : (
-                        <div style={{ padding: '0.5rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>No matching employees</div>
+                        <div className="p-2 text-xs text-muted">No matching employees</div>
                       )}
                     </div>
                   </div>
@@ -1792,23 +1799,13 @@ export default function LeadDashboard({
                 onClick={fetchLiveHourlyData}
                 disabled={isHourlySyncing}
                 title="Sync latest live hourly actions directly from cloud"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  padding: '0.42rem 0.8rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light)',
-                  background: isHourlySyncing ? 'var(--nav-active-bg)' : 'var(--bg-surface)',
-                  color: isHourlySyncing ? 'var(--accent-color)' : 'var(--text-primary)',
-                  fontSize: '0.8rem',
-                  fontWeight: 600,
-                  cursor: isHourlySyncing ? 'wait' : 'pointer',
-                  transition: 'all 0.15s ease',
-                  boxShadow: 'var(--shadow-xs)'
-                }}
+                className={`crm-saas-btn-secondary flex items-center gap-1.5 px-3 py-1.5 text-xs ${
+                  isHourlySyncing
+                    ? 'bg-accent/10 text-accent border-accent/30 cursor-wait'
+                    : 'cursor-pointer'
+                }`}
               >
-                <RefreshCw size={14} style={{ animation: isHourlySyncing ? 'spin 1s linear infinite' : 'none' }} />
+                <RefreshCw size={14} className={isHourlySyncing ? 'animate-spin' : ''} />
                 <span>{isHourlySyncing ? 'Syncing...' : 'Live Sync'}</span>
               </button>
             )}
@@ -1818,38 +1815,28 @@ export default function LeadDashboard({
 
         {/* Selected Employee Filter Chips Row */}
         {canViewAll && selectedAgents.length > 0 && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', paddingTop: '0.5rem', borderTop: '1px border-light' }}>
-            <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Active Filters:</span>
+          <div className="flex items-center gap-2 flex-wrap pt-2 border-0 border-t border-solid border-line">
+            <span className="text-xs text-muted font-semibold">Active Filters:</span>
             {selectedAgents.map(agentId => {
               const agent = activeTeamMembers.find(m => (m.user_id === agentId || m.id === agentId));
               return (
                 <span
                   key={agentId}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.35rem',
-                    padding: '0.25rem 0.65rem',
-                    borderRadius: '16px',
-                    background: '#eff6ff',
-                    color: '#2563eb',
-                    border: '1px solid #bfdbfe',
-                    fontSize: '0.78rem',
-                    fontWeight: 600
-                  }}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-solid border-blue-500/30 text-xs font-semibold"
                 >
                   🏷️ {agent ? agent.emp_name : agentId}
                   <X 
                     size={13} 
                     onClick={() => removeAgentChip(agentId)}
-                    style={{ cursor: 'pointer', color: '#1e40af' }}
+                    className="cursor-pointer text-blue-700 dark:text-blue-300 hover:opacity-75"
                   />
                 </span>
               );
             })}
             <button
+              type="button"
               onClick={() => setSelectedAgents([])}
-              style={{ background: 'none', border: 'none', color: '#ef4444', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer', padding: '0.2rem 0.4rem' }}
+              className="bg-transparent border-0 text-red-600 dark:text-red-400 text-xs font-semibold cursor-pointer px-1.5 py-0.5 hover:underline"
             >
               Clear Chips
             </button>
@@ -1857,68 +1844,51 @@ export default function LeadDashboard({
         )}
 
         {/* Navigation Sub-Tabs: Overview vs Hourly Work */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', borderTop: '1px solid var(--border-light)', paddingTop: '0.75rem', marginTop: '0.25rem' }}>
-          {canViewOverview && (
-            <button
-              onClick={() => setActiveDashboardTab('overview')}
-              style={{
-                padding: '0.45rem 1rem',
-                borderRadius: '8px',
-                border: activeDashboardTab === 'overview' ? '1px solid var(--accent-color, #3b82f6)' : '1px solid var(--border-light)',
-                background: activeDashboardTab === 'overview' ? 'var(--accent-color, #3b82f6)' : 'var(--bg-primary, #f8fafc)',
-                color: activeDashboardTab === 'overview' ? '#ffffff' : 'var(--text-secondary)',
-                fontWeight: activeDashboardTab === 'overview' ? 700 : 500,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.45rem',
-                fontSize: '0.85rem',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <Sparkles size={15} />
-              <span>Overview & Pipeline</span>
-            </button>
-          )}
+        <div className="flex items-center gap-2 flex-wrap border-0 border-t border-solid border-line pt-3 mt-1">
+          <div className="crm-saas-pill-track">
+            {canViewOverview && (
+              <button
+                type="button"
+                onClick={() => setActiveDashboardTab('overview')}
+                className={`px-3.5 py-1.5 rounded-lg border border-solid cursor-pointer flex items-center gap-1.5 text-sm transition-colors ${
+                  activeDashboardTab === 'overview'
+                    ? 'border-accent bg-accent text-white font-bold shadow-xs'
+                    : 'border-transparent bg-transparent text-muted font-medium hover:text-ink hover:bg-surface'
+                }`}
+              >
+                <Sparkles size={15} />
+                <span>Overview & Pipeline</span>
+              </button>
+            )}
 
-          {canViewHourlyWork && (
-            <button
-              onClick={() => setActiveDashboardTab('hourly')}
-              style={{
-                padding: '0.45rem 1rem',
-                borderRadius: '8px',
-                border: activeDashboardTab === 'hourly' ? '1px solid var(--accent-color, #3b82f6)' : '1px solid var(--border-light)',
-                background: activeDashboardTab === 'hourly' ? 'var(--accent-color, #3b82f6)' : 'var(--bg-primary, #f8fafc)',
-                color: activeDashboardTab === 'hourly' ? '#ffffff' : 'var(--text-secondary)',
-                fontWeight: activeDashboardTab === 'hourly' ? 700 : 500,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.45rem',
-                fontSize: '0.85rem',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <Timer size={15} />
-              <span>Hourly Work</span>
-              {hourlyWorkData.totalDayActions > 0 && (
-                <span style={{
-                  background: activeDashboardTab === 'hourly' ? 'rgba(255,255,255,0.25)' : '#e0e7ff',
-                  color: activeDashboardTab === 'hourly' ? '#ffffff' : '#3730a3',
-                  fontSize: '0.72rem',
-                  fontWeight: 700,
-                  padding: '0.1rem 0.45rem',
-                  borderRadius: '10px'
-                }}>
-                  {hourlyWorkData.totalDayActions}
-                </span>
-              )}
-            </button>
-          )}
+            {canViewHourlyWork && (
+              <button
+                type="button"
+                onClick={() => setActiveDashboardTab('hourly')}
+                className={`px-3.5 py-1.5 rounded-lg border border-solid cursor-pointer flex items-center gap-1.5 text-sm transition-colors ${
+                  activeDashboardTab === 'hourly'
+                    ? 'border-accent bg-accent text-white font-bold shadow-xs'
+                    : 'border-transparent bg-transparent text-muted font-medium hover:text-ink hover:bg-surface'
+                }`}
+              >
+                <Timer size={15} />
+                <span>Hourly Work</span>
+                {hourlyWorkData.totalDayActions > 0 && (
+                  <span className={`text-[0.72rem] font-bold px-1.5 py-0.5 rounded-full tabular-nums ${
+                    activeDashboardTab === 'hourly'
+                      ? 'bg-white/25 text-white'
+                      : 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
+                  }`}>
+                    {hourlyWorkData.totalDayActions}
+                  </span>
+                )}
+              </button>
+            )}
+          </div>
 
           {lastSyncedTime && activeDashboardTab === 'hourly' && (
-            <span style={{ marginLeft: 'auto', fontSize: '0.74rem', color: '#10b981', display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 600 }}>
-              <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: '#10b981', display: 'inline-block' }}></span>
+            <span className="ml-auto text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5 font-semibold tabular-nums">
+              <span className="w-[7px] h-[7px] rounded-full bg-emerald-500 inline-block"></span>
               Live Synced ({formatActionTimestamp(lastSyncedTime)})
             </span>
           )}
@@ -1927,145 +1897,141 @@ export default function LeadDashboard({
       </div>
 
       {!canViewOverview && !canViewHourlyWork && (
-        <div className="card" style={{ padding: '3rem', margin: '2rem auto', maxWidth: '600px', textAlign: 'center', color: 'var(--text-secondary)' }}>
-          <h3 style={{ color: '#ef4444', marginBottom: '0.5rem' }}>Access Denied</h3>
-          <p>You do not have permission to view Lead Dashboard or Hourly Work.</p>
+        <div className="card crm-saas-card p-6 my-8 mx-auto max-w-[600px] text-center text-muted">
+          <h3 className="m-0 mb-2 text-red-600 dark:text-red-400 font-bold text-lg">Access Denied</h3>
+          <p className="m-0 text-sm">You do not have permission to view Lead Dashboard or Hourly Work.</p>
         </div>
       )}
 
       {/* Overview Tab Content */}
       {activeDashboardTab === 'overview' && canViewOverview && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+        <div className="lead-overview">
           {/* KPI Cards Row */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '1rem' }}>
+          <div className="lead-metrics">
         
         {/* Total Leads */}
-        <div style={{ background: 'var(--bg-surface)', padding: '1.1rem', borderRadius: '12px', border: '1px solid var(--border-light)', boxShadow: '0 2px 6px rgba(0,0,0,0.03)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 600 }}>{canViewAll ? 'Total System Leads' : 'My Total Leads'}</span>
-            <div style={{ width: 36, height: 36, borderRadius: '8px', background: '#eff6ff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#2563eb' }}>
+        <div className="crm-saas-card px-3.5 py-3">
+          <div className="flex justify-between items-center">
+            <span className="text-xs text-muted font-semibold">{canViewAll ? 'Total System Leads' : 'My Total Leads'}</span>
+            <div className="w-7 h-7 rounded-lg bg-blue-500/10 flex items-center justify-center text-blue-600 dark:text-blue-400">
               <Users size={18} />
             </div>
           </div>
-          <div style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '0.4rem' }}>{metrics.total}</div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.3rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-            <TrendingUp size={12} style={{ color: '#10b981' }} /> {metrics.winRate}% Conversion Rate
+          <div className="text-[1.75rem] font-extrabold text-ink mt-1.5 tabular-nums">{metrics.total}</div>
+          <div className="text-xs text-muted mt-1 flex items-center gap-1 tabular-nums">
+            <TrendingUp size={12} className="text-emerald-500" /> {metrics.winRate}% Conversion Rate
           </div>
         </div>
 
         {/* Follow-ups Due Today */}
-        <div style={{ background: 'var(--bg-surface)', padding: '1.1rem', borderRadius: '12px', border: metrics.dueToday > 0 ? '1px solid #fde68a' : '1px solid var(--border-light)', boxShadow: '0 2px 6px rgba(0,0,0,0.03)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Due Today</span>
-            <div style={{ width: 36, height: 36, borderRadius: '8px', background: '#fef3c7', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#d97706' }}>
+        <div className={`crm-saas-card px-3.5 py-3 ${metrics.dueToday > 0 ? 'border-amber-500/40' : ''}`}>
+          <div className="flex justify-between items-center">
+            <span className="text-xs text-muted font-semibold">Due Today</span>
+            <div className="w-7 h-7 rounded-lg bg-amber-500/10 flex items-center justify-center text-amber-600 dark:text-amber-400">
               <Clock size={18} />
             </div>
           </div>
-          <div style={{ fontSize: '1.75rem', fontWeight: 800, color: metrics.dueToday > 0 ? '#d97706' : 'var(--text-primary)', marginTop: '0.4rem' }}>{metrics.dueToday}</div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.3rem' }}>Requires action today</div>
+          <div className={`text-[1.75rem] font-extrabold mt-1.5 tabular-nums ${metrics.dueToday > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-ink'}`}>{metrics.dueToday}</div>
+          <div className="text-xs text-muted mt-1">Requires action today</div>
         </div>
 
         {/* Overdue Follow-ups */}
-        <div style={{ background: 'var(--bg-surface)', padding: '1.1rem', borderRadius: '12px', border: metrics.overdue > 0 ? '1px solid #fca5a5' : '1px solid var(--border-light)', boxShadow: '0 2px 6px rgba(0,0,0,0.03)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Overdue Follow-ups</span>
-            <div style={{ width: 36, height: 36, borderRadius: '8px', background: '#fee2e2', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ef4444' }}>
+        <div className={`crm-saas-card px-3.5 py-3 ${metrics.overdue > 0 ? 'border-red-500/40' : ''}`}>
+          <div className="flex justify-between items-center">
+            <span className="text-xs text-muted font-semibold">Overdue Follow-ups</span>
+            <div className="w-7 h-7 rounded-lg bg-red-500/10 flex items-center justify-center text-red-600 dark:text-red-400">
               <AlertCircle size={18} />
             </div>
           </div>
-          <div style={{ fontSize: '1.75rem', fontWeight: 800, color: metrics.overdue > 0 ? '#ef4444' : 'var(--text-primary)', marginTop: '0.4rem' }}>{metrics.overdue}</div>
-          <div style={{ fontSize: '0.75rem', color: metrics.overdue > 0 ? '#dc2626' : 'var(--text-secondary)', marginTop: '0.3rem' }}>Pending past due date</div>
+          <div className={`text-[1.75rem] font-extrabold mt-1.5 tabular-nums ${metrics.overdue > 0 ? 'text-red-600 dark:text-red-400' : 'text-ink'}`}>{metrics.overdue}</div>
+          <div className={`text-xs mt-1 ${metrics.overdue > 0 ? 'text-red-600 dark:text-red-400' : 'text-muted'}`}>Pending past due date</div>
         </div>
 
         {/* Unassigned Leads / New Leads */}
-        <div style={{ background: 'var(--bg-surface)', padding: '1.1rem', borderRadius: '12px', border: '1px solid var(--border-light)', boxShadow: '0 2px 6px rgba(0,0,0,0.03)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 600 }}>{canViewAll ? 'Unassigned Leads' : 'New Stage Leads'}</span>
-            <div style={{ width: 36, height: 36, borderRadius: '8px', background: '#e0e7ff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#4f46e5' }}>
+        <div className="crm-saas-card px-3.5 py-3">
+          <div className="flex justify-between items-center">
+            <span className="text-xs text-muted font-semibold">{canViewAll ? 'Unassigned Leads' : 'New Stage Leads'}</span>
+            <div className="w-7 h-7 rounded-lg bg-indigo-500/10 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
               <UserCheck size={18} />
             </div>
           </div>
-          <div style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '0.4rem' }}>
+          <div className="text-[1.75rem] font-extrabold text-ink mt-1.5 tabular-nums">
             {canViewAll ? metrics.unassigned : metrics.newLeads}
           </div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.3rem' }}>
+          <div className="text-xs text-muted mt-1">
             {canViewAll ? 'Open for allocation' : 'Fresh incoming leads'}
           </div>
         </div>
 
         {/* Conversions / Won */}
-        <div style={{ background: 'var(--bg-surface)', padding: '1.1rem', borderRadius: '12px', border: '1px solid var(--border-light)', boxShadow: '0 2px 6px rgba(0,0,0,0.03)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Converted / Final</span>
-            <div style={{ width: 36, height: 36, borderRadius: '8px', background: '#d1fae5', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#059669' }}>
+        <div className="crm-saas-card px-3.5 py-3">
+          <div className="flex justify-between items-center">
+            <span className="text-xs text-muted font-semibold">Converted / Final</span>
+            <div className="w-7 h-7 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
               <CheckCircle2 size={18} />
             </div>
           </div>
-          <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#059669', marginTop: '0.4rem' }}>{metrics.conversion}</div>
-          <div style={{ fontSize: '0.75rem', color: '#059669', marginTop: '0.3rem', fontWeight: 600 }}>Successfully converted</div>
+          <div className="text-[1.75rem] font-extrabold text-emerald-600 dark:text-emerald-400 mt-1.5 tabular-nums">{metrics.conversion}</div>
+          <div className="text-xs text-emerald-600 dark:text-emerald-400 mt-1 font-semibold">Successfully converted</div>
         </div>
 
       </div>
 
       {/* Stage Breakdown Interactive Grid */}
-      <div style={{ background: 'var(--bg-surface)', padding: '1.25rem', borderRadius: '12px', border: '1px solid var(--border-light)', boxShadow: '0 2px 6px rgba(0,0,0,0.03)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+      <div className="crm-saas-card px-4 py-3.5">
+        <div className="flex justify-between items-center mb-3">
           <div>
-            <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Layers size={18} style={{ color: 'var(--accent-color)' }} />
+            <h3 className="m-0 text-base font-bold text-ink flex items-center gap-2">
+              <Layers size={18} className="text-accent" />
               Pipeline Stage Breakdown
             </h3>
-            <p style={{ margin: '0.15rem 0 0 0', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+            <p className="m-0 mt-0.5 text-xs text-muted">
               Click any stage card to jump directly to those filtered leads.
             </p>
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.85rem' }}>
+        <div className="lead-stages">
           {stageData.map(item => (
             <div
               key={item.stage}
+                role={onNavigateStage ? 'button' : undefined}
+                tabIndex={onNavigateStage ? 0 : undefined}
+                onKeyDown={event => {
+                  if (onNavigateStage && (event.key === 'Enter' || event.key === ' ')) {
+                    event.preventDefault();
+                    onNavigateStage(item.stage);
+                  }
+                }}
               onClick={() => onNavigateStage && onNavigateStage(item.stage)}
+              className="crm-saas-card-interactive bg-raised px-3 py-2.5 rounded-xl border border-l-4 border-solid cursor-pointer transition-all hover:-translate-y-0.5 hover:shadow-md"
               style={{
-                background: 'var(--bg-primary, #f8fafc)',
-                padding: '1rem 0.85rem',
-                borderRadius: '10px',
-                border: `1px solid ${item.color}33`,
-                borderLeft: `4px solid ${item.color}`,
-                cursor: 'pointer',
-                transition: 'transform 0.15s, boxShadow 0.15s'
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.transform = 'translateY(-2px)';
-                e.currentTarget.style.boxShadow = '0 6px 16px rgba(0,0,0,0.08)';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.transform = 'translateY(0)';
-                e.currentTarget.style.boxShadow = 'none';
+                borderColor: `${item.color}33`,
+                borderLeftColor: item.color
               }}
             >
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+              <div className="text-xs text-muted font-semibold uppercase tracking-wide tabular-nums">
                 {item.stage.split(' - ')[0]}
               </div>
-              <div style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '0.2rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <div className="text-sm font-bold text-ink mt-1 [overflow-wrap:anywhere]">
                 {item.shortName}
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: '0.6rem' }}>
-                <span style={{ fontSize: '1.4rem', fontWeight: 800, color: item.color }}>{item.count}</span>
-                <span style={{ fontSize: '0.72rem', color: item.color, fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.2rem' }}>
+              <div className="flex justify-between items-end mt-2.5">
+                <span className="text-2xl font-extrabold tabular-nums" style={{ color: `color-mix(in srgb, ${item.color} 52%, var(--spc-view-text))` }}>{item.count}</span>
+                <span className="text-[0.72rem] font-semibold flex items-center gap-0.5" style={{ color: `color-mix(in srgb, ${item.color} 40%, var(--spc-view-text))` }}>
                   View <ArrowRight size={12} />
                 </span>
               </div>
 
               {/* Sub-stages count breakdown list */}
               {item.substages && item.substages.length > 0 && (
-                <div style={{ marginTop: '0.65rem', paddingTop: '0.5rem', borderTop: '1px dashed var(--border-light)', display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                <div className="mt-2.5 pt-2 border-0 border-t border-dashed border-line flex flex-col gap-1">
                   {item.substages.map(sub => (
-                    <div key={sub.label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem' }}>
-                      <span style={{ color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '78%' }} title={sub.label}>
+                    <div key={sub.label} className="flex justify-between items-center text-xs">
+                      <span className="text-muted truncate max-w-[78%]" title={sub.label}>
                         ↳ {sub.label}
                       </span>
-                      <span style={{ fontWeight: 700, color: item.color, background: 'var(--bg-surface)', padding: '0.08rem 0.38rem', borderRadius: '4px', border: '1px solid var(--border-light)', fontSize: '0.72rem' }}>
+                      <span className="font-bold bg-surface px-1.5 py-0.5 rounded border border-solid border-line text-[0.72rem] tabular-nums" style={{ color: item.color }}>
                         {sub.count}
                       </span>
                     </div>
@@ -2078,14 +2044,14 @@ export default function LeadDashboard({
       </div>
 
       {/* Middle Grid: Charts & Action Queue */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '1.25rem' }}>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,360px),1fr))] gap-3">
         
         {/* Stage Distribution Bar Chart */}
-        <div style={{ background: 'var(--bg-surface)', padding: '1.25rem', borderRadius: '12px', border: '1px solid var(--border-light)', boxShadow: '0 2px 6px rgba(0,0,0,0.03)' }}>
-          <h3 style={{ margin: '0 0 1rem 0', fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+        <div className="crm-saas-card px-4 py-3.5">
+          <h3 className="m-0 mb-4 text-base font-bold text-ink">
             Stage Lead Counts
           </h3>
-          <div style={{ width: '100%', height: 260 }}>
+          <div className="w-full h-[260px]">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={stageData} margin={{ top: 10, right: 10, left: -20, bottom: 25 }}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border-light)" />
@@ -2105,11 +2071,11 @@ export default function LeadDashboard({
         </div>
 
         {/* Lead Source Pie Chart */}
-        <div style={{ background: 'var(--bg-surface)', padding: '1.25rem', borderRadius: '12px', border: '1px solid var(--border-light)', boxShadow: '0 2px 6px rgba(0,0,0,0.03)' }}>
-          <h3 style={{ margin: '0 0 1rem 0', fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+        <div className="crm-saas-card px-4 py-3.5">
+          <h3 className="m-0 mb-4 text-base font-bold text-ink">
             Lead Source Distribution
           </h3>
-          <div style={{ width: '100%', height: 260 }}>
+          <div className="w-full h-[260px]">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
@@ -2135,188 +2101,99 @@ export default function LeadDashboard({
 
       {/* Admin / Manager Team Performance & Stage Allocation Matrix */}
       {canViewAll && teamAllocationSummary.length > 0 && (
-        <div style={{ background: 'var(--bg-surface)', padding: '1.25rem', borderRadius: '12px', border: '1px solid var(--border-light)', boxShadow: '0 2px 6px rgba(0,0,0,0.03)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+        <div className="crm-saas-card px-4 py-3.5">
+          <div className="flex justify-between items-center mb-3 flex-wrap gap-3">
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <Users size={18} style={{ color: 'var(--accent-color)' }} />
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h3 className="m-0 text-base font-bold text-ink flex items-center gap-2">
+                  <Users size={18} className="text-accent" />
                   Team Lead Allocation & Action Summary
                 </h3>
-                <span style={{ fontSize: '0.72rem', background: dateRangeFilter === 'today' ? '#ecfdf5' : 'var(--bg-primary, #f8fafc)', color: dateRangeFilter === 'today' ? '#059669' : 'var(--text-secondary)', padding: '0.15rem 0.55rem', borderRadius: '8px', border: '1px solid var(--border-light)', fontWeight: 600 }}>
+                <span className={`text-[0.72rem] px-2 py-0.5 rounded-lg border border-solid font-semibold ${
+                  dateRangeFilter === 'today'
+                    ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                    : 'bg-raised text-muted border-line'
+                }`}>
                   Period: {dateRangeFilter === 'all' ? 'All Time' : dateRangeFilter === 'today' ? 'Today' : dateRangeFilter === 'yesterday' ? 'Yesterday' : dateRangeFilter === 'this_week' ? 'This Week' : dateRangeFilter === 'last_week' ? 'Last Week' : dateRangeFilter === 'this_month' ? 'This Month' : dateRangeFilter === 'last_month' ? 'Last Month' : 'Custom Range'}
                 </span>
               </div>
-              <p style={{ margin: '0.15rem 0 0 0', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+              <p className="m-0 mt-0.5 text-xs text-muted">
                 Overview of leads created, stage transitions, and pipeline stage breakdown across all team members.
               </p>
             </div>
 
             {/* In-table Search Bar */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <div style={{ position: 'relative' }}>
-                <Search size={14} style={{ position: 'absolute', left: '0.65rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative">
+                <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                 <input
                   type="text"
                   placeholder="Search member..."
                   value={tableSearch}
                   onChange={(e) => setTableSearch(e.target.value)}
-                  style={{
-                    padding: '0.4rem 0.65rem 0.4rem 1.85rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-primary, #f8fafc)',
-                    fontSize: '0.8rem',
-                    color: 'var(--text-primary)',
-                    outline: 'none',
-                    width: '170px'
-                  }}
+                  className="crm-saas-input py-1.5 pr-2.5 pl-7 text-xs w-[170px]"
                 />
               </div>
+              <TableViewToggle view={summaryView} onChange={setSummaryView} />
             </div>
           </div>
 
-          <div style={{ overflowX: 'auto' }}>
-            <MobileTableView id="LeadDashboard-1"><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+          <LeadWorkspaceTable id="LeadDashboard-1" view={summaryView} widths={{ employee: 190, created: 106, changes: 112, notes: 100, ...Object.fromEntries(PIPELINE_STAGES.map(stage => ['stage' + stage.num, 104])), total: 126 }}
+            rows={filteredAndSortedTeamSummary} query={[tableSearch, tableSortKey, tableSortDir, dateRangeFilter, customStartDate, customEndDate, selectedAgents]}>
+            {(grid, mapRows) => <table data-column-resize-managed="true" className="w-full border-collapse text-sm" style={{ minWidth: grid.minWidth }}>
+              {grid.columns}
               <thead>
                 {/* Primary Header Row */}
-                <tr style={{ background: 'var(--bg-primary, #f8fafc)', borderBottom: '1px solid var(--border-light)' }}>
-                  <th 
-                    rowSpan={2}
+                <tr className="bg-raised border-0 border-b border-solid border-line">
+                  <th
                     onClick={() => handleTableSort('name')}
                     title="Click to sort by Employee Name"
-                    style={{ 
-                      padding: '0.75rem 1rem', 
-                      fontWeight: 600, 
-                      color: 'var(--text-secondary)', 
-                      textAlign: 'left', 
-                      cursor: 'pointer', 
-                      verticalAlign: 'middle', 
-                      borderRight: '1px solid var(--border-light)', 
-                      minWidth: '180px',
-                      userSelect: 'none'
-                    }}
+                    className="py-3 px-4 font-semibold text-muted text-left cursor-pointer align-middle border-0 border-r border-solid border-line select-none"
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                    <div className="flex items-center gap-1.5">
                       <span>Employee Name</span>
-                      <ArrowUpDown size={13} style={{ opacity: tableSortKey === 'name' ? 1 : 0.35, color: tableSortKey === 'name' ? 'var(--accent-color)' : 'inherit' }} />
+                      <ArrowUpDown size={13} className={tableSortKey === 'name' ? 'opacity-100 text-accent' : 'opacity-35'} />
                     </div>
+                    {grid.handle('employee')}
                   </th>
 
-                  <th 
-                    rowSpan={2}
+                  <th
                     onClick={() => handleTableSort('leadsCreated')}
                     title="Click to sort by Leads Created"
-                    style={{ 
-                      padding: '0.75rem 0.75rem', 
-                      fontWeight: 600, 
-                      color: 'var(--text-secondary)', 
-                      textAlign: 'center', 
-                      cursor: 'pointer', 
-                      verticalAlign: 'middle', 
-                      borderRight: '1px solid var(--border-light)', 
-                      minWidth: '110px',
-                      userSelect: 'none'
-                    }}
+                    className="py-3 px-3 font-semibold text-muted text-center cursor-pointer align-middle border-0 border-r border-solid border-line select-none"
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem' }}>
+                    <div className="flex items-center justify-center gap-1.5">
                       <span>Leads Created</span>
-                      <ArrowUpDown size={13} style={{ opacity: tableSortKey === 'leadsCreated' ? 1 : 0.35, color: tableSortKey === 'leadsCreated' ? 'var(--accent-color)' : 'inherit' }} />
+                      <ArrowUpDown size={13} className={tableSortKey === 'leadsCreated' ? 'opacity-100 text-accent' : 'opacity-35'} />
                     </div>
+                    {grid.handle('created')}
                   </th>
 
-                  <th 
-                    rowSpan={2}
+                  <th
                     onClick={() => handleTableSort('stageChanges')}
                     title="Click to sort by Stage Changes"
-                    style={{ 
-                      padding: '0.75rem 0.75rem', 
-                      fontWeight: 600, 
-                      color: 'var(--text-secondary)', 
-                      textAlign: 'center', 
-                      cursor: 'pointer', 
-                      verticalAlign: 'middle', 
-                      borderRight: '1px solid var(--border-light)', 
-                      minWidth: '110px',
-                      userSelect: 'none'
-                    }}
+                    className="py-3 px-3 font-semibold text-muted text-center cursor-pointer align-middle border-0 border-r border-solid border-line select-none"
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem' }}>
+                    <div className="flex items-center justify-center gap-1.5">
                       <span>Stage Changes</span>
-                      <ArrowUpDown size={13} style={{ opacity: tableSortKey === 'stageChanges' ? 1 : 0.35, color: tableSortKey === 'stageChanges' ? 'var(--accent-color)' : 'inherit' }} />
+                      <ArrowUpDown size={13} className={tableSortKey === 'stageChanges' ? 'opacity-100 text-accent' : 'opacity-35'} />
                     </div>
+                    {grid.handle('changes')}
                   </th>
 
-                  <th 
-                    rowSpan={2}
+                  <th
                     onClick={() => handleTableSort('notesAdded')}
                     title="Click to sort by Notes Added"
-                    style={{ 
-                      padding: '0.75rem 0.75rem', 
-                      fontWeight: 600, 
-                      color: 'var(--text-secondary)', 
-                      textAlign: 'center', 
-                      cursor: 'pointer', 
-                      verticalAlign: 'middle', 
-                      borderRight: '1px solid var(--border-light)', 
-                      minWidth: '95px',
-                      userSelect: 'none'
-                    }}
+                    className="py-3 px-3 font-semibold text-muted text-center cursor-pointer align-middle border-0 border-r border-solid border-line select-none"
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem' }}>
+                    <div className="flex items-center justify-center gap-1.5">
                       <span>Notes</span>
-                      <ArrowUpDown size={13} style={{ opacity: tableSortKey === 'notesAdded' ? 1 : 0.35, color: tableSortKey === 'notesAdded' ? 'var(--accent-color)' : 'inherit' }} />
+                      <ArrowUpDown size={13} className={tableSortKey === 'notesAdded' ? 'opacity-100 text-accent' : 'opacity-35'} />
                     </div>
+                    {grid.handle('notes')}
                   </th>
 
-                  {/* Stage Breakdown Spanning Header */}
-                  <th 
-                    colSpan={7}
-                    style={{ 
-                      padding: '0.55rem 0.75rem', 
-                      fontWeight: 700, 
-                      color: 'var(--text-primary)', 
-                      textAlign: 'center', 
-                      borderRight: '1px solid var(--border-light)',
-                      borderBottom: '1px solid var(--border-light)',
-                      background: 'rgba(59, 130, 246, 0.04)',
-                      fontSize: '0.82rem',
-                      letterSpacing: '0.3px'
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}>
-                      <Layers size={14} style={{ color: 'var(--accent-color)' }} />
-                      <span>Stage Breakdown</span>
-                      <span style={{ fontSize: '0.72rem', background: 'var(--bg-surface)', padding: '0.1rem 0.45rem', borderRadius: '10px', border: '1px solid var(--border-light)', color: 'var(--text-secondary)', fontWeight: 600 }}>
-                        Stages 1 – 7
-                      </span>
-                    </div>
-                  </th>
-
-                  <th 
-                    rowSpan={2}
-                    onClick={() => handleTableSort('totalAssigned')}
-                    title="Click to sort by Total Assigned Leads"
-                    style={{ 
-                      padding: '0.75rem 0.75rem', 
-                      fontWeight: 600, 
-                      color: 'var(--text-secondary)', 
-                      textAlign: 'center', 
-                      cursor: 'pointer', 
-                      verticalAlign: 'middle', 
-                      minWidth: '110px',
-                      userSelect: 'none'
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem' }}>
-                      <span>Total Assigned</span>
-                      <ArrowUpDown size={13} style={{ opacity: tableSortKey === 'totalAssigned' ? 1 : 0.35, color: tableSortKey === 'totalAssigned' ? 'var(--accent-color)' : 'inherit' }} />
-                    </div>
-                  </th>
-                </tr>
-
-                {/* Sub-Header Row: Individual Stage Columns 1 to 7 */}
-                <tr style={{ background: 'var(--bg-primary, #f8fafc)', borderBottom: '1px solid var(--border-light)' }}>
+                  {/* Individual stage columns */}
                   {PIPELINE_STAGES.map(stage => {
                     const key = `stage${stage.num}`;
                     const isSorted = tableSortKey === key;
@@ -2325,48 +2202,46 @@ export default function LeadDashboard({
                         key={stage.num}
                         onClick={() => handleTableSort(key)}
                         title={`Sort by ${stage.fullName}`}
-                        style={{
-                          padding: '0.45rem 0.4rem',
-                          textAlign: 'center',
-                          cursor: 'pointer',
-                          borderRight: '1px solid var(--border-light)',
-                          minWidth: '85px',
-                          background: isSorted ? `${stage.color}15` : 'transparent',
-                          transition: 'background 0.15s',
-                          userSelect: 'none'
-                        }}
+                        className="py-2 px-1.5 text-center cursor-pointer border-0 border-r border-solid border-line transition-colors select-none"
+                        style={isSorted ? { background: `${stage.color}15` } : undefined}
                       >
-                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.15rem' }}>
-                          <span style={{ 
-                            fontWeight: 700, 
-                            color: stage.color, 
-                            fontSize: '0.78rem',
-                            display: 'flex', 
-                            alignItems: 'center', 
-                            gap: '0.2rem' 
-                          }}>
+                        <div className="flex flex-col items-center gap-0.5">
+                          <span className="font-bold text-xs flex items-center gap-0.5" style={{ color: stage.color }}>
                             {stage.name}
-                            {isSorted && <span style={{ fontSize: '0.65rem' }}>{tableSortDir === 'asc' ? '▲' : '▼'}</span>}
+                            {isSorted && <span className="text-[0.65rem]">{tableSortDir === 'asc' ? '▲' : '▼'}</span>}
                           </span>
-                          <span style={{ fontSize: '0.67rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
+                          <span className="text-[0.67rem] text-muted font-medium">
                             {stage.label}
                           </span>
                         </div>
+                        {grid.handle('stage' + stage.num)}
                       </th>
                     );
                   })}
+
+                  <th
+                    onClick={() => handleTableSort('totalAssigned')}
+                    title="Click to sort by Total Assigned Leads"
+                    className="py-3 px-3 font-semibold text-muted text-center cursor-pointer align-middle select-none"
+                  >
+                    <div className="flex items-center justify-center gap-1.5">
+                      <span>Total Assigned</span>
+                      <ArrowUpDown size={13} className={tableSortKey === 'totalAssigned' ? 'opacity-100 text-accent' : 'opacity-35'} />
+                    </div>
+                    {grid.handle('total')}
+                  </th>
                 </tr>
               </thead>
 
               <tbody>
                 {filteredAndSortedTeamSummary.length === 0 ? (
                   <tr>
-                    <td colSpan={12} style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                    <td colSpan={grid.count} className="p-8 text-center text-muted">
                       No matching team members found.
                     </td>
                   </tr>
                 ) : (
-                  filteredAndSortedTeamSummary.map((item, idx) => {
+                  mapRows((item, idx) => {
                     const initials = (item.name || 'U')
                       .split(' ')
                       .filter(Boolean)
@@ -2378,35 +2253,21 @@ export default function LeadDashboard({
                     return (
                       <tr 
                         key={item.id || idx}
-                        style={{ 
-                          borderBottom: '1px solid var(--border-light)',
-                          backgroundColor: idx % 2 === 0 ? 'var(--table-row-odd, var(--bg-surface))' : 'var(--table-row-even, var(--bg-primary))',
-                          transition: 'all 0.15s cubic-bezier(0.16, 1, 0.3, 1)'
-                        }}
+                        className={`border-0 border-b border-solid border-line transition-colors hover:bg-raised ${
+                          idx % 2 === 0 ? 'bg-surface' : 'bg-canvas'
+                        }`}
                       >
                         {/* Employee Name & Dept */}
-                        <td style={{ padding: '0.65rem 1rem', borderRight: '1px solid var(--border-light)' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                            <div style={{
-                              width: '30px',
-                              height: '30px',
-                              borderRadius: '8px',
-                              background: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
-                              color: '#ffffff',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              fontWeight: 700,
-                              fontSize: '0.78rem',
-                              flexShrink: 0
-                            }}>
+                        <td className="py-2.5 px-4 border-0 border-r border-solid border-line">
+                          <div className="flex items-center gap-2.5">
+                            <div className="w-[30px] h-[30px] rounded-lg bg-gradient-to-br from-blue-500 to-blue-700 text-white flex items-center justify-center font-bold text-xs shrink-0">
                               {initials}
                             </div>
                             <div>
-                              <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.86rem' }}>
+                              <div className="font-semibold text-ink text-sm">
                                 {item.name}
                               </div>
-                              <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.1rem' }}>
+                              <div className="text-[0.72rem] text-muted mt-0.5">
                                 {item.dept}
                               </div>
                             </div>
@@ -2414,59 +2275,35 @@ export default function LeadDashboard({
                         </td>
 
                         {/* Leads Created */}
-                        <td style={{ padding: '0.65rem 0.75rem', textAlign: 'center', borderRight: '1px solid var(--border-light)' }}>
+                        <td className="py-2.5 px-3 text-center border-0 border-r border-solid border-line tabular-nums">
                           {item.leadsCreated > 0 ? (
-                            <span style={{ 
-                              padding: '0.2rem 0.6rem', 
-                              borderRadius: '12px', 
-                              background: '#ecfdf5', 
-                              color: '#059669', 
-                              fontSize: '0.82rem', 
-                              fontWeight: 700,
-                              display: 'inline-block'
-                            }}>
+                            <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs font-bold inline-block">
                               {item.leadsCreated}
                             </span>
                           ) : (
-                            <span style={{ color: 'var(--text-secondary)', opacity: 0.35, fontSize: '0.82rem' }}>0</span>
+                            <span className="text-muted opacity-35 text-xs">0</span>
                           )}
                         </td>
 
                         {/* Stage Changes */}
-                        <td style={{ padding: '0.65rem 0.75rem', textAlign: 'center', borderRight: '1px solid var(--border-light)' }}>
+                        <td className="py-2.5 px-3 text-center border-0 border-r border-solid border-line tabular-nums">
                           {item.stageChanges > 0 ? (
-                            <span style={{ 
-                              padding: '0.2rem 0.6rem', 
-                              borderRadius: '12px', 
-                              background: '#f5f3ff', 
-                              color: '#7c3aed', 
-                              fontSize: '0.82rem', 
-                              fontWeight: 700,
-                              display: 'inline-block'
-                            }}>
+                            <span className="px-2.5 py-0.5 rounded-full bg-violet-500/10 text-violet-700 dark:text-violet-300 text-xs font-bold inline-block">
                               {item.stageChanges}
                             </span>
                           ) : (
-                            <span style={{ color: 'var(--text-secondary)', opacity: 0.35, fontSize: '0.82rem' }}>0</span>
+                            <span className="text-muted opacity-35 text-xs">0</span>
                           )}
                         </td>
 
                         {/* Notes Added */}
-                        <td style={{ padding: '0.65rem 0.75rem', textAlign: 'center', borderRight: '1px solid var(--border-light)' }}>
+                        <td className="py-2.5 px-3 text-center border-0 border-r border-solid border-line tabular-nums">
                           {item.notesAdded > 0 ? (
-                            <span style={{ 
-                              padding: '0.2rem 0.6rem', 
-                              borderRadius: '12px', 
-                              background: '#fffbeb', 
-                              color: '#d97706', 
-                              fontSize: '0.82rem', 
-                              fontWeight: 700,
-                              display: 'inline-block'
-                            }}>
+                            <span className="px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-bold inline-block">
                               {item.notesAdded}
                             </span>
                           ) : (
-                            <span style={{ color: 'var(--text-secondary)', opacity: 0.35, fontSize: '0.82rem' }}>0</span>
+                            <span className="text-muted opacity-35 text-xs">0</span>
                           )}
                         </td>
 
@@ -2476,49 +2313,29 @@ export default function LeadDashboard({
                           return (
                             <td 
                               key={stage.num} 
-                              style={{ 
-                                padding: '0.55rem 0.4rem', 
-                                textAlign: 'center', 
-                                borderRight: '1px solid var(--border-light)' 
-                              }}
+                              className="py-2 px-1.5 text-center border-0 border-r border-solid border-line tabular-nums"
                             >
                               {count > 0 ? (
                                 <span 
                                   onClick={() => onNavigateStage && onNavigateStage(stage.fullName)}
                                   title={`View ${count} leads in ${stage.fullName}`}
-                                  style={{ 
-                                    padding: '0.2rem 0.55rem', 
-                                    borderRadius: '10px', 
-                                    background: stage.bg, 
-                                    color: stage.color, 
-                                    fontSize: '0.8rem', 
-                                    fontWeight: 700,
-                                    display: 'inline-block',
-                                    cursor: onNavigateStage ? 'pointer' : 'default',
-                                    boxShadow: '0 1px 2px rgba(0,0,0,0.04)',
-                                    transition: 'transform 0.1s'
-                                  }}
+                                  className={`px-2 py-0.5 rounded-lg text-xs font-bold inline-block shadow-xs transition-transform hover:scale-105 ${
+                                    onNavigateStage ? 'cursor-pointer' : 'cursor-default'
+                                  }`}
+                                  style={{ background: stage.bg, color: stage.color }}
                                 >
                                   {count}
                                 </span>
                               ) : (
-                                <span style={{ color: 'var(--text-secondary)', opacity: 0.3, fontSize: '0.8rem' }}>-</span>
+                                <span className="text-muted opacity-30 text-xs">-</span>
                               )}
                             </td>
                           );
                         })}
 
                         {/* Total Assigned */}
-                        <td style={{ padding: '0.65rem 0.75rem', textAlign: 'center' }}>
-                          <span style={{ 
-                            padding: '0.2rem 0.65rem', 
-                            borderRadius: '12px', 
-                            background: '#eff6ff', 
-                            color: '#2563eb', 
-                            fontSize: '0.82rem', 
-                            fontWeight: 700,
-                            display: 'inline-block'
-                          }}>
+                        <td className="py-2.5 px-3 text-center tabular-nums">
+                          <span className="px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-700 dark:text-blue-300 text-xs font-bold inline-block">
                             {item.totalAssigned}
                           </span>
                         </td>
@@ -2531,87 +2348,83 @@ export default function LeadDashboard({
               {/* Summary Totals Footer */}
               {filteredAndSortedTeamSummary.length > 0 && (
                 <tfoot>
-                  <tr style={{ background: 'var(--bg-primary, #f8fafc)', borderTop: '2px solid var(--border-light)', fontWeight: 700 }}>
-                    <td style={{ padding: '0.75rem 1rem', color: 'var(--text-primary)', borderRight: '1px solid var(--border-light)' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                  <tr className="bg-raised border-0 border-t-2 border-solid border-line font-bold tabular-nums">
+                    <td className="py-3 px-4 text-ink border-0 border-r border-solid border-line">
+                      <div className="flex items-center gap-1.5">
                         <span>Total (Team Summary)</span>
-                        <span style={{ fontSize: '0.73rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
+                        <span className="text-xs text-muted font-medium">
                           ({filteredAndSortedTeamSummary.length})
                         </span>
                       </div>
                     </td>
 
-                    <td style={{ padding: '0.75rem 0.75rem', textAlign: 'center', color: '#059669', borderRight: '1px solid var(--border-light)', fontSize: '0.86rem' }}>
+                    <td className="py-3 px-3 text-center text-emerald-600 dark:text-emerald-400 border-0 border-r border-solid border-line text-sm">
                       {teamSummaryTotals.leadsCreated}
                     </td>
 
-                    <td style={{ padding: '0.75rem 0.75rem', textAlign: 'center', color: '#7c3aed', borderRight: '1px solid var(--border-light)', fontSize: '0.86rem' }}>
+                    <td className="py-3 px-3 text-center text-violet-600 dark:text-violet-400 border-0 border-r border-solid border-line text-sm">
                       {teamSummaryTotals.stageChanges}
                     </td>
 
-                    <td style={{ padding: '0.75rem 0.75rem', textAlign: 'center', color: '#d97706', borderRight: '1px solid var(--border-light)', fontSize: '0.86rem' }}>
+                    <td className="py-3 px-3 text-center text-amber-600 dark:text-amber-400 border-0 border-r border-solid border-line text-sm">
                       {teamSummaryTotals.notesAdded}
                     </td>
 
                     {PIPELINE_STAGES.map(stage => (
                       <td 
                         key={stage.num} 
-                        style={{ 
-                          padding: '0.75rem 0.4rem', 
-                          textAlign: 'center', 
-                          color: stage.color, 
-                          borderRight: '1px solid var(--border-light)',
-                          fontSize: '0.86rem' 
-                        }}
+                        className="py-3 px-1.5 text-center border-0 border-r border-solid border-line text-sm"
+                        style={{ color: stage.color }}
                       >
                         {teamSummaryTotals[`stage${stage.num}`]}
                       </td>
                     ))}
 
-                    <td style={{ padding: '0.75rem 0.75rem', textAlign: 'center', color: '#2563eb', fontSize: '0.86rem' }}>
+                    <td className="py-3 px-3 text-center text-blue-600 dark:text-blue-400 text-sm">
                       {teamSummaryTotals.totalAssigned}
                     </td>
                   </tr>
                 </tfoot>
               )}
-            </table></MobileTableView>
-          </div>
+            </table>}
+          </LeadWorkspaceTable>
         </div>
       )}
 
       {/* Urgent Action Queue Widget */}
       {urgentQueue.length > 0 && (
-        <div style={{ background: 'var(--bg-surface)', padding: '1.25rem', borderRadius: '12px', border: '1px solid var(--border-light)', boxShadow: '0 2px 6px rgba(0,0,0,0.03)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+        <div className="crm-saas-card px-4 py-3.5">
+          <div className="flex justify-between items-center mb-3">
             <div>
-              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <Clock size={18} style={{ color: '#d97706' }} />
+              <h3 className="m-0 text-base font-bold text-ink flex items-center gap-2 tabular-nums">
+                <Clock size={18} className="text-amber-600 dark:text-amber-400" />
                 Today's Urgent Follow-up Queue ({urgentQueue.length})
               </h3>
-              <p style={{ margin: '0.15rem 0 0 0', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+              <p className="m-0 mt-0.5 text-xs text-muted">
                 Leads requiring immediate follow-up or scheduled for today.
               </p>
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '0.85rem' }}>
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-2.5">
             {urgentQueue.map(lead => (
               <div 
                 key={lead.id} 
-                style={{ padding: '0.85rem 1rem', background: 'var(--bg-primary, #f8fafc)', borderRadius: '10px', border: '1px solid var(--border-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+                className="px-3.5 py-2.5 bg-raised rounded-xl border border-solid border-line flex justify-between items-center gap-3"
               >
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-primary)' }}>{lead.company || lead.name || 'Unnamed Business'}</div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.2rem', display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                <div className="min-w-0">
+                  <div className="font-bold text-sm text-ink truncate">{lead.company || lead.name || 'Unnamed Business'}</div>
+                  <div className="text-xs text-muted mt-1 flex items-center gap-1.5 flex-wrap tabular-nums">
                     {lead.phone ? <MaskedPhoneDisplay phone={lead.phone} size="sm" /> : (lead.email || 'No Contact')}
                     <span>•</span>
-                    <span>Stage: <strong style={{ color: 'var(--accent-color)' }}>{lead.status?.split(';')[0]}</strong></span>
+                    <span>Stage: <strong className="text-accent">{lead.status?.split(';')[0]}</strong></span>
                   </div>
                 </div>
 
                 <button
+                  type="button"
                   onClick={() => onOpenProfile && onOpenProfile(lead, 'history')}
-                  style={{ padding: '0.4rem 0.75rem', borderRadius: '6px', background: 'var(--accent-color, #2563eb)', color: '#ffffff', border: 'none', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.3rem' }}
+                  className="crm-saas-btn-primary px-3 py-1.5 cursor-pointer text-xs flex items-center gap-1 shrink-0"
                 >
                   View Profile
                 </button>
@@ -2625,26 +2438,26 @@ export default function LeadDashboard({
 
       {/* Hourly Work Tab Content */}
       {activeDashboardTab === 'hourly' && canViewHourlyWork && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+        <div className="flex flex-col gap-3">
           
           {/* Hourly Time Slot Selection Bar */}
-          <div style={{ background: 'var(--bg-surface)', padding: '1rem 1.25rem', borderRadius: '12px', border: '1px solid var(--border-light)', boxShadow: '0 2px 6px rgba(0,0,0,0.03)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <Clock size={18} style={{ color: 'var(--accent-color)' }} />
-                <span style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)' }}>
+          <div className="crm-saas-card px-4 py-3.5">
+            <div className="flex justify-between items-center mb-3 flex-wrap gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                <Clock size={18} className="text-accent" />
+                <span className="font-bold text-sm text-ink">
                   Hourly Time Slots:
                 </span>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                <span className="text-xs text-muted">
                   (Click any 1-hour window to inspect team activity in that exact time slot)
                 </span>
               </div>
-              <span style={{ fontSize: '0.75rem', background: '#eff6ff', color: '#1e40af', padding: '0.2rem 0.65rem', borderRadius: '6px', fontWeight: 700 }}>
+              <span className="text-xs bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-solid border-blue-500/25 px-2.5 py-0.5 rounded-md font-bold tabular-nums">
                 Active Slot: {HOURLY_SLOTS.find(s => s.id === selectedHourlySlot)?.label || 'All Hours'}
               </span>
             </div>
 
-            <div style={{ display: 'flex', gap: '0.5rem', overflowX: 'auto', paddingBottom: '0.35rem', scrollbarWidth: 'thin' }}>
+            <div className="flex gap-2 overflow-x-auto pb-1.5 [scrollbar-width:thin]">
               {HOURLY_SLOTS.map(slot => {
                 const isSelected = selectedHourlySlot === slot.id;
                 const slotActions = slot.id === 'all' 
@@ -2654,32 +2467,22 @@ export default function LeadDashboard({
                 return (
                   <button
                     key={slot.id}
+                    type="button"
                     onClick={() => setSelectedHourlySlot(slot.id)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.45rem',
-                      padding: '0.45rem 0.8rem',
-                      borderRadius: '8px',
-                      border: isSelected ? '1px solid var(--accent-color, #3b82f6)' : '1px solid var(--border-light)',
-                      background: isSelected ? 'var(--accent-color, #3b82f6)' : 'var(--bg-primary, #f8fafc)',
-                      color: isSelected ? '#ffffff' : 'var(--text-primary)',
-                      fontWeight: isSelected ? 700 : 500,
-                      fontSize: '0.8rem',
-                      cursor: 'pointer',
-                      whiteSpace: 'nowrap',
-                      transition: 'all 0.15s ease'
-                    }}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-solid text-xs cursor-pointer whitespace-nowrap transition-colors tabular-nums ${
+                      isSelected
+                        ? 'border-accent bg-accent text-white font-bold shadow-xs'
+                        : 'border-line bg-raised text-ink font-medium hover:bg-surface'
+                    }`}
                   >
                     <span>{slot.label}</span>
-                    <span style={{
-                      fontSize: '0.72rem',
-                      padding: '0.1rem 0.4rem',
-                      borderRadius: '8px',
-                      background: isSelected ? 'rgba(255,255,255,0.25)' : (slotActions > 0 ? '#e0e7ff' : '#f1f5f9'),
-                      color: isSelected ? '#ffffff' : (slotActions > 0 ? '#3730a3' : '#94a3b8'),
-                      fontWeight: 700
-                    }}>
+                    <span className={`text-[0.72rem] px-1.5 py-0.5 rounded-full font-bold tabular-nums ${
+                      isSelected
+                        ? 'bg-white/25 text-white'
+                        : slotActions > 0
+                          ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
+                          : 'bg-surface text-muted'
+                    }`}>
                       {slotActions}
                     </span>
                   </button>
@@ -2689,35 +2492,35 @@ export default function LeadDashboard({
           </div>
 
           {/* Hourly Action Distribution Trend Chart */}
-          <div style={{ background: 'var(--bg-surface)', padding: '1.25rem', borderRadius: '12px', border: '1px solid var(--border-light)', boxShadow: '0 2px 6px rgba(0,0,0,0.03)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+          <div className="crm-saas-card px-4 py-3.5">
+            <div className="flex justify-between items-center mb-3 flex-wrap gap-2">
               <div>
-                <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <Activity size={18} style={{ color: 'var(--accent-color)' }} />
+                <h3 className="m-0 text-base font-bold text-ink flex items-center gap-2">
+                  <Activity size={18} className="text-accent" />
                   Hourly Team Productivity Trend
                 </h3>
-                <p style={{ margin: '0.15rem 0 0 0', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                <p className="m-0 mt-0.5 text-xs text-muted">
                   Total output volume distribution across hourly intervals (Leads Created, Stage Changes, Remarks Added).
                 </p>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', fontSize: '0.78rem', fontWeight: 600 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <span style={{ width: '10px', height: '10px', borderRadius: '2px', background: '#3b82f6' }}></span>
+              <div className="flex items-center gap-3 text-xs font-semibold text-ink flex-wrap">
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-xs bg-blue-500 inline-block"></span>
                   <span>Leads Created</span>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <span style={{ width: '10px', height: '10px', borderRadius: '2px', background: '#10b981' }}></span>
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block"></span>
                   <span>Stage Changes</span>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <span style={{ width: '10px', height: '10px', borderRadius: '2px', background: '#f59e0b' }}></span>
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-xs bg-amber-500 inline-block"></span>
                   <span>Notes Added</span>
                 </div>
               </div>
             </div>
 
-            <div style={{ height: '220px', width: '100%' }}>
+            <div className="h-[220px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={hourlyWorkData.hourlyChartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border-light, #e2e8f0)" />
@@ -2736,88 +2539,67 @@ export default function LeadDashboard({
           </div>
 
           {/* Hourly Work View Container (Timeline, Table, Matrix) */}
-          <div style={{ background: 'var(--bg-surface)', padding: '1.25rem', borderRadius: '12px', border: '1px solid var(--border-light)', boxShadow: '0 2px 6px rgba(0,0,0,0.03)', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <div className="crm-saas-card px-4 py-3.5 flex flex-col gap-3">
             
             {/* Header with Title, View Mode Switcher, and Search */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+            <div className="flex justify-between items-center flex-wrap gap-3">
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                  <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <Users size={18} style={{ color: 'var(--accent-color)' }} />
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <h3 className="m-0 text-base font-bold text-ink flex items-center gap-2">
+                    <Users size={18} className="text-accent" />
                     Hourly Work — Time-Wise Employee Breakdown
                   </h3>
-                  <span style={{ fontSize: '0.72rem', background: '#eff6ff', color: '#1e40af', padding: '0.15rem 0.55rem', borderRadius: '8px', border: '1px solid #bfdbfe', fontWeight: 700 }}>
+                  <span className="text-[0.72rem] bg-blue-500/10 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded-lg border border-solid border-blue-500/30 font-bold tabular-nums">
                     Slot: {HOURLY_SLOTS.find(s => s.id === selectedHourlySlot)?.label || 'All Hours'}
                   </span>
                 </div>
-                <p style={{ margin: '0.15rem 0 0 0', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                <p className="m-0 mt-0.5 text-xs text-muted">
                   Time ke anusar employee actions (Leads Created, Stage Changes, Notes) ki live reporting.
                 </p>
               </div>
 
               {/* Controls: View Mode Buttons + Search */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+              <div className="flex items-center gap-2.5 flex-wrap">
                 
                 {/* View Mode Toggle Buttons */}
-                <div style={{ display: 'flex', background: 'var(--bg-primary, #f8fafc)', padding: '0.2rem', borderRadius: '8px', border: '1px solid var(--border-light)' }}>
+                <div className="crm-saas-pill-track">
                   <button
+                    type="button"
                     onClick={() => setHourlyViewMode('timeline')}
                     title="Hour-by-Hour Timeline View"
-                    style={{
-                      padding: '0.35rem 0.65rem',
-                      borderRadius: '6px',
-                      border: 'none',
-                      background: hourlyViewMode === 'timeline' ? 'var(--accent-color, #3b82f6)' : 'transparent',
-                      color: hourlyViewMode === 'timeline' ? '#ffffff' : 'var(--text-secondary)',
-                      fontSize: '0.76rem',
-                      fontWeight: hourlyViewMode === 'timeline' ? 700 : 500,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.35rem'
-                    }}
+                    className={`px-2.5 py-1.5 rounded-lg border-0 text-xs cursor-pointer flex items-center gap-1.5 transition-colors ${
+                      hourlyViewMode === 'timeline'
+                        ? 'bg-accent text-white font-bold shadow-xs'
+                        : 'bg-transparent text-muted font-medium hover:text-ink hover:bg-surface'
+                    }`}
                   >
                     <Clock size={13} />
                     <span>Timeline (Hour-by-Hour)</span>
                   </button>
 
                   <button
+                    type="button"
                     onClick={() => setHourlyViewMode('table')}
                     title="Unified Table with Time Column"
-                    style={{
-                      padding: '0.35rem 0.65rem',
-                      borderRadius: '6px',
-                      border: 'none',
-                      background: hourlyViewMode === 'table' ? 'var(--accent-color, #3b82f6)' : 'transparent',
-                      color: hourlyViewMode === 'table' ? '#ffffff' : 'var(--text-secondary)',
-                      fontSize: '0.76rem',
-                      fontWeight: hourlyViewMode === 'table' ? 700 : 500,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.35rem'
-                    }}
+                    className={`px-2.5 py-1.5 rounded-lg border-0 text-xs cursor-pointer flex items-center gap-1.5 transition-colors ${
+                      hourlyViewMode === 'table'
+                        ? 'bg-accent text-white font-bold shadow-xs'
+                        : 'bg-transparent text-muted font-medium hover:text-ink hover:bg-surface'
+                    }`}
                   >
                     <Layers size={13} />
-                    <span>Table View</span>
+                    <span>Unified Table</span>
                   </button>
 
                   <button
+                    type="button"
                     onClick={() => setHourlyViewMode('matrix')}
                     title="Employee × Hours Grid Matrix"
-                    style={{
-                      padding: '0.35rem 0.65rem',
-                      borderRadius: '6px',
-                      border: 'none',
-                      background: hourlyViewMode === 'matrix' ? 'var(--accent-color, #3b82f6)' : 'transparent',
-                      color: hourlyViewMode === 'matrix' ? '#ffffff' : 'var(--text-secondary)',
-                      fontSize: '0.76rem',
-                      fontWeight: hourlyViewMode === 'matrix' ? 700 : 500,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.35rem'
-                    }}
+                    className={`px-2.5 py-1.5 rounded-lg border-0 text-xs cursor-pointer flex items-center gap-1.5 transition-colors ${
+                      hourlyViewMode === 'matrix'
+                        ? 'bg-accent text-white font-bold shadow-xs'
+                        : 'bg-transparent text-muted font-medium hover:text-ink hover:bg-surface'
+                    }`}
                   >
                     <Activity size={13} />
                     <span>Matrix Grid</span>
@@ -2825,90 +2607,69 @@ export default function LeadDashboard({
                 </div>
 
                 {/* In-table Search Bar */}
-                <div style={{ position: 'relative' }}>
-                  <Search size={14} style={{ position: 'absolute', left: '0.65rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
+                <div className="relative">
+                  <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                   <input
                     type="text"
                     placeholder="Search member..."
                     value={hourlyTableSearch}
                     onChange={(e) => setHourlyTableSearch(e.target.value)}
-                    style={{
-                      padding: '0.4rem 0.65rem 0.4rem 1.85rem',
-                      borderRadius: '8px',
-                      border: '1px solid var(--border-light)',
-                      background: 'var(--bg-primary, #f8fafc)',
-                      fontSize: '0.8rem',
-                      color: 'var(--text-primary)',
-                      outline: 'none',
-                      width: '160px'
-                    }}
+                    className="crm-saas-input py-1.5 pr-2.5 pl-7 text-xs w-[160px]"
                   />
                 </div>
+                <TableViewToggle view={hourlyLayout} onChange={setHourlyLayout} />
               </div>
             </div>
 
             {/* VIEW 1: TIMELINE (Hour by Hour Grouped Cards) */}
             {hourlyViewMode === 'timeline' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div className="flex flex-col gap-3">
                 {timelineSlots.map(tSlot => {
                   return (
                     <div 
                       key={tSlot.slot.id} 
-                      style={{ 
-                        border: '1px solid var(--border-light)', 
-                        borderRadius: '10px', 
-                        overflow: 'hidden',
-                        background: 'var(--bg-surface)'
-                      }}
+                      className="border border-solid border-line rounded-xl overflow-hidden bg-surface"
                     >
                       {/* Slot Header with Time Slot and summary stats */}
-                      <div style={{ 
-                        display: 'flex', 
-                        justifyContent: 'space-between', 
-                        alignItems: 'center', 
-                        background: tSlot.hasActivity ? 'rgba(59, 130, 246, 0.05)' : 'var(--bg-primary, #f8fafc)', 
-                        padding: '0.65rem 1rem', 
-                        borderBottom: tSlot.hasActivity ? '1px solid var(--border-light)' : 'none',
-                        flexWrap: 'wrap',
-                        gap: '0.5rem'
-                      }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                          <Clock size={16} style={{ color: tSlot.hasActivity ? 'var(--accent-color, #3b82f6)' : 'var(--text-secondary)' }} />
-                          <span style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--text-primary)' }}>
+                      <div className={`flex justify-between items-center px-4 py-2.5 flex-wrap gap-2 ${
+                        tSlot.hasActivity
+                          ? 'bg-blue-500/5 border-0 border-b border-solid border-line'
+                          : 'bg-raised'
+                      }`}>
+                        <div className="flex items-center gap-2.5 flex-wrap">
+                          <Clock size={16} className={tSlot.hasActivity ? 'text-accent' : 'text-muted'} />
+                          <span className="font-bold text-sm text-ink tabular-nums">
                             ⏰ {tSlot.slot.label}
                           </span>
-                          <span style={{ 
-                            fontSize: '0.72rem', 
-                            background: tSlot.hasActivity ? '#dbeafe' : 'var(--border-light)', 
-                            color: tSlot.hasActivity ? '#1e40af' : 'var(--text-secondary)', 
-                            padding: '0.12rem 0.5rem', 
-                            borderRadius: '10px', 
-                            fontWeight: 600 
-                          }}>
+                          <span className={`text-[0.72rem] px-2 py-0.5 rounded-full font-semibold tabular-nums ${
+                            tSlot.hasActivity
+                              ? 'bg-blue-500/15 text-blue-700 dark:text-blue-300'
+                              : 'bg-surface text-muted border border-solid border-line'
+                          }`}>
                             {tSlot.activeEmployees.length} Active Member{tSlot.activeEmployees.length !== 1 ? 's' : ''}
                           </span>
                         </div>
 
                         {tSlot.hasActivity ? (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', fontSize: '0.78rem', fontWeight: 600 }}>
-                            <span style={{ color: '#2563eb' }}>
+                          <div className="flex items-center gap-3 text-xs font-semibold flex-wrap tabular-nums">
+                            <span className="text-blue-600 dark:text-blue-400">
                               Leads Worked: <strong>{tSlot.totals.leadsWorked}</strong>
                             </span>
-                            <span style={{ color: '#059669' }}>
+                            <span className="text-emerald-600 dark:text-emerald-400">
                               Created: <strong>{tSlot.totals.leadsCreated}</strong>
                             </span>
-                            <span style={{ color: '#7c3aed' }}>
+                            <span className="text-violet-600 dark:text-violet-400">
                               Stage Changes: <strong>{tSlot.totals.stageChanges}</strong>
                             </span>
-                            <span style={{ color: '#d97706' }}>
+                            <span className="text-amber-600 dark:text-amber-400">
                               Remarks: <strong>{tSlot.totals.remarksAdded}</strong>
                             </span>
-                            <span style={{ color: '#1e40af', background: '#eff6ff', padding: '0.15rem 0.55rem', borderRadius: '6px', border: '1px solid #bfdbfe' }}>
+                            <span className="text-blue-700 dark:text-blue-300 bg-blue-500/10 px-2 py-0.5 rounded-md border border-solid border-blue-500/25">
                               Total Actions: <strong>{tSlot.totals.totalActions}</strong>
                             </span>
                           </div>
                         ) : (
-                          <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
+                          <span className="text-xs text-muted italic">
                             No team actions in this hour
                           </span>
                         )}
@@ -2916,111 +2677,121 @@ export default function LeadDashboard({
 
                       {/* Active Members Table for this Time Slot */}
                       {tSlot.hasActivity && (
-                        <div style={{ overflowX: 'auto' }}>
-                          <MobileTableView id="LeadDashboard-2"><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem' }}>
+                        <LeadWorkspaceTable id="LeadDashboard-2" view={hourlyLayout} widths={{ employee: 190, worked: 108, created: 108, changes: 108, remarks: 95, ...Object.fromEntries(PIPELINE_STAGES.map(stage => ['stage' + stage.num, 104])), total: 112 }}
+                          rows={tSlot.activeEmployees} query={[hourlyTableSearch, selectedHourlySlot, hourlyTableSortKey, hourlyTableSortDir, dateRangeFilter, customStartDate, customEndDate, selectedAgents]}>
+                          {(grid, mapRows) => <table data-column-resize-managed="true" className="w-full border-collapse text-sm" style={{ minWidth: grid.minWidth }}>
+                            {grid.columns}
                             <thead>
-                              <tr style={{ background: 'var(--bg-primary, #f8fafc)', borderBottom: '1px solid var(--border-light)' }}>
-                                <th style={{ padding: '0.6rem 1rem', textAlign: 'left', fontWeight: 600, color: 'var(--text-secondary)', borderRight: '1px solid var(--border-light)', minWidth: '170px' }}>
+                              <tr className="bg-raised border-0 border-b border-solid border-line">
+                                <th className="py-2.5 px-4 text-left font-semibold text-muted border-0 border-r border-solid border-line">
                                   Employee Name
+                                  {grid.handle('employee')}
                                 </th>
-                                <th style={{ padding: '0.6rem 0.65rem', textAlign: 'center', fontWeight: 700, color: '#2563eb', borderRight: '1px solid var(--border-light)', minWidth: '95px' }}>
+                                <th className="py-2.5 px-2.5 text-center font-bold text-blue-600 dark:text-blue-400 border-0 border-r border-solid border-line">
                                   Leads Worked
+                                  {grid.handle('worked')}
                                 </th>
-                                <th style={{ padding: '0.6rem 0.65rem', textAlign: 'center', fontWeight: 600, color: 'var(--text-secondary)', borderRight: '1px solid var(--border-light)', minWidth: '95px' }}>
+                                <th className="py-2.5 px-2.5 text-center font-semibold text-muted border-0 border-r border-solid border-line">
                                   Leads Created
+                                  {grid.handle('created')}
                                 </th>
-                                <th style={{ padding: '0.6rem 0.65rem', textAlign: 'center', fontWeight: 600, color: 'var(--text-secondary)', borderRight: '1px solid var(--border-light)', minWidth: '95px' }}>
+                                <th className="py-2.5 px-2.5 text-center font-semibold text-muted border-0 border-r border-solid border-line">
                                   Stage Changes
+                                  {grid.handle('changes')}
                                 </th>
-                                <th style={{ padding: '0.6rem 0.65rem', textAlign: 'center', fontWeight: 600, color: 'var(--text-secondary)', borderRight: '1px solid var(--border-light)', minWidth: '80px' }}>
+                                <th className="py-2.5 px-2.5 text-center font-semibold text-muted border-0 border-r border-solid border-line">
                                   Remarks
+                                  {grid.handle('remarks')}
                                 </th>
                                 {PIPELINE_STAGES.map(stg => (
-                                  <th key={stg.num} style={{ padding: '0.45rem 0.35rem', textAlign: 'center', fontWeight: 600, color: stg.color, borderRight: '1px solid var(--border-light)', fontSize: '0.72rem', minWidth: '40px' }}>
-                                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                                  <th key={stg.num} className="py-2 px-1.5 text-center font-semibold border-0 border-r border-solid border-line text-xs" style={{ color: stg.color }}>
+                                    <div className="flex flex-col items-center">
                                       <span>S{stg.num}</span>
-                                      <span style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', fontWeight: 400 }}>{stg.label}</span>
+                                      <span className="text-[0.65rem] text-muted font-normal">{stg.label}</span>
                                     </div>
+                                    {grid.handle('stage' + stg.num)}
                                   </th>
                                 ))}
-                                <th style={{ padding: '0.6rem 0.75rem', textAlign: 'center', fontWeight: 700, color: 'var(--text-primary)', background: 'rgba(59, 130, 246, 0.05)', minWidth: '95px' }}>
+                                <th className="py-2.5 px-3 text-center font-bold text-ink bg-blue-500/5">
                                   Total Actions
+                                  {grid.handle('total')}
                                 </th>
                               </tr>
                             </thead>
                             <tbody>
-                              {tSlot.activeEmployees.map((emp, idx) => {
+                              {mapRows((emp, idx) => {
                                 const isEven = idx % 2 === 0;
                                 return (
                                     <tr 
                                       key={emp.id} 
-                                      style={{ 
-                                        backgroundColor: isEven ? 'var(--table-row-odd, var(--bg-surface))' : 'var(--table-row-even, var(--bg-primary))',
-                                        borderBottom: '1px solid var(--border-light)'
-                                      }}
+                                      className={`border-0 border-b border-solid border-line hover:bg-raised transition-colors ${isEven ? 'bg-surface' : 'bg-canvas'}`}
                                     >
-                                    <td style={{ padding: '0.55rem 1rem', borderRight: '1px solid var(--border-light)' }}>
-                                      <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{emp.name}</div>
-                                      <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>{emp.dept} • {emp.role}</div>
+                                    <td className="py-2 px-4 border-0 border-r border-solid border-line">
+                                      <div className="font-semibold text-ink">{emp.name}</div>
+                                      <div className="text-[0.7rem] text-muted">{emp.dept} • {emp.role}</div>
                                     </td>
 
                                     {/* Leads Worked Clickable Button */}
-                                    <td style={{ padding: '0.55rem 0.65rem', textAlign: 'center', borderRight: '1px solid var(--border-light)' }}>
+                                    <td className="py-2 px-2.5 text-center border-0 border-r border-solid border-line tabular-nums">
                                       {emp.leadsWorked > 0 ? (
                                         <button
+                                          type="button"
                                           onClick={() => openDrilldown(emp, tSlot.slot, 'leadsWorked', 'Leads Worked')}
-                                          style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '0.1rem 0.35rem', fontWeight: 700, color: '#2563eb', textDecoration: 'underline', textUnderlineOffset: '2px', fontSize: '0.84rem' }}
+                                          className="bg-transparent border-0 cursor-pointer px-1.5 py-0.5 font-bold text-blue-600 dark:text-blue-400 underline underline-offset-2 text-sm tabular-nums"
                                           title="Click to view detailed Lead ID, Business Name, CP Name and Notes"
                                         >
                                           {emp.leadsWorked}
                                         </button>
                                       ) : (
-                                        <span style={{ color: 'var(--text-secondary)' }}>—</span>
+                                        <span className="text-muted">—</span>
                                       )}
                                     </td>
 
                                     {/* Leads Created Clickable Button */}
-                                    <td style={{ padding: '0.55rem 0.65rem', textAlign: 'center', borderRight: '1px solid var(--border-light)' }}>
+                                    <td className="py-2 px-2.5 text-center border-0 border-r border-solid border-line tabular-nums">
                                       {emp.leadsCreated > 0 ? (
                                         <button
+                                          type="button"
                                           onClick={() => openDrilldown(emp, tSlot.slot, 'leadsCreated', 'Leads Created')}
-                                          style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '0.1rem 0.35rem', fontWeight: 700, color: '#059669', textDecoration: 'underline', textUnderlineOffset: '2px', fontSize: '0.84rem' }}
+                                          className="bg-transparent border-0 cursor-pointer px-1.5 py-0.5 font-bold text-emerald-600 dark:text-emerald-400 underline underline-offset-2 text-sm tabular-nums"
                                           title="Click to view Created Leads"
                                         >
                                           {emp.leadsCreated}
                                         </button>
                                       ) : (
-                                        <span style={{ color: 'var(--text-secondary)' }}>—</span>
+                                        <span className="text-muted">—</span>
                                       )}
                                     </td>
 
                                     {/* Stage Changes Clickable Button */}
-                                    <td style={{ padding: '0.55rem 0.65rem', textAlign: 'center', borderRight: '1px solid var(--border-light)' }}>
+                                    <td className="py-2 px-2.5 text-center border-0 border-r border-solid border-line tabular-nums">
                                       {emp.stageChanges > 0 ? (
                                         <button
+                                          type="button"
                                           onClick={() => openDrilldown(emp, tSlot.slot, 'stageChanges', 'Stage Changes')}
-                                          style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '0.1rem 0.35rem', fontWeight: 700, color: '#7c3aed', textDecoration: 'underline', textUnderlineOffset: '2px', fontSize: '0.84rem' }}
+                                          className="bg-transparent border-0 cursor-pointer px-1.5 py-0.5 font-bold text-violet-600 dark:text-violet-400 underline underline-offset-2 text-sm tabular-nums"
                                           title="Click to view Stage Changes"
                                         >
                                           {emp.stageChanges}
                                         </button>
                                       ) : (
-                                        <span style={{ color: 'var(--text-secondary)' }}>—</span>
+                                        <span className="text-muted">—</span>
                                       )}
                                     </td>
 
                                     {/* Remarks Clickable Button */}
-                                    <td style={{ padding: '0.55rem 0.65rem', textAlign: 'center', borderRight: '1px solid var(--border-light)' }}>
+                                    <td className="py-2 px-2.5 text-center border-0 border-r border-solid border-line tabular-nums">
                                       {emp.remarksAdded > 0 ? (
                                         <button
+                                          type="button"
                                           onClick={() => openDrilldown(emp, tSlot.slot, 'remarksAdded', 'Remarks')}
-                                          style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '0.1rem 0.35rem', fontWeight: 700, color: '#d97706', textDecoration: 'underline', textUnderlineOffset: '2px', fontSize: '0.84rem' }}
+                                          className="bg-transparent border-0 cursor-pointer px-1.5 py-0.5 font-bold text-amber-600 dark:text-amber-400 underline underline-offset-2 text-sm tabular-nums"
                                           title="Click to view Remarks / Notes"
                                         >
                                           {emp.remarksAdded}
                                         </button>
                                       ) : (
-                                        <span style={{ color: 'var(--text-secondary)' }}>—</span>
+                                        <span className="text-muted">—</span>
                                       )}
                                     </td>
 
@@ -3028,27 +2799,30 @@ export default function LeadDashboard({
                                     {PIPELINE_STAGES.map(stage => {
                                       const cnt = emp[`stage${stage.num}`] || 0;
                                       return (
-                                        <td key={stage.num} style={{ padding: '0.55rem 0.35rem', textAlign: 'center', borderRight: '1px solid var(--border-light)', background: cnt > 0 ? `${stage.color}08` : 'transparent' }}>
+                                        <td key={stage.num} className="py-2 px-1.5 text-center border-0 border-r border-solid border-line tabular-nums" style={cnt > 0 ? { background: `${stage.color}08` } : undefined}>
                                           {cnt > 0 ? (
                                             <button
+                                              type="button"
                                               onClick={() => openDrilldown(emp, tSlot.slot, `stage${stage.num}`, stage.fullName)}
-                                              style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '0.1rem 0.2rem', fontWeight: 700, color: stage.color, textDecoration: 'underline', textUnderlineOffset: '2px', fontSize: '0.82rem' }}
+                                              className="bg-transparent border-0 cursor-pointer px-1 py-0.5 font-bold underline underline-offset-2 text-xs tabular-nums"
+                                              style={{ color: stage.color }}
                                               title={`Click to view ${stage.fullName} leads`}
                                             >
                                               {cnt}
                                             </button>
                                           ) : (
-                                            <span style={{ color: 'var(--text-secondary)' }}>—</span>
+                                            <span className="text-muted">—</span>
                                           )}
                                         </td>
                                       );
                                     })}
 
                                     {/* Total Actions Clickable Button */}
-                                    <td style={{ padding: '0.55rem 0.75rem', textAlign: 'center', background: 'rgba(59, 130, 246, 0.03)' }}>
+                                    <td className="py-2 px-3 text-center bg-blue-500/5 tabular-nums">
                                       <button
+                                        type="button"
                                         onClick={() => openDrilldown(emp, tSlot.slot, 'all', 'All Actions')}
-                                        style={{ background: 'rgba(59, 130, 246, 0.1)', border: '1px solid rgba(59, 130, 246, 0.25)', borderRadius: '6px', cursor: 'pointer', padding: '0.2rem 0.55rem', fontWeight: 800, color: '#1e40af', fontSize: '0.84rem' }}
+                                        className="bg-blue-500/10 hover:bg-blue-500/20 border border-solid border-blue-500/25 rounded-md cursor-pointer px-2 py-0.5 font-extrabold text-blue-700 dark:text-blue-300 text-sm tabular-nums transition-colors"
                                         title="Click to view detailed Action Logs popup"
                                       >
                                         {emp.totalActions}
@@ -3059,34 +2833,34 @@ export default function LeadDashboard({
                               })}
                             </tbody>
                             <tfoot>
-                              <tr style={{ background: 'var(--bg-primary, #f8fafc)', fontWeight: 700, borderTop: '1px solid var(--border-light)' }}>
-                                <td style={{ padding: '0.55rem 1rem', borderRight: '1px solid var(--border-light)' }}>
+                              <tr className="bg-raised font-bold border-0 border-t border-solid border-line tabular-nums">
+                                <td className="py-2 px-4 border-0 border-r border-solid border-line text-ink">
                                   Sub-Total ({tSlot.slot.shortLabel})
                                 </td>
-                                <td style={{ padding: '0.55rem 0.65rem', textAlign: 'center', color: '#2563eb', borderRight: '1px solid var(--border-light)' }}>
+                                <td className="py-2 px-2.5 text-center text-blue-600 dark:text-blue-400 border-0 border-r border-solid border-line">
                                   {tSlot.totals.leadsWorked}
                                 </td>
-                                <td style={{ padding: '0.55rem 0.65rem', textAlign: 'center', color: '#059669', borderRight: '1px solid var(--border-light)' }}>
+                                <td className="py-2 px-2.5 text-center text-emerald-600 dark:text-emerald-400 border-0 border-r border-solid border-line">
                                   {tSlot.totals.leadsCreated}
                                 </td>
-                                <td style={{ padding: '0.55rem 0.65rem', textAlign: 'center', color: '#7c3aed', borderRight: '1px solid var(--border-light)' }}>
+                                <td className="py-2 px-2.5 text-center text-violet-600 dark:text-violet-400 border-0 border-r border-solid border-line">
                                   {tSlot.totals.stageChanges}
                                 </td>
-                                <td style={{ padding: '0.55rem 0.65rem', textAlign: 'center', color: '#d97706', borderRight: '1px solid var(--border-light)' }}>
+                                <td className="py-2 px-2.5 text-center text-amber-600 dark:text-amber-400 border-0 border-r border-solid border-line">
                                   {tSlot.totals.remarksAdded}
                                 </td>
                                 {PIPELINE_STAGES.map(stg => (
-                                  <td key={stg.num} style={{ padding: '0.55rem 0.35rem', textAlign: 'center', color: stg.color, borderRight: '1px solid var(--border-light)' }}>
+                                  <td key={stg.num} className="py-2 px-1.5 text-center border-0 border-r border-solid border-line" style={{ color: stg.color }}>
                                     {tSlot.totals[`stage${stg.num}`]}
                                   </td>
                                 ))}
-                                <td style={{ padding: '0.55rem 0.75rem', textAlign: 'center', color: '#2563eb', background: 'rgba(59, 130, 246, 0.06)' }}>
+                                <td className="py-2 px-3 text-center text-blue-600 dark:text-blue-400 bg-blue-500/10">
                                   {tSlot.totals.totalActions}
                                 </td>
                               </tr>
                             </tfoot>
-                          </table></MobileTableView>
-                        </div>
+                          </table>}
+                        </LeadWorkspaceTable>
                       )}
                     </div>
                   );
@@ -3096,169 +2870,167 @@ export default function LeadDashboard({
 
             {/* VIEW 2: UNIFIED TABLE (with prominent Time Slot column) */}
             {hourlyViewMode === 'table' && (
-              <div style={{ overflowX: 'auto' }}>
-                <MobileTableView id="LeadDashboard-3"><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+              <LeadWorkspaceTable id="LeadDashboard-3" view={hourlyLayout} widths={{ time: 130, employee: 184, worked: 108, created: 108, changes: 108, remarks: 95, ...Object.fromEntries(PIPELINE_STAGES.map(stage => ['stage' + stage.num, 104])), total: 112 }}
+                rows={flatHourlyRows} query={[hourlyTableSearch, selectedHourlySlot, hourlyTableSortKey, hourlyTableSortDir, dateRangeFilter, customStartDate, customEndDate, selectedAgents]}>
+                {(grid, mapRows) => <table data-column-resize-managed="true" className="w-full border-collapse text-sm" style={{ minWidth: grid.minWidth }}>
+                  {grid.columns}
                   <thead>
-                    <tr style={{ background: 'var(--bg-primary, #f8fafc)', borderBottom: '1px solid var(--border-light)' }}>
+                    <tr className="bg-raised border-0 border-b border-solid border-line">
                       <th 
-                        rowSpan={2}
                         onClick={() => handleHourlySort('time')}
                         title="Click to sort by Time Slot"
-                        style={{ padding: '0.75rem 0.85rem', fontWeight: 700, color: 'var(--accent-color)', textAlign: 'left', cursor: 'pointer', verticalAlign: 'middle', borderRight: '1px solid var(--border-light)', minWidth: '140px' }}
+                        className="py-3 px-3.5 font-bold text-accent text-left cursor-pointer align-middle border-0 border-r border-solid border-line"
                       >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                        <div className="flex items-center gap-1.5">
                           <Clock size={14} />
                           <span>Time Slot</span>
                           <ArrowUpDown size={12} />
                         </div>
+                        {grid.handle('time')}
                       </th>
 
                       <th 
-                        rowSpan={2}
                         onClick={() => handleHourlySort('name')}
-                        style={{ padding: '0.75rem 1rem', fontWeight: 600, color: 'var(--text-secondary)', textAlign: 'left', cursor: 'pointer', verticalAlign: 'middle', borderRight: '1px solid var(--border-light)', minWidth: '160px' }}
+                        className="py-3 px-4 font-semibold text-muted text-left cursor-pointer align-middle border-0 border-r border-solid border-line"
                       >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                        <div className="flex items-center gap-1.5">
                           <span>Employee Name</span>
                           <ArrowUpDown size={12} />
                         </div>
+                        {grid.handle('employee')}
                       </th>
 
                       <th 
-                        rowSpan={2}
                         onClick={() => handleHourlySort('leadsWorked')}
-                        style={{ padding: '0.75rem 0.65rem', fontWeight: 700, color: '#2563eb', textAlign: 'center', cursor: 'pointer', verticalAlign: 'middle', borderRight: '1px solid var(--border-light)', minWidth: '95px' }}
+                        className="py-3 px-2.5 font-bold text-blue-600 dark:text-blue-400 text-center cursor-pointer align-middle border-0 border-r border-solid border-line"
                       >
                         Leads Worked
+                        {grid.handle('worked')}
                       </th>
 
                       <th 
-                        rowSpan={2}
                         onClick={() => handleHourlySort('leadsCreated')}
-                        style={{ padding: '0.75rem 0.65rem', fontWeight: 600, color: 'var(--text-secondary)', textAlign: 'center', cursor: 'pointer', verticalAlign: 'middle', borderRight: '1px solid var(--border-light)', minWidth: '95px' }}
+                        className="py-3 px-2.5 font-semibold text-muted text-center cursor-pointer align-middle border-0 border-r border-solid border-line"
                       >
                         Leads Created
+                        {grid.handle('created')}
                       </th>
 
                       <th 
-                        rowSpan={2}
                         onClick={() => handleHourlySort('stageChanges')}
-                        style={{ padding: '0.75rem 0.65rem', fontWeight: 600, color: 'var(--text-secondary)', textAlign: 'center', cursor: 'pointer', verticalAlign: 'middle', borderRight: '1px solid var(--border-light)', minWidth: '95px' }}
+                        className="py-3 px-2.5 font-semibold text-muted text-center cursor-pointer align-middle border-0 border-r border-solid border-line"
                       >
                         Stage Changes
+                        {grid.handle('changes')}
                       </th>
 
                       <th 
-                        rowSpan={2}
                         onClick={() => handleHourlySort('remarksAdded')}
-                        style={{ padding: '0.75rem 0.65rem', fontWeight: 600, color: 'var(--text-secondary)', textAlign: 'center', cursor: 'pointer', verticalAlign: 'middle', borderRight: '1px solid var(--border-light)', minWidth: '80px' }}
+                        className="py-3 px-2.5 font-semibold text-muted text-center cursor-pointer align-middle border-0 border-r border-solid border-line"
                       >
                         Remarks
+                        {grid.handle('remarks')}
                       </th>
 
-                      <th 
-                        colSpan={7}
-                        style={{ padding: '0.55rem 0.75rem', fontWeight: 700, color: 'var(--text-primary)', textAlign: 'center', borderRight: '1px solid var(--border-light)', borderBottom: '1px solid var(--border-light)', background: 'rgba(59, 130, 246, 0.04)', fontSize: '0.82rem' }}
-                      >
-                        Stage Breakdown (Stages 1 – 7)
-                      </th>
-
-                      <th 
-                        rowSpan={2}
-                        onClick={() => handleHourlySort('totalActions')}
-                        style={{ padding: '0.75rem 0.75rem', fontWeight: 700, color: 'var(--text-primary)', textAlign: 'center', cursor: 'pointer', verticalAlign: 'middle', minWidth: '95px', background: 'rgba(59, 130, 246, 0.05)' }}
-                      >
-                        Total Actions
-                      </th>
-                    </tr>
-
-                    <tr style={{ background: 'var(--bg-primary, #f8fafc)', borderBottom: '1px solid var(--border-light)' }}>
                       {PIPELINE_STAGES.map(stage => (
-                        <th key={stage.num} style={{ padding: '0.45rem 0.35rem', fontWeight: 600, color: stage.color, textAlign: 'center', fontSize: '0.73rem', borderRight: '1px solid var(--border-light)', minWidth: '40px' }}>
+                        <th key={stage.num} className="py-2 px-1.5 font-semibold text-center text-xs border-0 border-r border-solid border-line" style={{ color: stage.color }}>
                           <span>S{stage.num}</span>
+                          {grid.handle('stage' + stage.num)}
                         </th>
                       ))}
+
+                      <th 
+                        onClick={() => handleHourlySort('totalActions')}
+                        className="py-3 px-3 font-bold text-ink text-center cursor-pointer align-middle bg-blue-500/5"
+                      >
+                        Total Actions
+                        {grid.handle('total')}
+                      </th>
                     </tr>
                   </thead>
 
                   <tbody>
                     {flatHourlyRows.length === 0 ? (
                       <tr>
-                        <td colSpan={14} style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                        <td colSpan={grid.count} className="p-10 text-center text-muted">
                           No hourly activity found for the selected filter.
                         </td>
                       </tr>
                     ) : (
-                      flatHourlyRows.map((row, idx) => {
+                      mapRows((row, idx) => {
                         const isEven = idx % 2 === 0;
                         const targetSlot = HOURLY_SLOTS.find(s => s.id === row.slotId) || { id: row.slotId, label: row.slotLabel };
                         return (
-                          <tr key={`${row.slotId}-${row.id}`} style={{ backgroundColor: isEven ? 'var(--table-row-odd, var(--bg-surface))' : 'var(--table-row-even, var(--bg-primary))', borderBottom: '1px solid var(--border-light)', transition: 'all 0.15s ease' }}>
-                            <td style={{ padding: '0.65rem 0.85rem', borderRight: '1px solid var(--border-light)', fontWeight: 600, color: '#1e40af', background: 'rgba(59, 130, 246, 0.02)' }}>
+                          <tr key={`${row.slotId}-${row.id}`} className={`border-0 border-b border-solid border-line hover:bg-raised transition-colors ${isEven ? 'bg-surface' : 'bg-canvas'}`}>
+                            <td className="py-2.5 px-3.5 border-0 border-r border-solid border-line font-semibold text-blue-700 dark:text-blue-300 bg-blue-500/5 tabular-nums">
                               ⏰ {row.slotShort}
                             </td>
-                            <td style={{ padding: '0.65rem 1rem', borderRight: '1px solid var(--border-light)' }}>
-                              <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{row.name}</div>
-                              <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>{row.dept}</div>
+                            <td className="py-2.5 px-4 border-0 border-r border-solid border-line">
+                              <div className="font-semibold text-ink">{row.name}</div>
+                              <div className="text-xs text-muted">{row.dept}</div>
                             </td>
 
                             {/* Leads Worked */}
-                            <td style={{ padding: '0.65rem 0.65rem', textAlign: 'center', borderRight: '1px solid var(--border-light)' }}>
+                            <td className="py-2.5 px-2.5 text-center border-0 border-r border-solid border-line tabular-nums">
                               {row.leadsWorked > 0 ? (
                                 <button
+                                  type="button"
                                   onClick={() => openDrilldown(row, targetSlot, 'leadsWorked', 'Leads Worked')}
-                                  style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '0.1rem 0.35rem', fontWeight: 700, color: '#2563eb', textDecoration: 'underline', fontSize: '0.84rem' }}
+                                  className="bg-transparent border-0 cursor-pointer px-1.5 py-0.5 font-bold text-blue-600 dark:text-blue-400 underline text-sm tabular-nums"
                                   title="Click to view detailed Lead ID, Business Name, CP Name and Notes"
                                 >
                                   {row.leadsWorked}
                                 </button>
                               ) : (
-                                <span style={{ color: 'var(--text-secondary)' }}>—</span>
+                                <span className="text-muted">—</span>
                               )}
                             </td>
 
                             {/* Leads Created */}
-                            <td style={{ padding: '0.65rem 0.65rem', textAlign: 'center', borderRight: '1px solid var(--border-light)' }}>
+                            <td className="py-2.5 px-2.5 text-center border-0 border-r border-solid border-line tabular-nums">
                               {row.leadsCreated > 0 ? (
                                 <button
+                                  type="button"
                                   onClick={() => openDrilldown(row, targetSlot, 'leadsCreated', 'Leads Created')}
-                                  style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '0.1rem 0.35rem', fontWeight: 700, color: '#059669', textDecoration: 'underline', fontSize: '0.84rem' }}
+                                  className="bg-transparent border-0 cursor-pointer px-1.5 py-0.5 font-bold text-emerald-600 dark:text-emerald-400 underline text-sm tabular-nums"
                                   title="Click to view Created Leads"
                                 >
                                   {row.leadsCreated}
                                 </button>
                               ) : (
-                                <span style={{ color: 'var(--text-secondary)' }}>—</span>
+                                <span className="text-muted">—</span>
                               )}
                             </td>
 
                             {/* Stage Changes */}
-                            <td style={{ padding: '0.65rem 0.65rem', textAlign: 'center', borderRight: '1px solid var(--border-light)' }}>
+                            <td className="py-2.5 px-2.5 text-center border-0 border-r border-solid border-line tabular-nums">
                               {row.stageChanges > 0 ? (
                                 <button
+                                  type="button"
                                   onClick={() => openDrilldown(row, targetSlot, 'stageChanges', 'Stage Changes')}
-                                  style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '0.1rem 0.35rem', fontWeight: 700, color: '#7c3aed', textDecoration: 'underline', fontSize: '0.84rem' }}
+                                  className="bg-transparent border-0 cursor-pointer px-1.5 py-0.5 font-bold text-violet-600 dark:text-violet-400 underline text-sm tabular-nums"
                                   title="Click to view Stage Changes"
                                 >
                                   {row.stageChanges}
                                 </button>
                               ) : (
-                                <span style={{ color: 'var(--text-secondary)' }}>—</span>
+                                <span className="text-muted">—</span>
                               )}
                             </td>
 
                             {/* Remarks */}
-                            <td style={{ padding: '0.65rem 0.65rem', textAlign: 'center', borderRight: '1px solid var(--border-light)' }}>
+                            <td className="py-2.5 px-2.5 text-center border-0 border-r border-solid border-line tabular-nums">
                               {row.remarksAdded > 0 ? (
                                 <button
+                                  type="button"
                                   onClick={() => openDrilldown(row, targetSlot, 'remarksAdded', 'Remarks')}
-                                  style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '0.1rem 0.35rem', fontWeight: 700, color: '#d97706', textDecoration: 'underline', fontSize: '0.84rem' }}
+                                  className="bg-transparent border-0 cursor-pointer px-1.5 py-0.5 font-bold text-amber-600 dark:text-amber-400 underline text-sm tabular-nums"
                                   title="Click to view Remarks / Notes"
                                 >
                                   {row.remarksAdded}
                                 </button>
                               ) : (
-                                <span style={{ color: 'var(--text-secondary)' }}>—</span>
+                                <span className="text-muted">—</span>
                               )}
                             </td>
 
@@ -3266,27 +3038,30 @@ export default function LeadDashboard({
                             {PIPELINE_STAGES.map(stage => {
                               const cnt = row[`stage${stage.num}`] || 0;
                               return (
-                                <td key={stage.num} style={{ padding: '0.65rem 0.35rem', textAlign: 'center', borderRight: '1px solid var(--border-light)' }}>
+                                <td key={stage.num} className="py-2.5 px-1.5 text-center border-0 border-r border-solid border-line tabular-nums">
                                   {cnt > 0 ? (
                                     <button
+                                      type="button"
                                       onClick={() => openDrilldown(row, targetSlot, `stage${stage.num}`, stage.fullName)}
-                                      style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '0.1rem 0.2rem', fontWeight: 700, color: stage.color, textDecoration: 'underline', fontSize: '0.82rem' }}
+                                      className="bg-transparent border-0 cursor-pointer px-1 py-0.5 font-bold underline text-xs tabular-nums"
+                                      style={{ color: stage.color }}
                                       title={`Click to view ${stage.fullName} leads`}
                                     >
                                       {cnt}
                                     </button>
                                   ) : (
-                                    <span style={{ color: 'var(--text-secondary)' }}>—</span>
+                                    <span className="text-muted">—</span>
                                   )}
                                 </td>
                               );
                             })}
 
                             {/* Total Actions */}
-                            <td style={{ padding: '0.65rem 0.75rem', textAlign: 'center', background: 'rgba(59, 130, 246, 0.04)' }}>
+                            <td className="py-2.5 px-3 text-center bg-blue-500/5 tabular-nums">
                               <button
+                                type="button"
                                 onClick={() => openDrilldown(row, targetSlot, 'all', 'All Actions')}
-                                style={{ background: 'rgba(59, 130, 246, 0.1)', border: '1px solid rgba(59, 130, 246, 0.25)', borderRadius: '6px', cursor: 'pointer', padding: '0.2rem 0.55rem', fontWeight: 800, color: '#1e40af', fontSize: '0.84rem' }}
+                                className="bg-blue-500/10 hover:bg-blue-500/20 border border-solid border-blue-500/25 rounded-md cursor-pointer px-2 py-0.5 font-extrabold text-blue-700 dark:text-blue-300 text-sm tabular-nums transition-colors"
                                 title="Click to view detailed Action Logs popup"
                               >
                                 {row.totalActions}
@@ -3300,54 +3075,59 @@ export default function LeadDashboard({
 
                   {flatHourlyRows.length > 0 && (
                     <tfoot>
-                      <tr style={{ background: 'var(--bg-primary, #f8fafc)', borderTop: '2px solid var(--border-light)', fontWeight: 700 }}>
-                        <td colSpan={2} style={{ padding: '0.75rem 1rem', borderRight: '1px solid var(--border-light)' }}>
+                      <tr className="bg-raised border-0 border-t-2 border-solid border-line font-bold tabular-nums">
+                        <td colSpan={2} className="py-3 px-4 border-0 border-r border-solid border-line text-ink">
                           Total ({flatHourlyRows.length} Hourly Slots Logged)
                         </td>
-                        <td style={{ padding: '0.75rem 0.65rem', textAlign: 'center', color: '#2563eb', borderRight: '1px solid var(--border-light)' }}>
+                        <td className="py-3 px-2.5 text-center text-blue-600 dark:text-blue-400 border-0 border-r border-solid border-line">
                           {activeHourlyTotals.leadsWorked}
                         </td>
-                        <td style={{ padding: '0.75rem 0.65rem', textAlign: 'center', color: '#059669', borderRight: '1px solid var(--border-light)' }}>
+                        <td className="py-3 px-2.5 text-center text-emerald-600 dark:text-emerald-400 border-0 border-r border-solid border-line">
                           {activeHourlyTotals.leadsCreated}
                         </td>
-                        <td style={{ padding: '0.75rem 0.65rem', textAlign: 'center', color: '#7c3aed', borderRight: '1px solid var(--border-light)' }}>
+                        <td className="py-3 px-2.5 text-center text-violet-600 dark:text-violet-400 border-0 border-r border-solid border-line">
                           {activeHourlyTotals.stageChanges}
                         </td>
-                        <td style={{ padding: '0.75rem 0.65rem', textAlign: 'center', color: '#d97706', borderRight: '1px solid var(--border-light)' }}>
+                        <td className="py-3 px-2.5 text-center text-amber-600 dark:text-amber-400 border-0 border-r border-solid border-line">
                           {activeHourlyTotals.remarksAdded}
                         </td>
                         {PIPELINE_STAGES.map(stage => (
-                          <td key={stage.num} style={{ padding: '0.75rem 0.35rem', textAlign: 'center', color: stage.color, borderRight: '1px solid var(--border-light)' }}>
+                          <td key={stage.num} className="py-3 px-1.5 text-center border-0 border-r border-solid border-line" style={{ color: stage.color }}>
                             {activeHourlyTotals[`stage${stage.num}`]}
                           </td>
                         ))}
-                        <td style={{ padding: '0.75rem 0.75rem', textAlign: 'center', color: '#2563eb', background: 'rgba(59, 130, 246, 0.08)' }}>
+                        <td className="py-3 px-3 text-center text-blue-600 dark:text-blue-400 bg-blue-500/10">
                           {activeHourlyTotals.totalActions}
                         </td>
                       </tr>
                     </tfoot>
                   )}
-                </table></MobileTableView>
-              </div>
+                </table>}
+              </LeadWorkspaceTable>
             )}
 
             {/* VIEW 3: EMPLOYEE × HOURS MATRIX GRID */}
             {hourlyViewMode === 'matrix' && (
-              <div style={{ overflowX: 'auto' }}>
-                <MobileTableView id="LeadDashboard-4"><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
+              <LeadWorkspaceTable id="LeadDashboard-4" view={hourlyLayout} widths={{ employee: 190, ...Object.fromEntries(HOURLY_SLOTS.filter(slot => slot.id !== 'all').map(slot => ['slot' + slot.id, 96])), total: 126 }}
+                rows={employeeHourlyMatrix} query={[hourlyTableSearch, selectedHourlySlot, hourlyTableSortKey, hourlyTableSortDir, dateRangeFilter, customStartDate, customEndDate, selectedAgents]}>
+                {(grid, mapRows) => <table data-column-resize-managed="true" className="w-full border-collapse text-xs sm:text-sm" style={{ minWidth: grid.minWidth }}>
+                  {grid.columns}
                   <thead>
-                    <tr style={{ background: 'var(--bg-primary, #f8fafc)', borderBottom: '1px solid var(--border-light)' }}>
-                      <th style={{ padding: '0.75rem 1rem', textAlign: 'left', fontWeight: 600, color: 'var(--text-secondary)', borderRight: '1px solid var(--border-light)', minWidth: '180px' }}>
+                    <tr className="bg-raised border-0 border-b border-solid border-line">
+                      <th className="py-3 px-4 text-left font-semibold text-muted border-0 border-r border-solid border-line">
                         Employee Name
+                        {grid.handle('employee')}
                       </th>
                       {HOURLY_SLOTS.filter(s => s.id !== 'all').map(slot => (
-                        <th key={slot.id} style={{ padding: '0.6rem 0.4rem', textAlign: 'center', fontWeight: 600, color: 'var(--text-secondary)', borderRight: '1px solid var(--border-light)', minWidth: '55px', fontSize: '0.74rem' }}>
+                        <th key={slot.id} className="py-2.5 px-1.5 text-center font-semibold text-muted border-0 border-r border-solid border-line text-xs tabular-nums">
                           <div>{slot.shortLabel.split(' ')[0]}</div>
-                          <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', fontWeight: 400 }}>{slot.shortLabel.split(' ')[1]}</div>
+                          <div className="text-[0.65rem] text-muted font-normal">{slot.shortLabel.split(' ')[1]}</div>
+                          {grid.handle('slot' + slot.id)}
                         </th>
                       ))}
-                      <th style={{ padding: '0.75rem 0.75rem', textAlign: 'center', fontWeight: 700, color: '#2563eb', background: 'rgba(59, 130, 246, 0.06)', minWidth: '90px' }}>
+                      <th className="py-3 px-3 text-center font-bold text-blue-600 dark:text-blue-400 bg-blue-500/10">
                         Total Day Output
+                        {grid.handle('total')}
                       </th>
                     </tr>
                   </thead>
@@ -3355,18 +3135,18 @@ export default function LeadDashboard({
                   <tbody>
                     {employeeHourlyMatrix.length === 0 ? (
                       <tr>
-                        <td colSpan={14} style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                        <td colSpan={grid.count} className="p-10 text-center text-muted">
                           No employee activity recorded in this date range.
                         </td>
                       </tr>
                     ) : (
-                      employeeHourlyMatrix.map((emp, idx) => {
+                      mapRows((emp, idx) => {
                         const isEven = idx % 2 === 0;
                         return (
-                          <tr key={emp.id} style={{ backgroundColor: isEven ? 'var(--table-row-odd, var(--bg-surface))' : 'var(--table-row-even, var(--bg-primary))', borderBottom: '1px solid var(--border-light)', transition: 'all 0.15s ease' }}>
-                            <td style={{ padding: '0.6rem 1rem', borderRight: '1px solid var(--border-light)' }}>
-                              <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{emp.name}</div>
-                              <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>{emp.dept}</div>
+                          <tr key={emp.id} className={`border-0 border-b border-solid border-line hover:bg-raised transition-colors ${isEven ? 'bg-surface' : 'bg-canvas'}`}>
+                            <td className="py-2.5 px-4 border-0 border-r border-solid border-line">
+                              <div className="font-semibold text-ink">{emp.name}</div>
+                              <div className="text-[0.7rem] text-muted">{emp.dept}</div>
                             </td>
 
                             {HOURLY_SLOTS.filter(s => s.id !== 'all').map(slot => {
@@ -3375,32 +3155,31 @@ export default function LeadDashboard({
                               return (
                                 <td 
                                   key={slot.id} 
-                                  style={{ 
-                                    padding: '0.6rem 0.4rem', 
-                                    textAlign: 'center', 
-                                    borderRight: '1px solid var(--border-light)',
-                                    background: cnt >= 20 ? 'rgba(59, 130, 246, 0.18)' : cnt >= 10 ? 'rgba(59, 130, 246, 0.10)' : cnt > 0 ? 'rgba(59, 130, 246, 0.04)' : 'transparent'
-                                  }}
+                                  className={`py-2.5 px-1.5 text-center border-0 border-r border-solid border-line tabular-nums ${
+                                    cnt >= 20 ? 'bg-blue-500/20' : cnt >= 10 ? 'bg-blue-500/10' : cnt > 0 ? 'bg-blue-500/5' : ''
+                                  }`}
                                 >
                                   {cnt > 0 ? (
                                     <button
+                                      type="button"
                                       onClick={() => openDrilldown(emp, slot, 'all', `${slot.label} Actions`)}
-                                      style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '0.1rem 0.2rem', fontWeight: 700, color: '#1e40af', textDecoration: 'underline', fontSize: '0.8rem' }}
+                                      className="bg-transparent border-0 cursor-pointer px-1 py-0.5 font-bold text-blue-700 dark:text-blue-300 underline text-xs tabular-nums"
                                       title={`Click to inspect ${emp.name} at ${slot.label}`}
                                     >
                                       {cnt}
                                     </button>
                                   ) : (
-                                    <span style={{ color: 'var(--text-secondary)' }}>—</span>
+                                    <span className="text-muted">—</span>
                                   )}
                                 </td>
                               );
                             })}
 
-                            <td style={{ padding: '0.6rem 0.75rem', textAlign: 'center', background: 'rgba(59, 130, 246, 0.06)' }}>
+                            <td className="py-2.5 px-3 text-center bg-blue-500/10 tabular-nums">
                               <button
+                                type="button"
                                 onClick={() => openDrilldown(emp, { id: 'all', label: 'Full Day' }, 'all', 'Full Day Output')}
-                                style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '0.1rem 0.2rem', fontWeight: 800, color: '#2563eb', textDecoration: 'underline', fontSize: '0.85rem' }}
+                                className="bg-transparent border-0 cursor-pointer px-1 py-0.5 font-extrabold text-blue-600 dark:text-blue-400 underline text-sm tabular-nums"
                                 title={`Click to view all full day logs for ${emp.name}`}
                               >
                                 {emp.totalActions}
@@ -3411,8 +3190,8 @@ export default function LeadDashboard({
                       })
                     )}
                   </tbody>
-                </table></MobileTableView>
-              </div>
+                </table>}
+              </LeadWorkspaceTable>
             )}
 
           </div>
@@ -3422,97 +3201,40 @@ export default function LeadDashboard({
       {/* Hourly Action Drilldown Report Modal */}
       {hourlyDrilldown && (
         <div 
-          style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            background: 'rgba(15, 23, 42, 0.65)',
-            backdropFilter: 'blur(4px)',
-            zIndex: 9999,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '1.5rem'
-          }}
+          className="crm-saas-modal-backdrop z-[9999] p-3 sm:p-6"
           onClick={() => setHourlyDrilldown(null)}
         >
           <div 
-            style={{
-              background: 'var(--bg-surface, #ffffff)',
-              width: '100%',
-              maxWidth: '960px',
-              maxHeight: '90vh',
-              borderRadius: '16px',
-              border: '1px solid var(--border-light, #e2e8f0)',
-              boxShadow: '0 20px 40px rgba(0,0,0,0.2)',
-              display: 'flex',
-              flexDirection: 'column',
-              overflow: 'hidden'
-            }}
+            className="crm-saas-modal w-full max-w-[960px] max-h-[90vh] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
-            <div style={{
-              padding: '1.25rem 1.5rem',
-              borderBottom: '1px solid var(--border-light, #e2e8f0)',
-              background: 'var(--bg-primary, #f8fafc)',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: '0.75rem'
-            }}>
+            <div className="px-5 py-4 border-0 border-b border-solid border-line bg-raised flex justify-between items-center flex-wrap gap-3">
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                  <FileText size={20} style={{ color: '#2563eb' }} />
-                  <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <FileText size={20} className="text-accent shrink-0" />
+                  <h3 className="m-0 text-lg font-extrabold text-ink">
                     Hourly Activity & Lead Breakdown Report
                   </h3>
-                  <span style={{
-                    fontSize: '0.75rem',
-                    background: '#dbeafe',
-                    color: '#1e40af',
-                    padding: '0.15rem 0.55rem',
-                    borderRadius: '12px',
-                    fontWeight: 700
-                  }}>
+                  <span className="text-xs bg-blue-500/15 text-blue-700 dark:text-blue-300 px-2.5 py-0.5 rounded-full font-bold">
                     {hourlyDrilldown.metricLabel}
                   </span>
                 </div>
-                <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginTop: '0.25rem', display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-                  <span>👤 Employee: <strong style={{ color: 'var(--text-primary)' }}>{hourlyDrilldown.member.name}</strong> ({hourlyDrilldown.member.dept || 'Sales'} • {hourlyDrilldown.member.role || 'Agent'})</span>
+                <div className="text-xs text-muted mt-1 flex items-center gap-2.5 flex-wrap tabular-nums">
+                  <span>👤 Employee: <strong className="text-ink">{hourlyDrilldown.member.name}</strong> ({hourlyDrilldown.member.dept || 'Sales'} • {hourlyDrilldown.member.role || 'Agent'})</span>
                   <span>•</span>
-                  <span>⏰ Time Slot: <strong style={{ color: '#2563eb' }}>{hourlyDrilldown.slotLabel}</strong></span>
+                  <span>⏰ Time Slot: <strong className="text-accent">{hourlyDrilldown.slotLabel}</strong></span>
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <span style={{
-                  fontSize: '0.8rem',
-                  background: 'var(--bg-surface)',
-                  color: 'var(--text-primary)',
-                  padding: '0.25rem 0.75rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light)',
-                  fontWeight: 700
-                }}>
+              <div className="flex items-center gap-2.5">
+                <span className="text-xs bg-surface text-ink px-3 py-1 rounded-lg border border-solid border-line font-bold tabular-nums">
                   Total Logs: {filteredDrilldownItems.length}
                 </span>
                 <button
+                  type="button"
                   onClick={() => setHourlyDrilldown(null)}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    cursor: 'pointer',
-                    color: 'var(--text-secondary)',
-                    padding: '0.35rem',
-                    borderRadius: '8px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center'
-                  }}
+                  className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-1.5 rounded-lg flex items-center justify-center transition-colors"
                   title="Close Report (Esc)"
                 >
                   <X size={20} />
@@ -3521,18 +3243,9 @@ export default function LeadDashboard({
             </div>
 
             {/* Modal Filter & Search Bar */}
-            <div style={{
-              padding: '0.85rem 1.5rem',
-              borderBottom: '1px solid var(--border-light, #e2e8f0)',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: '0.75rem',
-              background: 'var(--bg-surface)'
-            }}>
+            <div className="px-5 py-3 border-0 border-b border-solid border-line flex justify-between items-center flex-wrap gap-2.5 bg-surface">
               {/* Metric Quick Switcher */}
-              <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+              <div className="flex gap-1.5 flex-wrap">
                 {[
                   { key: 'all', label: 'All Actions' },
                   { key: 'leadsWorked', label: 'Leads Worked' },
@@ -3544,17 +3257,13 @@ export default function LeadDashboard({
                   return (
                     <button
                       key={btn.key}
+                      type="button"
                       onClick={() => setHourlyDrilldown(prev => ({ ...prev, metricKey: btn.key, metricLabel: btn.label }))}
-                      style={{
-                        padding: '0.3rem 0.65rem',
-                        borderRadius: '6px',
-                        border: isActive ? '1px solid #2563eb' : '1px solid var(--border-light)',
-                        background: isActive ? '#eff6ff' : 'var(--bg-primary, #f8fafc)',
-                        color: isActive ? '#1e40af' : 'var(--text-secondary)',
-                        fontSize: '0.75rem',
-                        fontWeight: isActive ? 700 : 500,
-                        cursor: 'pointer'
-                      }}
+                      className={`px-2.5 py-1 rounded-md border border-solid text-xs cursor-pointer transition-colors ${
+                        isActive
+                          ? 'border-blue-600 bg-blue-500/15 text-blue-700 dark:text-blue-300 font-bold'
+                          : 'border-line bg-raised text-muted font-medium hover:text-ink'
+                      }`}
                     >
                       {btn.label}
                     </button>
@@ -3563,87 +3272,66 @@ export default function LeadDashboard({
               </div>
 
               {/* In-Modal Search Box */}
-              <div style={{ position: 'relative', width: '260px' }}>
-                <Search size={14} style={{ position: 'absolute', left: '0.65rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
+              <div className="relative w-[260px] max-w-full">
+                <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                 <input
                   type="text"
                   placeholder="Search lead, CP, business, note..."
                   value={drilldownSearch}
                   onChange={(e) => setDrilldownSearch(e.target.value)}
-                  style={{
-                    width: '100%',
-                    padding: '0.4rem 0.65rem 0.4rem 1.85rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-primary, #f8fafc)',
-                    fontSize: '0.8rem',
-                    color: 'var(--text-primary)',
-                    outline: 'none'
-                  }}
+                  className="crm-saas-input w-full py-1.5 pr-2.5 pl-7 text-xs box-border"
                 />
               </div>
+              <TableViewToggle view={detailView} onChange={setDetailView} />
             </div>
 
             {/* Modal Table Content */}
-            <div style={{ overflowY: 'auto', flex: 1, padding: '0' }}>
-              <MobileTableView id="LeadDashboard-5"><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem' }}>
-                <thead style={{ position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-primary, #f8fafc)', borderBottom: '1px solid var(--border-light)' }}>
+            <LeadWorkspaceTable id="LeadDashboard-5" view={detailView} widths={{ serialNo: 48, lead: 122, business: 165, person: 145, stage: 100, time: 138, remarks: 200, action: 100 }}
+              rows={filteredDrilldownItems} query={[drilldownSearch]}>
+              {(grid, mapRows) => <table data-column-resize-managed="true" className="w-full border-collapse text-sm" style={{ minWidth: grid.minWidth }}>
+                {grid.columns}
+                <thead className="sticky top-0 z-10 bg-raised border-0 border-b border-solid border-line">
                   <tr>
-                    <th style={{ padding: '0.65rem 0.75rem', textAlign: 'center', color: 'var(--text-secondary)', width: '40px', fontWeight: 600 }}>#</th>
-                    <th style={{ padding: '0.65rem 0.85rem', textAlign: 'left', color: 'var(--text-secondary)', fontWeight: 600, minWidth: '100px' }}>Lead ID</th>
-                    <th style={{ padding: '0.65rem 0.85rem', textAlign: 'left', color: 'var(--text-secondary)', fontWeight: 600, minWidth: '160px' }}>Business Name</th>
-                    <th style={{ padding: '0.65rem 0.85rem', textAlign: 'left', color: 'var(--text-secondary)', fontWeight: 600, minWidth: '140px' }}>Contact Person (CP)</th>
-                    <th style={{ padding: '0.65rem 0.85rem', textAlign: 'center', color: 'var(--text-secondary)', fontWeight: 600, minWidth: '130px' }}>Stage</th>
-                    <th style={{ padding: '0.65rem 0.85rem', textAlign: 'center', color: 'var(--text-secondary)', fontWeight: 600, minWidth: '110px' }}>Time (Timestamp)</th>
-                    <th style={{ padding: '0.65rem 1rem', textAlign: 'left', color: 'var(--text-secondary)', fontWeight: 600, minWidth: '220px' }}>Action & Remarks / Note</th>
-                    <th style={{ padding: '0.65rem 0.75rem', textAlign: 'center', color: 'var(--text-secondary)', fontWeight: 600, width: '90px' }}>Action</th>
+                    <th className="py-2.5 px-3 text-center text-muted font-semibold">#{grid.handle('serialNo')}</th>
+                    <th className="py-2.5 px-3.5 text-left text-muted font-semibold">Lead ID{grid.handle('lead')}</th>
+                    <th className="py-2.5 px-3.5 text-left text-muted font-semibold">Business Name{grid.handle('business')}</th>
+                    <th className="py-2.5 px-3.5 text-left text-muted font-semibold">Contact Person (CP){grid.handle('person')}</th>
+                    <th className="py-2.5 px-3.5 text-center text-muted font-semibold">Stage{grid.handle('stage')}</th>
+                    <th className="py-2.5 px-3.5 text-center text-muted font-semibold">Time (Timestamp){grid.handle('time')}</th>
+                    <th className="py-2.5 px-4 text-left text-muted font-semibold">Action & Remarks / Note{grid.handle('remarks')}</th>
+                    <th className="py-2.5 px-3 text-center text-muted font-semibold">Action{grid.handle('action')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {filteredDrilldownItems.length === 0 ? (
                     <tr>
-                      <td colSpan={8} style={{ padding: '3rem 1.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-                        <div style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-primary)' }}>No Matching Action Logs Found</div>
-                        <div style={{ fontSize: '0.8rem', marginTop: '0.25rem' }}>No leads or notes recorded under this metric for this time slot.</div>
+                      <td colSpan={8} className="py-12 px-6 text-center text-muted">
+                        <div className="text-sm font-semibold text-ink">No Matching Action Logs Found</div>
+                        <div className="text-xs mt-1">No leads or notes recorded under this metric for this time slot.</div>
                       </td>
                     </tr>
                   ) : (
-                    filteredDrilldownItems.map((item, idx) => {
+                    mapRows((item, idx) => {
                       const stageColor = STAGE_COLORS[item.stage] || '#3b82f6';
                       return (
                         <tr 
                           key={item.id}
-                          style={{
-                            borderBottom: '1px solid var(--border-light)',
-                            backgroundColor: idx % 2 === 0 ? 'var(--table-row-odd, var(--bg-surface))' : 'var(--table-row-even, var(--bg-primary))',
-                            transition: 'all 0.15s ease'
-                          }}
+                          className={`border-0 border-b border-solid border-line hover:bg-raised transition-colors ${idx % 2 === 0 ? 'bg-surface' : 'bg-canvas'}`}
                         >
                           {/* Index */}
-                          <td style={{ padding: '0.65rem 0.75rem', textAlign: 'center', color: 'var(--text-secondary)', fontSize: '0.78rem' }}>
+                          <td className="py-2.5 px-3 text-center text-muted text-xs tabular-nums">
                             {idx + 1}
                           </td>
 
                           {/* Lead ID */}
-                          <td style={{ padding: '0.65rem 0.85rem' }}>
+                          <td className="py-2.5 px-3.5 tabular-nums">
                             <button
+                              type="button"
                               onClick={() => {
                                 setHourlyDrilldown(null);
                                 onOpenProfile && onOpenProfile(item.lead, 'history');
                               }}
-                              style={{
-                                background: '#eff6ff',
-                                border: '1px solid #bfdbfe',
-                                color: '#1e40af',
-                                fontWeight: 700,
-                                fontSize: '0.78rem',
-                                padding: '0.2rem 0.5rem',
-                                borderRadius: '6px',
-                                cursor: 'pointer',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.25rem'
-                              }}
+                              className="bg-blue-500/10 hover:bg-blue-500/20 border border-solid border-blue-500/30 text-blue-700 dark:text-blue-300 font-bold text-xs px-2 py-0.5 rounded-md cursor-pointer inline-flex items-center gap-1 tabular-nums transition-colors"
                               title="Click to open Lead Profile"
                             >
                               <span>#{String(item.leadId || '').replace(/^#/, '')}</span>
@@ -3652,92 +3340,76 @@ export default function LeadDashboard({
                           </td>
 
                           {/* Business Name */}
-                          <td style={{ padding: '0.65rem 0.85rem' }}>
-                            <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
+                          <td className="py-2.5 px-3.5">
+                            <div className="font-bold text-ink">
                               {item.businessName}
                             </div>
                           </td>
 
                           {/* Contact Person */}
-                          <td style={{ padding: '0.65rem 0.85rem' }}>
-                            <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                          <td className="py-2.5 px-3.5">
+                            <div className="font-semibold text-ink">
                               {item.contactPerson}
                             </div>
                             {item.phone && item.phone !== '—' && (
-                              <div style={{ marginTop: '0.2rem' }}>
+                              <div className="mt-0.5 tabular-nums">
                                 <MaskedPhoneDisplay phone={item.phone} size="sm" />
                               </div>
                             )}
                           </td>
 
                           {/* Stage */}
-                          <td style={{ padding: '0.65rem 0.85rem', textAlign: 'center' }}>
-                            <span style={{
-                              display: 'inline-block',
-                              padding: '0.2rem 0.6rem',
-                              borderRadius: '9999px',
-                              fontSize: '0.75rem',
-                              fontWeight: 700,
-                              color: stageColor,
-                              background: `${stageColor}15`,
-                              border: `1px solid ${stageColor}30`,
-                              whiteSpace: 'nowrap'
-                            }}>
+                          <td className="py-2.5 px-3.5 text-center">
+                            <span
+                              className="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold border border-solid whitespace-nowrap"
+                              style={{
+                                color: stageColor,
+                                background: `${stageColor}15`,
+                                borderColor: `${stageColor}30`
+                              }}
+                            >
                               {item.stage?.split(';')[0] || item.stage}
                             </span>
                           </td>
 
                           {/* Timestamp */}
-                          <td style={{ padding: '0.65rem 0.85rem', textAlign: 'center' }}>
-                            <div style={{ fontWeight: 700, color: '#1e40af', fontSize: '0.8rem' }}>
+                          <td className="py-2.5 px-3.5 text-center tabular-nums">
+                            <div className="font-bold text-blue-700 dark:text-blue-300 text-xs">
                               ⏰ {formatActionTimestamp(item.timestamp)}
                             </div>
-                            <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginTop: '0.1rem' }}>
+                            <div className="text-[0.7rem] text-muted mt-0.5">
                               {formatActionDate(item.timestamp)}
                             </div>
                           </td>
 
                           {/* Action Type & Note Text */}
-                          <td style={{ padding: '0.65rem 1rem' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.2rem' }}>
-                              <span style={{
-                                fontSize: '0.68rem',
-                                padding: '0.1rem 0.45rem',
-                                borderRadius: '4px',
-                                fontWeight: 700,
-                                background: `${item.typeBadgeColor}15`,
-                                color: item.typeBadgeColor,
-                                border: `1px solid ${item.typeBadgeColor}30`
-                              }}>
+                          <td className="py-2.5 px-4">
+                            <div className="flex items-center gap-1.5 mb-1">
+                              <span
+                                className="text-[0.68rem] px-1.5 py-0.5 rounded font-bold border border-solid"
+                                style={{
+                                  background: `${item.typeBadgeColor}15`,
+                                  color: item.typeBadgeColor,
+                                  borderColor: `${item.typeBadgeColor}30`
+                                }}
+                              >
                                 {item.typeLabel}
                               </span>
                             </div>
-                            <div style={{ fontSize: '0.8rem', color: 'var(--text-primary)', wordBreak: 'break-word', lineHeight: 1.35 }}>
+                            <div className="text-xs text-ink break-words leading-snug">
                               {item.noteText}
                             </div>
                           </td>
 
                           {/* Action Button */}
-                          <td style={{ padding: '0.65rem 0.75rem', textAlign: 'center' }}>
+                          <td className="py-2.5 px-3 text-center">
                             <button
+                              type="button"
                               onClick={() => {
                                 setHourlyDrilldown(null);
                                 onOpenProfile && onOpenProfile(item.lead, 'history');
                               }}
-                              style={{
-                                padding: '0.35rem 0.65rem',
-                                borderRadius: '6px',
-                                background: 'var(--accent-color, #2563eb)',
-                                color: '#ffffff',
-                                border: 'none',
-                                cursor: 'pointer',
-                                fontSize: '0.75rem',
-                                fontWeight: 600,
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.25rem',
-                                whiteSpace: 'nowrap'
-                              }}
+                              className="crm-saas-btn-primary px-2.5 py-1.5 cursor-pointer text-xs inline-flex items-center gap-1 whitespace-nowrap"
                             >
                               <Eye size={12} />
                               <span>Profile</span>
@@ -3748,33 +3420,16 @@ export default function LeadDashboard({
                     })
                   )}
                 </tbody>
-              </table></MobileTableView>
-            </div>
+              </table>}
+            </LeadWorkspaceTable>
 
             {/* Modal Footer */}
-            <div style={{
-              padding: '0.75rem 1.5rem',
-              borderTop: '1px solid var(--border-light, #e2e8f0)',
-              background: 'var(--bg-primary, #f8fafc)',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              fontSize: '0.8rem',
-              color: 'var(--text-secondary)'
-            }}>
-              <span>Showing <strong>{filteredDrilldownItems.length}</strong> action log records for <strong>{hourlyDrilldown.member.name}</strong></span>
+            <div className="px-6 py-3 border-0 border-t border-solid border-line bg-raised flex justify-between items-center text-xs text-muted tabular-nums">
+              <span>Showing <strong className="text-ink">{filteredDrilldownItems.length}</strong> action log records for <strong className="text-ink">{hourlyDrilldown.member.name}</strong></span>
               <button
+                type="button"
                 onClick={() => setHourlyDrilldown(null)}
-                style={{
-                  padding: '0.4rem 1rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light)',
-                  background: 'var(--bg-surface)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.8rem',
-                  fontWeight: 600,
-                  cursor: 'pointer'
-                }}
+                className="crm-saas-btn-secondary px-4 py-1.5 text-xs cursor-pointer"
               >
                 Close
               </button>

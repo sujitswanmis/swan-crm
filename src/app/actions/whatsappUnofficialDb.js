@@ -856,7 +856,7 @@ export async function testTenantGatewayChannel({ tenantId = null, config = {}, r
       timeStyle: 'medium'
     }).format(new Date());
 
-    const text = `SuPuja Swan CRM Gateway Test: Your custom WhatsApp BSP credentials (${config.provider || 'Wasender'}) are configured and operational! Time (IST): ${timeIst}`;
+    const text = `SuPuja SPC Workplace Gateway Test: Your custom WhatsApp BSP credentials (${config.provider || 'Wasender'}) are configured and operational! Time (IST): ${timeIst}`;
 
     const overrideConfig = {
       baseUrl: (config.server_url || (config.provider === 'wasender' ? 'https://wasenderapi.com/api' : 'https://app.aknexus.in/api')).replace(/\/+$/, ''),

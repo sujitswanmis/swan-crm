@@ -65,7 +65,7 @@ export default function CategorySearchPicker({
   };
 
   return (
-    <div ref={containerRef} style={{ position: 'relative', width: '100%' }}>
+    <div ref={containerRef} className="relative w-full">
       {required && (
         <input
           tabIndex={-1}
@@ -73,7 +73,7 @@ export default function CategorySearchPicker({
           required
           value={value || ''}
           onChange={() => {}}
-          style={{ position: 'absolute', opacity: 0, width: 1, height: 1, pointerEvents: 'none', bottom: 0, left: 10 }}
+          className="absolute opacity-0 w-px h-px pointer-events-none bottom-0 left-[10px]"
         />
       )}
 
@@ -87,46 +87,24 @@ export default function CategorySearchPicker({
             setOpen((o) => !o);
           }
         }}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 6,
-          width: '100%',
-          padding: '7px 10px',
-          borderRadius: 8,
-          border: open ? `1.5px solid ${accentColor}` : '1px solid var(--spc-view-border, #cbd5e1)',
-          background: 'var(--spc-view-surface, #fff)',
-          color: value ? 'var(--spc-view-ink, #0f172a)' : 'var(--spc-view-muted, #64748b)',
-          fontSize: 13,
-          cursor: 'pointer',
-          minHeight: 34,
-        }}
+        className={`flex items-center justify-between gap-2 w-full px-3 py-2 rounded-xl border-solid bg-[var(--spc-view-surface,#fff)] text-[13px] cursor-pointer min-h-[38px] transition-all duration-150 ${
+          open ? 'border-[1.5px] shadow-sm' : 'border border-[var(--spc-view-border,#cbd5e1)] hover:border-slate-400'
+        } ${value ? 'text-[var(--spc-view-text,#0f172a)]' : 'text-[var(--spc-view-muted,#64748b)]'}`}
+        style={open ? { borderColor: accentColor } : undefined}
       >
-        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: value ? 600 : 400 }}>
+        <span className={`overflow-hidden text-ellipsis whitespace-nowrap ${value ? 'font-semibold' : 'font-normal'}`}>
           {value || placeholder}
         </span>
-        <ChevronDown size={14} color="#64748b" style={{ flexShrink: 0 }} />
+        <ChevronDown size={14} className={`shrink-0 text-[var(--spc-view-muted,#64748b)] transition-transform duration-150 ${open ? 'rotate-180' : ''}`} />
       </div>
 
       {open && (
         <div
-          style={{
-            position: 'absolute',
-            top: 'calc(100% + 4px)',
-            left: 0,
-            right: 0,
-            minWidth: 230,
-            zIndex: 80,
-            borderRadius: 10,
-            border: `1.5px solid ${accentColor}`,
-            background: 'var(--spc-view-surface, #fff)',
-            boxShadow: '0 14px 32px rgba(15, 23, 42, 0.2)',
-            overflow: 'hidden',
-          }}
+          className="absolute top-[calc(100%+6px)] left-0 right-0 min-w-[240px] z-[80] rounded-xl border-[1.5px] border-solid bg-[var(--spc-view-surface,#fff)] shadow-[0_16px_40px_rgba(15,23,42,0.18)] overflow-hidden"
+          style={{ borderColor: accentColor }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 10px', borderBottom: '1px solid var(--spc-view-border, #e2e8f0)' }}>
-            <Search size={13} color="#64748b" />
+          <div className="flex items-center gap-2 px-3 py-2 border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-raised,#f8fafc)]">
+            <Search size={13} className="text-[var(--spc-view-muted,#64748b)] shrink-0" />
             <input
               autoFocus
               type="text"
@@ -148,29 +126,22 @@ export default function CategorySearchPicker({
                 }
               }}
               placeholder={placeholder}
-              style={{
-                border: 'none',
-                outline: 'none',
-                width: '100%',
-                fontSize: 12,
-                background: 'transparent',
-                color: 'var(--spc-view-ink, #0f172a)',
-              }}
+              className="border-0 outline-none w-full text-xs bg-transparent text-[var(--spc-view-text,#0f172a)] placeholder:text-[var(--spc-view-muted,#94a3b8)]"
             />
             {query && (
               <button
                 type="button"
                 onClick={() => setQuery('')}
-                style={{ background: 'none', border: 'none', padding: 2, cursor: 'pointer', color: '#64748b', display: 'inline-flex' }}
+                className="bg-transparent border-0 p-0.5 cursor-pointer text-[var(--spc-view-muted,#64748b)] hover:text-[var(--spc-view-text,#0f172a)] inline-flex rounded"
               >
                 <X size={12} />
               </button>
             )}
           </div>
 
-          <div style={{ maxHeight: 220, overflowY: 'auto' }}>
+          <div className="max-h-[220px] overflow-y-auto p-1">
             {filtered.length === 0 ? (
-              <div style={{ padding: '10px 12px', fontSize: 12, color: '#64748b' }}>
+              <div className="px-3 py-3 text-xs text-[var(--spc-view-muted,#64748b)] text-center">
                 No matching category found.
               </div>
             ) : (
@@ -181,22 +152,12 @@ export default function CategorySearchPicker({
                     key={cat}
                     type="button"
                     onClick={() => handleSelect(cat)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 8,
-                      width: '100%',
-                      padding: '7px 11px',
-                      border: 'none',
-                      borderBottom: '1px solid rgba(226, 232, 240, 0.5)',
-                      background: isSelected ? '#eef2ff' : 'transparent',
-                      color: isSelected ? accentColor : 'var(--spc-view-ink, #0f172a)',
-                      textAlign: 'left',
-                      fontSize: 12,
-                      fontWeight: isSelected ? 700 : 500,
-                      cursor: 'pointer',
-                    }}
+                    className={`flex items-center justify-between gap-2 w-full px-2.5 py-2 rounded-lg border-0 text-left text-xs cursor-pointer transition-colors ${
+                      isSelected
+                        ? 'bg-[var(--spc-view-info-bg,#eef2ff)] font-bold'
+                        : 'bg-transparent hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] font-medium'
+                    }`}
+                    style={isSelected ? { color: accentColor } : undefined}
                   >
                     <span>{cat}</span>
                     {isSelected && <Check size={13} color={accentColor} />}
@@ -211,27 +172,13 @@ export default function CategorySearchPicker({
               type="button"
               disabled={savingNew}
               onClick={() => handleCreate(trimmedQuery)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                width: '100%',
-                padding: '8px 11px',
-                border: 'none',
-                borderTop: '1px solid var(--spc-view-border, #e2e8f0)',
-                background: '#f0fdfa',
-                color: '#0f766e',
-                fontSize: 12,
-                fontWeight: 700,
-                cursor: 'pointer',
-                textAlign: 'left',
-              }}
+              className="flex items-center gap-1.5 w-full px-3 py-2.5 border-0 border-t border-solid border-[var(--spc-view-border,#e2e8f0)] bg-teal-50/90 hover:bg-teal-100/80 text-teal-800 text-xs font-bold cursor-pointer text-left transition-colors"
             >
               <Plus size={13} /> {savingNew ? 'Saving & Syncing...' : `Add "${trimmedQuery}" & Sync`}
             </button>
           )}
           {canWrite && onCreateCategory && (!trimmedQuery || hasExactMatch) && (
-            <div style={{ display: 'flex', gap: 5, padding: '7px 8px', borderTop: '1px solid var(--spc-view-border, #e2e8f0)', background: '#f8fafc' }}>
+            <div className="flex gap-1.5 px-2.5 py-2 border-0 border-t border-solid border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-raised,#f8fafc)]">
               <input
                 type="text"
                 value={newCatInput}
@@ -243,36 +190,15 @@ export default function CategorySearchPicker({
                   }
                 }}
                 placeholder="New category..."
-                style={{
-                  flex: 1,
-                  minWidth: 0,
-                  padding: '5px 8px',
-                  borderRadius: 6,
-                  border: '1px solid #cbd5e1',
-                  fontSize: 11,
-                  background: '#fff',
-                  color: '#0f172a',
-                }}
+                className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-solid border-[var(--spc-view-border,#cbd5e1)] text-[11px] bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] focus:outline-none focus:border-teal-600"
               />
               <button
                 type="button"
                 disabled={savingNew || !newCatInput.trim()}
                 onClick={() => handleCreate(newCatInput)}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 4,
-                  padding: '5px 9px',
-                  borderRadius: 6,
-                  border: 'none',
-                  background: '#0f766e',
-                  color: '#fff',
-                  fontSize: 11,
-                  fontWeight: 700,
-                  cursor: savingNew || !newCatInput.trim() ? 'default' : 'pointer',
-                  opacity: savingNew || !newCatInput.trim() ? 0.5 : 1,
-                  flexShrink: 0,
-                }}
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border-0 bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-bold shrink-0 transition-colors ${
+                  savingNew || !newCatInput.trim() ? 'cursor-default opacity-50' : 'cursor-pointer opacity-100'
+                }`}
               >
                 <Plus size={12} /> {savingNew ? 'Syncing...' : 'Add & Sync'}
               </button>

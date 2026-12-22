@@ -4,7 +4,7 @@
 @source './LocationManagementModule.jsx';
 
 .location-master {
-  @apply location:grid location:min-w-0 location:w-full location:gap-3;
+  @apply location:grid location:min-w-0 location:w-full location:gap-2;
   grid-template-columns: minmax(0, 1fr);
   --location-accent: color-mix(in srgb, var(--accent-color, #2563eb) 70%, var(--text-primary));
   --location-selected: color-mix(in srgb, var(--accent-color, #2563eb) 10%, var(--bg-surface));
@@ -12,7 +12,7 @@
 }
 
 .location-master__explorer {
-  @apply location:grid location:min-w-0 location:gap-3;
+  @apply location:grid location:min-w-0 location:gap-2;
   grid-template-columns: minmax(0, 1fr);
   container: location-explorer / inline-size;
 }
@@ -21,13 +21,13 @@
   @apply location:min-w-0 location:rounded-xl;
   background: var(--bg-surface);
   border: 1px solid var(--border-light);
-  padding: clamp(0.7rem, 1.3vw, 1.1rem);
+  padding: clamp(.5rem, 1vw, .75rem);
   overflow-wrap: anywhere;
 }
 
 .location-master__header,
 .location-master__request {
-  @apply location:flex location:flex-wrap location:items-center location:justify-between location:gap-3;
+  @apply location:flex location:flex-wrap location:items-center location:justify-between location:gap-2;
 }
 
 .location-master__header > :first-child {
@@ -95,7 +95,7 @@
 
 .location-master__panes,
 .location-master__geography {
-  @apply location:grid location:min-w-0 location:gap-3;
+  @apply location:grid location:min-w-0 location:gap-2;
   grid-template-columns: minmax(0, 1fr);
 }
 
@@ -203,14 +203,15 @@
 
 .location-master__table-scroll {
   @apply location:min-w-0 location:w-full location:overflow-auto;
-  max-height: min(58dvh, 33rem);
+  max-height: clamp(15rem, 60dvh, 42rem);
+  overscroll-behavior-inline: contain;
   border: 1px solid var(--border-light);
   border-radius: 0.5rem 0.5rem 0 0;
 }
 
 .location-master__table {
   @apply location:w-full location:table-fixed location:text-sm;
-  border-collapse: separate;
+  border-collapse: collapse;
   border-spacing: 0;
   text-align: start;
 }
@@ -224,18 +225,16 @@
 }
 
 .location-master__table th {
-  padding: 0.55rem 0.75rem;
+  padding: 0.5rem 0.75rem;
+  font-size: .8125rem;
   font-weight: 700;
   color: var(--text-primary);
   overflow-wrap: anywhere;
 }
 
-.location-master__table th:last-child .column-resizer {
-  right: 0 !important;
-}
 
 .location-master__table td {
-  padding: 0.5rem 0.7rem;
+  padding: 0.45rem 0.625rem;
   border-bottom: 1px solid var(--border-light);
   overflow-wrap: anywhere;
 }

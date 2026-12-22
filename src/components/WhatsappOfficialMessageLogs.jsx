@@ -248,8 +248,8 @@ export default function WhatsappOfficialMessageLogs({ userId, tenantId, userComp
   }
 
   return (
-    <section id="wa-message-analytics" aria-label="API Message Sent Logs" className="wa:rounded-2xl wa:border wa:border-[var(--spc-view-border)] wa:bg-[var(--spc-view-canvas)] wa:p-4 wa:text-[color:var(--spc-view-text)] wa:sm:p-6">
-      <div className="wa:mb-5 wa:flex wa:flex-wrap wa:items-start wa:justify-between wa:gap-3">
+    <section id="wa-message-analytics" aria-label="API Message Sent Logs" className="wa:rounded-2xl wa:border wa:border-[var(--spc-view-border)] wa:bg-[var(--spc-view-canvas)] wa:p-2.5 wa:min-w-0 wa:text-[color:var(--spc-view-text)] wa:sm:p-6">
+      <div className="wa:mb-2 wa:flex wa:flex-wrap wa:items-start wa:justify-between wa:gap-3">
         <div><div className="wa:mb-2 wa:flex wa:items-center wa:gap-2 wa:text-[9px] wa:font-semibold wa:tracking-[0.14em] wa:text-[color:var(--spc-view-muted)] wa:uppercase"><span className="wa:h-1.5 wa:w-1.5 wa:rounded-full wa:bg-[var(--spc-view-success)] wa:shadow-[0_0_8px_#34d39966]" />Communication Intelligence <span className="wa:text-[color:var(--spc-view-muted)]">/</span> WhatsApp Official</div><h2 className="wa:m-0 wa:flex wa:items-center wa:gap-2.5 wa:text-[22px] wa:font-semibold wa:tracking-tight wa:text-[color:var(--spc-view-text)]"><span className="wa:flex wa:h-9 wa:w-9 wa:items-center wa:justify-center wa:rounded-xl wa:border wa:border-[var(--spc-view-success-border)] wa:bg-[var(--spc-view-success-bg)] wa:text-[color:var(--spc-view-success)]"><Send size={18} strokeWidth={1.7} /></span>API Message Sent Logs</h2><p className="wa:mt-2 wa:mb-0 wa:text-xs wa:text-[color:var(--spc-view-muted)]">Track customer reach, sending performance and repeat messaging in one place.</p></div>
         <span className="wa:mt-1 wa:inline-flex wa:items-center wa:gap-1.5 wa:rounded-full wa:border wa:border-[var(--spc-view-violet-border)] wa:bg-[var(--spc-view-violet-bg)] wa:px-2.5 wa:py-1.5 wa:text-[10px] wa:font-medium wa:text-[color:var(--spc-view-violet)]"><span className="wa:h-1 wa:w-1 wa:rounded-full wa:bg-[var(--spc-view-violet)]" />IST · Asia/Kolkata</span>
       </div>

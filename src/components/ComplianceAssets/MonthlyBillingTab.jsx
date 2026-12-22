@@ -77,15 +77,9 @@ const BILLING_MIN_WIDTHS = {
   actions: 105,
 };
 
-const inputStyle = {
-  width: '100%',
-  padding: '7px 10px',
-  borderRadius: 8,
-  border: '1px solid var(--spc-view-border, #cbd5e1)',
-  fontSize: 13,
-  background: 'var(--spc-view-surface, #fff)',
-  color: 'var(--spc-view-ink, #0f172a)',
-};
+const inputClass =
+  'px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] text-[13px] bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 placeholder:text-[var(--spc-view-muted,#94a3b8)]';
+const fullInputClass = `w-full ${inputClass}`;
 
 function addDaysISTISO(isoStr, days) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(isoStr || '').slice(0, 10))) return '';
@@ -439,57 +433,57 @@ export default function MonthlyBillingTab({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <div className="flex flex-col gap-5">
       {billingSchemaPending && (
-        <div style={{ padding: 14, borderRadius: 12, background: '#fffbeb', border: '1px solid #f59e0b', color: '#92400e', fontSize: 13 }}>
+        <div className="p-4 rounded-2xl bg-amber-50 border border-solid border-amber-200 text-amber-900 text-[13px] shadow-sm">
           <strong>Database Setup Required:</strong> Monthly Billing tables initialize karne ke liye Supabase SQL Editor me{' '}
-          <code>migrations/77_compliance_monthly_billing.sql</code> run karein.
+          <code className="px-1.5 py-0.5 rounded bg-amber-100 text-xs">migrations/77_compliance_monthly_billing.sql</code> run karein.
         </div>
       )}
 
       {/* Top KPI Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-        <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid #fecaca', borderRadius: 12, padding: 14 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: '#b91c1c', textTransform: 'uppercase' }}>Total Outstanding Bills</div>
-          <div style={{ fontSize: 22, fontWeight: 900, color: '#dc2626', marginTop: 4 }}>{formatINR(kpis.totalOutstanding, 2)}</div>
-          <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>{kpis.unpaidCount} unpaid invoice(s)</div>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(215px,1fr))] gap-4">
+        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-red-200 rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
+          <div className="text-[11px] font-bold text-red-700 uppercase tracking-wider">Total Outstanding Bills</div>
+          <div className="text-[24px] font-extrabold tracking-tight text-red-600 mt-2 tabular-nums">{formatINR(kpis.totalOutstanding, 2)}</div>
+          <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-1.5 tabular-nums">{kpis.unpaidCount} unpaid invoice(s)</div>
         </div>
-        <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid #fed7aa', borderRadius: 12, padding: 14 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: '#c2410c', textTransform: 'uppercase' }}>Due / Overdue (≤ 7d)</div>
-          <div style={{ fontSize: 22, fontWeight: 900, color: '#ea580c', marginTop: 4 }}>{formatINR(kpis.dueSoonAmt, 2)}</div>
-          <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>{kpis.dueSoonCount} immediate action bill(s)</div>
+        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-orange-200 rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
+          <div className="text-[11px] font-bold text-orange-700 uppercase tracking-wider">Due / Overdue (≤ 7d)</div>
+          <div className="text-[24px] font-extrabold tracking-tight text-orange-600 mt-2 tabular-nums">{formatINR(kpis.dueSoonAmt, 2)}</div>
+          <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-1.5 tabular-nums">{kpis.dueSoonCount} immediate action bill(s)</div>
         </div>
-        <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid #bbf7d0', borderRadius: 12, padding: 14 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: '#047857', textTransform: 'uppercase' }}>Total Paid Recorded</div>
-          <div style={{ fontSize: 22, fontWeight: 900, color: '#059669', marginTop: 4 }}>{formatINR(kpis.totalPaid, 2)}</div>
-          <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>{filteredInvoices.length} total invoice cycle(s)</div>
+        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-emerald-200 rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
+          <div className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider">Total Paid Recorded</div>
+          <div className="text-[24px] font-extrabold tracking-tight text-emerald-600 mt-2 tabular-nums">{formatINR(kpis.totalPaid, 2)}</div>
+          <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-1.5 tabular-nums">{filteredInvoices.length} total invoice cycle(s)</div>
         </div>
-        <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid #c7d2fe', borderRadius: 12, padding: 14 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: '#3730a3', textTransform: 'uppercase' }}>Accounts &amp; Registered SIMs</div>
-          <div style={{ fontSize: 22, fontWeight: 900, color: '#4f46e5', marginTop: 4 }}>
-            {billingAccounts.length} <span style={{ fontSize: 13, fontWeight: 700 }}>{billingAccounts.length === 1 ? 'Account' : 'Accounts'} · {simIndex.total} SIMs</span>
+        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-indigo-200 rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
+          <div className="text-[11px] font-bold text-indigo-700 uppercase tracking-wider">Accounts &amp; Registered SIMs</div>
+          <div className="text-[24px] font-extrabold tracking-tight text-indigo-600 mt-2 tabular-nums">
+            {billingAccounts.length} <span className="text-sm font-bold">{billingAccounts.length === 1 ? 'Account' : 'Accounts'} · {simIndex.total} SIMs</span>
           </div>
-          <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>{simIndex.total - simIndex.unlinked.length} linked · <button type="button" disabled={!simIndex.unlinked.length}
-            style={{ color: 'inherit', font: 'inherit', textDecoration: 'underline', cursor: 'pointer' }}
+          <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-1.5 tabular-nums">{simIndex.total - simIndex.unlinked.length} linked · <button type="button" disabled={!simIndex.unlinked.length}
+            className="text-indigo-600 font-semibold underline cursor-pointer bg-transparent border-0 p-0 disabled:text-inherit disabled:no-underline disabled:cursor-default"
             onClick={() => setSimDrillAccount({ unlinked: true, account_name: 'Unlinked SIMs' })}>{simIndex.unlinked.length} unlinked</button></div>
         </div>
       </div>
 
       {/* Billing Accounts Master Strip */}
-      <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 16 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+      <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <div className="flex justify-between items-center flex-wrap gap-3 pb-3.5 mb-3.5 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)]">
           <div>
-            <h3 style={{ margin: 0, fontSize: 14, fontWeight: 800 }}>Monthly Billing Accounts (Airtel / Vi / Jio / Utility)</h3>
-            <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)' }}>
+            <h3 className="m-0 text-[15px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">Monthly Billing Accounts (Airtel / Vi / Jio / Utility)</h3>
+            <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-0.5">
               Billable ID wise master accounts — kisi card par click karke uska monthly ledger filter karein.
             </div>
           </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <div className="flex gap-2 flex-wrap">
             {accountFilter !== 'ALL' && (
               <button
                 type="button"
                 onClick={() => setAccountFilter('ALL')}
-                style={{ padding: '6px 11px', borderRadius: 8, border: '1px solid #cbd5e1', background: 'transparent', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                className="px-3 py-1.5 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] text-xs font-semibold cursor-pointer transition-colors"
               >
                 Show All Accounts
               </button>
@@ -498,7 +492,7 @@ export default function MonthlyBillingTab({
               <button
                 type="button"
                 onClick={openNewAccount}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '7px 12px', borderRadius: 8, border: '1px solid #4f46e5', background: '#eef2ff', color: '#3730a3', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-solid border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold cursor-pointer transition-colors"
               >
                 <Plus size={14} /> Add Billing Account
               </button>
@@ -507,49 +501,39 @@ export default function MonthlyBillingTab({
         </div>
 
         {accountSummaryList.length === 0 ? (
-          <div style={{ padding: 18, border: '1px dashed var(--spc-view-border, #cbd5e1)', borderRadius: 10, fontSize: 12, color: '#64748b', textAlign: 'center' }}>
+          <div className="p-8 border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 rounded-xl text-xs text-[var(--spc-view-muted,#64748b)] text-center">
             No monthly billing account configured yet. Click <strong>Add Billing Account</strong> (e.g. Airtel Business · Billable ID 1221665183) or use <strong>Import Excel</strong> to auto-create from Airtel portal CSV/XLSX.
           </div>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 10 }}>
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-3">
             {accountSummaryList.map((acc) => {
               const selected = accountFilter === acc.id;
               return (
                 <div
                   key={acc.id}
                   onClick={() => setAccountFilter(selected ? 'ALL' : acc.id)}
-                  style={{
-                    cursor: 'pointer',
-                    padding: 12,
-                    borderRadius: 10,
-                    border: selected ? '2px solid #2563eb' : '1px solid var(--spc-view-border, #e2e8f0)',
-                    background: selected ? '#eff6ff' : 'var(--spc-view-bg, #f8fafc)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 6,
-                  }}
+                  className={`cursor-pointer p-4 rounded-xl border-solid flex flex-col gap-2 transition-all duration-150 ${
+                    selected
+                      ? 'border-2 border-indigo-600 bg-[var(--spc-view-info-bg,#eff6ff)] shadow-sm'
+                      : 'border border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-raised,#f8fafc)]/70 hover:bg-[var(--spc-view-surface,#fff)] hover:shadow-sm'
+                  }`}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                  <div className="flex justify-between items-start gap-2">
                     <div>
-                      <div style={{ fontWeight: 800, fontSize: 13 }}>{acc.account_name}</div>
-                      <div style={{ fontSize: 11, color: '#475569' }}>
+                      <div className="font-bold text-[13px] text-[var(--spc-view-text,#0f172a)]">{acc.account_name}</div>
+                      <div className="text-[11px] text-[var(--spc-view-muted,#475569)] mt-0.5 tabular-nums">
                         <strong>{acc.provider_name}</strong> · Billable ID: <strong>{acc.billable_id}</strong>
                       </div>
                     </div>
                     <span
-                      style={{
-                        padding: '2px 8px',
-                        borderRadius: 99,
-                        fontSize: 10,
-                        fontWeight: 800,
-                        background: acc.totalOutstanding > 0 ? '#fef2f2' : '#ecfdf5',
-                        color: acc.totalOutstanding > 0 ? '#dc2626' : '#047857',
-                      }}
+                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums whitespace-nowrap ${
+                        acc.totalOutstanding > 0 ? 'bg-red-50 text-red-700 border border-solid border-red-200' : 'bg-emerald-50 text-emerald-700 border border-solid border-emerald-200'
+                      }`}
                     >
                       {acc.totalOutstanding > 0 ? `Outstanding ${formatINR(acc.totalOutstanding, 2)}` : 'All Clear'}
                     </span>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, color: '#64748b' }}>
+                  <div className="flex justify-between items-center text-[11px] text-[var(--spc-view-muted,#64748b)]">
                     <button
                       type="button"
                       onClick={(e) => {
@@ -557,25 +541,25 @@ export default function MonthlyBillingTab({
                         setSimDrillAccount(acc);
                       }}
                       title="View registered SIMs linked to this account"
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: '#eef2ff', color: '#3730a3', border: '1px solid #c7d2fe', borderRadius: 99, padding: '2px 8px', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                      className="inline-flex items-center gap-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-solid border-indigo-200 rounded-full px-2.5 py-0.5 text-[11px] font-semibold cursor-pointer transition-colors"
                     >
                       <Smartphone size={11} /> {acc.linkedSimCount} Linked SIMs
                     </button>
-                    <span>{acc.invoiceCount} Invoice(s) · {branchLabel(acc.branch_name, branches)}</span>
+                    <span className="tabular-nums">{acc.invoiceCount} Invoice(s) · {branchLabel(acc.branch_name, branches)}</span>
                   </div>
                   {canWrite && (
-                    <div style={{ display: 'flex', gap: 6, marginTop: 2 }} onClick={(e) => e.stopPropagation()}>
+                    <div className="flex gap-1.5 mt-1 pt-2 border-0 border-t border-solid border-[var(--spc-view-border,#e2e8f0)]" onClick={(e) => e.stopPropagation()}>
                       <button
                         type="button"
                         onClick={() => openNewInvoice(acc.id)}
-                        style={{ padding: '4px 9px', borderRadius: 6, border: 'none', background: '#0f766e', color: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                        className="px-2.5 py-1 rounded-lg border-0 bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-semibold cursor-pointer transition-colors"
                       >
                         + Log Next Bill
                       </button>
                       <button
                         type="button"
                         onClick={() => setAccountModal({ ...acc })}
-                        style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}
+                        className="px-2.5 py-1 rounded-lg border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] text-[11px] font-semibold cursor-pointer transition-colors"
                       >
                         Edit
                       </button>
@@ -593,7 +577,7 @@ export default function MonthlyBillingTab({
                             onToast(res.error || 'Could not archive account.', 'error');
                           }
                         }}
-                        style={{ padding: '4px 7px', borderRadius: 6, border: '1px solid #fecaca', background: '#fef2f2', color: '#b91c1c', fontSize: 11, cursor: 'pointer' }}
+                        className="px-2 py-1 rounded-lg border border-solid border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-[11px] cursor-pointer ml-auto transition-colors"
                       >
                         <Trash2 size={11} />
                       </button>
@@ -608,25 +592,32 @@ export default function MonthlyBillingTab({
 
       {/* Month-on-Month Spend Comparison Chart */}
       {monthlySpendBars.list.length > 0 && (
-        <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 16 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 13, fontWeight: 800 }}>
-              <BarChart3 size={16} color="#4f46e5" /> Month-on-Month Spend Trend ({monthlySpendBars.list.length} Cycles)
+        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+          <div className="flex justify-between items-center flex-wrap gap-2 pb-3 mb-3 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)]">
+            <div className="flex items-center gap-2 text-sm font-bold text-[var(--spc-view-text,#0f172a)]">
+              <span className="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 inline-flex items-center justify-center"><BarChart3 size={15} /></span>
+              Month-on-Month Spend Trend ({monthlySpendBars.list.length} Cycles)
             </div>
-            <span style={{ fontSize: 11, color: '#64748b' }}>Green/Blue: Paid · Red Bar Tip: Outstanding</span>
+            <span className="text-[11px] text-[var(--spc-view-muted,#64748b)]">Green/Blue: Paid · Red Bar Tip: Outstanding</span>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${monthlySpendBars.list.length}, minmax(56px, 1fr))`, gap: 8, alignItems: 'end', padding: '8px 2px 4px', overflowX: 'auto', overflowY: 'hidden' }}>
+          <div
+            className="grid gap-2.5 items-end px-1 pt-2 pb-1 overflow-x-auto overflow-y-hidden"
+            style={{ gridTemplateColumns: `repeat(${monthlySpendBars.list.length}, minmax(56px, 1fr))` }}
+          >
             {monthlySpendBars.list.map((b) => {
               const pct = Math.max(12, Math.round((b.bill / monthlySpendBars.maxVal) * 84));
               return (
-                <div key={b.ym} title={`${b.ym}: Bill ${formatINR(b.bill, 2)} · Due ${formatINR(b.outstanding, 2)}`} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}>
-                  <div style={{ fontSize: 10, fontWeight: 700, color: b.outstanding > 0 ? '#dc2626' : '#0f172a', whiteSpace: 'nowrap', lineHeight: 1.2 }}>
+                <div key={b.ym} title={`${b.ym}: Bill ${formatINR(b.bill, 2)} · Due ${formatINR(b.outstanding, 2)}`} className="flex flex-col items-center gap-1.5">
+                  <div className={`text-[10px] font-bold whitespace-nowrap leading-[1.2] tabular-nums ${b.outstanding > 0 ? 'text-red-600' : 'text-[var(--spc-view-text,#0f172a)]'}`}>
                     ₹{b.bill >= 1000 ? `${(b.bill / 1000).toFixed(1)}k` : Math.round(b.bill)}
                   </div>
-                  <div style={{ width: '100%', height: 86, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
-                    <div style={{ width: '100%', maxWidth: 38, height: pct, borderRadius: '6px 6px 2px 2px', background: b.outstanding > 0 ? 'linear-gradient(180deg, #ef4444 0%, #f59e0b 100%)' : 'linear-gradient(180deg, #4f46e5 0%, #0f766e 100%)' }} />
+                  <div className="w-full h-[88px] flex items-end justify-center border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)] pb-0.5">
+                    <div
+                      className="w-full max-w-[36px] rounded-[8px_8px_2px_2px] transition-opacity hover:opacity-90"
+                      style={{ height: pct, background: b.outstanding > 0 ? 'linear-gradient(180deg, #ef4444 0%, #f59e0b 100%)' : 'linear-gradient(180deg, #4f46e5 0%, #0f766e 100%)' }}
+                    />
                   </div>
-                  <div style={{ fontSize: 10, color: '#64748b', fontWeight: 600, whiteSpace: 'nowrap', lineHeight: 1.2 }}>{b.ym}</div>
+                  <div className="text-[10px] text-[var(--spc-view-muted,#64748b)] font-semibold whitespace-nowrap leading-[1.2] tabular-nums">{b.ym}</div>
                 </div>
               );
             })}
@@ -635,34 +626,39 @@ export default function MonthlyBillingTab({
       )}
 
       {/* Monthly Invoices Ledger Table */}
-      <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 16 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Receipt size={18} color="#0f766e" />
-            <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>
-              Monthly Bills &amp; Invoices Ledger ({filteredInvoices.length})
+      <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <div className="flex justify-between items-center flex-wrap gap-3 pb-4 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)]">
+          <div className="flex items-center gap-2.5">
+            <span className="w-9 h-9 rounded-xl bg-teal-50 text-teal-700 inline-flex items-center justify-center shrink-0">
+              <Receipt size={18} />
+            </span>
+            <h3 className="m-0 text-[15px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">
+              Monthly Bills &amp; Invoices Ledger
+              <span className="ml-2 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#475569)] tabular-nums">
+                {filteredInvoices.length}
+              </span>
             </h3>
           </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+          <div className="flex flex-wrap gap-2 items-center">
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search Invoice ID, Billable ID, UTR..."
-              style={{ ...inputStyle, width: 225 }}
+              className={`${inputClass} w-[230px]`}
             />
-            <select value={accountFilter} onChange={(e) => setAccountFilter(e.target.value)} style={{ ...inputStyle, width: 185 }}>
+            <select value={accountFilter} onChange={(e) => setAccountFilter(e.target.value)} className={`${inputClass} w-[190px]`}>
               <option value="ALL">All Billing Accounts</option>
               {billingAccounts.map((a) => (
                 <option key={a.id} value={a.id}>{a.account_name} ({a.billable_id})</option>
               ))}
             </select>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 600, color: 'var(--spc-view-muted, #475569)' }}>
+            <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--spc-view-muted,#475569)]">
               Cycle from
-              <input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} style={{ ...inputStyle, width: 136 }} />
+              <input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className={`${inputClass} w-[140px]`} />
             </label>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 600, color: 'var(--spc-view-muted, #475569)' }}>
+            <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--spc-view-muted,#475569)]">
               To
-              <input type="date" min={startDate} value={endDate} onChange={e => setEndDate(e.target.value)} style={{ ...inputStyle, width: 136 }} />
+              <input type="date" min={startDate} value={endDate} onChange={e => setEndDate(e.target.value)} className={`${inputClass} w-[140px]`} />
             </label>
             <button
               type="button"
@@ -670,7 +666,7 @@ export default function MonthlyBillingTab({
                 const year = Number(todayIso.slice(0,4)) - (Number(todayIso.slice(5,7)) < 4 ? 1 : 0);
                 setStartDate(`${year}-04-01`); setEndDate(`${year + 1}-03-31`);
               }}
-              style={{ padding: '7px 10px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+              className="px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] text-xs font-semibold cursor-pointer transition-colors"
             >
               Current FY
             </button>
@@ -678,12 +674,12 @@ export default function MonthlyBillingTab({
               <button
                 type="button"
                 onClick={() => { setStartDate(''); setEndDate(''); }}
-                style={{ padding: '7px 10px', borderRadius: 8, border: '1px solid #fecaca', background: '#fef2f2', color: '#b91c1c', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+                className="px-3 py-2 rounded-xl border border-solid border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold cursor-pointer transition-colors"
               >
                 All dates
               </button>
             )}
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ ...inputStyle, width: 145 }}>
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={`${inputClass} w-[145px]`}>
               <option value="ALL">All Statuses</option>
               <option value="OUTSTANDING">Outstanding</option>
               <option value="OVERDUE">Overdue</option>
@@ -698,7 +694,7 @@ export default function MonthlyBillingTab({
                   await exportMonthlyBillingExcel({ billingAccounts, monthlyInvoices: filteredInvoices });
                   onToast(`Exported ${filteredInvoices.length} Monthly Bill row(s) to Excel.`, 'success');
                 }}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '8px 12px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', background: 'transparent', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] text-xs font-semibold cursor-pointer transition-colors"
               >
                 <Download size={14} /> Export Excel
               </button>
@@ -707,7 +703,7 @@ export default function MonthlyBillingTab({
               <button
                 type="button"
                 onClick={onOpenImport}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '8px 12px', borderRadius: 8, border: '1px solid #0f766e', background: '#f0fdfa', color: '#0f766e', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold cursor-pointer transition-colors"
               >
                 <Upload size={14} /> Import Portal Sheet
               </button>
@@ -716,7 +712,7 @@ export default function MonthlyBillingTab({
               <button
                 type="button"
                 onClick={() => openNewInvoice()}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 8, border: 'none', background: '#0f766e', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-0 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors"
               >
                 <Plus size={14} /> Log Monthly Bill
               </button>
@@ -726,57 +722,57 @@ export default function MonthlyBillingTab({
         </div>
 
         {filteredInvoices.length === 0 ? (
-          <div style={{ padding: 28, textAlign: 'center', color: 'var(--spc-view-muted, #64748b)', fontSize: 13 }}>
+          <div className="p-10 text-center rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 text-[var(--spc-view-muted,#64748b)] text-[13px]">
             {monthlyInvoices.length ? 'No records match these filters.' : 'No monthly invoices recorded yet.'} Click <strong>Log Monthly Bill</strong> or <strong>Import Portal Sheet</strong>.
           </div>
         ) : (
-          <div style={{ border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10, overflow: 'hidden' }}>
-            <div style={billsView.props.view === 'tiles' ? { overflow: 'visible' } : { overflow: 'auto', maxHeight: 'calc(100vh - 340px)', minHeight: 200 }}>
+          <div className="border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl overflow-hidden">
+            <div className={billsView.props.view === 'tiles' ? 'overflow-visible' : 'overflow-auto max-h-[calc(100vh-340px)] min-h-[200px]'}>
               <MobileTableView {...billsView.props}>
-              <table data-column-resize-managed="true" style={{ tableLayout: 'fixed', width: '100%', minWidth: totalTableMinWidth, borderCollapse: 'collapse', fontSize: 12 }}>
+              <table data-column-resize-managed="true" className="table-fixed w-full border-collapse text-xs" style={{ minWidth: totalTableMinWidth }}>
                 <thead>
-                  <tr style={{ textAlign: 'left', color: 'var(--spc-view-muted, #64748b)' }}>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.invoice, minWidth: BILLING_MIN_WIDTHS.invoice }}>
+                  <tr className="bg-[var(--spc-view-raised,#f8fafc)] text-left text-[11px] font-semibold uppercase tracking-wider text-[var(--spc-view-muted,#64748b)]">
+                    <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: colWidths.invoice, minWidth: BILLING_MIN_WIDTHS.invoice }}>
                       Invoice ID
                       <ColumnResizer colKey="invoice" isResizing={resizingCol === 'invoice'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.billable, minWidth: BILLING_MIN_WIDTHS.billable }}>
+                    <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: colWidths.billable, minWidth: BILLING_MIN_WIDTHS.billable }}>
                       Billable ID &amp; Account
                       <ColumnResizer colKey="billable" isResizing={resizingCol === 'billable'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.status, minWidth: BILLING_MIN_WIDTHS.status }}>
+                    <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: colWidths.status, minWidth: BILLING_MIN_WIDTHS.status }}>
                       Status
                       <ColumnResizer colKey="status" isResizing={resizingCol === 'status'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.start, minWidth: BILLING_MIN_WIDTHS.start }}>
+                    <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: colWidths.start, minWidth: BILLING_MIN_WIDTHS.start }}>
                       Start Date
                       <ColumnResizer colKey="start" isResizing={resizingCol === 'start'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.end, minWidth: BILLING_MIN_WIDTHS.end }}>
+                    <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: colWidths.end, minWidth: BILLING_MIN_WIDTHS.end }}>
                       End Date
                       <ColumnResizer colKey="end" isResizing={resizingCol === 'end'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.due, minWidth: BILLING_MIN_WIDTHS.due }}>
+                    <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: colWidths.due, minWidth: BILLING_MIN_WIDTHS.due }}>
                       Due Date
                       <ColumnResizer colKey="due" isResizing={resizingCol === 'due'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', textAlign: 'right', width: colWidths.amount, minWidth: BILLING_MIN_WIDTHS.amount }}>
+                    <th className="px-3 py-2.5 text-right" style={{ ...STICKY_TH_BASE_STYLE, width: colWidths.amount, minWidth: BILLING_MIN_WIDTHS.amount }}>
                       Amount
                       <ColumnResizer colKey="amount" isResizing={resizingCol === 'amount'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', textAlign: 'right', width: colWidths.outstanding, minWidth: BILLING_MIN_WIDTHS.outstanding }}>
+                    <th className="px-3 py-2.5 text-right" style={{ ...STICKY_TH_BASE_STYLE, width: colWidths.outstanding, minWidth: BILLING_MIN_WIDTHS.outstanding }}>
                       Outstanding
                       <ColumnResizer colKey="outstanding" isResizing={resizingCol === 'outstanding'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.payment, minWidth: BILLING_MIN_WIDTHS.payment }}>
+                    <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: colWidths.payment, minWidth: BILLING_MIN_WIDTHS.payment }}>
                       Payment &amp; PDFs
                       <ColumnResizer colKey="payment" isResizing={resizingCol === 'payment'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.updated, minWidth: BILLING_MIN_WIDTHS.updated }}>
+                    <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: colWidths.updated, minWidth: BILLING_MIN_WIDTHS.updated }}>
                       Updated By (IST)
                       <ColumnResizer colKey="updated" isResizing={resizingCol === 'updated'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', textAlign: 'right', minWidth: BILLING_MIN_WIDTHS.actions }}>
+                    <th className="px-3 py-2.5 text-right" style={{ ...STICKY_TH_BASE_STYLE, minWidth: BILLING_MIN_WIDTHS.actions }}>
                       Actions
                     </th>
                   </tr>
@@ -786,72 +782,75 @@ export default function MonthlyBillingTab({
                     const st = invoiceStatusStyle(iv.effectiveStatus);
                     const hasOut = Number(iv.outstanding_amount || 0) > 0 && iv.effectiveStatus !== 'PAID';
                     return (
-                      <tr key={iv.id} style={{ borderBottom: '1px solid var(--spc-view-border, #e2e8f0)' }}>
-                        <td style={{ padding: '9px 10px' }}>
-                          <div style={{ fontWeight: 800, color: '#0f172a', fontFamily: 'monospace', fontSize: 12 }}>{iv.invoice_id}</div>
+                      <tr key={iv.id} className="border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)] hover:bg-[var(--spc-view-info-bg,#f8fafc)] transition-colors">
+                        <td className="px-3 py-2.5">
+                          <div className="font-bold text-[var(--spc-view-text,#0f172a)] font-mono text-xs">{iv.invoice_id}</div>
                           {iv.active_sim_count ? (
-                            <div style={{ fontSize: 10, color: '#475569' }}>{iv.active_sim_count} Active SIMs</div>
+                            <div className="text-[10px] text-[var(--spc-view-muted,#475569)] mt-0.5 tabular-nums">{iv.active_sim_count} Active SIMs</div>
                           ) : null}
                         </td>
-                        <td style={{ padding: '9px 10px' }}>
-                          <div style={{ fontWeight: 700 }}>{iv.billable_id}</div>
-                          <div style={{ fontSize: 11, color: '#64748b' }}>{iv.provider_name} · {iv.account_name}</div>
+                        <td className="px-3 py-2.5">
+                          <div className="font-semibold text-[var(--spc-view-text,#0f172a)] tabular-nums">{iv.billable_id}</div>
+                          <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-0.5">{iv.provider_name} · {iv.account_name}</div>
                         </td>
-                        <td style={{ padding: '9px 10px', whiteSpace: 'nowrap' }}>
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '2px 9px', borderRadius: 99, fontSize: 11, fontWeight: 700, background: st.bg, color: st.color, border: `1px solid ${st.border}` }}>
-                            <span style={{ width: 6, height: 6, borderRadius: '50%', background: st.dot }} />
+                        <td className="px-3 py-2.5 whitespace-nowrap">
+                          <span
+                            className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border border-solid"
+                            style={{ background: st.bg, color: st.color, borderColor: st.border }}
+                          >
+                            <span className="w-1.5 h-1.5 rounded-full" style={{ background: st.dot }} />
                             {st.label}
                           </span>
                         </td>
-                        <td style={{ padding: '9px 10px', whiteSpace: 'nowrap' }}>{formatISTDate(iv.cycle_start_date)}</td>
-                        <td style={{ padding: '9px 10px', whiteSpace: 'nowrap' }}>{formatISTDate(iv.cycle_end_date)}</td>
-                        <td style={{ padding: '9px 10px', whiteSpace: 'nowrap' }}>
-                          <div style={{ fontWeight: 700 }}>{formatISTDate(iv.due_date)}</div>
+                        <td className="px-3 py-2.5 whitespace-nowrap tabular-nums">{formatISTDate(iv.cycle_start_date)}</td>
+                        <td className="px-3 py-2.5 whitespace-nowrap tabular-nums">{formatISTDate(iv.cycle_end_date)}</td>
+                        <td className="px-3 py-2.5 whitespace-nowrap tabular-nums">
+                          <div className="font-semibold text-[var(--spc-view-text,#0f172a)]">{formatISTDate(iv.due_date)}</div>
                           {hasOut && iv.daysLeft !== null && (
-                            <div style={{ fontSize: 10, fontWeight: 700, color: iv.daysLeft < 0 ? '#dc2626' : iv.daysLeft <= 7 ? '#b45309' : '#64748b' }}>
+                            <div className={`text-[10px] font-bold mt-0.5 ${iv.daysLeft < 0 ? 'text-red-600' : iv.daysLeft <= 7 ? 'text-amber-700' : 'text-[var(--spc-view-muted,#64748b)]'}`}>
                               {iv.daysLeft < 0 ? `Overdue ${Math.abs(iv.daysLeft)}d` : iv.daysLeft === 0 ? 'Due Today' : `${iv.daysLeft}d left`}
                             </div>
                           )}
                         </td>
-                        <td style={{ padding: '9px 10px', textAlign: 'right', fontWeight: 800 }}>{formatINR(iv.bill_amount, 2)}</td>
-                        <td style={{ padding: '9px 10px', textAlign: 'right', fontWeight: 800, color: hasOut ? '#dc2626' : '#047857' }}>
+                        <td className="px-3 py-2.5 text-right font-bold tabular-nums">{formatINR(iv.bill_amount, 2)}</td>
+                        <td className={`px-3 py-2.5 text-right font-bold tabular-nums ${hasOut ? 'text-red-600' : 'text-emerald-700'}`}>
                           {formatINR(iv.outstanding_amount, 2)}
                         </td>
-                        <td style={{ padding: '9px 10px', fontSize: 11 }}>
+                        <td className="px-3 py-2.5 text-[11px]">
                           {iv.payment_history?.length > 0 && <details>
-                            <summary style={{ cursor: 'pointer' }}>{iv.payment_history.length} payment entries</summary>
-                            {iv.payment_history.map((p, i) => <div key={i} style={{ marginBlock: 6 }}>
+                            <summary className="cursor-pointer font-semibold text-indigo-600">{iv.payment_history.length} payment entries</summary>
+                            {iv.payment_history.map((p, i) => <div key={i} className="my-1.5 text-[11px]">
                               <strong>{formatINR(p.amount, 2)}</strong> · {p.opening ? 'Opening balance' : p.mode} · {formatISTDate(p.date)} {p.ref}
-                              {p.path && <button type="button" onClick={() => openDocument(p.path)}>Receipt</button>}
+                              {p.path && <button type="button" onClick={() => openDocument(p.path)} className="ml-1 text-indigo-600 underline bg-transparent border-0 p-0 cursor-pointer">Receipt</button>}
                             </div>)}
                           </details>}
                           {iv.payment_ref || iv.payment_date ? (
                             <div>
-                              <span style={{ fontWeight: 700 }}>{iv.payment_mode || 'Paid'}</span>
+                              <span className="font-semibold">{iv.payment_mode || 'Paid'}</span>
                               {iv.payment_ref ? ` · ${iv.payment_ref}` : ''}
-                              {iv.payment_date ? <div style={{ fontSize: 10, color: '#64748b' }}>{formatISTDate(iv.payment_date)}</div> : null}
+                              {iv.payment_date ? <div className="text-[10px] text-[var(--spc-view-muted,#64748b)] tabular-nums">{formatISTDate(iv.payment_date)}</div> : null}
                             </div>
                           ) : (
-                            <span style={{ color: '#94a3b8' }}>—</span>
+                            <span className="text-[var(--spc-view-muted,#94a3b8)]">—</span>
                           )}
-                          <div style={{ display: 'flex', gap: 6, marginTop: 3, flexWrap: 'wrap' }}>
+                          <div className="flex gap-2 mt-1 flex-wrap">
                             {iv.invoice_doc_path && (
-                              <button type="button" onClick={() => openDocument(iv.invoice_doc_path)} style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10, fontWeight: 700, color: '#2563eb', background: 'none', border: 'none', padding: 0, cursor: 'pointer', textDecoration: 'underline' }}>
+                              <button type="button" onClick={() => openDocument(iv.invoice_doc_path)} className="inline-flex items-center gap-1 text-[10px] font-semibold text-indigo-600 hover:text-indigo-800 bg-transparent border-0 p-0 cursor-pointer underline">
                                 <ExternalLink size={10} /> Invoice
                               </button>
                             )}
                             {iv.payment_doc_path && (
-                              <button type="button" onClick={() => openDocument(iv.payment_doc_path)} style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10, fontWeight: 700, color: '#047857', background: 'none', border: 'none', padding: 0, cursor: 'pointer', textDecoration: 'underline' }}>
+                              <button type="button" onClick={() => openDocument(iv.payment_doc_path)} className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 hover:text-emerald-900 bg-transparent border-0 p-0 cursor-pointer underline">
                                 <ExternalLink size={10} /> Receipt
                               </button>
                             )}
                           </div>
                         </td>
-                        <td style={{ padding: '9px 10px', fontSize: 11 }}>
-                          <div style={{ fontWeight: 600 }}>{iv.updated_by_name || iv.created_by_name || '—'}</div>
-                          <div style={{ fontSize: 10, color: '#64748b' }}>{formatISTDateTime(iv.updated_at || iv.created_at)}</div>
+                        <td className="px-3 py-2.5 text-[11px]">
+                          <div className="font-semibold text-[var(--spc-view-text,#0f172a)]">{iv.updated_by_name || iv.created_by_name || '—'}</div>
+                          <div className="text-[10px] text-[var(--spc-view-muted,#64748b)] tabular-nums">{formatISTDateTime(iv.updated_at || iv.created_at)}</div>
                         </td>
-                        <td style={{ padding: '9px 10px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                        <td className="px-3 py-2.5 text-right whitespace-nowrap">
                           {canWrite && hasOut && (
                             <button
                               type="button"
@@ -867,7 +866,7 @@ export default function MonthlyBillingTab({
                                   remarks: '',
                                 })
                               }
-                              style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 9px', borderRadius: 6, border: '1px solid #047857', background: '#ecfdf5', color: '#047857', fontSize: 11, fontWeight: 700, cursor: 'pointer', marginRight: 5 }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-solid border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-semibold cursor-pointer mr-1.5 transition-colors"
                             >
                               <CreditCard size={11} /> Pay
                             </button>
@@ -878,7 +877,7 @@ export default function MonthlyBillingTab({
                                 type="button"
                                 onClick={() => setInvoiceModal({ ...iv })}
                                 title="Edit Invoice"
-                                style={{ padding: '4px 7px', borderRadius: 6, border: '1px solid #cbd5e1', background: 'transparent', cursor: 'pointer', marginRight: 5 }}
+                                className="px-2 py-1 rounded-lg border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] cursor-pointer mr-1.5 transition-colors"
                               >
                                 <Edit3 size={12} />
                               </button>
@@ -895,7 +894,7 @@ export default function MonthlyBillingTab({
                                     onToast(res.error || 'Could not archive invoice.', 'error');
                                   }
                                 }}
-                                style={{ padding: '4px 7px', borderRadius: 6, border: '1px solid #fecaca', background: '#fef2f2', color: '#b91c1c', cursor: 'pointer' }}
+                                className="px-2 py-1 rounded-lg border border-solid border-red-200 bg-red-50 hover:bg-red-100 text-red-700 cursor-pointer transition-colors"
                               >
                                 <Trash2 size={12} />
                               </button>
@@ -909,78 +908,84 @@ export default function MonthlyBillingTab({
               </table>
               </MobileTableView>
             </div>
-            <StandardTablePagination
-              currentPage={currentPage}
-              totalRecords={totalRecords}
-              pageSize={pageSize}
-              onPageChange={onPageChange}
-              onPageSizeChange={onPageSizeChange}
-            />
+            <div className="border-0 border-t border-solid border-[var(--spc-view-border,#e2e8f0)] px-3 py-1">
+              <StandardTablePagination
+                currentPage={currentPage}
+                totalRecords={totalRecords}
+                pageSize={pageSize}
+                onPageChange={onPageChange}
+                onPageSizeChange={onPageSizeChange}
+              />
+            </div>
           </div>
         )}
       </div>
 
       {/* Add / Edit Billing Account Modal */}
       {accountModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <form onSubmit={handleSaveAccount} style={{ background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)', borderRadius: 14, width: '100%', maxWidth: 640, maxHeight: '90vh', overflowY: 'auto', padding: 20 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>{accountModal.id ? 'Edit Billing Account' : 'Add Monthly Billing Account'}</h3>
-              <button type="button" onClick={() => setAccountModal(null)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
+        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px] z-[1000] flex items-center justify-center p-4">
+          <form onSubmit={handleSaveAccount} className="bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl shadow-2xl w-full max-w-[660px] max-h-[90vh] overflow-y-auto p-6">
+            <div className="flex justify-between items-center pb-3.5 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)]">
+              <h3 className="m-0 text-base font-extrabold tracking-tight">{accountModal.id ? 'Edit Billing Account' : 'Add Monthly Billing Account'}</h3>
+              <button type="button" onClick={() => setAccountModal(null)} className="w-8 h-8 rounded-lg inline-flex items-center justify-center bg-transparent hover:bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#64748b)] border-0 cursor-pointer"><X size={18} /></button>
             </div>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
+            <div className="flex gap-1.5 flex-wrap mb-4">
               {PROVIDER_PRESETS.map((p) => (
                 <button
                   key={p}
                   type="button"
                   onClick={() => setAccountModal((prev) => ({ ...prev, provider_name: p, linked_sim_provider: '' }))}
-                  style={{ padding: '3px 9px', borderRadius: 99, fontSize: 11, fontWeight: 700, border: accountModal.provider_name === p ? '1px solid #4f46e5' : '1px solid #cbd5e1', background: accountModal.provider_name === p ? '#eef2ff' : 'transparent', color: accountModal.provider_name === p ? '#3730a3' : 'inherit', cursor: 'pointer' }}
+                  className={`px-3 py-1 rounded-full text-[11px] font-semibold border border-solid cursor-pointer transition-colors ${
+                    accountModal.provider_name === p
+                      ? 'border-indigo-500 bg-indigo-50 text-indigo-700'
+                      : 'border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-muted,#475569)]'
+                  }`}
                 >
                   {p}
                 </button>
               ))}
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3.5">
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Account Display Name *</label>
-                <input required value={accountModal.account_name} onChange={(e) => setAccountModal((p) => ({ ...p, account_name: e.target.value }))} placeholder="e.g. Airtel Business Mobility" style={inputStyle} />
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Account Display Name *</label>
+                <input required value={accountModal.account_name} onChange={(e) => setAccountModal((p) => ({ ...p, account_name: e.target.value }))} placeholder="e.g. Airtel Business Mobility" className={fullInputClass} />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Billable ID / Account No *</label>
-                <input required value={accountModal.billable_id} onChange={(e) => setAccountModal((p) => ({ ...p, billable_id: e.target.value }))} placeholder="e.g. 1221665183" style={inputStyle} />
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Billable ID / Account No *</label>
+                <input required value={accountModal.billable_id} onChange={(e) => setAccountModal((p) => ({ ...p, billable_id: e.target.value }))} placeholder="e.g. 1221665183" className={fullInputClass} />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Provider</label>
-                <input value={accountModal.provider_name} onChange={(e) => setAccountModal((p) => ({ ...p, provider_name: e.target.value }))} placeholder="Airtel / Vi / Jio" style={inputStyle} />
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Provider</label>
+                <input value={accountModal.provider_name} onChange={(e) => setAccountModal((p) => ({ ...p, provider_name: e.target.value }))} placeholder="Airtel / Vi / Jio" className={fullInputClass} />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Account Type</label>
-                <select value={accountModal.account_type} onChange={(e) => setAccountModal((p) => ({ ...p, account_type: e.target.value }))} style={inputStyle}>
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Account Type</label>
+                <select value={accountModal.account_type} onChange={(e) => setAccountModal((p) => ({ ...p, account_type: e.target.value }))} className={fullInputClass}>
                   {ACCOUNT_TYPE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </select>
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Branch / Plant</label>
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Branch / Plant</label>
                 <ComplianceBranch branches={branches} value={accountModal.branch_name}
                   onChange={name => setAccountModal(prev => ({ ...prev, branch_name: name }))} />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Linked SIM Provider Keyword</label>
-                <input value={accountModal.linked_sim_provider || ''} onChange={(e) => setAccountModal((p) => ({ ...p, linked_sim_provider: e.target.value }))} placeholder="e.g. Airtel / Jio / Vi" style={inputStyle} />
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Linked SIM Provider Keyword</label>
+                <input value={accountModal.linked_sim_provider || ''} onChange={(e) => setAccountModal((p) => ({ ...p, linked_sim_provider: e.target.value }))} placeholder="e.g. Airtel / Jio / Vi" className={fullInputClass} />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Cycle Start Day (1-31)</label>
-                <input type="number" min={1} max={31} value={accountModal.billing_cycle_day} onChange={(e) => setAccountModal((p) => ({ ...p, billing_cycle_day: Number(e.target.value) }))} style={inputStyle} />
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Cycle Start Day (1-31)</label>
+                <input type="number" min={1} max={31} value={accountModal.billing_cycle_day} onChange={(e) => setAccountModal((p) => ({ ...p, billing_cycle_day: Number(e.target.value) }))} className={fullInputClass} />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Due Offset Days After End</label>
-                <input type="number" min={1} max={60} value={accountModal.due_day_offset} onChange={(e) => setAccountModal((p) => ({ ...p, due_day_offset: Number(e.target.value) }))} style={inputStyle} />
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Due Offset Days After End</label>
+                <input type="number" min={1} max={60} value={accountModal.due_day_offset} onChange={(e) => setAccountModal((p) => ({ ...p, due_day_offset: Number(e.target.value) }))} className={fullInputClass} />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Expected Budget (₹ / Month)</label>
-                <input type="number" min={0} step="0.01" value={accountModal.expected_monthly_budget} onChange={(e) => setAccountModal((p) => ({ ...p, expected_monthly_budget: e.target.value }))} style={inputStyle} />
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Expected Budget (₹ / Month)</label>
+                <input type="number" min={0} step="0.01" value={accountModal.expected_monthly_budget} onChange={(e) => setAccountModal((p) => ({ ...p, expected_monthly_budget: e.target.value }))} className={fullInputClass} />
               </div>
-              <div style={{ gridColumn: '1 / -1' }}>
+              <div className="col-span-full">
                 <EmployeeSearchPicker
                   label="Responsible Owner (Optional)"
                   employees={employees}
@@ -989,9 +994,9 @@ export default function MonthlyBillingTab({
                 />
               </div>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
-              <button type="button" onClick={() => setAccountModal(null)} style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid #cbd5e1', background: 'transparent', cursor: 'pointer' }}>Cancel</button>
-              <button type="submit" disabled={saving} style={{ padding: '8px 16px', borderRadius: 8, border: 'none', background: '#4f46e5', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>
+            <div className="flex justify-end gap-2.5 mt-5 pt-3.5 border-0 border-t border-solid border-[var(--spc-view-border,#e2e8f0)]">
+              <button type="button" onClick={() => setAccountModal(null)} className="px-4 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] text-xs font-semibold cursor-pointer">Cancel</button>
+              <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl border-0 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors">
                 {saving ? 'Saving...' : 'Save Account'}
               </button>
             </div>
@@ -1001,15 +1006,15 @@ export default function MonthlyBillingTab({
 
       {/* Log / Edit Monthly Bill Modal */}
       {invoiceModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <form onSubmit={handleSaveInvoice} style={{ background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)', borderRadius: 14, width: '100%', maxWidth: 680, maxHeight: '90vh', overflowY: 'auto', padding: 20 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>{invoiceModal.id ? `Edit Bill — ${invoiceModal.invoice_id}` : 'Log New Monthly Bill'}</h3>
-              <button type="button" onClick={() => setInvoiceModal(null)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
+        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px] z-[1000] flex items-center justify-center p-4">
+          <form onSubmit={handleSaveInvoice} className="bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl shadow-2xl w-full max-w-[700px] max-h-[90vh] overflow-y-auto p-6">
+            <div className="flex justify-between items-center pb-3.5 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)]">
+              <h3 className="m-0 text-base font-extrabold tracking-tight">{invoiceModal.id ? `Edit Bill — ${invoiceModal.invoice_id}` : 'Log New Monthly Bill'}</h3>
+              <button type="button" onClick={() => setInvoiceModal(null)} className="w-8 h-8 rounded-lg inline-flex items-center justify-center bg-transparent hover:bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#64748b)] border-0 cursor-pointer"><X size={18} /></button>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3.5">
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Billing Account *</label>
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Billing Account *</label>
                 <select
                   required
                   value={invoiceModal.account_id}
@@ -1021,61 +1026,61 @@ export default function MonthlyBillingTab({
                       setInvoiceModal((p) => ({ ...p, account_id: nextId, billable_id: acc?.billable_id || p.billable_id }));
                     }
                   }}
-                  style={inputStyle}
+                  className={fullInputClass}
                 >
                   <option value="">-- Select Account --</option>
                   {billingAccounts.map((a) => <option key={a.id} value={a.id}>{a.account_name} ({a.billable_id})</option>)}
                 </select>
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Invoice ID *</label>
-                <input required value={invoiceModal.invoice_id} onChange={(e) => setInvoiceModal((p) => ({ ...p, invoice_id: e.target.value }))} placeholder="e.g. MF27031005384399" style={inputStyle} />
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Invoice ID *</label>
+                <input required value={invoiceModal.invoice_id} onChange={(e) => setInvoiceModal((p) => ({ ...p, invoice_id: e.target.value }))} placeholder="e.g. MF27031005384399" className={fullInputClass} />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Billable ID</label>
-                <input value={invoiceModal.billable_id} onChange={(e) => setInvoiceModal((p) => ({ ...p, billable_id: e.target.value }))} style={inputStyle} />
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Billable ID</label>
+                <input value={invoiceModal.billable_id} onChange={(e) => setInvoiceModal((p) => ({ ...p, billable_id: e.target.value }))} className={fullInputClass} />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Cycle Start Date (IST)</label>
-                <input type="date" value={invoiceModal.cycle_start_date || ''} onChange={(e) => setInvoiceModal((p) => ({ ...p, cycle_start_date: e.target.value }))} style={inputStyle} />
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Cycle Start Date (IST)</label>
+                <input type="date" value={invoiceModal.cycle_start_date || ''} onChange={(e) => setInvoiceModal((p) => ({ ...p, cycle_start_date: e.target.value }))} className={fullInputClass} />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Cycle End Date (IST)</label>
-                <input type="date" value={invoiceModal.cycle_end_date || ''} onChange={(e) => setInvoiceModal((p) => ({ ...p, cycle_end_date: e.target.value }))} style={inputStyle} />
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Cycle End Date (IST)</label>
+                <input type="date" value={invoiceModal.cycle_end_date || ''} onChange={(e) => setInvoiceModal((p) => ({ ...p, cycle_end_date: e.target.value }))} className={fullInputClass} />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Due Date (IST)</label>
-                <input type="date" value={invoiceModal.due_date || ''} onChange={(e) => setInvoiceModal((p) => ({ ...p, due_date: e.target.value }))} style={inputStyle} />
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Due Date (IST)</label>
+                <input type="date" value={invoiceModal.due_date || ''} onChange={(e) => setInvoiceModal((p) => ({ ...p, due_date: e.target.value }))} className={fullInputClass} />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Bill Amount (₹) *</label>
-                <input type="number" min={0} step="0.01" required value={invoiceModal.bill_amount} onChange={(e) => setInvoiceModal((p) => ({ ...p, bill_amount: e.target.value }))} style={inputStyle} />
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Bill Amount (₹) *</label>
+                <input type="number" min={0} step="0.01" required value={invoiceModal.bill_amount} onChange={(e) => setInvoiceModal((p) => ({ ...p, bill_amount: e.target.value }))} className={fullInputClass} />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Paid Amount (₹)</label>
-                <input type="number" min={0} step="0.01" readOnly={Boolean(invoiceModal.id)} max={invoiceModal.bill_amount} value={invoiceModal.paid_amount} onChange={(e) => setInvoiceModal((p) => ({ ...p, paid_amount: e.target.value }))} style={inputStyle} />
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Paid Amount (₹)</label>
+                <input type="number" min={0} step="0.01" readOnly={Boolean(invoiceModal.id)} max={invoiceModal.bill_amount} value={invoiceModal.paid_amount} onChange={(e) => setInvoiceModal((p) => ({ ...p, paid_amount: e.target.value }))} className={fullInputClass} />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Active SIMs (Snapshot)</label>
-                <input type="number" min={0} value={invoiceModal.active_sim_count ?? ''} onChange={(e) => setInvoiceModal((p) => ({ ...p, active_sim_count: e.target.value }))} placeholder="Auto from pool" style={inputStyle} />
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Active SIMs (Snapshot)</label>
+                <input type="number" min={0} value={invoiceModal.active_sim_count ?? ''} onChange={(e) => setInvoiceModal((p) => ({ ...p, active_sim_count: e.target.value }))} placeholder="Auto from pool" className={fullInputClass} />
               </div>
-              <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', borderRadius: 8, background: '#f8fafc', border: '1px solid #e2e8f0' }}>
-                <span style={{ fontSize: 12 }}>
-                  Invoice PDF: <strong>{invoiceModal.invoice_doc_name || 'Not uploaded'}</strong>
+              <div className="col-span-full flex justify-between items-center px-3.5 py-2.5 rounded-xl bg-[var(--spc-view-raised,#f8fafc)] border border-dashed border-[var(--spc-view-border,#cbd5e1)]">
+                <span className="text-xs">
+                  Invoice PDF: <strong className="text-[var(--spc-view-text,#0f172a)]">{invoiceModal.invoice_doc_name || 'Not uploaded'}</strong>
                 </span>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 11px', borderRadius: 7, border: '1px solid #cbd5e1', background: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>
+                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f1f5f9)] text-xs font-semibold cursor-pointer transition-colors">
                   <Upload size={12} /> {uploading ? 'Uploading...' : 'Upload Invoice PDF'}
                   <input type="file" accept=".pdf,image/*" hidden onChange={(e) => handleUploadFile(e, 'invoice', 'invoice_doc')} />
                 </label>
               </div>
-              <div style={{ gridColumn: '1 / -1' }}>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Remarks / Plan Changes</label>
-                <textarea rows={2} value={invoiceModal.remarks || ''} onChange={(e) => setInvoiceModal((p) => ({ ...p, remarks: e.target.value }))} style={inputStyle} />
+              <div className="col-span-full">
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Remarks / Plan Changes</label>
+                <textarea rows={2} value={invoiceModal.remarks || ''} onChange={(e) => setInvoiceModal((p) => ({ ...p, remarks: e.target.value }))} className={fullInputClass} />
               </div>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
-              <button type="button" onClick={() => setInvoiceModal(null)} style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid #cbd5e1', background: 'transparent', cursor: 'pointer' }}>Cancel</button>
-              <button type="submit" disabled={saving || uploading} style={{ padding: '8px 16px', borderRadius: 8, border: 'none', background: '#0f766e', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>
+            <div className="flex justify-end gap-2.5 mt-5 pt-3.5 border-0 border-t border-solid border-[var(--spc-view-border,#e2e8f0)]">
+              <button type="button" onClick={() => setInvoiceModal(null)} className="px-4 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] text-xs font-semibold cursor-pointer">Cancel</button>
+              <button type="submit" disabled={saving || uploading} className="px-4 py-2 rounded-xl border-0 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors">
                 {saving ? 'Saving...' : 'Save Monthly Bill'}
               </button>
             </div>
@@ -1085,23 +1090,23 @@ export default function MonthlyBillingTab({
 
       {/* Linked Corporate SIMs Drill-Down Modal */}
       {simDrillAccount && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', zIndex: 1020, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)', borderRadius: 14, width: '100%', maxWidth: 680, maxHeight: '85vh', overflowY: 'auto', padding: 20 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px] z-[1020] flex items-center justify-center p-4">
+          <div className="bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl shadow-2xl w-full max-w-[720px] max-h-[85vh] overflow-y-auto p-6">
+            <div className="flex justify-between items-center pb-3.5 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)]">
               <div>
-                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>
+                <h3 className="m-0 text-base font-extrabold tracking-tight">
                   Corporate SIMs — {simDrillAccount.account_name}
                 </h3>
-                <div style={{ fontSize: 11, color: '#64748b' }}>
+                <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-0.5">
                    {simDrillAccount.unlinked ? 'Set Billable ID in Company Assets → Custom Fields to link these SIMs.' :
                     `${simDrillAccount.provider_name} · Billable ID ${simDrillAccount.billable_id}`}
                 </div>
               </div>
-              <button type="button" onClick={() => setSimDrillAccount(null)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
+              <button type="button" onClick={() => setSimDrillAccount(null)} className="w-8 h-8 rounded-lg inline-flex items-center justify-center bg-transparent hover:bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#64748b)] border-0 cursor-pointer"><X size={18} /></button>
             </div>
             {(() => {
               const matchedSims = simDrillAccount.unlinked ? simIndex.unlinked : simIndex.groups.get(simDrillAccount.id) || [];
-              if (!matchedSims.length) return <p>No linked SIMs. Check the operator or set the Billable ID on the asset.</p>;
+              if (!matchedSims.length) return <p className="text-xs text-[var(--spc-view-muted,#64748b)]">No linked SIMs. Check the operator or set the Billable ID on the asset.</p>;
               return <DetailGrid name="sim-links" title={`${matchedSims.length} connections`} rows={matchedSims}
                 columns={[
                   { key: 'asset_tag', header: 'Asset & plan', render: s => `${s.asset_tag} · ${s.asset_name}` },
@@ -1116,50 +1121,50 @@ export default function MonthlyBillingTab({
 
       {/* 1-Click Pay / Mark Paid Modal */}
       {payModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <form onSubmit={handleConfirmPayment} style={{ background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)', borderRadius: 14, width: '100%', maxWidth: 480, padding: 20 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>Pay / Record Bill Payment</h3>
-              <button type="button" onClick={() => setPayModal(null)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
+        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px] z-[1000] flex items-center justify-center p-4">
+          <form onSubmit={handleConfirmPayment} className="bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl shadow-2xl w-full max-w-[500px] p-6">
+            <div className="flex justify-between items-center pb-3.5 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)]">
+              <h3 className="m-0 text-base font-extrabold tracking-tight">Pay / Record Bill Payment</h3>
+              <button type="button" onClick={() => setPayModal(null)} className="w-8 h-8 rounded-lg inline-flex items-center justify-center bg-transparent hover:bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#64748b)] border-0 cursor-pointer"><X size={18} /></button>
             </div>
-            <div style={{ padding: '8px 12px', borderRadius: 8, background: '#f0fdfa', border: '1px solid #99f6e4', fontSize: 12, marginBottom: 12 }}>
-              <strong>{payModal.invoice.invoice_id}</strong> ({payModal.invoice.provider_name} · {payModal.invoice.billable_id})
-              <div style={{ marginTop: 2 }}>Outstanding: <strong style={{ color: '#dc2626' }}>{formatINR(payModal.invoice.outstanding_amount, 2)}</strong></div>
+            <div className="px-3.5 py-2.5 rounded-xl bg-teal-50/80 border border-solid border-teal-200 text-xs mb-4">
+              <strong className="text-slate-900">{payModal.invoice.invoice_id}</strong> <span className="text-slate-600">({payModal.invoice.provider_name} · {payModal.invoice.billable_id})</span>
+              <div className="mt-1 text-slate-700">Outstanding: <strong className="text-red-600 tabular-nums">{formatINR(payModal.invoice.outstanding_amount, 2)}</strong></div>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            <div className="flex flex-col gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 700 }}>Paid Amount Now (₹) *</label>
-                  <input type="number" min={0.01} max={payModal.invoice.outstanding_amount} step="0.01" required value={payModal.paidAmountNow} onChange={(e) => setPayModal((p) => ({ ...p, paidAmountNow: e.target.value }))} style={inputStyle} />
+                  <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Paid Amount Now (₹) *</label>
+                  <input type="number" min={0.01} max={payModal.invoice.outstanding_amount} step="0.01" required value={payModal.paidAmountNow} onChange={(e) => setPayModal((p) => ({ ...p, paidAmountNow: e.target.value }))} className={fullInputClass} />
                 </div>
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 700 }}>Payment Date (IST) *</label>
-                  <input type="date" required value={payModal.payment_date} onChange={(e) => setPayModal((p) => ({ ...p, payment_date: e.target.value }))} style={inputStyle} />
+                  <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Payment Date (IST) *</label>
+                  <input type="date" required value={payModal.payment_date} onChange={(e) => setPayModal((p) => ({ ...p, payment_date: e.target.value }))} className={fullInputClass} />
                 </div>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 700 }}>Payment Mode</label>
-                  <select value={payModal.payment_mode} onChange={(e) => setPayModal((p) => ({ ...p, payment_mode: e.target.value }))} style={inputStyle}>
+                  <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Payment Mode</label>
+                  <select value={payModal.payment_mode} onChange={(e) => setPayModal((p) => ({ ...p, payment_mode: e.target.value }))} className={fullInputClass}>
                     {PAYMENT_MODES.map((m) => <option key={m} value={m}>{m}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 700 }}>UTR / Txn Reference</label>
-                  <input value={payModal.payment_ref} onChange={(e) => setPayModal((p) => ({ ...p, payment_ref: e.target.value }))} placeholder="NEFT / UTR / Txn ID" style={inputStyle} />
+                  <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">UTR / Txn Reference</label>
+                  <input value={payModal.payment_ref} onChange={(e) => setPayModal((p) => ({ ...p, payment_ref: e.target.value }))} placeholder="NEFT / UTR / Txn ID" className={fullInputClass} />
                 </div>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 10px', borderRadius: 8, background: '#f8fafc', border: '1px solid #e2e8f0' }}>
-                <span style={{ fontSize: 12 }}>Receipt: <strong>{payModal.payment_doc_name || 'Optional'}</strong></span>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 10px', borderRadius: 7, border: '1px solid #cbd5e1', background: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>
+              <div className="flex justify-between items-center px-3 py-2.5 rounded-xl bg-[var(--spc-view-raised,#f8fafc)] border border-dashed border-[var(--spc-view-border,#cbd5e1)]">
+                <span className="text-xs">Receipt: <strong>{payModal.payment_doc_name || 'Optional'}</strong></span>
+                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f1f5f9)] text-xs font-semibold cursor-pointer transition-colors">
                   <Upload size={12} /> {uploading ? 'Uploading...' : 'Upload Receipt'}
                   <input type="file" accept=".pdf,image/*" hidden onChange={(e) => handleUploadFile(e, 'pay', 'payment_doc')} />
                 </label>
               </div>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
-              <button type="button" onClick={() => setPayModal(null)} style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid #cbd5e1', background: 'transparent', cursor: 'pointer' }}>Cancel</button>
-              <button type="submit" disabled={saving || uploading} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '8px 16px', borderRadius: 8, border: 'none', background: '#047857', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>
+            <div className="flex justify-end gap-2.5 mt-5 pt-3.5 border-0 border-t border-solid border-[var(--spc-view-border,#e2e8f0)]">
+              <button type="button" onClick={() => setPayModal(null)} className="px-4 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] text-xs font-semibold cursor-pointer">Cancel</button>
+              <button type="submit" disabled={saving || uploading} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border-0 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors">
                 <CheckCircle2 size={14} /> {saving ? 'Saving...' : 'Confirm Payment'}
               </button>
             </div>

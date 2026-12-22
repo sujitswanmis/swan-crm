@@ -1,4 +1,6 @@
 'use client';
+import WorkspaceDataTable from '@/components/common/WorkspaceDataTable';
+import { useCRMPageSize } from '@/components/common/CRMDesignSystem';
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { 
@@ -69,7 +71,7 @@ export default function CandidateStageHistoryModal({
   const [newNote, setNewNote] = useState('');
   const [addingNote, setAddingNote] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useCRMPageSize(setCurrentPage);
 
   // Reset pagination on candidate change
   useEffect(() => {
@@ -150,8 +152,7 @@ export default function CandidateStageHistoryModal({
       stageId: 'S02',
       status: 'Resume Selected',
       actionType: 'Candidate Registered',
-      badgeColor: '#0369a1',
-      badgeBg: '#e0f2fe',
+      badgeClass: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-solid border-sky-500/25',
       actor: candidate.created_by || 'Online Application',
       remarks: `Candidate registered for "${candidate.recruitment_positions?.title || 'Job Position'}".`
     });
@@ -162,15 +163,13 @@ export default function CandidateStageHistoryModal({
       let stageId = null;
       let status = null;
       let actionType = 'Recruiter Note';
-      let badgeColor = '#475569';
-      let badgeBg = '#f1f5f9';
+      let badgeClass = 'bg-raised text-muted border border-solid border-line';
       let cleanRemarks = text;
 
       // 1. Check for Admin Override
       if (text.includes('ADMIN STAGE OVERRIDE')) {
         actionType = 'Admin Override';
-        badgeColor = '#b91c1c';
-        badgeBg = '#fee2e2';
+        badgeClass = 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-solid border-rose-500/25';
         const overrideMatch = text.match(/from\s+(S\d{2})\s+to\s+(S\d{2})/i);
         if (overrideMatch && overrideMatch[2]) {
           stageId = overrideMatch[2].toUpperCase();
@@ -181,8 +180,7 @@ export default function CandidateStageHistoryModal({
       // 2. Check for Stage reverted to SXX
       else if (/Stage reverted to\s+(S\d{2})/i.test(text) || /Reverted to\s+(S\d{2})/i.test(text)) {
         actionType = 'Stage Reverted';
-        badgeColor = '#b45309';
-        badgeBg = '#fef3c7';
+        badgeClass = 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-solid border-amber-500/25';
         const match = text.match(/(?:Stage reverted to|Reverted to)\s+(S\d{2})/i);
         if (match && match[1]) {
           stageId = match[1].toUpperCase();
@@ -196,8 +194,7 @@ export default function CandidateStageHistoryModal({
       // 3. Check for Stage advanced to SXX
       else if (/Stage advanced to\s+(S\d{2})/i.test(text) || /Advanced to\s+(S\d{2})/i.test(text)) {
         actionType = 'Stage Advanced';
-        badgeColor = '#15803d';
-        badgeBg = '#dcfce7';
+        badgeClass = 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-solid border-emerald-500/25';
         const match = text.match(/(?:Stage advanced to|Advanced to)\s+(S\d{2})/i);
         if (match && match[1]) {
           stageId = match[1].toUpperCase();
@@ -211,8 +208,7 @@ export default function CandidateStageHistoryModal({
       // 4. Check for Stage changed from SXX to SYY
       else if (/Stage changed from\s+(S\d{2})\s+to\s+(S\d{2})/i.test(text)) {
         actionType = 'Stage Advanced';
-        badgeColor = '#0284c7';
-        badgeBg = '#e0f2fe';
+        badgeClass = 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-solid border-sky-500/25';
         const match = text.match(/Stage changed from\s+(S\d{2})\s+to\s+(S\d{2})/i);
         if (match && match[2]) {
           stageId = match[2].toUpperCase();
@@ -222,8 +218,7 @@ export default function CandidateStageHistoryModal({
       // 5. Check for Stage changed to (S\d{2})
       else if (/Stage changed to\s+(S\d{2})/i.test(text)) {
         actionType = 'Stage Changed';
-        badgeColor = '#15803d';
-        badgeBg = '#dcfce7';
+        badgeClass = 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-solid border-emerald-500/25';
         const match = text.match(/Stage changed to\s+(S\d{2})/i);
         if (match && match[1]) {
           stageId = match[1].toUpperCase();
@@ -239,8 +234,7 @@ export default function CandidateStageHistoryModal({
         actionType = 'Candidate Registered';
         stageId = 'S02';
         status = 'Resume Selected';
-        badgeColor = '#6b21a8';
-        badgeBg = '#f3e8ff';
+        badgeClass = 'bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-solid border-purple-500/25';
         const stageMatch = text.match(/\((S\d{2})\)/i);
         if (stageMatch && stageMatch[1]) stageId = stageMatch[1].toUpperCase();
         cleanRemarks = text;
@@ -250,8 +244,7 @@ export default function CandidateStageHistoryModal({
         actionType = 'Online Application';
         stageId = 'S02';
         status = 'Resume Selected';
-        badgeColor = '#0369a1';
-        badgeBg = '#e0f2fe';
+        badgeClass = 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-solid border-sky-500/25';
         cleanRemarks = 'Online candidate application submitted via public portal.';
       }
 
@@ -266,8 +259,7 @@ export default function CandidateStageHistoryModal({
         stageId,
         status: status || 'Logged',
         actionType,
-        badgeColor,
-        badgeBg,
+        badgeClass,
         actor: note.created_by || 'System',
         remarks: cleanRemarks
       });
@@ -325,112 +317,50 @@ export default function CandidateStageHistoryModal({
   if (!isOpen || !candidate) return null;
 
   return (
-    <div 
-      style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: 'rgba(15, 23, 42, 0.65)',
-        backdropFilter: 'blur(5px)',
-        zIndex: 1050,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '1.25rem',
-        animation: 'fadeIn 0.2s ease-out'
-      }}
+    <div
+      className="crm-saas-modal-backdrop z-[1050] p-2"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div 
-        style={{
-          width: '96%',
-          maxWidth: '1150px',
-          maxHeight: '92vh',
-          backgroundColor: 'var(--bg-surface, #ffffff)',
-          borderRadius: '16px',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-          border: '1px solid var(--border-light, #e2e8f0)'
-        }}
+      <div
+        className="crm-saas-modal w-[96%] max-w-[1150px] max-h-[92vh] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Pinned Header */}
-        <div 
-          style={{
-            padding: '1.1rem 1.5rem',
-            borderBottom: '1px solid var(--border-light, #e2e8f0)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            backgroundColor: 'var(--bg-surface, #ffffff)',
-            flexShrink: 0
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-            <div 
-              style={{
-                width: '42px',
-                height: '42px',
-                borderRadius: '10px',
-                backgroundColor: 'rgba(59, 130, 246, 0.1)',
-                color: 'var(--accent-color, #2563eb)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0
-              }}
-            >
-              <History size={22} />
+        <div className="px-3 py-2 border-b border-solid border-line flex justify-between items-center gap-2 bg-surface shrink-0">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-accent/10 border border-solid border-accent/20 text-accent flex items-center justify-center shrink-0">
+              <History size={20} />
             </div>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                <h2 style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0, color: 'var(--text-primary, #0f172a)' }}>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="m-0 text-lg font-bold text-ink tracking-tight">
                   {candidate.name}
                 </h2>
                 {candidate.candidate_code && (
-                  <span style={{ 
-                    fontSize: '0.72rem', 
-                    fontFamily: 'monospace', 
-                    padding: '0.15rem 0.45rem', 
-                    borderRadius: '6px', 
-                    backgroundColor: 'var(--bg-primary, #f8fafc)', 
-                    border: '1px solid var(--border-light, #e2e8f0)',
-                    color: 'var(--text-secondary, #64748b)',
-                    fontWeight: 600
-                  }}>
+                  <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-raised border border-solid border-line text-muted font-semibold tabular-nums">
                     {candidate.candidate_code}
                   </span>
                 )}
                 {/* Current Stage Badge */}
-                <span style={{
-                  fontSize: '0.74rem',
-                  padding: '0.15rem 0.6rem',
-                  borderRadius: '12px',
-                  fontWeight: 700,
-                  backgroundColor: stageMap.get(candidate.current_stage)?.color || '#dbeafe',
-                  color: stageMap.get(candidate.current_stage)?.textColor || '#1e40af'
-                }}>
+                <span
+                  className="text-xs px-2.5 py-0.5 rounded-full font-bold"
+                  style={{
+                    backgroundColor: stageMap.get(candidate.current_stage)?.color || '#dbeafe',
+                    color: stageMap.get(candidate.current_stage)?.textColor || '#1e40af'
+                  }}
+                >
                   Current: {stageMap.get(candidate.current_stage)?.name || candidate.current_stage}
                 </span>
                 {candidate.candidate_status && (
-                  <span style={{
-                    fontSize: '0.74rem',
-                    padding: '0.15rem 0.6rem',
-                    borderRadius: '12px',
-                    fontWeight: 600,
-                    backgroundColor: '#dcfce7',
-                    color: '#166534',
-                    border: '1px solid #bbf7d0'
-                  }}>
+                  <span className="text-xs px-2.5 py-0.5 rounded-full font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-solid border-emerald-500/25">
                     {candidate.candidate_status}
                   </span>
                 )}
               </div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)', marginTop: '0.2rem' }}>
-                Position: <strong>{candidate.recruitment_positions?.title || 'Unknown Position'}</strong>
+              <div className="text-xs text-muted mt-1 tabular-nums">
+                Position: <strong className="text-ink">{candidate.recruitment_positions?.title || 'Unknown Position'}</strong>
                 {candidate.recruitment_positions?.department && ` • Department: ${candidate.recruitment_positions.department}`}
                 {candidate.phone && ` • 📞 ${candidate.phone}`}
               </div>
@@ -439,18 +369,7 @@ export default function CandidateStageHistoryModal({
 
           <button
             onClick={onClose}
-            style={{
-              background: 'none',
-              border: 'none',
-              cursor: 'pointer',
-              color: 'var(--text-secondary, #64748b)',
-              padding: '0.4rem',
-              borderRadius: '8px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              transition: 'all 0.15s'
-            }}
+            className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink hover:bg-raised p-2 rounded-lg flex items-center justify-center transition-colors shrink-0"
             title="Close (Esc)"
           >
             <X size={20} />
@@ -458,202 +377,133 @@ export default function CandidateStageHistoryModal({
         </div>
 
         {/* Scrollable Table Body */}
-        <div style={{ flex: 1, overflowY: 'auto', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-          
+        <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-5 bg-canvas/30">
+
           {/* Stage Progression Banner */}
-          <div style={{
-            padding: '0.85rem 1.15rem',
-            backgroundColor: 'var(--bg-primary, #f8fafc)',
-            borderRadius: '12px',
-            border: '1px solid var(--border-light, #e2e8f0)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '0.75rem'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Tag size={16} style={{ color: 'var(--accent-color, #2563eb)' }} />
-              <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary, #0f172a)' }}>
+          <div className="px-4 py-3 bg-raised/70 rounded-xl border border-solid border-line flex items-center justify-between flex-wrap gap-3">
+            <div className="flex items-center gap-2">
+              <Tag size={16} className="text-accent" />
+              <span className="text-[13px] font-semibold text-ink">
                 Stage Progression Audit Trail (Strict IST)
               </span>
             </div>
-            <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)' }}>
-              Registration Timestamp: <strong>{formatISTDateTime(candidate.created_at)}</strong>
+            <div className="text-xs text-muted tabular-nums">
+              Registration Timestamp: <strong className="text-ink">{formatISTDateTime(candidate.created_at)}</strong>
             </div>
           </div>
 
           {/* History Data Table Wrapper */}
-          <div style={{
-            border: '1px solid var(--border-light, #e2e8f0)',
-            borderRadius: '12px',
-            overflow: 'auto',
-            maxHeight: '440px',
-            backgroundColor: 'var(--bg-surface, #ffffff)',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
-            position: 'relative'
-          }}>
-            <table style={{ width: '100%', minWidth: '1050px', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.82rem' }}>
-              <thead style={{ position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-primary, #f8fafc)' }}>
-                <tr style={{ backgroundColor: 'var(--bg-primary, #f8fafc)', borderBottom: '1px solid var(--border-light, #e2e8f0)' }}>
-                  <th style={{ padding: '0.65rem 0.85rem', fontWeight: 700, color: 'var(--text-secondary, #64748b)', width: '45px', textAlign: 'center', height: '38px', verticalAlign: 'middle', whiteSpace: 'nowrap', backgroundColor: 'var(--bg-primary, #f8fafc)' }}>#</th>
-                  <th style={{ padding: '0.65rem 0.85rem', fontWeight: 700, color: 'var(--text-secondary, #64748b)', width: '190px', height: '38px', verticalAlign: 'middle', whiteSpace: 'nowrap', backgroundColor: 'var(--bg-primary, #f8fafc)' }}>Target Stage</th>
-                  <th style={{ padding: '0.65rem 0.85rem', fontWeight: 700, color: 'var(--text-secondary, #64748b)', width: '135px', height: '38px', verticalAlign: 'middle', whiteSpace: 'nowrap', backgroundColor: 'var(--bg-primary, #f8fafc)' }}>Status in Stage</th>
-                  <th style={{ padding: '0.65rem 0.85rem', fontWeight: 700, color: 'var(--text-secondary, #64748b)', width: '130px', height: '38px', verticalAlign: 'middle', whiteSpace: 'nowrap', backgroundColor: 'var(--bg-primary, #f8fafc)' }}>Action Type</th>
-                  <th style={{ padding: '0.65rem 0.85rem', fontWeight: 700, color: 'var(--text-secondary, #64748b)', width: '150px', height: '38px', verticalAlign: 'middle', whiteSpace: 'nowrap', backgroundColor: 'var(--bg-primary, #f8fafc)' }}>Action By</th>
-                  <th style={{ padding: '0.65rem 0.85rem', fontWeight: 700, color: 'var(--text-secondary, #64748b)', width: '160px', height: '38px', verticalAlign: 'middle', whiteSpace: 'nowrap', backgroundColor: 'var(--bg-primary, #f8fafc)' }}>⏱️ Planned Target (IST)</th>
-                  <th style={{ padding: '0.65rem 0.85rem', fontWeight: 700, color: 'var(--text-secondary, #64748b)', width: '160px', height: '38px', verticalAlign: 'middle', whiteSpace: 'nowrap', backgroundColor: 'var(--bg-primary, #f8fafc)' }}>📅 Actual Logged (IST)</th>
-                  <th style={{ padding: '0.65rem 0.85rem', fontWeight: 700, color: 'var(--text-secondary, #64748b)', width: '125px', height: '38px', verticalAlign: 'middle', whiteSpace: 'nowrap', backgroundColor: 'var(--bg-primary, #f8fafc)' }}>⚡ SLA Status</th>
-                  <th style={{ padding: '0.65rem 0.85rem', fontWeight: 700, color: 'var(--text-secondary, #64748b)', minWidth: '220px', height: '38px', verticalAlign: 'middle', whiteSpace: 'nowrap', backgroundColor: 'var(--bg-primary, #f8fafc)' }}>Remarks & Activity Details</th>
-                </tr>
-              </thead>
+          <WorkspaceDataTable id="recruiter_candidate_history" label="Candidate stage history" compact
+            columns={[
+              ['num', '#', 50],
+              ['target', 'Target Stage', 190],
+              ['stage', 'Status in Stage', 135],
+              ['action', 'Action Type', 130],
+              ['author', 'Action By', 150],
+              ['planned', 'Planned Target (IST)', 160],
+              ['actual', 'Actual Logged (IST)', 160],
+              ['sla', 'SLA Status', 130],
+              ['detail', 'Remarks & Activity Details', 270]
+            ]}>
               <tbody>
                 {loading ? (
                   <tr>
-                    <td colSpan={9} style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--text-secondary, #64748b)' }}>
-                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
-                        <div style={{ width: '16px', height: '16px', border: '2px solid #e2e8f0', borderTopColor: '#2563eb', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
+                    <td colSpan={9} className="p-10 text-center text-muted">
+                      <div className="inline-flex items-center gap-2">
+                        <div className="w-4 h-4 border-2 border-solid border-line border-t-accent rounded-full animate-spin" />
                         <span>Loading candidate history records...</span>
                       </div>
                     </td>
                   </tr>
                 ) : paginatedHistoryEntries.length === 0 ? (
                   <tr>
-                    <td colSpan={9} style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--text-secondary, #64748b)', fontStyle: 'italic' }}>
+                    <td colSpan={9} className="p-10 text-center text-muted italic">
                       No stage transition or activity logs found for this candidate.
                     </td>
                   </tr>
                 ) : (
                   paginatedHistoryEntries.map((entry, idx) => (
-                    <tr 
+                    <tr
                       key={entry.id || idx}
-                      style={{ 
-                        borderBottom: idx === paginatedHistoryEntries.length - 1 ? 'none' : '1px solid var(--border-light, #e2e8f0)',
-                        backgroundColor: idx % 2 === 0 ? 'var(--bg-surface, #ffffff)' : 'var(--bg-primary, #fbfcfe)',
-                        transition: 'background-color 0.15s'
-                      }}
+                      className={`transition-colors hover:bg-raised/60 ${
+                        idx === paginatedHistoryEntries.length - 1 ? '' : 'border-b border-solid border-line'
+                      } ${idx % 2 === 0 ? 'bg-surface' : 'bg-raised/35'}`}
                     >
                       {/* S.No */}
-                      <td style={{ padding: '0.75rem 0.85rem', color: 'var(--text-secondary, #64748b)', fontWeight: 600, textAlign: 'center' }}>
+                      <td className="px-3.5 py-3 text-muted font-semibold text-center tabular-nums">
                         {historyEntries.length - ((currentPage - 1) * pageSize + idx)}
                       </td>
 
                       {/* Target Stage Badge */}
-                      <td style={{ padding: '0.75rem 0.85rem', verticalAlign: 'top' }}>
-                        <span style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.25rem',
-                          padding: '0.2rem 0.55rem',
-                          borderRadius: '8px',
-                          fontWeight: 700,
-                          fontSize: '0.74rem',
-                          backgroundColor: entry.stageColor || '#cbd5e1',
-                          color: entry.stageTextColor || '#334155',
-                          whiteSpace: 'nowrap'
-                        }}>
+                      <td className="px-3.5 py-3 align-top">
+                        <span
+                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg font-bold text-xs whitespace-nowrap"
+                          style={{
+                            backgroundColor: entry.stageColor || '#cbd5e1',
+                            color: entry.stageTextColor || '#334155'
+                          }}
+                        >
                           {entry.stageName}
                         </span>
                       </td>
 
                       {/* Status in Stage */}
-                      <td style={{ padding: '0.75rem 0.85rem', verticalAlign: 'top' }}>
-                        <span style={{
-                          display: 'inline-block',
-                          padding: '0.15rem 0.5rem',
-                          borderRadius: '12px',
-                          fontSize: '0.72rem',
-                          fontWeight: 600,
-                          backgroundColor: '#fef9c3',
-                          color: '#854d0e',
-                          border: '1px solid #fef08a',
-                          whiteSpace: 'nowrap'
-                        }}>
+                      <td className="px-3.5 py-3 align-top">
+                        <span className="inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-solid border-amber-500/25 whitespace-nowrap">
                           {entry.status}
                         </span>
                       </td>
 
                       {/* Action Type */}
-                      <td style={{ padding: '0.75rem 0.85rem', verticalAlign: 'top' }}>
-                        <span style={{
-                          display: 'inline-block',
-                          padding: '0.15rem 0.5rem',
-                          borderRadius: '6px',
-                          fontSize: '0.72rem',
-                          fontWeight: 600,
-                          color: entry.badgeColor,
-                          backgroundColor: entry.badgeBg,
-                          whiteSpace: 'nowrap'
-                        }}>
+                      <td className="px-3.5 py-3 align-top">
+                        <span className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-semibold whitespace-nowrap ${entry.badgeClass}`}>
                           {entry.actionType}
                         </span>
                       </td>
 
                       {/* Action By */}
-                      <td style={{ padding: '0.75rem 0.85rem', verticalAlign: 'top', color: 'var(--text-primary, #0f172a)' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 600 }}>
-                          <User size={13} style={{ color: 'var(--text-secondary, #64748b)' }} />
+                      <td className="px-3.5 py-3 align-top text-ink">
+                        <div className="flex items-center gap-1.5 font-semibold">
+                          <User size={13} className="text-muted shrink-0" />
                           <span>{entry.actor}</span>
                         </div>
                       </td>
 
                       {/* Planned Target (IST) */}
-                      <td style={{ padding: '0.75rem 0.85rem', verticalAlign: 'top', whiteSpace: 'nowrap', color: 'var(--text-primary, #0f172a)' }}>
-                        <div style={{ fontWeight: 600 }}>{entry.plannedStr}</div>
-                        <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary, #64748b)' }}>
+                      <td className="px-3.5 py-3 align-top whitespace-nowrap text-ink tabular-nums">
+                        <div className="font-semibold">{entry.plannedStr}</div>
+                        <div className="text-[11px] text-muted">
                           SLA Target ({entry.tatHours}h)
                         </div>
                       </td>
 
                       {/* Actual Logged (IST) */}
-                      <td style={{ padding: '0.75rem 0.85rem', verticalAlign: 'top', whiteSpace: 'nowrap', color: 'var(--text-secondary, #64748b)' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 600, color: 'var(--text-primary, #0f172a)' }}>
-                          <Clock size={13} style={{ color: 'var(--accent-color, #2563eb)' }} />
+                      <td className="px-3.5 py-3 align-top whitespace-nowrap text-muted tabular-nums">
+                        <div className="flex items-center gap-1.5 font-semibold text-ink">
+                          <Clock size={13} className="text-accent shrink-0" />
                           <span>{entry.actualStr}</span>
                         </div>
-                        <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary, #64748b)' }}>
+                        <div className="text-[11px] text-muted">
                           Time Taken: {formatDurationHours(entry.timeTakenHours)}
                         </div>
                       </td>
 
                       {/* SLA / Delay Status */}
-                      <td style={{ padding: '0.75rem 0.85rem', verticalAlign: 'top', whiteSpace: 'nowrap' }}>
+                      <td className="px-3.5 py-3 align-top whitespace-nowrap tabular-nums">
                         {entry.isDelayed ? (
-                          <span style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '0.2rem',
-                            padding: '0.15rem 0.5rem',
-                            borderRadius: '12px',
-                            fontWeight: 700,
-                            fontSize: '0.72rem',
-                            backgroundColor: '#fee2e2',
-                            color: '#991b1b',
-                            border: '1px solid #fecaca'
-                          }}>
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-bold text-[11px] bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-solid border-rose-500/25">
                             <Zap size={11} /> Delayed ({entry.diffHours}h)
                           </span>
                         ) : (
-                          <span style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '0.2rem',
-                            padding: '0.15rem 0.5rem',
-                            borderRadius: '12px',
-                            fontWeight: 700,
-                            fontSize: '0.72rem',
-                            backgroundColor: '#dcfce7',
-                            color: '#166534',
-                            border: '1px solid #bbf7d0'
-                          }}>
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-bold text-[11px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-solid border-emerald-500/25">
                             ✓ On-Time
                           </span>
                         )}
                       </td>
 
                       {/* Remarks & Details */}
-                      <td style={{ padding: '0.75rem 0.85rem', color: 'var(--text-primary, #0f172a)', verticalAlign: 'top', lineHeight: 1.4 }}>
-                        <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                      <td className="px-3.5 py-3 text-ink align-top leading-snug">
+                        <div className="whitespace-pre-wrap break-words">
                           {entry.remarks}
                         </div>
                       </td>
@@ -661,12 +511,11 @@ export default function CandidateStageHistoryModal({
                   ))
                 )}
               </tbody>
-            </table>
-          </div>
+          </WorkspaceDataTable>
 
           {/* Standard Table Pagination */}
           {historyEntries.length > 0 && (
-            <div style={{ marginTop: '-0.25rem' }}>
+            <div className="-mt-1">
               <StandardTablePagination
                 currentPage={currentPage}
                 totalRecords={historyEntries.length}
@@ -681,52 +530,24 @@ export default function CandidateStageHistoryModal({
           )}
 
           {/* Quick Note Add Section */}
-          <div style={{
-            padding: '1rem',
-            borderRadius: '12px',
-            backgroundColor: 'var(--bg-primary, #f8fafc)',
-            border: '1px solid var(--border-light, #e2e8f0)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '0.5rem'
-          }}>
-            <label style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary, #64748b)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-              <Calendar size={14} style={{ color: 'var(--accent-color, #2563eb)' }} />
+          <div className="crm-saas-card p-4 bg-raised/50 flex flex-col gap-2.5">
+            <label className="text-xs font-bold text-muted flex items-center gap-1.5">
+              <Calendar size={14} className="text-accent" />
               Log Stage Interaction / Activity Note
             </label>
-            <form onSubmit={handleAddQuickNote} style={{ display: 'flex', gap: '0.5rem' }}>
+            <form onSubmit={handleAddQuickNote} className="flex gap-2">
               <input
                 type="text"
                 value={newNote}
                 onChange={(e) => setNewNote(e.target.value)}
                 placeholder="Log a new candidate activity, stage remark, or interview note..."
                 disabled={addingNote}
-                style={{
-                  flex: 1,
-                  padding: '0.55rem 0.85rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light, #cbd5e1)',
-                  fontSize: '0.85rem',
-                  outline: 'none',
-                  backgroundColor: 'var(--bg-surface, #ffffff)',
-                  color: 'var(--text-primary, #0f172a)'
-                }}
+                className="crm-saas-input flex-1 box-border px-3.5 py-2 text-[13px] border border-solid border-line focus:border-accent disabled:opacity-60 disabled:cursor-not-allowed"
               />
               <button
                 type="submit"
                 disabled={addingNote || !newNote.trim()}
-                className="btn-primary"
-                style={{
-                  padding: '0.55rem 1.25rem',
-                  borderRadius: '8px',
-                  fontWeight: 600,
-                  fontSize: '0.85rem',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  cursor: addingNote || !newNote.trim() ? 'not-allowed' : 'pointer',
-                  opacity: addingNote || !newNote.trim() ? 0.6 : 1
-                }}
+                className="crm-saas-btn-primary border-0 px-5 py-2 text-[13px] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 <Send size={14} />
                 <span>{addingNote ? 'Saving...' : 'Add Note'}</span>
@@ -737,34 +558,15 @@ export default function CandidateStageHistoryModal({
         </div>
 
         {/* Pinned Sticky Footer */}
-        <div 
-          style={{
-            padding: '0.85rem 1.5rem',
-            borderTop: '1px solid var(--border-light, #e2e8f0)',
-            backgroundColor: 'var(--bg-surface, #ffffff)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexShrink: 0
-          }}
-        >
-          <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)' }}>
-            Showing <strong>{historyEntries.length === 0 ? 0 : (currentPage - 1) * pageSize + 1}</strong> to <strong>{Math.min(historyEntries.length, currentPage * pageSize)}</strong> of <strong>{historyEntries.length}</strong> total history & audit events
+        <div className="px-6 py-3.5 border-t border-solid border-line bg-surface flex justify-between items-center gap-4 shrink-0">
+          <div className="text-xs text-muted tabular-nums">
+            Showing <strong className="text-ink">{historyEntries.length === 0 ? 0 : (currentPage - 1) * pageSize + 1}</strong> to <strong className="text-ink">{Math.min(historyEntries.length, currentPage * pageSize)}</strong> of <strong className="text-ink">{historyEntries.length}</strong> total history & audit events
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            style={{
-              padding: '0.55rem 1.5rem',
-              borderRadius: '8px',
-              border: '1px solid var(--border-light, #cbd5e1)',
-              backgroundColor: 'var(--bg-primary, #f8fafc)',
-              color: 'var(--text-primary, #0f172a)',
-              fontWeight: 600,
-              fontSize: '0.85rem',
-              cursor: 'pointer'
-            }}
+            className="crm-saas-btn-secondary border border-solid border-line px-5 py-2 text-[13px] cursor-pointer"
           >
             Close
           </button>

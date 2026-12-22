@@ -183,9 +183,9 @@ export default function LocationNameSelect({
   const { padding: _ignoredPad, paddingLeft: _ignoredPadL, paddingRight: _ignoredPadR, ...safeStyle } = style || {};
 
   return (
-    <div ref={containerRef} style={{ position: 'relative', width: '100%' }}>
-      <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-        <MapPin size={14} style={{ position: 'absolute', left: '0.65rem', color: 'var(--text-secondary, #64748b)', pointerEvents: 'none' }} />
+    <div ref={containerRef} className="relative w-full">
+      <div className="relative flex items-center">
+        <MapPin size={14} className="absolute left-[0.65rem] text-muted pointer-events-none" />
         <input
           type="text"
           name={name}
@@ -196,35 +196,17 @@ export default function LocationNameSelect({
           onChange={handleInputChange}
           placeholder={placeholder}
           autoComplete="off"
-          style={{
-            width: '100%',
-            borderRadius: '7px',
-            border: '1px solid var(--border-light, #cbd5e1)',
-            backgroundColor: disabled ? 'var(--bg-secondary, #f8fafc)' : 'var(--bg-surface, #ffffff)',
-            color: 'var(--text-primary, #0f172a)',
-            fontSize: '0.88rem',
-            outline: 'none',
-            boxSizing: 'border-box',
-            ...safeStyle,
-            padding: '0.55rem 2.2rem 0.55rem 2rem'
-          }}
+          style={Object.keys(safeStyle).length > 0 ? safeStyle : undefined}
+          className={`w-full rounded-[7px] border border-solid border-line text-ink text-[0.88rem] outline-none box-border py-[0.55rem] pr-[2.2rem] pl-8 transition ${
+            disabled ? 'bg-raised cursor-not-allowed' : 'bg-surface focus:border-accent'
+          }`}
         />
         {searchQuery && !disabled && (
           <button
             type="button"
             onClick={handleClear}
             title="Clear Location Name"
-            style={{
-              position: 'absolute',
-              right: '1.65rem',
-              background: 'none',
-              border: 'none',
-              color: 'var(--text-secondary, #94a3b8)',
-              cursor: 'pointer',
-              padding: '2px',
-              display: 'flex',
-              alignItems: 'center'
-            }}
+            className="absolute right-[1.65rem] bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-0.5 flex items-center"
           >
             <X size={13} />
           </button>
@@ -233,71 +215,25 @@ export default function LocationNameSelect({
           type="button"
           disabled={disabled}
           onClick={() => !disabled && setIsOpen(prev => !prev)}
-          style={{
-            position: 'absolute',
-            right: '0.4rem',
-            background: 'none',
-            border: 'none',
-            color: 'var(--text-secondary, #64748b)',
-            cursor: disabled ? 'not-allowed' : 'pointer',
-            padding: '2px',
-            display: 'flex',
-            alignItems: 'center'
-          }}
+          className={`absolute right-[0.4rem] bg-transparent border-0 text-muted p-0.5 flex items-center ${
+            disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:text-ink'
+          }`}
         >
           <ChevronDown size={15} />
         </button>
       </div>
 
       {showAssignedBadge && selectedMasterLocation?.primary_salesperson_name && (
-        <div style={{
-          marginTop: '0.3rem',
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '0.3rem',
-          fontSize: '0.72rem',
-          fontWeight: 600,
-          color: '#0f766e',
-          background: 'rgba(13, 148, 136, 0.1)',
-          border: '1px solid rgba(13, 148, 136, 0.25)',
-          padding: '0.15rem 0.5rem',
-          borderRadius: '999px'
-        }}>
+        <div className="mt-[0.3rem] inline-flex items-center gap-[0.3rem] text-[0.72rem] font-semibold text-[var(--spc-view-success,#0f766e)] bg-[var(--spc-view-success-bg,rgba(13,148,136,0.1))] border border-solid border-[var(--spc-view-success-border,rgba(13,148,136,0.25))] px-2 py-[0.15rem] rounded-full">
           <UserCheck size={12} />
           <span>Area Owner: {selectedMasterLocation.primary_salesperson_name}</span>
         </div>
       )}
 
       {isOpen && !disabled && (
-        <div
-          style={{
-            position: 'absolute',
-            top: 'calc(100% + 4px)',
-            left: 0,
-            right: 0,
-            backgroundColor: 'var(--bg-surface, #ffffff)',
-            border: '1px solid var(--border-light, #cbd5e1)',
-            borderRadius: '8px',
-            boxShadow: '0 12px 28px rgba(0,0,0,0.18)',
-            zIndex: 9999,
-            maxHeight: '240px',
-            display: 'flex',
-            flexDirection: 'column',
-            overflow: 'hidden'
-          }}
-        >
-          <div style={{
-            padding: '0.4rem 0.65rem',
-            fontSize: '0.72rem',
-            fontWeight: 600,
-            color: 'var(--text-secondary, #64748b)',
-            borderBottom: '1px solid var(--border-light, #e2e8f0)',
-            backgroundColor: 'var(--bg-secondary, #f8fafc)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center'
-          }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+        <div className="absolute top-[calc(100%+4px)] left-0 right-0 bg-surface border border-solid border-line rounded-lg shadow-[0_12px_28px_rgba(0,0,0,0.18)] z-[9999] max-h-[240px] flex flex-col overflow-hidden">
+          <div className="px-[0.65rem] py-[0.4rem] text-[0.72rem] font-semibold text-muted border-0 border-b border-solid border-line bg-raised flex justify-between items-center gap-2">
+            <span className="inline-flex items-center gap-[0.3rem]">
               <Search size={11} /> Target Location Name Master ({sortedFilteredOptions.length})
             </span>
             {(districtName || stateName) && (
@@ -305,9 +241,9 @@ export default function LocationNameSelect({
             )}
           </div>
 
-          <div style={{ overflowY: 'auto', maxHeight: '200px' }}>
+          <div className="overflow-y-auto max-h-[200px]">
             {sortedFilteredOptions.length === 0 ? (
-              <div style={{ padding: '0.75rem', fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)', textAlign: 'center' }}>
+              <div className="p-3 text-[0.8rem] text-muted text-center">
                 {locations.length === 0
                   ? 'No Location Names in master yet — typed value will still be saved.'
                   : 'No matching master Location Name — typed value will still be saved.'}
@@ -322,37 +258,22 @@ export default function LocationNameSelect({
                       e.preventDefault();
                       handleSelectOption(loc);
                     }}
-                    style={{
-                      padding: '0.5rem 0.75rem',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: '0.5rem',
-                      fontSize: '0.82rem',
-                      backgroundColor: isSelected ? 'rgba(13, 148, 136, 0.1)' : 'transparent',
-                      color: isSelected ? '#0f766e' : 'var(--text-primary, #0f172a)',
-                      borderBottom: '1px solid var(--border-light, #f1f5f9)'
-                    }}
+                    className={`px-3 py-2 cursor-pointer flex justify-between items-center gap-2 text-[0.82rem] border-0 border-b border-solid border-line transition-colors ${
+                      isSelected
+                        ? 'bg-[var(--spc-view-success-bg,rgba(13,148,136,0.1))] text-[var(--spc-view-success,#0f766e)]'
+                        : 'bg-transparent text-ink hover:bg-raised'
+                    }`}
                   >
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <div className="min-w-0">
+                      <div className="font-semibold overflow-hidden text-ellipsis whitespace-nowrap">
                         {loc.location_name}
                       </div>
-                      <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary, #64748b)' }}>
+                      <div className="text-[0.72rem] text-muted">
                         {[loc.district_name, loc.state_name, loc.location_code].filter(Boolean).join(' • ')}
                       </div>
                     </div>
                     {loc.primary_salesperson_name && (
-                      <span style={{
-                        fontSize: '0.7rem',
-                        fontWeight: 600,
-                        color: '#0f766e',
-                        background: 'rgba(13, 148, 136, 0.1)',
-                        padding: '0.12rem 0.45rem',
-                        borderRadius: '999px',
-                        flexShrink: 0
-                      }}>
+                      <span className="text-[0.7rem] font-semibold text-[var(--spc-view-success,#0f766e)] bg-[var(--spc-view-success-bg,rgba(13,148,136,0.1))] px-[0.45rem] py-[0.12rem] rounded-full shrink-0">
                         {loc.primary_salesperson_name}
                       </span>
                     )}

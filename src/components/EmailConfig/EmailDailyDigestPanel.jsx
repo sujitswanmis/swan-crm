@@ -139,7 +139,7 @@ export default function EmailDailyDigestPanel({
 
   return (
     <div style={{
-      marginBottom: '1.25rem',
+      marginBottom: '0.5rem',
       borderRadius: '12px',
       border: settings.enabled ? '1px solid rgba(37, 99, 235, 0.32)' : '1px solid var(--border-light)',
       borderLeft: settings.enabled ? '4px solid #2563eb' : '4px solid #cbd5e1',
@@ -148,7 +148,7 @@ export default function EmailDailyDigestPanel({
     }}>
       {/* Header Strip */}
       <div style={{
-        padding: '0.95rem 1.2rem',
+        padding: '0.625rem 0.75rem',
         background: settings.enabled ? 'linear-gradient(135deg, rgba(37,99,235,0.06) 0%, rgba(14,165,233,0.04) 100%)' : 'var(--bg-primary)',
         display: 'flex',
         flexWrap: 'wrap',
@@ -276,7 +276,7 @@ export default function EmailDailyDigestPanel({
           )}
 
           {/* Timing & SMTP Row */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.9rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '0.9rem' }}>
             <div style={{ padding: '0.8rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)' }}>
               <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer', marginBottom: '0.45rem' }}>
                 <input

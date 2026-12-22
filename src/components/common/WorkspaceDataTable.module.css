@@ -1,0 +1,47 @@
+.viewport {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  max-height: clamp(15rem, calc(100dvh - 18rem), 48rem);
+  overflow: auto;
+  overscroll-behavior-inline: contain;
+  background: var(--spc-view-surface, var(--bg-surface));
+  color: var(--spc-view-text, var(--text-primary));
+}
+
+.viewport[data-compact] { max-height: min(48dvh, 22rem); }
+.viewport:focus-visible { outline: 2px solid var(--accent-color); outline-offset: -2px; }
+
+.table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  border-spacing: 0;
+  text-align: left;
+  font-size: .8125rem;
+  overflow-wrap: anywhere;
+}
+
+.table > thead,
+.table > thead > tr > th {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--table-header-bg, var(--bg-surface));
+  box-shadow: inset 0 -1px var(--border-light);
+}
+
+.table > thead > tr > th {
+  padding: .55rem .75rem;
+  font-size: .8125rem;
+  line-height: 1.3;
+  font-weight: 700;
+  white-space: normal;
+  color: var(--text-primary);
+}
+
+.table > tbody > tr > td:not([colspan]) {
+  padding: .5rem .625rem !important;
+}
+
+.table > tbody > tr > td > :where(input, select, textarea) { max-width: 100%; }

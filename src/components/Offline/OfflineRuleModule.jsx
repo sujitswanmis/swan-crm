@@ -107,7 +107,7 @@ const GROUP_SECTIONS = [
   }
 ];
 
-export default function OfflineRuleModule({ userRole = 'admin', userEmail = '' }) {
+export default function OfflineRuleModule({ userRole = 'admin', userEmail = '', masterView = false }) {
   const [isOnline, setIsOnline] = useState(true);
   const [offlineUsage, setOfflineUsage] = useState(() => getDailyOfflineUsage());
   const [monthlyUsage, setMonthlyUsage] = useState(() => getMonthlyOfflineUsage());
@@ -659,13 +659,14 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '' }
     <div className="py-1 w-full text-ink">
       
       {/* Top Banner & Header */}
-      <div className="mb-8 flex justify-between items-start flex-wrap gap-4">
+      <div className={masterView ? "crm-saas-card p-4 mb-4 flex justify-between items-center flex-wrap gap-4" : "mb-8 flex justify-between items-start flex-wrap gap-4"}>
         <div className="flex items-center gap-3 mb-1">
           <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center text-white shadow-md shrink-0">
             <ShieldCheck size={26} />
           </div>
           <div>
-            <h1 className="text-2xl font-extrabold m-0 text-ink">Offline Rule &amp; Policy Center</h1>
+            {masterView ? <h2 className="text-lg font-bold m-0">Offline rules &amp; sync policy</h2> :
+              <h1 className="text-2xl font-extrabold m-0 text-ink">Offline Rule &amp; Policy Center</h1>}
             <p className="m-0 text-sm text-muted">
               Configure offline permissions, daily &amp; monthly time quotas, and process-level toggles
             </p>
@@ -724,78 +725,65 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '' }
       )}
 
       {/* SECTION 1: MASTER SWITCH & QUOTA LIMITS */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem', marginBottom: '2rem' }}>
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 mb-8">
         
         {/* Master Switch Card */}
-        <div style={{
-          background: 'var(--card-bg, #ffffff)',
-          border: '1px solid var(--border-color, #e2e8f0)',
-          borderRadius: '14px',
-          padding: '1.5rem',
-          boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+        <div className={`crm-saas-card ${masterView ? 'p-4 sm:p-5' : 'p-6'}`}>
+          <div className="flex justify-between items-center mb-4">
             <div>
-              <span style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted, #64748b)', letterSpacing: '0.05em' }}>
+              <span className="text-xs font-bold text-muted tracking-wider uppercase">
                 MASTER SWITCH
               </span>
-              <h3 style={{ margin: '0.25rem 0 0 0', fontSize: '1.15rem', fontWeight: '700' }}>
+              <h3 className="m-0 mt-1 text-lg font-bold text-ink">
                 Enable Offline Mode
               </h3>
             </div>
             <button
+              type="button"
               onClick={() => {
                 setRules(r => ({ ...r, isOfflineEnabled: !r.isOfflineEnabled }));
                 setHasChanges(true);
               }}
-              style={{
-                background: 'none',
-                border: 'none',
-                cursor: 'pointer',
-                color: rules.isOfflineEnabled ? '#10b981' : '#94a3b8',
-                padding: 0,
-                display: 'flex',
-                alignItems: 'center'
-              }}
+              className={`bg-transparent border-0 cursor-pointer p-0 flex items-center transition-colors ${
+                rules.isOfflineEnabled ? 'text-emerald-500' : 'text-muted'
+              }`}
             >
               {rules.isOfflineEnabled ? <ToggleRight size={44} /> : <ToggleLeft size={44} />}
             </button>
           </div>
 
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted, #64748b)', lineHeight: 1.5, margin: '0 0 1rem 0' }}>
+          <p className="text-[0.85rem] text-muted leading-relaxed m-0 mb-4">
             {rules.isOfflineEnabled 
               ? '🟢 Offline mode is enabled. Previously cached data and implemented device-queued actions can work while disconnected.'
               : '🔴 Offline mode is globally DISABLED. The CRM operates in strict online-only mode; disconnected actions will prompt internet requirement.'}
           </p>
 
-          <div style={{
-            padding: '0.75rem 1rem',
-            borderRadius: '8px',
-            background: rules.isOfflineEnabled ? 'rgba(16, 185, 129, 0.08)' : 'rgba(239, 68, 68, 0.08)',
-            border: `1px solid ${rules.isOfflineEnabled ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)'}`,
-            fontSize: '0.8rem',
-            fontWeight: '600',
-            color: rules.isOfflineEnabled ? '#059669' : '#dc2626'
-          }}>
+          <div className={`px-4 py-3 rounded-lg border border-solid text-[0.8rem] font-semibold ${
+            rules.isOfflineEnabled
+              ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-700 dark:text-emerald-300'
+              : 'bg-red-500/10 border-red-500/25 text-red-700 dark:text-red-300'
+          }`}>
             Status: {rules.isOfflineEnabled ? 'Supported actions use the device queue when disconnected' : 'Offline queuing blocked'}
           </div>
 
-          <div style={{ marginTop: '1rem', paddingTop: '0.85rem', borderTop: '1px solid var(--border-color, #e2e8f0)', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8rem' }}>
-              <span style={{ fontWeight: '600', color: 'var(--text-color, #334155)' }}>Auto-Sync on Reconnect</span>
+          <div className="mt-4 pt-3.5 border-0 border-t border-solid border-line flex flex-col gap-2.5">
+            <div className="flex justify-between items-center text-[0.8rem]">
+              <span className="font-semibold text-ink">Auto-Sync on Reconnect</span>
               <button
                 type="button"
                 onClick={() => {
                   setRules(r => ({ ...r, autoSyncOnReconnect: !r.autoSyncOnReconnect }));
                   setHasChanges(true);
                 }}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: rules.autoSyncOnReconnect ? '#10b981' : '#94a3b8', padding: 0, display: 'flex', alignItems: 'center' }}
+                className={`bg-transparent border-0 cursor-pointer p-0 flex items-center transition-colors ${
+                  rules.autoSyncOnReconnect ? 'text-emerald-500' : 'text-muted'
+                }`}
               >
                 {rules.autoSyncOnReconnect ? <ToggleRight size={32} /> : <ToggleLeft size={32} />}
               </button>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8rem' }}>
-              <span style={{ fontWeight: '600', color: 'var(--text-color, #334155)' }}>Max Queue Items / Device</span>
+            <div className="flex justify-between items-center text-[0.8rem]">
+              <span className="font-semibold text-ink">Max Queue Items / Device</span>
               <input
                 type="number"
                 min="50"
@@ -807,35 +795,29 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '' }
                   setRules(r => ({ ...r, maxQueueItemsPerDevice: val }));
                   setHasChanges(true);
                 }}
-                style={{ width: '82px', padding: '0.25rem 0.45rem', borderRadius: '6px', border: '1px solid var(--border-color, #cbd5e1)', fontSize: '0.8rem', fontWeight: '700', textAlign: 'right' }}
+                className="crm-saas-input w-[84px] px-2 py-1 text-[0.8rem] font-bold text-right tabular-nums"
               />
             </div>
           </div>
         </div>
 
         {/* Daily Quota Control */}
-        <div style={{
-          background: 'var(--card-bg, #ffffff)',
-          border: '1px solid var(--border-color, #e2e8f0)',
-          borderRadius: '14px',
-          padding: '1.5rem',
-          boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+        <div className={`crm-saas-card ${masterView ? 'p-4 sm:p-5' : 'p-6'}`}>
+          <div className="flex justify-between items-center mb-2 gap-2">
             <div>
-              <span style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted, #64748b)', letterSpacing: '0.05em' }}>
+              <span className="text-xs font-bold text-muted tracking-wider uppercase">
                 TIME QUOTA
               </span>
-              <h3 style={{ margin: '0.25rem 0 0 0', fontSize: '1.15rem', fontWeight: '700' }}>
+              <h3 className="m-0 mt-1 text-lg font-bold text-ink">
                 Daily Offline Limit
               </h3>
             </div>
-            <span style={{ fontSize: '1.25rem', fontWeight: '800', color: '#2563eb' }}>
+            <span className="text-lg font-extrabold text-blue-600 dark:text-blue-400 tabular-nums shrink-0">
               {rules.dailyQuotaHours} Hours / Day
             </span>
           </div>
 
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted, #64748b)', margin: '0 0 1rem 0' }}>
+          <p className="text-[0.85rem] text-muted m-0 mb-4">
             Maximum consecutive/cumulative offline hours allowed for an employee in a single calendar day.
           </p>
 
@@ -850,63 +832,53 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '' }
               setRules(r => ({ ...r, dailyQuotaHours: val }));
               setHasChanges(true);
             }}
-            style={{ width: '100%', accentColor: '#2563eb', marginBottom: '0.75rem' }}
+            className="w-full accent-blue-600 mb-3 border-0"
           />
 
           {/* Quick Presets */}
-          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <div className="flex gap-2 flex-wrap">
             {[2, 4, 5, 8, 12].map(h => (
               <button
                 key={h}
+                type="button"
                 onClick={() => {
                   setRules(r => ({ ...r, dailyQuotaHours: h }));
                   setHasChanges(true);
                 }}
-                style={{
-                  padding: '0.25rem 0.6rem',
-                  fontSize: '0.75rem',
-                  fontWeight: '600',
-                  borderRadius: '6px',
-                  background: rules.dailyQuotaHours === h ? '#2563eb' : 'var(--bg-hover, #f1f5f9)',
-                  color: rules.dailyQuotaHours === h ? 'white' : 'var(--text-color, #334155)',
-                  border: '1px solid var(--border-color, #e2e8f0)',
-                  cursor: 'pointer'
-                }}
+                className={`px-2.5 py-1 text-xs font-semibold rounded-md border border-solid cursor-pointer transition-colors tabular-nums ${
+                  rules.dailyQuotaHours === h
+                    ? 'bg-blue-600 text-white border-blue-600'
+                    : 'bg-raised text-ink border-line hover:border-line-strong'
+                }`}
               >
                 {h}h
               </button>
             ))}
           </div>
 
-          <div style={{ marginTop: '0.85rem', fontSize: '0.75rem', color: 'var(--text-muted, #64748b)', display: 'flex', justifyContent: 'space-between' }}>
-            <span>Today Used: <strong>{offlineUsage.formattedUsed}</strong></span>
-            <span>Remaining: <strong>{offlineUsage.formattedRemaining}</strong></span>
+          <div className="mt-3.5 text-xs text-muted flex justify-between tabular-nums">
+            <span>Today Used: <strong className="text-ink">{offlineUsage.formattedUsed}</strong></span>
+            <span>Remaining: <strong className="text-ink">{offlineUsage.formattedRemaining}</strong></span>
           </div>
         </div>
 
         {/* Monthly Quota Control */}
-        <div style={{
-          background: 'var(--card-bg, #ffffff)',
-          border: '1px solid var(--border-color, #e2e8f0)',
-          borderRadius: '14px',
-          padding: '1.5rem',
-          boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+        <div className={`crm-saas-card ${masterView ? 'p-4 sm:p-5' : 'p-6'}`}>
+          <div className="flex justify-between items-center mb-2 gap-2">
             <div>
-              <span style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted, #64748b)', letterSpacing: '0.05em' }}>
+              <span className="text-xs font-bold text-muted tracking-wider uppercase">
                 MONTHLY CAP
               </span>
-              <h3 style={{ margin: '0.25rem 0 0 0', fontSize: '1.15rem', fontWeight: '700' }}>
+              <h3 className="m-0 mt-1 text-lg font-bold text-ink">
                 Monthly Offline Limit
               </h3>
             </div>
-            <span style={{ fontSize: '1.25rem', fontWeight: '800', color: '#7c3aed' }}>
+            <span className="text-lg font-extrabold text-purple-600 dark:text-purple-400 tabular-nums shrink-0">
               {rules.monthlyQuotaHours} Hours / Month
             </span>
           </div>
 
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted, #64748b)', margin: '0 0 1rem 0' }}>
+          <p className="text-[0.85rem] text-muted m-0 mb-4">
             Maximum monthly offline cumulative limit across the billing/calendar month.
           </p>
 
@@ -921,103 +893,76 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '' }
               setRules(r => ({ ...r, monthlyQuotaHours: val }));
               setHasChanges(true);
             }}
-            style={{ width: '100%', accentColor: '#7c3aed', marginBottom: '0.75rem' }}
+            className="w-full accent-purple-600 mb-3 border-0"
           />
 
           {/* Monthly Presets */}
-          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <div className="flex gap-2 flex-wrap">
             {[20, 40, 50, 80, 100].map(h => (
               <button
                 key={h}
+                type="button"
                 onClick={() => {
                   setRules(r => ({ ...r, monthlyQuotaHours: h }));
                   setHasChanges(true);
                 }}
-                style={{
-                  padding: '0.25rem 0.6rem',
-                  fontSize: '0.75rem',
-                  fontWeight: '600',
-                  borderRadius: '6px',
-                  background: rules.monthlyQuotaHours === h ? '#7c3aed' : 'var(--bg-hover, #f1f5f9)',
-                  color: rules.monthlyQuotaHours === h ? 'white' : 'var(--text-color, #334155)',
-                  border: '1px solid var(--border-color, #e2e8f0)',
-                  cursor: 'pointer'
-                }}
+                className={`px-2.5 py-1 text-xs font-semibold rounded-md border border-solid cursor-pointer transition-colors tabular-nums ${
+                  rules.monthlyQuotaHours === h
+                    ? 'bg-purple-600 text-white border-purple-600'
+                    : 'bg-raised text-ink border-line hover:border-line-strong'
+                }`}
               >
                 {h}h
               </button>
             ))}
           </div>
 
-          <div style={{ marginTop: '0.85rem', fontSize: '0.75rem', color: 'var(--text-muted, #64748b)', display: 'flex', justifyContent: 'space-between' }}>
-            <span>This Month Used: <strong>{monthlyUsage.hoursUsed}h</strong></span>
-            <span>Remaining: <strong>{monthlyUsage.hoursRemaining}h</strong></span>
+          <div className="mt-3.5 text-xs text-muted flex justify-between tabular-nums">
+            <span>This Month Used: <strong className="text-ink">{monthlyUsage.hoursUsed}h</strong></span>
+            <span>Remaining: <strong className="text-ink">{monthlyUsage.hoursRemaining}h</strong></span>
           </div>
         </div>
 
       </div>
 
       {/* SECTION 1B: MOBILE PULL-TO-REFRESH GESTURE POLICY */}
-      <div style={{
-        background: 'var(--card-bg, #ffffff)',
-        border: '1px solid var(--border-color, #e2e8f0)',
-        borderRadius: '14px',
-        padding: '1.5rem',
-        marginBottom: '2rem',
-        boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
-      }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem', marginBottom: '1rem' }}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem' }}>
-            <div style={{
-              width: '40px',
-              height: '40px',
-              borderRadius: '10px',
-              background: pullRefreshConfig.enabled ? 'rgba(37, 99, 235, 0.1)' : 'rgba(148, 163, 184, 0.14)',
-              color: pullRefreshConfig.enabled ? '#2563eb' : '#64748b',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0
-            }}>
+      <div className="crm-saas-card p-5 sm:p-6 mb-8">
+        <div className="flex justify-between items-start flex-wrap gap-4 mb-4">
+          <div className="flex items-start gap-3">
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+              pullRefreshConfig.enabled
+                ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400'
+                : 'bg-slate-500/15 text-muted'
+            }`}>
               <Smartphone size={20} />
             </div>
             <div>
-              <span style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted, #64748b)', letterSpacing: '0.05em' }}>
+              <span className="text-xs font-bold text-muted tracking-wider uppercase">
                 MOBILE GESTURE POLICY
               </span>
-              <h3 style={{ margin: '0.2rem 0 0 0', fontSize: '1.15rem', fontWeight: '700' }}>
+              <h3 className="m-0 mt-0.5 text-lg font-bold text-ink">
                 Mobile Pull-to-Refresh Gesture Policy
               </h3>
-              <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.84rem', color: 'var(--text-muted, #64748b)', lineHeight: 1.45 }}>
+              <p className="m-0 mt-1 text-[0.84rem] text-muted leading-relaxed">
                 Controls mobile browser &amp; Android App pull-down refresh distance and anti-flick protection. Changes sync automatically to all employee devices.
               </p>
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <span style={{
-              padding: '0.35rem 0.75rem',
-              borderRadius: '9999px',
-              fontSize: '0.78rem',
-              fontWeight: '700',
-              background: pullRefreshConfig.enabled ? 'rgba(37, 99, 235, 0.1)' : 'rgba(239, 68, 68, 0.08)',
-              color: pullRefreshConfig.enabled ? '#1d4ed8' : '#dc2626',
-              border: `1px solid ${pullRefreshConfig.enabled ? 'rgba(37, 99, 235, 0.25)' : 'rgba(239, 68, 68, 0.2)'}`
-            }}>
+          <div className="flex items-center gap-3">
+            <span className={`px-3 py-1 rounded-full text-xs font-bold border border-solid tabular-nums ${
+              pullRefreshConfig.enabled
+                ? 'bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/25'
+                : 'bg-red-500/10 text-red-700 dark:text-red-300 border-red-500/25'
+            }`}>
               {pullRefreshConfig.enabled ? `Total Pull: ${totalPullDistancePx}px` : 'Disabled'}
             </span>
             <button
               type="button"
               onClick={() => updatePullToRefresh({ enabled: !pullRefreshConfig.enabled })}
-              style={{
-                background: 'none',
-                border: 'none',
-                cursor: 'pointer',
-                color: pullRefreshConfig.enabled ? '#10b981' : '#94a3b8',
-                padding: 0,
-                display: 'flex',
-                alignItems: 'center'
-              }}
+              className={`bg-transparent border-0 cursor-pointer p-0 flex items-center transition-colors ${
+                pullRefreshConfig.enabled ? 'text-emerald-500' : 'text-muted'
+              }`}
               title={pullRefreshConfig.enabled ? 'Disable mobile pull-to-refresh' : 'Enable mobile pull-to-refresh'}
             >
               {pullRefreshConfig.enabled ? <ToggleRight size={42} /> : <ToggleLeft size={42} />}
@@ -1026,8 +971,8 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '' }
         </div>
 
         {/* Quick Sensitivity Presets */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1.15rem' }}>
-          <span style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted, #64748b)', marginRight: '0.25rem' }}>
+        <div className="flex items-center gap-2 flex-wrap mb-4">
+          <span className="text-xs font-bold text-muted mr-1">
             Quick Presets:
           </span>
           {[
@@ -1046,17 +991,11 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '' }
                 type="button"
                 disabled={!pullRefreshConfig.enabled}
                 onClick={() => updatePullToRefresh({ deadZonePx: preset.deadZonePx, pullThresholdPx: preset.pullThresholdPx })}
-                style={{
-                  padding: '0.32rem 0.7rem',
-                  fontSize: '0.75rem',
-                  fontWeight: '600',
-                  borderRadius: '6px',
-                  background: isActive ? '#2563eb' : 'var(--bg-hover, #f1f5f9)',
-                  color: isActive ? '#ffffff' : 'var(--text-color, #334155)',
-                  border: `1px solid ${isActive ? '#2563eb' : 'var(--border-color, #e2e8f0)'}`,
-                  cursor: pullRefreshConfig.enabled ? 'pointer' : 'not-allowed',
-                  opacity: pullRefreshConfig.enabled ? 1 : 0.55
-                }}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md border border-solid transition-colors tabular-nums ${
+                  isActive
+                    ? 'bg-blue-600 text-white border-blue-600'
+                    : 'bg-raised text-ink border-line hover:border-line-strong'
+                } ${pullRefreshConfig.enabled ? 'cursor-pointer opacity-100' : 'cursor-not-allowed opacity-55'}`}
               >
                 {preset.label}
               </button>
@@ -1065,17 +1004,12 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '' }
         </div>
 
         {/* Sliders Grid */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-          gap: '1rem',
-          opacity: pullRefreshConfig.enabled ? 1 : 0.55
-        }}>
+        <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 ${pullRefreshConfig.enabled ? 'opacity-100' : 'opacity-55'}`}>
           {/* 1. Dead-Zone Distance */}
-          <div style={{ padding: '0.9rem 1rem', borderRadius: '10px', background: 'var(--bg-hover, #f8fafc)', border: '1px solid var(--border-color, #e2e8f0)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
-              <span style={{ fontSize: '0.82rem', fontWeight: '700' }}>Dead-Zone Distance</span>
-              <span style={{ fontSize: '0.82rem', fontWeight: '800', color: '#2563eb' }}>{pullRefreshConfig.deadZonePx}px</span>
+          <div className="px-4 py-3.5 rounded-xl bg-raised border border-solid border-line">
+            <div className="flex justify-between items-center mb-1.5">
+              <span className="text-[0.82rem] font-bold text-ink">Dead-Zone Distance</span>
+              <span className="text-[0.82rem] font-extrabold text-blue-600 dark:text-blue-400 tabular-nums">{pullRefreshConfig.deadZonePx}px</span>
             </div>
             <input
               type="range"
@@ -1088,18 +1022,18 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '' }
                 const val = parseInt(e.target.value, 10);
                 updatePullToRefresh({ deadZonePx: Number.isNaN(val) ? 78 : val });
               }}
-              style={{ width: '100%', accentColor: '#2563eb', marginBottom: '0.35rem' }}
+              className="w-full accent-blue-600 mb-1.5 border-0"
             />
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #64748b)' }}>
+            <div className="text-[0.72rem] text-muted">
               Initial pull distance ignored before the refresh pill appears.
             </div>
           </div>
 
           {/* 2. Active Pull Distance */}
-          <div style={{ padding: '0.9rem 1rem', borderRadius: '10px', background: 'var(--bg-hover, #f8fafc)', border: '1px solid var(--border-color, #e2e8f0)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
-              <span style={{ fontSize: '0.82rem', fontWeight: '700' }}>Active Pull Distance</span>
-              <span style={{ fontSize: '0.82rem', fontWeight: '800', color: '#2563eb' }}>{pullRefreshConfig.pullThresholdPx}px</span>
+          <div className="px-4 py-3.5 rounded-xl bg-raised border border-solid border-line">
+            <div className="flex justify-between items-center mb-1.5">
+              <span className="text-[0.82rem] font-bold text-ink">Active Pull Distance</span>
+              <span className="text-[0.82rem] font-extrabold text-blue-600 dark:text-blue-400 tabular-nums">{pullRefreshConfig.pullThresholdPx}px</span>
             </div>
             <input
               type="range"
@@ -1112,18 +1046,18 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '' }
                 const val = parseInt(e.target.value, 10);
                 updatePullToRefresh({ pullThresholdPx: Number.isNaN(val) ? 195 : val });
               }}
-              style={{ width: '100%', accentColor: '#2563eb', marginBottom: '0.35rem' }}
+              className="w-full accent-blue-600 mb-1.5 border-0"
             />
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #64748b)' }}>
+            <div className="text-[0.72rem] text-muted">
               Drag distance after dead-zone required to reach 100% ready state.
             </div>
           </div>
 
           {/* 3. Min Gesture Time */}
-          <div style={{ padding: '0.9rem 1rem', borderRadius: '10px', background: 'var(--bg-hover, #f8fafc)', border: '1px solid var(--border-color, #e2e8f0)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
-              <span style={{ fontSize: '0.82rem', fontWeight: '700' }}>Min Gesture Time</span>
-              <span style={{ fontSize: '0.82rem', fontWeight: '800', color: '#7c3aed' }}>{pullRefreshConfig.minDurationMs}ms</span>
+          <div className="px-4 py-3.5 rounded-xl bg-raised border border-solid border-line">
+            <div className="flex justify-between items-center mb-1.5">
+              <span className="text-[0.82rem] font-bold text-ink">Min Gesture Time</span>
+              <span className="text-[0.82rem] font-extrabold text-purple-600 dark:text-purple-400 tabular-nums">{pullRefreshConfig.minDurationMs}ms</span>
             </div>
             <input
               type="range"
@@ -1136,18 +1070,18 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '' }
                 const val = parseInt(e.target.value, 10);
                 updatePullToRefresh({ minDurationMs: Number.isNaN(val) ? 450 : val });
               }}
-              style={{ width: '100%', accentColor: '#7c3aed', marginBottom: '0.35rem' }}
+              className="w-full accent-purple-600 mb-1.5 border-0"
             />
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #64748b)' }}>
+            <div className="text-[0.72rem] text-muted">
               Anti-flick guard rejecting quick accidental swipe jerks.
             </div>
           </div>
 
           {/* 4. Hold Time at 100% */}
-          <div style={{ padding: '0.9rem 1rem', borderRadius: '10px', background: 'var(--bg-hover, #f8fafc)', border: '1px solid var(--border-color, #e2e8f0)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
-              <span style={{ fontSize: '0.82rem', fontWeight: '700' }}>Hold Time at 100%</span>
-              <span style={{ fontSize: '0.82rem', fontWeight: '800', color: '#059669' }}>{pullRefreshConfig.minHoldMs}ms</span>
+          <div className="px-4 py-3.5 rounded-xl bg-raised border border-solid border-line">
+            <div className="flex justify-between items-center mb-1.5">
+              <span className="text-[0.82rem] font-bold text-ink">Hold Time at 100%</span>
+              <span className="text-[0.82rem] font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">{pullRefreshConfig.minHoldMs}ms</span>
             </div>
             <input
               type="range"
@@ -1160,9 +1094,9 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '' }
                 const val = parseInt(e.target.value, 10);
                 updatePullToRefresh({ minHoldMs: Number.isNaN(val) ? 150 : val });
               }}
-              style={{ width: '100%', accentColor: '#059669', marginBottom: '0.35rem' }}
+              className="w-full accent-emerald-600 mb-1.5 border-0"
             />
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #64748b)' }}>
+            <div className="text-[0.72rem] text-muted">
               Finger hold duration at 100% before releasing to trigger reload.
             </div>
           </div>
@@ -1170,47 +1104,32 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '' }
       </div>
 
       {/* SECTION 2: PROCESS-LEVEL PERMISSION MATRIX */}
-      <div style={{
-        background: 'var(--card-bg, #ffffff)',
-        border: '1px solid var(--border-color, #e2e8f0)',
-        borderRadius: '14px',
-        padding: '1.75rem',
-        marginBottom: '2rem',
-        boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
-      }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem' }}>
+      <div className="crm-saas-card p-5 sm:p-7 mb-8">
+        <div className="flex justify-between items-end flex-wrap gap-4 mb-5">
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Sliders size={20} style={{ color: '#2563eb' }} />
-              <h2 style={{ fontSize: '1.2rem', fontWeight: '800', margin: 0 }}>Process-Level Permissions (Group & Module Wise)</h2>
+            <div className="flex items-center gap-2">
+              <Sliders size={20} className="text-blue-600 dark:text-blue-400" />
+              <h2 className="text-lg font-extrabold m-0 text-ink">Process-Level Permissions (Group & Module Wise)</h2>
             </div>
-            <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.875rem', color: 'var(--text-muted, #64748b)' }}>
+            <p className="m-0 mt-1 text-sm text-muted">
               Organized by CRM Sidebar Groups and Modules — choose which workflows work offline.
             </p>
           </div>
 
           {/* Search + Status Filter Controls */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-            <div style={{ position: 'relative', minWidth: '220px' }}>
-              <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <div className="relative min-w-[220px]">
+              <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search module or permission..."
-                style={{
-                  width: '100%',
-                  padding: '0.45rem 0.75rem 0.45rem 2rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-color, #cbd5e1)',
-                  fontSize: '0.8rem',
-                  background: 'var(--card-bg, #ffffff)',
-                  color: 'var(--text-color, #1e293b)'
-                }}
+                className="crm-saas-input w-full py-1.5 pr-3 pl-8 text-[0.8rem]"
               />
             </div>
 
-            <div style={{ display: 'inline-flex', borderRadius: '8px', border: '1px solid var(--border-color, #cbd5e1)', overflow: 'hidden' }}>
+            <div className="crm-saas-pill-track">
               {[
                 { id: 'all', label: `All (${featureConfigs.length})` },
                 { id: 'enabled', label: `🟢 Offline (${featureConfigs.filter(f => Boolean(rules.features?.[f.key])).length})` },
@@ -1220,15 +1139,11 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '' }
                   key={st.id}
                   type="button"
                   onClick={() => setStatusFilter(st.id)}
-                  style={{
-                    padding: '0.42rem 0.7rem',
-                    fontSize: '0.75rem',
-                    fontWeight: statusFilter === st.id ? '700' : '500',
-                    border: 'none',
-                    cursor: 'pointer',
-                    background: statusFilter === st.id ? '#1e293b' : 'var(--card-bg, #ffffff)',
-                    color: statusFilter === st.id ? '#ffffff' : 'var(--text-muted, #475569)'
-                  }}
+                  className={`px-3 py-1.5 text-xs rounded-lg border-0 cursor-pointer transition-colors tabular-nums ${
+                    statusFilter === st.id
+                      ? 'font-bold bg-ink text-surface shadow-sm'
+                      : 'font-medium bg-transparent text-muted hover:text-ink'
+                  }`}
                 >
                   {st.label}
                 </button>
@@ -1238,7 +1153,7 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '' }
         </div>
 
         {/* Clean 6 Sidebar Group Filter Tabs */}
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1.5rem' }}>
+        <div className="flex gap-2 flex-wrap mb-6">
           {[
             { id: 'all', label: 'All Groups', count: featureConfigs.length },
             ...GROUP_SECTIONS.map((g) => ({
@@ -1251,29 +1166,18 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '' }
               key={cat.id}
               type="button"
               onClick={() => setCategoryFilter(cat.id)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                padding: '0.42rem 0.85rem',
-                borderRadius: '8px',
-                fontSize: '0.8rem',
-                fontWeight: categoryFilter === cat.id ? '700' : '500',
-                background: categoryFilter === cat.id ? '#2563eb' : 'var(--bg-hover, #f1f5f9)',
-                color: categoryFilter === cat.id ? '#ffffff' : 'var(--text-color, #334155)',
-                border: `1px solid ${categoryFilter === cat.id ? '#2563eb' : 'var(--border-color, #e2e8f0)'}`,
-                cursor: 'pointer',
-                transition: 'all 0.15s'
-              }}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[0.8rem] border border-solid cursor-pointer transition-all ${
+                categoryFilter === cat.id
+                  ? 'font-bold bg-blue-600 text-white border-blue-600'
+                  : 'font-medium bg-raised text-ink border-line hover:border-line-strong'
+              }`}
             >
               <span>{cat.label}</span>
-              <span style={{
-                fontSize: '0.7rem',
-                padding: '0.1rem 0.38rem',
-                borderRadius: '10px',
-                background: categoryFilter === cat.id ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.06)',
-                color: categoryFilter === cat.id ? '#ffffff' : 'var(--text-muted, #64748b)'
-              }}>
+              <span className={`text-[0.7rem] px-1.5 py-0.5 rounded-full tabular-nums ${
+                categoryFilter === cat.id
+                  ? 'bg-white/25 text-white'
+                  : 'bg-surface text-muted'
+              }`}>
                 {cat.count}
               </span>
             </button>
@@ -1281,7 +1185,7 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '' }
         </div>
 
         {/* Grouped Sections -> Module Sub-Groups -> Cards */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+        <div className="flex flex-col gap-6">
           {GROUP_SECTIONS
             .filter(g => categoryFilter === 'all' || categoryFilter === g.id)
             .map((group) => {
@@ -1312,80 +1216,46 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '' }
               return (
                 <div
                   key={group.id}
-                  style={{
-                    border: '1px solid var(--border-color, #e2e8f0)',
-                    borderRadius: '12px',
-                    overflow: 'hidden',
-                    background: 'var(--bg-surface, #ffffff)'
-                  }}
+                  className="border border-solid border-line rounded-xl overflow-hidden bg-surface"
                 >
                   {/* Group Header */}
                   <div
                     onClick={() => setCollapsedGroups(prev => ({ ...prev, [group.id]: !prev[group.id] }))}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      flexWrap: 'wrap',
-                      gap: '0.75rem',
-                      padding: '0.9rem 1.25rem',
-                      background: 'var(--bg-hover, #f8fafc)',
-                      borderBottom: isCollapsed ? 'none' : '1px solid var(--border-color, #e2e8f0)',
-                      cursor: 'pointer'
-                    }}
+                    className={`flex justify-between items-center flex-wrap gap-3 px-5 py-3.5 bg-raised cursor-pointer ${
+                      isCollapsed ? '' : 'border-0 border-b border-solid border-line'
+                    }`}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                      {isCollapsed ? <ChevronRight size={18} color="#64748b" /> : <ChevronDown size={18} color="#2563eb" />}
+                    <div className="flex items-center gap-2.5">
+                      {isCollapsed ? <ChevronRight size={18} className="text-muted" /> : <ChevronDown size={18} className="text-blue-600 dark:text-blue-400" />}
                       <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                          <span style={{ fontSize: '1rem', fontWeight: '800', color: 'var(--text-color, #0f172a)' }}>{group.label}</span>
-                          <span style={{
-                            fontSize: '0.72rem',
-                            fontWeight: '700',
-                            padding: '0.15rem 0.55rem',
-                            borderRadius: '9999px',
-                            background: enabledCount > 0 ? 'rgba(16, 185, 129, 0.12)' : 'rgba(148, 163, 184, 0.15)',
-                            color: enabledCount > 0 ? '#059669' : '#64748b'
-                          }}>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-base font-extrabold text-ink">{group.label}</span>
+                          <span className={`text-[0.72rem] font-bold px-2.5 py-0.5 rounded-full tabular-nums ${
+                            enabledCount > 0
+                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                              : 'bg-slate-500/15 text-muted'
+                          }`}>
                             {enabledCount} / {groupAllItems.length} Offline Enabled
                           </span>
                         </div>
-                        <div style={{ fontSize: '0.76rem', color: 'var(--text-muted, #64748b)', marginTop: '2px' }}>
+                        <div className="text-xs text-muted mt-0.5">
                           {group.desc}
                         </div>
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }} onClick={(e) => e.stopPropagation()}>
+                    <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                       <button
                         type="button"
                         onClick={() => updateGroupFeatures(groupAllItems.map(f => f.key), true)}
-                        style={{
-                          padding: '0.3rem 0.65rem',
-                          fontSize: '0.72rem',
-                          fontWeight: '600',
-                          borderRadius: '6px',
-                          border: '1px solid rgba(16, 185, 129, 0.35)',
-                          background: 'rgba(16, 185, 129, 0.08)',
-                          color: '#059669',
-                          cursor: 'pointer'
-                        }}
+                        className="px-2.5 py-1 text-xs font-semibold rounded-md border border-solid border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 cursor-pointer transition-colors"
                       >
                         Enable All
                       </button>
                       <button
                         type="button"
                         onClick={() => updateGroupFeatures(groupAllItems.map(f => f.key), false)}
-                        style={{
-                          padding: '0.3rem 0.65rem',
-                          fontSize: '0.72rem',
-                          fontWeight: '600',
-                          borderRadius: '6px',
-                          border: '1px solid var(--border-color, #cbd5e1)',
-                          background: 'var(--card-bg, #ffffff)',
-                          color: 'var(--text-muted, #475569)',
-                          cursor: 'pointer'
-                        }}
+                        className="crm-saas-btn-secondary border border-solid border-line-strong px-2.5 py-1 text-xs font-semibold cursor-pointer"
                       >
                         Online Only
                       </button>
@@ -1394,28 +1264,21 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '' }
 
                   {/* Module Sub-Sections inside this Group */}
                   {!isCollapsed && (
-                    <div style={{ padding: '1.15rem 1.25rem', display: 'flex', flexDirection: 'column', gap: '1.35rem' }}>
+                    <div className="p-5 flex flex-col gap-5">
                       {moduleSubGroups.map((mod) => {
                         const modEnabled = mod.items.filter(f => Boolean(rules.features?.[f.key])).length;
                         return (
                           <div key={mod.catId}>
-                            <div style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'space-between',
-                              marginBottom: '0.75rem',
-                              paddingBottom: '0.4rem',
-                              borderBottom: '1px dashed var(--border-color, #e2e8f0)'
-                            }}>
-                              <span style={{ fontSize: '0.82rem', fontWeight: '800', color: '#2563eb', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                            <div className="flex items-center justify-between mb-3 pb-1.5 border-0 border-b border-dashed border-line">
+                              <span className="text-[0.82rem] font-extrabold text-blue-600 dark:text-blue-400 uppercase tracking-wide">
                                 {mod.label}
                               </span>
-                              <span style={{ fontSize: '0.72rem', fontWeight: '600', color: 'var(--text-muted, #64748b)' }}>
+                              <span className="text-xs font-semibold text-muted tabular-nums">
                                 {modEnabled}/{mod.items.length} Offline
                               </span>
                             </div>
 
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '0.85rem' }}>
+                            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
                               {mod.items.map((feat) => {
                                 const IconComp = feat.icon;
                                 const isEnabled = Boolean(rules.features?.[feat.key]);
@@ -1423,46 +1286,34 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '' }
                                 return (
                                   <div
                                     key={feat.key}
-                                    style={{
-                                      display: 'flex',
-                                      justifyContent: 'space-between',
-                                      alignItems: 'flex-start',
-                                      padding: '0.95rem',
-                                      borderRadius: '10px',
-                                      background: isEnabled ? 'rgba(16, 185, 129, 0.03)' : 'rgba(241, 245, 249, 0.55)',
-                                      border: `1px solid ${isEnabled ? 'rgba(16, 185, 129, 0.28)' : 'var(--border-color, #e2e8f0)'}`,
-                                      transition: 'all 0.2s'
-                                    }}
+                                    className={`flex justify-between items-start p-4 rounded-xl border border-solid transition-all ${
+                                      isEnabled
+                                        ? 'bg-emerald-500/5 border-emerald-500/30'
+                                        : 'bg-raised/60 border-line'
+                                    }`}
                                   >
-                                    <div style={{ display: 'flex', gap: '0.75rem', paddingRight: '0.75rem' }}>
-                                      <div style={{
-                                        width: '34px',
-                                        height: '34px',
-                                        borderRadius: '8px',
-                                        background: isEnabled ? 'rgba(16, 185, 129, 0.12)' : 'rgba(148, 163, 184, 0.15)',
-                                        color: isEnabled ? '#10b981' : '#64748b',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        flexShrink: 0,
-                                        marginTop: '0.1rem'
-                                      }}>
+                                    <div className="flex gap-3 pr-3 min-w-0">
+                                      <div className={`w-8.5 h-8.5 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
+                                        isEnabled
+                                          ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                                          : 'bg-slate-500/15 text-muted'
+                                      }`}>
                                         <IconComp size={17} />
                                       </div>
-                                      <div>
-                                        <div style={{ fontWeight: '700', fontSize: '0.92rem', marginBottom: '0.2rem' }}>
+                                      <div className="min-w-0">
+                                        <div className="font-bold text-[0.92rem] text-ink mb-0.5">
                                           {feat.title}
                                         </div>
-                                        <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-muted, #64748b)', lineHeight: 1.4 }}>
+                                        <p className="m-0 text-[0.78rem] text-muted leading-snug">
                                           {feat.desc}
                                         </p>
                                         {feat.warning && (
-                                          <div style={{ marginTop: '0.35rem', fontSize: '0.7rem', color: '#d97706', fontWeight: '500' }}>
+                                          <div className="mt-1.5 text-[0.7rem] text-amber-600 dark:text-amber-400 font-medium">
                                             ⚠️ {feat.warning}
                                           </div>
                                         )}
                                         {!QUEUED_OFFLINE_ACTIONS.has(feat.key) && (
-                                          <div style={{ marginTop: '0.35rem', fontSize: '0.7rem', color: '#b45309', fontWeight: '600' }}>
+                                          <div className="mt-1.5 text-[0.7rem] text-amber-700 dark:text-amber-300 font-semibold">
                                             {feat.offlineSaveNotice || 'No offline save queue for this action. Internet is still required to submit changes.'}
                                           </div>
                                         )}
@@ -1472,14 +1323,9 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '' }
                                     <button
                                       type="button"
                                       onClick={() => updateFeature(feat.key, !isEnabled)}
-                                      style={{
-                                        background: 'none',
-                                        border: 'none',
-                                        cursor: 'pointer',
-                                        color: isEnabled ? '#10b981' : '#94a3b8',
-                                        padding: 0,
-                                        flexShrink: 0
-                                      }}
+                                      className={`bg-transparent border-0 cursor-pointer p-0 shrink-0 transition-colors ${
+                                        isEnabled ? 'text-emerald-500' : 'text-muted'
+                                      }`}
                                       title={isEnabled ? 'Click to require Online' : 'Click to allow Offline'}
                                     >
                                       {isEnabled ? <ToggleRight size={36} /> : <ToggleLeft size={36} />}
@@ -1499,21 +1345,21 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '' }
         </div>
 
         {/* Locked Cloud Operations */}
-        <div style={{ marginTop: '1.5rem', paddingTop: '1.5rem', borderTop: '1px solid var(--border-color, #e2e8f0)' }}>
-          <h4 style={{ fontSize: '0.85rem', fontWeight: '700', color: 'var(--text-muted, #64748b)', letterSpacing: '0.05em', marginBottom: '0.75rem' }}>
+        <div className="mt-6 pt-6 border-0 border-t border-solid border-line">
+          <h4 className="m-0 mb-3 text-[0.82rem] font-bold text-muted tracking-wider uppercase">
             MANDATORY ONLINE FEATURES (LOCKED BY SYSTEM ARCHITECTURE)
           </h4>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '0.75rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.6rem 0.85rem', borderRadius: '8px', background: 'rgba(239, 68, 68, 0.05)', border: '1px solid rgba(239, 68, 68, 0.15)', fontSize: '0.8rem', color: '#b91c1c' }}>
-              <Lock size={14} />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-lg bg-red-500/10 border border-solid border-red-500/20 text-[0.8rem] text-red-700 dark:text-red-300">
+              <Lock size={14} className="shrink-0" />
               <span><strong>VOIP Softphone Calls:</strong> Requires live Plivo WebRTC media stream</span>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.6rem 0.85rem', borderRadius: '8px', background: 'rgba(239, 68, 68, 0.05)', border: '1px solid rgba(239, 68, 68, 0.15)', fontSize: '0.8rem', color: '#b91c1c' }}>
-              <Lock size={14} />
+            <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-lg bg-red-500/10 border border-solid border-red-500/20 text-[0.8rem] text-red-700 dark:text-red-300">
+              <Lock size={14} className="shrink-0" />
               <span><strong>WhatsApp Broadcasts:</strong> Requires Meta Cloud API network gateway</span>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.6rem 0.85rem', borderRadius: '8px', background: 'rgba(239, 68, 68, 0.05)', border: '1px solid rgba(239, 68, 68, 0.15)', fontSize: '0.8rem', color: '#b91c1c' }}>
-              <Lock size={14} />
+            <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-lg bg-red-500/10 border border-solid border-red-500/20 text-[0.8rem] text-red-700 dark:text-red-300">
+              <Lock size={14} className="shrink-0" />
               <span><strong>Bulk File Import/Export:</strong> Requires heavy cloud database workers</span>
             </div>
           </div>
@@ -1521,104 +1367,80 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '' }
       </div>
 
       {/* SECTION 3: DEVICE STORAGE & PENDING SYNC QUEUE */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(350px, 1fr))', gap: '1.5rem' }}>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         
         {/* Device Cache Health */}
-        <div style={{
-          background: 'var(--card-bg, #ffffff)',
-          border: '1px solid var(--border-color, #e2e8f0)',
-          borderRadius: '14px',
-          padding: '1.5rem',
-          boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
-        }}>
-          <h3 style={{ fontSize: '1rem', fontWeight: '800', margin: '0 0 1rem 0', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <HardDrive size={18} style={{ color: '#10b981' }} />
+        <div className={`crm-saas-card ${masterView ? 'p-4 sm:p-5' : 'p-6'}`}>
+          <h3 className="text-base font-extrabold m-0 mb-4 flex items-center gap-2 text-ink">
+            <HardDrive size={18} className="text-emerald-500" />
             Device Local Storage Health (IndexedDB)
           </h3>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', fontSize: '0.85rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.6rem 0.85rem', background: 'var(--bg-hover, #f8fafc)', borderRadius: '8px' }}>
-              <span style={{ color: 'var(--text-muted, #64748b)' }}>Cached Leads on Device:</span>
-              <strong>{cachedLeadsCount.toLocaleString()} Records</strong>
+          <div className="flex flex-col gap-3 text-[0.85rem]">
+            <div className="flex justify-between px-3.5 py-2.5 bg-raised rounded-lg border border-solid border-line">
+              <span className="text-muted">Cached Leads on Device:</span>
+              <strong className="text-ink tabular-nums">{cachedLeadsCount.toLocaleString()} Records</strong>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.6rem 0.85rem', background: 'var(--bg-hover, #f8fafc)', borderRadius: '8px' }}>
-              <span style={{ color: 'var(--text-muted, #64748b)' }}>Cached Notes on Device:</span>
-              <strong>{cachedNotesCount.toLocaleString()} Notes</strong>
+            <div className="flex justify-between px-3.5 py-2.5 bg-raised rounded-lg border border-solid border-line">
+              <span className="text-muted">Cached Notes on Device:</span>
+              <strong className="text-ink tabular-nums">{cachedNotesCount.toLocaleString()} Notes</strong>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.6rem 0.85rem', background: 'var(--bg-hover, #f8fafc)', borderRadius: '8px' }}>
-              <span style={{ color: 'var(--text-muted, #64748b)' }}>Cached Checklists on Device:</span>
-              <strong>{cachedChecklistsCount.toLocaleString()} Tasks</strong>
+            <div className="flex justify-between px-3.5 py-2.5 bg-raised rounded-lg border border-solid border-line">
+              <span className="text-muted">Cached Checklists on Device:</span>
+              <strong className="text-ink tabular-nums">{cachedChecklistsCount.toLocaleString()} Tasks</strong>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.6rem 0.85rem', background: 'var(--bg-hover, #f8fafc)', borderRadius: '8px' }}>
-              <span style={{ color: 'var(--text-muted, #64748b)' }}>Cached Delegations on Device:</span>
-              <strong>{cachedDelegationsCount.toLocaleString()} Tasks</strong>
+            <div className="flex justify-between px-3.5 py-2.5 bg-raised rounded-lg border border-solid border-line">
+              <span className="text-muted">Cached Delegations on Device:</span>
+              <strong className="text-ink tabular-nums">{cachedDelegationsCount.toLocaleString()} Tasks</strong>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.6rem 0.85rem', background: 'var(--bg-hover, #f8fafc)', borderRadius: '8px' }}>
-              <span style={{ color: 'var(--text-muted, #64748b)' }}>Sync Architecture:</span>
-              <strong style={{ color: '#10b981' }}>Delta Sync (99% Egress Saved)</strong>
+            <div className="flex justify-between px-3.5 py-2.5 bg-raised rounded-lg border border-solid border-line">
+              <span className="text-muted">Sync Architecture:</span>
+              <strong className="text-emerald-600 dark:text-emerald-400">Delta Sync (99% Egress Saved)</strong>
             </div>
           </div>
         </div>
 
         {/* Live Queue Items */}
-        <div style={{
-          background: 'var(--card-bg, #ffffff)',
-          border: '1px solid var(--border-color, #e2e8f0)',
-          borderRadius: '14px',
-          padding: '1.5rem',
-          boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-            <h3 style={{ fontSize: '1rem', fontWeight: '800', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Database size={18} style={{ color: pendingQueue.length > 0 ? '#f59e0b' : '#3b82f6' }} />
+        <div className={`crm-saas-card ${masterView ? 'p-4 sm:p-5' : 'p-6'}`}>
+          <div className="flex justify-between items-center mb-4 gap-2">
+            <h3 className="text-base font-extrabold m-0 flex items-center gap-2 text-ink tabular-nums">
+              <Database size={18} className={pendingQueue.length > 0 ? 'text-amber-500' : 'text-blue-500'} />
               Live Device Sync Queue ({pendingQueue.length})
             </h3>
             {pendingQueue.length > 0 && (
-              <span style={{ fontSize: '0.75rem', padding: '0.2rem 0.5rem', borderRadius: '4px', background: 'rgba(245, 158, 11, 0.1)', color: '#d97706', fontWeight: '700' }}>
+              <span className="text-xs px-2 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold">
                 Pending Upload
               </span>
             )}
           </div>
 
           {pendingQueue.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '2rem 1rem', color: 'var(--text-muted, #64748b)' }}>
-              <CheckCircle2 size={32} style={{ color: '#10b981', margin: '0 auto 0.5rem auto' }} />
-              <div style={{ fontWeight: '600', fontSize: '0.9rem' }}>All Updates Synced</div>
-              <div style={{ fontSize: '0.75rem' }}>No pending offline changes on this device.</div>
+            <div className="text-center py-8 px-4 text-muted">
+              <CheckCircle2 size={32} className="text-emerald-500 mx-auto mb-2" />
+              <div className="font-semibold text-sm text-ink">All Updates Synced</div>
+              <div className="text-xs">No pending offline changes on this device.</div>
             </div>
           ) : (
-            <div style={{ maxHeight: '220px', overflowY: 'auto' }}>
+            <div className="max-h-[220px] overflow-y-auto">
               {pendingQueue.map((item, i) => (
-                <div key={item.queueId || i} style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: '0.75rem',
-                  padding: '0.55rem 0.75rem',
-                  borderBottom: '1px solid var(--border-color, #f1f5f9)',
-                  fontSize: '0.8rem'
-                }}>
-                  <div style={{ minWidth: 0, flex: 1 }}>
-                    <div style={{ fontWeight: '700', color: 'var(--text-color, #1e293b)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <div key={item.queueId || i} className="flex justify-between items-center gap-3 px-3 py-2 border-0 border-b border-solid border-line text-[0.8rem]">
+                  <div className="min-w-0 flex-1">
+                    <div className="font-bold text-ink truncate">
                       {item.title || `${item.entityType} (${item.actionType})`}
                     </div>
-                    <div style={{ fontSize: '0.7rem', color: 'var(--text-muted, #64748b)' }}>
+                    <div className="text-[0.7rem] text-muted tabular-nums">
                       {item.entityType} • {item.actionType} • {new Date(item.timestamp).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true })} IST
                     </div>
                     {item.lastError && (
-                      <div style={{ fontSize: '0.7rem', color: '#dc2626', marginTop: '2px', wordBreak: 'break-word' }}>
+                      <div className="text-[0.7rem] text-red-600 dark:text-red-400 mt-0.5 break-words">
                         ⚠️ {item.lastError}
                       </div>
                     )}
                   </div>
-                  <span style={{
-                    fontSize: '0.72rem',
-                    fontWeight: '700',
-                    padding: '0.15rem 0.45rem',
-                    borderRadius: '6px',
-                    background: item.lastError ? 'rgba(239, 68, 68, 0.1)' : 'rgba(245, 158, 11, 0.1)',
-                    color: item.lastError ? '#dc2626' : '#d97706',
-                    flexShrink: 0
-                  }}>
+                  <span className={`text-[0.72rem] font-bold px-2 py-0.5 rounded-md shrink-0 ${
+                    item.lastError
+                      ? 'bg-red-500/15 text-red-700 dark:text-red-300'
+                      : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                  }`}>
                     {item.lastError ? 'FAILED' : 'Queued'}
                   </span>
                 </div>
@@ -1627,15 +1449,15 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '' }
           )}
 
           {syncHistory.length > 0 && (
-            <div style={{ marginTop: '1rem', paddingTop: '0.85rem', borderTop: '1px solid var(--border-color, #e2e8f0)' }}>
-              <div style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted, #64748b)', marginBottom: '0.5rem' }}>
+            <div className="mt-4 pt-3.5 border-0 border-t border-solid border-line">
+              <div className="text-xs font-bold text-muted mb-2 tabular-nums">
                 RECENTLY SYNCHRONIZED ({syncHistory.length})
               </div>
-              <div style={{ maxHeight: '140px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+              <div className="max-h-[140px] overflow-y-auto flex flex-col gap-1.5">
                 {syncHistory.slice(0, 5).map((h, idx) => (
-                  <div key={h.id || idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem', padding: '0.35rem 0.5rem', background: 'var(--bg-hover, #f8fafc)', borderRadius: '6px' }}>
-                    <span style={{ fontWeight: '600', color: 'var(--text-color, #334155)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', paddingRight: '0.5rem' }}>{h.title}</span>
-                    <span style={{ color: '#16a34a', fontWeight: '600', flexShrink: 0 }}>
+                  <div key={h.id || idx} className="flex justify-between items-center text-xs px-2.5 py-1.5 bg-raised rounded-md border border-solid border-line">
+                    <span className="font-semibold text-ink truncate pr-2">{h.title}</span>
+                    <span className="text-emerald-600 dark:text-emerald-400 font-semibold shrink-0 tabular-nums">
                       ✓ {new Date(h.syncedAt).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true })}
                     </span>
                   </div>

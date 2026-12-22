@@ -25,7 +25,7 @@ export default function TeamCapacityPlannerView({
 
   if (loading) {
     return (
-      <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-secondary, #64748b)' }}>
+      <div className="text-center py-12 px-4 text-muted text-sm">
         Loading team capacity radar...
       </div>
     );
@@ -33,17 +33,10 @@ export default function TeamCapacityPlannerView({
 
   if (teamCapacity.length === 0) {
     return (
-      <div style={{
-        background: 'var(--bg-surface, #ffffff)',
-        borderRadius: '12px',
-        border: '1px solid var(--border-light, #e2e8f0)',
-        padding: '3rem 1.5rem',
-        textAlign: 'center',
-        color: 'var(--text-secondary, #64748b)'
-      }}>
-        <Users size={36} style={{ color: 'var(--text-secondary)', marginBottom: '0.75rem' }} />
-        <h4 style={{ margin: '0 0 0.35rem', fontSize: '1rem', fontWeight: 600 }}>No Team Planner Activity on {selectedDate}</h4>
-        <p style={{ margin: 0, fontSize: '0.85rem' }}>
+      <div className="crm-saas-card py-12 px-6 text-center text-muted">
+        <Users size={36} className="text-muted mb-3 mx-auto" />
+        <h4 className="m-0 mb-1.5 text-base font-semibold text-ink tabular-nums">No Team Planner Activity on {selectedDate}</h4>
+        <p className="m-0 text-sm text-muted">
           Team members have not yet scheduled tasks for this date, or no reporting members found.
         </p>
       </div>
@@ -53,9 +46,9 @@ export default function TeamCapacityPlannerView({
   return (
     <div className="flex flex-col gap-5">
       {/* Header Summary */}
-      <div className="bg-surface rounded-xl border border-line px-5 py-4 flex items-center justify-between flex-wrap gap-3 shadow-xs">
+      <div className="crm-saas-card px-5 py-4 flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-2.5">
-          <Users size={20} style={{ color: 'var(--task-accent)' }} className="shrink-0" />
+          <Users size={20} className="shrink-0 text-[var(--task-accent)]" />
           <div>
             <h4 className="m-0 text-base font-semibold text-ink tabular-nums">
               Team Workload &amp; Bandwidth Radar ({selectedDate})
@@ -68,15 +61,15 @@ export default function TeamCapacityPlannerView({
 
         <div className="flex items-center gap-4 text-xs text-ink flex-wrap">
           <div className="flex items-center gap-1.5">
-            <span style={{ background: 'var(--task-info)' }} className="w-2 h-2 rounded-full" />
+            <span className="w-2 h-2 rounded-full bg-[var(--task-info)]" />
             <span>Light (&lt;4h)</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span style={{ background: 'var(--task-success)' }} className="w-2 h-2 rounded-full" />
+            <span className="w-2 h-2 rounded-full bg-[var(--task-success)]" />
             <span>Balanced (4–8h)</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span style={{ background: 'var(--task-danger)' }} className="w-2 h-2 rounded-full" />
+            <span className="w-2 h-2 rounded-full bg-[var(--task-danger)]" />
             <span>Overloaded (&gt;8h)</span>
           </div>
         </div>
@@ -89,36 +82,35 @@ export default function TeamCapacityPlannerView({
           const estHours = member.estimated_hours || 0;
           const pctOf8Hours = Math.min(100, Math.round((estHours / 8) * 100));
 
-          let statusColor = 'var(--task-success)';
-          let statusBg = 'var(--task-success-bg)';
+          let barColorClass = 'bg-[var(--task-success)]';
+          let badgeClass = 'bg-[var(--task-success-bg)] text-[var(--task-success)] border-[var(--task-success-border)]';
           let statusLabel = 'Balanced Capacity';
           if (member.workload_status === 'OVERLOADED') {
-            statusColor = 'var(--task-danger)';
-            statusBg = 'var(--task-danger-bg)';
+            barColorClass = 'bg-[var(--task-danger)]';
+            badgeClass = 'bg-[var(--task-danger-bg)] text-[var(--task-danger)] border-[var(--task-danger-border)]';
             statusLabel = 'Overloaded (>8 hrs)';
           } else if (member.workload_status === 'LIGHT') {
-            statusColor = 'var(--task-info)';
-            statusBg = 'var(--task-info-bg)';
+            barColorClass = 'bg-[var(--task-info)]';
+            badgeClass = 'bg-[var(--task-info-bg)] text-[var(--task-info)] border-[var(--task-info-border)]';
             statusLabel = 'Available Bandwidth (<4 hrs)';
           }
 
           return (
             <div
               key={member.employee_email}
-              className="bg-surface rounded-xl border border-line overflow-hidden shadow-xs"
+              className="crm-saas-card overflow-hidden"
             >
               {/* Member Summary Row */}
               <div
                 className={`px-5 py-4 flex items-center justify-between flex-wrap gap-4 cursor-pointer transition ${
-                  isExpanded ? 'bg-canvas' : 'bg-transparent hover:bg-canvas/50'
+                  isExpanded ? 'bg-raised' : 'bg-transparent hover:bg-raised/60'
                 }`}
                 onClick={() => toggleExpand(member.employee_email)}
               >
                 {/* Left: Avatar + Name + Department */}
                 <div className="flex items-center gap-3 min-w-[220px]">
                   <div
-                    style={{ background: 'var(--task-accent-bg)', color: 'var(--task-accent)' }}
-                    className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm shrink-0"
+                    className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm shrink-0 bg-[var(--task-accent-bg)] text-[var(--task-accent)]"
                   >
                     {member.employee_name ? member.employee_name.charAt(0).toUpperCase() : 'E'}
                   </div>
@@ -138,10 +130,10 @@ export default function TeamCapacityPlannerView({
                     <span className="font-semibold text-ink">{estHours} hrs planned</span>
                     <span className="text-muted">{pctOf8Hours}% of 8h day</span>
                   </div>
-                  <div style={{ background: 'var(--task-track)' }} className="h-2 rounded-full overflow-hidden">
+                  <div className="h-2 rounded-full overflow-hidden bg-[var(--task-track)]">
                     <div
-                      style={{ width: `${pctOf8Hours}%`, background: statusColor }}
-                      className="h-full transition-all duration-300"
+                      style={{ width: `${pctOf8Hours}%` }}
+                      className={`h-full transition-all duration-300 ${barColorClass}`}
                     />
                   </div>
                 </div>
@@ -149,8 +141,7 @@ export default function TeamCapacityPlannerView({
                 {/* Right: Status Badge + Task Count + Chevron */}
                 <div className="flex items-center gap-4">
                   <span
-                    style={{ background: statusBg, color: statusColor }}
-                    className="text-xs font-semibold px-2.5 py-1 rounded-full inline-flex items-center gap-1"
+                    className={`${badgeClass} border border-solid text-xs font-semibold px-2.5 py-1 rounded-full inline-flex items-center gap-1`}
                   >
                     {member.workload_status === 'OVERLOADED' && <AlertTriangle size={12} className="shrink-0" />}
                     <span>{statusLabel}</span>
@@ -173,9 +164,9 @@ export default function TeamCapacityPlannerView({
 
               {/* Expanded Tasks List */}
               {isExpanded && (
-                <div className="px-5 py-4 border-t border-line bg-canvas flex flex-col gap-2">
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.25rem' }}>
-                    <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary, #475569)' }}>
+                <div className="px-5 py-4 border-0 border-t border-solid border-line bg-raised flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap mb-1">
+                    <span className="text-xs font-semibold text-muted tabular-nums">
                       Scheduled Tasks for {member.employee_name} ({member.tasks.length}):
                     </span>
                     <button
@@ -184,19 +175,7 @@ export default function TeamCapacityPlannerView({
                         e.stopPropagation();
                         onAssignTaskToMember(member);
                       }}
-                      style={{
-                        padding: '0.3rem 0.65rem',
-                        borderRadius: '6px',
-                        border: '1px solid var(--task-accent-border)',
-                        background: 'var(--task-action)',
-                        color: '#ffffff',
-                        fontSize: '0.75rem',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.25rem'
-                      }}
+                      className="crm-saas-btn-primary py-1.5 px-3 text-xs cursor-pointer inline-flex items-center gap-1"
                     >
                       <Plus size={13} /> Assign Task
                     </button>
@@ -205,32 +184,22 @@ export default function TeamCapacityPlannerView({
                   {member.tasks.map(t => (
                     <div
                       key={t.id}
-                      style={{
-                        padding: '0.6rem 0.85rem',
-                        borderRadius: '6px',
-                        border: '1px solid var(--border-light, #e2e8f0)',
-                        background: 'var(--bg-surface, #ffffff)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        fontSize: '0.8rem'
-                      }}
+                      className="px-3.5 py-2.5 rounded-lg border border-solid border-line bg-surface flex items-center justify-between gap-3 flex-wrap text-xs"
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        <span style={{
-                          width: '8px',
-                          height: '8px',
-                          borderRadius: '50%',
-                          background: t.status === 'COMPLETED' ? 'var(--task-success)' : 'var(--task-warning)'
-                        }} />
-                        <span style={{ fontWeight: 500, color: t.status === 'COMPLETED' ? 'var(--text-secondary)' : 'var(--text-primary, #1e293b)' }}>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className={`w-2 h-2 rounded-full shrink-0 ${
+                            t.status === 'COMPLETED' ? 'bg-[var(--task-success)]' : 'bg-[var(--task-warning)]'
+                          }`}
+                        />
+                        <span className={`font-medium ${t.status === 'COMPLETED' ? 'text-muted' : 'text-ink'}`}>
                           {t.title}
                         </span>
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', fontSize: '0.75rem', color: 'var(--text-secondary, #64748b)' }}>
+                      <div className="flex items-center gap-3 text-xs text-muted tabular-nums shrink-0">
                         {t.time_slot_start && <span>{t.time_slot_start}</span>}
                         <span>{t.estimated_minutes}m</span>
-                        <span style={{ fontWeight: 600, color: t.status === 'COMPLETED' ? 'var(--task-success)' : 'var(--task-info)' }}>
+                        <span className={`font-semibold ${t.status === 'COMPLETED' ? 'text-[var(--task-success)]' : 'text-[var(--task-info)]'}`}>
                           {t.status}
                         </span>
                       </div>

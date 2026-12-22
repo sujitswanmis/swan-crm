@@ -20,12 +20,58 @@ export function isTrackingActivityPosition(lat, lng) {
     (Math.abs(latitude) > 0.01 || Math.abs(longitude) > 0.01);
 }
 
-// Derive movement once from the existing cleaned daily geometry. Visit intervals
-// can overlap; they never contribute distance or create extra travel segments.
-export function buildTrackingActivityTimeline({ date, timeline = [], polyline = [], trackedRoadKm }) {
+// GPS sample times determine the intervals. Matched roads supply distances
+// only. Visits are annotations and do not contribute a second time interval.
+export function buildTrackingActivityTimeline({ date, timeline = [], polyline = [], trackedRoadKm, intervals, dutyWindows = [] }) {
   const rows = timeline.map((event, index) => ({ ...event, sourceEventIndex: index, activityKey: `${date}:event:${index}` }));
   const points = polyline.map((point, index) => ({ ...point, ms: trackingActivityTimeMs(point.time), index }))
     .sort((a, b) => (Number.isFinite(a.ms) ? a.ms : Infinity) - (Number.isFinite(b.ms) ? b.ms : Infinity));
+  if (intervals) {
+    for (const [index, part] of intervals.entries()) {
+      const { type, startTime, endTime, lat, lng } = part;
+      if (type === 'stoppage' && rows.some(r => r.type === type && r.startTime === startTime && r.endTime === endTime)) continue;
+      const elapsed = trackingActivityTimeMs(endTime) - trackingActivityTimeMs(startTime);
+      if (!(elapsed > 0)) continue;
+      rows.push({ type, activityKey: `${date}:interval:${index}`, startTime, endTime, lat, lng,
+        durationMins: elapsed / 60000, distanceKm: type === 'travel' ? part.distanceMeters / 1000 : null,
+        offlineRecorded: Boolean(part.offlineRecorded) });
+    }
+  } else {
+    appendGeometryEvents(rows, points, timeline, date);
+  }
+  // A punch marks a duty boundary, not a GPS sample. Show uncovered time
+  // at either end without drawing a trip or counting an off-duty interval.
+  const addBoundaryGap = (start, end) => {
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end - start <= (intervals ? 0 : 300000)) return;
+    rows.push({ type: 'signal_gap', boundary: true, activityKey: `${date}:boundary:${start}`,
+      startTime: new Date(start).toISOString(), endTime: new Date(end).toISOString(),
+      durationMins: (end - start) / 60000, distanceKm: null });
+  };
+  for (const { inMs, outMs } of dutyWindows) {
+    const within = points.filter(p => Number.isFinite(p.ms) && (inMs == null || p.ms >= inMs - (intervals ? 0 : 60000))
+      && (outMs == null || p.ms <= outMs + (intervals ? 0 : 10000)));
+    if (!within.length) addBoundaryGap(inMs, outMs);
+    else {
+      addBoundaryGap(inMs, within[0].ms);
+      addBoundaryGap(within[within.length - 1].ms, outMs);
+    }
+  }
+  const trips = rows.filter(row => row.type === 'travel');
+  if (!intervals && trips.length === 1 && !rows.some(row => row.type === 'signal_gap') && trackedRoadKm != null && Number.isFinite(Number(trackedRoadKm)) && Number(trackedRoadKm) > 0) {
+    // With one continuous daily journey, the existing tracked-road metric is
+    // authoritative; avoid adding tiny stitching chords to the displayed km.
+    trips[0].distanceKm = Number(trackedRoadKm);
+  }
+  const rank = { punch_in: 0, stoppage: 1, visit: 2, travel: 3, signal_gap: 3, low_movement: 3, gps_jump: 3, punch_out: 4 };
+  return rows.sort((a, b) => {
+    const left = trackingActivityTimeMs(a.startTime || a.checkInTime);
+    const right = trackingActivityTimeMs(b.startTime || b.checkInTime);
+    return (Number.isFinite(left) ? left : Infinity) - (Number.isFinite(right) ? right : Infinity) || (rank[a.type] ?? 5) - (rank[b.type] ?? 5);
+  });
+}
+
+// Compatibility for routes that predate recorded intervals.
+function appendGeometryEvents(rows, points, timeline, date) {
   const stops = timeline.filter(event => event.type === 'stoppage').map(event => ({
     start: trackingActivityTimeMs(event.startTime), end: trackingActivityTimeMs(event.endTime),
   })).filter(stop => Number.isFinite(stop.start) && stop.end >= stop.start);
@@ -46,16 +92,17 @@ export function buildTrackingActivityTimeline({ date, timeline = [], polyline = 
         IST_DAY.format(new Date(a.ms)) !== date || IST_DAY.format(new Date(b.ms)) !== date) { finish(); continue; }
     // Road-matching chunk boundaries can share a timestamp. They are not stops
     // and cannot contribute measurable travel at an instantaneous time jump.
-    if (b.ms === a.ms) continue;
+    if (b.offDutyBreak) { finish(); continue; }
+    if (b.ms === a.ms) { if (b.isBlindGap) finish(); continue; }
     const meters = haversineMeters(a.lat, a.lng, b.lat, b.lng);
     const seconds = (b.ms - a.ms) / 1000;
     const isBlindGap = b.isBlindGap !== undefined
       ? Boolean(b.isBlindGap)
       : (meters > 1000 || (meters >= 30 && seconds > 300));
-    if (meters >= 30 && isBlindGap) {
+    if (isBlindGap) {
       finish();
       rows.push({ type: 'signal_gap', activityKey: `${date}:gap:${i}`, startTime: new Date(a.ms).toISOString(),
-        endTime: new Date(b.ms).toISOString(), durationMins: seconds / 60, distanceKm: null, lat: Number(b.lat), lng: Number(b.lng) });
+        endTime: new Date(b.ms).toISOString(), durationMins: seconds / 60, distanceKm: null, ...(b.suspectJump ? { suspectJump: true } : {}), lat: Number(b.lat), lng: Number(b.lng) });
       continue;
     }
     // Never allow a travel interval to enter or span across an authoritative stoppage window
@@ -103,18 +150,6 @@ export function buildTrackingActivityTimeline({ date, timeline = [], polyline = 
     movement.offlineRecorded ||= Boolean(b.isOffline && !isBlindGap);
   }
   finish();
-  const trips = rows.filter(row => row.type === 'travel');
-  if (trips.length === 1 && !rows.some(row => row.type === 'signal_gap') && trackedRoadKm != null && Number.isFinite(Number(trackedRoadKm)) && Number(trackedRoadKm) > 0) {
-    // With one continuous daily journey, the existing tracked-road metric is
-    // authoritative; avoid adding tiny stitching chords to the displayed km.
-    trips[0].distanceKm = Number(trackedRoadKm);
-  }
-  const rank = { punch_in: 0, stoppage: 1, visit: 2, travel: 3, signal_gap: 3, punch_out: 4 };
-  return rows.sort((a, b) => {
-    const left = trackingActivityTimeMs(a.startTime || a.checkInTime);
-    const right = trackingActivityTimeMs(b.startTime || b.checkInTime);
-    return (Number.isFinite(left) ? left : Infinity) - (Number.isFinite(right) ? right : Infinity) || (rank[a.type] ?? 5) - (rank[b.type] ?? 5);
-  });
 }
 
 function stableVisitPayload(value) {
@@ -155,7 +190,7 @@ function groupRepeatedVisitSubmissions(rows, submissions) {
   return grouped;
 }
 
-export async function enrichTrackingActivityTimeline({ date, timeline = [], polyline = [], trackedRoadKm, visits = [], tasks = [], resolveAddress }) {
+export async function enrichTrackingActivityTimeline({ date, timeline = [], polyline = [], trackedRoadKm, intervals, dutyWindows, visits = [], tasks = [], resolveAddress }) {
   const submissions = new Map(visits.map(visit => [visit.id, visit]));
   const taskMap = new Map(tasks.map(task => [task.id, task]));
   const enriched = groupRepeatedVisitSubmissions(timeline.map(event => {
@@ -194,5 +229,5 @@ export async function enrichTrackingActivityTimeline({ date, timeline = [], poly
     }
   }
   await Promise.all(Array.from({ length: Math.min(2, pending.length) }, worker));
-  return buildTrackingActivityTimeline({ date, polyline, trackedRoadKm, timeline: enriched });
+  return buildTrackingActivityTimeline({ date, polyline, trackedRoadKm, intervals, dutyWindows, timeline: enriched });
 }

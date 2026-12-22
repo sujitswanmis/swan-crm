@@ -6,10 +6,10 @@ import { getEmployeesMaster } from '@/app/actions/employee';
 import { transliterateToHinglish } from './hinglishUtils';
 
 const PRIORITY_OPTIONS = [
-  { id: 'URGENT_IMPORTANT', label: '🔥 Urgent & Important (Do First)', color: 'var(--task-danger)', bg: 'var(--task-danger-bg)' },
-  { id: 'IMPORTANT_NOT_URGENT', label: '⭐ Important, Not Urgent (Schedule)', color: 'var(--task-info)', bg: 'var(--task-info-bg)' },
-  { id: 'URGENT_NOT_IMPORTANT', label: '⚡ Urgent, Not Important (Delegate)', color: 'var(--task-warning)', bg: 'var(--task-warning-bg)' },
-  { id: 'LOW', label: '☕ Low Priority (Eliminate / Leisure)', color: 'var(--text-secondary)', bg: 'var(--bg-subtle)' }
+  { id: 'URGENT_IMPORTANT', label: '🔥 Urgent & Important (Do First)', activeClass: 'border-2 border-solid border-[var(--task-danger)] bg-[var(--task-danger-bg)] text-[var(--task-danger)] font-semibold' },
+  { id: 'IMPORTANT_NOT_URGENT', label: '⭐ Important, Not Urgent (Schedule)', activeClass: 'border-2 border-solid border-[var(--task-info)] bg-[var(--task-info-bg)] text-[var(--task-info)] font-semibold' },
+  { id: 'URGENT_NOT_IMPORTANT', label: '⚡ Urgent, Not Important (Delegate)', activeClass: 'border-2 border-solid border-[var(--task-warning)] bg-[var(--task-warning-bg)] text-[var(--task-warning)] font-semibold' },
+  { id: 'LOW', label: '☕ Low Priority (Eliminate / Leisure)', activeClass: 'border-2 border-solid border-line-strong bg-raised text-ink font-semibold' }
 ];
 
 const REQUEST_CHANNELS = [
@@ -37,6 +37,7 @@ function formatDurationHuman(mins) {
 }
 
 export default function QuickTaskModal({
+  plannerView = false,
   isOpen,
   onClose,
   onSave,
@@ -310,19 +311,17 @@ export default function QuickTaskModal({
 
   return (
     <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/65 backdrop-blur-xs p-3 sm:p-4"
+      className="crm-saas-modal-backdrop z-[9999] p-3 sm:p-4"
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
-      <div className="bg-surface text-ink border border-line rounded-2xl w-full max-w-[560px] max-h-[90vh] overflow-y-auto shadow-2xl flex flex-col">
+      <div data-task-dialog={plannerView || undefined} className="crm-saas-modal w-full max-w-[560px] max-h-[90vh] overflow-y-auto flex flex-col">
         {/* Modal Header */}
         <div
-          style={{ background: 'var(--task-accent-bg)' }}
-          className="px-5 py-4 border-b border-line flex items-center justify-between gap-3 shrink-0"
+          className="bg-[var(--task-accent-bg)] px-5 py-4 border-0 border-b border-solid border-line flex items-center justify-between gap-3 shrink-0"
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <div
-              style={{ background: 'var(--task-action)' }}
-              className="w-9 h-9 rounded-xl text-white flex items-center justify-center shrink-0 shadow-xs"
+              className="bg-[var(--task-action)] w-9 h-9 rounded-xl text-white flex items-center justify-center shrink-0 shadow-xs"
             >
               <Sparkles size={18} />
             </div>
@@ -339,7 +338,7 @@ export default function QuickTaskModal({
             type="button"
             aria-label="Close modal"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-muted hover:text-ink hover:bg-surface/60 transition cursor-pointer shrink-0"
+            className="p-1.5 rounded-lg border-0 bg-transparent text-muted hover:text-ink hover:bg-surface/60 transition cursor-pointer shrink-0"
           >
             <X size={20} />
           </button>
@@ -349,8 +348,7 @@ export default function QuickTaskModal({
         <form onSubmit={handleSubmit} className="p-4 sm:p-6 flex flex-col gap-5">
           {errorMsg && (
             <div
-              style={{ background: 'var(--task-danger-bg)', color: 'var(--task-danger)' }}
-              className="px-4 py-3 rounded-lg text-[13px] flex items-center gap-2"
+              className="bg-[var(--task-danger-bg)] text-[var(--task-danger)] border border-solid border-[var(--task-danger-border)] px-4 py-3 rounded-lg text-[13px] flex items-center gap-2"
             >
               <AlertCircle size={16} className="shrink-0" />
               <span>{errorMsg}</span>
@@ -358,11 +356,11 @@ export default function QuickTaskModal({
           )}
 
           {/* Top Segmented Mode Selector: Self vs Inward */}
-          <div className="flex items-center bg-canvas border border-line p-1 rounded-xl gap-1">
+          <div className="crm-saas-pill-track flex items-center w-full">
             <button
               type="button"
               onClick={() => handleModeChange('SELF')}
-              className={`flex-1 py-2 px-3 rounded-lg text-[13px] flex items-center justify-center gap-1.5 cursor-pointer transition ${
+              className={`flex-1 py-2 px-3 rounded-lg border-0 text-[13px] flex items-center justify-center gap-1.5 cursor-pointer transition ${
                 taskMode === 'SELF'
                   ? 'bg-surface text-ink font-bold shadow-xs'
                   : 'bg-transparent text-muted font-medium hover:text-ink'
@@ -374,10 +372,9 @@ export default function QuickTaskModal({
             <button
               type="button"
               onClick={() => handleModeChange('INWARD')}
-              style={taskMode === 'INWARD' ? { background: 'var(--task-action)', color: '#ffffff' } : undefined}
-              className={`flex-1 py-2 px-3 rounded-lg text-[13px] flex items-center justify-center gap-1.5 cursor-pointer transition ${
+              className={`flex-1 py-2 px-3 rounded-lg border-0 text-[13px] flex items-center justify-center gap-1.5 cursor-pointer transition ${
                 taskMode === 'INWARD'
-                  ? 'font-bold shadow-sm'
+                  ? 'bg-[var(--task-action)] text-white font-bold shadow-sm'
                   : 'bg-transparent text-muted font-medium hover:text-ink'
               }`}
             >
@@ -387,20 +384,12 @@ export default function QuickTaskModal({
 
           {/* Inward Requester & Channel Block (Shown only when 'किसी ने काम बताया' selected) */}
           {taskMode === 'INWARD' && (
-            <div style={{
-              background: 'var(--bg-page)',
-              border: '1.5px solid var(--task-accent-border)',
-              borderRadius: '10px',
-              padding: '0.85rem 1rem',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '0.75rem'
-            }}>
+            <div className="bg-canvas border border-solid border-[var(--task-accent-border)] rounded-xl px-4 py-3.5 flex flex-col gap-3">
               {/* Combobox Search Input */}
-              <div ref={dropdownRef} style={{ position: 'relative' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
-                  <label style={{ fontSize: '0.825rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                    👤 काम किसने बताया? (Search user or type custom) <span style={{ color: 'var(--task-danger)' }}>*</span>
+              <div ref={dropdownRef} className="relative">
+                <div className="flex items-center justify-between mb-1.5 gap-2">
+                  <label className="text-[13px] font-semibold text-ink">
+                    👤 काम किसने बताया? (Search user or type custom) <span className="text-[var(--task-danger)]">*</span>
                   </label>
                   {requesterSearch && (
                     <button
@@ -409,14 +398,14 @@ export default function QuickTaskModal({
                         setRequesterSearch('');
                         setFormData(prev => ({ ...prev, requested_by_name: '' }));
                       }}
-                      style={{ background: 'transparent', border: 'none', color: 'var(--task-accent)', fontSize: '0.75rem', cursor: 'pointer', fontWeight: 500 }}
+                      className="bg-transparent border-0 text-[var(--task-accent)] text-xs cursor-pointer font-medium hover:underline"
                     >
                       Clear
                     </button>
                   )}
                 </div>
 
-                <div style={{ position: 'relative' }}>
+                <div className="relative">
                   <input
                     type="text"
                     value={requesterSearch}
@@ -427,46 +416,16 @@ export default function QuickTaskModal({
                     }}
                     onFocus={() => setIsDropdownOpen(true)}
                     placeholder="Search employee by name/dept, or type custom..."
-                    style={{
-                      width: '100%',
-                      padding: '0.58rem 2.2rem 0.58rem 0.85rem',
-                      borderRadius: '8px',
-                      border: '1.5px solid var(--task-accent-border)',
-                      background: 'var(--bg-surface)',
-                      color: 'var(--text-primary)',
-                      fontSize: '0.85rem',
-                      fontWeight: 500,
-                      outline: 'none'
-                    }}
+                    className="crm-saas-input border border-solid border-[var(--task-accent-border)] w-full py-2.5 pr-9 pl-3.5 text-[13.5px] font-medium"
                   />
-                  <div style={{
-                    position: 'absolute',
-                    right: '10px',
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    pointerEvents: 'none',
-                    color: 'var(--text-secondary)'
-                  }}>
+                  <div className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-muted">
                     <Search size={15} />
                   </div>
                 </div>
 
                 {/* Dropdown Menu */}
                 {isDropdownOpen && (
-                  <div style={{
-                    position: 'absolute',
-                    top: 'calc(100% + 4px)',
-                    left: 0,
-                    right: 0,
-                    background: 'var(--bg-surface)',
-                    border: '1px solid var(--border-light)',
-                    borderRadius: '8px',
-                    boxShadow: '0 10px 25px rgba(0,0,0,0.12)',
-                    maxHeight: '220px',
-                    overflowY: 'auto',
-                    zIndex: 100,
-                    padding: '4px'
-                  }}>
+                  <div className="absolute top-[calc(100%+4px)] left-0 right-0 bg-surface border border-solid border-line rounded-xl shadow-lg max-h-[220px] overflow-y-auto z-[100] p-1">
                     {/* Top Item: Use Custom Typed Name */}
                     {requesterSearch.trim() && (
                       <div
@@ -474,19 +433,7 @@ export default function QuickTaskModal({
                           setFormData(prev => ({ ...prev, requested_by_name: requesterSearch.trim() }));
                           setIsDropdownOpen(false);
                         }}
-                        style={{
-                          padding: '0.55rem 0.75rem',
-                          borderRadius: '6px',
-                          background: 'var(--task-accent-bg)',
-                          color: 'var(--task-accent)',
-                          fontSize: '0.825rem',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                          marginBottom: '4px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.45rem'
-                        }}
+                        className="px-3 py-2 rounded-lg bg-[var(--task-accent-bg)] text-[var(--task-accent)] text-[13px] font-semibold cursor-pointer mb-1 flex items-center gap-2 hover:opacity-90 transition"
                       >
                         <span>✍️</span>
                         <span>Use custom: <strong>"{requesterSearch.trim()}"</strong></span>
@@ -507,47 +454,18 @@ export default function QuickTaskModal({
                               setFormData(prev => ({ ...prev, requested_by_name: fullName }));
                               setIsDropdownOpen(false);
                             }}
-                            style={{
-                              padding: '0.5rem 0.75rem',
-                              borderRadius: '6px',
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'space-between',
-                              fontSize: '0.825rem',
-                              transition: 'background 0.1s ease'
-                            }}
-                            onMouseEnter={(e) => e.currentTarget.style.background = 'var(--bg-subtle)'}
-                            onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
+                            className="px-3 py-2 rounded-lg cursor-pointer flex items-center justify-between gap-2 text-[13px] bg-transparent hover:bg-raised transition"
                           >
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                              <div style={{
-                                width: '26px',
-                                height: '26px',
-                                borderRadius: '50%',
-                                background: 'var(--task-accent-bg)',
-                                color: 'var(--task-accent)',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                fontSize: '0.75rem',
-                                fontWeight: 700
-                              }}>
+                            <div className="flex items-center gap-2 min-w-0">
+                              <div className="w-[26px] h-[26px] rounded-full bg-[var(--task-accent-bg)] text-[var(--task-accent)] flex items-center justify-center text-xs font-bold shrink-0">
                                 {displayName.charAt(0).toUpperCase()}
                               </div>
-                              <div>
-                                <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{displayName}</div>
-                                <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>{emp.email}</div>
+                              <div className="min-w-0">
+                                <div className="font-semibold text-ink truncate">{displayName}</div>
+                                <div className="text-[11px] text-muted truncate">{emp.email}</div>
                               </div>
                             </div>
-                            <span style={{
-                              fontSize: '0.7rem',
-                              padding: '2px 6px',
-                              borderRadius: '4px',
-                              background: 'var(--bg-subtle)',
-                              color: 'var(--text-secondary)',
-                              fontWeight: 500
-                            }}>
+                            <span className="text-[11px] px-1.5 py-0.5 rounded-md bg-raised text-muted font-medium shrink-0">
                               {dept}
                             </span>
                           </div>
@@ -555,7 +473,7 @@ export default function QuickTaskModal({
                       })
                     ) : (
                       !requesterSearch.trim() && (
-                        <div style={{ padding: '0.75rem', textAlign: 'center', color: 'var(--text-secondary)', fontSize: '0.8rem' }}>
+                        <div className="p-3 text-center text-muted text-xs">
                           Start typing to search users...
                         </div>
                       )
@@ -566,10 +484,10 @@ export default function QuickTaskModal({
 
               {/* Permanently Visible Request Channel Pills */}
               <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                <label className="block text-xs font-semibold text-muted mb-1.5">
                   माध्यम (Request Channel):
                 </label>
-                <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                <div className="flex gap-1.5 flex-wrap">
                   {REQUEST_CHANNELS.map(ch => {
                     const isSelected = formData.requested_by_channel === ch.id;
                     return (
@@ -577,20 +495,11 @@ export default function QuickTaskModal({
                         key={ch.id}
                         type="button"
                         onClick={() => setFormData(prev => ({ ...prev, requested_by_channel: ch.id }))}
-                        style={{
-                          padding: '0.35rem 0.65rem',
-                          borderRadius: '6px',
-                          border: isSelected ? '1.5px solid var(--task-accent-border)' : '1px solid var(--border-light)',
-                          background: isSelected ? 'var(--task-info-bg)' : 'var(--bg-surface)',
-                          color: isSelected ? 'var(--task-accent)' : 'var(--text-secondary)',
-                          fontSize: '0.75rem',
-                          fontWeight: isSelected ? 600 : 500,
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.3rem',
-                          transition: 'all 0.15s ease'
-                        }}
+                        className={`px-2.5 py-1.5 rounded-lg border border-solid text-xs cursor-pointer flex items-center gap-1 transition ${
+                          isSelected
+                            ? 'border-[var(--task-accent-border)] bg-[var(--task-info-bg)] text-[var(--task-accent)] font-semibold'
+                            : 'border-line bg-surface text-muted font-medium hover:text-ink'
+                        }`}
                       >
                         <span>{ch.label}</span>
                       </button>
@@ -602,35 +511,19 @@ export default function QuickTaskModal({
           )}
 
           {/* Voice Typing Language Quick Bar */}
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            background: 'var(--bg-subtle, #f8fafc)',
-            border: '1px solid var(--border-light, #e2e8f0)',
-            borderRadius: '8px',
-            padding: '0.4rem 0.75rem',
-            gap: '0.5rem',
-            flexWrap: 'wrap'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary, #64748b)' }}>
+          <div className="flex items-center justify-between bg-raised border border-solid border-line rounded-xl px-3 py-2 gap-2 flex-wrap">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-muted">
               <span>🎙️ Voice Language:</span>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+            <div className="flex items-center gap-1.5 flex-wrap">
               <button
                 type="button"
                 onClick={() => handleVoiceLangChange('en-IN')}
-                style={{
-                  padding: '0.22rem 0.6rem',
-                  borderRadius: '6px',
-                  border: voiceLang === 'en-IN' ? '1.5px solid var(--task-accent, #6366f1)' : '1px solid var(--border-light, #cbd5e1)',
-                  background: voiceLang === 'en-IN' ? 'var(--task-accent-bg, #eff6ff)' : 'var(--bg-surface, #ffffff)',
-                  color: voiceLang === 'en-IN' ? 'var(--task-accent, #4f46e5)' : 'var(--text-secondary, #64748b)',
-                  fontWeight: voiceLang === 'en-IN' ? 700 : 500,
-                  fontSize: '0.74rem',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease'
-                }}
+                className={`px-2.5 py-1 rounded-lg border border-solid text-xs cursor-pointer transition ${
+                  voiceLang === 'en-IN'
+                    ? 'border-[var(--task-accent)] bg-[var(--task-accent-bg)] text-[var(--task-accent)] font-bold'
+                    : 'border-line bg-surface text-muted font-medium hover:text-ink'
+                }`}
                 title="Speak English or Hinglish -> Writes in clean English Alphabet (A-Z)"
               >
                 🔤 Hinglish / English (A-Z)
@@ -639,17 +532,11 @@ export default function QuickTaskModal({
               <button
                 type="button"
                 onClick={() => handleVoiceLangChange('hi-IN')}
-                style={{
-                  padding: '0.22rem 0.6rem',
-                  borderRadius: '6px',
-                  border: voiceLang === 'hi-IN' ? '1.5px solid var(--task-accent, #6366f1)' : '1px solid var(--border-light, #cbd5e1)',
-                  background: voiceLang === 'hi-IN' ? 'var(--task-accent-bg, #eff6ff)' : 'var(--bg-surface, #ffffff)',
-                  color: voiceLang === 'hi-IN' ? 'var(--task-accent, #4f46e5)' : 'var(--text-secondary, #64748b)',
-                  fontWeight: voiceLang === 'hi-IN' ? 700 : 500,
-                  fontSize: '0.74rem',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease'
-                }}
+                className={`px-2.5 py-1 rounded-lg border border-solid text-xs cursor-pointer transition ${
+                  voiceLang === 'hi-IN'
+                    ? 'border-[var(--task-accent)] bg-[var(--task-accent-bg)] text-[var(--task-accent)] font-bold'
+                    : 'border-line bg-surface text-muted font-medium hover:text-ink'
+                }`}
                 title="Speak in Hindi -> Writes in Devanagari Hindi (अ-क)"
               >
                 🇮🇳 हिन्दी (अ-क)
@@ -658,17 +545,11 @@ export default function QuickTaskModal({
               <button
                 type="button"
                 onClick={() => handleVoiceLangChange('en-US')}
-                style={{
-                  padding: '0.22rem 0.6rem',
-                  borderRadius: '6px',
-                  border: voiceLang === 'en-US' ? '1.5px solid var(--task-accent, #6366f1)' : '1px solid var(--border-light, #cbd5e1)',
-                  background: voiceLang === 'en-US' ? 'var(--task-accent-bg, #eff6ff)' : 'var(--bg-surface, #ffffff)',
-                  color: voiceLang === 'en-US' ? 'var(--task-accent, #4f46e5)' : 'var(--text-secondary, #64748b)',
-                  fontWeight: voiceLang === 'en-US' ? 700 : 500,
-                  fontSize: '0.74rem',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease'
-                }}
+                className={`px-2.5 py-1 rounded-lg border border-solid text-xs cursor-pointer transition ${
+                  voiceLang === 'en-US'
+                    ? 'border-[var(--task-accent)] bg-[var(--task-accent-bg)] text-[var(--task-accent)] font-bold'
+                    : 'border-line bg-surface text-muted font-medium hover:text-ink'
+                }`}
                 title="Speak in English US -> Pure US English"
               >
                 🇺🇸 English (US)
@@ -678,27 +559,18 @@ export default function QuickTaskModal({
 
           {/* Title */}
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
-              <label style={{ fontSize: '0.85rem', fontWeight: 600 }}>
-                Task Title <span style={{ color: 'var(--task-danger)' }}>*</span>
+            <div className="flex items-center justify-between mb-1.5 gap-2">
+              <label className="text-[13.5px] font-semibold text-ink">
+                Task Title <span className="text-[var(--task-danger)]">*</span>
               </label>
               <button
                 type="button"
                 onClick={() => startVoiceTyping('title')}
-                style={{
-                  background: listeningField === 'title' ? 'var(--task-danger-bg)' : 'var(--bg-page)',
-                  border: listeningField === 'title' ? '1.5px solid var(--task-danger)' : '1px solid var(--border-light)',
-                  borderRadius: '6px',
-                  padding: '0.2rem 0.6rem',
-                  fontSize: '0.75rem',
-                  fontWeight: 600,
-                  color: listeningField === 'title' ? 'var(--task-danger)' : 'var(--text-secondary)',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  transition: 'all 0.15s ease'
-                }}
+                className={`rounded-lg px-2.5 py-1 border border-solid text-xs font-semibold cursor-pointer flex items-center gap-1.5 transition ${
+                  listeningField === 'title'
+                    ? 'bg-[var(--task-danger-bg)] border-[var(--task-danger)] text-[var(--task-danger)]'
+                    : 'bg-raised border-line text-muted hover:text-ink'
+                }`}
                 title={voiceLang === 'hi-IN' ? "माइक से बोलकर लिखें (हिन्दी Devanagari)" : "Speak to Type (English / Hinglish)"}
               >
                 <span>{listeningField === 'title' ? '🔴' : '🎙️'}</span>
@@ -711,42 +583,26 @@ export default function QuickTaskModal({
               placeholder="e.g. Daily MIS Report / Client Pricing Review / Call Customer"
               value={formData.title}
               onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-              style={{
-                width: '100%',
-                padding: '0.65rem 0.85rem',
-                borderRadius: '8px',
-                border: listeningField === 'title' ? '1.5px solid var(--task-danger)' : '1px solid var(--border-light, #cbd5e1)',
-                background: 'var(--bg-surface, #ffffff)',
-                color: 'var(--text-primary, #1e293b)',
-                fontSize: '0.9rem',
-                outline: 'none'
-              }}
+              className={`crm-saas-input border border-solid w-full px-3.5 py-2.5 text-sm ${
+                listeningField === 'title' ? 'border-[var(--task-danger)]' : ''
+              }`}
             />
           </div>
 
           {/* Description */}
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
-              <label style={{ fontSize: '0.85rem', fontWeight: 600 }}>
+            <div className="flex items-center justify-between mb-1.5 gap-2">
+              <label className="text-[13.5px] font-semibold text-ink">
                 Description / Action Steps
               </label>
               <button
                 type="button"
                 onClick={() => startVoiceTyping('description')}
-                style={{
-                  background: listeningField === 'description' ? 'var(--task-danger-bg)' : 'var(--bg-page)',
-                  border: listeningField === 'description' ? '1.5px solid var(--task-danger)' : '1px solid var(--border-light)',
-                  borderRadius: '6px',
-                  padding: '0.2rem 0.6rem',
-                  fontSize: '0.75rem',
-                  fontWeight: 600,
-                  color: listeningField === 'description' ? 'var(--task-danger)' : 'var(--text-secondary)',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  transition: 'all 0.15s ease'
-                }}
+                className={`rounded-lg px-2.5 py-1 border border-solid text-xs font-semibold cursor-pointer flex items-center gap-1.5 transition ${
+                  listeningField === 'description'
+                    ? 'bg-[var(--task-danger-bg)] border-[var(--task-danger)] text-[var(--task-danger)]'
+                    : 'bg-raised border-line text-muted hover:text-ink'
+                }`}
                 title={voiceLang === 'hi-IN' ? "माइक से बोलकर लिखें (हिन्दी Devanagari)" : "Speak to Type (English / Hinglish)"}
               >
                 <span>{listeningField === 'description' ? '🔴' : '🎙️'}</span>
@@ -758,49 +614,33 @@ export default function QuickTaskModal({
               placeholder="Key notes, links, or deliverables expected..."
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              style={{
-                width: '100%',
-                padding: '0.6rem 0.85rem',
-                borderRadius: '8px',
-                border: listeningField === 'description' ? '1.5px solid var(--task-danger)' : '1px solid var(--border-light, #cbd5e1)',
-                background: 'var(--bg-surface, #ffffff)',
-                color: 'var(--text-primary, #1e293b)',
-                fontSize: '0.85rem',
-                outline: 'none',
-                resize: 'vertical'
-              }}
+              className={`crm-saas-input border border-solid w-full px-3.5 py-2.5 text-[13.5px] resize-y ${
+                listeningField === 'description' ? 'border-[var(--task-danger)]' : ''
+              }`}
             />
           </div>
 
           {/* Date & Time Slot Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '1rem' }}>
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-4">
             {/* Planned Date */}
             <div>
-              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
-                Planned Date (IST) <span style={{ color: 'var(--task-danger)' }}>*</span>
+              <label className="block text-[13.5px] font-semibold text-ink mb-1.5">
+                Planned Date (IST) <span className="text-[var(--task-danger)]">*</span>
               </label>
-              <div style={{ position: 'relative' }}>
+              <div className="relative">
                 <input
                   type="date"
                   required
                   value={formData.planned_date}
                   onChange={(e) => setFormData({ ...formData, planned_date: e.target.value })}
-                  style={{
-                    width: '100%',
-                    padding: '0.6rem 0.85rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light, #cbd5e1)',
-                    background: 'var(--bg-surface, #ffffff)',
-                    color: 'var(--text-primary, #1e293b)',
-                    fontSize: '0.85rem'
-                  }}
+                  className="crm-saas-input border border-solid w-full px-3 py-2.5 text-[13.5px] tabular-nums"
                 />
               </div>
             </div>
 
             {/* Time Slot Start */}
             <div>
-              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
+              <label className="block text-[13.5px] font-semibold text-ink mb-1.5">
                 Start Slot
               </label>
               <select
@@ -813,15 +653,7 @@ export default function QuickTaskModal({
                     time_slot_end: start ? getNextSlot(start) : ''
                   });
                 }}
-                style={{
-                  width: '100%',
-                  padding: '0.6rem 0.85rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light, #cbd5e1)',
-                  background: 'var(--bg-surface, #ffffff)',
-                  color: 'var(--text-primary, #1e293b)',
-                  fontSize: '0.85rem'
-                }}
+                className="crm-saas-input border border-solid w-full px-3 py-2.5 text-[13.5px] tabular-nums cursor-pointer"
               >
                 <option value="">Anytime (No Time-Block)</option>
                 {TIME_SLOT_OPTIONS.map((slot) => (
@@ -832,22 +664,14 @@ export default function QuickTaskModal({
 
             {/* Time Slot End */}
             <div>
-              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
+              <label className="block text-[13.5px] font-semibold text-ink mb-1.5">
                 End Slot
               </label>
               <select
                 value={formData.time_slot_end}
                 onChange={(e) => setFormData({ ...formData, time_slot_end: e.target.value })}
                 disabled={!formData.time_slot_start}
-                style={{
-                  width: '100%',
-                  padding: '0.6rem 0.85rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light, #cbd5e1)',
-                  background: 'var(--bg-surface, #ffffff)',
-                  color: 'var(--text-primary, #1e293b)',
-                  fontSize: '0.85rem'
-                }}
+                className="crm-saas-input border border-solid w-full px-3 py-2.5 text-[13.5px] tabular-nums cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 <option value="">Auto / Flexible</option>
                 {TIME_SLOT_OPTIONS.map((slot) => (
@@ -859,10 +683,10 @@ export default function QuickTaskModal({
 
           {/* Priority (Eisenhower Quadrants) */}
           <div>
-            <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.45rem' }}>
-              Priority & Eisenhower Quadrant
+            <label className="block text-[13.5px] font-semibold text-ink mb-2">
+              Priority &amp; Eisenhower Quadrant
             </label>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {PRIORITY_OPTIONS.map((opt) => {
                 const isSelected = formData.priority === opt.id;
                 return (
@@ -870,24 +694,14 @@ export default function QuickTaskModal({
                     key={opt.id}
                     type="button"
                     onClick={() => setFormData({ ...formData, priority: opt.id })}
-                    style={{
-                      textAlign: 'left',
-                      padding: '0.65rem 0.75rem',
-                      borderRadius: '8px',
-                      border: isSelected ? `2px solid ${opt.color}` : '1px solid var(--border-light, #e2e8f0)',
-                      background: isSelected ? opt.bg : 'var(--bg-surface, #ffffff)',
-                      color: isSelected ? opt.color : 'var(--text-primary, #1e293b)',
-                      fontWeight: isSelected ? 600 : 400,
-                      fontSize: '0.8rem',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      transition: 'all 0.15s ease'
-                    }}
+                    className={`text-left px-3 py-2.5 rounded-xl text-xs cursor-pointer flex items-center justify-between gap-2 transition ${
+                      isSelected
+                        ? opt.activeClass
+                        : 'border border-solid border-line bg-surface text-ink font-normal hover:border-line-strong'
+                    }`}
                   >
                     <span>{opt.label}</span>
-                    {isSelected && <Check size={14} style={{ flexShrink: 0 }} />}
+                    {isSelected && <Check size={14} className="shrink-0" />}
                   </button>
                 );
               })}
@@ -896,12 +710,12 @@ export default function QuickTaskModal({
 
           {/* Estimated Duration */}
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
-              <label style={{ fontSize: '0.85rem', fontWeight: 600 }}>
+            <div className="flex items-center justify-between mb-1.5 gap-2">
+              <label className="text-[13.5px] font-semibold text-ink">
                 Est. Duration (Minutes)
               </label>
               {isCustomDuration && (
-                <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--task-accent)' }}>
+                <span className="text-xs font-semibold text-[var(--task-accent)] tabular-nums">
                   ⏱️ {formatDurationHuman(formData.estimated_minutes)}
                 </span>
               )}
@@ -920,15 +734,7 @@ export default function QuickTaskModal({
                   setFormData({ ...formData, estimated_minutes: parseInt(val, 10) });
                 }
               }}
-              style={{
-                width: '100%',
-                padding: '0.6rem 0.85rem',
-                borderRadius: '8px',
-                border: '1px solid var(--border-light, #cbd5e1)',
-                background: 'var(--bg-surface, #ffffff)',
-                color: 'var(--text-primary, #1e293b)',
-                fontSize: '0.85rem'
-              }}
+              className="crm-saas-input border border-solid w-full px-3.5 py-2.5 text-[13.5px] cursor-pointer"
             >
               <option value={15}>15 mins (Quick task)</option>
               <option value={30}>30 mins (Standard)</option>
@@ -941,18 +747,8 @@ export default function QuickTaskModal({
 
             {/* Custom Minutes Input */}
             {isCustomDuration && (
-              <div style={{
-                marginTop: '0.5rem',
-                padding: '0.65rem 0.85rem',
-                background: 'var(--bg-page)',
-                border: '1.5px dashed var(--task-accent-border)',
-                borderRadius: '8px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.75rem',
-                flexWrap: 'wrap'
-              }}>
-                <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+              <div className="mt-2 px-3.5 py-2.5 bg-canvas border border-dashed border-[var(--task-accent-border)] rounded-xl flex items-center gap-3 flex-wrap">
+                <span className="text-xs font-semibold text-muted">
                   Enter Minutes:
                 </span>
                 <input
@@ -966,20 +762,10 @@ export default function QuickTaskModal({
                     setFormData({ ...formData, estimated_minutes: isNaN(parsed) ? '' : parsed });
                   }}
                   placeholder="e.g. 20, 75, 180"
-                  style={{
-                    width: '110px',
-                    padding: '0.45rem 0.65rem',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-surface)',
-                    fontSize: '0.85rem',
-                    fontWeight: 700,
-                    color: 'var(--text-primary)',
-                    outline: 'none'
-                  }}
+                  className="crm-saas-input border border-solid w-[110px] px-2.5 py-1.5 text-[13.5px] font-bold tabular-nums"
                 />
-                <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>minutes</span>
-                <div style={{ marginLeft: 'auto', fontSize: '0.825rem', fontWeight: 700, color: 'var(--task-accent)' }}>
+                <span className="text-xs text-muted">minutes</span>
+                <div className="ml-auto text-[13px] font-bold text-[var(--task-accent)] tabular-nums">
                   ➔ {formatDurationHuman(formData.estimated_minutes)}
                 </div>
               </div>
@@ -987,19 +773,18 @@ export default function QuickTaskModal({
           </div>
 
           {/* Modal Actions */}
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-line mt-2 shrink-0">
+          <div className="flex items-center justify-end gap-3 pt-4 border-0 border-t border-solid border-line mt-2 shrink-0">
             <button
               type="button"
               onClick={onClose}
-              className="px-5 py-2 rounded-lg border border-line bg-transparent text-muted hover:text-ink text-sm font-semibold cursor-pointer transition"
+              className="crm-saas-btn-secondary border border-solid px-5 py-2 text-sm cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              style={{ background: 'var(--task-action)' }}
-              className="px-6 py-2 rounded-lg text-white font-semibold text-sm cursor-pointer shadow-sm inline-flex items-center gap-2 hover:opacity-95 transition disabled:opacity-60 disabled:cursor-not-allowed"
+              className="px-6 py-2 rounded-xl border-0 bg-[var(--task-action)] text-white font-semibold text-sm cursor-pointer shadow-sm inline-flex items-center gap-2 hover:opacity-95 transition disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {saving ? 'Saving...' : (taskToEdit ? 'Update Task' : 'Add to Plan')}
             </button>

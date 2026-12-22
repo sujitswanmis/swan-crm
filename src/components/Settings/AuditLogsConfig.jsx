@@ -308,83 +308,75 @@ export default function AuditLogsConfig() {
     document.body.removeChild(link);
   };
 
-  // Format action badge style
-  const getActionBadgeStyle = (action = '') => {
+  // Format action badge classes (theme-safe across light, dark & custom themes)
+  const getActionBadgeClass = (action = '') => {
     const act = action.toLowerCase();
     if (act.includes('delete') || act.includes('revoke') || act.includes('terminate')) {
-      return { background: '#fee2e2', color: '#b91c1c', border: '1px solid #fecaca' };
+      return 'bg-[var(--spc-view-danger-bg)] text-[var(--spc-view-danger)] border-[var(--spc-view-danger-border)]';
     }
     if (act.includes('create') || act.includes('add') || act.includes('register') || act.includes('insert')) {
-      return { background: '#dcfce7', color: '#15803d', border: '1px solid #bbf7d0' };
+      return 'bg-[var(--spc-view-success-bg)] text-[var(--spc-view-success)] border-[var(--spc-view-success-border)]';
     }
     if (act.includes('update') || act.includes('edit') || act.includes('assign') || act.includes('change') || act.includes('stage')) {
-      return { background: '#e0f2fe', color: '#0369a1', border: '1px solid #bae6fd' };
+      return 'bg-[var(--spc-view-info-bg)] text-[var(--spc-view-info)] border-[var(--spc-view-info-border)]';
     }
     if (act.includes('export') || act.includes('import') || act.includes('download')) {
-      return { background: '#f3e8ff', color: '#7e22ce', border: '1px solid #e9d5ff' };
+      return 'bg-[var(--spc-view-violet-bg)] text-[var(--spc-view-violet)] border-[var(--spc-view-violet-border)]';
     }
     if (act.includes('login') || act.includes('logout') || act.includes('auth') || act.includes('password')) {
-      return { background: '#fef3c7', color: '#b45309', border: '1px solid #fde68a' };
+      return 'bg-[var(--spc-view-warning-bg)] text-[var(--spc-view-warning)] border-[var(--spc-view-warning-border)]';
     }
-    return { background: 'var(--bg-surface)', color: 'var(--text-secondary)', border: '1px solid var(--border-light)' };
+    return 'bg-view-raised text-view-muted border-view-border';
   };
 
-  // Format module badge style
-  const getModuleBadgeStyle = (module = '') => {
+  // Format module badge classes (theme-safe across light, dark & custom themes)
+  const getModuleBadgeClass = (module = '') => {
     const mod = module.toLowerCase();
-    if (mod.includes('lead')) return { background: '#e0e7ff', color: '#4338ca' };
-    if (mod.includes('team')) return { background: '#fce7f3', color: '#be185d' };
-    if (mod.includes('settings')) return { background: '#ffedd5', color: '#c2410c' };
-    if (mod.includes('auth')) return { background: '#fef9c3', color: '#a16207' };
-    if (mod.includes('report') || mod.includes('data')) return { background: '#ccfbf1', color: '#0f766e' };
-    if (mod.includes('messag')) return { background: '#d1fae5', color: '#047857' };
-    if (mod.includes('call')) return { background: '#e0f2fe', color: '#0284c7' };
-    return { background: 'var(--th-filtered-bg)', color: 'var(--text-secondary)' };
+    if (mod.includes('lead')) return 'bg-indigo-500/10 text-[var(--spc-view-info)] border-indigo-500/25';
+    if (mod.includes('team')) return 'bg-pink-500/10 text-[var(--spc-view-danger)] border-pink-500/25';
+    if (mod.includes('settings')) return 'bg-[var(--spc-view-warning-bg)] text-[var(--spc-view-warning)] border-[var(--spc-view-warning-border)]';
+    if (mod.includes('auth')) return 'bg-amber-500/10 text-[var(--spc-view-warning)] border-amber-500/25';
+    if (mod.includes('report') || mod.includes('data')) return 'bg-teal-500/10 text-[var(--spc-view-success)] border-teal-500/25';
+    if (mod.includes('messag')) return 'bg-[var(--spc-view-success-bg)] text-[var(--spc-view-success)] border-[var(--spc-view-success-border)]';
+    if (mod.includes('call')) return 'bg-[var(--spc-view-info-bg)] text-[var(--spc-view-info)] border-[var(--spc-view-info-border)]';
+    return 'bg-view-raised text-view-muted border-view-border';
   };
 
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
   return (
-    <div style={{ padding: '1.5rem', width: '100%', boxSizing: 'border-box' }}>
+    <div className="p-6 w-full box-border flex flex-col gap-6">
       
       {/* Header Bar */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
+      <div className="flex justify-between items-start flex-wrap gap-4">
         <div>
-          <h2 style={{ color: 'var(--text-primary)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.75rem', fontSize: '1.4rem' }}>
-            <Clock size={26} color="var(--accent-color)" />
+          <h2 className="text-view-text m-0 flex items-center gap-3 text-[1.4rem] font-extrabold tracking-tight">
+            <Clock size={26} className="text-accent shrink-0" />
             Activity Audit Logs
           </h2>
-          <p style={{ color: 'var(--text-secondary)', margin: '0.25rem 0 0 0', fontSize: '0.9rem' }}>
+          <p className="text-view-muted m-0 mt-1 text-[0.9rem]">
             Track, audit, and monitor all enterprise activities, user modifications, pipeline transitions, and security events.
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+        <div className="flex items-center gap-3 flex-wrap">
           <button
+            type="button"
             onClick={() => fetchLogs(true)}
             disabled={loading || refreshing}
-            style={{
-              display: 'flex', alignItems: 'center', gap: '0.5rem',
-              padding: '0.6rem 1rem', background: 'var(--bg-surface)',
-              border: '1px solid var(--border-light)', borderRadius: '8px',
-              color: 'var(--text-primary)', cursor: 'pointer', fontSize: '0.85rem',
-              fontWeight: 500, transition: 'all 0.2s'
-            }}
+            className="crm-saas-btn-secondary border border-solid border-view-border bg-view-surface hover:bg-view-raised text-view-text flex items-center gap-2 px-4 py-2 text-[0.85rem] font-medium cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
             {refreshing ? 'Refreshing...' : 'Refresh Logs'}
           </button>
 
           <button
+            type="button"
             onClick={handleExportCSV}
             disabled={logs.length === 0}
-            style={{
-              display: 'flex', alignItems: 'center', gap: '0.5rem',
-              padding: '0.6rem 1.1rem', background: 'var(--accent-color)',
-              border: 'none', borderRadius: '8px',
-              color: 'white', cursor: logs.length === 0 ? 'not-allowed' : 'pointer',
-              fontSize: '0.85rem', fontWeight: 600, opacity: logs.length === 0 ? 0.6 : 1
-            }}
+            className={`crm-saas-btn-primary border-0 flex items-center gap-2 px-4 py-2 text-[0.85rem] font-semibold ${
+              logs.length === 0 ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
+            }`}
           >
             <Download size={16} />
             Export CSV
@@ -393,35 +385,25 @@ export default function AuditLogsConfig() {
       </div>
 
       {/* KPI Metric Summary Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
         
         {/* Total System Events */}
-        <div 
+        <div
           onClick={handleResetFilters}
-          style={{ 
-            background: 'var(--bg-surface)', 
-            padding: '1rem 1.25rem', 
-            borderRadius: '10px', 
-            border: '1px solid var(--border-light)', 
-            display: 'flex', 
-            alignItems: 'center', 
-            gap: '1rem',
-            cursor: 'pointer',
-            transition: 'all 0.2s'
-          }}
+          className="crm-saas-card crm-saas-card-interactive bg-view-surface border border-solid border-view-border rounded-2xl px-5 py-4 flex items-center gap-4 cursor-pointer"
           title="Click to view all enterprise system logs (reset filters)"
         >
-          <div style={{ background: '#e0e7ff', padding: '0.75rem', borderRadius: '10px', color: '#4f46e5' }}>
+          <div className="bg-[var(--spc-view-info-bg)] border border-solid border-[var(--spc-view-info-border)] p-3 rounded-xl text-[var(--spc-view-info)] shrink-0">
             <Activity size={22} />
           </div>
-          <div>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 500 }}>Total System Events</div>
-            <div style={{ fontSize: '1.35rem', fontWeight: 700, color: 'var(--text-primary)' }}>{stats.totalEvents.toLocaleString()}</div>
+          <div className="min-w-0">
+            <div className="text-[0.8rem] text-view-muted font-medium">Total System Events</div>
+            <div className="text-[1.35rem] font-bold text-view-text tabular-nums">{stats.totalEvents.toLocaleString()}</div>
           </div>
         </div>
 
         {/* Activities Today */}
-        <div 
+        <div
           onClick={() => {
             const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
             if (dateRangeQuick === 'today') {
@@ -435,104 +417,89 @@ export default function AuditLogsConfig() {
             }
             setCurrentPage(1);
           }}
-          style={{ 
-            background: dateRangeQuick === 'today' ? '#f0fdf4' : 'var(--bg-surface)', 
-            padding: '1rem 1.25rem', 
-            borderRadius: '10px', 
-            border: dateRangeQuick === 'today' ? '2px solid #16a34a' : '1px solid var(--border-light)', 
-            display: 'flex', 
-            alignItems: 'center', 
-            gap: '1rem',
-            cursor: 'pointer',
-            transition: 'all 0.2s',
-            boxShadow: dateRangeQuick === 'today' ? '0 4px 12px rgba(22, 163, 74, 0.15)' : 'none'
-          }}
+          className={`crm-saas-card crm-saas-card-interactive rounded-2xl px-5 py-4 flex items-center gap-4 cursor-pointer border-solid ${
+            dateRangeQuick === 'today'
+              ? 'bg-[var(--spc-view-success-bg)] border-2 border-[var(--spc-view-success)] shadow-card-hover'
+              : 'bg-view-surface border border-view-border'
+          }`}
           title="Click to quickly filter Today's events in IST"
         >
-          <div style={{ background: '#dcfce7', padding: '0.75rem', borderRadius: '10px', color: '#16a34a' }}>
+          <div className="bg-[var(--spc-view-success-bg)] border border-solid border-[var(--spc-view-success-border)] p-3 rounded-xl text-[var(--spc-view-success)] shrink-0">
             <Clock size={22} />
           </div>
-          <div>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+          <div className="min-w-0">
+            <div className="text-[0.8rem] text-view-muted font-medium flex items-center gap-1.5 flex-wrap">
               <span>Activities Today</span>
-              {dateRangeQuick === 'today' && <span style={{ fontSize: '0.65rem', background: '#16a34a', color: 'white', padding: '0.1rem 0.35rem', borderRadius: '4px' }}>FILTERED</span>}
+              {dateRangeQuick === 'today' && (
+                <span className="text-[0.65rem] font-bold bg-[var(--spc-view-success-fill)] text-white px-1.5 py-0.5 rounded">FILTERED</span>
+              )}
             </div>
-            <div style={{ fontSize: '1.35rem', fontWeight: 700, color: '#16a34a' }}>{stats.todayEvents.toLocaleString()}</div>
+            <div className="text-[1.35rem] font-bold text-[var(--spc-view-success)] tabular-nums">{stats.todayEvents.toLocaleString()}</div>
           </div>
         </div>
 
         {/* 🌙 Off-Hours & Night Shift Events Quick KPI */}
-        <div 
+        <div
           onClick={() => {
             setSelectedTimeOfDay(prev => prev === 'off_hours' ? 'all' : 'off_hours');
             setCurrentPage(1);
           }}
-          style={{ 
-            background: selectedTimeOfDay === 'off_hours' || selectedTimeOfDay === 'night' ? '#f5f3ff' : 'var(--bg-surface)', 
-            padding: '1rem 1.25rem', 
-            borderRadius: '10px', 
-            border: selectedTimeOfDay === 'off_hours' || selectedTimeOfDay === 'night' ? '2px solid #7c3aed' : '1px solid var(--border-light)', 
-            display: 'flex', 
-            alignItems: 'center', 
-            gap: '1rem',
-            cursor: 'pointer',
-            transition: 'all 0.2s',
-            boxShadow: selectedTimeOfDay === 'off_hours' || selectedTimeOfDay === 'night' ? '0 4px 12px rgba(124, 58, 237, 0.15)' : 'none'
-          }}
+          className={`crm-saas-card crm-saas-card-interactive rounded-2xl px-5 py-4 flex items-center gap-4 cursor-pointer border-solid ${
+            selectedTimeOfDay === 'off_hours' || selectedTimeOfDay === 'night'
+              ? 'bg-[var(--spc-view-violet-bg)] border-2 border-[var(--spc-view-violet)] shadow-card-hover'
+              : 'bg-view-surface border border-view-border'
+          }`}
           title="Click to quickly filter Off-Hours activities (≥19:00 to ≤09:00)"
         >
-          <div style={{ background: '#ede9fe', padding: '0.75rem', borderRadius: '10px', color: '#7c3aed' }}>
+          <div className="bg-[var(--spc-view-violet-bg)] border border-solid border-[var(--spc-view-violet-border)] p-3 rounded-xl text-[var(--spc-view-violet)] shrink-0">
             <Moon size={22} />
           </div>
-          <div>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+          <div className="min-w-0">
+            <div className="text-[0.8rem] text-view-muted font-medium flex items-center gap-1.5 flex-wrap">
               <span>Off-Hours / Night</span>
-              {(selectedTimeOfDay === 'off_hours' || selectedTimeOfDay === 'night') && <span style={{ fontSize: '0.65rem', background: '#7c3aed', color: 'white', padding: '0.1rem 0.35rem', borderRadius: '4px' }}>FILTERED</span>}
+              {(selectedTimeOfDay === 'off_hours' || selectedTimeOfDay === 'night') && (
+                <span className="text-[0.65rem] font-bold bg-violet-600 text-white px-1.5 py-0.5 rounded">FILTERED</span>
+              )}
             </div>
-            <div style={{ fontSize: '1.35rem', fontWeight: 700, color: '#7c3aed' }}>{(stats.offHoursEvents || stats.nightEvents || 0).toLocaleString()}</div>
+            <div className="text-[1.35rem] font-bold text-[var(--spc-view-violet)] tabular-nums">{(stats.offHoursEvents || stats.nightEvents || 0).toLocaleString()}</div>
           </div>
         </div>
 
         {/* Registered Users */}
-        <div style={{ background: 'var(--bg-surface)', padding: '1rem 1.25rem', borderRadius: '10px', border: '1px solid var(--border-light)', display: 'flex', alignItems: 'center', gap: '1rem' }}>
-          <div style={{ background: '#e0f2fe', padding: '0.75rem', borderRadius: '10px', color: '#0284c7' }}>
+        <div className="crm-saas-card bg-view-surface border border-solid border-view-border rounded-2xl px-5 py-4 flex items-center gap-4">
+          <div className="bg-sky-500/10 border border-solid border-sky-500/25 p-3 rounded-xl text-[var(--spc-view-info)] shrink-0">
             <Users size={22} />
           </div>
-          <div>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 500 }}>Registered Users</div>
-            <div style={{ fontSize: '1.35rem', fontWeight: 700, color: 'var(--text-primary)' }}>{stats.uniqueUsers}</div>
+          <div className="min-w-0">
+            <div className="text-[0.8rem] text-view-muted font-medium">Registered Users</div>
+            <div className="text-[1.35rem] font-bold text-view-text tabular-nums">{stats.uniqueUsers}</div>
           </div>
         </div>
 
         {/* Delete / Critical Events */}
-        <div 
+        <div
           onClick={() => {
             setSelectedAction(prev => prev === 'delete' ? 'all' : 'delete');
             setCurrentPage(1);
           }}
-          style={{ 
-            background: selectedAction === 'delete' ? '#fef2f2' : 'var(--bg-surface)', 
-            padding: '1rem 1.25rem', 
-            borderRadius: '10px', 
-            border: selectedAction === 'delete' ? '2px solid #dc2626' : '1px solid var(--border-light)', 
-            display: 'flex', 
-            alignItems: 'center', 
-            gap: '1rem',
-            cursor: 'pointer',
-            transition: 'all 0.2s',
-            boxShadow: selectedAction === 'delete' ? '0 4px 12px rgba(220, 38, 38, 0.15)' : 'none'
-          }}
+          className={`crm-saas-card crm-saas-card-interactive rounded-2xl px-5 py-4 flex items-center gap-4 cursor-pointer border-solid ${
+            selectedAction === 'delete'
+              ? 'bg-[var(--spc-view-danger-bg)] border-2 border-[var(--spc-view-danger)] shadow-card-hover'
+              : 'bg-view-surface border border-view-border'
+          }`}
           title="Click to quickly filter Delete / Critical events"
         >
-          <div style={{ background: '#fee2e2', padding: '0.75rem', borderRadius: '10px', color: '#dc2626' }}>
+          <div className="bg-[var(--spc-view-danger-bg)] border border-solid border-[var(--spc-view-danger-border)] p-3 rounded-xl text-[var(--spc-view-danger)] shrink-0">
             <AlertTriangle size={22} />
           </div>
-          <div>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+          <div className="min-w-0">
+            <div className="text-[0.8rem] text-view-muted font-medium flex items-center gap-1.5 flex-wrap">
               <span>Delete / Critical</span>
-              {selectedAction === 'delete' && <span style={{ fontSize: '0.65rem', background: '#dc2626', color: 'white', padding: '0.1rem 0.35rem', borderRadius: '4px' }}>FILTERED</span>}
+              {selectedAction === 'delete' && (
+                <span className="text-[0.65rem] font-bold bg-[var(--spc-view-danger-fill)] text-white px-1.5 py-0.5 rounded">FILTERED</span>
+              )}
             </div>
-            <div style={{ fontSize: '1.35rem', fontWeight: 700, color: '#dc2626' }}>{stats.deleteEvents.toLocaleString()}</div>
+            <div className="text-[1.35rem] font-bold text-[var(--spc-view-danger)] tabular-nums">{stats.deleteEvents.toLocaleString()}</div>
           </div>
         </div>
 
@@ -540,33 +507,37 @@ export default function AuditLogsConfig() {
 
       {/* Error Message */}
       {error && (
-        <div style={{ padding: '1rem', background: '#fee2e2', color: '#b91c1c', borderRadius: '8px', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <AlertTriangle size={18} />
-          {error}
+        <div className="p-4 bg-[var(--spc-view-danger-bg)] border border-solid border-[var(--spc-view-danger-border)] text-[var(--spc-view-danger)] rounded-xl flex items-center gap-2 text-sm font-medium">
+          <AlertTriangle size={18} className="shrink-0" />
+          <span>{error}</span>
         </div>
       )}
 
       {/* Filter Toolbar Box */}
-      <div style={{ background: 'var(--bg-surface)', padding: '1.25rem', borderRadius: '12px', border: '1px solid var(--border-light)', marginBottom: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      <div className="crm-saas-card bg-view-surface border border-solid border-view-border rounded-2xl p-5 flex flex-col gap-4">
         
         {/* Row 1: Search & Quick Date Presets */}
-        <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'center' }}>
+        <div className="flex gap-4 flex-wrap items-center">
           
           {/* Search Box */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'var(--bg-primary)', padding: '0.55rem 0.85rem', borderRadius: '8px', border: '1px solid var(--border-light)', flex: 1, minWidth: '260px' }}>
-            <Search size={18} color="var(--text-secondary)" />
-            <input 
-              type="text" 
-              placeholder="Search action, target description, employee, email or IP..." 
+          <div className="crm-saas-input flex items-center gap-2 bg-canvas px-3.5 py-2 rounded-xl border border-solid border-view-border flex-1 min-w-[260px]">
+            <Search size={18} className="text-view-muted shrink-0" />
+            <input
+              type="text"
+              placeholder="Search action, target description, employee, email or IP..."
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
                 setCurrentPage(1);
               }}
-              style={{ border: 'none', outline: 'none', background: 'transparent', color: 'var(--text-primary)', width: '100%', fontSize: '0.85rem' }}
+              className="border-0 outline-none bg-transparent text-view-text w-full text-[0.85rem]"
             />
             {searchQuery && (
-              <button onClick={() => setSearchQuery('')} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, color: 'var(--text-secondary)' }}>
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="bg-transparent border-0 cursor-pointer p-0 text-view-muted hover:text-view-text transition-colors inline-flex"
+              >
                 <X size={16} />
               </button>
             )}
@@ -590,27 +561,18 @@ export default function AuditLogsConfig() {
         </div>
 
         {/* Row 2: Dropdowns (Module, Action, User, Time/Shift) + Reset Button */}
-        <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
+        <div className="flex gap-3 flex-wrap items-center">
           
           {/* Module Filter */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 500 }}>Module:</span>
+          <div className="flex items-center gap-1.5">
+            <span className="text-[0.8rem] text-view-muted font-medium">Module:</span>
             <select
               value={selectedModule}
               onChange={(e) => {
                 setSelectedModule(e.target.value);
                 setCurrentPage(1);
               }}
-              style={{
-                padding: '0.45rem 0.75rem',
-                background: 'var(--bg-primary)',
-                border: '1px solid var(--border-light)',
-                borderRadius: '8px',
-                color: 'var(--text-primary)',
-                fontSize: '0.8rem',
-                outline: 'none',
-                cursor: 'pointer'
-              }}
+              className="crm-saas-input px-3 py-1.5 bg-canvas border border-solid border-view-border rounded-lg text-view-text text-[0.8rem] outline-none cursor-pointer"
             >
               <option value="all">All Modules</option>
               <option value="Leads & CRM">Leads & CRM</option>
@@ -624,24 +586,15 @@ export default function AuditLogsConfig() {
           </div>
 
           {/* Action Type Filter */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 500 }}>Action:</span>
+          <div className="flex items-center gap-1.5">
+            <span className="text-[0.8rem] text-view-muted font-medium">Action:</span>
             <select
               value={selectedAction}
               onChange={(e) => {
                 setSelectedAction(e.target.value);
                 setCurrentPage(1);
               }}
-              style={{
-                padding: '0.45rem 0.75rem',
-                background: 'var(--bg-primary)',
-                border: '1px solid var(--border-light)',
-                borderRadius: '8px',
-                color: 'var(--text-primary)',
-                fontSize: '0.8rem',
-                outline: 'none',
-                cursor: 'pointer'
-              }}
+              className="crm-saas-input px-3 py-1.5 bg-canvas border border-solid border-view-border rounded-lg text-view-text text-[0.8rem] outline-none cursor-pointer"
             >
               <option value="all">All Actions</option>
               <option value="create">Create Events</option>
@@ -657,25 +610,19 @@ export default function AuditLogsConfig() {
           </div>
 
           {/* Time / Shift Filter (Night & Off-Hours Support) */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 500 }}>Shift / Hours:</span>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-[0.8rem] text-view-muted font-medium">Shift / Hours:</span>
             <select
               value={selectedTimeOfDay}
               onChange={(e) => {
                 setSelectedTimeOfDay(e.target.value);
                 setCurrentPage(1);
               }}
-              style={{
-                padding: '0.45rem 0.75rem',
-                background: selectedTimeOfDay !== 'all' ? '#f5f3ff' : 'var(--bg-primary)',
-                border: selectedTimeOfDay !== 'all' ? '1px solid #c4b5fd' : '1px solid var(--border-light)',
-                borderRadius: '8px',
-                color: selectedTimeOfDay !== 'all' ? '#6d28d9' : 'var(--text-primary)',
-                fontWeight: selectedTimeOfDay !== 'all' ? 600 : 400,
-                fontSize: '0.8rem',
-                outline: 'none',
-                cursor: 'pointer'
-              }}
+              className={`crm-saas-input px-3 py-1.5 rounded-lg text-[0.8rem] outline-none cursor-pointer border border-solid ${
+                selectedTimeOfDay !== 'all'
+                  ? 'bg-[var(--spc-view-violet-bg)] border-[var(--spc-view-violet-border)] text-[var(--spc-view-violet)] font-semibold'
+                  : 'bg-canvas border-view-border text-view-text font-normal'
+              }`}
             >
               <option value="all">⏱️ All Hours 24</option>
               <option value="off_hours">🌙 Off hours (≥19:00 to ≤09:00)</option>
@@ -685,8 +632,8 @@ export default function AuditLogsConfig() {
             </select>
 
             {selectedTimeOfDay === 'custom' && (
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', background: '#f5f3ff', padding: '0.2rem 0.6rem', borderRadius: '8px', border: '1px solid #c4b5fd' }}>
-                <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#6d28d9' }}>From:</span>
+              <div className="inline-flex items-center gap-1.5 bg-[var(--spc-view-violet-bg)] px-2.5 py-1 rounded-lg border border-solid border-[var(--spc-view-violet-border)]">
+                <span className="text-[0.75rem] font-semibold text-[var(--spc-view-violet)]">From:</span>
                 <input
                   type="time"
                   value={customTimeFrom}
@@ -694,19 +641,9 @@ export default function AuditLogsConfig() {
                     setCustomTimeFrom(e.target.value);
                     setCurrentPage(1);
                   }}
-                  style={{
-                    padding: '0.2rem 0.35rem',
-                    border: '1px solid #c4b5fd',
-                    borderRadius: '6px',
-                    fontSize: '0.75rem',
-                    background: '#fff',
-                    color: '#4c1d95',
-                    fontWeight: 600,
-                    outline: 'none',
-                    cursor: 'pointer'
-                  }}
+                  className="px-1.5 py-0.5 border border-solid border-[var(--spc-view-violet-border)] rounded-md text-[0.75rem] bg-view-surface text-view-text font-semibold outline-none cursor-pointer tabular-nums"
                 />
-                <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#6d28d9' }}>To:</span>
+                <span className="text-[0.75rem] font-semibold text-[var(--spc-view-violet)]">To:</span>
                 <input
                   type="time"
                   value={customTimeTo}
@@ -714,25 +651,15 @@ export default function AuditLogsConfig() {
                     setCustomTimeTo(e.target.value);
                     setCurrentPage(1);
                   }}
-                  style={{
-                    padding: '0.2rem 0.35rem',
-                    border: '1px solid #c4b5fd',
-                    borderRadius: '6px',
-                    fontSize: '0.75rem',
-                    background: '#fff',
-                    color: '#4c1d95',
-                    fontWeight: 600,
-                    outline: 'none',
-                    cursor: 'pointer'
-                  }}
+                  className="px-1.5 py-0.5 border border-solid border-[var(--spc-view-violet-border)] rounded-md text-[0.75rem] bg-view-surface text-view-text font-semibold outline-none cursor-pointer tabular-nums"
                 />
               </div>
             )}
           </div>
 
           {/* User / Employee Searchable Filter */}
-          <div ref={employeeDropdownRef} style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 500 }}>Employee:</span>
+          <div ref={employeeDropdownRef} className="relative flex items-center gap-1.5">
+            <span className="text-[0.8rem] text-view-muted font-medium">Employee:</span>
             
             <button
               type="button"
@@ -740,75 +667,47 @@ export default function AuditLogsConfig() {
                 setIsEmployeeDropdownOpen(prev => !prev);
                 setEmployeeSearchInput('');
               }}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '0.5rem',
-                padding: '0.45rem 0.75rem',
-                background: selectedUser !== 'all' ? 'rgba(79, 70, 229, 0.08)' : 'var(--bg-primary)',
-                border: selectedUser !== 'all' ? '1px solid #c7d2fe' : '1px solid var(--border-light)',
-                borderRadius: '8px',
-                color: selectedUser !== 'all' ? '#4338ca' : 'var(--text-primary)',
-                fontSize: '0.8rem',
-                fontWeight: selectedUser !== 'all' ? 600 : 400,
-                outline: 'none',
-                cursor: 'pointer',
-                minWidth: '180px',
-                maxWidth: '260px',
-                textAlign: 'left'
-              }}
+              className={`crm-saas-input inline-flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg text-[0.8rem] outline-none cursor-pointer min-w-[180px] max-w-[260px] text-left border border-solid ${
+                selectedUser !== 'all'
+                  ? 'bg-[var(--spc-view-info-bg)] border-[var(--spc-view-info-border)] text-[var(--spc-view-info)] font-semibold'
+                  : 'bg-canvas border-view-border text-view-text font-normal'
+              }`}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                <UserCheck size={14} color={selectedUser !== 'all' ? '#4f46e5' : 'var(--text-secondary)'} />
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {selectedUser === 'all' 
-                    ? 'All Approved Staff' 
+              <div className="flex items-center gap-1.5 overflow-hidden text-ellipsis whitespace-nowrap">
+                <UserCheck size={14} className={selectedUser !== 'all' ? 'text-[var(--spc-view-info)] shrink-0' : 'text-view-muted shrink-0'} />
+                <span className="overflow-hidden text-ellipsis whitespace-nowrap">
+                  {selectedUser === 'all'
+                    ? 'All Approved Staff'
                     : (userOptions.find(u => (u.email === selectedUser || u.id === selectedUser || u.user_id === selectedUser))?.emp_name || selectedUser)}
                 </span>
               </div>
-              <ChevronDown size={14} color="var(--text-secondary)" style={{ transform: isEmployeeDropdownOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
+              <ChevronDown
+                size={14}
+                className={`text-view-muted shrink-0 transition-transform duration-200 ${
+                  isEmployeeDropdownOpen ? 'rotate-180' : ''
+                }`}
+              />
             </button>
 
             {/* Dropdown Menu */}
             {isEmployeeDropdownOpen && (
-              <div style={{
-                position: 'absolute',
-                top: 'calc(100% + 6px)',
-                left: 0,
-                zIndex: 50,
-                width: '320px',
-                background: 'var(--bg-surface)',
-                border: '1px solid var(--border-light)',
-                borderRadius: '10px',
-                boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.15)',
-                overflow: 'hidden',
-                display: 'flex',
-                flexDirection: 'column'
-              }}>
+              <div className="absolute top-[calc(100%+6px)] left-0 z-50 w-[320px] bg-view-surface border border-solid border-view-border rounded-xl shadow-modal overflow-hidden flex flex-col">
                 {/* Search Header */}
-                <div style={{ padding: '0.6rem 0.75rem', borderBottom: '1px solid var(--border-light)', background: 'var(--bg-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <Search size={14} color="var(--text-secondary)" />
+                <div className="px-3 py-2.5 border-0 border-b border-solid border-view-border bg-canvas flex items-center gap-2">
+                  <Search size={14} className="text-view-muted shrink-0" />
                   <input
                     type="text"
                     placeholder="Search name, code, department..."
                     value={employeeSearchInput}
                     onChange={(e) => setEmployeeSearchInput(e.target.value)}
                     autoFocus
-                    style={{
-                      border: 'none',
-                      outline: 'none',
-                      background: 'transparent',
-                      color: 'var(--text-primary)',
-                      fontSize: '0.8rem',
-                      width: '100%'
-                    }}
+                    className="border-0 outline-none bg-transparent text-view-text text-[0.8rem] w-full"
                   />
                   {employeeSearchInput && (
                     <button
                       type="button"
                       onClick={() => setEmployeeSearchInput('')}
-                      style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, color: 'var(--text-secondary)' }}
+                      className="bg-transparent border-0 cursor-pointer p-0 text-view-muted hover:text-view-text transition-colors inline-flex"
                     >
                       <X size={14} />
                     </button>
@@ -816,7 +715,7 @@ export default function AuditLogsConfig() {
                 </div>
 
                 {/* Staff List */}
-                <div style={{ maxHeight: '240px', overflowY: 'auto', padding: '0.35rem 0' }}>
+                <div className="max-h-[240px] overflow-y-auto py-1">
                   {/* All Option */}
                   <div
                     onClick={() => {
@@ -824,23 +723,14 @@ export default function AuditLogsConfig() {
                       setIsEmployeeDropdownOpen(false);
                       setCurrentPage(1);
                     }}
-                    style={{
-                      padding: '0.5rem 0.75rem',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      cursor: 'pointer',
-                      fontSize: '0.8rem',
-                      color: selectedUser === 'all' ? '#4f46e5' : 'var(--text-primary)',
-                      fontWeight: selectedUser === 'all' ? 600 : 400,
-                      backgroundColor: selectedUser === 'all' ? 'rgba(79, 70, 229, 0.08)' : 'transparent',
-                      transition: 'background 0.15s'
-                    }}
-                    onMouseEnter={(e) => { if (selectedUser !== 'all') e.currentTarget.style.backgroundColor = 'var(--bg-primary)'; }}
-                    onMouseLeave={(e) => { if (selectedUser !== 'all') e.currentTarget.style.backgroundColor = 'transparent'; }}
+                    className={`px-3 py-2 flex items-center justify-between cursor-pointer text-[0.8rem] transition-colors ${
+                      selectedUser === 'all'
+                        ? 'text-accent font-semibold bg-[var(--spc-view-info-bg)]'
+                        : 'text-view-text font-normal bg-transparent hover:bg-view-raised'
+                    }`}
                   >
-                    <span>All Approved Employees ({userOptions.length})</span>
-                    {selectedUser === 'all' && <Check size={14} color="#4f46e5" />}
+                    <span className="tabular-nums">All Approved Employees ({userOptions.length})</span>
+                    {selectedUser === 'all' && <Check size={14} className="text-accent shrink-0" />}
                   </div>
 
                   {/* Filtered Users */}
@@ -867,36 +757,26 @@ export default function AuditLogsConfig() {
                             setIsEmployeeDropdownOpen(false);
                             setCurrentPage(1);
                           }}
-                          style={{
-                            padding: '0.5rem 0.75rem',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            cursor: 'pointer',
-                            fontSize: '0.8rem',
-                            color: isSelected ? '#4f46e5' : 'var(--text-primary)',
-                            fontWeight: isSelected ? 600 : 400,
-                            backgroundColor: isSelected ? 'rgba(79, 70, 229, 0.08)' : 'transparent',
-                            borderBottom: '1px solid rgba(0,0,0,0.03)',
-                            transition: 'background 0.15s'
-                          }}
-                          onMouseEnter={(e) => { if (!isSelected) e.currentTarget.style.backgroundColor = 'var(--bg-primary)'; }}
-                          onMouseLeave={(e) => { if (!isSelected) e.currentTarget.style.backgroundColor = 'transparent'; }}
+                          className={`px-3 py-2 flex items-center justify-between cursor-pointer text-[0.8rem] border-0 border-b border-solid border-view-border/40 transition-colors ${
+                            isSelected
+                              ? 'text-accent font-semibold bg-[var(--spc-view-info-bg)]'
+                              : 'text-view-text font-normal bg-transparent hover:bg-view-raised'
+                          }`}
                         >
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.1rem', overflow: 'hidden' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                              <span style={{ fontWeight: 600 }}>{u.emp_name}</span>
+                          <div className="flex flex-col gap-0.5 overflow-hidden">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-semibold truncate">{u.emp_name}</span>
                               {u.emp_id && (
-                                <span style={{ fontSize: '0.7rem', padding: '0.05rem 0.35rem', background: '#e0e7ff', color: '#4338ca', borderRadius: '4px', fontWeight: 700 }}>
+                                <span className="text-[0.7rem] px-1.5 py-0.5 bg-[var(--spc-view-info-bg)] border border-solid border-[var(--spc-view-info-border)] text-[var(--spc-view-info)] rounded font-bold tabular-nums shrink-0">
                                   {u.emp_id}
                                 </span>
                               )}
                             </div>
-                            <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            <span className="text-[0.72rem] text-view-muted overflow-hidden text-ellipsis whitespace-nowrap">
                               {u.email} {u.department ? `• ${u.department}` : ''}
                             </span>
                           </div>
-                          {isSelected && <Check size={15} color="#4f46e5" />}
+                          {isSelected && <Check size={15} className="text-accent shrink-0" />}
                         </div>
                       );
                     })}
@@ -911,7 +791,7 @@ export default function AuditLogsConfig() {
                       (u.department && u.department.toLowerCase().includes(q))
                     );
                   }).length === 0 && (
-                    <div style={{ padding: '1rem', textAlign: 'center', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                    <div className="p-4 text-center text-[0.78rem] text-view-muted">
                       No approved employee matches &quot;{employeeSearchInput}&quot;
                     </div>
                   )}
@@ -923,14 +803,9 @@ export default function AuditLogsConfig() {
           {/* Reset Filters */}
           {(searchQuery || selectedModule !== 'all' || selectedAction !== 'all' || selectedUser !== 'all' || selectedTimeOfDay !== 'all' || dateRangeQuick !== 'today' || dateFrom !== todayIST || dateTo !== todayIST) && (
             <button
+              type="button"
               onClick={handleResetFilters}
-              style={{
-                display: 'flex', alignItems: 'center', gap: '0.35rem',
-                padding: '0.45rem 0.75rem', background: '#fee2e2',
-                color: '#b91c1c', border: '1px solid #fecaca',
-                borderRadius: '8px', cursor: 'pointer', fontSize: '0.8rem',
-                fontWeight: 500
-              }}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--spc-view-danger-bg)] text-[var(--spc-view-danger)] border border-solid border-[var(--spc-view-danger-border)] rounded-lg cursor-pointer text-[0.8rem] font-medium hover:brightness-95 transition-all"
             >
               <X size={14} />
               Reset Filters
@@ -942,45 +817,40 @@ export default function AuditLogsConfig() {
       </div>
 
       {/* Audit Logs Data Table Container */}
-      <div style={{ background: 'var(--bg-surface)', borderRadius: '12px', border: '1px solid var(--border-light)', overflow: 'hidden' }}>
+      <div className="crm-saas-card bg-view-surface rounded-2xl border border-solid border-view-border overflow-hidden">
         
         {loading && !refreshing ? (
-          <div style={{ padding: '4rem 2rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-            <RefreshCw size={28} className="animate-spin" style={{ margin: '0 auto 1rem auto', color: 'var(--accent-color)' }} />
-            <div>Loading audit log records...</div>
+          <div className="px-8 py-16 text-center text-view-muted flex flex-col items-center justify-center gap-4">
+            <RefreshCw size={28} className="animate-spin text-accent" />
+            <div className="text-sm font-medium">Loading audit log records...</div>
           </div>
         ) : logs.length === 0 ? (
-          <div style={{ padding: '4rem 2rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-            <Layers size={36} style={{ margin: '0 auto 1rem auto', opacity: 0.5 }} />
-            <div style={{ fontSize: '1.05rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.5rem' }}>No Audit Logs Found</div>
-            <div style={{ fontSize: '0.85rem' }}>No activity records match your current filter parameters. Try clearing the search or date filter.</div>
+          <div className="px-8 py-16 text-center text-view-muted flex flex-col items-center justify-center gap-2">
+            <Layers size={36} className="opacity-50 mb-2" />
+            <div className="text-[1.05rem] font-semibold text-view-text">No Audit Logs Found</div>
+            <div className="text-[0.85rem]">No activity records match your current filter parameters. Try clearing the search or date filter.</div>
           </div>
         ) : (
-          <div style={{ overflowX: 'auto', overflowY: 'auto', maxHeight: 'calc(100vh - 350px)', position: 'relative' }}>
-            <MobileTableView id="Settings/AuditLogsConfig-1"><table style={{ width: 'max-content', minWidth: '100%', borderCollapse: 'collapse', fontSize: '0.85rem', textAlign: 'left', tableLayout: 'fixed' }}>
-              <thead style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--th-bg)' }}>
-                <tr style={{ color: 'var(--text-secondary)' }}>
+          <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-350px)] relative">
+            <MobileTableView id="Settings/AuditLogsConfig-1"><table className="w-max min-w-full border-collapse text-[0.85rem] text-left table-fixed">
+              <thead className="sticky top-0 z-20 bg-view-raised">
+                <tr className="text-view-muted">
                   {DEFAULT_COLUMNS.map((col, idx) => {
                     const width = colWidths[col.key] || col.defaultWidth;
                     return (
                       <th
                         key={col.key}
+                        className={`relative px-4 py-3.5 font-semibold text-xs uppercase tracking-wider box-border align-middle bg-view-raised border-0 border-b border-solid border-view-border shadow-card ${
+                          col.align === 'center' ? 'text-center' : 'text-left'
+                        }`}
                         style={{
                           width: `${width}px`,
                           minWidth: `${col.minWidth}px`,
-                          maxWidth: `${width}px`,
-                          position: 'relative',
-                          padding: '0.85rem 1rem',
-                          fontWeight: 600,
-                          textAlign: col.align || 'left',
-                          boxSizing: 'border-box',
-                          verticalAlign: 'middle',
-                          background: 'var(--th-bg)',
-                          boxShadow: 'inset 0 -1px 0 var(--border-light), 0 2px 4px rgba(0,0,0,0.03)'
+                          maxWidth: `${width}px`
                         }}
                       >
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: col.align === 'center' ? 'center' : 'space-between', paddingRight: '8px' }}>
-                          <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>{col.label}</span>
+                        <div className={`flex items-center pr-2 ${col.align === 'center' ? 'justify-center' : 'justify-between'}`}>
+                          <span className="whitespace-normal break-words leading-snug">{col.label}</span>
                         </div>
 
                         {/* Draggable Resizer between columns */}
@@ -990,33 +860,15 @@ export default function AuditLogsConfig() {
                             onTouchStart={(e) => handleTouchStartResize(col.key, width, e)}
                             onClick={(e) => e.stopPropagation()}
                             onDoubleClick={() => handleResetColWidth(col.key)}
-                            className={`column-resizer ${resizingCol === col.key ? 'is-resizing' : ''}`}
+                            className={`column-resizer absolute -right-1.5 top-0 h-full w-3.5 cursor-col-resize select-none touch-none z-25 flex items-center justify-center ${resizingCol === col.key ? 'is-resizing' : ''}`}
                             title="Drag to resize column width | Double-click to reset"
-                            style={{
-                              position: 'absolute',
-                              right: '-6px',
-                              top: 0,
-                              height: '100%',
-                              width: '14px',
-                              cursor: 'col-resize',
-                              userSelect: 'none',
-                              touchAction: 'none',
-                              zIndex: 25,
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center'
-                            }}
                           >
-                            <div 
-                              className="resizer-bar"
-                              style={{
-                                width: resizingCol === col.key ? '4px' : '3px',
-                                height: '75%',
-                                backgroundColor: resizingCol === col.key ? 'var(--accent-color, #2563eb)' : '#94a3b8',
-                                borderRadius: '3px',
-                                boxShadow: resizingCol === col.key ? '0 0 6px var(--accent-color)' : '0 1px 2px rgba(0,0,0,0.15)',
-                                transition: 'all 0.15s ease'
-                              }}
+                            <div
+                              className={`resizer-bar h-3/4 rounded-sm transition-all duration-150 ${
+                                resizingCol === col.key
+                                  ? 'w-1 bg-accent shadow-card'
+                                  : 'w-[3px] bg-line-strong'
+                              }`}
                             />
                           </div>
                         )}
@@ -1028,9 +880,9 @@ export default function AuditLogsConfig() {
               <tbody>
                 {logs.map((log) => {
                   const userName = log.user || log.emp_name || (log.email ? log.email.split('@')[0] : 'System User');
-                  const actionStyle = getActionBadgeStyle(log.action);
+                  const actionClass = getActionBadgeClass(log.action);
                   const moduleName = log.module || 'Leads & Pipeline';
-                  const moduleStyle = getModuleBadgeStyle(moduleName);
+                  const moduleClass = getModuleBadgeClass(moduleName);
                   const initials = userName
                     .split(' ')
                     .filter(Boolean)
@@ -1047,37 +899,34 @@ export default function AuditLogsConfig() {
                   const ipDisplay = log.ip || log.ip_address || 'Web App';
 
                   return (
-                    <tr 
-                      key={log.id} 
-                      style={{ 
-                        borderBottom: '1px solid var(--border-light)', 
-                        borderLeft: log.isLateNight 
-                          ? '4px solid #db2777' 
-                          : (log.isNight ? '4px solid #7c3aed' : '4px solid transparent'),
-                        backgroundColor: log.isLateNight 
-                          ? 'rgba(219, 39, 119, 0.025)' 
-                          : (log.isNight ? 'rgba(124, 58, 237, 0.02)' : 'transparent'),
-                        transition: 'background 0.15s'
-                      }}
-                      onMouseEnter={(e) => e.currentTarget.style.background = log.isLateNight ? 'rgba(219, 39, 119, 0.06)' : (log.isNight ? 'rgba(124, 58, 237, 0.06)' : 'var(--th-filtered-bg)')}
-                      onMouseLeave={(e) => e.currentTarget.style.background = log.isLateNight ? 'rgba(219, 39, 119, 0.025)' : (log.isNight ? 'rgba(124, 58, 237, 0.02)' : 'transparent')}
+                    <tr
+                      key={log.id}
+                      className={`border-0 border-b border-solid border-view-border border-l-4 transition-colors ${
+                        log.isLateNight
+                          ? 'border-l-pink-600 bg-pink-500/5 hover:bg-pink-500/10'
+                          : (log.isNight
+                              ? 'border-l-violet-600 bg-violet-500/5 hover:bg-violet-500/10'
+                              : 'border-l-transparent bg-transparent hover:bg-view-raised/60')
+                      }`}
                     >
                       {/* User Column */}
-                      <td style={{ width: `${colWidths.user || 230}px`, minWidth: '160px', maxWidth: `${colWidths.user || 230}px`, padding: '0.85rem 1rem', overflow: 'hidden' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                          <div style={{ 
-                            width: '32px', height: '32px', borderRadius: '50%', 
-                            background: log.isLateNight ? '#be185d' : (log.isNight ? '#6d28d9' : 'var(--accent-color)'), color: 'white',
-                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            fontSize: '0.75rem', fontWeight: 700, flexShrink: 0 
-                          }}>
+                      <td
+                        className="px-4 py-3.5 overflow-hidden align-middle"
+                        style={{ width: `${colWidths.user || 230}px`, minWidth: '160px', maxWidth: `${colWidths.user || 230}px` }}
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <div
+                            className={`w-8 h-8 rounded-full text-white flex items-center justify-center text-[0.75rem] font-bold shrink-0 ${
+                              log.isLateNight ? 'bg-pink-700' : (log.isNight ? 'bg-violet-700' : 'bg-accent')
+                            }`}
+                          >
                             {initials || 'U'}
                           </div>
-                          <div style={{ minWidth: 0, overflow: 'hidden' }}>
-                            <div style={{ color: 'var(--text-primary)', fontWeight: 600, fontSize: '0.85rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          <div className="min-w-0 overflow-hidden">
+                            <div className="text-view-text font-semibold text-[0.85rem] whitespace-nowrap overflow-hidden text-ellipsis">
                               {userName}
                             </div>
-                            <div style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            <div className="text-view-muted text-[0.75rem] whitespace-nowrap overflow-hidden text-ellipsis">
                               {log.email || '—'}
                             </div>
                           </div>
@@ -1085,77 +934,66 @@ export default function AuditLogsConfig() {
                       </td>
 
                       {/* Module Badge */}
-                      <td style={{ width: `${colWidths.module || 140}px`, minWidth: '100px', maxWidth: `${colWidths.module || 140}px`, padding: '0.85rem 1rem', overflow: 'hidden' }}>
-                        <span style={{ 
-                          display: 'inline-block',
-                          padding: '0.25rem 0.6rem', 
-                          borderRadius: '6px', 
-                          fontSize: '0.75rem', 
-                          fontWeight: 600,
-                          maxWidth: '100%',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                          ...moduleStyle
-                        }}>
+                      <td
+                        className="px-4 py-3.5 overflow-hidden align-middle"
+                        style={{ width: `${colWidths.module || 140}px`, minWidth: '100px', maxWidth: `${colWidths.module || 140}px` }}
+                      >
+                        <span className={`inline-block px-2.5 py-1 rounded-md border border-solid text-[0.75rem] font-semibold max-w-full overflow-hidden text-ellipsis whitespace-nowrap ${moduleClass}`}>
                           {moduleName}
                         </span>
                       </td>
 
                       {/* Action Badge */}
-                      <td style={{ width: `${colWidths.action || 150}px`, minWidth: '110px', maxWidth: `${colWidths.action || 150}px`, padding: '0.85rem 1rem', overflow: 'hidden' }}>
-                        <span style={{ 
-                          display: 'inline-block',
-                          padding: '0.25rem 0.6rem', 
-                          borderRadius: '6px', 
-                          fontSize: '0.75rem', 
-                          fontWeight: 600,
-                          maxWidth: '100%',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                          ...actionStyle
-                        }}>
+                      <td
+                        className="px-4 py-3.5 overflow-hidden align-middle"
+                        style={{ width: `${colWidths.action || 150}px`, minWidth: '110px', maxWidth: `${colWidths.action || 150}px` }}
+                      >
+                        <span className={`inline-block px-2.5 py-1 rounded-md border border-solid text-[0.75rem] font-semibold max-w-full overflow-hidden text-ellipsis whitespace-nowrap ${actionClass}`}>
                           {log.action || 'Activity'}
                         </span>
                       </td>
 
                       {/* Target / Details */}
-                      <td style={{ width: `${colWidths.target || 360}px`, minWidth: '220px', maxWidth: `${colWidths.target || 360}px`, padding: '0.85rem 1rem', color: 'var(--text-primary)', lineHeight: 1.4 }}>
-                        <div style={{ 
-                          wordBreak: 'break-word',
-                          whiteSpace: 'normal',
-                          fontSize: '0.85rem'
-                        }}>
+                      <td
+                        className="px-4 py-3.5 text-view-text leading-snug align-middle"
+                        style={{ width: `${colWidths.target || 360}px`, minWidth: '220px', maxWidth: `${colWidths.target || 360}px` }}
+                      >
+                        <div className="break-words whitespace-normal text-[0.85rem]">
                           {log.target || '—'}
                         </div>
                       </td>
 
                       {/* IP / Source */}
-                      <td style={{ width: `${colWidths.source || 140}px`, minWidth: '100px', maxWidth: `${colWidths.source || 140}px`, padding: '0.85rem 1rem', color: 'var(--text-secondary)', fontSize: '0.8rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', background: 'var(--bg-primary)', padding: '0.2rem 0.5rem', borderRadius: '4px', border: '1px solid var(--border-light)', fontSize: '0.75rem', fontWeight: 500 }}>
+                      <td
+                        className="px-4 py-3.5 text-view-muted text-[0.8rem] whitespace-nowrap overflow-hidden text-ellipsis align-middle"
+                        style={{ width: `${colWidths.source || 140}px`, minWidth: '100px', maxWidth: `${colWidths.source || 140}px` }}
+                      >
+                        <span className="inline-flex items-center gap-1.5 bg-canvas px-2 py-0.5 rounded border border-solid border-view-border text-[0.75rem] font-medium tabular-nums">
                           🌐 {ipDisplay}
                         </span>
                       </td>
 
                       {/* Timestamp & Shift Indicator */}
-                      <td style={{ width: `${colWidths.timestamp || 210}px`, minWidth: '160px', maxWidth: `${colWidths.timestamp || 210}px`, padding: '0.85rem 1rem', whiteSpace: 'nowrap' }}>
-                        <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.82rem' }}>{timeDisplay}</div>
+                      <td
+                        className="px-4 py-3.5 whitespace-nowrap align-middle"
+                        style={{ width: `${colWidths.timestamp || 210}px`, minWidth: '160px', maxWidth: `${colWidths.timestamp || 210}px` }}
+                      >
+                        <div className="font-semibold text-view-text text-[0.82rem] tabular-nums">{timeDisplay}</div>
                         {log.isNightShift ? (
-                          <div style={{ marginTop: '0.25rem' }}>
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.15rem 0.45rem', borderRadius: '4px', background: '#fdf2f8', color: '#be185d', border: '1px solid #fbcfe8', fontSize: '0.7rem', fontWeight: 700 }}>
+                          <div className="mt-1">
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-pink-500/10 text-pink-600 border border-solid border-pink-500/25 text-[0.7rem] font-bold tabular-nums">
                               🦉 Night shift (≥20:00 to ≤08:00)
                             </span>
                           </div>
                         ) : log.isOffHours ? (
-                          <div style={{ marginTop: '0.25rem' }}>
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.15rem 0.45rem', borderRadius: '4px', background: '#f5f3ff', color: '#6d28d9', border: '1px solid #ddd6fe', fontSize: '0.7rem', fontWeight: 600 }}>
+                          <div className="mt-1">
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--spc-view-violet-bg)] text-[var(--spc-view-violet)] border border-solid border-[var(--spc-view-violet-border)] text-[0.7rem] font-semibold tabular-nums">
                               🌙 Off hours (≥19:00 to ≤09:00)
                             </span>
                           </div>
                         ) : (
-                          <div style={{ marginTop: '0.25rem' }}>
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.15rem 0.45rem', borderRadius: '4px', background: '#f0fdf4', color: '#15803d', border: '1px solid #bbf7d0', fontSize: '0.7rem', fontWeight: 500 }}>
+                          <div className="mt-1">
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--spc-view-success-bg)] text-[var(--spc-view-success)] border border-solid border-[var(--spc-view-success-border)] text-[0.7rem] font-medium tabular-nums">
                               ☀️ Day Shift (≥09:00 to &lt; 19:00)
                             </span>
                           </div>
@@ -1163,21 +1001,15 @@ export default function AuditLogsConfig() {
                       </td>
 
                       {/* Inspect Modal Button */}
-                      <td style={{ width: `${colWidths.view || 70}px`, minWidth: '60px', maxWidth: `${colWidths.view || 70}px`, padding: '0.85rem 1rem', textAlign: 'center' }}>
+                      <td
+                        className="px-4 py-3.5 text-center align-middle"
+                        style={{ width: `${colWidths.view || 70}px`, minWidth: '60px', maxWidth: `${colWidths.view || 70}px` }}
+                      >
                         <button
+                          type="button"
                           onClick={() => setSelectedLogDetail(log)}
                           title="Inspect Details"
-                          style={{
-                            background: 'var(--bg-primary)',
-                            border: '1px solid var(--border-light)',
-                            borderRadius: '6px',
-                            padding: '0.35rem',
-                            cursor: 'pointer',
-                            color: 'var(--text-secondary)',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center'
-                          }}
+                          className="bg-canvas hover:bg-view-raised border border-solid border-view-border rounded-md p-1.5 cursor-pointer text-view-muted hover:text-view-text inline-flex items-center justify-center transition-colors"
                         >
                           <Eye size={15} />
                         </button>
@@ -1192,16 +1024,12 @@ export default function AuditLogsConfig() {
         )}
 
         {/* Pagination Bar */}
-        <div style={{ 
-          display: 'flex', justifyContent: 'space-between', alignItems: 'center', 
-          padding: '0.85rem 1.25rem', borderTop: '1px solid var(--border-light)', 
-          background: 'var(--bg-surface)', flexWrap: 'wrap', gap: '0.75rem' 
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-            <span>
+        <div className="flex justify-between items-center px-5 py-3.5 border-0 border-t border-solid border-view-border bg-view-surface flex-wrap gap-3">
+          <div className="flex items-center gap-3 text-[0.85rem] text-view-muted flex-wrap">
+            <span className="tabular-nums">
               Showing {totalCount === 0 ? 0 : (currentPage - 1) * pageSize + 1} to {Math.min(currentPage * pageSize, totalCount)} of {totalCount.toLocaleString()} logs
             </span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+            <div className="flex items-center gap-1.5">
               <span>Per page:</span>
               <select
                 value={pageSize}
@@ -1209,16 +1037,7 @@ export default function AuditLogsConfig() {
                   setPageSize(Number(e.target.value));
                   setCurrentPage(1);
                 }}
-                style={{
-                  padding: '0.25rem 0.5rem',
-                  background: 'var(--bg-primary)',
-                  border: '1px solid var(--border-light)',
-                  borderRadius: '6px',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.8rem',
-                  outline: 'none',
-                  cursor: 'pointer'
-                }}
+                className="crm-saas-input px-2 py-1 bg-canvas border border-solid border-view-border rounded-md text-view-text text-[0.8rem] outline-none cursor-pointer tabular-nums"
               >
                 <option value={25}>25</option>
                 <option value={50}>50</option>
@@ -1228,38 +1047,34 @@ export default function AuditLogsConfig() {
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <div className="flex items-center gap-2">
             <button
+              type="button"
               onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
               disabled={currentPage <= 1 || loading}
-              style={{
-                display: 'flex', alignItems: 'center', gap: '0.25rem',
-                padding: '0.4rem 0.75rem', background: 'var(--bg-primary)',
-                border: '1px solid var(--border-light)', borderRadius: '6px',
-                color: currentPage <= 1 ? 'var(--text-secondary)' : 'var(--text-primary)',
-                cursor: currentPage <= 1 ? 'not-allowed' : 'pointer',
-                opacity: currentPage <= 1 ? 0.5 : 1, fontSize: '0.8rem'
-              }}
+              className={`crm-saas-btn-secondary flex items-center gap-1 px-3 py-1.5 bg-canvas border border-solid border-view-border rounded-md text-[0.8rem] ${
+                currentPage <= 1
+                  ? 'text-view-muted cursor-not-allowed opacity-50'
+                  : 'text-view-text cursor-pointer hover:bg-view-raised'
+              }`}
             >
               <ChevronLeft size={16} />
               Previous
             </button>
 
-            <span style={{ fontSize: '0.85rem', color: 'var(--text-primary)', fontWeight: 600, padding: '0 0.5rem' }}>
+            <span className="text-[0.85rem] text-view-text font-semibold px-2 tabular-nums">
               Page {currentPage} of {totalPages}
             </span>
 
             <button
+              type="button"
               onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
               disabled={currentPage >= totalPages || loading}
-              style={{
-                display: 'flex', alignItems: 'center', gap: '0.25rem',
-                padding: '0.4rem 0.75rem', background: 'var(--bg-primary)',
-                border: '1px solid var(--border-light)', borderRadius: '6px',
-                color: currentPage >= totalPages ? 'var(--text-secondary)' : 'var(--text-primary)',
-                cursor: currentPage >= totalPages ? 'not-allowed' : 'pointer',
-                opacity: currentPage >= totalPages ? 0.5 : 1, fontSize: '0.8rem'
-              }}
+              className={`crm-saas-btn-secondary flex items-center gap-1 px-3 py-1.5 bg-canvas border border-solid border-view-border rounded-md text-[0.8rem] ${
+                currentPage >= totalPages
+                  ? 'text-view-muted cursor-not-allowed opacity-50'
+                  : 'text-view-text cursor-pointer hover:bg-view-raised'
+              }`}
             >
               Next
               <ChevronRight size={16} />
@@ -1271,105 +1086,92 @@ export default function AuditLogsConfig() {
 
       {/* Row Details Inspector Modal */}
       {selectedLogDetail && (
-        <div style={{
-          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          background: 'rgba(0, 0, 0, 0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center',
-          zIndex: 1000, padding: '1rem'
-        }}>
-          <div style={{
-            background: 'var(--bg-surface)', borderRadius: '12px', border: '1px solid var(--border-light)',
-            width: '100%', maxWidth: '600px', padding: '1.5rem', boxShadow: '0 10px 25px rgba(0,0,0,0.2)'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-              <h3 style={{ margin: 0, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1.15rem' }}>
-                <ShieldCheck size={20} color="var(--accent-color)" />
+        <div className="crm-saas-modal-backdrop z-[1000]">
+          <div className="crm-saas-modal bg-view-surface rounded-2xl border border-solid border-view-border w-full max-w-[600px] p-6">
+            <div className="flex justify-between items-center mb-5 gap-3">
+              <h3 className="m-0 text-view-text flex items-center gap-2 text-[1.15rem] font-extrabold">
+                <ShieldCheck size={20} className="text-accent shrink-0" />
                 Audit Log Event Details
               </h3>
-              <button 
+              <button
+                type="button"
                 onClick={() => setSelectedLogDetail(null)}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}
+                className="bg-transparent border-0 cursor-pointer text-view-muted hover:text-view-text hover:bg-view-raised p-1.5 rounded-lg inline-flex transition-colors"
               >
                 <X size={20} />
               </button>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', fontSize: '0.9rem' }}>
+            <div className="flex flex-col gap-3.5 text-[0.9rem]">
               
-              <div style={{ display: 'grid', gridTemplateColumns: '130px 1fr', gap: '0.5rem' }}>
-                <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>Event ID:</span>
-                <span style={{ color: 'var(--text-primary)', fontFamily: 'monospace', fontSize: '0.8rem' }}>{selectedLogDetail.id}</span>
+              <div className="grid grid-cols-[130px_1fr] gap-2">
+                <span className="text-view-muted font-medium">Event ID:</span>
+                <span className="text-view-text font-mono text-[0.8rem] tabular-nums break-all">{selectedLogDetail.id}</span>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '130px 1fr', gap: '0.5rem' }}>
-                <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>Employee:</span>
-                <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{selectedLogDetail.user}</span>
+              <div className="grid grid-cols-[130px_1fr] gap-2">
+                <span className="text-view-muted font-medium">Employee:</span>
+                <span className="text-view-text font-semibold">{selectedLogDetail.user}</span>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '130px 1fr', gap: '0.5rem' }}>
-                <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>Email Address:</span>
-                <span style={{ color: 'var(--text-primary)' }}>{selectedLogDetail.email || '—'}</span>
+              <div className="grid grid-cols-[130px_1fr] gap-2">
+                <span className="text-view-muted font-medium">Email Address:</span>
+                <span className="text-view-text break-all">{selectedLogDetail.email || '—'}</span>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '130px 1fr', gap: '0.5rem' }}>
-                <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>Module:</span>
-                <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{selectedLogDetail.module}</span>
+              <div className="grid grid-cols-[130px_1fr] gap-2">
+                <span className="text-view-muted font-medium">Module:</span>
+                <span className="text-view-text font-semibold">{selectedLogDetail.module}</span>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '130px 1fr', gap: '0.5rem' }}>
-                <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>Action:</span>
-                <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{selectedLogDetail.action}</span>
+              <div className="grid grid-cols-[130px_1fr] gap-2">
+                <span className="text-view-muted font-medium">Action:</span>
+                <span className="text-view-text font-semibold">{selectedLogDetail.action}</span>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '130px 1fr', gap: '0.5rem' }}>
-                <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>Timestamp:</span>
-                <span style={{ color: 'var(--text-primary)' }}>{selectedLogDetail.time}</span>
+              <div className="grid grid-cols-[130px_1fr] gap-2">
+                <span className="text-view-muted font-medium">Timestamp:</span>
+                <span className="text-view-text tabular-nums">{selectedLogDetail.time}</span>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '130px 1fr', gap: '0.5rem', alignItems: 'center' }}>
-                <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>Shift / Hours:</span>
+              <div className="grid grid-cols-[130px_1fr] gap-2 items-center">
+                <span className="text-view-muted font-medium">Shift / Hours:</span>
                 <div>
                   {selectedLogDetail.isNightShift ? (
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.15rem 0.45rem', borderRadius: '4px', background: '#fdf2f8', color: '#be185d', border: '1px solid #fbcfe8', fontSize: '0.75rem', fontWeight: 700 }}>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-pink-500/10 text-pink-600 border border-solid border-pink-500/25 text-[0.75rem] font-bold tabular-nums">
                       🦉 Night shift (≥20:00 to ≤08:00)
                     </span>
                   ) : selectedLogDetail.isOffHours ? (
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.15rem 0.45rem', borderRadius: '4px', background: '#f5f3ff', color: '#6d28d9', border: '1px solid #ddd6fe', fontSize: '0.75rem', fontWeight: 600 }}>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--spc-view-violet-bg)] text-[var(--spc-view-violet)] border border-solid border-[var(--spc-view-violet-border)] text-[0.75rem] font-semibold tabular-nums">
                       🌙 Off hours (≥19:00 to ≤09:00)
                     </span>
                   ) : (
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.15rem 0.45rem', borderRadius: '4px', background: '#f0fdf4', color: '#15803d', border: '1px solid #bbf7d0', fontSize: '0.75rem', fontWeight: 500 }}>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--spc-view-success-bg)] text-[var(--spc-view-success)] border border-solid border-[var(--spc-view-success-border)] text-[0.75rem] font-medium tabular-nums">
                       ☀️ Day Shift (≥09:00 to &lt; 19:00)
                     </span>
                   )}
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '130px 1fr', gap: '0.5rem' }}>
-                <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>Source / IP:</span>
-                <span style={{ color: 'var(--text-primary)' }}>{selectedLogDetail.ip}</span>
+              <div className="grid grid-cols-[130px_1fr] gap-2">
+                <span className="text-view-muted font-medium">Source / IP:</span>
+                <span className="text-view-text tabular-nums">{selectedLogDetail.ip}</span>
               </div>
 
-              <div style={{ marginTop: '0.5rem' }}>
-                <div style={{ color: 'var(--text-secondary)', fontWeight: 500, marginBottom: '0.35rem' }}>Description / Payload:</div>
-                <div style={{ 
-                  background: 'var(--bg-primary)', padding: '0.75rem', borderRadius: '8px', 
-                  border: '1px solid var(--border-light)', color: 'var(--text-primary)',
-                  fontSize: '0.85rem', lineHeight: 1.5, wordBreak: 'break-word', maxHeight: '180px', overflowY: 'auto'
-                }}>
+              <div className="mt-2">
+                <div className="text-view-muted font-medium mb-1.5">Description / Payload:</div>
+                <div className="bg-canvas p-3 rounded-xl border border-solid border-view-border text-view-text text-[0.85rem] leading-relaxed break-words max-h-[180px] overflow-y-auto">
                   {selectedLogDetail.target}
                 </div>
               </div>
 
             </div>
 
-            <div style={{ marginTop: '1.5rem', display: 'flex', justifyContent: 'flex-end' }}>
+            <div className="mt-6 flex justify-end">
               <button
+                type="button"
                 onClick={() => setSelectedLogDetail(null)}
-                style={{
-                  padding: '0.55rem 1.25rem', background: 'var(--accent-color)',
-                  color: 'white', border: 'none', borderRadius: '8px',
-                  fontWeight: 600, cursor: 'pointer', fontSize: '0.85rem'
-                }}
+                className="crm-saas-btn-primary border-0 px-5 py-2 font-semibold cursor-pointer text-[0.85rem]"
               >
                 Close
               </button>

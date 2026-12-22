@@ -1,4 +1,7 @@
 'use client';
+import WorkspaceDataTable from '@/components/common/WorkspaceDataTable';
+import { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
+import StandardTablePagination from '@/components/common/StandardTablePagination';
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { 
@@ -7,7 +10,7 @@ import {
   Megaphone, Filter, Clock, Calendar, Gauge, Plus, Search, RotateCcw, UserCheck, UserX, Info, Save, FileText,
   Trash2, ChevronDown
 } from 'lucide-react';
-import { crmStyles } from '@/components/common/CRMDesignSystem';
+import { crmStyles, useCRMPageSize } from '@/components/common/CRMDesignSystem';
 import { 
   getCampaignAudienceStats, 
   getCampaignAudiencePreview, 
@@ -437,7 +440,7 @@ export default function WhatsappCampaignStudio({
 
   // Preview Table Pagination inside Modal
   const [previewPage, setPreviewPage] = useState(1);
-  const [previewPageSize, setPreviewPageSize] = useState(25); // 10, 25, 50, 'All'
+  const [previewPageSize, setPreviewPageSize] = useCRMPageSize(setPreviewPage);
 
   // Test send state
   const [testPhone, setTestPhone] = useState('');
@@ -458,7 +461,8 @@ export default function WhatsappCampaignStudio({
 
   // Pagination for Campaigns Main Table
   const [currentPage, setCurrentPage] = useState(1);
-  const pageSize = 10;
+  const [pageSize, setPageSize] = useCRMPageSize(setCurrentPage);
+  const [campaignView, setCampaignView] = useTableViewPreference('wa_campaigns');
 
   // 1. Fetch Campaigns List on mount with LocalDB + Delta Sync
   const campaignScope = `wa.official.v1/campaigns/${tenantId || 'default'}`;
@@ -890,7 +894,6 @@ export default function WhatsappCampaignStudio({
     return filteredCampaigns.slice(start, start + pageSize);
   }, [filteredCampaigns, currentPage, pageSize]);
 
-  const totalPages = Math.ceil(filteredCampaigns.length / pageSize) || 1;
 
   // Active dynamic filter rules display label
   const activeSubFiltersText = useMemo(() => {
@@ -909,16 +912,11 @@ export default function WhatsappCampaignStudio({
   // Paginated Preview Records in Stage 1 Modal
   const paginatedPreviewRecords = useMemo(() => {
     if (!samplePreviewRecords) return [];
-    if (previewPageSize === 'All') return samplePreviewRecords;
     const size = Number(previewPageSize) || 25;
     const start = (previewPage - 1) * size;
     return samplePreviewRecords.slice(start, start + size);
   }, [samplePreviewRecords, previewPage, previewPageSize]);
 
-  const totalPreviewPages = useMemo(() => {
-    if (previewPageSize === 'All' || !samplePreviewRecords.length) return 1;
-    return Math.ceil(samplePreviewRecords.length / Number(previewPageSize)) || 1;
-  }, [samplePreviewRecords, previewPageSize]);
 
   // Open Create Modal
   const handleOpenCreateModal = (existingDraft = null) => {
@@ -951,7 +949,7 @@ export default function WhatsappCampaignStudio({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+    <div className="flex min-w-0 flex-col gap-2">
 
       {/* =========================================================================
           MAIN VIEW: BROADCAST CAMPAIGNS DASHBOARD & TABLE (ALWAYS VISIBLE)
@@ -1182,6 +1180,7 @@ export default function WhatsappCampaignStudio({
               <option value="Failed">❌ Failed</option>
             </select>
           </div>
+          <TableViewToggle view={campaignView} onChange={setCampaignView} />
         </div>
 
         {/* Campaigns Data Table (Frozen Header & Standard Pagination) */}
@@ -1192,26 +1191,17 @@ export default function WhatsappCampaignStudio({
           overflow: 'hidden',
           boxShadow: '0 2px 8px rgba(0,0,0,0.02)'
         }}>
-          <div style={{ overflowX: 'auto', maxHeight: 'calc(100vh - 350px)', minHeight: '340px' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.84rem' }}>
-              <thead>
-                <tr style={{
-                  position: 'sticky',
-                  top: 0,
-                  zIndex: 10,
-                  backgroundColor: 'var(--th-bg, #f8fafc)',
-                  boxShadow: 'inset 0 -1px 0 var(--border-light)'
-                }}>
-                  <th style={{ padding: '0.75rem 1rem', fontWeight: 800, color: 'var(--text-secondary)', fontSize: '0.75rem', textTransform: 'uppercase' }}>Campaign Name</th>
-                  <th style={{ padding: '0.75rem 1rem', fontWeight: 800, color: 'var(--text-secondary)', fontSize: '0.75rem', textTransform: 'uppercase' }}>Audience & Sub-Filters</th>
-                  <th style={{ padding: '0.75rem 1rem', fontWeight: 800, color: 'var(--text-secondary)', fontSize: '0.75rem', textTransform: 'uppercase' }}>Target Branch</th>
-                  <th style={{ padding: '0.75rem 1rem', fontWeight: 800, color: 'var(--text-secondary)', fontSize: '0.75rem', textTransform: 'uppercase' }}>Template</th>
-                  <th style={{ padding: '0.75rem 1rem', fontWeight: 800, color: 'var(--text-secondary)', fontSize: '0.75rem', textTransform: 'uppercase' }}>Scheduled / Sent (IST)</th>
-                  <th style={{ padding: '0.75rem 1rem', fontWeight: 800, color: 'var(--text-secondary)', fontSize: '0.75rem', textTransform: 'uppercase' }}>Speed & Limits</th>
-                  <th style={{ padding: '0.75rem 1rem', fontWeight: 800, color: 'var(--text-secondary)', fontSize: '0.75rem', textTransform: 'uppercase' }}>Recipients</th>
-                  <th style={{ padding: '0.75rem 1rem', fontWeight: 800, color: 'var(--text-secondary)', fontSize: '0.75rem', textTransform: 'uppercase' }}>Status</th>
-                </tr>
-              </thead>
+          <WorkspaceDataTable id="wa_campaigns" label="WhatsApp campaigns" view={campaignView}
+            columns={[
+              ['name', 'Campaign Name', 200],
+              ['audience', 'Audience & Sub-Filters', 195],
+              ['branch', 'Target Branch', 154],
+              ['template', 'Template', 180],
+              ['time', 'Scheduled / Sent (IST)', 175],
+              ['speed', 'Speed & Limits', 154],
+              ['recipients', 'Recipients', 128],
+              ['status', 'Status', 154]
+            ]}>
               <tbody>
                 {loadingCampaigns ? (
                   <tr>
@@ -1385,83 +1375,11 @@ export default function WhatsappCampaignStudio({
                   })
                 )}
               </tbody>
-            </table>
-          </div>
+          </WorkspaceDataTable>
 
-          {/* Bottom Pagination Bar */}
           {filteredCampaigns.length > 0 && (
-            <div style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              padding: '0.75rem 1rem',
-              borderTop: '1px solid var(--border-light)',
-              backgroundColor: 'var(--bg-surface)',
-              flexWrap: 'wrap',
-              gap: '0.5rem'
-            }}>
-              <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                Showing <strong>{((currentPage - 1) * pageSize) + 1}</strong> to <strong>{Math.min(currentPage * pageSize, filteredCampaigns.length)}</strong> of <strong>{filteredCampaigns.length}</strong> campaigns
-              </span>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                <button
-                  type="button"
-                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                  disabled={currentPage === 1}
-                  style={{
-                    padding: '0.35rem 0.65rem',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-light)',
-                    backgroundColor: 'var(--bg-surface)',
-                    cursor: currentPage === 1 ? 'not-allowed' : 'pointer',
-                    fontSize: '0.76rem',
-                    color: 'var(--text-primary)',
-                    opacity: currentPage === 1 ? 0.5 : 1
-                  }}
-                >
-                  Previous
-                </button>
-
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
-                  <button
-                    key={page}
-                    type="button"
-                    onClick={() => setCurrentPage(page)}
-                    style={{
-                      padding: '0.35rem 0.65rem',
-                      borderRadius: '6px',
-                      border: page === currentPage ? '1.5px solid var(--accent-color, #2563eb)' : '1px solid var(--border-light)',
-                      backgroundColor: page === currentPage ? 'var(--accent-color, #2563eb)' : 'var(--bg-surface)',
-                      color: page === currentPage ? '#fff' : 'var(--text-primary)',
-                      cursor: 'pointer',
-                      fontSize: '0.76rem',
-                      fontWeight: page === currentPage ? 800 : 500
-                    }}
-                  >
-                    {page}
-                  </button>
-                ))}
-
-                <button
-                  type="button"
-                  onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                  disabled={currentPage === totalPages}
-                  style={{
-                    padding: '0.35rem 0.65rem',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-light)',
-                    backgroundColor: 'var(--bg-surface)',
-                    cursor: currentPage === totalPages ? 'not-allowed' : 'pointer',
-                    fontSize: '0.76rem',
-                    color: 'var(--text-primary)',
-                    opacity: currentPage === totalPages ? 0.5 : 1
-                  }}
-                >
-                  Next
-                </button>
-              </div>
-            </div>
+            <StandardTablePagination currentPage={currentPage} totalRecords={filteredCampaigns.length}
+              pageSize={pageSize} onPageChange={setCurrentPage} onPageSizeChange={setPageSize} />
           )}
         </div>
       </div>
@@ -2110,24 +2028,6 @@ export default function WhatsappCampaignStudio({
                         Targeted Recipients Full Preview:
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                        {/* Rows per page selector */}
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-                          <span>Show:</span>
-                          <select
-                            value={previewPageSize}
-                            onChange={e => {
-                              const val = e.target.value === 'All' ? 'All' : Number(e.target.value);
-                              setPreviewPageSize(val);
-                              setPreviewPage(1);
-                            }}
-                            style={{ padding: '0.2rem 0.45rem', borderRadius: '4px', border: '1px solid var(--border-light)', fontSize: '0.76rem', fontWeight: 700 }}
-                          >
-                            <option value={10}>10 records</option>
-                            <option value={25}>25 records</option>
-                            <option value={50}>50 records</option>
-                            <option value="All">All ({samplePreviewRecords.length} records)</option>
-                          </select>
-                        </div>
 
                         <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#059669', backgroundColor: 'rgba(16, 185, 129, 0.1)', padding: '0.2rem 0.6rem', borderRadius: '6px' }}>
                           {Number(currentTargetCount || 0).toLocaleString()} Matching Contacts
@@ -2136,17 +2036,14 @@ export default function WhatsappCampaignStudio({
                     </div>
 
                     {/* Scrollable Table with Sticky Header */}
-                    <div style={{ overflowX: 'auto', maxHeight: '250px', border: '1px solid var(--border-light)', borderRadius: '6px' }}>
-                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem', textAlign: 'left' }}>
-                        <thead>
-                          <tr style={{ position: 'sticky', top: 0, zIndex: 5, backgroundColor: 'var(--th-bg)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                            <th style={{ padding: '0.55rem 0.85rem', color: 'var(--text-secondary)', fontWeight: 700 }}>#</th>
-                            <th style={{ padding: '0.55rem 0.85rem', color: 'var(--text-secondary)', fontWeight: 700 }}>Recipient / Firm Name</th>
-                            <th style={{ padding: '0.55rem 0.85rem', color: 'var(--text-secondary)', fontWeight: 700 }}>Contact Person</th>
-                            <th style={{ padding: '0.55rem 0.85rem', color: 'var(--text-secondary)', fontWeight: 700 }}>Phone Number</th>
-                            <th style={{ padding: '0.55rem 0.85rem', color: 'var(--text-secondary)', fontWeight: 700 }}>Branch / Unit</th>
-                          </tr>
-                        </thead>
+                    <WorkspaceDataTable id="wa_campaigns_preview" label="Recipient preview" compact
+                      columns={[
+                        ['number', '#', 60],
+                        ['recipient', 'Recipient / Firm Name', 220],
+                        ['contact', 'Contact Person', 160],
+                        ['phone', 'Phone Number', 155],
+                        ['branch', 'Branch / Unit', 170]
+                      ]}>
                         <tbody>
                           {loadingPreviews ? (
                             <tr>
@@ -2163,7 +2060,7 @@ export default function WhatsappCampaignStudio({
                             </tr>
                           ) : (
                             paginatedPreviewRecords.map((rec, i) => {
-                              const globalIdx = previewPageSize === 'All' ? i + 1 : ((previewPage - 1) * Number(previewPageSize)) + i + 1;
+                              const globalIdx = ((previewPage - 1) * Number(previewPageSize)) + i + 1;
                               return (
                                 <tr key={rec.id || i} style={{ borderBottom: '1px solid var(--border-light)', backgroundColor: i % 2 === 0 ? 'transparent' : 'var(--th-bg)' }}>
                                   <td style={{ padding: '0.5rem 0.85rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
@@ -2214,38 +2111,13 @@ export default function WhatsappCampaignStudio({
                             })
                           )}
                         </tbody>
-                      </table>
-                    </div>
+                    </WorkspaceDataTable>
 
                     {/* Preview Table Pagination Footer */}
-                    {previewPageSize !== 'All' && samplePreviewRecords.length > previewPageSize && (
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.74rem', color: 'var(--text-secondary)', paddingTop: '0.25rem' }}>
-                        <span>
-                          Showing <strong>{((previewPage - 1) * previewPageSize) + 1}</strong> to <strong>{Math.min(previewPage * previewPageSize, samplePreviewRecords.length)}</strong> of <strong>{samplePreviewRecords.length}</strong> preview contacts
-                        </span>
-                        <div style={{ display: 'flex', gap: '0.35rem' }}>
-                          <button
-                            type="button"
-                            onClick={() => setPreviewPage(p => Math.max(1, p - 1))}
-                            disabled={previewPage === 1}
-                            style={{ padding: '0.2rem 0.5rem', borderRadius: '4px', border: '1px solid var(--border-light)', cursor: previewPage === 1 ? 'not-allowed' : 'pointer' }}
-                          >
-                            Prev
-                          </button>
-                          <span style={{ padding: '0.2rem 0.4rem', fontWeight: 700 }}>
-                            Page {previewPage} of {totalPreviewPages}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setPreviewPage(p => Math.min(totalPreviewPages, p + 1))}
-                            disabled={previewPage === totalPreviewPages}
-                            style={{ padding: '0.2rem 0.5rem', borderRadius: '4px', border: '1px solid var(--border-light)', cursor: previewPage === totalPreviewPages ? 'not-allowed' : 'pointer' }}
-                          >
-                            Next
-                          </button>
-                        </div>
-                      </div>
-                    )}
+                  {samplePreviewRecords.length > 0 && (
+                    <StandardTablePagination currentPage={previewPage} totalRecords={samplePreviewRecords.length}
+                      pageSize={previewPageSize} onPageChange={setPreviewPage} onPageSizeChange={setPreviewPageSize} />
+                  )}
                   </div>
 
                   {/* Navigation Action */}

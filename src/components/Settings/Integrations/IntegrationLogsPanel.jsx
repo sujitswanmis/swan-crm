@@ -2,7 +2,7 @@
 import React,{useMemo,useState} from 'react';
 import {formatIntegrationTime} from '@/config/integrationsConfig';
 import IntegrationTable from './IntegrationTable';
-import {Button,Field,Notice,inputStyle} from './MappingEditor';
+import {Button,Field,Notice} from './MappingEditor';
 export default function IntegrationLogsPanel({scopeKey,canManage,onAction,loadRows,refreshKey}) {
   const [resource,setResource]=useState('jobs');
   const columns=useMemo(()=>[
@@ -14,5 +14,23 @@ export default function IntegrationLogsPanel({scopeKey,canManage,onAction,loadRo
     ]),
     {key:'created_at',label:'Created (IST)',width:200,render:row=>formatIntegrationTime(row.created_at)},
   ],[resource,canManage,onAction]);
-  return <><Field label="Log type"><select value={resource} onChange={event=>setResource(event.target.value)} style={{...inputStyle,maxWidth:300,marginBottom:16}}><option value="jobs">Jobs & retries</option><option value="attempts">Delivery / processing attempts</option><option value="audit">Configuration audit</option></select></Field><Notice>Logs contain operational metadata. Credentials and lead payloads are excluded. Retrying a delivery retains its event ID so the receiver can deduplicate it.</Notice><IntegrationTable key={resource} columns={columns} resource={resource} loadRows={loadRows} refreshKey={refreshKey} scopeKey={scopeKey} statuses={resource==='jobs'?['pending','running','completed','failed']:resource==='attempts'?['success','failed']:[]} dateFilters/></>;
+  return (
+    <>
+      <div className="mb-4">
+        <Field label="Log type">
+          <select
+            value={resource}
+            onChange={event=>setResource(event.target.value)}
+            className="crm-saas-input w-full max-w-[300px] px-3 py-2.5 border border-solid border-line rounded-xl bg-surface text-ink box-border text-sm cursor-pointer"
+          >
+            <option value="jobs">Jobs & retries</option>
+            <option value="attempts">Delivery / processing attempts</option>
+            <option value="audit">Configuration audit</option>
+          </select>
+        </Field>
+      </div>
+      <Notice>Logs contain operational metadata. Credentials and lead payloads are excluded. Retrying a delivery retains its event ID so the receiver can deduplicate it.</Notice>
+      <IntegrationTable key={resource} columns={columns} resource={resource} loadRows={loadRows} refreshKey={refreshKey} scopeKey={scopeKey} statuses={resource==='jobs'?['pending','running','completed','failed']:resource==='attempts'?['success','failed']:[]} dateFilters/>
+    </>
+  );
 }

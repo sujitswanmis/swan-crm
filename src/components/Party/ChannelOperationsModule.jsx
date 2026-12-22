@@ -73,6 +73,12 @@ const OPERATIONS_TABS = [
 ];
 
 const DEFAULT_TENANT_ID = '00000000-0000-0000-0000-000000000001';
+const ORDER_FOLLOWUP_TAB_IDS = new Set([
+  'frequency_rules',
+  'order_followup',
+  'order_pipeline',
+  'order_feedback'
+]);
 
 export default function ChannelOperationsModule({
   initialSubTab = 'frequency_rules',
@@ -105,6 +111,10 @@ export default function ChannelOperationsModule({
   const visibleTabs = useMemo(() => {
     return filterVisibleSubTabs(moduleAccess, userRole, 'channel_ops', OPERATIONS_TABS);
   }, [moduleAccess, userRole]);
+  const orderFollowupTabs = useMemo(
+    () => visibleTabs.filter(t => ORDER_FOLLOWUP_TAB_IDS.has(t.id)),
+    [visibleTabs]
+  );
 
   // Active Tab State
   const [activeTab, setActiveTab] = useState(() => {
@@ -236,17 +246,12 @@ export default function ChannelOperationsModule({
     return deliveredOrders.filter(o => !o.isFeedbackRecorded).length;
   }, [deliveredOrders]);
 
-  const currentTabMeta = useMemo(() => {
-    return OPERATIONS_TABS.find(t => t.id === activeTab) || OPERATIONS_TABS[0];
-  }, [activeTab]);
-
-  const useDashboardTheme = ['order_followup', 'order_pipeline', 'complaints'].includes(activeTab);
-  const CurrentTabIcon = currentTabMeta.Icon || Settings;
+  const useDashboardTheme = ['frequency_rules', 'order_followup', 'order_pipeline', 'order_feedback', 'complaints'].includes(activeTab);
 
   return (
     <div
       data-spc-module-theme={useDashboardTheme || undefined}
-      className="w-full min-h-full min-w-0 px-2 pt-2 pb-6 text-ink"
+      className="w-full min-h-full min-w-0 text-ink px-3 py-2 flex flex-col gap-2"
       style={{
         ...(useDashboardTheme && {
           '--channel-action-fill': 'color-mix(in srgb, var(--accent-color) 33%, #1a1816)',
@@ -259,93 +264,61 @@ export default function ChannelOperationsModule({
         background: useDashboardTheme ? 'var(--spc-view-canvas)' : 'var(--bg-primary)'
       }}
     >
-      {/* Top Module Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div className="flex items-center gap-3 min-w-0">
+      {/* Order Follow-up Subpage Switcher (no redundant title banner; shell breadcrumb shows active title) */}
+      {activeTab === 'monthly_feedback' && (
+        <div
+          ref={setMonthlyHeaderTarget}
+          className="crm-saas-card px-2.5 py-1.5 flex items-center justify-end gap-2 max-w-full min-w-0 empty:hidden"
+        />
+      )}
+
+      {ORDER_FOLLOWUP_TAB_IDS.has(activeTab) && orderFollowupTabs.length > 0 && (
+        <div className="crm-saas-card p-1">
           <div
-            className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0"
-            style={{
-              background: 'var(--spc-view-info-bg, rgba(37, 99, 235, 0.14))',
-              border: '1px solid var(--spc-view-info-border, rgba(59, 130, 246, 0.35))',
-              color: 'var(--spc-view-info, var(--accent-color))'
-            }}
+            role="tablist"
+            aria-label="Daily order follow-up modules"
+            className="flex flex-wrap items-center gap-0.5 bg-raised rounded-xl border border-solid border-line p-[3px]"
           >
-            <CurrentTabIcon size={20} strokeWidth={1.8} />
-          </div>
-          <div className="min-w-0">
-            <h1 className="m-0 text-lg sm:text-2xl font-extrabold text-ink leading-tight">
-              {currentTabMeta.title}
-            </h1>
-            <div className="text-xs sm:text-sm text-muted mt-0.5">
-              {currentTabMeta.subtitle}
-            </div>
+            {orderFollowupTabs.map(tab => {
+              const isActive = activeTab === tab.id;
+              const TabIcon = tab.Icon || Settings;
+              let badgeCount = 0;
+              if (tab.id === 'order_followup') badgeCount = queueDueTodayCount;
+              if (tab.id === 'order_pipeline') badgeCount = activePipelineCount;
+              if (tab.id === 'order_feedback') badgeCount = pendingFeedbackCount;
+
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => switchTab(tab.id)}
+                  className={`flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-lg border-0 text-xs whitespace-nowrap min-h-[30px] cursor-pointer transition-all ${
+                    isActive
+                      ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] font-semibold shadow-xs'
+                      : 'bg-transparent text-muted hover:text-ink hover:bg-surface font-medium'
+                  }`}
+                >
+                  <TabIcon size={13} strokeWidth={1.9} />
+                  <span>{tab.label}</span>
+                  {badgeCount > 0 && (
+                    <span
+                      className={`text-[10.5px] font-bold tabular-nums px-1.5 py-0.5 rounded-full leading-none ${
+                        isActive
+                          ? 'bg-white/25 text-white'
+                          : 'bg-blue-500/12 text-blue-700 dark:text-blue-300'
+                      }`}
+                    >
+                      {badgeCount}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
         </div>
-
-        {activeTab === 'monthly_feedback' ? (
-          <div ref={setMonthlyHeaderTarget} className="ml-auto max-w-full min-w-0" />
-        ) : (
-          <button
-            type="button"
-            onClick={loadOperationsData}
-            disabled={loading}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-line bg-surface text-ink text-xs sm:text-sm font-semibold shadow-xs transition-colors hover:border-accent ${
-              loading ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
-            }`}
-          >
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-            <span>{loading ? 'Refreshing...' : 'Refresh'}</span>
-          </button>
-        )}
-      </div>
-
-      {/* Main Subpage Switcher Navigation Bar */}
-      <div
-        role="tablist"
-        aria-label="Channel operations modules"
-        className="mobile-scroll-row flex items-center gap-1.5 p-1.5 bg-surface rounded-xl border border-line mb-4 overflow-x-auto min-h-[52px]"
-      >
-        {visibleTabs.map(tab => {
-          const isActive = activeTab === tab.id;
-          const TabIcon = tab.Icon || Settings;
-          let badgeCount = 0;
-          if (tab.id === 'order_followup') badgeCount = queueDueTodayCount;
-          if (tab.id === 'order_pipeline') badgeCount = activePipelineCount;
-          if (tab.id === 'order_feedback') badgeCount = pendingFeedbackCount;
-
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => switchTab(tab.id)}
-              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border-0 text-xs sm:text-[13px] whitespace-nowrap shrink-0 h-9.5 cursor-pointer transition-all ${
-                isActive
-                  ? 'text-white font-bold shadow-xs'
-                  : 'bg-transparent text-muted hover:text-ink hover:bg-surface-subtle font-semibold'
-              }`}
-              style={isActive ? { background: 'var(--channel-action-fill, var(--accent-color))' } : undefined}
-            >
-              <TabIcon size={14} strokeWidth={1.9} />
-              <span>{tab.label}</span>
-              {badgeCount > 0 && (
-                <span
-                  className="text-[11px] font-extrabold tabular-nums px-1.5 py-0.5 rounded-full leading-none"
-                  style={{
-                    background: isActive
-                      ? 'rgba(255, 255, 255, 0.22)'
-                      : 'var(--spc-view-info-bg, rgba(59, 130, 246, 0.14))',
-                    color: isActive ? '#ffffff' : 'var(--spc-view-info, var(--accent-color))'
-                  }}
-                >
-                  {badgeCount}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+      )}
 
       {/* Access Denied Card if current tab is not allowed */}
       {!visibleTabs.some(vt => vt.id === activeTab) && (
@@ -361,7 +334,7 @@ export default function ChannelOperationsModule({
       )}
 
       {/* Tab Content Display */}
-      {loadError && <div role="status" style={{ marginBottom: '0.75rem', color: 'var(--text-secondary)', fontSize: '0.82rem' }}>{loadError}</div>}
+      {loadError && <div role="status" className="mb-3 text-muted text-[0.82rem]">{loadError}</div>}
       {activeTab === 'order_followup' && visibleTabs.some(vt => vt.id === 'order_followup') && (
         <DailyFollowupQueueTable
           queue={dailyQueue}

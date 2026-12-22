@@ -463,32 +463,16 @@ export default function ComplianceAssetsModule({
 
   return (
     <div
-      className={styles.workspace}
+      className={`${styles.workspace} flex flex-col min-h-full bg-[var(--spc-view-canvas,#f8fafc)] text-[var(--spc-view-text,#0f172a)]`}
       data-spc-module-theme
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        minHeight: '100%',
-        background: 'var(--spc-view-bg, #f8fafc)',
-        color: 'var(--spc-view-ink, #0f172a)',
-      }}
     >
       {/* Top Sub-Tab Bar */}
       <div
         role="navigation"
         aria-label="Compliance & Assets subpages"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 8,
-          padding: '10px 16px',
-          background: 'var(--spc-view-surface, #ffffff)',
-          borderBottom: '1px solid var(--spc-view-border, #e2e8f0)',
-          flexWrap: 'wrap',
-        }}
+        className="flex items-center justify-between gap-3 px-5 py-3 bg-[var(--spc-view-surface,#ffffff)] border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)] shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex-wrap"
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', flex: '1 1 680px', maxWidth: '100%', paddingBottom: 2 }}>
+        <div className="inline-flex items-center gap-1 flex-wrap p-1 rounded-xl bg-[var(--spc-view-raised,#f1f5f9)] border border-solid border-[var(--spc-view-border,#e2e8f0)] max-w-full">
           {visibleTabs.map((t) => {
             const isActive = effectiveSubTab === t.id;
             return (
@@ -497,18 +481,11 @@ export default function ComplianceAssetsModule({
                 type="button"
                 onClick={() => handleChangeTab(t.id)}
                 aria-current={isActive ? 'page' : undefined}
-                style={{
-                  flexShrink: 0,
-                  padding: '6px 10px',
-                  borderRadius: 8,
-                  border: isActive ? '1px solid #4f46e5' : '1px solid var(--spc-view-border, #cbd5e1)',
-                  background: isActive ? '#eef2ff' : 'var(--spc-view-surface, #ffffff)',
-                  color: isActive ? '#3730a3' : 'var(--spc-view-muted, #475569)',
-                  fontWeight: isActive ? 700 : 500,
-                  fontSize: 12,
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap',
-                }}
+                className={`shrink-0 px-3 py-1.5 rounded-lg border border-solid text-xs cursor-pointer whitespace-nowrap transition-all duration-150 ${
+                  isActive
+                    ? 'border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-surface,#ffffff)] text-indigo-600 font-bold shadow-[0_1px_3px_rgba(15,23,42,0.08)]'
+                    : 'border-transparent bg-transparent text-[var(--spc-view-muted,#64748b)] hover:text-[var(--spc-view-text,#0f172a)] hover:bg-[var(--spc-view-surface,#ffffff)]/60 font-medium'
+                }`}
               >
                 {t.label}
               </button>
@@ -516,7 +493,7 @@ export default function ComplianceAssetsModule({
           })}
         </div>
 
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginLeft: 'auto' }}>
+        <div className="inline-flex items-center gap-2 ml-auto">
           {syncMode && (
             <span
               title={
@@ -524,17 +501,25 @@ export default function ComplianceAssetsModule({
                   ? `Source: ${hydratedFromLocal ? 'IndexedDB LocalDB (0ms) + ' : ''}${syncMode === 'delta' ? `Delta Sync (+${lastDeltaCount} changes)` : 'Full Sync'} · Cursor: ${formatISTDateTime(workspace.serverSyncedAt)}`
                   : 'LocalDB'
               }
-              style={{
-                padding: '4px 8px',
-                borderRadius: 99,
-                fontSize: 10,
-                fontWeight: 700,
-                background: syncMode === 'delta' ? '#ecfdf5' : syncMode === 'local' ? '#eef2ff' : '#f1f5f9',
-                color: syncMode === 'delta' ? '#047857' : syncMode === 'local' ? '#3730a3' : '#475569',
-                border: `1px solid ${syncMode === 'delta' ? '#a7f3d0' : syncMode === 'local' ? '#c7d2fe' : '#cbd5e1'}`,
-                whiteSpace: 'nowrap',
-              }}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border border-solid whitespace-nowrap ${
+                syncMode === 'delta'
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : syncMode === 'local'
+                    ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                    : 'bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#475569)] border-[var(--spc-view-border,#cbd5e1)]'
+              }`}
             >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  syncing
+                    ? 'bg-amber-500 animate-pulse'
+                    : syncMode === 'delta'
+                      ? 'bg-emerald-500'
+                      : syncMode === 'local'
+                        ? 'bg-indigo-500'
+                        : 'bg-slate-400'
+                }`}
+              />
               {syncing
                 ? (hydratedFromLocal ? 'LocalDB · Delta Syncing...' : 'Syncing...')
                 : syncMode === 'delta'
@@ -548,21 +533,9 @@ export default function ComplianceAssetsModule({
             type="button"
             onClick={() => runFullSync()}
             disabled={loading || syncing}
-            style={{
-              flexShrink: 0,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 5,
-              padding: '6px 10px',
-              borderRadius: 8,
-              border: '1px solid var(--spc-view-border, #cbd5e1)',
-              background: 'transparent',
-              fontSize: 12,
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
+            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#ffffff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] text-xs font-semibold cursor-pointer shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-all duration-150 disabled:opacity-60"
           >
-            <RefreshCw size={13} /> {syncing ? 'Syncing...' : 'Refresh'}
+            <RefreshCw size={13} className={syncing ? 'animate-spin' : ''} /> {syncing ? 'Syncing...' : 'Refresh'}
           </button>
         </div>
       </div>
@@ -570,41 +543,36 @@ export default function ComplianceAssetsModule({
       {toast && (
         <div
           role="status"
-          style={{
-            margin: '12px 18px 0',
-            padding: '10px 14px',
-            borderRadius: 10,
-            background: toast.type === 'error' ? '#fef2f2' : '#ecfdf5',
-            border: `1px solid ${toast.type === 'error' ? '#fecaca' : '#a7f3d0'}`,
-            color: toast.type === 'error' ? '#991b1b' : '#065f46',
-            fontSize: 13,
-            fontWeight: 600,
-          }}
+          className={`mx-5 mt-3.5 mb-0 px-4 py-3 rounded-xl border border-solid text-[13px] font-semibold shadow-sm flex items-center gap-2 ${
+            toast.type === 'error'
+              ? 'bg-red-50 border-red-200 text-red-800'
+              : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+          }`}
         >
           {toast.message}
         </div>
       )}
 
-      <div style={{ padding: 18, flex: 1 }}>
+      <div className="p-5 flex-1 max-w-[1680px] w-full mx-auto">
         {schemaPending ? (
-          <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 12, padding: 20, color: '#92400e' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 15, marginBottom: 6 }}>
+          <div className="bg-amber-50 border border-solid border-amber-200 rounded-2xl p-6 text-amber-900 shadow-sm">
+            <div className="flex items-center gap-2 font-extrabold text-[15px] mb-1.5">
               <AlertTriangle size={18} /> Database Migration Required
             </div>
-            <div style={{ fontSize: 13 }}>
-              {errorMsg} Run <code>migrations/73_compliance_assets_core.sql</code> in Supabase SQL Editor and click <strong>Refresh</strong>.
+            <div className="text-[13px] leading-relaxed">
+              {errorMsg} Run <code className="px-1.5 py-0.5 rounded bg-amber-100/80 text-xs">migrations/73_compliance_assets_core.sql</code> in Supabase SQL Editor and click <strong>Refresh</strong>.
             </div>
           </div>
         ) : errorMsg ? (
-          <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 12, padding: 16, color: '#991b1b', fontSize: 13 }}>
+          <div className="bg-red-50 border border-solid border-red-200 rounded-2xl p-5 text-red-800 text-[13px] shadow-sm">
             {errorMsg}
           </div>
         ) : loading ? (
-          <div style={{ padding: 36, textAlign: 'center', color: 'var(--spc-view-muted, #64748b)', fontSize: 13 }}>
+          <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-12 text-center text-[var(--spc-view-muted,#64748b)] text-[13px] shadow-sm">
             Loading Compliance Vault & Company Assets...
           </div>
         ) : visibleTabs.length === 0 ? (
-          <div style={{ padding: 36, textAlign: 'center', color: 'var(--spc-view-muted, #64748b)', fontSize: 13 }}>
+          <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-12 text-center text-[var(--spc-view-muted,#64748b)] text-[13px] shadow-sm">
             No Compliance & Assets sections are enabled for your role.
           </div>
         ) : (
@@ -765,26 +733,26 @@ export default function ComplianceAssetsModule({
             )}
 
             {effectiveSubTab === 'audit_export' && visibleTabs.some((t) => t.id === 'audit_export') && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+              <div className="flex flex-col gap-4">
+                <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex justify-between items-center flex-wrap gap-3">
                   <div>
-                    <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>Master Compliance & Assets Excel Pack</h3>
-                    <div style={{ fontSize: 12, color: 'var(--spc-view-muted, #64748b)' }}>
+                    <h3 className="m-0 text-base font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">Master Compliance & Assets Excel Pack</h3>
+                    <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-1">
                       6-Sheet Workbook: Compliance &amp; Contracts · Company Assets · Custody Trail · Maintenance Logs · Monthly Telecom Bills · Audit Trail
                     </div>
                   </div>
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <div className="flex gap-2.5 flex-wrap">
                     {canImportAny && (
                       <button
                         type="button"
                         onClick={() => setImportDataset('master')}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 8, border: '1px solid #0f766e', background: '#f0fdfa', color: '#0f766e', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold cursor-pointer transition-colors"
                       >
                         <Upload size={14} /> Import from Excel
                       </button>
                     )}
                     {canMasterExport && (
-                      <button type="button" onClick={handleExportMaster} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 8, border: 'none', background: '#0f766e', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+                      <button type="button" onClick={handleExportMaster} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border-0 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors">
                         <Download size={14} /> Download Master Excel
                       </button>
                     )}
@@ -803,25 +771,30 @@ export default function ComplianceAssetsModule({
                   const pageStartIdx = (auditPag.currentPage - 1) * (auditPag.pageSize === 100000 ? 0 : auditPag.pageSize);
 
                   return (
-                    <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 16 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
-                        <h3 style={{ margin: 0, fontSize: 14, fontWeight: 700 }}>
-                          Immutable Governance Audit Trail ({filteredAuditLogs.length}{(auditSearch || auditActionFilter !== 'ALL') ? ` / ${workspace.auditLogs.length}` : ''})
-                        </h3>
-                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                      <div className="flex justify-between items-center flex-wrap gap-3 mb-4">
+                        <div>
+                          <h3 className="m-0 text-[15px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">
+                            Immutable Governance Audit Trail
+                            <span className="ml-2 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#475569)] tabular-nums">
+                              {filteredAuditLogs.length}{(auditSearch || auditActionFilter !== 'ALL') ? ` / ${workspace.auditLogs.length}` : ''}
+                            </span>
+                          </h3>
+                        </div>
+                        <div className="flex gap-2 flex-wrap items-center">
                           <input
                             type="text"
                             value={auditSearch}
                             onChange={(e) => setAuditSearch(e.target.value)}
                             placeholder="Search user, asset, summary..."
-                            style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', fontSize: 12, width: 210, background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)' }}
+                            className="px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] text-xs w-[220px] bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
                           />
                           <input
                             type="date"
                             title="Audit from (IST)"
                             value={auditFrom}
                             onChange={e => setAuditFrom(e.target.value)}
-                            style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', fontSize: 12, background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)' }}
+                            className="px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] text-xs bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
                           />
                           <input
                             type="date"
@@ -829,21 +802,21 @@ export default function ComplianceAssetsModule({
                             value={auditTo}
                             min={auditFrom}
                             onChange={e => setAuditTo(e.target.value)}
-                            style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', fontSize: 12, background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)' }}
+                            className="px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] text-xs bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
                           />
                           <select
                             aria-label="Audit employee"
                             value={auditActor}
                             onChange={e => setAuditActor(e.target.value)}
-                            style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', fontSize: 12, background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)' }}
+                            className="px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] text-xs bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
                           >
                             <option value="">All employees</option>
                             {[...new Set(workspace.auditLogs.map(row => row.actor_name).filter(Boolean))].sort().map(name => <option key={name}>{name}</option>)}
                           </select>
-                    <select
+                          <select
                             value={auditActionFilter}
                             onChange={(e) => setAuditActionFilter(e.target.value)}
-                            style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', fontSize: 12, background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)' }}
+                            className="px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] text-xs bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
                           >
                             <option value="ALL">All Actions</option>
                             {Array.from(new Set(workspace.auditLogs.map((l) => l.action).filter(Boolean))).map((act) => (
@@ -857,7 +830,7 @@ export default function ComplianceAssetsModule({
                                 await exportAuditTrailExcel({ auditLogs: filteredAuditLogs });
                                 showToast(`Downloaded ${filteredAuditLogs.length} Governance Audit Trail row(s).`, 'success');
                               }}
-                              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '6px 10px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', background: 'transparent', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+                              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] text-xs font-semibold cursor-pointer transition-colors"
                             >
                               <Download size={13} /> Export Audit Logs
                             </button>
@@ -867,37 +840,37 @@ export default function ComplianceAssetsModule({
                       </div>
 
                       {filteredAuditLogs.length === 0 ? (
-                        <div style={{ padding: 24, textAlign: 'center', fontSize: 12, color: '#64748b' }}>
+                        <div className="p-10 text-center rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 text-xs text-[var(--spc-view-muted,#64748b)]">
                           No matching audit entries recorded yet.
                         </div>
                       ) : (
-                        <div style={{ border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10, overflow: 'hidden' }}>
-                          <div style={auditView.props.view === 'tiles' ? { overflow: 'visible' } : { overflow: 'auto', maxHeight: 'calc(100vh - 340px)', minHeight: 200 }}>
+                        <div className="border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl overflow-hidden">
+                          <div className={auditView.props.view === 'tiles' ? 'overflow-visible' : 'overflow-auto max-h-[calc(100vh-340px)] min-h-[200px]'}>
                             <MobileTableView {...auditView.props}>
-                            <table data-column-resize-managed="true" style={{ tableLayout: 'fixed', width: '100%', minWidth: auditTotalMinWidth, borderCollapse: 'collapse', fontSize: 12 }}>
+                            <table data-column-resize-managed="true" className="table-fixed w-full border-collapse text-xs" style={{ minWidth: auditTotalMinWidth }}>
                               <thead>
-                                <tr style={{ textAlign: 'left', color: 'var(--spc-view-muted, #64748b)', fontSize: 11 }}>
-                                  <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: auditResize.colWidths.idx, minWidth: AUDIT_MIN_WIDTHS.idx }}>
+                                <tr className="bg-[var(--spc-view-raised,#f8fafc)] text-left text-[var(--spc-view-muted,#64748b)] text-[11px] font-semibold uppercase tracking-wider">
+                                  <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: auditResize.colWidths.idx, minWidth: AUDIT_MIN_WIDTHS.idx }}>
                                     #
                                     <ColumnResizer colKey="idx" isResizing={auditResize.resizingCol === 'idx'} onResizeStart={auditResize.handleResizeStart} onReset={auditResize.resetColWidth} />
                                   </th>
-                                  <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', whiteSpace: 'nowrap', width: auditResize.colWidths.ts, minWidth: AUDIT_MIN_WIDTHS.ts }}>
+                                  <th className="px-3 py-2.5 whitespace-nowrap" style={{ ...STICKY_TH_BASE_STYLE, width: auditResize.colWidths.ts, minWidth: AUDIT_MIN_WIDTHS.ts }}>
                                     Timestamp (IST)
                                     <ColumnResizer colKey="ts" isResizing={auditResize.resizingCol === 'ts'} onResizeStart={auditResize.handleResizeStart} onReset={auditResize.resetColWidth} />
                                   </th>
-                                  <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: auditResize.colWidths.action, minWidth: AUDIT_MIN_WIDTHS.action }}>
+                                  <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: auditResize.colWidths.action, minWidth: AUDIT_MIN_WIDTHS.action }}>
                                     Action
                                     <ColumnResizer colKey="action" isResizing={auditResize.resizingCol === 'action'} onResizeStart={auditResize.handleResizeStart} onReset={auditResize.resetColWidth} />
                                   </th>
-                                  <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: auditResize.colWidths.actor, minWidth: AUDIT_MIN_WIDTHS.actor }}>
+                                  <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: auditResize.colWidths.actor, minWidth: AUDIT_MIN_WIDTHS.actor }}>
                                     Actor &amp; Role
                                     <ColumnResizer colKey="actor" isResizing={auditResize.resizingCol === 'actor'} onResizeStart={auditResize.handleResizeStart} onReset={auditResize.resetColWidth} />
                                   </th>
-                                  <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: auditResize.colWidths.entity, minWidth: AUDIT_MIN_WIDTHS.entity }}>
+                                  <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: auditResize.colWidths.entity, minWidth: AUDIT_MIN_WIDTHS.entity }}>
                                     Entity
                                     <ColumnResizer colKey="entity" isResizing={auditResize.resizingCol === 'entity'} onResizeStart={auditResize.handleResizeStart} onReset={auditResize.resetColWidth} />
                                   </th>
-                                  <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', minWidth: AUDIT_MIN_WIDTHS.summary }}>
+                                  <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, minWidth: AUDIT_MIN_WIDTHS.summary }}>
                                     Summary / Details
                                   </th>
                                 </tr>
@@ -913,24 +886,24 @@ export default function ComplianceAssetsModule({
                                     .replace(/^custom_category_/, 'category:')
                                     .replace(/_/g, ' ');
                                   return (
-                                    <tr key={log.id} style={{ borderBottom: '1px solid var(--spc-view-border, #e2e8f0)' }}>
-                                      <td style={{ padding: '8px 10px', color: '#64748b', fontWeight: 600 }}>{pageStartIdx + idx + 1}</td>
-                                      <td style={{ padding: '8px 10px', whiteSpace: 'nowrap', fontSize: 11, color: '#475569' }}>
+                                    <tr key={log.id} className="border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)] hover:bg-[var(--spc-view-info-bg,#f8fafc)] transition-colors">
+                                      <td className="px-3 py-2.5 text-[var(--spc-view-muted,#64748b)] font-semibold tabular-nums">{pageStartIdx + idx + 1}</td>
+                                      <td className="px-3 py-2.5 whitespace-nowrap text-[11px] text-[var(--spc-view-muted,#475569)] tabular-nums">
                                         {formatISTDateTime(log.created_at)}
                                       </td>
-                                      <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>
-                                        <span style={{ padding: '2px 8px', borderRadius: 99, fontSize: 10, fontWeight: 700, background: badge.bg, color: badge.color }}>
+                                      <td className="px-3 py-2.5 whitespace-nowrap">
+                                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wide" style={{ background: badge.bg, color: badge.color }}>
                                           {log.action}
                                         </span>
                                       </td>
-                                      <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>
-                                        <div style={{ fontWeight: 700 }}>{log.actor_name || 'System'}</div>
-                                        <div style={{ fontSize: 10, color: '#64748b' }}>{log.actor_role || '—'}</div>
+                                      <td className="px-3 py-2.5 whitespace-nowrap">
+                                        <div className="font-semibold text-[var(--spc-view-text,#0f172a)]">{log.actor_name || 'System'}</div>
+                                        <div className="text-[11px] text-[var(--spc-view-muted,#64748b)]">{log.actor_role || '—'}</div>
                                       </td>
-                                      <td style={{ padding: '8px 10px', fontSize: 11, color: '#475569', textTransform: 'capitalize', whiteSpace: 'nowrap' }}>
+                                      <td className="px-3 py-2.5 text-[11px] text-[var(--spc-view-muted,#475569)] capitalize whitespace-nowrap">
                                         {displayEntity}
                                       </td>
-                                      <td style={{ padding: '8px 10px', fontWeight: 600 }}>
+                                      <td className="px-3 py-2.5 font-medium text-[var(--spc-view-text,#0f172a)]">
                                         {displaySummary}
                                       </td>
                                     </tr>
@@ -940,13 +913,15 @@ export default function ComplianceAssetsModule({
                             </table>
                             </MobileTableView>
                           </div>
-                          <StandardTablePagination
-                            currentPage={auditPag.currentPage}
-                            totalRecords={auditPag.totalRecords}
-                            pageSize={auditPag.pageSize}
-                            onPageChange={auditPag.onPageChange}
-                            onPageSizeChange={auditPag.onPageSizeChange}
-                          />
+                          <div className="border-0 border-t border-solid border-[var(--spc-view-border,#e2e8f0)] px-3 py-1">
+                            <StandardTablePagination
+                              currentPage={auditPag.currentPage}
+                              totalRecords={auditPag.totalRecords}
+                              pageSize={auditPag.pageSize}
+                              onPageChange={auditPag.onPageChange}
+                              onPageSizeChange={auditPag.onPageSizeChange}
+                            />
+                          </div>
                         </div>
                       )}
                     </div>

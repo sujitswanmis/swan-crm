@@ -10,6 +10,8 @@ import {
 } from 'lucide-react';
 import { getTenantCustomForms, saveCustomForm, getFormSubmissions } from '@/app/actions/fieldFormStudio';
 import { getTeamMembers } from '@/app/actions/team';
+import { ColumnResizer, useTableColumnResize } from '@/utils/tableColumnResize';
+import StandardTablePagination from '@/components/common/StandardTablePagination';
 
 // Complete 36 Predefined Custom Field Types (Identical to TrackWick Specification)
 export const PREDEFINED_FIELD_TYPES = [
@@ -54,6 +56,89 @@ export const PREDEFINED_FIELD_TYPES = [
   { type: 'label', label: 'label', icon: '🏷️' },
   { type: 'field_area', label: 'Field Area', icon: '📐' }
 ];
+
+const STUDIO_TABLES = {
+  forms: {
+    label: 'Custom forms',
+    columns: [
+      ['title', 'Form Title', 220], ['code', 'Code', 145], ['target', 'Target Data Type', 155],
+      ['fields', 'Total Fields', 105], ['status', 'Status', 110], ['actions', 'Actions', 200]
+    ]
+  },
+  history: {
+    label: 'Form audit history',
+    columns: [
+      ['action', 'Action', 135], ['old', 'Old Value', 160], ['new', 'New Value', 160],
+      ['by', 'Action by', 145], ['date', 'Date / Time (IST)', 165]
+    ]
+  },
+  submissions: {
+    label: 'Form submissions',
+    columns: [
+      ['date', 'Date (IST)', 175], ['party', 'Party / Client', 205], ['mode', 'Connectivity Mode', 155],
+      ['geofence', 'Geofence', 120], ['gps', 'GPS Lat / Lng', 165]
+    ]
+  }
+};
+
+function StudioTable({ name, rows, children }) {
+  const { label, columns } = STUDIO_TABLES[name];
+  const widths = Object.fromEntries(columns.map(([key, , width]) => [key, width]));
+  const { colWidths, resizingCol, handleResizeStart, resetColWidth, getTotalTableWidth } =
+    useTableColumnResize('field_studio_' + name + '_widths_v1', widths);
+  const [currentPage, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('crmPageNavSettings') || '{}').defaultPageSize;
+      return saved === 'All' ? 100000 : Math.max(1, parseInt(saved, 10) || 25);
+    } catch { return 25; }
+  });
+  const page = Math.min(currentPage, Math.max(1, Math.ceil(rows.length / pageSize)));
+  const start = (page - 1) * pageSize;
+
+  return (
+    <div className="crm-saas-card min-w-0 overflow-hidden bg-surface border border-solid border-line">
+      <div className="overflow-auto max-h-[clamp(16rem,60dvh,56rem)]">
+        <table
+          aria-label={label}
+          data-column-resize-managed="true"
+          className="w-full table-fixed text-left text-[13px] border-collapse [overflow-wrap:anywhere]"
+          style={{ minWidth: getTotalTableWidth() }}
+        >
+          <thead className="sticky top-0 z-10">
+            <tr>
+              {columns.map(([key, title], index) => {
+                const last = index === columns.length - 1;
+                return (
+                  <th
+                    key={key}
+                    className={`sticky top-0 z-10 box-border min-w-[70px] p-2 bg-raised text-ink font-bold border-b border-solid border-line ${
+                      key === 'actions' ? 'text-right' : 'text-left'
+                    }`}
+                    style={last ? undefined : { width: colWidths[key] }}
+                  >
+                    {title}
+                    {!last && <ColumnResizer colKey={key} isResizing={resizingCol === key}
+                      onResizeStart={handleResizeStart} onReset={resetColWidth} />}
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.slice(start, start + pageSize).map((item, index) => children(item, start + index))}
+            {!rows.length && <tr><td colSpan={columns.length} className="py-5 text-center text-muted">No records yet.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      {rows.length > 0 && <StandardTablePagination
+        currentPage={page} pageSize={pageSize} totalRecords={rows.length}
+        onPageChange={setPage}
+        onPageSizeChange={size => { setPageSize(size); setPage(1); }}
+      />}
+    </div>
+  );
+}
 
 export default function AdminFormStudio({ company = 'TNT00001', branchCode = null }) {
   // Navigation Views
@@ -444,186 +529,126 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
   const currentSelectedField = selectedFieldIdx !== null ? activeStageFields[selectedFieldIdx] : null;
 
   return (
-    <div data-spc-module-theme style={{ background: 'var(--spc-view-canvas)', color: 'var(--spc-view-text)' }} className="w-full min-h-[calc(100vh-120px)]">
+    <div data-spc-module-theme className="@container w-full min-w-0 text-ink [&_input]:box-border [&_textarea]:box-border [&_select]:box-border [&_select]:max-w-full [&_h3]:m-0">
 
       {/* VIEW MODE 1: FORMS CATALOG LIST */}
       {viewMode === 'list' && (
-        <div className="p-4 sm:p-6 max-w-[1400px] mx-auto">
-          <div className="flex flex-wrap justify-between items-center gap-3 mb-5">
+        <div className="min-w-0">
+          <div className="crm-saas-card flex flex-wrap justify-between items-center gap-2 mb-2 px-3 py-2">
             <div className="min-w-0">
-              <h1 style={{ color: 'var(--spc-view-text)' }} className="text-xl font-bold m-0 flex items-center gap-2">
-                <Layers size={22} className="text-blue-600 shrink-0" />
+              <h1 className="text-xl font-bold m-0 text-ink flex items-center gap-2">
+                <Layers size={22} className="text-blue-500 shrink-0" />
                 <span>Custom Form Studio &amp; Dynamic Data Tables</span>
               </h1>
-              <p style={{ color: 'var(--spc-view-muted)' }} className="mt-1 mb-0 text-[13px]">
+              <p className="mt-1 mb-0 text-[13px] text-muted">
                 TrackWick-compatible multi-stage form designer (Assignee, Start, Complete) with 36 predefined field types.
               </p>
             </div>
             <button
               type="button"
               onClick={() => handleOpenDesigner(null)}
-              style={{ background: 'var(--spc-view-action)' }}
-              className="text-white px-4 py-2.5 rounded-lg text-[13px] font-semibold cursor-pointer inline-flex items-center gap-2 shadow-xs hover:opacity-95 transition shrink-0"
+              className="crm-saas-btn-primary border-0 bg-accent hover:bg-accent-hover text-white px-4 py-2.5 rounded-lg text-[13px] font-semibold cursor-pointer inline-flex items-center gap-2 shadow-xs transition shrink-0"
             >
               <Plus size={16} /> <span>Create New Form</span>
             </button>
           </div>
 
           {loading ? (
-            <div style={{ color: 'var(--spc-view-muted)' }} className="text-center py-16">
+            <div className="text-center py-6 text-muted">
               <RefreshCw size={24} className="animate-spin inline-block" />
               <div className="mt-2 text-[13px]">Loading custom forms...</div>
             </div>
           ) : forms.length === 0 ? (
-            <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="rounded-xl py-10 px-5 text-center border">
-              <FileText size={48} className="text-slate-400 mx-auto mb-3" />
-              <div style={{ color: 'var(--spc-view-text)' }} className="text-base font-semibold">No Custom Forms Created Yet</div>
-              <div style={{ color: 'var(--spc-view-muted)' }} className="text-[13px] mt-1">
+            <div className="crm-saas-card bg-surface border border-solid border-line rounded-xl py-6 px-3 text-center">
+              <FileText size={48} className="text-muted mx-auto mb-3 opacity-60" />
+              <div className="text-base font-semibold text-ink">No Custom Forms Created Yet</div>
+              <div className="text-[13px] mt-1 text-muted">
                 Design customized field visit inspection, verification, or service checklists.
               </div>
               <button
                 type="button"
                 onClick={() => handleOpenDesigner(null)}
-                style={{ background: 'var(--spc-view-action)' }}
-                className="mt-4 text-white px-4 py-2 rounded-md text-[13px] font-semibold cursor-pointer hover:opacity-95 transition"
+                className="crm-saas-btn-primary mt-4 border-0 bg-accent hover:bg-accent-hover text-white px-4 py-2 rounded-md text-[13px] font-semibold cursor-pointer transition"
               >
                 Create Your First Form
               </button>
             </div>
           ) : (
-            <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="rounded-xl border overflow-x-auto shadow-xs">
-              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: 13 }}>
-                <thead>
-                  <tr style={{ background: 'var(--spc-view-canvas)', borderBottom: '1px solid var(--spc-view-border)', color: 'var(--spc-view-muted)', fontWeight: 600 }}>
-                    <th style={{ padding: '12px 16px' }}>Form Title</th>
-                    <th style={{ padding: '12px 16px' }}>Code</th>
-                    <th style={{ padding: '12px 16px' }}>Target Data Type</th>
-                    <th style={{ padding: '12px 16px' }}>Total Fields</th>
-                    <th style={{ padding: '12px 16px' }}>Status</th>
-                    <th style={{ padding: '12px 16px', textAlign: 'right' }}>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {forms.map(form => (
-                    <tr key={form.id} style={{ borderBottom: '1px solid var(--spc-view-border)' }}>
-                      <td style={{ padding: '14px 16px', fontWeight: 700, color: 'var(--spc-view-text)' }}>{form.title}</td>
-                      <td style={{ padding: '14px 16px', color: 'var(--spc-view-muted)', fontFamily: 'monospace' }}>{form.form_code}</td>
-                      <td style={{ padding: '14px 16px' }}>
-                        <span style={{ padding: '3px 8px', borderRadius: 6, background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)', fontSize: 11, fontWeight: 600 }}>
-                          {form.data_type}
-                        </span>
-                      </td>
-                      <td style={{ padding: '14px 16px', color: 'var(--spc-view-text)' }}>
-                        {form.field_count || form.fields?.length || 0} fields
-                      </td>
-                      <td style={{ padding: '14px 16px' }}>
-                        <span style={{
-                          padding: '3px 8px',
-                          borderRadius: 6,
-                          fontSize: 11,
-                          fontWeight: 700,
-                          background: form.status === 'PUBLISHED' ? 'var(--spc-view-success-bg)' : 'var(--spc-view-warning-bg)',
-                          color: form.status === 'PUBLISHED' ? 'var(--spc-view-success)' : 'var(--spc-view-warning)'
-                        }}>
-                          {form.status}
-                        </span>
-                      </td>
-                      <td style={{ padding: '14px 16px', textAlign: 'right' }}>
-                        <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
-                          <button
-                            onClick={() => handleOpenDataTable(form)}
-                            style={{
-                              padding: '5px 10px',
-                              background: 'var(--spc-view-raised)',
-                              border: '1px solid var(--spc-view-border)',
-                              borderRadius: 6,
-                              fontSize: 12,
-                              color: 'var(--spc-view-text)',
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: 4
-                            }}
-                          >
-                            <FileText size={13} /> Submissions
-                          </button>
-                          <button
-                            onClick={() => handleOpenDesigner(form)}
-                            style={{
-                              padding: '5px 10px',
-                              background: 'var(--spc-view-action)',
-                              border: 'none',
-                              borderRadius: 6,
-                              fontSize: 12,
-                              color: '#ffffff',
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: 4
-                            }}
-                          >
-                            <Edit2 size={13} /> Edit Designer
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <StudioTable name="forms" rows={forms}>
+              {form => (
+                <tr key={form.id} className="border-b border-solid border-line hover:bg-raised/60 transition-colors">
+                  <td className="px-2 py-[7px] font-bold text-ink">{form.title}</td>
+                  <td className="px-2 py-[7px] text-muted font-mono tabular-nums">{form.form_code}</td>
+                  <td className="px-2 py-[7px]">
+                    <span className="px-2 py-[3px] rounded-md bg-blue-500/12 text-blue-600 dark:text-blue-300 border border-solid border-blue-500/25 text-[11px] font-semibold inline-block">
+                      {form.data_type}
+                    </span>
+                  </td>
+                  <td className="px-2 py-[7px] text-ink tabular-nums">
+                    {form.field_count || form.fields?.length || 0} fields
+                  </td>
+                  <td className="px-2 py-[7px]">
+                    <span
+                      className={`px-2 py-[3px] rounded-md text-[11px] font-bold border border-solid inline-block ${
+                        form.status === 'PUBLISHED'
+                          ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                          : 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/30'
+                      }`}
+                    >
+                      {form.status}
+                    </span>
+                  </td>
+                  <td className="px-2 py-[7px] text-right">
+                    <div className="flex gap-1.5 justify-end flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenDataTable(form)}
+                        className="crm-saas-btn-secondary px-2.5 py-[5px] bg-raised border border-solid border-line rounded-md text-xs text-ink cursor-pointer flex items-center gap-1"
+                      >
+                        <FileText size={13} /> Submissions
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenDesigner(form)}
+                        className="crm-saas-btn-primary px-2.5 py-[5px] bg-accent hover:bg-accent-hover border-0 rounded-md text-xs text-white cursor-pointer flex items-center gap-1"
+                      >
+                        <Edit2 size={13} /> Edit Designer
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              )}
+            </StudioTable>
           )}
         </div>
       )}
 
       {/* VIEW MODE 2: TRACKWICK IDENTICAL FORM DESIGNER */}
       {viewMode === 'designer' && (
-        <div style={{ display: 'flex', flexDirection: 'column', height: 'calc(100vh - 120px)' }}>
+        <div className="flex flex-col gap-2 @min-[960px]:h-[calc(100dvh-150px)] @min-[960px]:min-h-[440px]">
 
           {/* Top Form Header */}
-          <header style={{
-            background: 'var(--spc-view-surface)',
-            borderBottom: '1px solid var(--spc-view-border)',
-            padding: '10px 20px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexShrink: 0
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <header className="crm-saas-card bg-surface border border-solid border-line px-3 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
+            <div className="min-w-0 flex items-center gap-2 [overflow-wrap:anywhere]">
               <button
                 type="button"
                 onClick={() => setViewMode('list')}
-                style={{
-                  background: 'none',
-                  border: '1px solid var(--spc-view-border)',
-                  borderRadius: 6,
-                  padding: '6px 10px',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  color: 'var(--spc-view-muted)'
-                }}
+                className="crm-saas-btn-secondary bg-transparent border border-solid border-line rounded-md px-2.5 py-1.5 cursor-pointer flex items-center text-muted hover:text-ink"
                 title="Back to Form List"
               >
                 <ArrowLeft size={16} />
               </button>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <div style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 6,
-                  background: labelColor || 'var(--spc-view-action)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#ffffff'
-                }}>
+              <div className="flex items-center gap-2">
+                <div
+                  className="w-8 h-8 rounded-md flex items-center justify-center text-white shrink-0"
+                  style={{ background: labelColor || 'var(--accent-color)' }}
+                >
                   <FileText size={18} />
                 </div>
                 <div>
-                  <div style={{ fontSize: 11, color: 'var(--spc-view-muted)', textTransform: 'uppercase', letterSpacing: 0.5 }}>Form</div>
-                  <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--spc-view-text)', lineHeight: 1.2 }}>
+                  <div className="text-[11px] text-muted uppercase tracking-wider">Form</div>
+                  <div className="text-base font-bold text-ink leading-tight">
                     {formTitle || 'Untitled Form'}
                   </div>
                 </div>
@@ -631,19 +656,11 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
             </div>
 
             {/* Right Controls */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div className="flex items-center flex-wrap gap-2">
               <select
                 value={formStatus}
                 onChange={(e) => setFormStatus(e.target.value)}
-                style={{
-                  padding: '6px 10px',
-                  borderRadius: 6,
-                  border: '1px solid var(--spc-view-border)',
-                  fontSize: 12,
-                  fontWeight: 600,
-                  background: 'var(--spc-view-surface)',
-                  color: 'var(--spc-view-text)'
-                }}
+                className="crm-saas-input px-2.5 py-1.5 rounded-md border border-solid border-line text-xs font-semibold bg-surface text-ink"
               >
                 <option value="PUBLISHED">Status: Published</option>
                 <option value="DRAFT">Status: Draft</option>
@@ -654,20 +671,7 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
                 type="button"
                 onClick={handleSaveForm}
                 disabled={saveLoading}
-                style={{
-                  background: 'var(--spc-view-success-fill)',
-                  color: '#ffffff',
-                  border: 'none',
-                  padding: '7px 16px',
-                  borderRadius: 6,
-                  fontSize: 13,
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  boxShadow: '0 2px 4px rgba(22,163,74,0.2)'
-                }}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white border-0 px-4 py-[7px] rounded-md text-[13px] font-semibold cursor-pointer flex items-center gap-1.5 shadow-xs transition-colors disabled:opacity-60"
               >
                 <Save size={15} />
                 {saveLoading ? 'Saving...' : 'Save & Publish Form'}
@@ -676,41 +680,20 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
           </header>
 
           {/* STUDIO BODY (3 Columns in Designer Mode, 2 Columns in Setting Mode) */}
-          <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
+          <div className="flex flex-col gap-2 min-h-0 @min-[960px]:flex-row @min-[960px]:flex-1">
 
             {/* LEFT COLUMN: PALETTE (DESIGNER) OR SETTINGS MENU */}
-            <div style={{
-              width: 270,
-              background: 'var(--spc-view-surface)',
-              borderRight: '1px solid var(--spc-view-border)',
-              display: 'flex',
-              flexDirection: 'column',
-              flexShrink: 0
-            }}>
+            <div className="crm-saas-card overflow-y-auto flex flex-col shrink-0 @min-[960px]:w-[244px]">
               {/* TOP MODE SWITCHER TABS: [⚙️ Setting] | [📐 Designer] */}
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: '1fr 1fr',
-                borderBottom: '1px solid var(--spc-view-border)',
-                background: 'var(--spc-view-canvas)'
-              }}>
+              <div className="grid grid-cols-2 border-b border-solid border-line bg-canvas">
                 <button
                   type="button"
                   onClick={() => setTopStudioMode('setting')}
-                  style={{
-                    padding: '11px 0',
-                    border: 'none',
-                    borderBottom: topStudioMode === 'setting' ? '2.5px solid var(--spc-view-info-border)' : '2.5px solid transparent',
-                    background: topStudioMode === 'setting' ? 'var(--spc-view-surface)' : 'transparent',
-                    color: topStudioMode === 'setting' ? 'var(--spc-view-info)' : 'var(--spc-view-muted)',
-                    fontWeight: 700,
-                    fontSize: 13,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 6
-                  }}
+                  className={`py-[11px] border-0 border-b-[2.5px] border-solid font-bold text-[13px] cursor-pointer flex items-center justify-center gap-1.5 transition-colors ${
+                    topStudioMode === 'setting'
+                      ? 'border-b-blue-500 bg-surface text-blue-600 dark:text-blue-400'
+                      : 'border-b-transparent bg-transparent text-muted hover:text-ink'
+                  }`}
                 >
                   <Settings size={15} /> Setting
                 </button>
@@ -718,20 +701,11 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
                 <button
                   type="button"
                   onClick={() => setTopStudioMode('designer')}
-                  style={{
-                    padding: '11px 0',
-                    border: 'none',
-                    borderBottom: topStudioMode === 'designer' ? '2.5px solid var(--spc-view-info-border)' : '2.5px solid transparent',
-                    background: topStudioMode === 'designer' ? 'var(--spc-view-surface)' : 'transparent',
-                    color: topStudioMode === 'designer' ? 'var(--spc-view-info)' : 'var(--spc-view-muted)',
-                    fontWeight: 700,
-                    fontSize: 13,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 6
-                  }}
+                  className={`py-[11px] border-0 border-b-[2.5px] border-solid font-bold text-[13px] cursor-pointer flex items-center justify-center gap-1.5 transition-colors ${
+                    topStudioMode === 'designer'
+                      ? 'border-b-blue-500 bg-surface text-blue-600 dark:text-blue-400'
+                      : 'border-b-transparent bg-transparent text-muted hover:text-ink'
+                  }`}
                 >
                   <Layout size={15} /> Designer
                 </button>
@@ -739,8 +713,8 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
 
               {/* IF IN SETTING MODE: LEFT NAVIGATION LIST (Details, Reminders, Filters, Workflow, Audit) */}
               {topStudioMode === 'setting' && (
-                <div style={{ padding: '12px 8px', display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--spc-view-muted)', padding: '4px 10px' }}>
+                <div className="flex flex-wrap gap-1 p-2 @min-[960px]:flex-col">
+                  <div className="text-[11px] font-semibold text-muted px-2.5 py-1">
                     FORM TYPE: <b>Task</b>
                   </div>
                   {[
@@ -757,20 +731,11 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
                         key={tab.id}
                         type="button"
                         onClick={() => setSettingTab(tab.id)}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 10,
-                          padding: '10px 12px',
-                          borderRadius: 6,
-                          border: 'none',
-                          background: isSel ? 'var(--spc-view-info-bg)' : 'transparent',
-                          color: isSel ? 'var(--spc-view-info)' : 'var(--spc-view-muted)',
-                          fontWeight: isSel ? 700 : 500,
-                          fontSize: 13,
-                          cursor: 'pointer',
-                          textAlign: 'left'
-                        }}
+                        className={`flex items-center gap-2.5 px-3 py-2.5 rounded-md border-0 text-[13px] cursor-pointer text-left transition-colors ${
+                          isSel
+                            ? 'bg-blue-500/12 text-blue-600 dark:text-blue-300 font-bold'
+                            : 'bg-transparent text-muted hover:bg-raised hover:text-ink font-medium'
+                        }`}
                       >
                         <IconComp size={16} />
                         {tab.label}
@@ -782,37 +747,21 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
 
               {/* IF IN DESIGNER MODE: 36 PREDEFINED FIELDS PALETTE WITH REALTIME SEARCH */}
               {topStudioMode === 'designer' && (
-                <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
+                <div className="flex flex-col h-[245px] @min-[960px]:h-auto @min-[960px]:flex-1 min-h-0">
                   {/* Search input */}
-                  <div style={{ padding: '10px 12px', borderBottom: '1px solid var(--spc-view-border)', position: 'relative' }}>
-                    <Search size={14} color="#94a3b8" style={{ position: 'absolute', right: 20, top: 18 }} />
+                  <div className="px-3 py-2.5 border-b border-solid border-line relative">
+                    <Search size={14} className="absolute right-5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                     <input
                       type="text"
                       value={paletteSearch}
                       onChange={(e) => setPaletteSearch(e.target.value)}
                       placeholder="Search field here.."
-                      style={{
-                        width: '100%',
-                        padding: '7px 28px 7px 10px',
-                        borderRadius: 6,
-                        border: '1px solid var(--spc-view-border)',
-                        fontSize: 12,
-                        outline: 'none',
-                        boxSizing: 'border-box'
-                      }}
+                      className="crm-saas-input w-full py-[7px] pr-7 pl-2.5 rounded-md border border-solid border-line text-xs bg-surface text-ink box-border"
                     />
                   </div>
 
                   {/* 2-Column Predefined Palette Grid (Draggable & Clickable) */}
-                  <div style={{
-                    flex: 1,
-                    overflowY: 'auto',
-                    padding: '10px',
-                    display: 'grid',
-                    gridTemplateColumns: '1fr 1fr',
-                    gap: 6,
-                    alignContent: 'start'
-                  }}>
+                  <div className="flex-1 overflow-y-auto p-2.5 grid grid-cols-2 gap-1.5 content-start">
                     {filteredPalette.map(fieldDef => (
                       <button
                         key={fieldDef.type}
@@ -824,37 +773,10 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
                         }}
                         onClick={() => handleAddFieldFromPalette(fieldDef)}
                         title={`Click or drag to add ${fieldDef.label} to ${designerStage.toUpperCase()} stage`}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 6,
-                          padding: '7px 8px',
-                          background: 'var(--spc-view-surface)',
-                          border: '1px solid var(--spc-view-border)',
-                          borderRadius: 6,
-                          cursor: 'grab',
-                          fontSize: 11,
-                          fontWeight: 500,
-                          color: 'var(--spc-view-text)',
-                          textAlign: 'left',
-                          transition: 'all 0.15s ease',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap'
-                        }}
-                        onMouseEnter={(e) => {
-                          e.currentTarget.style.borderColor = 'var(--spc-view-info-border)';
-                          e.currentTarget.style.background = 'var(--spc-view-info-bg)';
-                          e.currentTarget.style.color = 'var(--spc-view-info)';
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.borderColor = 'var(--spc-view-border)';
-                          e.currentTarget.style.background = 'var(--spc-view-surface)';
-                          e.currentTarget.style.color = 'var(--spc-view-text)';
-                        }}
+                        className="flex items-center gap-1.5 min-h-[34px] px-2 py-[7px] bg-surface hover:bg-blue-500/10 border border-solid border-line hover:border-blue-500/40 rounded-md cursor-grab text-[11px] font-medium text-ink hover:text-blue-600 dark:hover:text-blue-300 text-left transition-colors overflow-hidden text-ellipsis whitespace-nowrap"
                       >
-                        <span style={{ fontSize: 13, flexShrink: 0 }}>{fieldDef.icon}</span>
-                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{fieldDef.label}</span>
+                        <span className="text-[13px] shrink-0">{fieldDef.icon}</span>
+                        <span className="overflow-hidden text-ellipsis">{fieldDef.label}</span>
                       </button>
                     ))}
                   </div>
@@ -865,21 +787,14 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
             {/* ================================================================= */}
             {/* CENTER COLUMN: CANVAS (DESIGNER) OR SETTING DETAIL VIEW */}
             {/* ================================================================= */}
-            <div style={{ flex: 1, overflowY: 'auto', background: 'var(--spc-view-canvas)', padding: 20 }}>
+            <div className="min-w-0 @min-[960px]:flex-1 @min-[960px]:overflow-y-auto">
 
               {/* A. DESIGNER MODE */}
               {topStudioMode === 'designer' && (
-                <div style={{ maxWidth: 800, margin: '0 auto', background: 'var(--spc-view-surface)', borderRadius: 10, border: '1px solid var(--spc-view-border)', boxShadow: '0 1px 3px rgba(0,0,0,0.05)', padding: '16px 20px' }}>
+                <div className="crm-saas-card p-3">
 
                   {/* 3 STAGE TABS: Complete | Start | Assignee */}
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 24,
-                    borderBottom: '1px solid var(--spc-view-border)',
-                    paddingBottom: 8,
-                    marginBottom: 16
-                  }}>
+                  <div className="flex items-center gap-2.5 flex-wrap border-b border-solid border-line pb-2 mb-4">
                     {[
                       { id: 'complete', label: 'Complete', count: completeFields.length },
                       { id: 'start', label: 'Start', count: startFields.length },
@@ -894,29 +809,20 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
                             setDesignerStage(st.id);
                             setSelectedFieldIdx(0);
                           }}
-                          style={{
-                            background: 'none',
-                            border: 'none',
-                            padding: '4px 6px 8px',
-                            cursor: 'pointer',
-                            fontSize: 14,
-                            fontWeight: isAct ? 700 : 500,
-                            color: isAct ? 'var(--spc-view-info)' : 'var(--spc-view-muted)',
-                            borderBottom: isAct ? '2.5px solid var(--spc-view-info-border)' : '2.5px solid transparent',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 6
-                          }}
+                          className={`bg-transparent border-0 border-b-[2.5px] border-solid px-1.5 pt-1 pb-2 cursor-pointer text-[14px] flex items-center gap-1.5 transition-colors ${
+                            isAct
+                              ? 'font-bold text-blue-600 dark:text-blue-400 border-b-blue-500'
+                              : 'font-medium text-muted hover:text-ink border-b-transparent'
+                          }`}
                         >
                           <span>{st.label}</span>
-                          <span style={{
-                            fontSize: 10,
-                            padding: '1px 6px',
-                            borderRadius: 10,
-                            background: isAct ? 'var(--spc-view-info-bg)' : 'var(--spc-view-raised)',
-                            color: isAct ? 'var(--spc-view-info)' : 'var(--spc-view-muted)',
-                            fontWeight: 700
-                          }}>
+                          <span
+                            className={`text-[10px] px-1.5 py-px rounded-[10px] font-bold tabular-nums ${
+                              isAct
+                                ? 'bg-blue-500/12 text-blue-600 dark:text-blue-300'
+                                : 'bg-raised text-muted'
+                            }`}
+                          >
                             {st.count}
                           </span>
                         </button>
@@ -928,27 +834,15 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
                   <div
                     onDragOver={(e) => e.preventDefault()}
                     onDrop={handleDropFromPalette}
-                    style={{
-                      minHeight: 350,
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 10,
-                      padding: '4px 0'
-                    }}
+                    className="min-h-[180px] flex flex-col gap-2.5 py-1"
                   >
                     {activeStageFields.length === 0 ? (
-                      <div style={{
-                        border: '2px dashed var(--spc-view-border)',
-                        borderRadius: 8,
-                        padding: '40px 20px',
-                        textAlign: 'center',
-                        color: 'var(--spc-view-muted)'
-                      }}>
-                        <Move size={32} style={{ margin: '0 auto 8px', opacity: 0.5 }} />
-                        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--spc-view-muted)' }}>
-                          Drop fields here from the left palette
+                      <div className="border-2 border-dashed border-line rounded-lg py-6 px-3 text-center text-muted">
+                        <Move size={32} className="mx-auto mb-2 opacity-50" />
+                        <div className="text-[13px] font-semibold text-muted">
+                          Choose a field or drag it here
                         </div>
-                        <div style={{ fontSize: 11, marginTop: 4 }}>
+                        <div className="text-[11px] mt-1">
                           Adding fields for the <b>{designerStage.toUpperCase()}</b> stage.
                         </div>
                       </div>
@@ -966,37 +860,34 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
                             onDragOver={(e) => handleDragOverField(e, idx)}
                             onDrop={() => handleDropFieldReorder(idx)}
                             onClick={() => setSelectedFieldIdx(idx)}
-                            style={{
-                              padding: '10px 14px',
-                              background: isSelected ? 'var(--spc-view-info-bg)' : 'var(--spc-view-surface)',
-                              border: isSelected ? '1.5px solid var(--spc-view-info-border)' : isDragOver ? '2px dashed var(--spc-view-info-border)' : '1px solid var(--spc-view-border)',
-                              borderRadius: 8,
-                              cursor: 'pointer',
-                              boxShadow: isSelected ? '0 2px 6px rgba(3,109,206,0.1)' : '0 1px 2px rgba(0,0,0,0.03)',
-                              opacity: isDragging ? 0.4 : 1,
-                              transition: 'all 0.15s ease'
-                            }}
+                            className={`px-3.5 py-2.5 rounded-lg cursor-pointer transition-all ${
+                              isSelected
+                                ? 'bg-blue-500/10 border border-solid border-blue-500/50 ring-1 ring-blue-500/20 shadow-xs'
+                                : isDragOver
+                                  ? 'bg-surface border-2 border-dashed border-blue-500'
+                                  : 'bg-surface border border-solid border-line hover:border-line-strong'
+                            } ${isDragging ? 'opacity-40' : 'opacity-100'}`}
                           >
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                <span style={{ cursor: 'grab', color: 'var(--spc-view-muted)' }} title="Drag to re-order">
+                            <div className="flex justify-between items-center mb-1">
+                              <div className="flex items-center gap-2">
+                                <span className="cursor-grab text-muted" title="Drag to re-order">
                                   ⋮⋮
                                 </span>
-                                <span style={{ fontWeight: 600, fontSize: 13, color: 'var(--spc-view-text)' }}>
+                                <span className="font-semibold text-[13px] text-ink">
                                   {field.label}
                                 </span>
                                 {field.required && (
-                                  <span style={{ color: 'var(--spc-view-danger)', fontSize: 12, fontWeight: 700 }}>*</span>
+                                  <span className="text-red-500 text-xs font-bold">*</span>
                                 )}
                               </div>
 
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <div className="flex items-center gap-1.5">
                                 {field.conditional && (
-                                  <span style={{ fontSize: 10, color: 'var(--spc-view-info)', background: 'var(--spc-view-info-bg)', padding: '2px 6px', borderRadius: 4, fontWeight: 600 }}>
+                                  <span className="text-[10px] text-blue-600 dark:text-blue-300 bg-blue-500/12 px-1.5 py-0.5 rounded font-semibold">
                                     Conditional
                                   </span>
                                 )}
-                                <span style={{ fontSize: 10, background: 'var(--spc-view-raised)', color: 'var(--spc-view-muted)', padding: '2px 6px', borderRadius: 4, fontFamily: 'monospace' }}>
+                                <span className="text-[10px] bg-raised text-muted px-1.5 py-0.5 rounded font-mono">
                                   {field.type}
                                 </span>
                                 <button
@@ -1005,13 +896,7 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
                                     e.stopPropagation();
                                     handleRemoveField(idx);
                                   }}
-                                  style={{
-                                    background: 'none',
-                                    border: 'none',
-                                    color: 'var(--spc-view-danger)',
-                                    cursor: 'pointer',
-                                    padding: 2
-                                  }}
+                                  className="bg-transparent border-0 text-red-500 hover:text-red-600 cursor-pointer p-0.5 rounded transition-colors"
                                   title="Delete Field"
                                 >
                                   <Trash2 size={14} />
@@ -1020,14 +905,7 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
                             </div>
 
                             {/* Simulated Field Input Box */}
-                            <div style={{
-                              padding: '8px 12px',
-                              background: 'var(--spc-view-canvas)',
-                              border: '1px solid var(--spc-view-border)',
-                              borderRadius: 6,
-                              fontSize: 12,
-                              color: 'var(--spc-view-muted)'
-                            }}>
+                            <div className="px-3 py-2 bg-canvas border border-solid border-line rounded-md text-xs text-muted">
                               {field.placeholder || `Please select / enter ${field.label}`}
                             </div>
                           </div>
@@ -1040,16 +918,16 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
 
               {/* B. SETTING MODE PANELS */}
               {topStudioMode === 'setting' && (
-                <div style={{ maxWidth: 900, margin: '0 auto', background: 'var(--spc-view-surface)', borderRadius: 10, border: '1px solid var(--spc-view-border)', padding: 24 }}>
+                <div className="crm-saas-card p-3">
 
                   {/* 1. DETAILS PANEL */}
                   {settingTab === 'details' && (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-                      <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--spc-view-text)' }}>Form Details & Features</h3>
+                    <div className="flex flex-col gap-2.5">
+                      <h3 className="text-base font-bold m-0 text-ink">Form Details &amp; Features</h3>
 
                       {/* Title & Status */}
                       <div>
-                        <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--spc-view-muted)', marginBottom: 4 }}>
+                        <label className="block text-xs font-semibold text-muted mb-1">
                           Form Title*
                         </label>
                         <input
@@ -1057,33 +935,20 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
                           value={formTitle}
                           onChange={(e) => setFormTitle(e.target.value)}
                           placeholder="e.g. Material Checking and Receiving"
-                          style={{
-                            width: '100%',
-                            padding: '8px 12px',
-                            borderRadius: 6,
-                            border: '1px solid var(--spc-view-border)',
-                            fontSize: 13,
-                            boxSizing: 'border-box'
-                          }}
+                          className="crm-saas-input w-full px-3 py-2 rounded-md border border-solid border-line text-[13px] bg-surface text-ink box-border"
                         />
                       </div>
 
                       {/* Data Type & Label Color */}
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-2">
                         <div>
-                          <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--spc-view-muted)', marginBottom: 4 }}>
+                          <label className="block text-xs font-semibold text-muted mb-1">
                             Data Type*
                           </label>
                           <select
                             value={dataType}
                             onChange={(e) => setDataType(e.target.value)}
-                            style={{
-                              width: '100%',
-                              padding: '8px 12px',
-                              borderRadius: 6,
-                              border: '1px solid var(--spc-view-border)',
-                              fontSize: 13
-                            }}
+                            className="crm-saas-input w-full px-3 py-2 rounded-md border border-solid border-line text-[13px] bg-surface text-ink"
                           >
                             <option value="CUSTOMER">Customer / Party Master</option>
                             <option value="LEAD">Lead Data</option>
@@ -1092,21 +957,21 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
                         </div>
 
                         <div>
-                          <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--spc-view-muted)', marginBottom: 4 }}>
+                          <label className="block text-xs font-semibold text-muted mb-1">
                             Label Color
                           </label>
-                          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                          <div className="flex gap-2 items-center">
                             <input
                               type="color"
                               value={labelColor}
                               onChange={(e) => setLabelColor(e.target.value)}
-                              style={{ width: 36, height: 36, border: 'none', borderRadius: 4, cursor: 'pointer' }}
+                              className="w-9 h-9 border-0 rounded cursor-pointer bg-transparent p-0"
                             />
                             <input
                               type="text"
                               value={labelColor}
                               onChange={(e) => setLabelColor(e.target.value)}
-                              style={{ flex: 1, padding: '8px 10px', borderRadius: 6, border: '1px solid var(--spc-view-border)', fontSize: 12, fontFamily: 'monospace' }}
+                              className="crm-saas-input flex-1 px-2.5 py-2 rounded-md border border-solid border-line text-xs font-mono bg-surface text-ink"
                             />
                           </div>
                         </div>
@@ -1114,7 +979,7 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
 
                       {/* Comment */}
                       <div>
-                        <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--spc-view-muted)', marginBottom: 4 }}>
+                        <label className="block text-xs font-semibold text-muted mb-1">
                           Comment / Instructions
                         </label>
                         <textarea
@@ -1122,24 +987,17 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
                           onChange={(e) => setFormComment(e.target.value)}
                           rows={3}
                           placeholder="Enter instructions for the executive..."
-                          style={{
-                            width: '100%',
-                            padding: '8px 12px',
-                            borderRadius: 6,
-                            border: '1px solid var(--spc-view-border)',
-                            fontSize: 13,
-                            boxSizing: 'border-box'
-                          }}
+                          className="crm-saas-input w-full px-3 py-2 rounded-md border border-solid border-line text-[13px] bg-surface text-ink box-border"
                         />
                       </div>
 
                       {/* Form Features (TrackWick Checkbox Matrix) */}
-                      <div style={{ borderTop: '1px solid var(--spc-view-border)', paddingTop: 16 }}>
-                        <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--spc-view-text)', marginBottom: 12 }}>
+                      <div className="border-t border-solid border-line pt-4">
+                        <div className="text-[13px] font-bold text-ink mb-3">
                           Form Features
                         </div>
 
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12 }}>
+                        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,155px),1fr))] gap-2">
                           {[
                             { key: 'create', label: 'Create' },
                             { key: 'follow_up', label: 'Follow Up' },
@@ -1154,7 +1012,7 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
                             { key: 'only_mobile_app', label: 'Only Mobile App' },
                             { key: 'in_progress_reassign', label: 'In-Progress Re-assign' }
                           ].map(item => (
-                            <label key={item.key} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, cursor: 'pointer', color: 'var(--spc-view-text)' }}>
+                            <label key={item.key} className="flex items-center gap-2 text-xs cursor-pointer text-ink">
                               <input
                                 type="checkbox"
                                 checked={!!formFeatures[item.key]}
@@ -1170,64 +1028,59 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
 
                   {/* 2. REMINDERS PANEL */}
                   {settingTab === 'reminders' && (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                      <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--spc-view-text)' }}>Task Reminders</h3>
+                    <div className="flex flex-col gap-2.5">
+                      <h3 className="text-base font-bold m-0 text-ink">Task Reminders</h3>
 
-                      <div style={{ display: 'flex', gap: 8 }}>
+                      <div className="flex gap-2">
                         {['ALL_TASKS', 'FOLLOW_UP_ONLY'].map(mode => (
                           <button
                             key={mode}
                             type="button"
                             onClick={() => setReminders(r => ({ ...r, appliesTo: mode }))}
-                            style={{
-                              padding: '6px 14px',
-                              borderRadius: 6,
-                              fontSize: 12,
-                              fontWeight: 600,
-                              cursor: 'pointer',
-                              border: reminders.appliesTo === mode ? '1.5px solid var(--spc-view-info-border)' : '1px solid var(--spc-view-border)',
-                              background: reminders.appliesTo === mode ? 'var(--spc-view-info-bg)' : 'var(--spc-view-surface)',
-                              color: reminders.appliesTo === mode ? 'var(--spc-view-info)' : 'var(--spc-view-muted)'
-                            }}
+                            className={`px-3.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer border border-solid transition-colors ${
+                              reminders.appliesTo === mode
+                                ? 'border-blue-500/50 bg-blue-500/12 text-blue-600 dark:text-blue-300'
+                                : 'border-line bg-surface text-muted hover:text-ink hover:bg-raised'
+                            }`}
                           >
                             {mode === 'ALL_TASKS' ? 'All Tasks' : 'Follow Up Tasks Only'}
                           </button>
                         ))}
                       </div>
 
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14 }}>
+                      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-2">
                         <div>
-                          <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--spc-view-muted)', marginBottom: 4 }}>
+                          <label className="block text-xs font-semibold text-muted mb-1">
                             Frequency in minutes
                           </label>
                           <input
                             type="number"
                             value={reminders.frequencyMins}
                             onChange={(e) => setReminders(r => ({ ...r, frequencyMins: Number(e.target.value) }))}
-                            style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid var(--spc-view-border)', fontSize: 12 }}
+                            className="crm-saas-input w-full px-2.5 py-2 rounded-md border border-solid border-line text-xs bg-surface text-ink tabular-nums"
                           />
                         </div>
 
                         <div>
-                          <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--spc-view-muted)', marginBottom: 4 }}>
+                          <label className="block text-xs font-semibold text-muted mb-1">
                             Repeat Count
                           </label>
                           <input
                             type="number"
                             value={reminders.repeatCount}
                             onChange={(e) => setReminders(r => ({ ...r, repeatCount: Number(e.target.value) }))}
-                            style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid var(--spc-view-border)', fontSize: 12 }}
+                            className="crm-saas-input w-full px-2.5 py-2 rounded-md border border-solid border-line text-xs bg-surface text-ink tabular-nums"
                           />
                         </div>
 
                         <div>
-                          <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--spc-view-muted)', marginBottom: 4 }}>
+                          <label className="block text-xs font-semibold text-muted mb-1">
                             Priority
                           </label>
                           <select
                             value={reminders.priority}
                             onChange={(e) => setReminders(r => ({ ...r, priority: e.target.value }))}
-                            style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid var(--spc-view-border)', fontSize: 12 }}
+                            className="crm-saas-input w-full px-2.5 py-2 rounded-md border border-solid border-line text-xs bg-surface text-ink"
                           >
                             <option value="URGENT">Urgent</option>
                             <option value="HIGH">High</option>
@@ -1237,8 +1090,8 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
                         </div>
                       </div>
 
-                      <div style={{ display: 'flex', gap: 16 }}>
-                        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, cursor: 'pointer' }}>
+                      <div className="flex gap-4">
+                        <label className="flex items-center gap-1.5 text-xs cursor-pointer text-ink">
                           <input
                             type="checkbox"
                             checked={reminders.channelPush}
@@ -1246,7 +1099,7 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
                           />
                           <span>🔔 Push Notification</span>
                         </label>
-                        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, cursor: 'pointer' }}>
+                        <label className="flex items-center gap-1.5 text-xs cursor-pointer text-ink">
                           <input
                             type="checkbox"
                             checked={reminders.channelEmail}
@@ -1260,25 +1113,25 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
 
                   {/* 3. FILTERS (ASSIGNEE & AUDIENCE) PANEL */}
                   {settingTab === 'filters' && (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-                      <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--spc-view-text)' }}>Employee & Customer Filters</h3>
+                    <div className="flex flex-col gap-2.5">
+                      <h3 className="text-base font-bold m-0 text-ink">Employee &amp; Customer Filters</h3>
 
                       {/* Additional Employee Filters */}
                       <div>
-                        <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--spc-view-text)', marginBottom: 8 }}>
-                          Assignee & Department Access
+                        <div className="text-[13px] font-bold text-ink mb-2">
+                          Assignee &amp; Department Access
                         </div>
-                        <p style={{ fontSize: 12, color: 'var(--spc-view-muted)', margin: '0 0 12px' }}>
+                        <p className="text-xs text-muted m-0 mb-3">
                           Choose which departments and staff members are authorized to view and execute this form.
                         </p>
 
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-2">
                           <div>
-                            <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--spc-view-muted)', marginBottom: 4 }}>
+                            <label className="block text-xs font-semibold text-muted mb-1">
                               Target Departments
                             </label>
                             <select
-                              style={{ width: '100%', padding: '8px', borderRadius: 6, border: '1px solid var(--spc-view-border)', fontSize: 12 }}
+                              className="crm-saas-input w-full p-2 rounded-md border border-solid border-line text-xs bg-surface text-ink"
                               onChange={(e) => {
                                 const val = e.target.value;
                                 if (val && !filtersConfig.departments.includes(val)) {
@@ -1290,17 +1143,17 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
                               <option value="Sales">Sales</option>
                               <option value="Field Support">Field Support</option>
                               <option value="Quality Inspection">Quality Inspection</option>
-                              <option value="Service & Maintenance">Service & Maintenance</option>
+                              <option value="Service & Maintenance">Service &amp; Maintenance</option>
                             </select>
 
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
+                            <div className="flex flex-wrap gap-1 mt-1.5">
                               {filtersConfig.departments.map(d => (
-                                <span key={d} style={{ fontSize: 11, background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)', padding: '2px 8px', borderRadius: 4, display: 'flex', alignItems: 'center', gap: 4 }}>
+                                <span key={d} className="text-[11px] bg-blue-500/12 text-blue-600 dark:text-blue-300 border border-solid border-blue-500/25 px-2 py-0.5 rounded flex items-center gap-1">
                                   {d}
                                   <button
                                     type="button"
                                     onClick={() => setFiltersConfig(f => ({ ...f, departments: f.departments.filter(x => x !== d) }))}
-                                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--spc-view-danger)', padding: 0 }}
+                                    className="bg-transparent border-0 cursor-pointer text-red-500 hover:text-red-600 p-0 leading-none"
                                   >
                                     ×
                                   </button>
@@ -1310,11 +1163,11 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
                           </div>
 
                           <div>
-                            <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--spc-view-muted)', marginBottom: 4 }}>
+                            <label className="block text-xs font-semibold text-muted mb-1">
                               Specific Field Executives
                             </label>
                             <select
-                              style={{ width: '100%', padding: '8px', borderRadius: 6, border: '1px solid var(--spc-view-border)', fontSize: 12 }}
+                              className="crm-saas-input w-full p-2 rounded-md border border-solid border-line text-xs bg-surface text-ink"
                               onChange={(e) => {
                                 const val = e.target.value;
                                 if (val && !filtersConfig.selectedEmployees.includes(val)) {
@@ -1330,14 +1183,14 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
                               ))}
                             </select>
 
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
+                            <div className="flex flex-wrap gap-1 mt-1.5">
                               {filtersConfig.selectedEmployees.map(emp => (
-                                <span key={emp} style={{ fontSize: 11, background: 'var(--spc-view-success-bg)', color: 'var(--spc-view-success)', padding: '2px 8px', borderRadius: 4, display: 'flex', alignItems: 'center', gap: 4 }}>
+                                <span key={emp} className="text-[11px] bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-solid border-emerald-500/25 px-2 py-0.5 rounded flex items-center gap-1">
                                   {emp}
                                   <button
                                     type="button"
                                     onClick={() => setFiltersConfig(f => ({ ...f, selectedEmployees: f.selectedEmployees.filter(x => x !== emp) }))}
-                                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--spc-view-danger)', padding: 0 }}
+                                    className="bg-transparent border-0 cursor-pointer text-red-500 hover:text-red-600 p-0 leading-none"
                                   >
                                     ×
                                   </button>
@@ -1352,21 +1205,21 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
 
                   {/* 4. WORKFLOW PANEL */}
                   {settingTab === 'workflow' && (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                      <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--spc-view-text)' }}>Attach Workflow</h3>
+                    <div className="flex flex-col gap-2.5">
+                      <h3 className="text-base font-bold m-0 text-ink">Attach Workflow</h3>
                       <div>
-                        <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--spc-view-muted)', marginBottom: 4 }}>
+                        <label className="block text-xs font-semibold text-muted mb-1">
                           Select Linked Workflow
                         </label>
                         <select
                           value={workflowId}
                           onChange={(e) => setWorkflowId(e.target.value)}
-                          style={{ width: '100%', padding: '8px 12px', borderRadius: 6, border: '1px solid var(--spc-view-border)', fontSize: 13 }}
+                          className="crm-saas-input w-full px-3 py-2 rounded-md border border-solid border-line text-[13px] bg-surface text-ink"
                         >
                           <option value="">-- None / Standalone Task --</option>
                           <option value="LEAD_DATA_CONVERSION">Lead Data Conversion Workflow</option>
                           <option value="ORDER_DELIVERY_DISPATCH">Order to Delivery Dispatch Workflow</option>
-                          <option value="COMPLAINT_SLA_RESOLVE">Complaint SLA & Service Workflow</option>
+                          <option value="COMPLAINT_SLA_RESOLVE">Complaint SLA &amp; Service Workflow</option>
                         </select>
                       </div>
                     </div>
@@ -1374,30 +1227,19 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
 
                   {/* 5. AUDIT HISTORY PANEL */}
                   {settingTab === 'audit_history' && (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                      <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--spc-view-text)' }}>Form Audit History</h3>
-                      <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: 12 }}>
-                        <thead>
-                          <tr style={{ background: 'var(--spc-view-canvas)', borderBottom: '1px solid var(--spc-view-border)', color: 'var(--spc-view-muted)' }}>
-                            <th style={{ padding: '8px 12px' }}>Action</th>
-                            <th style={{ padding: '8px 12px' }}>Old Value</th>
-                            <th style={{ padding: '8px 12px' }}>New Value</th>
-                            <th style={{ padding: '8px 12px' }}>Action by</th>
-                            <th style={{ padding: '8px 12px' }}>Date / Time (IST)</th>
+                    <div className="flex flex-col gap-2.5">
+                      <h3 className="text-base font-bold m-0 text-ink">Form Audit History</h3>
+                      <StudioTable name="history" rows={auditHistory}>
+                        {(item, i) => (
+                          <tr key={i} className="border-b border-solid border-line hover:bg-raised/60 transition-colors">
+                            <td className="px-2 py-[7px] font-semibold text-ink">{item.action}</td>
+                            <td className="px-2 py-[7px] text-muted">{item.oldValue}</td>
+                            <td className="px-2 py-[7px] text-ink font-semibold">{item.newValue}</td>
+                            <td className="px-2 py-[7px] text-ink">{item.by}</td>
+                            <td className="px-2 py-[7px] text-muted tabular-nums">{item.date}</td>
                           </tr>
-                        </thead>
-                        <tbody>
-                          {auditHistory.map((item, i) => (
-                            <tr key={i} style={{ borderBottom: '1px solid var(--spc-view-border)' }}>
-                              <td style={{ padding: '10px 12px', fontWeight: 600 }}>{item.action}</td>
-                              <td style={{ padding: '10px 12px', color: 'var(--spc-view-muted)' }}>{item.oldValue}</td>
-                              <td style={{ padding: '10px 12px', color: 'var(--spc-view-text)', fontWeight: 600 }}>{item.newValue}</td>
-                              <td style={{ padding: '10px 12px' }}>{item.by}</td>
-                              <td style={{ padding: '10px 12px', color: 'var(--spc-view-muted)' }}>{item.date}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                        )}
+                      </StudioTable>
                     </div>
                   )}
 
@@ -1410,93 +1252,74 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
             {/* RIGHT COLUMN: FIELD PROPERTIES SETTER (DESIGNER MODE) */}
             {/* ================================================================= */}
             {topStudioMode === 'designer' && (
-              <div style={{
-                width: 320,
-                background: 'var(--spc-view-surface)',
-                borderLeft: '1px solid var(--spc-view-border)',
-                padding: '16px',
-                overflowY: 'auto',
-                flexShrink: 0
-              }}>
-                <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--spc-view-text)', marginBottom: 14, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div className="crm-saas-card shrink-0 overflow-y-auto p-3 @min-[960px]:w-[280px]">
+                <div className="text-[14px] font-bold text-ink mb-3.5 flex items-center justify-between">
                   <span>Field Properties</span>
-                  <Sliders size={16} color="#64748b" />
+                  <Sliders size={16} className="text-muted" />
                 </div>
 
                 {!currentSelectedField ? (
-                  <div style={{ textAlign: 'center', padding: '40px 10px', color: 'var(--spc-view-muted)', fontSize: 12 }}>
-                    Click any field on the center canvas to edit its properties.
+                  <div className="text-center py-10 px-2.5 text-muted text-xs">
+                    Select a field to edit its properties.
                   </div>
                 ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  <div className="flex flex-col gap-2.5">
 
                     {/* GENERAL SECTION */}
-                    <div style={{ borderBottom: '1px solid var(--spc-view-border)', paddingBottom: 12 }}>
-                      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--spc-view-muted)', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 }}>
+                    <div className="border-b border-solid border-line pb-3">
+                      <div className="text-[11px] font-bold text-muted uppercase tracking-wider mb-2">
                         General
                       </div>
 
-                      <div style={{ marginBottom: 10 }}>
-                        <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--spc-view-text)', marginBottom: 4 }}>
+                      <div className="mb-2.5">
+                        <label className="block text-xs font-semibold text-ink mb-1">
                           Field Name*
                         </label>
                         <input
                           type="text"
                           value={currentSelectedField.label || ''}
                           onChange={(e) => handleUpdateSelectedField('label', e.target.value)}
-                          style={{ width: '100%', padding: '7px 10px', borderRadius: 6, border: '1px solid var(--spc-view-border)', fontSize: 12, boxSizing: 'border-box' }}
+                          className="crm-saas-input w-full px-2.5 py-[7px] rounded-md border border-solid border-line text-xs bg-surface text-ink box-border"
                         />
                       </div>
 
-                      <div style={{ marginBottom: 10 }}>
-                        <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--spc-view-text)', marginBottom: 4 }}>
+                      <div className="mb-2.5">
+                        <label className="block text-xs font-semibold text-ink mb-1">
                           Placeholder
                         </label>
                         <input
                           type="text"
                           value={currentSelectedField.placeholder || ''}
                           onChange={(e) => handleUpdateSelectedField('placeholder', e.target.value)}
-                          style={{ width: '100%', padding: '7px 10px', borderRadius: 6, border: '1px solid var(--spc-view-border)', fontSize: 12, boxSizing: 'border-box' }}
+                          className="crm-saas-input w-full px-2.5 py-[7px] rounded-md border border-solid border-line text-xs bg-surface text-ink box-border"
                         />
                       </div>
 
                       {/* Permissions */}
-                      <div style={{ marginBottom: 10 }}>
-                        <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--spc-view-text)', marginBottom: 4 }}>
+                      <div className="mb-2.5">
+                        <label className="block text-xs font-semibold text-ink mb-1">
                           Field Permission
                         </label>
-                        <div style={{ display: 'flex', gap: 6 }}>
+                        <div className="flex gap-1.5">
                           <button
                             type="button"
                             onClick={() => handleUpdateSelectedField('readAccess', !currentSelectedField.readAccess)}
-                            style={{
-                              flex: 1,
-                              padding: '5px 8px',
-                              borderRadius: 4,
-                              border: currentSelectedField.readAccess ? '1px solid var(--spc-view-info-border)' : '1px solid var(--spc-view-border)',
-                              background: currentSelectedField.readAccess ? 'var(--spc-view-info-bg)' : 'var(--spc-view-surface)',
-                              color: currentSelectedField.readAccess ? 'var(--spc-view-info)' : 'var(--spc-view-muted)',
-                              fontSize: 11,
-                              fontWeight: 600,
-                              cursor: 'pointer'
-                            }}
+                            className={`flex-1 px-2 py-[5px] rounded border border-solid text-[11px] font-semibold cursor-pointer transition-colors ${
+                              currentSelectedField.readAccess
+                                ? 'border-blue-500/40 bg-blue-500/12 text-blue-600 dark:text-blue-300'
+                                : 'border-line bg-surface text-muted hover:text-ink hover:bg-raised'
+                            }`}
                           >
                             Read Access All
                           </button>
                           <button
                             type="button"
                             onClick={() => handleUpdateSelectedField('writeAccess', !currentSelectedField.writeAccess)}
-                            style={{
-                              flex: 1,
-                              padding: '5px 8px',
-                              borderRadius: 4,
-                              border: currentSelectedField.writeAccess ? '1px solid var(--spc-view-info-border)' : '1px solid var(--spc-view-border)',
-                              background: currentSelectedField.writeAccess ? 'var(--spc-view-info-bg)' : 'var(--spc-view-surface)',
-                              color: currentSelectedField.writeAccess ? 'var(--spc-view-info)' : 'var(--spc-view-muted)',
-                              fontSize: 11,
-                              fontWeight: 600,
-                              cursor: 'pointer'
-                            }}
+                            className={`flex-1 px-2 py-[5px] rounded border border-solid text-[11px] font-semibold cursor-pointer transition-colors ${
+                              currentSelectedField.writeAccess
+                                ? 'border-blue-500/40 bg-blue-500/12 text-blue-600 dark:text-blue-300'
+                                : 'border-line bg-surface text-muted hover:text-ink hover:bg-raised'
+                            }`}
                           >
                             Write Access All
                           </button>
@@ -1504,8 +1327,8 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
                       </div>
 
                       {/* Checkboxes: Required, Disabled, etc. */}
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 10 }}>
-                        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, cursor: 'pointer' }}>
+                      <div className="grid grid-cols-2 gap-2 mt-2.5">
+                        <label className="flex items-center gap-1.5 text-xs cursor-pointer text-ink">
                           <input
                             type="checkbox"
                             checked={!currentSelectedField.required}
@@ -1513,7 +1336,7 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
                           />
                           <span>Optional</span>
                         </label>
-                        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, cursor: 'pointer' }}>
+                        <label className="flex items-center gap-1.5 text-xs cursor-pointer text-ink">
                           <input
                             type="checkbox"
                             checked={!!currentSelectedField.disabled}
@@ -1526,14 +1349,14 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
 
                     {/* FIELD SPECIFIC (Options / Tags Builder) */}
                     {(currentSelectedField.type === 'list' || currentSelectedField.type === 'dropdown' || currentSelectedField.type === 'multiple_selection') && (
-                      <div style={{ borderBottom: '1px solid var(--spc-view-border)', paddingBottom: 12 }}>
-                        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--spc-view-muted)', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 }}>
+                      <div className="border-b border-solid border-line pb-3">
+                        <div className="text-[11px] font-bold text-muted uppercase tracking-wider mb-2">
                           Field Specific (Values / Options)
                         </div>
 
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 8 }}>
+                        <div className="flex flex-wrap gap-1 mb-2">
                           {(currentSelectedField.options || []).map((opt, i) => (
-                            <span key={i} style={{ fontSize: 11, background: 'var(--spc-view-raised)', color: 'var(--spc-view-text)', padding: '3px 8px', borderRadius: 4, border: '1px solid var(--spc-view-border)', display: 'flex', alignItems: 'center', gap: 4 }}>
+                            <span key={i} className="text-[11px] bg-raised text-ink px-2 py-[3px] rounded border border-solid border-line flex items-center gap-1">
                               {opt}
                               <button
                                 type="button"
@@ -1541,7 +1364,7 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
                                   const updated = (currentSelectedField.options || []).filter((_, idx) => idx !== i);
                                   handleUpdateSelectedField('options', updated);
                                 }}
-                                style={{ background: 'none', border: 'none', color: 'var(--spc-view-danger)', cursor: 'pointer', padding: 0 }}
+                                className="bg-transparent border-0 text-red-500 hover:text-red-600 cursor-pointer p-0 leading-none"
                               >
                                 ×
                               </button>
@@ -1550,12 +1373,12 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
                         </div>
 
                         {/* Add Option Input */}
-                        <div style={{ display: 'flex', gap: 6 }}>
+                        <div className="flex gap-1.5">
                           <input
                             type="text"
                             id="new_opt_input"
                             placeholder="Add value (e.g. Checking)"
-                            style={{ flex: 1, padding: '5px 8px', borderRadius: 4, border: '1px solid var(--spc-view-border)', fontSize: 11 }}
+                            className="crm-saas-input flex-1 px-2 py-[5px] rounded border border-solid border-line text-[11px] bg-surface text-ink"
                             onKeyDown={(e) => {
                               if (e.key === 'Enter') {
                                 e.preventDefault();
@@ -1578,7 +1401,7 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
                                 input.value = '';
                               }
                             }}
-                            style={{ padding: '5px 10px', background: 'var(--spc-view-action)', color: '#fff', border: 'none', borderRadius: 4, fontSize: 11, cursor: 'pointer' }}
+                            className="crm-saas-btn-primary px-2.5 py-[5px] bg-accent hover:bg-accent-hover text-white border-0 rounded text-[11px] font-semibold cursor-pointer"
                           >
                             + Add
                           </button>
@@ -1587,11 +1410,11 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
                     )}
 
                     {/* APPLY CONDITION */}
-                    <div style={{ borderBottom: '1px solid var(--spc-view-border)', paddingBottom: 12 }}>
-                      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--spc-view-muted)', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 }}>
+                    <div className="border-b border-solid border-line pb-3">
+                      <div className="text-[11px] font-bold text-muted uppercase tracking-wider mb-2">
                         Apply Condition
                       </div>
-                      <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, cursor: 'pointer' }}>
+                      <label className="flex items-center gap-1.5 text-xs cursor-pointer text-ink">
                         <input
                           type="checkbox"
                           checked={!!currentSelectedField.conditional}
@@ -1605,20 +1428,7 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
                     <button
                       type="button"
                       onClick={() => handleRemoveField(selectedFieldIdx)}
-                      style={{
-                        padding: '8px',
-                        background: 'var(--spc-view-danger-bg)',
-                        color: 'var(--spc-view-danger)',
-                        border: '1px solid var(--spc-view-danger-border)',
-                        borderRadius: 6,
-                        fontSize: 12,
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 6
-                      }}
+                      className="p-2 bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 border border-solid border-red-500/30 rounded-md text-xs font-semibold cursor-pointer flex items-center justify-center gap-1.5 transition-colors"
                     >
                       <Trash2 size={14} /> Delete This Field
                     </button>
@@ -1634,21 +1444,21 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
 
       {/* VIEW MODE 3: DATA TABLE (SUBMISSIONS & CSV EXPORT) */}
       {viewMode === 'data_table' && (
-        <div style={{ padding: '24px', maxWidth: 1400, margin: '0 auto' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div className="min-w-0">
+          <div className="crm-saas-card flex flex-wrap items-center justify-between gap-2 mb-2 px-3 py-2">
+            <div className="min-w-0 flex items-center gap-2 [overflow-wrap:anywhere]">
               <button
                 type="button"
                 onClick={() => setViewMode('list')}
-                style={{ background: 'none', border: '1px solid var(--spc-view-border)', borderRadius: 6, padding: '6px 10px', cursor: 'pointer' }}
+                className="crm-saas-btn-secondary bg-transparent border border-solid border-line rounded-md px-2.5 py-1.5 cursor-pointer text-ink"
               >
                 <ArrowLeft size={16} />
               </button>
               <div>
-                <h1 style={{ fontSize: 18, fontWeight: 700, margin: 0, color: 'var(--spc-view-text)' }}>
-                  {activeForm?.title} — Data Table & Audit
+                <h1 className="text-lg font-bold m-0 text-ink">
+                  {activeForm?.title} — Data Table &amp; Audit
                 </h1>
-                <div style={{ fontSize: 12, color: 'var(--spc-view-muted)' }}>
+                <div className="text-xs text-muted">
                   Live dynamic responses submitted by field executives from ground
                 </div>
               </div>
@@ -1678,73 +1488,47 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
                 a.click();
                 document.body.removeChild(a);
               }}
-              style={{
-                background: 'var(--spc-view-action)',
-                color: '#ffffff',
-                border: 'none',
-                padding: '8px 14px',
-                borderRadius: 6,
-                fontSize: 12,
-                fontWeight: 600,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6
-              }}
+              className="crm-saas-btn-primary bg-accent hover:bg-accent-hover text-white border-0 px-3.5 py-2 rounded-md text-xs font-semibold cursor-pointer flex items-center gap-1.5"
             >
               <Download size={14} /> Export to CSV
             </button>
           </div>
 
           {loadingSubs ? (
-            <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--spc-view-muted)' }}>
-              <RefreshCw size={24} style={{ animation: 'spin 1s linear infinite' }} />
-              <div style={{ marginTop: 8, fontSize: 13 }}>Loading submissions...</div>
+            <div className="text-center py-6 text-muted">
+              <RefreshCw size={24} className="animate-spin inline-block" />
+              <div className="mt-2 text-[13px]">Loading submissions...</div>
             </div>
           ) : submissions.length === 0 ? (
-            <div style={{ background: 'var(--spc-view-surface)', padding: 40, textAlign: 'center', borderRadius: 8, border: '1px solid var(--spc-view-border)', color: 'var(--spc-view-muted)' }}>
+            <div className="crm-saas-card bg-surface p-6 text-center rounded-lg border border-solid border-line text-muted">
               No submissions recorded yet for this form.
             </div>
           ) : (
-            <div style={{ background: 'var(--spc-view-surface)', borderRadius: 8, border: '1px solid var(--spc-view-border)', overflow: 'hidden' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: 12 }}>
-                <thead>
-                  <tr style={{ background: 'var(--spc-view-canvas)', borderBottom: '1px solid var(--spc-view-border)', color: 'var(--spc-view-muted)' }}>
-                    <th style={{ padding: '10px 14px' }}>Date (IST)</th>
-                    <th style={{ padding: '10px 14px' }}>Party / Client</th>
-                    <th style={{ padding: '10px 14px' }}>Connectivity Mode</th>
-                    <th style={{ padding: '10px 14px' }}>Geofence</th>
-                    <th style={{ padding: '10px 14px' }}>GPS Lat / Lng</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {submissions.map(sub => (
-                    <tr key={sub.id} style={{ borderBottom: '1px solid var(--spc-view-border)' }}>
-                      <td style={{ padding: '10px 14px' }}>
-                        {new Date(sub.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}
-                      </td>
-                      <td style={{ padding: '10px 14px', fontWeight: 600, color: 'var(--spc-view-text)' }}>{sub.party_name}</td>
-                      <td style={{ padding: '10px 14px' }}>{sub.connectivity_mode}</td>
-                      <td style={{ padding: '10px 14px' }}>
-                        <span style={{
-                          padding: '2px 6px',
-                          borderRadius: 4,
-                          fontSize: 10,
-                          fontWeight: 700,
-                          background: sub.is_geofence_flagged ? 'var(--spc-view-danger-bg)' : 'var(--spc-view-success-bg)',
-                          color: sub.is_geofence_flagged ? 'var(--spc-view-danger)' : 'var(--spc-view-success)'
-                        }}>
-                          {sub.is_geofence_flagged ? 'FLAGGED' : 'VERIFIED'}
-                        </span>
-                      </td>
-                      <td style={{ padding: '10px 14px', fontFamily: 'monospace', color: 'var(--spc-view-muted)' }}>
-                        {sub.check_in_lat ? `${Number(sub.check_in_lat).toFixed(4)}, ${Number(sub.check_in_lng).toFixed(4)}` : 'N/A'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <StudioTable name="submissions" rows={submissions}>
+              {sub => (
+                <tr key={sub.id} className="border-b border-solid border-line hover:bg-raised/60 transition-colors">
+                  <td className="px-2 py-[7px] tabular-nums text-ink">
+                    {new Date(sub.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}
+                  </td>
+                  <td className="px-2 py-[7px] font-semibold text-ink">{sub.party_name}</td>
+                  <td className="px-2 py-[7px] text-ink">{sub.connectivity_mode}</td>
+                  <td className="px-2 py-[7px]">
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-bold border border-solid inline-block ${
+                        sub.is_geofence_flagged
+                          ? 'bg-red-500/12 text-red-700 dark:text-red-300 border-red-500/30'
+                          : 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                      }`}
+                    >
+                      {sub.is_geofence_flagged ? 'FLAGGED' : 'VERIFIED'}
+                    </span>
+                  </td>
+                  <td className="px-2 py-[7px] font-mono text-muted tabular-nums">
+                    {sub.check_in_lat ? `${Number(sub.check_in_lat).toFixed(4)}, ${Number(sub.check_in_lng).toFixed(4)}` : 'N/A'}
+                  </td>
+                </tr>
+              )}
+            </StudioTable>
           )}
         </div>
       )}

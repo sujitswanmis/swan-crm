@@ -25,7 +25,7 @@
     "sender_id": "SUPUJA",
     "entity_id": "",
     "otp_dlt_template_id": "",
-    "otp_sms_format": "Your SuPuja Swan CRM verification OTP is {#var#}. Valid for 10 mins. Do not share with anyone."
+    "otp_sms_format": "Your SuPuja SPC Workplace verification OTP is {#var#}. Valid for 10 mins. Do not share with anyone."
   },
   "rcs": {
     "enabled": false,

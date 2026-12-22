@@ -45,7 +45,7 @@ function pickBestClusterCoordinate(cluster) {
   return best;
 }
 
-function emitCollapsedCluster(cluster, output) {
+function emitCollapsedCluster(cluster, output, timed = false) {
   if (!cluster || cluster.length === 0) return;
   const best = pickBestClusterCoordinate(cluster);
   const first = cluster[0];
@@ -80,7 +80,7 @@ function emitCollapsedCluster(cluster, output) {
       ? Math.max(0, (new Date(last.time).getTime() - new Date(first.time).getTime()) / 1000)
       : 0;
 
-  if (cluster.length > 1 && clusterSpanSec >= 30) {
+  if (cluster.length > 1 && (timed ? clusterSpanSec > 0 : clusterSpanSec >= 30)) {
     output.push({
       ...last,
       lat: best.lat,
@@ -88,6 +88,7 @@ function emitCollapsedCluster(cluster, output) {
       accuracy_meters: getAccuracyValue(best) ?? getAccuracyValue(last),
       speed: 0,
       isOffline: Boolean(last.isOffline),
+      ...(timed ? { stationaryEnd: true } : {}),
       isBlindGap: false
     });
   }
@@ -97,7 +98,7 @@ function emitCollapsedCluster(cluster, output) {
  * Removes invalid coordinates, chronologically sorts waypoints, strips indoor/cell-tower accuracy
  * bounces, and filters impossible teleportation / triangle sawtooth glitches without collapsing stops.
  */
-export function stripNoisyGpsOutliers(waypoints, { rejectUnsupportedDetours = false } = {}) {
+export function stripNoisyGpsOutliers(waypoints, { rejectUnsupportedDetours = false, trackedOnly = false } = {}) {
   if (!Array.isArray(waypoints) || waypoints.length === 0) return [];
 
   // 1. Validate finite non-zero coordinates and normalize
@@ -134,6 +135,34 @@ export function stripNoisyGpsOutliers(waypoints, { rejectUnsupportedDetours = fa
     if (tA !== tB) return tA - tB;
     return a._origIdx - b._origIdx;
   });
+
+  // Never build a zero-time edge between conflicting readings. Prefer the
+  // most precise usable fix for each timestamp, independent of arrival order.
+  if (trackedOnly) {
+    const byTime = new Map();
+    for (const point of normalized) {
+      const ms = Date.parse(point.time);
+      if (!Number.isFinite(ms) || point.accuracy_meters > 300 || point.accuracy_meters < 0) continue;
+      const old = byTime.get(ms);
+      const accuracy = point.accuracy_meters ?? Infinity;
+      const best = old?.accuracy_meters ?? Infinity;
+      if (!old || accuracy < best || (accuracy === best &&
+          (point.lat < old.lat || (point.lat === old.lat && point.lng < old.lng)))) byTime.set(ms, point);
+    }
+    normalized.length = 0;
+    for (const point of byTime.values()) normalized.push(point);
+    if (!normalized.length) return [];
+    // A fix from an earlier duty session cannot invalidate the next one.
+    if (normalized.some(p => p.sessionIndex !== normalized[0].sessionIndex)) {
+      const sessions = [];
+      for (const point of normalized) {
+        const current = sessions[sessions.length - 1];
+        if (!current || current[0].sessionIndex !== point.sessionIndex) sessions.push([point]);
+        else current.push(point);
+      }
+      return sessions.flatMap(group => stripNoisyGpsOutliers(group, { rejectUnsupportedDetours, trackedOnly }));
+    }
+  }
 
   // 3. Drop >300m network/IP fixes when acceptable fixes exist
   const under300 = normalized.filter(p => p.accuracy_meters == null || p.accuracy_meters <= 300);
@@ -266,9 +295,39 @@ export function stripNoisyGpsOutliers(waypoints, { rejectUnsupportedDetours = fa
  */
 export function filterRouteNoiseAndCoarseJumps(waypoints, { rejectUnsupportedDetours = false } = {}) {
   const spikeFree = stripNoisyGpsOutliers(waypoints, { rejectUnsupportedDetours });
+  return collapseStationaryPoints(spikeFree);
+}
+
+// Slow walks often advance by less than the stationary radius per sample.
+// Protect a run only when its fixes progress consistently in one direction.
+function walkingSteps(points) {
+  const moving = new Set();
+  for (let i = 0; i + 1 < points.length; i++) {
+    const origin = points[i];
+    if (origin.accuracy_meters != null && origin.accuracy_meters > 45) continue;
+    let path = 0;
+    for (let j = i + 1; j < points.length && j <= i + 12; j++) {
+      const prev = points[j - 1], current = points[j];
+      if (current.accuracy_meters != null && current.accuracy_meters > 45) break;
+      const step = haversineMeters(prev.lat, prev.lng, current.lat, current.lng);
+      if (step < 1 || step > 45 || Date.parse(current.time) - Date.parse(origin.time) > 300000) break;
+      path += step;
+      const direct = haversineMeters(origin.lat, origin.lng, current.lat, current.lng);
+      if (direct < path * 0.85) break;
+      if (direct >= 30 && j - i >= 2 && (current.speed >= 3 || origin.speed >= 3 || j - i >= 3)) {
+        for (let k = i + 1; k <= j; k++) moving.add(k);
+        break;
+      }
+    }
+  }
+  return moving;
+}
+
+function collapseStationaryPoints(spikeFree, timed = false) {
   if (spikeFree.length === 0) return [];
 
   // 6. Collapse stationary drift (<32m, or <=65m indoor/compound bounce that returns cleanly without real travel)
+  const movingSteps = timed ? walkingSteps(spikeFree) : null;
   const collapsed = [];
   let cluster = [spikeFree[0]];
   let anchor = spikeFree[0];
@@ -276,13 +335,16 @@ export function filterRouteNoiseAndCoarseJumps(waypoints, { rejectUnsupportedDet
   for (let i = 1; i < spikeFree.length; i++) {
     const cur = spikeFree[i];
     const curAcc = getAccuracyValue(cur);
+    const anchorAcc = getAccuracyValue(anchor);
     const curSpeed = Number(cur.speed || 0);
     const anchorSpeed = Number(anchor.speed || 0);
     const clusterOrigin = cluster[0];
     const distFromAnchor = haversineMeters(anchor.lat, anchor.lng, cur.lat, cur.lng);
     const distFromOrigin = haversineMeters(clusterOrigin.lat, clusterOrigin.lng, cur.lat, cur.lng);
-    const anchorIsMoving = anchorSpeed >= 8;
-    const curIsMovingAway = curSpeed >= 8 && distFromAnchor > 10;
+    const anchorHasReliableFix = anchorAcc == null || anchorAcc <= 25;
+    const curHasReliableFix = curAcc == null || curAcc <= 25;
+    const anchorIsMoving = anchorHasReliableFix && anchorSpeed >= 8;
+    const curIsMovingAway = curHasReliableFix && curSpeed >= 8 && distFromAnchor > 10;
 
     let isStationaryCompoundOscillation = false;
     if (
@@ -308,32 +370,66 @@ export function filterRouteNoiseAndCoarseJumps(waypoints, { rejectUnsupportedDet
         }
       }
       isStationaryCompoundOscillation = returnsNearAnchor && maxLookaheadDist <= 85;
+      // A final bounce to an already observed position has no future
+      // reading to confirm the return. Require repeated low-speed fixes.
+      if (timed && !returnsNearAnchor && curSpeed < 3 && cluster.length >= 3) {
+        isStationaryCompoundOscillation = cluster.slice(-5, -1).some(p =>
+          p.speed < 3 && haversineMeters(p.lat, p.lng, cur.lat, cur.lng) <= 10);
+      }
+    }
+
+    let isCoarseIndoorDrift = false;
+    const isCoarseIndoorFix =
+      (curAcc != null && curAcc > 45) ||
+      (anchorAcc != null && anchorAcc > 45 && curAcc != null && curAcc > 35);
+    if (!anchorIsMoving && !curIsMovingAway && isCoarseIndoorFix) {
+      const uncertaintyRadius = Math.min(185, Math.max(45, (curAcc || 0) * 1.15, (anchorAcc || 0) * 1.15));
+      if (distFromAnchor <= uncertaintyRadius && distFromOrigin <= Math.min(200, uncertaintyRadius + 30)) {
+        const curMs = cur.time ? new Date(cur.time).getTime() : 0;
+        let escaping = false;
+        for (let k = i + 1; k < Math.min(spikeFree.length, i + 6); k++) {
+          const fut = spikeFree[k];
+          const futMs = fut.time ? new Date(fut.time).getTime() : curMs;
+          if (curMs && futMs && futMs - curMs > 5 * 60 * 1000) break;
+          const futAcc = getAccuracyValue(fut);
+          const dFut = haversineMeters(anchor.lat, anchor.lng, fut.lat, fut.lng);
+          if ((futAcc != null && futAcc <= 35 && dFut > 120) || dFut > 220) {
+            escaping = true;
+            break;
+          }
+        }
+        isCoarseIndoorDrift = !escaping;
+      }
     }
 
     const staysStationary =
-      !anchorIsMoving &&
+      !movingSteps?.has(i) &&
+      (!anchorIsMoving || (timed && distFromAnchor <= 10 && curSpeed < 3)) &&
       !curIsMovingAway &&
       ((distFromAnchor <= 32 && distFromOrigin <= 45 && (curSpeed <= 5 || distFromAnchor <= 25)) ||
-        isStationaryCompoundOscillation);
+        isStationaryCompoundOscillation ||
+        isCoarseIndoorDrift);
 
     if (staysStationary) {
       cluster.push(cur);
-      const anchorAcc = getAccuracyValue(anchor);
+      const upgradingBlurryAnchor =
+        anchorAcc != null && anchorAcc > 45 && curAcc != null && curAcc <= 35 && curAcc < anchorAcc;
       if (
-        distFromAnchor <= 32 &&
-        distFromOrigin <= 15 &&
-        curAcc != null &&
-        (anchorAcc == null || curAcc < anchorAcc)
+        upgradingBlurryAnchor ||
+        (distFromAnchor <= 32 &&
+          distFromOrigin <= 15 &&
+          curAcc != null &&
+          (anchorAcc == null || curAcc < anchorAcc))
       ) {
         anchor = cur;
       }
     } else {
-      emitCollapsedCluster(cluster, collapsed);
+      emitCollapsedCluster(cluster, collapsed, timed);
       cluster = [cur];
       anchor = cur;
     }
   }
-  emitCollapsedCluster(cluster, collapsed);
+  emitCollapsedCluster(cluster, collapsed, timed);
 
   return collapsed;
 }
@@ -552,12 +648,12 @@ async function fetchOsrmMatchChunk(chunk, { wideFallback = false, rejectUnsuppor
   }
 }
 
-async function snapContinuousTripToRoad(tripPoints, { rejectUnsupportedDetours = false } = {}) {
+async function snapContinuousTripToRoad(tripPoints, { rejectUnsupportedDetours = false, movementOnly = false } = {}) {
   // Collapse exact 0m entry/exit stationary points before OSRM matching, then restore entry timestamp
   const prefixPoints = [];
   let movingStartIdx = 0;
   while (
-    movingStartIdx + 1 < tripPoints.length &&
+    !movementOnly && movingStartIdx + 1 < tripPoints.length &&
     haversineMeters(
       tripPoints[movingStartIdx].lat,
       tripPoints[movingStartIdx].lng,
@@ -602,7 +698,7 @@ async function snapContinuousTripToRoad(tripPoints, { rejectUnsupportedDetours =
   const endIsStationaryArrival =
     Number(endAnchor?.speed || 0) <= 5 &&
     (endAnchor?.accuracy_meters == null || Number(endAnchor.accuracy_meters) <= 35);
-  if (endIsStationaryArrival) {
+  if (!movementOnly && endIsStationaryArrival) {
     while (
       movingPts.length > 3 &&
       Number(movingPts[movingPts.length - 2]?.speed || 0) <= 5 &&
@@ -724,6 +820,123 @@ async function snapContinuousTripToRoad(tripPoints, { rejectUnsupportedDetours =
   };
 }
 
+// Keep the sampling clock independent of map matching. A repeated road
+// vertex may represent several minutes of GPS readings at the same place.
+async function matchPlaybackTrip(trip, options) {
+  const anchors = collapseStationaryPoints(trip, true);
+  const points = [];
+  const intervals = [];
+  let distanceMeters = 0;
+  let snapped = false;
+  let start = 0;
+
+  function record(type, from, to, meters = 0, synced = false) {
+    const fromMs = Date.parse(from.time);
+    const toMs = Date.parse(to.time);
+    if (!(toMs > fromMs)) return;
+    const isStationaryType = type === 'stoppage' || type === 'low_movement';
+    const prev = intervals.length > 0 ? intervals[intervals.length - 1] : null;
+    if (
+      isStationaryType &&
+      prev &&
+      (prev.type === 'stoppage' || prev.type === 'low_movement') &&
+      Date.parse(prev.endTime) === fromMs &&
+      haversineMeters(prev.lat, prev.lng, from.lat, from.lng) < 65
+    ) {
+      prev.endTime = to.time;
+      prev.offlineRecorded = Boolean(prev.offlineRecorded || synced);
+      if (toMs - Date.parse(prev.startTime) >= 300000) {
+        prev.type = 'stoppage';
+      }
+      return;
+    }
+    intervals.push({ type, startTime: from.time, endTime: to.time,
+      lat: from.lat, lng: from.lng, distanceMeters: meters, offlineRecorded: synced });
+  }
+
+  async function finishRun(end) {
+    if (end === start) return;
+    const source = anchors.slice(start, end + 1);
+    const first = source[0], last = source[source.length - 1];
+    const movedSamples = source.slice(1);
+    const allBlurryMoved =
+      movedSamples.length > 0 &&
+      movedSamples.every(p => p.accuracy_meters != null && p.accuracy_meters > 50);
+    if (allBlurryMoved) {
+      const maxAcc = Math.max(...movedSamples.map(p => Number(p.accuracy_meters || 0)));
+      const maxSpread = Math.max(...movedSamples.map(p => haversineMeters(first.lat, first.lng, p.lat, p.lng)));
+      const netDisp = haversineMeters(first.lat, first.lng, last.lat, last.lng);
+      const maxUncertainty = Math.min(185, maxAcc * 1.15);
+      if (maxSpread <= maxUncertainty && netDisp <= maxUncertainty) {
+        const synced = movedSamples.some(p => p.isOffline && !p.isBlindGap);
+        record('low_movement', first, last, 0, synced);
+        if (!points.length) points.push({ ...first, isBlindGap: false });
+        const loc = points[points.length - 1];
+        points.push({ ...last, lat: loc.lat, lng: loc.lng, isSnapped: false, isBlindGap: false, speed: 0 });
+        return;
+      }
+    }
+    const rawHopDist = source.slice(1).reduce((sum, p, i) =>
+      sum + haversineMeters(source[i].lat, source[i].lng, p.lat, p.lng), 0);
+    const refPt = points.length ? points[points.length - 1] : first;
+    const maxRadiusFromRef = Math.max(
+      ...source.map(p => haversineMeters(refPt.lat, refPt.lng, p.lat, p.lng))
+    );
+    const netDispFromRef = haversineMeters(refPt.lat, refPt.lng, last.lat, last.lng);
+    const netRunDisp = haversineMeters(first.lat, first.lng, last.lat, last.lng);
+    const maxSampleSpeed = Math.max(...source.map(p => Number(p.speed || 0)));
+    const isStationaryIndoorBounce =
+      maxRadiusFromRef < 65 &&
+      netDispFromRef < 45 &&
+      netRunDisp < 45 &&
+      maxSampleSpeed < 5;
+    if ((rawHopDist < 65 && maxRadiusFromRef < 65) || isStationaryIndoorBounce) {
+      const synced = movedSamples.some(p => p.isOffline && !p.isBlindGap);
+      record('low_movement', first, last, 0, synced);
+      if (!points.length) points.push({ ...first, isBlindGap: false });
+      const loc = points[points.length - 1];
+      points.push({ ...last, lat: loc.lat, lng: loc.lng, isSnapped: false, isBlindGap: false, speed: 0 });
+      return;
+    }
+    const match = await snapContinuousTripToRoad(source, { ...options, movementOnly: true });
+    const path = match.points;
+    const seconds = (Date.parse(last.time) - Date.parse(first.time)) / 1000;
+    // A bad road match can create a detour that is impossible in the
+    // recorded time. Retain the original fixes in that case.
+    const valid = path.length >= 2 && Number.isFinite(match.distanceMeters) &&
+      match.distanceMeters * 3.6 <= 130 * seconds &&
+      Date.parse(path[0].time) === Date.parse(first.time) &&
+      Date.parse(path[path.length - 1].time) === Date.parse(last.time);
+    const route = valid ? path : source;
+    const meters = valid ? match.distanceMeters : source.slice(1).reduce((sum, p, i) =>
+      sum + haversineMeters(source[i].lat, source[i].lng, p.lat, p.lng), 0);
+    const travel = meters >= 30;
+    const synced = source.slice(1).some(p => p.isOffline && !p.isBlindGap);
+    record(travel ? 'travel' : 'low_movement', first, last, travel ? meters : 0, synced);
+    if (travel) distanceMeters += meters;
+    snapped ||= valid && match.snapped;
+    for (let i = points.length ? 1 : 0; i < route.length; i++) {
+      points.push({ ...route[i], isBlindGap: false });
+    }
+  }
+
+  for (let i = 1; i < anchors.length; i++) {
+    if (!anchors[i].stationaryEnd) continue;
+    await finishRun(i - 1);
+    const arrival = anchors[i - 1], departure = anchors[i];
+    const stationaryMs = Date.parse(departure.time) - Date.parse(arrival.time);
+    record(stationaryMs >= 300000 ? 'stoppage' : 'low_movement', arrival, departure);
+    if (!points.length) points.push({ ...arrival, isBlindGap: false });
+    // A stop has a real exit time even if both fixes occupy the same pixel.
+    const location = points[points.length - 1];
+    points.push({ ...departure, lat: location.lat, lng: location.lng, isBlindGap: false, speed: 0 });
+    start = i;
+  }
+  await finishRun(anchors.length - 1);
+  if (!points.length) points.push({ ...anchors[0] });
+  return { points, intervals, distanceMeters, snapped };
+}
+
 /**
  * Full pipeline:
  * - Filters noise, cold-start tower jumps, teleport spikes, and stationary jitter
@@ -731,11 +944,16 @@ async function snapContinuousTripToRoad(tripPoints, { rejectUnsupportedDetours =
  * - Snaps ONLY continuous tracked road trips via OSRM /match with detour sanity guard
  * - Connects blind offline gaps directly (no fabricated turn-by-turn road guessing)
  */
-export async function snapRouteSegmentsToRoad(waypoints, { rejectUnsupportedDetours = false } = {}) {
-  const cleaned = filterRouteNoiseAndCoarseJumps(waypoints, { rejectUnsupportedDetours });
+export async function snapRouteSegmentsToRoad(waypoints, { rejectUnsupportedDetours = false, trackedOnly = false, precleaned = false } = {}) {
+  // Inspect time gaps before collapsing stationary samples. A continuous stop
+  // and two isolated pings an hour apart can otherwise look identical.
+  const cleaned = trackedOnly
+    ? (precleaned ? waypoints : stripNoisyGpsOutliers(waypoints, { rejectUnsupportedDetours, trackedOnly }))
+    : filterRouteNoiseAndCoarseJumps(waypoints, { rejectUnsupportedDetours });
   if (cleaned.length < 2) {
     return {
       polyline: cleaned,
+      ...(trackedOnly ? { intervals: [] } : {}),
       totalDistanceMeters: 0,
       trackedRoadMeters: 0,
       offlineGapMeters: 0,
@@ -759,11 +977,15 @@ export async function snapRouteSegmentsToRoad(waypoints, { rejectUnsupportedDeto
         : 60;
 
     // A >5m time gap with movement >=30m OR >1km single-hop jump has no recorded intermediate road
-    const isBlindGap = stepDist > 1000 || (stepDist >= 30 && stepSec > 300);
+    const breakBetweenShifts = trackedOnly && cur.sessionIndex !== prev.sessionIndex;
+    const implausible = trackedOnly && stepSec <= 300 && stepDist >= 30 && (stepSec <= 0 || stepDist * 3.6 > 130 * stepSec);
+    const isBlindGap = breakBetweenShifts || implausible || stepDist > 1000 || (stepSec > 300 && (trackedOnly || stepDist >= 30));
 
     if (isBlindGap) {
       trips.push(curTrip);
-      curTrip = [{ ...cur, isOffline: true, isBlindGap: true }];
+      curTrip = [{ ...cur, isOffline: true, isBlindGap: true,
+        ...(breakBetweenShifts ? { offDutyBreak: true } : {}),
+        ...(implausible ? { suspectJump: true } : {}) }];
     } else {
       curTrip.push({ ...cur, isBlindGap: false });
     }
@@ -771,6 +993,7 @@ export async function snapRouteSegmentsToRoad(waypoints, { rejectUnsupportedDeto
   if (curTrip.length > 0) trips.push(curTrip);
 
   const finalPolyline = [];
+  const intervals = [];
   let trackedRoadMeters = 0;
   let offlineGapMeters = 0;
   let hasSnappedRoad = false;
@@ -779,7 +1002,9 @@ export async function snapRouteSegmentsToRoad(waypoints, { rejectUnsupportedDeto
   const TRIP_CONCURRENCY = 4;
   for (let b = 0; b < trips.length; b += TRIP_CONCURRENCY) {
     const batch = trips.slice(b, b + TRIP_CONCURRENCY);
-    const resolved = await Promise.all(batch.map(tr => snapContinuousTripToRoad(tr, { rejectUnsupportedDetours })));
+    const resolved = await Promise.all(batch.map(tr => trackedOnly
+      ? matchPlaybackTrip(tr, { rejectUnsupportedDetours })
+      : snapContinuousTripToRoad(tr, { rejectUnsupportedDetours })));
     for (let k = 0; k < resolved.length; k++) {
       snappedTrips[b + k] = resolved[k];
     }
@@ -791,9 +1016,30 @@ export async function snapRouteSegmentsToRoad(waypoints, { rejectUnsupportedDeto
     if (t > 0 && finalPolyline.length > 0 && tripPts.length > 0) {
       const prevEnd = finalPolyline[finalPolyline.length - 1];
       const nextStart = tripPts[0];
-      offlineGapMeters += haversineMeters(prevEnd.lat, prevEnd.lng, nextStart.lat, nextStart.lng);
+      if (trackedOnly) {
+        const first = trips[t][0];
+        // A matched segment can replace its first coordinate and flags.
+        nextStart.isBlindGap = true;
+        if (first.offDutyBreak) nextStart.offDutyBreak = true;
+        if (first.suspectJump) nextStart.suspectJump = true;
+        const last = trips[t - 1][trips[t - 1].length - 1];
+        const direct = haversineMeters(last.lat, last.lng, first.lat, first.lng);
+        nextStart.gapMeters = first.offDutyBreak || first.suspectJump || direct < 30 ? 0 : direct;
+        offlineGapMeters += nextStart.gapMeters;
+        if (!first.offDutyBreak) {
+          intervals.push({
+            type: first.suspectJump ? 'gps_jump' : 'signal_gap',
+            startTime: last.time, endTime: first.time, lat: prevEnd.lat, lng: prevEnd.lng
+          });
+        }
+      } else {
+        offlineGapMeters += haversineMeters(prevEnd.lat, prevEnd.lng, nextStart.lat, nextStart.lng);
+      }
     }
 
+    if (trackedOnly) {
+      for (const interval of snappedSeg.intervals) intervals.push(interval);
+    }
     trackedRoadMeters += snappedSeg.distanceMeters;
     if (snappedSeg.snapped) hasSnappedRoad = true;
 
@@ -804,7 +1050,8 @@ export async function snapRouteSegmentsToRoad(waypoints, { rejectUnsupportedDeto
 
   return {
     polyline: finalPolyline,
-    totalDistanceMeters: trackedRoadMeters + offlineGapMeters,
+    ...(trackedOnly ? { intervals } : {}),
+    totalDistanceMeters: trackedOnly ? trackedRoadMeters : trackedRoadMeters + offlineGapMeters,
     trackedRoadMeters,
     offlineGapMeters,
     snapped: hasSnappedRoad,

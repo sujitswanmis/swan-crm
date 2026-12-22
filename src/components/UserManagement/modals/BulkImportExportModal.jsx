@@ -160,99 +160,43 @@ export default function BulkImportExportModal({
   };
 
   return (
-    <div style={{
-      position: 'fixed',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      backgroundColor: 'rgba(15, 23, 42, 0.65)',
-      backdropFilter: 'blur(5px)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 1060,
-      padding: '1rem'
-    }}>
-      <div className="card" style={{
-        width: '100%',
-        maxWidth: '560px',
-        backgroundColor: 'var(--bg-surface)',
-        borderRadius: '16px',
-        boxShadow: '0 25px 60px -15px rgba(0, 0, 0, 0.35)',
-        border: '1px solid var(--border-light)',
-        overflow: 'hidden',
-        padding: 0
-      }}>
+    <div className="crm-saas-modal-backdrop z-[1060]">
+      <div className="crm-saas-modal w-full max-w-[560px] overflow-hidden p-0">
         {/* Header */}
-        <div style={{
-          padding: '1.25rem 1.5rem',
-          borderBottom: '1px solid var(--border-light)',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center'
-        }}>
+        <div className="flex items-center justify-between border-0 border-b border-solid border-line bg-raised px-6 py-5">
           <div>
-            <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <FileSpreadsheet size={20} style={{ color: '#059669' }} />
+            <h3 className="m-0 flex items-center gap-2 text-[1.1rem] font-bold text-ink">
+              <FileSpreadsheet size={20} className="shrink-0 text-emerald-600" />
               Bulk Import Users (CSV / Excel)
             </h3>
-            <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+            <p className="m-0 mt-1 text-[0.8rem] text-muted">
               Quickly create or update multiple employee accounts using CSV spreadsheet
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              cursor: 'pointer',
-              color: 'var(--text-secondary)',
-              padding: '0.35rem',
-              borderRadius: '6px'
-            }}
+            className="cursor-pointer rounded-md border-0 bg-transparent p-1.5 text-muted transition-colors hover:bg-surface hover:text-ink"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Content */}
-        <div style={{ padding: '1.5rem' }}>
+        <div className="p-6">
           {/* Sample Download Banner */}
-          <div style={{
-            padding: '0.85rem 1rem',
-            borderRadius: '10px',
-            backgroundColor: 'var(--bg-primary, #f8fafc)',
-            border: '1px solid var(--border-light)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginBottom: '1.25rem'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-              <Info size={18} style={{ color: 'var(--primary-color, #2563eb)' }} />
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-solid border-line bg-raised px-4 py-3.5">
+            <div className="flex items-center gap-2.5">
+              <Info size={18} className="shrink-0 text-accent" />
               <div>
-                <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)' }}>Need the CSV Template?</div>
-                <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>Download formatted sample file with required headers</div>
+                <div className="text-[0.8rem] font-semibold text-ink">Need the CSV Template?</div>
+                <div className="text-[0.74rem] text-muted">Download formatted sample file with required headers</div>
               </div>
             </div>
             <button
               type="button"
               onClick={handleDownloadSample}
-              style={{
-                padding: '0.4rem 0.8rem',
-                borderRadius: '6px',
-                border: '1px solid var(--border-light)',
-                backgroundColor: 'var(--bg-surface)',
-                color: 'var(--text-primary)',
-                fontSize: '0.76rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem'
-              }}
+              className="crm-saas-btn-secondary flex cursor-pointer items-center gap-1.5 border border-solid border-line px-3 py-1.5 text-[0.76rem]"
             >
               <Download size={14} />
               Sample CSV
@@ -260,19 +204,12 @@ export default function BulkImportExportModal({
           </div>
 
           {/* Upload Area */}
-          <div style={{
-            border: '2px dashed var(--border-light)',
-            borderRadius: '12px',
-            padding: '2rem 1.5rem',
-            textAlign: 'center',
-            backgroundColor: 'var(--bg-primary, rgba(0,0,0,0.01))',
-            marginBottom: '1.25rem'
-          }}>
-            <Upload size={32} style={{ color: 'var(--text-secondary)', marginBottom: '0.75rem' }} />
-            <div style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.25rem' }}>
+          <div className="mb-5 rounded-xl border-2 border-dashed border-line-strong bg-raised/60 px-6 py-8 text-center">
+            <Upload size={32} className="mx-auto mb-3 text-muted" />
+            <div className="mb-1 text-[0.86rem] font-semibold text-ink">
               Select CSV File to Upload
             </div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
+            <div className="mb-4 text-[0.75rem] text-muted">
               Supported format: .csv (UTF-8 encoding)
             </div>
 
@@ -281,21 +218,11 @@ export default function BulkImportExportModal({
               accept=".csv"
               onChange={handleFileChange}
               id="csvFileInput"
-              style={{ display: 'none' }}
+              className="hidden border-0"
             />
             <label
               htmlFor="csvFileInput"
-              style={{
-                display: 'inline-block',
-                padding: '0.5rem 1.25rem',
-                borderRadius: '8px',
-                backgroundColor: 'var(--bg-surface)',
-                border: '1px solid var(--border-light)',
-                color: 'var(--text-primary)',
-                fontSize: '0.8rem',
-                fontWeight: 600,
-                cursor: 'pointer'
-              }}
+              className="inline-block cursor-pointer rounded-lg border border-solid border-line bg-surface px-5 py-2 text-[0.8rem] font-semibold text-ink transition-colors hover:bg-raised"
             >
               {importFile ? importFile.name : 'Choose File'}
             </label>
@@ -303,55 +230,38 @@ export default function BulkImportExportModal({
 
           {/* Progress / Status */}
           {progress.active && (
-            <div style={{ marginBottom: '1.25rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', marginBottom: '0.35rem', color: 'var(--text-secondary)' }}>
+            <div className="mb-5">
+              <div className="mb-1.5 flex justify-between text-[0.78rem] text-muted tabular-nums">
                 <span>{progress.currentName}</span>
                 <span>{progress.percentage}%</span>
               </div>
-              <div style={{ width: '100%', height: '8px', borderRadius: '4px', backgroundColor: 'var(--border-light)', overflow: 'hidden' }}>
-                <div style={{ width: `${progress.percentage}%`, height: '100%', backgroundColor: '#059669', transition: 'width 0.2s ease' }} />
+              <div className="h-2 w-full overflow-hidden rounded-full bg-line">
+                <div
+                  className="h-full bg-emerald-600 transition-[width] duration-200 ease-out"
+                  style={{ width: `${progress.percentage}%` }}
+                />
               </div>
             </div>
           )}
 
           {progress.complete && (
-            <div style={{
-              padding: '0.85rem 1rem',
-              borderRadius: '8px',
-              backgroundColor: '#ecfdf5',
-              border: '1px solid #a7f3d0',
-              color: '#059669',
-              fontSize: '0.8rem',
-              marginBottom: '1.25rem',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <CheckCircle2 size={18} />
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-solid border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-[0.8rem] text-emerald-600 tabular-nums">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 size={18} className="shrink-0" />
                 <span>Import Finished! Created: <strong>{progress.createdCount}</strong>, Updated: <strong>{progress.updatedCount}</strong></span>
               </div>
               {progress.failCount > 0 && (
-                <span style={{ color: '#dc2626', fontWeight: 600 }}>Failed: {progress.failCount}</span>
+                <span className="font-semibold text-red-600 tabular-nums">Failed: {progress.failCount}</span>
               )}
             </div>
           )}
 
           {/* Actions */}
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+          <div className="flex justify-end gap-3">
             <button
               type="button"
               onClick={onClose}
-              style={{
-                padding: '0.55rem 1.15rem',
-                borderRadius: '8px',
-                border: '1px solid var(--border-light)',
-                backgroundColor: 'transparent',
-                color: 'var(--text-primary)',
-                fontWeight: 600,
-                fontSize: '0.82rem',
-                cursor: 'pointer'
-              }}
+              className="crm-saas-btn-secondary cursor-pointer border border-solid border-line px-4 py-2 text-[0.82rem]"
             >
               Close
             </button>
@@ -360,19 +270,7 @@ export default function BulkImportExportModal({
               type="button"
               disabled={!importFile || importing}
               onClick={handleStartImport}
-              style={{
-                padding: '0.55rem 1.4rem',
-                borderRadius: '8px',
-                border: 'none',
-                backgroundColor: '#059669',
-                color: '#ffffff',
-                fontWeight: 600,
-                fontSize: '0.82rem',
-                cursor: (!importFile || importing) ? 'not-allowed' : 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem'
-              }}
+              className="flex cursor-pointer items-center gap-2 rounded-xl border-0 bg-emerald-600 px-5 py-2 text-[0.82rem] font-semibold text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {importing ? <Loader2 size={16} className="spin" /> : <Upload size={16} />}
               {importing ? 'Importing Records...' : 'Start Import'}

@@ -85,7 +85,7 @@ export default function EmployeeSearchPicker({
   const requiredVal = selectedEmp ? getEmpKey(selectedEmp) : (userId || empCode || value || '');
 
   return (
-    <div ref={containerRef} style={{ position: 'relative', width: '100%' }}>
+    <div ref={containerRef} className="relative w-full">
       {required && (
         <input
           tabIndex={-1}
@@ -93,7 +93,7 @@ export default function EmployeeSearchPicker({
           required
           value={requiredVal}
           onChange={() => {}}
-          style={{ position: 'absolute', opacity: 0, width: 1, height: 1, pointerEvents: 'none', bottom: 0, left: 10 }}
+          className="absolute opacity-0 w-px h-px pointer-events-none bottom-0 left-[10px]"
         />
       )}
 
@@ -108,26 +108,14 @@ export default function EmployeeSearchPicker({
               setOpen(true);
             }
           }}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 6,
-            width: '100%',
-            padding: '7px 10px',
-            borderRadius: 8,
-            border: '1px solid var(--spc-view-border, #cbd5e1)',
-            background: 'var(--spc-view-surface, #fff)',
-            color: displayLabel ? 'var(--spc-view-ink, #0f172a)' : 'var(--spc-view-muted, #64748b)',
-            fontSize: 13,
-            cursor: 'pointer',
-            minHeight: 34,
-          }}
+          className={`flex items-center justify-between gap-2 w-full px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] hover:border-slate-400 bg-[var(--spc-view-surface,#fff)] text-[13px] cursor-pointer min-h-[38px] transition-all duration-150 ${
+            displayLabel ? 'text-[var(--spc-view-text,#0f172a)]' : 'text-[var(--spc-view-muted,#64748b)]'
+          }`}
         >
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: displayLabel ? 600 : 400 }}>
+          <span className={`overflow-hidden text-ellipsis whitespace-nowrap ${displayLabel ? 'font-semibold' : 'font-normal'}`}>
             {displayLabel || emptyLabel}
           </span>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+          <span className="inline-flex items-center gap-1 shrink-0">
             {hasAnySelection && !required && (
               <button
                 type="button"
@@ -136,50 +124,36 @@ export default function EmployeeSearchPicker({
                   e.stopPropagation();
                   handleSelect(null);
                 }}
-                style={{ background: 'none', border: 'none', padding: 2, cursor: 'pointer', color: '#64748b', display: 'inline-flex' }}
+                className="bg-transparent border-0 p-0.5 cursor-pointer text-[var(--spc-view-muted,#64748b)] hover:text-[var(--spc-view-text,#0f172a)] inline-flex rounded"
               >
                 <X size={13} />
               </button>
             )}
-            <ChevronDown size={14} color="#64748b" />
+            <ChevronDown size={14} className="text-[var(--spc-view-muted,#64748b)]" />
           </span>
         </div>
       ) : (
-        <div
-          style={{
-            border: '1.5px solid #4f46e5',
-            borderRadius: 8,
-            background: 'var(--spc-view-surface, #fff)',
-            overflow: 'hidden',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 9px', borderBottom: '1px solid var(--spc-view-border, #e2e8f0)' }}>
-            <Search size={13} color="#64748b" />
+        <div className="border-[1.5px] border-solid border-indigo-600 rounded-xl bg-[var(--spc-view-surface,#fff)] shadow-[0_12px_32px_rgba(15,23,42,0.14)] overflow-hidden ring-2 ring-indigo-500/15">
+          <div className="flex items-center gap-2 px-3 py-2 border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-raised,#f8fafc)]">
+            <Search size={13} className="text-[var(--spc-view-muted,#64748b)] shrink-0" />
             <input
               autoFocus
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={placeholder}
-              style={{
-                border: 'none',
-                outline: 'none',
-                width: '100%',
-                fontSize: 12,
-                background: 'transparent',
-                color: 'var(--spc-view-ink, #0f172a)',
-              }}
+              className="border-0 outline-none w-full text-xs bg-transparent text-[var(--spc-view-text,#0f172a)] placeholder:text-[var(--spc-view-muted,#94a3b8)]"
             />
             <button
               type="button"
               onClick={() => setOpen(false)}
-              style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2, color: '#64748b', display: 'inline-flex' }}
+              className="bg-transparent border-0 cursor-pointer p-0.5 text-[var(--spc-view-muted,#64748b)] hover:text-[var(--spc-view-text,#0f172a)] inline-flex rounded"
             >
               <X size={13} />
             </button>
           </div>
 
-          <div style={{ maxHeight: 190, overflowY: 'auto' }}>
+          <div className="max-h-[210px] overflow-y-auto p-1">
             {!required && (
               <button
                 type="button"
@@ -187,24 +161,16 @@ export default function EmployeeSearchPicker({
                   e.preventDefault();
                   handleSelect(null);
                 }}
-                style={{
-                  width: '100%',
-                  textAlign: 'left',
-                  padding: '7px 10px',
-                  border: 'none',
-                  borderBottom: '1px solid var(--spc-view-border, #f1f5f9)',
-                  background: !hasAnySelection ? '#f8fafc' : 'transparent',
-                  color: '#64748b',
-                  fontSize: 12,
-                  cursor: 'pointer',
-                }}
+                className={`w-full text-left px-2.5 py-2 rounded-lg border-0 text-[var(--spc-view-muted,#64748b)] text-xs cursor-pointer transition-colors ${
+                  !hasAnySelection ? 'bg-[var(--spc-view-raised,#f8fafc)] font-semibold' : 'bg-transparent hover:bg-[var(--spc-view-raised,#f8fafc)]'
+                }`}
               >
                 {emptyLabel}
               </button>
             )}
 
             {filtered.length === 0 ? (
-              <div style={{ padding: '10px 12px', fontSize: 12, color: '#64748b' }}>
+              <div className="px-3 py-3 text-xs text-[var(--spc-view-muted,#64748b)] text-center">
                 No matching employee found.
               </div>
             ) : (
@@ -219,31 +185,24 @@ export default function EmployeeSearchPicker({
                       e.preventDefault();
                       handleSelect(em);
                     }}
-                    style={{
-                      width: '100%',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: 8,
-                      textAlign: 'left',
-                      padding: '7px 10px',
-                      border: 'none',
-                      borderBottom: '1px solid var(--spc-view-border, #f8fafc)',
-                      background: isSel ? '#eef2ff' : 'transparent',
-                      color: 'var(--spc-view-ink, #0f172a)',
-                      cursor: 'pointer',
-                    }}
+                    className={`w-full flex justify-between items-center gap-2 text-left px-2.5 py-2 rounded-lg border-0 text-[var(--spc-view-text,#0f172a)] cursor-pointer transition-colors ${
+                      isSel ? 'bg-[var(--spc-view-info-bg,#eef2ff)]' : 'bg-transparent hover:bg-[var(--spc-view-raised,#f8fafc)]'
+                    }`}
                   >
                     <div>
-                      <div style={{ fontSize: 12, fontWeight: 700 }}>
-                        {em.emp_code ? <span style={{ color: '#4f46e5', fontWeight: 800 }}>[{em.emp_code}] </span> : null}
+                      <div className="text-xs font-semibold">
+                        {em.emp_code ? (
+                          <span className="inline-block mr-1.5 px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold tabular-nums">
+                            {em.emp_code}
+                          </span>
+                        ) : null}
                         {em.emp_name}
                       </div>
-                      <div style={{ fontSize: 10, color: 'var(--spc-view-muted, #64748b)' }}>
+                      <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-0.5">
                         {em.department} · {em.branch_name}{em.email ? ` · ${em.email}` : ''}
                       </div>
                     </div>
-                    {isSel && <Check size={13} color="#4f46e5" />}
+                    {isSel && <Check size={14} className="text-indigo-600 shrink-0" />}
                   </button>
                 );
               })

@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import styles from './LiveTrackingDashboard.module.css';
 import DateRangePicker from '@/components/common/DateRangePicker';
-import { TRACKING_RANGE_PRESETS, resolveTrackingDateRange, isTrackingDate } from './trackingDateRanges';
+import { TRACKING_RANGE_PRESETS, resolveTrackingDateRange, isTrackingDate, trackedDistanceKm, trackingTimeTotals } from './trackingDateRanges';
 
 const IST_TIME = new Intl.DateTimeFormat('en-IN', {
   timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true,
@@ -47,7 +47,11 @@ export function formatActivityTime(value) {
 }
 export function formatActivityDuration(minutes) {
   if (minutes == null || minutes === '' || !Number.isFinite(Number(minutes)) || Number(minutes) < 0) return 'Unavailable';
-  const total = Math.round(Number(minutes));
+  const seconds = Math.round(Number(minutes) * 60);
+  if (Number(minutes) > 0 && seconds < 60) return seconds ? `${seconds}s` : '<1s';
+  const pad = value => String(value).padStart(2, '0');
+  const clock = `${pad(Math.floor(seconds / 3600))}:${pad(Math.floor(seconds / 60) % 60)}`;
+  return seconds % 60 ? `${clock}:${pad(seconds % 60)}` : clock;
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }
 const activityText = value => typeof value === 'string' ? value.replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, '').trim() : '';
@@ -90,8 +94,8 @@ export const TrackingDatePicker = memo(function TrackingDatePicker({ date, range
     <DateRangePicker preset={selected.preset} startDate={selected.startDate} endDate={selected.endDate}
       presetOptions={TRACKING_RANGE_PRESETS} rangeResolver={resolveTrackingDateRange} title="Select GPS tracking date range (IST)"
       onChange={selection => setError(applyTrackingDateSelection(selection, onDateChange))}
-      style={{ height: 47, minHeight: 47, width: '100%', minWidth: 0, fontSize: 12, justifyContent: 'space-between' }} />
-    <span id={hintId} className={styles.dateHint}>Date range totals and daily route playback · IST</span>
+      style={{ height: 36, minHeight: 36, width: '100%', minWidth: 0, fontSize: 12, justifyContent: 'space-between' }} />
+    <span id={hintId} className={styles.srOnly}>Date range totals and daily route playback · IST</span>
     {error && <span role="alert" className={styles.dateError}>{error}</span>}
   </div>;
 });
@@ -100,7 +104,7 @@ export const TrackingRangeOverview = memo(function TrackingRangeOverview({ range
   return <section className={styles.rangeOverview} aria-label="Date range tracking overview">
     <div className={styles.rangeOverviewTitle}><Calendar size={15} /><strong>{formatTrackingDate(range.startDate)} - {formatTrackingDate(range.endDate)}</strong><span>{dates.length} days</span><span role="status">{loading ? `Loading ${completed} / ${dates.length} days` : `${completed} / ${dates.length} days loaded`}{failed ? ` · ${failed} unavailable` : ''}</span></div>
     <div className={styles.rangeOverviewControls}>
-      <label className={styles.rangeDayPicker}>Playback day<select value={selectedDate} onChange={event => onDayChange(event.target.value)}>{dates.map(day => <option key={day} value={day}>{formatTrackingDate(day)}{entries[day]?.status === 'error' ? ' · Unavailable' : entries[day]?.status === 'success' ? ` · ${Number(entries[day].data.totalKm || 0).toFixed(2)} km` : ' · Loading'}</option>)}</select></label>
+      <label className={styles.rangeDayPicker}>Playback day<select value={selectedDate} onChange={event => onDayChange(event.target.value)}>{dates.map(day => <option key={day} value={day}>{formatTrackingDate(day)}{entries[day]?.status === 'error' ? ' · Unavailable' : entries[day]?.status === 'success' ? ` · ${trackedDistanceKm(entries[day].data)?.toFixed(2) ?? "—"} km tracked` : ' · Loading'}</option>)}</select></label>
       <button type="button" aria-pressed={showAll} onClick={onShowAll}><Layers size={14} />{showAll ? 'All dates on map' : 'Selected day on map'}</button>
       <button type="button" onClick={onFit}><LocateFixed size={14} />Fit range</button>
       <button type="button" onClick={onPlayRange} disabled={(!playableDays || loading) && !playingRange}>{playingRange ? <Pause size={14} /> : <Play size={14} />}{playingRange ? 'Pause range' : 'Play date range'}</button>
@@ -166,17 +170,15 @@ export const TrackingEmployeePicker = memo(function TrackingEmployeePicker({ emp
   </div>;
 });
 
-export const TrackingHeader = memo(function TrackingHeader({ employees, selectedId, onEmployeeChange, date, onDateChange, tab, onTabChange, onRefresh, busy, mode, range }) {
+export const TrackingHeader = memo(function TrackingHeader({
+  employees, selectedId, onEmployeeChange, date, onDateChange, tab, onTabChange, onRefresh, busy, mode, range,
+  fleetToolbarRef, fleetSummaryRef, children, stateClusters = {}, selectedState = 'ALL', onStateChange, voucherSearch, voucherExport,
+}) {
+  const context = tab === '360_PLAYBACK' ? (mode === 'latest' ? 'Latest location' : 'Route playback')
+    : tab === 'CONVEYANCE_VOUCHERS' ? 'Daily vouchers' : tab === 'ALL_INDIA_RADAR' ? 'State distribution' : 'Fleet Live GPS';
   return <header className={styles.header}>
     <div className={styles.headerMain}>
-      <div className={styles.pageTitle}><span className={styles.pageIcon}><Navigation size={21} aria-hidden="true" /></span><div><h1>Field Force 360° Radar</h1><p>Routes, visits & field activity</p></div></div>
-      <div className={styles.headerFilters}>
-        {tab === '360_PLAYBACK' && <TrackingEmployeePicker employees={employees} selectedId={selectedId} onChange={onEmployeeChange} />}
-        {tab === '360_PLAYBACK' ? <TrackingDatePicker date={date} range={range} onDateChange={onDateChange} /> : tab === 'CONVEYANCE_VOUCHERS' ? <label className={styles.voucherDate}><Calendar size={15} /><span className={styles.srOnly}>Voucher date in IST</span><input type="date" value={date} onChange={event => onDateChange({ preset: 'custom', startDate: event.target.value, endDate: event.target.value })} /></label> : <StatusPill tone="healthy">{tab === 'LIVE_TRACKING' ? '🟢 Fleet Live' : 'Live radar'}</StatusPill>}
-        <button type="button" className={styles.iconButton} onClick={onRefresh} disabled={busy} aria-label="Refresh tracking data" title="Refresh tracking data"><RefreshCw size={17} className={busy ? styles.spinning : undefined} aria-hidden="true" /></button>
-      </div>
-    </div>
-    <div className={styles.headerBottom}>
+      <h1 className={styles.srOnly}>Field Force 360° Radar</h1>
       <nav aria-label="Field tracking views" className={styles.tabs}>
         {[
           ['LIVE_TRACKING', Radio, 'Live Tracking'],
@@ -189,40 +191,122 @@ export const TrackingHeader = memo(function TrackingHeader({ employees, selected
             type="button"
             aria-current={tab === id ? 'page' : undefined}
             onClick={() => onTabChange(id)}
-            style={id === 'LIVE_TRACKING' ? { display: 'inline-flex', alignItems: 'center', gap: 6 } : undefined}
           >
-            {id === 'LIVE_TRACKING' && (
-              <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#22c55e', display: 'inline-block', boxShadow: '0 0 0 2px rgba(34,197,94,0.3)', animation: 'pulse 1.5s infinite' }} />
-            )}
             <Icon size={15} aria-hidden="true" />
-            {label}
+            <span>{label}</span>
           </button>
         ))}
       </nav>
-      <span className={styles.headerContext}>
-        {tab === 'LIVE_TRACKING' ? 'Fleet Live GPS' : (tab === '360_PLAYBACK' ? (mode === 'latest' ? 'Latest location' : 'Route playback') : formatTrackingDate(date))}
-        <span>IST</span>
-      </span>
+      <div className={styles.headerActions}>
+        <span className={styles.contextBadge}><Navigation size={13} aria-hidden="true" />{context}<span>IST</span></span>
+        <button type="button" className={styles.refreshButton} onClick={onRefresh} disabled={busy}
+          aria-label="Refresh tracking data" title="Refresh tracking data">
+          <RefreshCw size={14} className={busy ? styles.spinning : undefined} aria-hidden="true" />
+          <span>Refresh</span>
+        </button>
+      </div>
+    </div>
+    {tab === 'LIVE_TRACKING' ? <div className={styles.fleetSummary} ref={fleetSummaryRef} /> : children}
+    <div className={styles.headerFilters} role="group" aria-label="Tracking filters and actions">
+        {tab === 'LIVE_TRACKING' ? <div className={styles.filterFields} ref={fleetToolbarRef} /> : (
+          <div className={styles.filterFields}>
+            {tab === '360_PLAYBACK' && <>
+              <TrackingEmployeePicker employees={employees} selectedId={selectedId} onChange={onEmployeeChange} />
+              <TrackingDatePicker date={date} range={range} onDateChange={onDateChange} />
+            </>}
+            {tab === 'ALL_INDIA_RADAR' && <>
+              <select className={styles.stateFilter} aria-label="Filter employees by state" value={selectedState}
+                onChange={event => onStateChange(event.target.value)}>
+                <option value="ALL">All states ({Object.values(stateClusters).reduce((sum, group) => sum + group.length, 0)})</option>
+                {Object.entries(stateClusters).map(([name, group]) =>
+                  <option key={name} value={name}>{name} ({group.length})</option>)}
+              </select>
+              <StatusPill tone="healthy">Live radar</StatusPill>
+            </>}
+            {tab === 'CONVEYANCE_VOUCHERS' && <>
+              {voucherSearch}
+              <input type="date" className={styles.voucherDate} aria-label="Voucher date in IST" value={date}
+                onChange={event => onDateChange({ preset: 'custom', startDate: event.target.value, endDate: event.target.value })} />
+              {voucherExport}
+            </>}
+          </div>
+        )}
     </div>
   </header>;
 });
+// These are ages of observed reports. A silent device cannot tell us when a switch was turned off.
+function reportAges(status, data) {
+  const now = status?.asOfMs;
+  if (!data || !status?.isToday || status.isShiftCompleted || !Number.isFinite(now)) return {};
+  const valid = ms => Number.isFinite(ms) && ms > 0 && ms <= now;
+  const age = ms => {
+    const seconds = Math.floor((now - ms) / 1000);
+    return seconds < 60 ? `${seconds}s` : formatTrackingDuration(Math.floor(seconds / 60));
+  };
+  const ping = status.lastPingMs;
+  const punch = Date.parse(data.punchInTime || data.activityTimeline?.find(e => e.type === 'punch_in')?.startTime);
+  const sincePunch = ping == null && valid(punch) && !data.totalPings;
+  const contact = Math.max(0, ...[
+    status.deviceHealthReportedAt, Date.parse(status.mobileSessionLastActive ?? data.mobileSessionLastActive),
+    data.lastPing?.is_offline_synced ? null : ping,
+  ].filter(valid));
+  let gps;
+  let pingDetail;
+  if (valid(ping)) {
+    gps = `Last ping ${age(ping)} ago`;
+    pingDetail = `${age(ping)} ago · ${IST_DATE.format(ping)} IST`;
+  } else if (sincePunch) {
+    gps = `No ping for ${age(punch)} since punch-in`;
+    pingDetail = `${age(punch)} since ${formatTrackingTime(punch)} IST punch-in`;
+  }
+  const mobile = contact ? `Last report ${age(contact)} ago · ${formatTrackingTime(contact)} IST` : '';
+  return { gps, pingDetail, sincePunch, mobile };
+}
+
+
+
+export function TrackingMetrics({ label, metrics, loading = false }) {
+  return <section aria-label={label} aria-busy={loading} className={styles.summary} data-count={metrics.length}>
+    {metrics.map(({ label: name, Icon, value, detail, tone, compact }) => (
+      <div key={name} className={styles.metric} data-color={tone || 'default'}>
+        <div className={styles.metricLabel}>{name}</div>
+        <strong className={compact ? styles.metricStatus : styles.metricValue}>{loading ? '—' : value}</strong>
+        {detail && <span className={styles.metricDetail} title={detail}>{detail}</span>}
+        <span className={styles.metricIcon} aria-hidden="true"><Icon size={16} /></span>
+      </div>
+    ))}
+  </section>;
+}
 
 export const TrackingSummary = memo(function TrackingSummary({ data, status, speedStats, rangeSummary }) {
+  const ages = rangeSummary ? {} : reportAges(status, data);
   const tracking = rangeSummary ? { label: 'Range history', tone: 'muted' } : getTrackingStatus(status);
+  const mobile = rangeSummary ? null : status?.mobileDataState;
   const stops = rangeSummary?.loadedDays === 0 ? null : Array.isArray(data?.timeline) ? data.timeline.filter(item => item.type === 'stoppage') : null;
   const number = value => value != null && value !== '' && Number.isFinite(Number(value));
   const visitsCount = number(data?.activityVisitsCount) ? data.activityVisitsCount : data?.visitsCount;
+  const tracked = trackedDistanceKm(data);
+  const times = rangeSummary?.timeTotals || trackingTimeTotals(data?.activityTimeline || []);
+  const elapsed = ms => ms % 60000 === 0 ? formatTrackingDuration(ms / 60000) : formatActivityDuration(ms / 60000);
+  const gapDetail = [
+    data?.offlineGapKm > 0 ? `${Number(data.offlineGapKm).toFixed(2)} km straight-line gaps` : '',
+    times.signal_gap > 0 && `${elapsed(times.signal_gap)} missing`,
+    times.gps_jump > 0 && `${elapsed(times.gps_jump)} GPS jumps`
+  ].filter(Boolean).join(' · ');
   const metrics = [
-    { label: 'Total distance', Icon: Route, value: number(data?.totalKm) ? `${Number(data.totalKm).toFixed(2)} km` : '—', detail: data?.offlineGapKm > 0 ? `${data.trackedRoadKm ?? '—'} km tracked · ${data.offlineGapKm} km gaps` : speedStats?.maxSpeed > 0 ? `Avg ${speedStats.avgSpeed} · Top ${speedStats.maxSpeed} km/h` : 'Recorded route distance' },
-    { label: 'Client visits', Icon: CheckCircle2, value: number(visitsCount) ? String(visitsCount) : '—', detail: 'Completed visits' },
-    { label: 'Stoppages', Icon: Pause, value: stops ? String(stops.length) : '—', detail: stops ? formatTrackingDuration(stops.reduce((sum, item) => sum + (Number(item.durationMins) || 0), 0)) + ' across recorded stops' : 'No route loaded' },
-    { label: 'Tracking status', Icon: Signal, value: tracking.label, detail: rangeSummary ? `${rangeSummary.loadedDays} / ${rangeSummary.totalDays} days loaded${rangeSummary.failedDays ? ' (partial)' : ''}` : status?.gpsStatusState?.detail || status?.gpsStatusState?.label || 'Unavailable', tone: tracking.tone, compact: true },
+    { label: 'Tracked distance', Icon: Route, value: tracked != null ? `${tracked.toFixed(2)} km` : '—',
+      detail: gapDetail ? `Excluded · ${gapDetail}` : tracked == null ? 'Insufficient GPS samples' : speedStats?.maxSpeed > 0 ? `Avg ${speedStats.avgSpeed} · Top ${speedStats.maxSpeed} km/h` : 'Recorded route distance' },
+    { label: 'Client visits', Icon: CheckCircle2, tone: 'healthy', value: number(visitsCount) ? String(visitsCount) : '—', detail: 'Completed visits' },
+    { label: 'Stoppages', Icon: Pause, tone: 'warning', value: stops ? String(stops.length) : '—', detail: stops ? formatTrackingDuration(stops.reduce((sum, item) => sum + (Number(item.durationMins) || 0), 0)) + (times.low_movement ? ` stopped · ${elapsed(times.low_movement)} low movement` : ' across recorded stops') : 'No route loaded' },
+    { label: 'GPS', Icon: Navigation, value: tracking.label, detail: rangeSummary ? `${rangeSummary.loadedDays} / ${rangeSummary.totalDays} days loaded${rangeSummary.failedDays ? ' (partial)' : ''}` : ages.gps || status?.gpsStatusState?.detail || (status?.gpsStatusState?.label === tracking.label ? 'No recent GPS report' : status?.gpsStatusState?.label || 'Unavailable'), tone: tracking.tone, compact: true },
+    { label: 'Mobile data', Icon: !mobile || mobile.code === 'UNKNOWN' ? Signal : mobile.isOff ? WifiOff : Wifi,
+      value: mobile?.label || '—', detail: rangeSummary ? 'Single day only' : ages.mobile || mobile?.detail || (status?.isShiftCompleted || status?.isToday === false ? 'Recorded status' : 'No mobile report'),
+      tone: mobile?.tone, compact: true },
     { label: 'Battery', Icon: status?.isCharging ? BatteryCharging : Battery, value: number(status?.battPct) ? `${status.battPct}%` : '—', detail: status?.isCharging ? 'Charging at last report' : status?.battPct != null ? 'At last device report' : 'Unavailable', tone: status?.battPct != null ? status.battPct <= 15 ? 'critical' : status.battPct <= 30 ? 'warning' : undefined : undefined },
-    { label: 'Last GPS ping', Icon: Clock3, value: status?.lastPingMs ? formatTrackingTime(status.lastPingMs) : '—', detail: data?.lastPing?.recorded_at && Number.isFinite(new Date(data.lastPing.recorded_at).getTime()) ? IST_DATE.format(new Date(data.lastPing.recorded_at)) + ' · IST' : 'Unavailable' },
+    { label: 'Last GPS ping', Icon: Clock3, value: status?.lastPingMs ? formatTrackingTime(status.lastPingMs) : ages.sincePunch ? 'No ping yet' : '—',
+      detail: ages.pingDetail || (data?.lastPing?.recorded_at && Number.isFinite(Date.parse(data.lastPing.recorded_at)) ? IST_DATE.format(new Date(data.lastPing.recorded_at)) + ' · IST' : 'Unavailable') },
   ];
-  return <section aria-label="Tracking summary" className={styles.summary}>{metrics.map(({ label, Icon, value, detail, tone, compact }) => <div className={styles.metric} key={label}>
-    <div className={styles.metricLabel}><Icon size={14} aria-hidden="true" />{label}</div><strong className={compact ? styles.metricStatus : styles.metricValue} data-tone={tone}>{value}</strong><span className={styles.metricDetail} title={detail}>{detail}</span>
-  </div>)}</section>;
+  return <TrackingMetrics label="Tracking summary" metrics={metrics} />;
 });
 
 export const TrackingActivityPanel = memo(function TrackingActivityPanel({ employee, data, status, health, onOpenHealth, loading, error, expanded, onToggle, onSelectEvent, selectedEvent, rangeMode = false }) {
@@ -233,7 +317,6 @@ export const TrackingActivityPanel = memo(function TrackingActivityPanel({ emplo
     <button type="button" className={styles.activityToggle} aria-expanded={expanded} aria-controls="field-tracking-activity" onClick={onToggle}><List size={17} aria-hidden="true" /><strong>Activity timeline</strong><span>{events.length} events</span><ChevronDown size={16} aria-hidden="true" /></button>
     <div id="field-tracking-activity" className={styles.activityContents}>
       <div className={styles.employeeProfile}><span className={styles.avatar}>{employee?.name?.charAt(0)?.toUpperCase() || 'F'}</span><div><strong>{employee?.name || 'Select an executive'}</strong><span>{[employee?.phone, employee?.role].filter(Boolean).join(' · ') || 'Employee information unavailable'}</span></div></div>
-      <div className={styles.healthDetails}><div>{status?.mobileDataState?.code === 'UNKNOWN' ? <Signal size={15} /> : status?.mobileDataState?.isOff ? <WifiOff size={15} /> : <Wifi size={15} />}<span>Mobile data</span><strong title={status?.mobileDataState?.detail} style={status?.independentTelemetry ? { color: status.mobileDataState.color } : undefined}>{status?.mobileDataState?.label || 'Unavailable'}</strong></div><div><Activity size={15} /><span>GPS</span><strong title={status?.gpsStatusState?.detail} style={status?.independentTelemetry ? { color: status.gpsStatusState.color } : undefined}>{status?.gpsStatusState?.label || 'Unavailable'}</strong></div></div>
       {error && data && <p role="status" className={styles.refreshNotice}>Could not refresh. Showing the last loaded route.</p>}
       {health && <button type="button" className={styles.healthAudit} data-tone={staleHealth ? 'muted' : health.status === 'HEALTHY' ? 'healthy' : health.status === 'CRITICAL' ? 'critical' : 'warning'} style={staleHealth ? { background: '#f8fafc', borderColor: '#e2e8f0', color: '#64748b' } : undefined} disabled={!onOpenHealth} onClick={onOpenHealth} title={healthDetail || 'Device permission health'}>{staleHealth ? <Clock3 size={17} /> : <ShieldCheck size={17} />}<span><strong>{staleHealth ? 'Status outdated' : health.shortLabel || 'App & permission health'}{health.versionCode != null ? ` · APK v${health.versionCode}` : ''}</strong><small style={staleHealth ? { color: '#64748b' } : undefined}>{healthDetail || [health.locationMode === 'all_the_time' ? 'GPS: All the time' : health.locationMode === 'while_using' ? 'GPS: While using' : 'Location: ' + (health.locationMode || 'Pending'), health.batteryUnrestricted === true ? 'Battery unrestricted' : health.batteryUnrestricted === false ? 'Battery restricted' : ''].filter(Boolean).join(' · ')}</small></span>{onOpenHealth && <ChevronDown size={14} className={styles.auditArrow} />}</button>}
       <div className={styles.timelineHeading}><h2>Activity timeline</h2><span>{events.length} events · IST</span></div>
@@ -242,10 +325,12 @@ export const TrackingActivityPanel = memo(function TrackingActivityPanel({ emplo
           const isStop = event.type === 'stoppage';
           const isVisit = event.type === 'visit';
           const isTravel = event.type === 'travel';
-          const isGap = event.type === 'signal_gap';
+          const isJump = event.type === 'gps_jump' || Boolean(event.suspectJump);
+          const isGap = event.type === 'signal_gap' && !isJump;
+          const isQuiet = event.type === 'low_movement';
           const isIn = event.type === 'punch_in';
-          const Icon = isStop ? CircleStop : isVisit ? MapPin : isTravel ? Route : isGap ? Signal : Flag;
-          const type = isStop ? 'Stoppage' : isVisit ? 'Client visit' : isTravel ? 'Travelled' : isGap ? 'GPS signal gap' : isIn ? 'Punch in' : event.type === 'punch_out' ? 'Punch out' : 'Tracking event';
+          const Icon = isStop ? CircleStop : isVisit ? MapPin : isTravel ? Route : isJump ? Activity : isQuiet ? Pause : isGap ? Signal : Flag;
+          const type = isStop ? 'Stoppage' : isVisit ? 'Client visit' : isTravel ? 'Travelled' : isJump ? 'GPS jump' : isQuiet ? 'Low movement' : isGap ? 'GPS signal gap' : isIn ? 'Punch in' : event.type === 'punch_out' ? 'Punch out' : 'Tracking event';
           const start = event.startTime || event.checkInTime;
           const end = event.endTime || event.checkOutTime;
           const hasPosition = event.lat != null && event.lng != null && Number.isFinite(Number(event.lat)) && Number.isFinite(Number(event.lng)) && (Math.abs(Number(event.lat)) > 0.01 || Math.abs(Number(event.lng)) > 0.01);
@@ -260,10 +345,12 @@ export const TrackingActivityPanel = memo(function TrackingActivityPanel({ emplo
             <span className={styles.timelineIcon}><Icon size={isStop ? 19 : 17} aria-hidden="true" /></span>
             <button type="button" className={styles.timelineEvent} disabled={!hasPosition} aria-pressed={selectedEvent === index} aria-label={`${type}, ${formatTrackingTime(start)}${hasPosition ? ', locate on map' : ''}`} onClick={() => onSelectEvent(event, index)}>
               <span className={styles.eventTop}><strong>{title}</strong></span>
-              <span className={styles.eventTimeRange}><span><time dateTime={start}>{formatActivityTime(start)}</time>{end && <> – <time dateTime={end}>{formatActivityTime(end)}</time></>}</span>{(isVisit || isTravel || isGap) && <strong title="Recorded duration (HH:MM)">({duration})</strong>}</span>
+              <span className={styles.eventTimeRange}><span><time dateTime={start}>{formatActivityTime(start)}</time>{end && <> – <time dateTime={end}>{formatActivityTime(end)}</time></>}</span>{(isVisit || isTravel || isGap || isJump || isQuiet) && <strong title="Duration (HH:MM or HH:MM:SS)">({duration})</strong>}</span>
               {isVisit && <><span className={styles.eventCustomer}><UserRound size={13} aria-hidden="true" /><strong>{activityText(event.partyName) || 'Customer unavailable'}</strong></span><span className={styles.eventType}>Type: {visitType}</span>{!end && <span className={styles.eventExtra}>Checkout time unavailable</span>}</>}
-              {!isTravel && !isGap && <span className={styles.eventLocation}><MapPin size={12} aria-hidden="true" /><span>{address && !/^(?:Location|GPS)\s*\(/i.test(address) ? address : 'Address unavailable'}</span></span>}
-              {isGap && <span className={styles.eventExtra}>Distance unavailable · GPS breadcrumbs missing</span>}
+              {!isTravel && !isGap && !isJump && !isQuiet && <span className={styles.eventLocation}><MapPin size={12} aria-hidden="true" /><span>{address && !/^(?:Location|GPS)\s*\(/i.test(address) ? address : 'Address unavailable'}</span></span>}
+              {isGap && <span className={styles.eventExtra}>{event.boundary ? 'No GPS samples at shift boundary' : 'Distance unavailable · GPS breadcrumbs missing'}</span>}
+              {isJump && <span className={styles.eventExtra}>Unreliable position change · distance excluded</span>}
+              {isQuiet && <span className={styles.eventExtra}>GPS samples recorded · movement too small to measure reliably</span>}
               {isTravel && event.offlineRecorded && <span className={styles.eventExtra}>GPS recorded offline</span>}
               {event.shiftName && <span className={styles.eventExtra}>{activityText(event.shiftName)}</span>}{event.isGeofenceFlagged && <span className={styles.geofenceFlag}>Geofence mismatch flagged</span>}
             </button>
@@ -294,14 +381,14 @@ export const TrackingPositionInfo = memo(function TrackingPositionInfo({ mode, d
       <strong className={styles.positionTime} title={`${formatTrackingDate(date)} · IST`}>{formatTrackingTime(timestamp)}</strong>
     </div>
     <div className={styles.positionReadout}>
-      <StatusPill tone={isLive ? 'healthy' : latest ? tracking.tone : 'muted'}>{latest ? isLive ? 'Live online' : tracking.label : 'Historical playback'}</StatusPill>
+      <StatusPill tone={isLive ? 'healthy' : latest ? tracking.tone : 'muted'}>{latest ? isLive ? 'Live online' : tracking.label : telemetry?.offDutyBreak ? 'Off duty' : telemetry?.suspectJump ? 'GPS jump' : telemetry?.isGap ? 'GPS gap' : 'Historical playback'}</StatusPill>
       <strong className={styles.positionSpeed} title={speedLabel}><span className={styles.srOnly}>{speedLabel}: </span>{speedText}</strong>
       <button type="button" className={styles.positionInfoToggle} aria-label={detailsOpen ? 'Hide GPS position details' : 'Show GPS position details'} aria-expanded={detailsOpen} onClick={() => setDetailsOpen(value => !value)}>Info<ChevronDown size={11} style={{ transform: detailsOpen ? 'rotate(180deg)' : undefined }} /></button>
     </div>
     {detailsOpen && <div className={styles.positionDetails}>
       <span>{formatTrackingDate(date)} · IST</span>
       {!latest && selected?.tripPhase && <span>{selected.tripPhase === 'RETURN' ? <ArrowDownLeft size={12} /> : <ArrowUpRight size={12} />}{selected.tripPhase === 'RETURN' ? 'Return' : 'Outward'}</span>}
-      {!latest && selected?.isOffline && <span data-tone="warning">Offline recorded point</span>}
+      {!latest && telemetry?.isGap ? <span>Last known position · speed unavailable</span> : !latest && selected?.isOffline && <span data-tone="warning">Offline recorded point</span>}
       {data?.isRoadSnapped && <span>OSRM road snapped</span>}
       {latest && location && <span><MapPin size={11} />Last GPS location · {location}</span>}
     </div>}
@@ -311,7 +398,7 @@ export const TrackingPositionInfo = memo(function TrackingPositionInfo({ mode, d
 
 export const TrackingMapToolbar = memo(function TrackingMapToolbar({ mapStyle, onStyleChange, onRecenter, fullscreen, onFullscreen, estimate, onEstimate, loadingEstimate }) {
   const [layersOpen, setLayersOpen] = useState(false);
-  return <div className={styles.mapToolbar} aria-label="Map tools">
+  return <div className={styles.mapToolbar} role="group" aria-label="Map tools">
     <div className={styles.layerControl} onKeyDown={event => { if (event.key === 'Escape') setLayersOpen(false); }}><button type="button" className={styles.mapTool} aria-label="Map layers" title="Map layers" aria-expanded={layersOpen} onClick={() => setLayersOpen(value => !value)}><Layers size={18} /></button>{layersOpen && <div className={styles.layerMenu} onKeyDown={event => { if (event.key === 'Escape') setLayersOpen(false); }}><span className={styles.eyebrow}>Map layers</span>{[['street', 'Street map'], ['satellite', 'Satellite'], ['light', 'Clean light']].map(([id, label]) => <button type="button" key={id} aria-pressed={id === mapStyle} onClick={() => { onStyleChange(id); setLayersOpen(false); }}>{label}{id === mapStyle && <Check size={14} />}</button>)}</div>}</div>
     <button type="button" className={styles.mapTool} aria-label="Fit route to map" title="Fit route to map" onClick={onRecenter}><LocateFixed size={18} /></button><button type="button" className={styles.mapTool} aria-label={fullscreen ? 'Exit fullscreen map' : 'Fullscreen map'} title={fullscreen ? 'Exit fullscreen (Esc)' : 'Fullscreen map'} onClick={onFullscreen}>{fullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}</button>
     <button type="button" className={styles.mapTool} aria-label="Estimated road across signal gaps" title="Estimated road across signal gaps" aria-pressed={estimate} onClick={onEstimate}>{loadingEstimate ? <RefreshCw size={18} className={styles.spinning} /> : <Route size={18} />}</button>
@@ -321,18 +408,26 @@ export const TrackingMapToolbar = memo(function TrackingMapToolbar({ mapStyle, o
 export const TrackingRouteDock = memo(function TrackingRouteDock({ hasReturn, filter, onFilter, estimate, summary }) {
   const [legendOpen, setLegendOpen] = useState(false);
   return <div className={styles.routeDock}>
-    {estimate && summary && !summary.noGaps && <div className={styles.estimateNotice}><Route size={13} />Estimated {summary.hasReturnGap ? 'return' : 'gap'} road: ~{summary.distanceKm} km · GPS off</div>}
-    <div className={styles.routeDockRow}><div className={styles.routeFilters} aria-label="Route filter">{[['ALL', 'All Routes'], ['GOING', 'Going'], ['RETURN', 'Return']].map(([id, label]) => <button key={id} type="button" data-leg={id} aria-pressed={filter === id} disabled={id === 'RETURN' && !hasReturn} title={id === 'RETURN' && !hasReturn ? 'No return trip recorded for this day' : undefined} onClick={() => onFilter(id)}>{label}</button>)}</div><button type="button" className={styles.legendToggle} aria-expanded={legendOpen} aria-controls="field-tracking-legend" onClick={() => setLegendOpen(value => !value)}><Layers size={14} />Legend<ChevronDown size={13} /></button></div>
-    {legendOpen && <div id="field-tracking-legend" className={styles.legend}>{[['going', 'Going / outward'], ['return', 'Return / inward'], ['offline', 'Offline recorded'], ['gap', 'Signal lost gap'], ['estimated', 'Estimated road']].map(([type, label]) => <span key={type}><i data-route={type} />{label}</span>)}</div>}
+    {estimate && summary && summary.requested > 0 && <div className={styles.estimateNotice} role="status">
+      <Route size={13} /><span>{summary.segmentCount ? [
+        'Estimated roads',
+        summary.goingKm > 0 && `Going ~${summary.goingKm.toFixed(2)} km`,
+        summary.returnKm > 0 && `Return ~${summary.returnKm.toFixed(2)} km`,
+        summary.segmentCount < summary.requested && `${summary.segmentCount}/${summary.requested} gaps`,
+        'Excluded from tracked km'
+      ].filter(Boolean).join(' · ') : 'Road estimates unavailable'}</span>
+    </div>}
+    <div className={styles.routeDockRow}><div className={styles.routeFilters} role="group" aria-label="Route filter">{[['ALL', 'All Routes'], ['GOING', 'Going'], ['RETURN', 'Return']].map(([id, label]) => <button key={id} type="button" data-leg={id} aria-pressed={filter === id} disabled={id === 'RETURN' && !hasReturn} title={id === 'RETURN' && !hasReturn ? 'No return trip recorded for this day' : undefined} onClick={() => onFilter(id)}>{label}</button>)}</div><button type="button" className={styles.legendToggle} aria-expanded={legendOpen} aria-controls="field-tracking-legend" onClick={() => setLegendOpen(value => !value)}><Layers size={14} />Legend<ChevronDown size={13} /></button></div>
+    {legendOpen && <div id="field-tracking-legend" className={styles.legend}>{[['going', 'Going / outward'], ['return', 'Return / inward'], ['offline', 'Offline recorded'], ['gap', 'GPS gap · straight line'], ['estimated', 'Estimated road · excluded']].map(([type, label]) => <span key={type}><i data-route={type} />{label}</span>)}</div>}
   </div>;
 });
 
 export const TrackingPlaybackControls = memo(function TrackingPlaybackControls({ playing, speed, index, total, time, endTime, onToggle, onReset, onSeek, onSpeed }) {
   const available = total > 1 || playing;
   const percent = total > 1 ? Math.round(index / (total - 1) * 100) : 0;
-  return <div className={styles.playbackBar} aria-label="GPS route playback">
+  return <div className={styles.playbackBar} role="group" aria-label="GPS route playback">
     <div className={styles.playbackButtons}><button type="button" className={styles.playButton} disabled={!available} aria-label={playing ? 'Pause route playback' : 'Play route playback'} onClick={onToggle}>{playing ? <Pause size={18} /> : <Play size={18} />}</button><button type="button" className={styles.iconButton} disabled={!available} aria-label="Reset route playback" title="Reset route playback" onClick={onReset}><RefreshCw size={16} /></button></div>
     <div className={styles.playbackSeek}><div className={styles.playbackTimes}><strong>{formatTrackingTime(time)}</strong><span>{playing ? 'Playing' : 'Paused'} · {percent}%</span><time>{formatTrackingTime(endTime)}</time></div><input aria-label="Route playback position" aria-valuetext={`${formatTrackingTime(time)}, ${percent}% of route`} type="range" min={0} max={Math.max(0, total - 1)} value={index} disabled={!available} onPointerDown={event => event.stopPropagation()} onTouchStart={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()} onChange={event => onSeek(Number(event.target.value))} /></div>
-    <div className={styles.playbackSpeeds} aria-label="Playback speed">{[1, 2, 5].map(value => <button key={value} type="button" aria-label={`Playback speed ${value}x`} aria-pressed={speed === value} onClick={() => onSpeed(value)}>{value}x</button>)}</div>
+    <div className={styles.playbackSpeeds} role="group" aria-label="Playback speed">{[1, 2, 5].map(value => <button key={value} type="button" aria-label={`Playback speed ${value}x`} aria-pressed={speed === value} onClick={() => onSpeed(value)}>{value}x</button>)}</div>
   </div>;
 });

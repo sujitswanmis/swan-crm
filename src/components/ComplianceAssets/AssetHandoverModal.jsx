@@ -490,44 +490,33 @@ export default function AssetHandoverModal({
   const hasDigitalSignature = Boolean(sigUrls.employeeUrl || sigUrls.issuerUrl || employeeDraft || issuerDraft);
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.65)', zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div style={{ background: '#fff', color: '#0f172a', borderRadius: 14, width: '100%', maxWidth: isMulti ? 880 : 760, maxHeight: '92vh', overflowY: 'auto', boxShadow: '0 24px 60px rgba(0,0,0,0.3)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, padding: '12px 18px', borderBottom: '1px solid #e2e8f0', background: '#f8fafc', borderRadius: '14px 14px 0 0' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <strong style={{ fontSize: 14 }}>{titleText}</strong>
+    <div className="fixed inset-0 bg-slate-950/55 backdrop-blur-[2px] z-[1100] flex items-center justify-center p-4">
+      <div className={`bg-white text-slate-900 border border-solid border-slate-200 rounded-2xl w-full max-h-[92vh] overflow-y-auto shadow-2xl ${isMulti ? 'max-w-[900px]' : 'max-w-[780px]'}`}>
+        <div className="flex justify-between items-center flex-wrap gap-2.5 px-5 py-3.5 border-0 border-b border-solid border-slate-200 bg-slate-50/90 rounded-t-2xl sticky top-0 z-10">
+          <div className="flex items-center gap-2 flex-wrap">
+            <strong className="text-sm font-bold text-slate-900 tracking-tight">{titleText}</strong>
             {loadingSigs ? (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 8px', borderRadius: 999, fontSize: 11, fontWeight: 700, background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1' }}>
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-solid border-slate-200">
                 Loading signatures...
               </span>
             ) : hasDigitalSignature ? (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 8px', borderRadius: 999, fontSize: 11, fontWeight: 700, background: '#dcfce7', color: '#166534', border: '1px solid #86efac' }}>
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-solid border-emerald-200">
                 <CheckCircle2 size={12} /> Digitally Signed
               </span>
             ) : null}
           </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <div className="flex gap-2 flex-wrap items-center">
             {!isPoolAssetBlocked && (
               <button
                 type="button"
                 onClick={handleRetrySignatures}
                 disabled={syncingRemote}
                 title="Check if employee signed via QR / Temporary link"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 5,
-                  padding: '7px 11px',
-                  borderRadius: 8,
-                  border: '1px solid #cbd5e1',
-                  background: '#fff',
-                  color: '#334155',
-                  fontSize: 12,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  opacity: syncingRemote ? 0.6 : 1,
-                }}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-solid border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer transition-colors ${
+                  syncingRemote ? 'opacity-60' : 'opacity-100'
+                }`}
               >
-                <RefreshCw size={13} /> {syncingRemote ? 'Syncing...' : 'Sync Sign Status'}
+                <RefreshCw size={13} className={syncingRemote ? 'animate-spin' : ''} /> {syncingRemote ? 'Syncing...' : 'Sync Sign Status'}
               </button>
             )}
             <button
@@ -535,34 +524,34 @@ export default function AssetHandoverModal({
               onClick={() => setShowSignPanel((s) => !s)}
               disabled={isPoolAssetBlocked}
               title={isPoolAssetBlocked ? 'Issue this asset to an employee before capturing Handover Signature' : 'Open Digital Signature & Photo panel'}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '7px 13px',
-                borderRadius: 8,
-                border: isPoolAssetBlocked ? '1px solid #cbd5e1' : showSignPanel ? '1px solid #4f46e5' : '1px solid #0f766e',
-                background: isPoolAssetBlocked ? '#f1f5f9' : showSignPanel ? '#eef2ff' : '#f0fdfa',
-                color: isPoolAssetBlocked ? '#94a3b8' : showSignPanel ? '#3730a3' : '#0f766e',
-                fontSize: 12,
-                fontWeight: 700,
-                cursor: isPoolAssetBlocked ? 'not-allowed' : 'pointer',
-              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-solid text-xs font-semibold transition-colors ${
+                isPoolAssetBlocked
+                  ? 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'
+                  : showSignPanel
+                    ? 'border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 cursor-pointer'
+                    : 'border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 cursor-pointer'
+              }`}
             >
               <PenTool size={14} /> {showSignPanel && !isPoolAssetBlocked ? 'Hide Sign Pad' : 'Digital Sign / Photo'}
             </button>
-            <button type="button" onClick={handlePrint} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 14px', borderRadius: 8, border: 'none', background: isReturnMode ? '#b45309' : '#0f766e', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+            <button
+              type="button"
+              onClick={handlePrint}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border-0 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors ${
+                isReturnMode ? 'bg-amber-600 hover:bg-amber-700' : 'bg-teal-700 hover:bg-teal-800'
+              }`}
+            >
               <Printer size={14} /> {isReturnMode ? 'Print Return Clearance Receipt' : isMulti ? 'Print Consolidated Receipt' : 'Print QR / Handover Receipt'}
             </button>
-            <button type="button" onClick={onClose} style={{ background: '#fff', border: '1px solid #cbd5e1', borderRadius: 8, padding: '6px 8px', cursor: 'pointer' }}>
+            <button type="button" onClick={onClose} className="w-8 h-8 rounded-xl inline-flex items-center justify-center bg-white hover:bg-slate-100 border border-solid border-slate-200 text-slate-500 cursor-pointer transition-colors">
               <X size={16} />
             </button>
           </div>
         </div>
 
         {(isPoolAssetBlocked || poolBlockedReason) && (
-          <div style={{ margin: '10px 18px 0', padding: '10px 13px', borderRadius: 10, border: '1px solid #fcd34d', background: '#fffbeb', color: '#92400e', display: 'flex', alignItems: 'flex-start', gap: 9, fontSize: 12, lineHeight: 1.45 }}>
-            <AlertTriangle size={16} color="#d97706" style={{ flexShrink: 0, marginTop: 1 }} />
+          <div className="mx-5 mt-3.5 mb-0 px-3.5 py-3 rounded-xl border border-solid border-amber-200 bg-amber-50 text-amber-900 flex items-start gap-2.5 text-xs leading-relaxed">
+            <AlertTriangle size={16} className="shrink-0 mt-0.5 text-amber-600" />
             <div>
               <strong>Company Pool Asset ({asset?.status || 'AVAILABLE'}) — Handover Sign Disabled:</strong>{' '}
               {poolBlockedReason || 'Yeh asset abhi kisi employee ko Issue nahi hai. Handover Digital Sign lene ke liye pehle Issue & Custody se employee ko Issue karein. (Return Clearance receipt chahiye to Handover & Return Trail se "Return Sign / Receipt" kholein.)'}
@@ -571,13 +560,13 @@ export default function AssetHandoverModal({
         )}
 
         {sigLoadError && (
-          <div style={{ margin: '10px 18px 0', padding: '8px 12px', borderRadius: 8, border: '1px solid #fecaca', background: '#fef2f2', color: '#991b1b', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, fontSize: 12 }}>
+          <div className="mx-5 mt-3.5 mb-0 px-3.5 py-2.5 rounded-xl border border-solid border-red-200 bg-red-50 text-red-800 flex justify-between items-center gap-2 text-xs">
             <span>{sigLoadError}</span>
             <button
               type="button"
               onClick={handleRetrySignatures}
               disabled={loadingSigs}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: 6, border: '1px solid #fca5a5', background: '#fff', color: '#b91c1c', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-solid border-red-300 bg-white hover:bg-red-50 text-red-700 text-[11px] font-semibold cursor-pointer"
             >
               <RefreshCw size={12} /> Retry
             </button>
@@ -586,43 +575,43 @@ export default function AssetHandoverModal({
 
         {/* Interactive QR-Scan & On-Screen Digital Signature Capture Drawer */}
         {showSignPanel && !isPoolAssetBlocked && (
-          <div style={{ padding: '16px 24px', background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+          <div className="px-6 py-4 bg-slate-50/80 border-0 border-b border-solid border-slate-200">
+            <div className="flex justify-between items-center flex-wrap gap-2 mb-3">
               <div>
-                <div style={{ fontSize: 13, fontWeight: 800, color: '#0f172a' }}>
+                <div className="text-[13px] font-bold text-slate-900">
                   {isReturnMode ? 'Digital Asset Return Signature & Condition Proof' : 'Digital Handover Signature & Condition Proof'}
                 </div>
-                <div style={{ fontSize: 11, color: '#475569' }}>
+                <div className="text-xs text-slate-500 mt-0.5">
                   Phone se QR scan karke <strong>bina login ke</strong> sign karein ya Landscape Sign button se yahi screen par sign save karein.
                 </div>
               </div>
             </div>
 
             {tempLinkInfo.url && (
-              <div style={{ marginBottom: 12, padding: '10px 12px', borderRadius: 10, border: '1px solid #99f6e4', background: '#f0fdfa', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                <div style={{ minWidth: 200 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 800, color: '#0f766e' }}>
+              <div className="mb-3.5 px-3.5 py-3 rounded-xl border border-solid border-teal-200 bg-teal-50/70 flex justify-between items-center flex-wrap gap-2.5">
+                <div className="min-w-[200px]">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-teal-800">
                     <Link2 size={13} /> Temporary No-Login QR &amp; Share Link
                     {tempLinkInfo.expiresAt && (
-                      <span style={{ fontWeight: 600, color: '#115e59' }}>· Valid till {formatISTDateTime(tempLinkInfo.expiresAt)}</span>
+                      <span className="font-semibold text-teal-700 tabular-nums">· Valid till {formatISTDateTime(tempLinkInfo.expiresAt)}</span>
                     )}
                   </div>
-                  <div style={{ fontSize: 10, color: '#334155', marginTop: 2, wordBreak: 'break-all' }}>
+                  <div className="text-[11px] text-slate-600 mt-0.5 break-all">
                     Single-use link: submit hote hi lock ho jata hai (dobara sign lene ke liye New Link banayein)
                   </div>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <div className="flex items-center gap-1.5 flex-wrap">
                   <select
                     value={tempTtlHours}
                     onChange={(e) => setTempTtlHours(Number(e.target.value || 24))}
-                    style={{ padding: '4px 8px', borderRadius: 7, border: '1px solid #99f6e4', background: '#fff', fontSize: 11, fontWeight: 700, color: '#0f766e' }}
+                    className="px-2.5 py-1 rounded-lg border border-solid border-teal-200 bg-white text-[11px] font-semibold text-teal-800"
                   >
                     <option value={24}>24 Hours</option>
                     <option value={48}>48 Hours</option>
                     <option value={168}>7 Days</option>
                   </select>
                   {canIssuerSign && (
-                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 600, color: '#0f766e', cursor: 'pointer' }}>
+                    <label className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-800 cursor-pointer">
                       <input type="checkbox" checked={allowIssuerOnLink} onChange={(e) => setAllowIssuerOnLink(e.target.checked)} />
                       {isReturnMode ? 'Allow Receiver Sign' : 'Allow Issuer Sign'}
                     </label>
@@ -632,28 +621,30 @@ export default function AssetHandoverModal({
                     onClick={handleRegenerateTempLink}
                     disabled={regeneratingLink}
                     title="Generate a fresh single-use link for re-signing"
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '5px 9px', borderRadius: 7, border: '1px solid #4f46e5', background: '#eef2ff', color: '#3730a3', fontSize: 11, fontWeight: 700, cursor: 'pointer', opacity: regeneratingLink ? 0.6 : 1 }}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-solid border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold cursor-pointer transition-colors ${
+                      regeneratingLink ? 'opacity-60' : 'opacity-100'
+                    }`}
                   >
                     <RefreshCw size={11} /> {regeneratingLink ? 'Generating...' : 'New Link'}
                   </button>
                   <button
                     type="button"
                     onClick={handleCopyTempLink}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '5px 10px', borderRadius: 7, border: '1px solid #0f766e', background: '#fff', color: '#0f766e', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-solid border-teal-200 bg-white hover:bg-teal-50 text-teal-800 text-[11px] font-semibold cursor-pointer transition-colors"
                   >
                     {copiedTemp ? <Check size={12} /> : <Copy size={12} />} {copiedTemp ? 'Copied' : 'Copy Link'}
                   </button>
                   <button
                     type="button"
                     onClick={() => window.open(tempLinkInfo.url, '_blank', 'noopener,noreferrer')}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '5px 10px', borderRadius: 7, border: '1px solid #cbd5e1', background: '#fff', color: '#334155', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-solid border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold cursor-pointer transition-colors"
                   >
                     <ExternalLink size={12} /> Open
                   </button>
                   <button
                     type="button"
                     onClick={handleWhatsappShare}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '5px 10px', borderRadius: 7, border: 'none', background: '#16a34a', color: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border-0 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer transition-colors"
                   >
                     <Share2 size={12} /> WhatsApp
                   </button>
@@ -661,7 +652,7 @@ export default function AssetHandoverModal({
                     type="button"
                     onClick={handleEmailShare}
                     title={holderEmpEmail ? `Email link to ${holderEmpEmail}` : 'Compose Email with signing link'}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '5px 10px', borderRadius: 7, border: 'none', background: '#2563eb', color: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border-0 bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold cursor-pointer transition-colors"
                   >
                     <Mail size={12} /> Email
                   </button>
@@ -669,7 +660,7 @@ export default function AssetHandoverModal({
               </div>
             )}
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12, marginBottom: 12 }}>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-3.5 mb-3.5">
               <SignaturePadBox
                 key={`issuer:${receiptMode}:${targetIdsKey}:${sigMeta.issuerSignedAt || (sigUrls.issuerUrl ? 'signed' : 'none')}`}
                 label={isReturnMode ? 'Received By (Admin / IT)' : 'Issued By (Admin / IT)'}
@@ -690,14 +681,14 @@ export default function AssetHandoverModal({
               />
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, padding: '10px 12px', borderRadius: 10, border: '1px dashed #cbd5e1', background: '#fff' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 8, background: '#f1f5f9', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+            <div className="flex justify-between items-center flex-wrap gap-2.5 px-3.5 py-2.5 rounded-xl border border-dashed border-slate-300 bg-white">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-solid border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer transition-colors">
                   <Camera size={14} /> {activePhotoSrc ? 'Retake / Replace Condition Photo' : 'Capture / Upload Condition Photo'}
-                  <input type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={(e) => handlePhotoSelect(e.target.files?.[0])} />
+                  <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => handlePhotoSelect(e.target.files?.[0])} />
                 </label>
                 {activePhotoSrc && (
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, color: '#15803d', fontWeight: 700 }}>
+                  <span className="inline-flex items-center gap-1 text-xs text-emerald-700 font-semibold">
                     <CheckCircle2 size={13} /> Photo attached
                   </span>
                 )}
@@ -707,20 +698,9 @@ export default function AssetHandoverModal({
                 type="button"
                 disabled={savingSigs || (!issuerDraft && !employeeDraft && !photoDraft)}
                 onClick={handleSaveSignatures}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  padding: '8px 16px',
-                  borderRadius: 8,
-                  border: 'none',
-                  background: '#0f766e',
-                  color: '#fff',
-                  fontSize: 12,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  opacity: savingSigs || (!issuerDraft && !employeeDraft && !photoDraft) ? 0.5 : 1,
-                }}
+                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border-0 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors ${
+                  savingSigs || (!issuerDraft && !employeeDraft && !photoDraft) ? 'opacity-50' : 'opacity-100'
+                }`}
               >
                 <Save size={14} /> {savingSigs ? 'Saving Signatures...' : 'Save Signatures & Proof'}
               </button>

@@ -1,6 +1,7 @@
 'use server';
 
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
+import { headers } from 'next/headers';
 import { createClient as createSessionClient } from '@/utils/supabase/server';
 import { getHodTeam, getReportingTeam } from '@/utils/reportingHierarchy';
 import { logAuditAction } from './audit';
@@ -20,6 +21,13 @@ import {
   matchShiftForPunch
 } from '@/utils/attendanceUtils';
 import { calculateDistanceMeters } from '@/utils/geoAttendance';
+import {
+  PLATFORM_ACCESS_OPTIONS,
+  checkIsMasterAdmin,
+  getActiveClientPlatformKey,
+  isUserPlatformAllowed,
+  isPlatformEntryAllowed
+} from '@/utils/permissionUtils';
 import fs from 'fs/promises';
 import path from 'path';
 import crypto from 'crypto';
@@ -1267,7 +1275,7 @@ async function getUserRoleAttendanceProfile(adminClient, normalizedEmail) {
   try {
     const { data, error } = await adminClient
       .from('user_roles')
-      .select('emp_id, emp_name, emp_department, company, tenant_id, branch_name, assigned_shift, module_access')
+      .select('role, tracking_policy, emp_id, emp_name, emp_department, company, tenant_id, branch_name, assigned_shift, module_access')
       .ilike('email', normalizedEmail)
       .limit(1)
       .maybeSingle();
@@ -1364,6 +1372,62 @@ async function resolveEffectivePunchPolicy({
   return policyRes?.data || initialPolicyRes?.data || null;
 }
 
+async function validateServerPunchPolicy({ userRole, normalizedEmail, location, method, clientPlatform = null }) {
+  const ma = userRole?.module_access && typeof userRole.module_access === 'object' ? userRole.module_access : {};
+  const trackingPolicy = userRole?.tracking_policy || ma?.tracking_policy || 'PUNCH_ONLY';
+  const roleStr = userRole?.role || '';
+
+  let effectivePlatform = null;
+  if (clientPlatform) {
+    const key = getActiveClientPlatformKey(clientPlatform);
+    if (key && key !== 'all') effectivePlatform = key;
+  } else {
+    try {
+      const hdrs = await headers();
+      const ua = String(hdrs?.get('user-agent') || '');
+      if (/electron|spcworkspacedesktop/i.test(ua)) {
+        effectivePlatform = 'windows';
+      } else if (/android|iphone|ipad|ipod|mobile/i.test(ua)) {
+        effectivePlatform = null;
+      } else if (/windows nt|macintosh|x11|linux x86_64/i.test(ua)) {
+        effectivePlatform = 'web';
+      }
+    } catch {}
+  }
+
+  if (effectivePlatform && !checkIsMasterAdmin(ma, roleStr, normalizedEmail)) {
+    const isMobileLiveSafe = (effectivePlatform === 'android' || effectivePlatform === 'ios') && trackingPolicy === 'LIVE_TRACKING';
+    if (!isMobileLiveSafe) {
+      const globalAllowed = isUserPlatformAllowed({ ...ma, tracking_policy: trackingPolicy }, roleStr, effectivePlatform, normalizedEmail);
+      const entryAllowed = isPlatformEntryAllowed(
+        ma?.attendance?.sub_items?.my_attendance?.platforms,
+        ma?.attendance?.platforms,
+        effectivePlatform
+      );
+      if (!globalAllowed || !entryAllowed) {
+        const label = PLATFORM_ACCESS_OPTIONS.find((opt) => opt.key === effectivePlatform)?.label || effectivePlatform.toUpperCase();
+        return {
+          ok: false,
+          error: `Smart Attendance punch is not allowed on ${label}. Please punch from an authorized platform (e.g. Android/iOS Mobile App).`
+        };
+      }
+    }
+  }
+
+  if (trackingPolicy === 'LIVE_TRACKING') {
+    const hasGpsMethod = String(method || '').trim().toUpperCase() === 'GPS_PUNCH';
+    const hasGpsCoords = /^GPS\s*\(\s*-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?\s*\)/i.test(String(location || '').trim());
+    if (!hasGpsMethod || !hasGpsCoords) {
+      return {
+        ok: false,
+        error: '🚗 Live Tracking (Field Force) ke liye Phone GPS ON aur live GPS coordinates anivarya hain. Bina GPS ke Web/Quick Punch allowed nahi hai.'
+      };
+    }
+  }
+
+  return { ok: true };
+}
+
 /**
  * 2. Punch In (Strict 1-Time Punch In per day)
  */
@@ -1379,7 +1443,8 @@ export async function punchIn({
   shiftName = null,
   userCompany = '',
   branchCode = null,
-  branchName = null
+  branchName = null,
+  clientPlatform = null
 }) {
   try {
     if (!email) return { success: false, error: 'User email is required' };
@@ -1443,6 +1508,17 @@ export async function punchIn({
       alreadyPunched: true,
       data: currentTodayRec
     };
+  }
+
+  const punchPolicyCheck = await validateServerPunchPolicy({
+    userRole,
+    normalizedEmail,
+    location,
+    method,
+    clientPlatform
+  });
+  if (!punchPolicyCheck.ok) {
+    return { success: false, error: punchPolicyCheck.error };
   }
 
   const isMultiRePunch = Boolean(allowMultiPunch && currentTodayRec?.in_time && currentTodayRec?.out_time);
@@ -1710,7 +1786,8 @@ export async function punchOut({
   tenantId = DEFAULT_TENANT_ID,
   userCompany = '',
   branchCode = null,
-  branchName = null
+  branchName = null,
+  clientPlatform = null
 }) {
   try {
     if (!email) return { success: false, error: 'User email is required' };
@@ -1758,6 +1835,17 @@ export async function punchOut({
         success: false,
         error: 'Aapne aaj abhi tak Punch In nahi kiya hai. Punch Out karne ke liye pehle Punch In hona zaroori hai.'
       };
+    }
+
+    const punchOutPolicyCheck = await validateServerPunchPolicy({
+      userRole: uRole,
+      normalizedEmail,
+      location,
+      method,
+      clientPlatform
+    });
+    if (!punchOutPolicyCheck.ok) {
+      return { success: false, error: punchOutPolicyCheck.error };
     }
 
     const allowMultiPunch = Boolean(

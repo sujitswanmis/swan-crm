@@ -4,9 +4,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import NextImage from 'next/image';
 import { getProfilePhotoPolicy, saveProfilePhotoPolicy } from '@/app/actions/userProfile';
 
-const fieldStyle = { width: '100%', padding: '0.6rem', borderRadius: '6px', border: '1px solid var(--border-light)',
-  background: 'var(--bg-surface)', color: 'var(--text-primary)' };
-
 async function preparePhoto(file) {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) {
     throw new Error('Select a JPG, PNG or WEBP image smaller than 10MB.');
@@ -120,53 +117,138 @@ export default function ProfilePhotoPolicy() {
   const preview = inherit ? data?.companyDefault?.avatarUrl : draft.base64 || draft.avatarUrl || data?.companyDefault?.avatarUrl;
 
   return (
-    <section aria-label="Profile photo policy" style={{ background: 'var(--bg-primary)', padding: '1.5rem', borderRadius: '12px', border: '1px solid var(--border-light)' }}>
-      <h3 style={{ marginTop: 0, color: 'var(--text-primary)' }}>Profile Photo / DP Policy</h3>
-      <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>Choose a common DP or allow personal photos for each company and branch.</p>
-      {loading && <p role="status">Loading photo settings…</p>}
-      {error && <p role="alert" style={{ color: '#dc2626' }}>{error} <button type="button" disabled={saving || loading} onClick={reload}>Reload settings</button></p>}
-      {message && <p role="status" style={{ color: '#15803d' }}>{message}</p>}
-      {data && <>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '1rem', marginBottom: '1rem' }}>
-          <label>Company / Tenant
-            <select aria-label="DP company" value={data.tenantCode} disabled={loading || saving || preparing} style={fieldStyle}
-              onChange={event => selectScope({ tenantCode: event.target.value, branchCode: '' })}>
-              {data.tenants.map(tenant => <option key={tenant.code} value={tenant.code}>{tenant.code} — {tenant.name}</option>)}
-            </select>
-          </label>
-          <label>Branch / Plant
-            <select aria-label="DP branch" value={data.branchCode} disabled={loading || saving || preparing} style={fieldStyle}
-              onChange={event => selectScope({ tenantCode: data.tenantCode, branchCode: event.target.value })}>
-              <option value="">All Branches (company default)</option>
-              {data.branches.map(branch => <option key={branch.code} value={branch.code}>{branch.code} — {branch.name}</option>)}
-            </select>
-          </label>
-        </div>
-        {!data.ready && <p role="status" style={{ color: '#b45309' }}>DP policy setup is pending. Apply the scoped profile photos database migration to enable these controls.</p>}
-        {data.branchCode && <label style={{ display: 'block', marginBottom: '0.8rem' }}>
-          <input type="checkbox" checked={draft.inherit} disabled={disabled} onChange={event => setDraft(previous => ({ ...previous, inherit: event.target.checked }))} /> Use company default
-        </label>}
-        <label style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', fontWeight: 600 }}>
-          <input type="checkbox" role="switch" aria-label="Same DP for everyone" checked={(inherit ? data.companyDefault.mode : draft.mode) === 'shared'}
-            disabled={disabled || inherit} onChange={event => setDraft(previous => ({ ...previous, mode: event.target.checked ? 'shared' : 'individual' }))} />
-          Same DP for everyone
-        </label>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.82rem' }}>
-          {inherit ? 'This branch follows the company default.' : draft.mode === 'shared'
-            ? 'Users in this scope will see the common DP. Personal photo changes will be locked.'
-            : 'Each user can change their own DP. The common photo is a fallback for users without a personal photo.'}
-        </p>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-          {preview && <NextImage unoptimized src={preview} alt="Common profile photo preview" width={64} height={64} style={{ borderRadius: '50%', objectFit: 'cover' }} />}
-          <label>Common DP
-            <input ref={uploadRef} type="file" accept="image/jpeg,image/png,image/webp" disabled={disabled || inherit} onChange={selectPhoto} style={{ display: 'block', marginTop: '0.4rem', maxWidth: '100%' }} />
-          </label>
-          <button type="button" disabled={disabled} onClick={save}
-            style={{ padding: '0.6rem 1rem', background: 'var(--accent-color)', color: '#fff', border: 0, borderRadius: '6px', cursor: disabled ? 'not-allowed' : 'pointer' }}>
-            {saving ? 'Saving…' : preparing ? 'Preparing photo…' : 'Save DP Policy'}
+    <section
+      data-settings-page=""
+      className="crm-saas-card min-w-0 w-full p-6 rounded-2xl border border-solid border-line bg-surface box-border"
+      aria-label="Profile photo policy"
+    >
+      <h3 className="m-0 text-base font-semibold text-ink">Profile Photo / DP Policy</h3>
+      <p className="m-0 mt-1 mb-4 text-muted text-[0.85rem]">
+        Choose a common DP or allow personal photos for each company and branch.
+      </p>
+      {loading && <p role="status" className="m-0 mb-3 text-sm text-muted">Loading photo settings…</p>}
+      {error && (
+        <p role="alert" className="m-0 mb-3 text-sm text-rose-600 dark:text-rose-400 flex flex-wrap items-center gap-2">
+          <span>{error}</span>
+          <button
+            type="button"
+            disabled={saving || loading}
+            onClick={reload}
+            className="crm-saas-btn-secondary border border-solid border-line px-3 py-1 rounded-lg text-xs cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            Reload settings
           </button>
-        </div>
-      </>}
+        </p>
+      )}
+      {message && (
+        <p role="status" className="m-0 mb-3 text-sm text-emerald-600 dark:text-emerald-400 font-medium">
+          {message}
+        </p>
+      )}
+      {data && (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+            <label className="block text-sm font-medium text-ink">
+              <span className="block mb-1.5 text-xs font-semibold text-muted">Company / Tenant</span>
+              <select
+                aria-label="DP company"
+                value={data.tenantCode}
+                disabled={loading || saving || preparing}
+                className="crm-saas-input w-full px-3 py-2.5 rounded-xl border border-solid border-line bg-surface text-ink text-sm box-border"
+                onChange={event => selectScope({ tenantCode: event.target.value, branchCode: '' })}
+              >
+                {data.tenants.map(tenant => (
+                  <option key={tenant.code} value={tenant.code}>
+                    {tenant.code} — {tenant.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-sm font-medium text-ink">
+              <span className="block mb-1.5 text-xs font-semibold text-muted">Branch / Plant</span>
+              <select
+                aria-label="DP branch"
+                value={data.branchCode}
+                disabled={loading || saving || preparing}
+                className="crm-saas-input w-full px-3 py-2.5 rounded-xl border border-solid border-line bg-surface text-ink text-sm box-border"
+                onChange={event => selectScope({ tenantCode: data.tenantCode, branchCode: event.target.value })}
+              >
+                <option value="">All Branches (company default)</option>
+                {data.branches.map(branch => (
+                  <option key={branch.code} value={branch.code}>
+                    {branch.code} — {branch.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {!data.ready && (
+            <p role="status" className="m-0 mb-3 text-xs text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-solid border-amber-500/25 rounded-lg px-3 py-2">
+              DP policy setup is pending. Apply the scoped profile photos database migration to enable these controls.
+            </p>
+          )}
+          {data.branchCode && (
+            <label className="flex items-center gap-2 mb-3 text-sm text-ink cursor-pointer">
+              <input
+                type="checkbox"
+                checked={draft.inherit}
+                disabled={disabled}
+                className="w-4 h-4 border border-solid border-line-strong rounded cursor-pointer disabled:cursor-not-allowed"
+                onChange={event => setDraft(previous => ({ ...previous, inherit: event.target.checked }))}
+              />
+              Use company default
+            </label>
+          )}
+          <label className="flex items-center gap-2.5 font-semibold text-sm text-ink cursor-pointer">
+            <input
+              type="checkbox"
+              role="switch"
+              aria-label="Same DP for everyone"
+              checked={(inherit ? data.companyDefault.mode : draft.mode) === 'shared'}
+              disabled={disabled || inherit}
+              className="w-4 h-4 border border-solid border-line-strong rounded cursor-pointer disabled:cursor-not-allowed"
+              onChange={event => setDraft(previous => ({ ...previous, mode: event.target.checked ? 'shared' : 'individual' }))}
+            />
+            Same DP for everyone
+          </label>
+          <p className="m-0 mt-1.5 mb-4 text-muted text-[0.82rem]">
+            {inherit ? 'This branch follows the company default.' : draft.mode === 'shared'
+              ? 'Users in this scope will see the common DP. Personal photo changes will be locked.'
+              : 'Each user can change their own DP. The common photo is a fallback for users without a personal photo.'}
+          </p>
+          <div className="flex items-center gap-4 flex-wrap">
+            {preview && (
+              <NextImage
+                unoptimized
+                src={preview}
+                alt="Common profile photo preview"
+                width={64}
+                height={64}
+                className="rounded-full object-cover border border-solid border-line shrink-0"
+              />
+            )}
+            <label className="text-sm font-medium text-ink">
+              Common DP
+              <input
+                ref={uploadRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                disabled={disabled || inherit}
+                onChange={selectPhoto}
+                className="block mt-1.5 max-w-full text-xs text-muted border-0"
+              />
+            </label>
+            <button
+              className="crm-saas-btn-primary border-0 px-4 py-2.5 rounded-xl text-sm cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+              type="button"
+              disabled={disabled}
+              onClick={save}
+            >
+              {saving ? 'Saving…' : preparing ? 'Preparing photo…' : 'Save DP Policy'}
+            </button>
+          </div>
+        </>
+      )}
     </section>
   );
 }

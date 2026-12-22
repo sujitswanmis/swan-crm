@@ -56,24 +56,24 @@ const fmtDate = (d) => {
 };
 
 const directionBadge = (dir) => dir === 'inbound'
-  ? <span style={{ color: 'var(--spc-view-violet)', fontSize: '0.78rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.25rem' }}><PhoneIncoming size={12} />Inbound</span>
-  : <span style={{ color: 'var(--spc-view-info)', fontSize: '0.78rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.25rem' }}><PhoneOutgoing size={12} />Outbound</span>;
+  ? <span className="flex items-center gap-1 text-[0.78rem] font-semibold text-[var(--spc-view-violet)]"><PhoneIncoming size={12} />Inbound</span>
+  : <span className="flex items-center gap-1 text-[0.78rem] font-semibold text-[var(--spc-view-info)]"><PhoneOutgoing size={12} />Outbound</span>;
 
 const callStatusBadge = (s) => {
   const map = {
-    initiated:        ['#dbeafe', '#1e40af'],
-    answered:         ['#dcfce7', '#166534'],
-    connected:        ['#dcfce7', '#166534'],
-    completed:        ['#f0fdf4', '#15803d'],
-    ended:            ['#f1f5f9', '#475569'],
-    failed:           ['#fee2e2', '#991b1b'],
-    missed:           ['#fef3c7', '#92400e'],
-    ringing:          ['#ede9fe', '#5b21b6'],
-    customer_ringing: ['#ede9fe', '#5b21b6'],
-    agent_answered:   ['#dcfce7', '#166534'],
+    initiated:        'bg-[var(--spc-view-info-bg,#dbeafe)] text-[var(--spc-view-info,#1e40af)]',
+    answered:         'bg-[var(--spc-view-success-bg,#dcfce7)] text-[var(--spc-view-success,#166534)]',
+    connected:        'bg-[var(--spc-view-success-bg,#dcfce7)] text-[var(--spc-view-success,#166534)]',
+    completed:        'bg-[var(--spc-view-success-bg,#f0fdf4)] text-[var(--spc-view-success,#15803d)]',
+    ended:            'bg-view-raised text-view-muted',
+    failed:           'bg-[var(--spc-view-danger-bg,#fee2e2)] text-[var(--spc-view-danger,#991b1b)]',
+    missed:           'bg-[var(--spc-view-warning-bg,#fef3c7)] text-[var(--spc-view-warning,#92400e)]',
+    ringing:          'bg-[var(--spc-view-violet-bg,#ede9fe)] text-[var(--spc-view-violet,#5b21b6)]',
+    customer_ringing: 'bg-[var(--spc-view-violet-bg,#ede9fe)] text-[var(--spc-view-violet,#5b21b6)]',
+    agent_answered:   'bg-[var(--spc-view-success-bg,#dcfce7)] text-[var(--spc-view-success,#166534)]',
   };
-  const [bg, color] = map[s] || ['#f1f5f9', '#475569'];
-  return <span style={{ padding: '0.2rem 0.6rem', borderRadius: '999px', fontSize: '0.74rem', fontWeight: 600, background: bg, color }}>{s || '—'}</span>;
+  const badgeClasses = map[s] || 'bg-view-raised text-view-muted';
+  return <span className={`inline-flex items-center rounded-full px-[0.6rem] py-[0.2rem] text-[0.74rem] font-semibold ${badgeClasses}`}>{s || '—'}</span>;
 };
 
 // Strict IST Date Boundaries Calculator for API Filters
@@ -339,81 +339,50 @@ export default function CallCenterModule({ userId, userCompany = '', tenantId = 
   };
 
   if (!agentData && (loading || deskError)) {
-    return <div data-spc-module-theme style={{ padding: '1.5rem' }}>
-      <h1 style={{ fontSize: '1.6rem', color: 'var(--spc-view-text)' }}>Telecalling Desk</h1>
-      <p>My Call Logs</p>
-      {deskError ? <div role="alert">{deskError} <button type="button" onClick={fetchAgentProfile}>Retry</button></div>
-        : <p role="status" style={{ color: 'var(--spc-view-muted)' }}><Loader2 size={16} className="spin" /> Loading your call records…</p>}
-    </div>;
+    return (
+      <div data-spc-module-theme className="p-6">
+        <h1 className="m-0 text-[1.6rem] font-bold text-view-text">Telecalling Desk</h1>
+        <p className="m-0 mt-1 text-view-muted">My Call Logs</p>
+        {deskError ? (
+          <div role="alert" className="mt-3 flex items-center gap-2 text-sm text-[var(--spc-view-danger)]">
+            <span>{deskError}</span>
+            <button
+              type="button"
+              onClick={fetchAgentProfile}
+              className="cursor-pointer rounded-md border border-solid border-view-border bg-view-surface px-2.5 py-1 text-xs font-semibold text-view-text transition-colors hover:bg-view-raised"
+            >
+              Retry
+            </button>
+          </div>
+        ) : (
+          <p role="status" className="m-0 mt-3 flex items-center gap-2 text-sm text-view-muted">
+            <Loader2 size={16} className="spin" /> Loading your call records…
+          </p>
+        )}
+      </div>
+    );
   }
 
   if (!agentData) {
     return (
-      <div data-spc-module-theme style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '80%', padding: '2rem' }}>
-        <div style={{
-          background: 'var(--spc-view-surface)',
-          borderRadius: '16px',
-          padding: '2.5rem',
-          maxWidth: '520px',
-          width: '100%',
-          textAlign: 'center',
-          boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.04)',
-          border: '1px solid var(--spc-view-border)'
-        }}>
-          <div style={{
-            width: '64px',
-            height: '64px',
-            borderRadius: '50%',
-            background: 'var(--spc-view-info-bg)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            margin: '0 auto 1.25rem',
-            color: 'var(--spc-view-info)'
-          }}>
+      <div data-spc-module-theme className="flex min-h-[80%] items-center justify-center p-8">
+        <div className="crm-saas-card w-full max-w-[520px] rounded-2xl border border-solid border-view-border bg-view-surface p-10 text-center shadow-[0_10px_25px_-5px_rgba(0,0,0,0.08),0_8px_10px_-6px_rgba(0,0,0,0.04)]">
+          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-[var(--spc-view-info-bg)] text-[var(--spc-view-info)]">
             <PhoneCall size={32} />
           </div>
-          <span style={{
-            display: 'inline-block',
-            padding: '0.25rem 0.75rem',
-            borderRadius: '9999px',
-            background: 'var(--spc-view-raised)',
-            color: 'var(--spc-view-muted)',
-            fontSize: '0.78rem',
-            fontWeight: 600,
-            marginBottom: '0.75rem',
-            textTransform: 'uppercase',
-            letterSpacing: '0.05em'
-          }}>
+          <span className="mb-3 inline-block rounded-full bg-view-raised px-3 py-1 text-[0.78rem] font-semibold uppercase tracking-[0.05em] text-view-muted">
             {userCompany || 'Workspace Telecalling'}
           </span>
-          <h2 style={{ fontSize: '1.4rem', fontWeight: 700, color: 'var(--spc-view-text)', marginBottom: '0.5rem' }}>
+          <h2 className="m-0 mb-2 text-[1.4rem] font-bold text-view-text">
             Telecalling Desk Activation
           </h2>
-          <p style={{ color: 'var(--spc-view-muted)', fontSize: '0.9rem', lineHeight: 1.5, marginBottom: '1.75rem' }}>
+          <p className="m-0 mb-7 text-[0.9rem] leading-[1.5] text-view-muted">
             Welcome to your workspace Telecalling Desk. Click below to activate your telecalling extension and start tracking customer calls, dialer history, and calling analytics.
           </p>
           <button
             onClick={handleSelfActivate}
             disabled={activating}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.5rem',
-              width: '100%',
-              padding: '0.85rem 1.5rem',
-              borderRadius: '10px',
-              background: 'var(--spc-view-action)',
-              color: 'white',
-              fontWeight: 600,
-              fontSize: '0.95rem',
-              border: 'none',
-              cursor: activating ? 'not-allowed' : 'pointer',
-              boxShadow: '0 4px 6px -1px rgba(37, 99, 235, 0.25)',
-              opacity: activating ? 0.7 : 1,
-              transition: 'all 0.15s ease-in-out'
-            }}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-[10px] border-0 bg-[var(--spc-view-action,var(--accent-color))] px-6 py-[0.85rem] text-[0.95rem] font-semibold text-[var(--crm-theme-on-accent,#ffffff)] shadow-[0_4px_6px_-1px_rgba(37,99,235,0.25)] transition-all duration-150 ease-in-out enabled:cursor-pointer enabled:hover:bg-[var(--spc-view-action-hover,var(--accent-hover))] disabled:cursor-not-allowed disabled:opacity-70"
           >
             {activating ? (
               <>
@@ -433,31 +402,31 @@ export default function CallCenterModule({ userId, userCompany = '', tenantId = 
   }
 
   return (
-    <div data-spc-module-theme style={{ padding: '1rem', height: '100%', overflowY: 'auto', background: 'var(--spc-view-canvas)' }}>
+    <div data-spc-module-theme className="h-full overflow-y-auto bg-view-canvas p-4">
       {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '1rem' }}>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--spc-view-text)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <PhoneCall size={26} color="#3b82f6" /> Telecalling Dashboard
+          <h1 className="m-0 flex items-center gap-2 text-[1.5rem] font-bold text-view-text">
+            <PhoneCall size={26} className="text-[var(--spc-view-info,#3b82f6)]" /> Telecalling Dashboard
           </h1>
-          <p style={{ color: 'var(--spc-view-muted)', fontSize: '0.85rem', marginTop: '0.2rem' }}>
+          <p className="m-0 mt-[0.2rem] text-[0.85rem] text-view-muted">
             Agent: <strong>{agentData.display_name || 'Agent'}</strong> | SIP: {agentData.plivo_sip_uri || 'Not Assigned'}
           </p>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'var(--spc-view-surface)', padding: '0.45rem 1rem', borderRadius: '24px', border: '1px solid var(--spc-view-border)', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
-          <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: agentStatus === 'available' ? 'var(--spc-view-success-fill)' : '#cbd5e1' }} />
-          <span style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--spc-view-text)' }}>
+        <div className="flex items-center gap-2 rounded-3xl border border-solid border-view-border bg-view-surface px-4 py-[0.45rem] shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
+          <div className={`h-2.5 w-2.5 rounded-full ${agentStatus === 'available' ? 'bg-[var(--spc-view-success-fill)]' : 'bg-line-strong'}`} />
+          <span className="text-[0.85rem] font-semibold text-view-text">
             {agentStatus === 'available' ? 'Agent Ready' : 'Offline'}
           </span>
         </div>
       </div>
 
       {/* Controls Bar: Search, Quick IST Date Presets, Excel Export, Refresh, Total Records */}
-      <div style={{ background: 'var(--spc-view-surface)', borderRadius: '12px', padding: '0.85rem 1rem', marginBottom: '1rem', boxShadow: '0 1px 3px rgba(0,0,0,0.06)', border: '1px solid var(--spc-view-border)', display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
+      <div className="crm-saas-card mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-solid border-view-border bg-view-surface px-4 py-[0.85rem] shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
         
         {/* Search */}
-        <div style={{ position: 'relative', flex: 1, minWidth: '180px' }}>
-          <Search size={15} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--spc-view-muted)' }} />
+        <div className="relative min-w-[180px] flex-1">
+          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-view-muted" />
           <input
             placeholder="Search customer number..."
             value={search}
@@ -465,29 +434,21 @@ export default function CallCenterModule({ userId, userCompany = '', tenantId = 
               setSearch(e.target.value);
               setPage(0);
             }}
-            style={{ width: '100%', padding: '0.5rem 1rem 0.5rem 2.25rem', borderRadius: '8px', border: '1px solid var(--spc-view-border)', fontSize: '0.85rem', background: 'var(--spc-view-surface)', boxSizing: 'border-box' }}
+            className="box-border w-full rounded-lg border border-solid border-view-border bg-view-surface py-2 pl-9 pr-4 text-[0.85rem] text-view-text outline-none transition-colors focus:border-[var(--spc-view-accent,var(--accent-color))]"
           />
         </div>
 
         {/* Quick Date Presets (Strict IST) */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', background: 'var(--spc-view-canvas)', padding: '0.35rem 0.6rem', borderRadius: '8px', border: '1px solid var(--spc-view-border)' }}>
-            <Calendar size={14} color="#64748b" />
+        <div className="flex flex-wrap items-center gap-[0.4rem]">
+          <div className="flex items-center gap-[0.35rem] rounded-lg border border-solid border-view-border bg-view-canvas px-[0.6rem] py-[0.35rem]">
+            <Calendar size={14} className="text-view-muted" />
             <select
               value={datePreset}
               onChange={(e) => {
                 setDatePreset(e.target.value);
                 setPage(0);
               }}
-              style={{
-                border: 'none',
-                background: 'transparent',
-                fontSize: '0.82rem',
-                fontWeight: 600,
-                color: 'var(--spc-view-text)',
-                cursor: 'pointer',
-                outline: 'none'
-              }}
+              className="cursor-pointer border-0 bg-transparent text-[0.82rem] font-semibold text-view-text outline-none"
             >
               <option value="all">📅 All Time</option>
               <option value="today">⚡ Today (IST)</option>
@@ -500,19 +461,19 @@ export default function CallCenterModule({ userId, userCompany = '', tenantId = 
           </div>
 
           {datePreset === 'custom' && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+            <div className="flex items-center gap-[0.3rem]">
               <input
                 type="date"
                 value={customStartDate}
                 onChange={(e) => { setCustomStartDate(e.target.value); setPage(0); }}
-                style={{ padding: '0.35rem 0.5rem', borderRadius: '6px', border: '1px solid var(--spc-view-border)', fontSize: '0.8rem', background: 'var(--spc-view-surface)' }}
+                className="rounded-md border border-solid border-view-border bg-view-surface px-2 py-[0.35rem] text-[0.8rem] text-view-text outline-none focus:border-[var(--spc-view-accent,var(--accent-color))]"
               />
-              <span style={{ fontSize: '0.8rem', color: 'var(--spc-view-muted)' }}>to</span>
+              <span className="text-[0.8rem] text-view-muted">to</span>
               <input
                 type="date"
                 value={customEndDate}
                 onChange={(e) => { setCustomEndDate(e.target.value); setPage(0); }}
-                style={{ padding: '0.35rem 0.5rem', borderRadius: '6px', border: '1px solid var(--spc-view-border)', fontSize: '0.8rem', background: 'var(--spc-view-surface)' }}
+                className="rounded-md border border-solid border-view-border bg-view-surface px-2 py-[0.35rem] text-[0.8rem] text-view-text outline-none focus:border-[var(--spc-view-accent,var(--accent-color))]"
               />
             </div>
           )}
@@ -522,12 +483,7 @@ export default function CallCenterModule({ userId, userCompany = '', tenantId = 
         <button 
           onClick={exportToExcel} 
           disabled={exportingExcel || recentCalls.length === 0}
-          style={{ 
-            display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.5rem 0.85rem', 
-            background: 'var(--spc-view-action)', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer',
-            fontWeight: 600, fontSize: '0.82rem', opacity: (exportingExcel || recentCalls.length === 0) ? 0.6 : 1,
-            boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
-          }}
+          className="flex cursor-pointer items-center gap-[0.4rem] rounded-lg border-0 bg-[var(--spc-view-action,var(--accent-color))] px-[0.85rem] py-2 text-[0.82rem] font-semibold text-[var(--crm-theme-on-accent,#ffffff)] shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition-colors enabled:hover:bg-[var(--spc-view-action-hover,var(--accent-hover))] disabled:cursor-not-allowed disabled:opacity-60"
           title="Export displayed call records to Excel"
         >
           <FileSpreadsheet size={14} /> {exportingExcel ? 'Exporting...' : 'Export Excel'}
@@ -541,30 +497,26 @@ export default function CallCenterModule({ userId, userCompany = '', tenantId = 
             }
           }} 
           disabled={callsLoading}
-          style={{ 
-            display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.5rem 0.85rem', 
-            background: 'var(--spc-view-action)', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer',
-            fontWeight: 600, fontSize: '0.82rem', boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
-          }}
+          className="flex cursor-pointer items-center gap-[0.4rem] rounded-lg border-0 bg-[var(--spc-view-action,var(--accent-color))] px-[0.85rem] py-2 text-[0.82rem] font-semibold text-[var(--crm-theme-on-accent,#ffffff)] shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition-colors enabled:hover:bg-[var(--spc-view-action-hover,var(--accent-hover))] disabled:cursor-not-allowed disabled:opacity-60"
         >
           <RefreshCw size={14} className={callsLoading ? 'spin' : ''} /> Refresh
         </button>
 
         {/* Total Records Badge */}
-        <span style={{ color: 'var(--spc-view-muted)', fontSize: '0.82rem', background: 'var(--spc-view-raised)', padding: '0.4rem 0.75rem', borderRadius: '6px' }}>
-          Total: <strong style={{ color: 'var(--spc-view-text)' }}>{totalCalls}</strong>
+        <span className="rounded-md bg-view-raised px-3 py-[0.4rem] text-[0.82rem] text-view-muted tabular-nums">
+          Total: <strong className="text-view-text">{totalCalls}</strong>
         </span>
       </div>
 
-      {deskError && <div role="alert" style={{ padding: 12, color: "var(--spc-view-danger)" }}>{deskError}</div>}
+      {deskError && <div role="alert" className="p-3 text-sm text-[var(--spc-view-danger)]">{deskError}</div>}
       {/* Main Call Logs Card */}
-      <div style={{ background: 'var(--spc-view-surface)', borderRadius: '12px', boxShadow: '0 1px 3px rgba(0,0,0,0.06)', border: '1px solid var(--spc-view-border)', overflow: 'hidden' }}>
-        <div style={{ padding: '0.85rem 1.25rem', borderBottom: '1px solid var(--spc-view-border)', background: 'var(--spc-view-canvas)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-          <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--spc-view-text)', display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0 }}>
-            <Clock size={16} color="#3b82f6" /> My Call Logs
+      <div className="crm-saas-card overflow-hidden rounded-xl border border-solid border-view-border bg-view-surface shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-0 border-b border-solid border-view-border bg-view-canvas px-5 py-[0.85rem]">
+          <h3 className="m-0 flex items-center gap-2 text-[1rem] font-semibold text-view-text">
+            <Clock size={16} className="text-[var(--spc-view-info,#3b82f6)]" /> My Call Logs
           </h3>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <span style={{ fontSize: '0.8rem', color: 'var(--spc-view-muted)' }}>
+          <div className="flex items-center gap-3">
+            <span className="text-[0.8rem] text-view-muted">
               Strict IST (Asia/Kolkata)
             </span>
             <TableViewToggle view={callLogView} onChange={setCallLogView} />
@@ -573,60 +525,60 @@ export default function CallCenterModule({ userId, userCompany = '', tenantId = 
 
         {/* Responsive Table with Draggable Resizable Columns */}
         <div style={tableScroll}>
-          <MobileTableView id="CallCenter/CallCenterModule-1" view={callLogView} hideToggle={true}><table style={{ width: '100%', minWidth: `${Math.max(1185, getTotalTableWidth())}px`, tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.85rem' }}>
+          <MobileTableView id="CallCenter/CallCenterModule-1" view={callLogView} hideToggle={true}><table style={{ minWidth: `${Math.max(1185, getTotalTableWidth())}px` }} className="w-full table-fixed border-collapse text-left text-[0.85rem]">
             <thead style={stickyHeader}>
-              <tr style={{ fontSize: '0.76rem', textTransform: 'uppercase', color: 'var(--text-secondary, #64748b)', borderBottom: '1px solid var(--spc-view-border)', letterSpacing: '0.04em' }}>
-                <th style={{ width: `${colWidths.time}px`, padding: '0.65rem 0.75rem', fontWeight: 700, ...stickyHeader, boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                    <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25, fontSize: '0.78rem' }}>Calling Timestamp</span>
+              <tr className="border-0 border-b border-solid border-view-border text-[0.76rem] uppercase tracking-[0.04em] text-view-muted">
+                <th style={{ width: `${colWidths.time}px`, ...stickyHeader }} className="box-border px-3 py-[0.65rem] align-middle font-bold">
+                  <div className="flex items-center justify-between pr-2">
+                    <span className="whitespace-normal break-words text-[0.78rem] leading-[1.25]">Calling Timestamp</span>
                   </div>
                   <ColumnResizer colKey="time" isResizing={resizingCol === 'time'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                 </th>
-                <th style={{ width: `${colWidths.direction}px`, padding: '0.65rem 0.75rem', fontWeight: 700, ...stickyHeader, boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                    <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25, fontSize: '0.78rem' }}>Direction</span>
+                <th style={{ width: `${colWidths.direction}px`, ...stickyHeader }} className="box-border px-3 py-[0.65rem] align-middle font-bold">
+                  <div className="flex items-center justify-between pr-2">
+                    <span className="whitespace-normal break-words text-[0.78rem] leading-[1.25]">Direction</span>
                   </div>
                   <ColumnResizer colKey="direction" isResizing={resizingCol === 'direction'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                 </th>
-                <th style={{ width: `${colWidths.customer}px`, padding: '0.65rem 0.75rem', fontWeight: 700, ...stickyHeader, boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                    <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25, fontSize: '0.78rem' }}>Customer Number</span>
+                <th style={{ width: `${colWidths.customer}px`, ...stickyHeader }} className="box-border px-3 py-[0.65rem] align-middle font-bold">
+                  <div className="flex items-center justify-between pr-2">
+                    <span className="whitespace-normal break-words text-[0.78rem] leading-[1.25]">Customer Number</span>
                   </div>
                   <ColumnResizer colKey="customer" isResizing={resizingCol === 'customer'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                 </th>
-                <th style={{ width: `${colWidths.status}px`, padding: '0.65rem 0.75rem', fontWeight: 700, ...stickyHeader, boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                    <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25, fontSize: '0.78rem' }}>Status</span>
+                <th style={{ width: `${colWidths.status}px`, ...stickyHeader }} className="box-border px-3 py-[0.65rem] align-middle font-bold">
+                  <div className="flex items-center justify-between pr-2">
+                    <span className="whitespace-normal break-words text-[0.78rem] leading-[1.25]">Status</span>
                   </div>
                   <ColumnResizer colKey="status" isResizing={resizingCol === 'status'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                 </th>
-                <th style={{ width: `${colWidths.answer_time}px`, padding: '0.65rem 0.75rem', fontWeight: 700, ...stickyHeader, boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                    <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25, fontSize: '0.78rem' }}>Answer Time (IST)</span>
+                <th style={{ width: `${colWidths.answer_time}px`, ...stickyHeader }} className="box-border px-3 py-[0.65rem] align-middle font-bold">
+                  <div className="flex items-center justify-between pr-2">
+                    <span className="whitespace-normal break-words text-[0.78rem] leading-[1.25]">Answer Time (IST)</span>
                   </div>
                   <ColumnResizer colKey="answer_time" isResizing={resizingCol === 'answer_time'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                 </th>
-                <th style={{ width: `${colWidths.end_time}px`, padding: '0.65rem 0.75rem', fontWeight: 700, ...stickyHeader, boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                    <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25, fontSize: '0.78rem' }}>End Time (IST)</span>
+                <th style={{ width: `${colWidths.end_time}px`, ...stickyHeader }} className="box-border px-3 py-[0.65rem] align-middle font-bold">
+                  <div className="flex items-center justify-between pr-2">
+                    <span className="whitespace-normal break-words text-[0.78rem] leading-[1.25]">End Time (IST)</span>
                   </div>
                   <ColumnResizer colKey="end_time" isResizing={resizingCol === 'end_time'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                 </th>
-                <th style={{ width: `${colWidths.ringing}px`, padding: '0.65rem 0.75rem', fontWeight: 700, ...stickyHeader, boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                    <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25, fontSize: '0.78rem' }}>Ringing Duration</span>
+                <th style={{ width: `${colWidths.ringing}px`, ...stickyHeader }} className="box-border px-3 py-[0.65rem] align-middle font-bold">
+                  <div className="flex items-center justify-between pr-2">
+                    <span className="whitespace-normal break-words text-[0.78rem] leading-[1.25]">Ringing Duration</span>
                   </div>
                   <ColumnResizer colKey="ringing" isResizing={resizingCol === 'ringing'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                 </th>
-                <th style={{ width: `${colWidths.talk}px`, padding: '0.65rem 0.75rem', fontWeight: 700, ...stickyHeader, boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                    <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25, fontSize: '0.78rem' }}>Talk Duration</span>
+                <th style={{ width: `${colWidths.talk}px`, ...stickyHeader }} className="box-border px-3 py-[0.65rem] align-middle font-bold">
+                  <div className="flex items-center justify-between pr-2">
+                    <span className="whitespace-normal break-words text-[0.78rem] leading-[1.25]">Talk Duration</span>
                   </div>
                   <ColumnResizer colKey="talk" isResizing={resizingCol === 'talk'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                 </th>
-                <th style={{ width: `${colWidths.recording}px`, padding: '0.65rem 0.75rem', fontWeight: 700, ...stickyHeader, boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                    <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25, fontSize: '0.78rem' }}>Recording</span>
+                <th style={{ width: `${colWidths.recording}px`, ...stickyHeader }} className="box-border px-3 py-[0.65rem] align-middle font-bold">
+                  <div className="flex items-center justify-between pr-2">
+                    <span className="whitespace-normal break-words text-[0.78rem] leading-[1.25]">Recording</span>
                   </div>
                   <ColumnResizer colKey="recording" isResizing={resizingCol === 'recording'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                 </th>
@@ -635,80 +587,70 @@ export default function CallCenterModule({ userId, userCompany = '', tenantId = 
             <tbody>
               {callsLoading && !recentCalls.length ? (
                 <tr>
-                  <td colSpan={9} style={{ padding: '3rem', textAlign: 'center' }}>
-                    <Loader2 className="spin" size={24} color="#3b82f6" style={{ margin: '0 auto 0.5rem' }} />
-                    <div style={{ color: 'var(--spc-view-muted)', fontSize: '0.85rem' }}>Loading call records...</div>
+                  <td colSpan={9} className="p-12 text-center">
+                    <Loader2 className="spin mx-auto mb-2 block text-[var(--spc-view-info,#3b82f6)]" size={24} />
+                    <div className="text-[0.85rem] text-view-muted">Loading call records...</div>
                   </td>
                 </tr>
               ) : recentCalls.length === 0 ? (
                 <tr>
-                  <td colSpan={9} style={{ padding: '3rem', textAlign: 'center', color: 'var(--spc-view-muted)' }}>
+                  <td colSpan={9} className="p-12 text-center text-view-muted">
                     No call records found for the selected criteria.
                   </td>
                 </tr>
               ) : (
                 recentCalls.map((call, idx) => (
-                  <tr key={call.id || `call-${idx}`} style={{ borderBottom: '1px solid var(--spc-view-border)', background: idx % 2 === 0 ? 'var(--spc-view-surface)' : 'var(--spc-view-canvas)' }}>
+                  <tr
+                    key={call.id || `call-${idx}`}
+                    className={`border-0 border-b border-solid border-view-border ${idx % 2 === 0 ? 'bg-view-surface' : 'bg-view-canvas'}`}
+                  >
                     {/* Calling Timestamp */}
-                    <td style={{ width: `${colWidths.time}px`, padding: '0.75rem 1rem', color: 'var(--spc-view-muted)', whiteSpace: 'nowrap', fontSize: '0.82rem', overflow: 'hidden', textOverflow: 'ellipsis', boxSizing: 'border-box' }} title={fmtDate(call.created_at || call.start_time)}>
+                    <td style={{ width: `${colWidths.time}px` }} className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-4 py-3 text-[0.82rem] text-view-muted tabular-nums" title={fmtDate(call.created_at || call.start_time)}>
                       {fmtDate(call.created_at || call.start_time)}
                     </td>
 
                     {/* Direction */}
-                    <td style={{ width: `${colWidths.direction}px`, padding: '0.75rem 1rem', whiteSpace: 'nowrap', boxSizing: 'border-box' }} title={call.direction || 'outbound'}>
+                    <td style={{ width: `${colWidths.direction}px` }} className="box-border whitespace-nowrap px-4 py-3" title={call.direction || 'outbound'}>
                       {directionBadge(call.direction || 'outbound')}
                     </td>
 
                     {/* Customer */}
-                    <td style={{ width: `${colWidths.customer}px`, padding: '0.75rem 1rem', fontWeight: 600, color: 'var(--spc-view-text)', fontFamily: 'monospace', fontSize: '0.85rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', boxSizing: 'border-box' }} title={call.customer_number || '—'}>
+                    <td style={{ width: `${colWidths.customer}px` }} className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-4 py-3 font-mono text-[0.85rem] font-semibold text-view-text tabular-nums" title={call.customer_number || '—'}>
                       {call.customer_number || '—'}
                     </td>
 
                     {/* Status */}
-                    <td style={{ width: `${colWidths.status}px`, padding: '0.75rem 1rem', whiteSpace: 'nowrap', boxSizing: 'border-box' }} title={call.status || '—'}>
+                    <td style={{ width: `${colWidths.status}px` }} className="box-border whitespace-nowrap px-4 py-3" title={call.status || '—'}>
                       {callStatusBadge(call.status)}
                     </td>
 
                     {/* Answer Time (IST) */}
-                    <td style={{ width: `${colWidths.answer_time}px`, padding: '0.75rem 1rem', color: 'var(--spc-view-muted)', whiteSpace: 'nowrap', fontSize: '0.82rem', overflow: 'hidden', textOverflow: 'ellipsis', boxSizing: 'border-box' }} title={fmtDate(call.agent_answer_time || call.customer_answer_time)}>
+                    <td style={{ width: `${colWidths.answer_time}px` }} className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-4 py-3 text-[0.82rem] text-view-muted tabular-nums" title={fmtDate(call.agent_answer_time || call.customer_answer_time)}>
                       {fmtDate(call.agent_answer_time || call.customer_answer_time)}
                     </td>
 
                     {/* End Time (IST) */}
-                    <td style={{ width: `${colWidths.end_time}px`, padding: '0.75rem 1rem', color: 'var(--spc-view-muted)', whiteSpace: 'nowrap', fontSize: '0.82rem', overflow: 'hidden', textOverflow: 'ellipsis', boxSizing: 'border-box' }} title={fmtDate(call.end_time)}>
+                    <td style={{ width: `${colWidths.end_time}px` }} className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-4 py-3 text-[0.82rem] text-view-muted tabular-nums" title={fmtDate(call.end_time)}>
                       {fmtDate(call.end_time)}
                     </td>
 
                     {/* Ringing Duration */}
-                    <td style={{ width: `${colWidths.ringing}px`, padding: '0.75rem 1rem', color: 'var(--spc-view-muted)', fontSize: '0.82rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', boxSizing: 'border-box' }} title={call.ringing_duration_sec != null ? `${call.ringing_duration_sec}s` : '—'}>
+                    <td style={{ width: `${colWidths.ringing}px` }} className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-4 py-3 text-[0.82rem] text-view-muted tabular-nums" title={call.ringing_duration_sec != null ? `${call.ringing_duration_sec}s` : '—'}>
                       {call.ringing_duration_sec != null ? `${call.ringing_duration_sec}s` : '—'}
                     </td>
 
                     {/* Talk Duration */}
-                    <td style={{ width: `${colWidths.talk}px`, padding: '0.75rem 1rem', color: 'var(--spc-view-text)', fontWeight: 500, fontSize: '0.82rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', boxSizing: 'border-box' }} title={call.talk_duration_sec != null ? `${call.talk_duration_sec}s` : '—'}>
+                    <td style={{ width: `${colWidths.talk}px` }} className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-4 py-3 text-[0.82rem] font-medium text-view-text tabular-nums" title={call.talk_duration_sec != null ? `${call.talk_duration_sec}s` : '—'}>
                       {call.talk_duration_sec != null ? `${call.talk_duration_sec}s` : '—'}
                     </td>
 
                     {/* Recording Audio & Download */}
-                    <td style={{ width: `${colWidths.recording}px`, padding: '0.75rem 1rem', fontSize: '0.82rem', whiteSpace: 'nowrap', boxSizing: 'border-box' }}>
+                    <td style={{ width: `${colWidths.recording}px` }} className="box-border whitespace-nowrap px-4 py-3 text-[0.82rem]">
                       {call.recording_url ? (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                        <div className="flex items-center gap-[0.4rem]">
                           <button
                             onClick={() => togglePlay(call.id, call.recording_url)}
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              width: '28px',
-                              height: '28px',
-                              borderRadius: '50%',
-                              border: 'none',
-                              background: playingCallId === call.id ? 'var(--spc-view-danger-fill)' : '#1e3a8a',
-                              color: 'white',
-                              cursor: 'pointer',
-                              boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
-                              transition: 'all 0.2s'
-                            }}
+                            className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border-0 text-[var(--crm-theme-on-accent,#ffffff)] shadow-[0_1px_3px_rgba(0,0,0,0.1)] transition-all duration-200 ${playingCallId === call.id ? 'bg-[var(--spc-view-danger-fill,#b91c1c)] hover:opacity-90' : 'bg-[var(--spc-view-action,var(--accent-color))] hover:bg-[var(--spc-view-action-hover,var(--accent-hover))]'}`}
                             title={playingCallId === call.id ? 'Pause Recording' : 'Play Recording'}
                           >
                             {playingCallId === call.id ? <Pause size={12} /> : <Play size={12} />}
@@ -719,27 +661,14 @@ export default function CallCenterModule({ userId, userCompany = '', tenantId = 
                             download={`recording_${call.id || idx}.mp3`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              width: '28px',
-                              height: '28px',
-                              borderRadius: '50%',
-                              border: '1px solid var(--spc-view-border)',
-                              background: 'var(--spc-view-surface)',
-                              color: 'var(--spc-view-muted)',
-                              cursor: 'pointer',
-                              boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
-                              transition: 'all 0.2s'
-                            }}
+                            className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-solid border-view-border bg-view-surface text-view-muted no-underline shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition-all duration-200 hover:bg-view-raised hover:text-view-text"
                             title="Download Recording"
                           >
                             <Download size={12} />
                           </a>
                         </div>
                       ) : (
-                        <span style={{ color: 'var(--spc-view-muted)' }}>—</span>
+                        <span className="text-view-muted">—</span>
                       )}
                     </td>
                   </tr>

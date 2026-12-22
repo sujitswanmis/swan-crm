@@ -32,13 +32,13 @@ const MIN_AUDIT_LOGS_COL_WIDTHS = {
 };
 
 const PLATFORM_STYLES = {
-  'Windows App': { label: 'Windows App', icon: Monitor, color: '#4f46e5', bg: 'rgba(79, 70, 229, 0.11)', border: 'rgba(79, 70, 229, 0.28)' },
-  'macOS App': { label: 'macOS App', icon: Monitor, color: '#4f46e5', bg: 'rgba(79, 70, 229, 0.11)', border: 'rgba(79, 70, 229, 0.28)' },
-  'Android App': { label: 'Android App', icon: Smartphone, color: '#059669', bg: 'rgba(16, 185, 129, 0.12)', border: 'rgba(16, 185, 129, 0.28)' },
-  'iOS App': { label: 'iOS App', icon: Smartphone, color: '#0284c7', bg: 'rgba(2, 132, 199, 0.11)', border: 'rgba(2, 132, 199, 0.28)' },
-  'Web App': { label: 'Web App', icon: Globe, color: '#2563eb', bg: 'rgba(37, 99, 235, 0.11)', border: 'rgba(37, 99, 235, 0.28)' },
-  'System': { label: 'System', icon: Cpu, color: '#d97706', bg: 'rgba(245, 158, 11, 0.12)', border: 'rgba(245, 158, 11, 0.30)' },
-  'Legacy / N/A': { label: 'Legacy / N/A', icon: Clock, color: '#64748b', bg: 'rgba(100, 116, 139, 0.11)', border: 'rgba(100, 116, 139, 0.25)' }
+  'Windows App': { label: 'Windows App', icon: Monitor, badgeClass: 'bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 border border-solid border-indigo-500/25' },
+  'macOS App': { label: 'macOS App', icon: Monitor, badgeClass: 'bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 border border-solid border-indigo-500/25' },
+  'Android App': { label: 'Android App', icon: Smartphone, badgeClass: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-solid border-emerald-500/25' },
+  'iOS App': { label: 'iOS App', icon: Smartphone, badgeClass: 'bg-sky-500/12 text-sky-700 dark:text-sky-300 border border-solid border-sky-500/25' },
+  'Web App': { label: 'Web App', icon: Globe, badgeClass: 'bg-blue-500/12 text-blue-700 dark:text-blue-300 border border-solid border-blue-500/25' },
+  'System': { label: 'System', icon: Cpu, badgeClass: 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-solid border-amber-500/25' },
+  'Legacy / N/A': { label: 'Legacy / N/A', icon: Clock, badgeClass: 'bg-slate-500/12 text-slate-700 dark:text-slate-300 border border-solid border-slate-500/25' }
 };
 
 function getPlatformBadge(platform = '') {
@@ -71,51 +71,51 @@ function getAuditLogModule(log) {
   const combined = `${act} ${tgt}`;
 
   if (combined.includes('checklist')) {
-    return { name: 'Smart Checklist', color: '#0891b2', bg: 'rgba(8, 145, 178, 0.11)', border: 'rgba(8, 145, 178, 0.28)' };
+    return { name: 'Smart Checklist', badgeClass: 'bg-teal-500/12 text-teal-700 dark:text-teal-300 border border-solid border-teal-500/25' };
   }
   if (combined.includes('delegat')) {
-    return { name: 'Task Delegation', color: '#4f46e5', bg: 'rgba(79, 70, 229, 0.11)', border: 'rgba(79, 70, 229, 0.28)' };
+    return { name: 'Task Delegation', badgeClass: 'bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 border border-solid border-indigo-500/25' };
   }
   if (combined.includes('planner') || combined.includes('carry forward task')) {
-    return { name: 'Task Planner', color: '#0d9488', bg: 'rgba(13, 148, 136, 0.11)', border: 'rgba(13, 148, 136, 0.28)' };
+    return { name: 'Task Planner', badgeClass: 'bg-teal-500/12 text-teal-700 dark:text-teal-300 border border-solid border-teal-500/25' };
   }
   if (combined.includes('field task') || combined.includes('field visit') || combined.includes('custom form') || combined.includes('form studio')) {
-    return { name: 'Field Force', color: '#0284c7', bg: 'rgba(2, 132, 199, 0.11)', border: 'rgba(2, 132, 199, 0.28)' };
+    return { name: 'Field Force', badgeClass: 'bg-sky-500/12 text-sky-700 dark:text-sky-300 border border-solid border-sky-500/25' };
   }
   if (combined.includes('punch') || combined.includes('attendance') || combined.includes('regularization') || combined.includes('leave') || combined.includes('holiday') || combined.includes('geofence')) {
-    return { name: 'Attendance & Leave', color: '#059669', bg: 'rgba(16, 185, 129, 0.12)', border: 'rgba(16, 185, 129, 0.28)' };
+    return { name: 'Attendance & Leave', badgeClass: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-solid border-emerald-500/25' };
   }
   if (combined.includes('workflow')) {
-    return { name: 'Workflow Builder', color: '#7c3aed', bg: 'rgba(124, 58, 237, 0.11)', border: 'rgba(124, 58, 237, 0.28)' };
+    return { name: 'Workflow Builder', badgeClass: 'bg-violet-500/12 text-violet-700 dark:text-violet-300 border border-solid border-violet-500/25' };
   }
   if (combined.includes('recruit') || combined.includes('candidate') || combined.includes('position') || combined.includes('vacancy')) {
-    return { name: 'Recruitment & HR', color: '#db2777', bg: 'rgba(219, 39, 119, 0.11)', border: 'rgba(219, 39, 119, 0.28)' };
+    return { name: 'Recruitment & HR', badgeClass: 'bg-pink-500/12 text-pink-700 dark:text-pink-300 border border-solid border-pink-500/25' };
   }
   if (combined.includes('party') || combined.includes('end customer') || combined.includes('order') || combined.includes('dispatch') || combined.includes('complaint') || combined.includes('ticket')) {
-    return { name: 'Party & Orders', color: '#d97706', bg: 'rgba(245, 158, 11, 0.12)', border: 'rgba(245, 158, 11, 0.28)' };
+    return { name: 'Party & Orders', badgeClass: 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-solid border-amber-500/25' };
   }
   if (combined.includes('whatsapp') || combined.includes('email') || combined.includes('smtp') || combined.includes('sms') || combined.includes('rcs') || combined.includes('campaign') || combined.includes('message template') || combined.includes('admin message')) {
-    return { name: 'Messaging & Email', color: '#16a34a', bg: 'rgba(22, 163, 74, 0.11)', border: 'rgba(22, 163, 74, 0.28)' };
+    return { name: 'Messaging & Email', badgeClass: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-solid border-emerald-500/25' };
   }
   if (combined.includes('call') || combined.includes('dial') || combined.includes('ivr')) {
-    return { name: 'Call Center', color: '#0284c7', bg: 'rgba(2, 132, 199, 0.11)', border: 'rgba(2, 132, 199, 0.28)' };
+    return { name: 'Call Center', badgeClass: 'bg-sky-500/12 text-sky-700 dark:text-sky-300 border border-solid border-sky-500/25' };
   }
   if (combined.includes('login') || combined.includes('logout') || combined.includes('session') || combined.includes('impersonat') || combined.includes('restore admin') || combined.includes('break')) {
-    return { name: 'Auth & Session', color: '#7c3aed', bg: 'rgba(124, 58, 237, 0.11)', border: 'rgba(124, 58, 237, 0.28)' };
+    return { name: 'Auth & Session', badgeClass: 'bg-violet-500/12 text-violet-700 dark:text-violet-300 border border-solid border-violet-500/25' };
   }
   if (combined.includes('role') || combined.includes('permission') || combined.includes('password') || combined.includes('user') || combined.includes('team') || combined.includes('employee')) {
-    return { name: 'User & Access', color: '#ea580c', bg: 'rgba(234, 88, 12, 0.11)', border: 'rgba(234, 88, 12, 0.28)' };
+    return { name: 'User & Access', badgeClass: 'bg-orange-500/12 text-orange-700 dark:text-orange-300 border border-solid border-orange-500/25' };
   }
   if (combined.includes('lead') || combined.includes('stage changed') || combined.includes('add note') || combined.includes('follow-up') || combined.includes('claim reporting') || combined.includes('pipeline')) {
-    return { name: 'Leads & CRM', color: '#2563eb', bg: 'rgba(37, 99, 235, 0.11)', border: 'rgba(37, 99, 235, 0.28)' };
+    return { name: 'Leads & CRM', badgeClass: 'bg-blue-500/12 text-blue-700 dark:text-blue-300 border border-solid border-blue-500/25' };
   }
   if (combined.includes('setting') || combined.includes('profile') || combined.includes('config') || combined.includes('branch') || combined.includes('department') || combined.includes('product') || combined.includes('offline') || combined.includes('custom field') || combined.includes('notification')) {
-    return { name: 'Settings & Config', color: '#64748b', bg: 'rgba(100, 116, 139, 0.12)', border: 'rgba(100, 116, 139, 0.28)' };
+    return { name: 'Settings & Config', badgeClass: 'bg-slate-500/12 text-slate-700 dark:text-slate-300 border border-solid border-slate-500/25' };
   }
   if (combined.includes('report') || combined.includes('export') || combined.includes('import') || combined.includes('download')) {
-    return { name: 'Reports & Data', color: '#4f46e5', bg: 'rgba(79, 70, 229, 0.11)', border: 'rgba(79, 70, 229, 0.28)' };
+    return { name: 'Reports & Data', badgeClass: 'bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 border border-solid border-indigo-500/25' };
   }
-  return { name: 'System / Audit', color: '#64748b', bg: 'rgba(100, 116, 139, 0.11)', border: 'rgba(100, 116, 139, 0.25)' };
+  return { name: 'System / Audit', badgeClass: 'bg-slate-500/12 text-slate-700 dark:text-slate-300 border border-solid border-slate-500/25' };
 }
 
 export default function AuditLogsTab({ users = [], currentUserCompany = '', tenantId = null, onRegisterRefresh = null }) {
@@ -250,9 +250,9 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
   return (
     <div className="flex flex-col gap-2.5 w-full">
       {/* Compact Security Audit Command Card */}
-      <div className="rounded-xl bg-surface border border-line shadow-xs overflow-visible">
+      <div className="crm-saas-card overflow-visible">
         {/* Top Row: Title + Subtitle + Event Count together on Left */}
-        <div className="px-3.5 py-2 border-b border-line flex items-center justify-between flex-wrap gap-2">
+        <div className="px-3.5 py-2 border-b border-solid border-line flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <div className="w-8 h-8 rounded-lg bg-accent/12 text-accent ring-1 ring-accent/20 flex items-center justify-center shrink-0">
               <ShieldCheck size={16} />
@@ -260,7 +260,7 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h3 className="m-0 text-[13.5px] font-bold text-ink">Security &amp; User Activity Audit Trail</h3>
-                <span className="inline-flex items-center rounded-full border border-line bg-canvas px-2 py-0.5 text-[11px] font-bold text-ink tabular-nums">
+                <span className="inline-flex items-center rounded-full border border-solid border-line bg-canvas px-2 py-0.5 text-[11px] font-bold text-ink tabular-nums">
                   {Number(totalCount || 0).toLocaleString('en-IN')} Events
                 </span>
               </div>
@@ -272,7 +272,7 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
         </div>
 
         {/* Bottom Filter Bar (Left -> Right): Search -> Date -> Branch -> Module -> Platform | Reset */}
-        <div className="px-3 py-2 bg-canvas/40 flex items-center gap-2 flex-wrap rounded-b-xl">
+        <div className="px-3 py-2 bg-canvas/40 flex items-center gap-2 flex-wrap rounded-b-2xl">
           <form onSubmit={handleSearchSubmit} className="flex items-center gap-1.5 m-0 flex-1 min-w-[200px] sm:max-w-[320px]">
             <div className="relative flex-1 min-w-0">
               <Search size={13.5} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
@@ -281,7 +281,7 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 placeholder="Search user, action, target, IP..."
-                className="w-full h-8 py-0 rounded-lg border border-line bg-surface pl-8 pr-7 text-[12px] text-ink outline-none focus:border-accent transition"
+                className="crm-saas-input w-full h-8 py-0 border border-solid border-line bg-surface pl-8 pr-7 text-[12px] text-ink outline-none focus:border-accent"
               />
               {searchQuery && (
                 <button
@@ -303,8 +303,7 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
             <button
               type="submit"
               data-flat="true"
-              style={{ color: 'var(--crm-theme-on-accent, #ffffff)' }}
-              className="h-8 px-2.5 rounded-lg border-0 bg-accent hover:opacity-95 text-white font-semibold text-[12px] cursor-pointer shadow-xs transition shrink-0"
+              className="crm-saas-btn-primary h-8 px-2.5 border-0 text-[var(--crm-theme-on-accent,#ffffff)] text-[12px] cursor-pointer shrink-0"
             >
               Search
             </button>
@@ -332,7 +331,7 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
             }}
             aria-label="Filter Audit Logs by Branch"
             title="Filter by Branch"
-            className={`h-8 py-0 px-2.5 rounded-lg border text-[12px] font-semibold cursor-pointer outline-none transition w-[calc(50%-0.25rem)] sm:w-auto sm:max-w-[165px] ${
+            className={`h-8 py-0 px-2.5 rounded-lg border border-solid text-[12px] font-semibold cursor-pointer outline-none transition w-[calc(50%-0.25rem)] sm:w-auto sm:max-w-[165px] ${
               selectedBranch !== 'All'
                 ? 'border-accent bg-accent/12 text-accent'
                 : 'border-line bg-surface text-ink'
@@ -352,7 +351,7 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
             }}
             aria-label="Filter Audit Logs by Module"
             title="Filter by Module"
-            className={`h-8 py-0 px-2.5 rounded-lg border text-[12px] font-semibold cursor-pointer outline-none transition w-[calc(50%-0.25rem)] sm:w-auto sm:max-w-[165px] ${
+            className={`h-8 py-0 px-2.5 rounded-lg border border-solid text-[12px] font-semibold cursor-pointer outline-none transition w-[calc(50%-0.25rem)] sm:w-auto sm:max-w-[165px] ${
               moduleFilter !== 'all'
                 ? 'border-accent bg-accent/12 text-accent'
                 : 'border-line bg-surface text-ink'
@@ -371,7 +370,7 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
             }}
             aria-label="Filter Audit Logs by Platform"
             title="Filter by Platform"
-            className={`h-8 py-0 px-2.5 rounded-lg border text-[12px] font-semibold cursor-pointer outline-none transition w-[calc(50%-0.25rem)] sm:w-auto sm:max-w-[145px] ${
+            className={`h-8 py-0 px-2.5 rounded-lg border border-solid text-[12px] font-semibold cursor-pointer outline-none transition w-[calc(50%-0.25rem)] sm:w-auto sm:max-w-[145px] ${
               platformFilter !== 'all'
                 ? 'border-accent bg-accent/12 text-accent'
                 : 'border-line bg-surface text-ink'
@@ -390,7 +389,7 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
               type="button"
               data-flat="true"
               onClick={handleResetFilters}
-              className="h-8 sm:ml-auto inline-flex items-center gap-1 rounded-lg border border-dashed border-rose-500/45 bg-rose-500/10 px-2.5 text-[11.5px] font-semibold text-rose-600 hover:bg-rose-500/15 cursor-pointer transition shrink-0"
+              className="h-8 sm:ml-auto inline-flex items-center gap-1 rounded-lg border border-dashed border-red-500/45 bg-red-500/12 px-2.5 text-[11.5px] font-semibold text-red-700 dark:text-red-300 hover:bg-red-500/20 cursor-pointer transition shrink-0"
             >
               <RotateCcw size={12} />
               <span>Reset</span>
@@ -400,74 +399,67 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
       </div>
 
       {loadError && (
-        <div role="alert" className="px-3.5 py-2.5 rounded-xl border border-rose-500/30 bg-rose-500/12 text-rose-600 text-[12.5px] font-semibold flex items-center gap-2">
+        <div role="alert" className="px-3.5 py-2.5 rounded-xl border border-solid border-red-500/30 bg-red-500/12 text-red-700 dark:text-red-300 text-[12.5px] font-semibold flex items-center gap-2">
           <AlertCircle size={15} className="shrink-0" />
           <span>Could not load audit logs: {loadError}</span>
         </div>
       )}
 
       {/* Logs Table */}
-      <div className="border border-line rounded-xl overflow-hidden bg-surface shadow-xs">
+      <div className="crm-saas-card overflow-hidden">
         <div className="overflow-auto max-h-[calc(100vh-265px)]">
-          <MobileTableView id="audit_logs_tab_view" view={tableView} hideToggle={true}><table style={{ width: '100%', minWidth: logs.length > 0 ? `${getTotalTableWidth()}px` : '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.8rem', tableLayout: 'fixed' }}>
+          <MobileTableView id="audit_logs_tab_view" view={tableView} hideToggle={true}>
+          <table
+            className="w-full border-collapse text-left text-[12.8px] table-fixed"
+            style={{ minWidth: logs.length > 0 ? `${getTotalTableWidth()}px` : '100%' }}
+          >
             <thead>
-              <tr style={{
-                position: 'sticky',
-                top: 0,
-                backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))',
-                boxShadow: 'inset 0 -1px 0 var(--border-light)',
-                borderBottom: '1px solid var(--border-light)',
-                zIndex: 10,
-                color: 'var(--text-secondary)',
-                fontSize: '0.72rem',
-                textTransform: 'uppercase',
-                letterSpacing: '0.04em'
-              }}>
-                <th style={{ width: `${colWidths.timestamp}px`, padding: '0.65rem 0.85rem', position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                    <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Timestamp (IST)</span>
+              <tr className="sticky top-0 z-10 bg-[var(--table-header-bg,var(--th-bg,#f1f5f9))] border-b border-solid border-line shadow-[inset_0_-1px_0_var(--border-light)] text-muted text-[11.5px] uppercase tracking-wider">
+                <th className="sticky top-0 z-10 px-3.5 py-2.5 box-border align-middle bg-[var(--table-header-bg,var(--th-bg,#f1f5f9))] shadow-[inset_0_-1px_0_var(--border-light)]" style={{ width: `${colWidths.timestamp}px` }}>
+                  <div className="flex items-center justify-between pr-2">
+                    <span className="whitespace-normal break-words leading-tight">Timestamp (IST)</span>
                   </div>
                   <ColumnResizer colKey="timestamp" isResizing={resizingCol === 'timestamp'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                 </th>
-                <th style={{ width: `${colWidths.user}px`, padding: '0.65rem 0.85rem', position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                    <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>User / Performer</span>
+                <th className="sticky top-0 z-10 px-3.5 py-2.5 box-border align-middle bg-[var(--table-header-bg,var(--th-bg,#f1f5f9))] shadow-[inset_0_-1px_0_var(--border-light)]" style={{ width: `${colWidths.user}px` }}>
+                  <div className="flex items-center justify-between pr-2">
+                    <span className="whitespace-normal break-words leading-tight">User / Performer</span>
                   </div>
                   <ColumnResizer colKey="user" isResizing={resizingCol === 'user'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                 </th>
-                <th style={{ width: `${colWidths.module}px`, padding: '0.65rem 0.85rem', position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                    <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Module</span>
+                <th className="sticky top-0 z-10 px-3.5 py-2.5 box-border align-middle bg-[var(--table-header-bg,var(--th-bg,#f1f5f9))] shadow-[inset_0_-1px_0_var(--border-light)]" style={{ width: `${colWidths.module}px` }}>
+                  <div className="flex items-center justify-between pr-2">
+                    <span className="whitespace-normal break-words leading-tight">Module</span>
                   </div>
                   <ColumnResizer colKey="module" isResizing={resizingCol === 'module'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                 </th>
-                <th style={{ width: `${colWidths.action}px`, padding: '0.65rem 0.85rem', position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                    <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Action</span>
+                <th className="sticky top-0 z-10 px-3.5 py-2.5 box-border align-middle bg-[var(--table-header-bg,var(--th-bg,#f1f5f9))] shadow-[inset_0_-1px_0_var(--border-light)]" style={{ width: `${colWidths.action}px` }}>
+                  <div className="flex items-center justify-between pr-2">
+                    <span className="whitespace-normal break-words leading-tight">Action</span>
                   </div>
                   <ColumnResizer colKey="action" isResizing={resizingCol === 'action'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                 </th>
-                <th style={{ width: `${colWidths.target}px`, padding: '0.65rem 0.85rem', position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                    <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Target &amp; Details</span>
+                <th className="sticky top-0 z-10 px-3.5 py-2.5 box-border align-middle bg-[var(--table-header-bg,var(--th-bg,#f1f5f9))] shadow-[inset_0_-1px_0_var(--border-light)]" style={{ width: `${colWidths.target}px` }}>
+                  <div className="flex items-center justify-between pr-2">
+                    <span className="whitespace-normal break-words leading-tight">Target &amp; Details</span>
                   </div>
                   <ColumnResizer colKey="target" isResizing={resizingCol === 'target'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                 </th>
-                <th style={{ width: `${colWidths.status}px`, padding: '0.65rem 0.85rem', position: 'sticky', top: 0, zIndex: 10, textAlign: 'center', backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', paddingRight: '8px' }}>
-                    <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Status</span>
+                <th className="sticky top-0 z-10 px-3.5 py-2.5 box-border align-middle text-center bg-[var(--table-header-bg,var(--th-bg,#f1f5f9))] shadow-[inset_0_-1px_0_var(--border-light)]" style={{ width: `${colWidths.status}px` }}>
+                  <div className="flex items-center justify-center pr-2">
+                    <span className="whitespace-normal break-words leading-tight">Status</span>
                   </div>
                   <ColumnResizer colKey="status" isResizing={resizingCol === 'status'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                 </th>
-                <th style={{ width: `${colWidths.platform}px`, padding: '0.65rem 0.85rem', position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                    <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Platform</span>
+                <th className="sticky top-0 z-10 px-3.5 py-2.5 box-border align-middle bg-[var(--table-header-bg,var(--th-bg,#f1f5f9))] shadow-[inset_0_-1px_0_var(--border-light)]" style={{ width: `${colWidths.platform}px` }}>
+                  <div className="flex items-center justify-between pr-2">
+                    <span className="whitespace-normal break-words leading-tight">Platform</span>
                   </div>
                   <ColumnResizer colKey="platform" isResizing={resizingCol === 'platform'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                 </th>
-                <th style={{ width: `${colWidths.ip_address}px`, padding: '0.65rem 0.85rem', position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                    <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>IP Address</span>
+                <th className="sticky top-0 z-10 px-3.5 py-2.5 box-border align-middle bg-[var(--table-header-bg,var(--th-bg,#f1f5f9))] shadow-[inset_0_-1px_0_var(--border-light)]" style={{ width: `${colWidths.ip_address}px` }}>
+                  <div className="flex items-center justify-between pr-2">
+                    <span className="whitespace-normal break-words leading-tight">IP Address</span>
                   </div>
                   <ColumnResizer colKey="ip_address" isResizing={resizingCol === 'ip_address'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                 </th>
@@ -478,7 +470,7 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
                 <tr>
                   <td colSpan={8} className="px-4 py-12 text-center text-muted">
                     <div className="flex flex-col items-center gap-2">
-                      <div className="w-11 h-11 rounded-xl bg-canvas border border-line flex items-center justify-center text-muted">
+                      <div className="w-11 h-11 rounded-xl bg-canvas border border-solid border-line flex items-center justify-center text-muted">
                         <Clock size={22} />
                       </div>
                       <span className="font-semibold text-[13.5px] text-ink">{loadError ? 'Audit data unavailable' : 'No audit events found'}</span>
@@ -504,18 +496,19 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
                   return (
                     <tr
                       key={log.id || idx}
-                      className="border-b border-line transition-colors"
-                      style={{
-                        backgroundColor: idx % 2 === 0 ? 'var(--table-row-odd, var(--bg-surface))' : 'var(--table-row-even, var(--bg-primary))'
-                      }}
+                      className={`border-b border-solid border-line transition-colors ${
+                        idx % 2 === 0
+                          ? 'bg-[var(--table-row-odd,var(--bg-surface))]'
+                          : 'bg-[var(--table-row-even,var(--bg-primary))]'
+                      }`}
                     >
                       {/* Timestamp (IST) */}
-                      <td style={{ width: `${colWidths.timestamp}px`, boxSizing: 'border-box' }} className="px-3.5 py-2.5 align-top text-[11.5px] font-medium text-ink tabular-nums whitespace-normal break-words">
+                      <td style={{ width: `${colWidths.timestamp}px` }} className="box-border px-3.5 py-2.5 align-top text-[11.5px] font-medium text-ink tabular-nums whitespace-normal break-words">
                         {formatISTDateTime(log.created_at || log.timestamp)}
                       </td>
 
                       {/* User / Performer */}
-                      <td style={{ width: `${colWidths.user}px`, boxSizing: 'border-box' }} className="px-3.5 py-2.5 align-top">
+                      <td style={{ width: `${colWidths.user}px` }} className="box-border px-3.5 py-2.5 align-top">
                         <div className="flex items-start gap-2">
                           <div className="w-7 h-7 rounded-lg bg-accent/12 text-accent text-[10.5px] font-bold flex items-center justify-center shrink-0">
                             {perfIni}
@@ -532,28 +525,23 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
                       </td>
 
                       {/* Module */}
-                      <td style={{ width: `${colWidths.module}px`, boxSizing: 'border-box' }} className="px-3.5 py-2.5 align-top">
+                      <td style={{ width: `${colWidths.module}px` }} className="box-border px-3.5 py-2.5 align-top">
                         <span
-                          className="inline-block rounded-md px-2 py-0.5 text-[11px] font-bold whitespace-nowrap"
-                          style={{
-                            backgroundColor: mod.bg,
-                            color: mod.color,
-                            border: `1px solid ${mod.border}`
-                          }}
+                          className={`inline-block rounded-md px-2 py-0.5 text-[11px] font-bold whitespace-nowrap ${mod.badgeClass}`}
                         >
                           {mod.name}
                         </span>
                       </td>
 
                       {/* Action */}
-                      <td style={{ width: `${colWidths.action}px`, boxSizing: 'border-box' }} className="px-3.5 py-2.5 align-top">
-                        <span className="inline-block rounded-md border border-line bg-canvas px-2 py-0.5 text-[11px] font-semibold text-ink whitespace-normal break-words leading-snug">
+                      <td style={{ width: `${colWidths.action}px` }} className="box-border px-3.5 py-2.5 align-top">
+                        <span className="inline-block rounded-md border border-solid border-line bg-canvas px-2 py-0.5 text-[11px] font-semibold text-ink whitespace-normal break-words leading-snug">
                           {log.action || 'Action'}
                         </span>
                       </td>
 
                       {/* Target & Details */}
-                      <td style={{ width: `${colWidths.target}px`, boxSizing: 'border-box' }} className="px-3.5 py-2.5 align-top text-ink leading-snug">
+                      <td style={{ width: `${colWidths.target}px` }} className="box-border px-3.5 py-2.5 align-top text-ink leading-snug">
                         <div className="font-medium text-[12.5px] whitespace-normal break-words" title={log.target || 'N/A'}>
                           {log.target || 'N/A'}
                         </div>
@@ -565,23 +553,18 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
                       </td>
 
                       {/* Status */}
-                      <td style={{ width: `${colWidths.status}px`, boxSizing: 'border-box' }} className="px-3.5 py-2.5 text-center align-top">
-                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/12 px-2 py-0.5 text-[10.5px] font-bold text-emerald-600">
+                      <td style={{ width: `${colWidths.status}px` }} className="box-border px-3.5 py-2.5 text-center align-top">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-solid border-emerald-500/25 bg-emerald-500/12 px-2 py-0.5 text-[10.5px] font-bold text-emerald-700 dark:text-emerald-300">
                           <CheckCircle2 size={11} />
                           <span>Recorded</span>
                         </span>
                       </td>
 
                       {/* Platform */}
-                      <td style={{ width: `${colWidths.platform}px`, boxSizing: 'border-box' }} className="px-3.5 py-2.5 align-top">
+                      <td style={{ width: `${colWidths.platform}px` }} className="box-border px-3.5 py-2.5 align-top">
                         <span
                           title={platTitle}
-                          className="inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap"
-                          style={{
-                            backgroundColor: platBadge.bg,
-                            color: platBadge.color,
-                            border: `1px solid ${platBadge.border}`
-                          }}
+                          className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap ${platBadge.badgeClass}`}
                         >
                           <PlatIcon size={12} className="shrink-0" />
                           <span>{platBadge.label}</span>
@@ -589,8 +572,8 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
                       </td>
 
                       {/* IP Address */}
-                      <td style={{ width: `${colWidths.ip_address}px`, boxSizing: 'border-box' }} className="px-3.5 py-2.5 align-top whitespace-normal break-all" title={resolvedIp}>
-                        <span className="inline-block rounded-md border border-line bg-canvas px-2 py-0.5 font-mono text-[11px] text-muted tabular-nums">
+                      <td style={{ width: `${colWidths.ip_address}px` }} className="box-border px-3.5 py-2.5 align-top whitespace-normal break-all" title={resolvedIp}>
+                        <span className="inline-block rounded-md border border-solid border-line bg-canvas px-2 py-0.5 font-mono text-[11px] text-muted tabular-nums">
                           {resolvedIp}
                         </span>
                       </td>
@@ -599,7 +582,8 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
                 })
               )}
             </tbody>
-          </table></MobileTableView>
+          </table>
+          </MobileTableView>
         </div>
 
         {/* Unified Standard Bottom Page Navigation */}

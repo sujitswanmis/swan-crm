@@ -37,7 +37,8 @@ import { getTransferredLeads, confirmLeadTransfer, confirmAndPurgeLeadTransfer, 
 import { INDIAN_STATE_DISTRICTS, ALL_INDIAN_STATES } from '@/config/indianStateDistricts';
 import StageDataTable from './StageDataTable';
 import StageConfigModal, { B2B_OPERATIONAL_STATUSES } from './StageConfigModal';
-import PartyMasterDashboard from './PartyMasterDashboard';
+import styles from './PartyMaster.module.css';
+import PartyMasterDashboard, { PartyTable } from './PartyMasterDashboard';
 import { getUserBranchAccess, matchesEntityBranchScope, getScopedBranchFilterOptions, matchesCompanyToken, expandCompanyAliases } from '@/utils/branchAccess';
 import { getTenantBranches } from '@/app/actions/tenantBranches';
 import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
@@ -109,39 +110,18 @@ function ChipInput({ chips = [], onChange, placeholder = 'Type and press Enter..
   );
 
   return (
-    <div style={{ position: 'relative', width: '100%' }}>
-      <div style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        gap: '0.4rem',
-        padding: '0.45rem 0.6rem',
-        background: '#1e293b',
-        border: '1px solid rgba(255,255,255,0.15)',
-        borderRadius: '8px',
-        minHeight: '42px',
-        alignItems: 'center'
-      }}>
+    <div className="relative w-full">
+      <div className="flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 bg-surface border border-solid border-line-strong rounded-lg min-h-[42px] focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20 transition-colors">
         {chips.map((chip, idx) => (
           <span
             key={idx}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.35rem',
-              padding: '0.22rem 0.6rem',
-              background: 'rgba(59,130,246,0.25)',
-              color: '#93c5fd',
-              borderRadius: '6px',
-              fontSize: '0.8rem',
-              fontWeight: 600,
-              border: '1px solid rgba(59,130,246,0.35)'
-            }}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-solid border-blue-500/30 rounded-md text-xs font-semibold"
           >
             {chip}
             <button
               type="button"
               onClick={() => removeChip(idx)}
-              style={{ background: 'transparent', border: 'none', color: '#93c5fd', cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center' }}
+              className="bg-transparent border-0 text-blue-600 dark:text-blue-300 hover:text-blue-800 dark:hover:text-blue-100 cursor-pointer p-0 flex items-center"
             >
               <X size={13} />
             </button>
@@ -155,46 +135,17 @@ function ChipInput({ chips = [], onChange, placeholder = 'Type and press Enter..
           onBlur={() => setTimeout(() => setShowDropdown(false), 220)}
           onKeyDown={handleKeyDown}
           placeholder={chips.length === 0 ? placeholder : 'Type more + Enter...'}
-          style={{
-            flex: 1,
-            minWidth: '130px',
-            background: 'transparent',
-            border: 'none',
-            color: '#fff',
-            outline: 'none',
-            fontSize: '0.84rem'
-          }}
+          className="flex-1 min-w-[130px] bg-transparent border-0 text-ink outline-none text-[13px] placeholder:text-muted"
         />
       </div>
 
       {showDropdown && inputVal.trim() && filtered.length > 0 && (
-        <div style={{
-          position: 'absolute',
-          top: '100%',
-          left: 0,
-          right: 0,
-          background: '#0f172a',
-          border: '1px solid rgba(255,255,255,0.2)',
-          borderRadius: '8px',
-          marginTop: '0.25rem',
-          maxHeight: '180px',
-          overflowY: 'auto',
-          zIndex: 60,
-          boxShadow: '0 8px 24px rgba(0,0,0,0.6)'
-        }}>
+        <div className="absolute top-full left-0 right-0 bg-surface border border-solid border-line-strong rounded-lg mt-1 max-h-[180px] overflow-y-auto z-60 shadow-xl">
           {filtered.map((s, i) => (
             <div
               key={i}
               onMouseDown={() => addChip(s)}
-              style={{
-                padding: '0.5rem 0.75rem',
-                cursor: 'pointer',
-                fontSize: '0.83rem',
-                color: '#e2e8f0',
-                borderBottom: '1px solid rgba(255,255,255,0.05)'
-              }}
-              onMouseEnter={e => e.currentTarget.style.background = '#1e293b'}
-              onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+              className="px-3 py-2 cursor-pointer text-[13px] text-ink border-0 border-b border-solid border-line last:border-b-0 hover:bg-raised transition-colors"
             >
               + {s}
             </div>
@@ -1433,18 +1384,7 @@ export default function PartyMasterModule({
     const isUnconfirmedHandoff = party.party_status === 'Draft_From_Lead' || party.onboarding_stage === 'S00_Party_Entry';
     if (isUnconfirmedHandoff) {
       return (
-        <span style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '0.25rem',
-          fontSize: '0.72rem',
-          fontWeight: 700,
-          padding: '0.15rem 0.5rem',
-          borderRadius: '4px',
-          background: 'rgba(245,158,11,0.18)',
-          color: '#fbbf24',
-          border: '1px dashed #f59e0b'
-        }}>
+        <span className="inline-flex items-center gap-1 text-[11.5px] font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-dashed border-amber-500 whitespace-nowrap">
           ⚡ Pending Transfer
         </span>
       );
@@ -1462,35 +1402,22 @@ export default function PartyMasterModule({
     };
 
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.2rem' }}>
-        <span style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '0.25rem',
-          fontSize: '0.72rem',
-          fontWeight: 800,
-          padding: '0.15rem 0.55rem',
-          borderRadius: '5px',
-          background: statusConfig.bg,
-          color: statusConfig.color,
-          border: `1px solid ${statusConfig.border}`
-        }}>
+      <div className="flex flex-col items-center gap-0.5">
+        <span
+          className="inline-flex items-center gap-1 text-[11.5px] font-extrabold px-2 py-0.5 rounded-[5px] border border-solid whitespace-nowrap"
+          style={{
+            background: statusConfig.bg,
+            color: statusConfig.color,
+            borderColor: statusConfig.border
+          }}
+        >
           {statusConfig.label}
         </span>
         {substage && (
-          <span style={{
-            fontSize: '0.66rem',
-            fontWeight: 700,
-            padding: '0.08rem 0.4rem',
-            borderRadius: '3px',
-            background: 'rgba(255, 255, 255, 0.08)',
-            color: 'var(--text-secondary, #94a3b8)',
-            border: '1px solid var(--border-light, #cbd5e1)',
-            maxWidth: '130px',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap'
-          }} title={substage}>
+          <span
+            className="text-[10.5px] font-bold px-1.5 py-px rounded-[3px] bg-raised text-muted border border-solid border-line max-w-[130px] overflow-hidden text-ellipsis whitespace-nowrap"
+            title={substage}
+          >
             {substage}
           </span>
         )}
@@ -2599,7 +2526,7 @@ export default function PartyMasterModule({
   // Note: getStageApprovalStatus moved above resumeWizard for consistent stage routing
 
   return (
-    <div style={{ padding: 0, color: 'var(--text-primary)', background: 'var(--bg-primary)', minHeight: '100%' }}>
+    <div data-spc-module-theme className={styles.workspace}>
       
       {/* ========================================================= */}
       {/* SUBMENU TAB DASHBOARD: PARTY MASTER DASHBOARD */}
@@ -2630,7 +2557,7 @@ export default function PartyMasterModule({
       {activeTab === 'all_party_stage' && (
         <div>
           {/* Header Banner */}
-          <div className="bg-surface p-4 sm:p-5 rounded-xl mb-5 border border-line flex justify-between items-center flex-wrap gap-4 shadow-xs">
+          <div className="bg-surface px-3 py-2.5 rounded-xl mb-2 border border-line flex justify-between items-center flex-wrap gap-2 shadow-xs">
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-[11px] font-extrabold px-2.5 py-0.5 rounded bg-violet-500/15 text-violet-600 dark:text-violet-400 tracking-wide">
@@ -2649,14 +2576,14 @@ export default function PartyMasterModule({
               <button
                 type="button"
                 onClick={startNewPartyWizard}
-                className="px-4 py-2.5 bg-gradient-to-br from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-white rounded-lg font-bold text-[13px] cursor-pointer inline-flex items-center gap-1.5 shadow-sm transition"
+                className="crm-saas-btn-primary px-4 py-2.5 bg-gradient-to-br from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-white border-0 rounded-lg font-bold text-[13px] cursor-pointer inline-flex items-center gap-1.5 shadow-sm transition"
               >
                 <Plus size={16} /> <span>New Channel Partner</span>
               </button>
               <button
                 type="button"
                 onClick={() => switchTab('report')}
-                className="px-4 py-2.5 bg-surface border border-line hover:border-accent/50 rounded-lg text-ink font-bold cursor-pointer text-[13px] inline-flex items-center gap-1.5 transition"
+                className="crm-saas-btn-secondary px-4 py-2.5 bg-surface border border-solid border-line hover:border-accent/50 rounded-lg text-ink font-bold cursor-pointer text-[13px] inline-flex items-center gap-1.5 transition"
               >
                 <span>Party Master Report</span> <ArrowRight size={14} className="shrink-0" />
               </button>
@@ -2664,7 +2591,7 @@ export default function PartyMasterModule({
           </div>
 
           {/* Stage Filter Navigation Pills */}
-          <div className="flex gap-2 overflow-x-auto pb-2 mb-4">
+          <div className="flex gap-2 overflow-x-auto pb-1 mb-2">
             {[
               { id: 'ALL', label: 'All Parties', count: stageCounts.all, color: '#38bdf8' },
               { id: 'S00', label: 'S00 Transferred', count: stageCounts.s00, color: '#ef4444' },
@@ -2715,31 +2642,20 @@ export default function PartyMasterModule({
           </div>
 
           {/* Filters & Search Controls Bar (Single Compact Responsive Row) */}
-          <div style={{
-            background: 'var(--bg-surface)',
-            padding: '0.85rem 1rem',
-            borderRadius: '12px',
-            marginBottom: '1rem',
-            border: '1px solid var(--border-light)',
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: '0.55rem',
-            alignItems: 'center',
-            justifyContent: 'space-between'
-          }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center', flex: '1 1 680px' }}>
-              <div style={{ position: 'relative', minWidth: '210px', flex: '1 1 230px', maxWidth: '320px' }}>
-                <Search size={15} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
+          <div className="crm-saas-card px-3 py-2.5 mb-2 flex flex-wrap gap-2 items-center justify-between">
+            <div className="flex flex-wrap gap-2 items-center flex-[1_1_680px]">
+              <div className="relative min-w-[min(100%,210px)] flex-[1_1_230px] max-w-[320px]">
+                <Search size={15} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                 <input
                   type="text"
                   value={allStageSearch}
                   onChange={e => { setAllStageSearch(e.target.value); setAllStageCurrentPage(1); }}
                   placeholder="Search Firm, Code, Person, Mobile, District, State..."
-                  style={{ width: '100%', padding: '0.45rem 0.65rem 0.45rem 2.1rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontSize: '0.84rem' }}
+                  className="crm-saas-input w-full py-[7px] pr-2.5 pl-[34px] text-[13px] border border-solid border-line bg-canvas text-ink"
                 />
               </div>
 
-              <div style={{ minWidth: '200px', maxWidth: '260px' }}>
+              <div className="min-w-[min(100%,200px)] max-w-[260px]">
                 <UniversalBranchSelect
                   mode="filter"
                   value={allStageCompanyFilter}
@@ -2759,7 +2675,7 @@ export default function PartyMasterModule({
               <select
                 value={allStageTierFilter}
                 onChange={e => { setAllStageTierFilter(e.target.value); setAllStageCurrentPage(1); }}
-                style={{ padding: '0.45rem 0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontSize: '0.8rem' }}
+                className="crm-saas-input py-[7px] px-2.5 bg-canvas border border-solid border-line rounded-lg text-ink text-xs cursor-pointer"
               >
                 <option value="ALL">All Channel Tiers</option>
                 {availableStageTiers.map(tier => (
@@ -2772,7 +2688,7 @@ export default function PartyMasterModule({
               <select
                 value={allStageStateFilter}
                 onChange={e => handleSharedStageStateChange(e.target.value)}
-                style={{ padding: '0.45rem 0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontSize: '0.8rem' }}
+                className="crm-saas-input py-[7px] px-2.5 bg-canvas border border-solid border-line rounded-lg text-ink text-xs cursor-pointer"
               >
                 <option value="ALL">All States ({availableReportStates.length})</option>
                 {availableReportStates.map(st => (
@@ -2784,16 +2700,9 @@ export default function PartyMasterModule({
                 value={allStageStateFilter === 'ALL' ? 'ALL' : allStageDistrictFilter}
                 onChange={e => { setAllStageDistrictFilter(e.target.value); setAllStageCurrentPage(1); }}
                 disabled={allStageStateFilter === 'ALL'}
-                style={{
-                  padding: '0.45rem 0.65rem',
-                  background: 'var(--bg-primary)',
-                  border: '1px solid var(--border-light)',
-                  borderRadius: '8px',
-                  color: allStageStateFilter === 'ALL' ? 'var(--text-secondary)' : 'var(--text-primary)',
-                  opacity: allStageStateFilter === 'ALL' ? 0.65 : 1,
-                  cursor: allStageStateFilter === 'ALL' ? 'not-allowed' : 'pointer',
-                  fontSize: '0.8rem'
-                }}
+                className={`crm-saas-input py-[7px] px-2.5 bg-canvas border border-solid border-line rounded-lg text-xs ${
+                  allStageStateFilter === 'ALL' ? 'text-muted opacity-65 cursor-not-allowed' : 'text-ink cursor-pointer'
+                }`}
                 title={allStageStateFilter === 'ALL' ? 'Select a State first to filter by District' : `Filter by District in ${allStageStateFilter}`}
               >
                 <option value="ALL">
@@ -2807,7 +2716,7 @@ export default function PartyMasterModule({
               <select
                 value={allStageStatusFilter}
                 onChange={e => { setAllStageStatusFilter(e.target.value); setAllStageCurrentPage(1); }}
-                style={{ padding: '0.45rem 0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontSize: '0.8rem' }}
+                className="crm-saas-input py-[7px] px-2.5 bg-canvas border border-solid border-line rounded-lg text-ink text-xs cursor-pointer"
               >
                 <option value="ALL">All Statuses (Active &amp; Draft)</option>
                 <option value="Active">Active Verified Only</option>
@@ -2815,25 +2724,18 @@ export default function PartyMasterModule({
               </select>
             </div>
 
-            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+            <div className="flex gap-2 items-center flex-wrap">
               <button
+                type="button"
                 onClick={handleResetAllStageFilters}
                 title="Clear all active filters"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  padding: '0.45rem 0.75rem',
-                  background: allStageActiveFilterCount > 0 ? 'rgba(239,68,68,0.15)' : 'transparent',
-                  color: allStageActiveFilterCount > 0 ? '#f87171' : 'var(--text-secondary)',
-                  border: `1px solid ${allStageActiveFilterCount > 0 ? 'rgba(239,68,68,0.4)' : 'var(--border-light)'}`,
-                  borderRadius: '8px',
-                  cursor: 'pointer',
-                  fontWeight: 700,
-                  fontSize: '0.8rem'
-                }}
+                className={`inline-flex items-center gap-1.5 py-[7px] px-3 rounded-lg border border-solid cursor-pointer font-bold text-xs transition-colors ${
+                  allStageActiveFilterCount > 0
+                    ? 'bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/40 hover:bg-red-500/25'
+                    : 'bg-transparent text-muted border-line hover:bg-raised hover:text-ink'
+                }`}
               >
-                <RotateCcw size={13} /> Clear Filters {allStageActiveFilterCount > 0 ? `(${allStageActiveFilterCount})` : ''}
+                <RotateCcw size={13} /> Clear Filters {allStageActiveFilterCount > 0 ? <span className="tabular-nums">({allStageActiveFilterCount})</span> : ''}
               </button>
 
               {/* Table / Tiles View Toggle */}
@@ -2842,76 +2744,68 @@ export default function PartyMasterModule({
           </div>
 
           {/* Table */}
-          <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '12px', overflowX: 'auto', overflowY: 'auto', maxHeight: 'calc(100vh - 280px)', position: 'relative' }}>
-            <MobileTableView id="Party/PartyMasterModule-1" view={allStageTableView} hideToggle={true}><table style={{ width: '100%', minWidth: `${Math.max(1200, getPartyTotalWidth())}px`, tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.86rem' }}>
-              <thead style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--th-bg)' }}>
-                <tr style={{ background: 'var(--th-bg)', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)' }}>
-                  <th style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--th-bg)', padding: '0.85rem 0.75rem', width: `${partyColWidths.select}px`, textAlign: 'center' }}>
+          <div className={styles.tableCard}>
+            <div className={styles.viewport}>
+              <MobileTableView id="Party/PartyMasterModule-1" view={allStageTableView} hideToggle={true}><table data-column-resize-managed="true" style={{ width: '100%', minWidth: getPartyTotalWidth() - partyColWidths.actions + DEFAULT_PARTY_COL_WIDTHS.actions, tableLayout: 'fixed' }} className="border-collapse text-left text-[13.5px]">
+              <thead className="sticky top-0 z-20 bg-raised">
+                <tr className="bg-raised border-0 border-b border-solid border-line text-muted">
+                  <th style={{ width: `${partyColWidths.select}px` }} className="sticky top-0 z-20 bg-raised py-3.5 px-3 text-center">
                     <input
                       type="checkbox"
                       checked={isAllAllStageSelected}
                       onChange={handleToggleSelectAllAllStage}
                       title="Select all on this page"
-                      style={{ cursor: 'pointer', width: '15px', height: '15px' }}
+                      className="cursor-pointer w-[15px] h-[15px] border border-solid border-line-strong rounded accent-accent"
                     />
                     <ColumnResizer columnKey="select" isResizing={isPartyResizing('select')} onMouseDown={(e) => handlePartyResizeStart('select', e)} onTouchStart={(e) => handlePartyTouchStart('select', e)} onDoubleClick={() => handlePartyReset('select')} />
                   </th>
-                  <th style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--th-bg)', padding: '0.85rem 0.6rem', width: `${partyColWidths.index}px`, textAlign: 'center' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>#</div>
+                  <th style={{ width: `${partyColWidths.index}px` }} className="sticky top-0 z-20 bg-raised py-3.5 px-2.5 text-center">
+                    <div className="flex items-center justify-center w-full whitespace-normal break-words leading-tight">#</div>
                     <ColumnResizer columnKey="index" isResizing={isPartyResizing('index')} onMouseDown={(e) => handlePartyResizeStart('index', e)} onTouchStart={(e) => handlePartyTouchStart('index', e)} onDoubleClick={() => handlePartyReset('index')} />
                   </th>
-                  <th style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--th-bg)', padding: '0.85rem 1rem', width: `${partyColWidths.party_code}px` }}>
-                    <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Party Code & Tier</div>
+                  <th style={{ width: `${partyColWidths.party_code}px` }} className="sticky top-0 z-20 bg-raised py-3.5 px-4">
+                    <div className="flex items-center w-full whitespace-normal break-words leading-tight">Party Code &amp; Tier</div>
                     <ColumnResizer columnKey="party_code" isResizing={isPartyResizing('party_code')} onMouseDown={(e) => handlePartyResizeStart('party_code', e)} onTouchStart={(e) => handlePartyTouchStart('party_code', e)} onDoubleClick={() => handlePartyReset('party_code')} />
                   </th>
-                  <th style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--th-bg)', padding: '0.85rem 1rem', width: `${partyColWidths.firm_name}px` }}>
-                    <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Firm Name & Contact</div>
+                  <th style={{ width: `${partyColWidths.firm_name}px` }} className="sticky top-0 z-20 bg-raised py-3.5 px-4">
+                    <div className="flex items-center w-full whitespace-normal break-words leading-tight">Firm Name &amp; Contact</div>
                     <ColumnResizer columnKey="firm_name" isResizing={isPartyResizing('firm_name')} onMouseDown={(e) => handlePartyResizeStart('firm_name', e)} onTouchStart={(e) => handlePartyTouchStart('firm_name', e)} onDoubleClick={() => handlePartyReset('firm_name')} />
                   </th>
-                  <th style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--th-bg)', padding: '0.85rem 1rem', width: `${partyColWidths.company_state}px` }}>
-                    <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Company / State</div>
+                  <th style={{ width: `${partyColWidths.company_state}px` }} className="sticky top-0 z-20 bg-raised py-3.5 px-4">
+                    <div className="flex items-center w-full whitespace-normal break-words leading-tight">Company / State</div>
                     <ColumnResizer columnKey="company_state" isResizing={isPartyResizing('company_state')} onMouseDown={(e) => handlePartyResizeStart('company_state', e)} onTouchStart={(e) => handlePartyTouchStart('company_state', e)} onDoubleClick={() => handlePartyReset('company_state')} />
                   </th>
-                  <th style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--th-bg)', padding: '0.85rem 1rem', width: `${partyColWidths.current_stage}px` }}>
-                    <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Current Stage</div>
+                  <th style={{ width: `${partyColWidths.current_stage}px` }} className="sticky top-0 z-20 bg-raised py-3.5 px-4">
+                    <div className="flex items-center w-full whitespace-normal break-words leading-tight">Current Stage</div>
                     <ColumnResizer columnKey="current_stage" isResizing={isPartyResizing('current_stage')} onMouseDown={(e) => handlePartyResizeStart('current_stage', e)} onTouchStart={(e) => handlePartyTouchStart('current_stage', e)} onDoubleClick={() => handlePartyReset('current_stage')} />
                   </th>
-                  <th style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--th-bg)', padding: '0.85rem 1rem', width: `${partyColWidths.pipeline}px` }}>
-                    <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>8-Stage Onboarding Progress Pipeline</div>
+                  <th style={{ width: `${partyColWidths.pipeline}px` }} className="sticky top-0 z-20 bg-raised py-3.5 px-4">
+                    <div className="flex items-center w-full whitespace-normal break-words leading-tight">8-Stage Onboarding Progress Pipeline</div>
                     <ColumnResizer columnKey="pipeline" isResizing={isPartyResizing('pipeline')} onMouseDown={(e) => handlePartyResizeStart('pipeline', e)} onTouchStart={(e) => handlePartyTouchStart('pipeline', e)} onDoubleClick={() => handlePartyReset('pipeline')} />
                   </th>
-                  <th style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--th-bg)', padding: '0.85rem 1rem', width: `${partyColWidths.status}px`, textAlign: 'center' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Status</div>
+                  <th style={{ width: `${partyColWidths.status}px` }} className="sticky top-0 z-20 bg-raised py-3.5 px-4 text-center">
+                    <div className="flex items-center justify-center w-full whitespace-normal break-words leading-tight">Status</div>
                     <ColumnResizer columnKey="status" isResizing={isPartyResizing('status')} onMouseDown={(e) => handlePartyResizeStart('status', e)} onTouchStart={(e) => handlePartyTouchStart('status', e)} onDoubleClick={() => handlePartyReset('status')} />
                   </th>
-                  <th style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--th-bg)', padding: '0.85rem 0.6rem', width: `${partyColWidths.actions}px`, textAlign: 'center' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Actions</div>
-                    <ColumnResizer columnKey="actions" isResizing={isPartyResizing('actions')} onMouseDown={(e) => handlePartyResizeStart('actions', e)} onTouchStart={(e) => handlePartyTouchStart('actions', e)} onDoubleClick={() => handlePartyReset('actions')} />
+                  <th style={{ minWidth: DEFAULT_PARTY_COL_WIDTHS.actions }} className="sticky top-0 z-20 bg-raised py-3.5 px-2.5 text-center">
+                    <div className="flex items-center justify-center w-full whitespace-normal break-words leading-tight">Actions</div>
                   </th>
                 </tr>
               </thead>
               <tbody>
                 {paginatedAllStageParties.length === 0 ? (
                   <tr>
-                    <td colSpan={9} style={{ padding: '3rem 1.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-                      <div style={{ fontSize: '1.1rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.5rem' }}>
+                    <td colSpan={9} className="py-12 px-6 text-center text-muted">
+                      <div className="text-[17px] font-semibold text-ink mb-2">
                         No Channel Partners match the selected stage filter
                       </div>
-                      <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
+                      <div className="text-[13px] text-muted mb-2">
                         Try clearing search filters or selecting another stage.
                       </div>
                       <button
+                        type="button"
                         onClick={handleResetAllStageFilters}
-                        style={{
-                          padding: '0.45rem 1rem',
-                          background: 'rgba(56,189,248,0.15)',
-                          color: '#38bdf8',
-                          border: '1px solid rgba(56,189,248,0.3)',
-                          borderRadius: '6px',
-                          cursor: 'pointer',
-                          fontSize: '0.82rem',
-                          fontWeight: 600
-                        }}
+                        className="py-[7px] px-4 bg-sky-500/15 hover:bg-sky-500/25 text-sky-700 dark:text-sky-300 border border-solid border-sky-500/30 rounded-md cursor-pointer text-[13px] font-semibold transition-colors"
                       >
                         Reset Stage Filters
                       </button>
@@ -2946,67 +2840,59 @@ export default function PartyMasterModule({
                     return (
                       <tr
                         key={p.id}
-                        style={{
-                          borderBottom: '1px solid var(--border-light)',
-                          background: isSelected ? 'rgba(59,130,246,0.08)' : 'transparent',
-                          transition: 'background 0.15s'
-                        }}
+                        className={`border-0 border-b border-solid border-line transition-colors hover:bg-raised/60 ${
+                          isSelected ? 'bg-blue-500/10' : 'bg-transparent'
+                        }`}
                       >
                         {/* Checkbox */}
-                        <td style={{ padding: '0.85rem 0.75rem', textAlign: 'center' }}>
+                        <td className="py-3.5 px-3 text-center">
                           <input
                             type="checkbox"
                             checked={isSelected}
                             onChange={() => handleToggleSelectAllStageParty(p.id)}
-                            style={{ cursor: 'pointer', width: '15px', height: '15px' }}
+                            className="cursor-pointer w-[15px] h-[15px] border border-solid border-line-strong rounded accent-accent"
                           />
                         </td>
 
                         {/* S.No */}
-                        <td style={{ padding: '0.85rem 0.6rem', textAlign: 'center', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                        <td className="py-3.5 px-2.5 text-center text-muted font-semibold tabular-nums">
                           {sNo}
                         </td>
 
                         {/* Code & Tier */}
-                        <td style={{ padding: '0.85rem 1rem' }}>
-                          <div style={{ fontWeight: 800, color: isDist ? '#38bdf8' : isDealer ? '#34d399' : '#fbbf24', fontSize: '0.92rem' }}>
+                        <td className="py-3.5 px-4">
+                          <div className={`font-extrabold text-[14.5px] tabular-nums ${
+                            isDist ? 'text-sky-600 dark:text-sky-400' : isDealer ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'
+                          }`}>
                             {p.distributor_code || p.dealer_code || p.sub_dealer_code || p.party_universal_code || 'UNASSIGNED'}
                           </div>
                           {(p.external_sap_code || p.meta?.external_sap_code) && (
-                            <div style={{ marginTop: '0.15rem' }}>
-                              <span style={{
-                                display: 'inline-block',
-                                fontSize: '0.67rem',
-                                fontWeight: 700,
-                                padding: '0.08rem 0.35rem',
-                                borderRadius: '4px',
-                                background: 'rgba(99, 102, 241, 0.15)',
-                                color: '#818cf8',
-                                border: '1px solid rgba(99, 102, 241, 0.3)'
-                              }} title="Tenant ERP / Custom Software ID">
+                            <div className="mt-0.5">
+                              <span
+                                className="inline-block text-[10.5px] font-bold px-1.5 py-px rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-solid border-indigo-500/30 tabular-nums"
+                                title="Tenant ERP / Custom Software ID"
+                              >
                                 ERP: {p.external_sap_code || p.meta?.external_sap_code}
                               </span>
                             </div>
                           )}
-                          <div style={{ marginTop: '0.2rem' }}>
-                            <span style={{
-                              display: 'inline-block',
-                              fontSize: '0.72rem',
-                              fontWeight: 700,
-                              padding: '0.12rem 0.45rem',
-                              borderRadius: '4px',
-                              background: isDist ? 'rgba(56,189,248,0.2)' : isDealer ? 'rgba(16,185,129,0.2)' : 'rgba(245,158,11,0.2)',
-                              color: isDist ? '#38bdf8' : isDealer ? '#34d399' : '#fbbf24'
-                            }}>
+                          <div className="mt-1">
+                            <span className={`inline-block text-[11.5px] font-bold px-1.5 py-0.5 rounded border border-solid ${
+                              isDist
+                                ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/25'
+                                : isDealer
+                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
+                                : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/25'
+                            }`}>
                               {isDist ? '👑 Distributor' : isDealer ? '🏪 Dealer' : '🛒 Sub-Dealer'}
                             </span>
                           </div>
                         </td>
 
                         {/* Firm & Contact */}
-                        <td style={{ padding: '0.85rem 1rem' }}>
-                          <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.92rem', marginBottom: '0.2rem' }}>{p.firm_name}</div>
-                          <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                        <td className="py-3.5 px-4">
+                          <div className="font-bold text-ink text-[14.5px] mb-0.5">{p.firm_name}</div>
+                          <div className="text-[12.5px] text-muted flex items-center gap-1.5 flex-wrap tabular-nums">
                             <span>{p.contact_person_name_1 || p.owner_name || 'Principal'}</span>
                             <span>•</span>
                             <MaskedPhoneDisplay phone={p.contact_mobile_1_1 || p.primary_mobile || p.biz_contact_no_1} size="sm" />
@@ -3014,43 +2900,36 @@ export default function PartyMasterModule({
                         </td>
 
                         {/* Company & Territory */}
-                        <td style={{ padding: '0.85rem 1rem' }}>
-                          <span style={{
-                            display: 'inline-block',
-                            fontSize: '0.7rem',
-                            fontWeight: 800,
-                            padding: '0.1rem 0.4rem',
-                            borderRadius: '4px',
-                            background: (p.our_company === 'NSTL' || p.our_company === 'NSTLP') ? 'rgba(236,72,153,0.15)' : 'rgba(245,158,11,0.15)',
-                            color: (p.our_company === 'NSTL' || p.our_company === 'NSTLP') ? '#ec4899' : '#f59e0b',
-                            border: `1px solid ${(p.our_company === 'NSTL' || p.our_company === 'NSTLP') ? 'rgba(236,72,153,0.35)' : 'rgba(245,158,11,0.35)'}`
-                          }}>
+                        <td className="py-3.5 px-4">
+                          <span className={`inline-block text-[11px] font-extrabold px-1.5 py-0.5 rounded border border-solid ${
+                            (p.our_company === 'NSTL' || p.our_company === 'NSTLP')
+                              ? 'bg-pink-500/15 text-pink-700 dark:text-pink-300 border-pink-500/35'
+                              : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/35'
+                          }`}>
                             {(p.our_company === 'NSTL' || p.our_company === 'NSTLP') ? 'NSTLP' : (p.our_company || 'NSMLR')}
                           </span>
-                          <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+                          <div className="text-[12.5px] text-muted mt-1">
                             {p.state_name || 'Punjab'}{p.district_name ? ` • ${p.district_name}` : ''}
                           </div>
                         </td>
 
                         {/* Current Stage Badge */}
-                        <td style={{ padding: '0.85rem 1rem' }}>
-                          <span style={{
-                            display: 'inline-block',
-                            fontSize: '0.74rem',
-                            fontWeight: 700,
-                            padding: '0.2rem 0.55rem',
-                            borderRadius: '6px',
-                            background: badgeInfo.bg,
-                            color: badgeInfo.color,
-                            border: `1px solid ${badgeInfo.color}40`
-                          }}>
+                        <td className="py-3.5 px-4">
+                          <span
+                            className="inline-block text-[11.5px] font-bold px-2 py-0.5 rounded-md border border-solid"
+                            style={{
+                              background: badgeInfo.bg,
+                              color: badgeInfo.color,
+                              borderColor: `${badgeInfo.color}40`
+                            }}
+                          >
                             {badgeInfo.label}
                           </span>
                         </td>
 
                         {/* 8-Stage Onboarding Progress Pipeline Stepper */}
-                        <td style={{ padding: '0.85rem 1rem' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                        <td className="py-3.5 px-4">
+                          <div className="flex items-center gap-1.5 flex-wrap">
                             {stagesList.map((stg) => {
                               const isNextPending = !isActive && nextStage === stg.id;
                               const audit = p.stage_audit?.[stg.id];
@@ -3075,37 +2954,17 @@ export default function PartyMasterModule({
                                 ? `⚡ ${stg.label} Next Pending Action`
                                 : `○ ${stg.label} Upcoming`;
 
-                              const btnBorder = isConfirmed
-                                ? '1px solid rgba(16,185,129,0.5)'
+                              const stageBtnCls = isConfirmed
+                                ? 'border border-solid border-emerald-500/50 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/25'
                                 : isPartial
-                                ? '1.5px solid #f59e0b'
+                                ? 'border-[1.5px] border-solid border-amber-500 bg-amber-500/20 text-amber-700 dark:text-amber-400 shadow-[0_0_6px_rgba(245,158,11,0.3)] hover:bg-amber-500/30'
                                 : isDraft
-                                ? '1.5px dashed #94a3b8'
+                                ? 'border-[1.5px] border-dashed border-slate-400 bg-slate-500/15 text-slate-600 dark:text-slate-300 hover:bg-slate-500/25'
                                 : isNextPending
-                                ? '1.5px solid #38bdf8'
-                                : '1px solid var(--border-light)';
+                                ? 'border-[1.5px] border-solid border-sky-500 bg-sky-500/15 text-sky-700 dark:text-sky-400 shadow-[0_0_6px_rgba(245,158,11,0.3)] hover:bg-sky-500/25'
+                                : 'border border-solid border-line bg-canvas text-muted hover:bg-raised hover:text-ink';
 
-                              const btnBg = isConfirmed
-                                ? 'rgba(16,185,129,0.18)'
-                                : isPartial
-                                ? 'rgba(245,158,11,0.22)'
-                                : isDraft
-                                ? 'rgba(148,163,184,0.16)'
-                                : isNextPending
-                                ? 'rgba(56,189,248,0.2)'
-                                : 'var(--bg-primary)';
-
-                              const btnColor = isConfirmed
-                                ? '#10b981'
-                                : isPartial
-                                ? '#f59e0b'
-                                : isDraft
-                                ? '#94a3b8'
-                                : isNextPending
-                                ? '#38bdf8'
-                                : 'var(--text-secondary)';
-
-                              const btnSymbol = isConfirmed ? '✓' : isPartial ? '⚡' : isDraft ? '📝' : isNextPending ? '○' : '○';
+                              const btnSymbol = isConfirmed ? '✓' : isPartial ? '⚡' : isDraft ? '📝' : '○';
 
                               return (
                                 <button
@@ -3113,21 +2972,7 @@ export default function PartyMasterModule({
                                   type="button"
                                   onClick={() => resumeWizard(p, stg.id)}
                                   title={`${stg.title}\n${auditInfo}\nClick to Open / Configure Stage`}
-                                  style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '0.2rem',
-                                    padding: '0.2rem 0.45rem',
-                                    borderRadius: '5px',
-                                    fontSize: '0.72rem',
-                                    fontWeight: 700,
-                                    cursor: 'pointer',
-                                    transition: 'all 0.15s',
-                                    border: btnBorder,
-                                    background: btnBg,
-                                    color: btnColor,
-                                    boxShadow: (isNextPending || isPartial) ? '0 0 6px rgba(245,158,11,0.3)' : 'none'
-                                  }}
+                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] text-[11.5px] font-bold cursor-pointer transition-all tabular-nums ${stageBtnCls}`}
                                 >
                                   {btnSymbol} {stg.label}
                                 </button>
@@ -3137,57 +2982,29 @@ export default function PartyMasterModule({
 
                           {/* Last Stage Activity Footnote */}
                           {p.last_activity && (
-                            <div style={{
-                              width: '100%',
-                              marginTop: '0.35rem',
-                              fontSize: '0.69rem',
-                              color: 'var(--text-secondary, #94a3b8)',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '0.35rem',
-                              flexWrap: 'wrap'
-                            }}>
-                              <span style={{
-                                background: 'rgba(56, 189, 248, 0.14)',
-                                border: '1px solid rgba(56, 189, 248, 0.35)',
-                                color: '#38bdf8',
-                                padding: '1px 5px',
-                                borderRadius: '4px',
-                                fontWeight: 800,
-                                fontSize: '0.65rem'
-                              }}>
+                            <div className="w-full mt-1.5 text-[11px] text-muted flex items-center gap-1.5 flex-wrap tabular-nums">
+                              <span className="bg-sky-500/15 border border-solid border-sky-500/35 text-sky-700 dark:text-sky-400 px-1.5 py-px rounded font-extrabold text-[10.5px]">
                                 {p.last_activity.stage || 'S01'}
                               </span>
-                              <span>by <strong style={{ color: 'var(--text-primary, #fff)' }}>{p.last_activity.emp_name || 'Admin'}</strong></span>
-                              <span style={{ color: '#64748b' }}>• {p.last_activity.timestamp}</span>
+                              <span>by <strong className="text-ink">{p.last_activity.emp_name || 'Admin'}</strong></span>
+                              <span className="text-muted">• {p.last_activity.timestamp}</span>
                             </div>
                           )}
                         </td>
 
                         {/* Status */}
-                        <td style={{ padding: '0.85rem 1rem', textAlign: 'center' }}>
+                        <td className="py-3.5 px-4 text-center">
                           {renderOperationalStatusBadge(p)}
                         </td>
 
                         {/* Actions */}
-                        <td style={{ padding: '0.5rem 0.6rem', textAlign: 'center', width: '110px' }}>
-                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', justifyContent: 'center' }}>
+                        <td className="py-2 px-2.5 text-center w-[110px]">
+                          <div className="inline-flex items-center gap-1.5 justify-center">
                             <button
                               type="button"
                               onClick={() => open360Modal(p)}
                               title={`Full 360° Profile: ${p.firm_name}`}
-                              style={{
-                                width: '30px',
-                                height: '30px',
-                                borderRadius: '6px',
-                                background: '#2563eb',
-                                border: 'none',
-                                color: '#fff',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                cursor: 'pointer'
-                              }}
+                              className="w-[30px] h-[30px] rounded-md bg-blue-600 hover:bg-blue-700 border-0 text-white inline-flex items-center justify-center cursor-pointer transition-colors"
                             >
                               <Eye size={14} />
                             </button>
@@ -3196,18 +3013,9 @@ export default function PartyMasterModule({
                               type="button"
                               onClick={() => resumeWizard(p, nextStage)}
                               title={isActive ? `Edit / Configure: ${p.firm_name}` : `Resume Stage ${nextStage.toUpperCase()}: ${p.firm_name}`}
-                              style={{
-                                width: '30px',
-                                height: '30px',
-                                borderRadius: '6px',
-                                background: isActive ? '#059669' : '#f59e0b',
-                                border: 'none',
-                                color: '#fff',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                cursor: 'pointer'
-                              }}
+                              className={`w-[30px] h-[30px] rounded-md border-0 text-white inline-flex items-center justify-center cursor-pointer transition-colors ${
+                                isActive ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-amber-500 hover:bg-amber-600'
+                              }`}
                             >
                               <Sparkles size={14} />
                             </button>
@@ -3216,26 +3024,7 @@ export default function PartyMasterModule({
                               type="button"
                               onClick={() => handleDeleteParty(p)}
                               title={`Delete ${p.firm_name}`}
-                              style={{
-                                width: '30px',
-                                height: '30px',
-                                borderRadius: '6px',
-                                background: 'rgba(239, 68, 68, 0.12)',
-                                border: '1px solid rgba(239, 68, 68, 0.35)',
-                                color: '#ef4444',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                cursor: 'pointer'
-                              }}
-                              onMouseEnter={(e) => {
-                                e.currentTarget.style.background = '#ef4444';
-                                e.currentTarget.style.color = '#ffffff';
-                              }}
-                              onMouseLeave={(e) => {
-                                e.currentTarget.style.background = 'rgba(239, 68, 68, 0.12)';
-                                e.currentTarget.style.color = '#ef4444';
-                              }}
+                              className="w-[30px] h-[30px] rounded-md bg-red-500/12 border border-solid border-red-500/35 text-red-600 dark:text-red-400 hover:bg-red-500 hover:text-white inline-flex items-center justify-center cursor-pointer transition-colors"
                             >
                               <Trash2 size={14} />
                             </button>
@@ -3247,6 +3036,7 @@ export default function PartyMasterModule({
                 )}
               </tbody>
             </table></MobileTableView>
+            </div>
 
             {/* Unified Standard Bottom Page Navigation */}
             <StandardTablePagination
@@ -3255,7 +3045,7 @@ export default function PartyMasterModule({
               pageSize={allStagePageSize === 'All' ? 100000 : Number(allStagePageSize)}
               onPageChange={setAllStageCurrentPage}
               onPageSizeChange={setAllStagePageSize}
-              style={{ borderRadius: '0 0 10px 10px' }}
+              className="rounded-b-[10px]"
             />
           </div>
         </div>
@@ -3267,52 +3057,29 @@ export default function PartyMasterModule({
 
       {activeTab === 's00' && (
         <div>
-          <div style={{ background: 'var(--bg-surface)', padding: '1.25rem', borderRadius: '12px', marginBottom: '1.25rem', border: '1px solid var(--border-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+          <div className="crm-saas-card px-3 py-2.5 mb-2 flex justify-between items-center flex-wrap gap-2">
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span style={{ fontSize: '0.78rem', fontWeight: 800, padding: '0.2rem 0.6rem', borderRadius: '4px', background: 'rgba(239,68,68,0.2)', color: '#f87171' }}>STAGE S00</span>
-                <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>Transferred to Party Master (Leads from Stage 08)</h2>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[12px] font-extrabold px-2.5 py-0.5 rounded bg-red-500/15 text-red-600 dark:text-red-400 border border-solid border-red-500/30 tracking-wide">STAGE S00</span>
+                <h2 className="text-xl font-extrabold m-0 text-ink">Transferred to Party Master (Leads from Stage 08)</h2>
               </div>
-              <p style={{ color: 'var(--text-secondary)', fontSize: '0.86rem', margin: '0.35rem 0 0 0' }}>
+              <p className="text-muted text-[13.5px] mt-1.5 mb-0">
                 Converted leads transferred from <strong>Lead Data &gt; 08 - Transfer to Party</strong>. Review, confirm and advance directly to <strong>S01 Party Master Creation</strong>.
               </p>
             </div>
-            <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', flexWrap: 'wrap' }}>
+            <div className="flex gap-2.5 items-center flex-wrap">
               <button
                 type="button"
                 onClick={refreshTransferredLeads}
                 title="Refresh transferred leads from Lead Data"
-                style={{
-                  padding: '0.6rem 1rem',
-                  background: 'var(--bg-surface)',
-                  border: '1.5px solid var(--border-light)',
-                  borderRadius: '8px',
-                  color: 'var(--text-primary)',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  fontSize: '0.85rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem'
-                }}
+                className="crm-saas-btn-secondary py-2 px-4 bg-surface border border-solid border-line-strong rounded-lg text-ink font-bold cursor-pointer text-[13.5px] inline-flex items-center gap-1.5 transition-colors"
               >
                 <RefreshCw size={15} /> Refresh S00
               </button>
               <button
+                type="button"
                 onClick={startNewPartyWizard}
-                style={{
-                  padding: '0.6rem 1.25rem',
-                  background: '#10b981',
-                  border: 'none',
-                  borderRadius: '8px',
-                  color: '#fff',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  fontSize: '0.85rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem'
-                }}
+                className="py-2 px-5 bg-emerald-600 hover:bg-emerald-700 border-0 rounded-lg text-white font-bold cursor-pointer text-[13.5px] inline-flex items-center gap-1.5 shadow-sm transition-colors"
               >
                 <Plus size={16} /> + Onboard Direct Partner (Without Lead Handoff)
               </button>
@@ -3323,41 +3090,22 @@ export default function PartyMasterModule({
           </div>
 
           {/* S00 Search & Status Filter Controls Bar */}
-          <div style={{
-            background: 'var(--bg-surface)',
-            padding: '0.85rem 1rem',
-            borderRadius: '10px',
-            marginBottom: '1rem',
-            border: '1px solid var(--border-light)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '0.75rem'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: '1 1 300px', maxWidth: '500px' }}>
-              <div style={{ position: 'relative', width: '100%' }}>
-                <Search size={15} style={{ position: 'absolute', left: '10px', top: '10px', color: 'var(--text-secondary)' }} />
+          <div className="crm-saas-card px-3 py-2.5 mb-2 flex justify-between items-center flex-wrap gap-2">
+            <div className="flex items-center gap-2 flex-[1_1_300px] max-w-[500px]">
+              <div className="relative w-full">
+                <Search size={15} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                 <input
                   type="text"
                   value={s00SearchTerm}
                   onChange={e => { setS00SearchTerm(e.target.value); setS00CurrentPage(1); }}
                   placeholder="Search Lead ID, Firm, Contact, Mobile, City, State..."
-                  style={{
-                    width: '100%',
-                    padding: '0.5rem 0.65rem 0.5rem 2.2rem',
-                    background: 'var(--bg-primary)',
-                    border: '1px solid var(--border-light)',
-                    borderRadius: '8px',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.84rem'
-                  }}
+                  className="crm-saas-input w-full py-2 pr-2.5 pl-[35px] bg-canvas border border-solid border-line rounded-lg text-ink text-[13px]"
                 />
               </div>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-              <div style={{ minWidth: '200px', maxWidth: '260px' }}>
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <div className="min-w-[min(100%,200px)] max-w-[260px]">
                 <UniversalBranchSelect
                   mode="filter"
                   value={sharedStageCompanyFilter}
@@ -3377,14 +3125,7 @@ export default function PartyMasterModule({
               <select
                 value={s00StatusFilter}
                 onChange={e => { setS00StatusFilter(e.target.value); setS00CurrentPage(1); }}
-                style={{
-                  padding: '0.5rem 0.75rem',
-                  background: 'var(--bg-primary)',
-                  border: '1px solid var(--border-light)',
-                  borderRadius: '8px',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.82rem'
-                }}
+                className="crm-saas-input py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] cursor-pointer"
               >
                 <option value="ALL">All Status ({transferredLeads.length})</option>
                 <option value="PENDING">⏳ Pending Confirmation ({transferredLeads.filter(l => l.transfer_status !== 'CONFIRMED').length})</option>
@@ -3394,14 +3135,7 @@ export default function PartyMasterModule({
               <select
                 value={sharedStageTierFilter}
                 onChange={e => { setSharedStageTierFilter(e.target.value); setS00CurrentPage(1); }}
-                style={{
-                  padding: '0.5rem 0.75rem',
-                  background: 'var(--bg-primary)',
-                  border: '1px solid var(--border-light)',
-                  borderRadius: '8px',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.82rem'
-                }}
+                className="crm-saas-input py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] cursor-pointer"
               >
                 <option value="ALL">All Channel Tiers</option>
                 {availableStageTiers.map(tier => (
@@ -3412,14 +3146,7 @@ export default function PartyMasterModule({
               <select
                 value={sharedStageStateFilter}
                 onChange={e => handleSharedStageStateChange(e.target.value)}
-                style={{
-                  padding: '0.5rem 0.75rem',
-                  background: 'var(--bg-primary)',
-                  border: '1px solid var(--border-light)',
-                  borderRadius: '8px',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.82rem'
-                }}
+                className="crm-saas-input py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] cursor-pointer"
               >
                 <option value="ALL">All States ({availableReportStates.length})</option>
                 {availableReportStates.map(st => (
@@ -3431,16 +3158,9 @@ export default function PartyMasterModule({
                 value={sharedStageStateFilter === 'ALL' ? 'ALL' : sharedStageDistrictFilter}
                 onChange={e => { setSharedStageDistrictFilter(e.target.value); setS00CurrentPage(1); }}
                 disabled={sharedStageStateFilter === 'ALL'}
-                style={{
-                  padding: '0.5rem 0.75rem',
-                  background: 'var(--bg-primary)',
-                  border: '1px solid var(--border-light)',
-                  borderRadius: '8px',
-                  color: sharedStageStateFilter === 'ALL' ? 'var(--text-secondary)' : 'var(--text-primary)',
-                  opacity: sharedStageStateFilter === 'ALL' ? 0.65 : 1,
-                  cursor: sharedStageStateFilter === 'ALL' ? 'not-allowed' : 'pointer',
-                  fontSize: '0.82rem'
-                }}
+                className={`crm-saas-input py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-[13px] ${
+                  sharedStageStateFilter === 'ALL' ? 'text-muted opacity-65 cursor-not-allowed' : 'text-ink cursor-pointer'
+                }`}
                 title={sharedStageStateFilter === 'ALL' ? 'Select a State first to filter by District' : `Filter by District in ${sharedStageStateFilter}`}
               >
                 <option value="ALL">
@@ -3463,18 +3183,7 @@ export default function PartyMasterModule({
                     setSharedStageDistrictFilter('ALL');
                     setS00CurrentPage(1);
                   }}
-                  style={{
-                    padding: '0.45rem 0.75rem',
-                    background: 'transparent',
-                    border: '1px solid var(--border-light)',
-                    borderRadius: '7px',
-                    color: 'var(--text-secondary)',
-                    fontSize: '0.8rem',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.3rem'
-                  }}
+                  className="py-[7px] px-3 bg-transparent hover:bg-raised border border-solid border-line rounded-[7px] text-muted hover:text-ink text-xs font-semibold cursor-pointer inline-flex items-center gap-1 transition-colors"
                 >
                   <RotateCcw size={13} /> Reset
                 </button>
@@ -3482,41 +3191,44 @@ export default function PartyMasterModule({
             </div>
           </div>
 
-          <div style={{ background: 'var(--bg-surface)', borderRadius: '12px', border: '1px solid var(--border-light)', overflowX: 'auto', overflowY: 'auto', maxHeight: 'calc(100vh - 280px)', position: 'relative' }}>
-            <MobileTableView id="Party/PartyMasterModule-2" view={s00TableView} hideToggle={true}><table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.85rem' }}>
-              <thead style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--th-bg)' }}>
-                <tr style={{ background: 'var(--th-bg)', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)' }}>
-                  <th style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--th-bg)', padding: '0.85rem 1rem', fontWeight: 700 }}>Lead Universal ID</th>
-                  <th style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--th-bg)', padding: '0.85rem 1rem', fontWeight: 700 }}>Our Company</th>
-                  <th style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--th-bg)', padding: '0.85rem 1rem', fontWeight: 700 }}>Lead &amp; Firm Name</th>
-                  <th style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--th-bg)', padding: '0.85rem 1rem', fontWeight: 700 }}>Contact Person &amp; Phone</th>
-                  <th style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--th-bg)', padding: '0.85rem 1rem', fontWeight: 700 }}>Location (State / District)</th>
-                  <th style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--th-bg)', padding: '0.85rem 1rem', fontWeight: 700 }}>Transferred At (IST)</th>
-                  <th style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--th-bg)', padding: '0.85rem 1rem', fontWeight: 700 }}>Status</th>
-                  <th style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--th-bg)', padding: '0.85rem 1rem', fontWeight: 700, textAlign: 'center' }}>Action</th>
+          <div className={styles.tableCard}>
+            <PartyTable id="Party/PartyMasterModule-2" widths={{ code: 140, company: 145, firm: 205, person: 160, location: 155, transferred: 145, status: 125, action: 122 }} view={s00TableView}>
+              {grid => <table data-column-resize-managed="true" style={{ width: '100%', minWidth: grid.minWidth }} className="border-collapse text-left text-[13.5px]">
+                {grid.columns}
+              <thead className="sticky top-0 z-20 bg-raised">
+                <tr className="bg-raised border-0 border-b border-solid border-line text-muted">
+                  <th className="sticky top-0 z-20 bg-raised py-3.5 px-4 font-bold">Lead Universal ID{grid.handle('code')}</th>
+                  <th className="sticky top-0 z-20 bg-raised py-3.5 px-4 font-bold">Our Company{grid.handle('company')}</th>
+                  <th className="sticky top-0 z-20 bg-raised py-3.5 px-4 font-bold">Lead &amp; Firm Name{grid.handle('firm')}</th>
+                  <th className="sticky top-0 z-20 bg-raised py-3.5 px-4 font-bold">Contact Person &amp; Phone{grid.handle('person')}</th>
+                  <th className="sticky top-0 z-20 bg-raised py-3.5 px-4 font-bold">Location (State / District){grid.handle('location')}</th>
+                  <th className="sticky top-0 z-20 bg-raised py-3.5 px-4 font-bold">Transferred At (IST){grid.handle('transferred')}</th>
+                  <th className="sticky top-0 z-20 bg-raised py-3.5 px-4 font-bold">Status{grid.handle('status')}</th>
+                  <th className="sticky top-0 z-20 bg-raised py-3.5 px-4 font-bold text-center">Action{grid.handle('action')}</th>
                 </tr>
               </thead>
               <tbody>
                 {loadingTransfers ? (
                   <tr>
-                    <td colSpan="8" style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-                      <RefreshCw size={24} className="animate-spin" style={{ margin: '0 auto 0.5rem auto' }} />
+                    <td colSpan="8" className="p-10 text-center text-muted">
+                      <RefreshCw size={24} className="animate-spin mx-auto mb-2 block" />
                       Loading transferred leads...
                     </td>
                   </tr>
                 ) : paginatedS00Leads.length === 0 ? (
                   <tr>
-                    <td colSpan="8" style={{ padding: '3rem 1.5rem', textAlign: 'center' }}>
-                      <div style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.4rem' }}>
+                    <td colSpan="8" className="py-12 px-6 text-center">
+                      <div className="text-[16.5px] font-bold text-ink mb-1.5">
                         {s00SearchTerm || s00StatusFilter !== 'ALL' || sharedStageCompanyFilter !== 'ALL' || sharedStageTierFilter !== 'ALL' || sharedStageStateFilter !== 'ALL' || sharedStageDistrictFilter !== 'ALL' ? 'No transferred leads match your search criteria.' : 'No leads transferred from Stage 08 yet.'}
                       </div>
-                      <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', maxWidth: '520px', margin: '0 auto 1.25rem auto' }}>
+                      <p className="text-muted text-[13.5px] max-w-[520px] mx-auto mt-0 mb-5">
                         {s00SearchTerm || s00StatusFilter !== 'ALL' || sharedStageCompanyFilter !== 'ALL' || sharedStageTierFilter !== 'ALL' || sharedStageStateFilter !== 'ALL' || sharedStageDistrictFilter !== 'ALL'
                           ? 'Try adjusting your search query or reset filters to view all records.'
                           : 'When an executive marks a deal as won in Lead Data > 08 - Transfer to Party (or Stage 07), click the "Transfer to Party Master (S00)" button to send it here.'}
                       </p>
                       {s00SearchTerm || s00StatusFilter !== 'ALL' || sharedStageCompanyFilter !== 'ALL' || sharedStageTierFilter !== 'ALL' || sharedStageStateFilter !== 'ALL' || sharedStageDistrictFilter !== 'ALL' ? (
                         <button
+                          type="button"
                           onClick={() => {
                             setS00SearchTerm('');
                             setS00StatusFilter('ALL');
@@ -3526,12 +3238,16 @@ export default function PartyMasterModule({
                             setSharedStageDistrictFilter('ALL');
                             setS00CurrentPage(1);
                           }}
-                          style={{ padding: '0.5rem 1.1rem', background: 'rgba(59,130,246,0.15)', border: '1px solid #3b82f6', borderRadius: '8px', color: '#60a5fa', fontWeight: 700, cursor: 'pointer' }}
+                          className="py-2 px-4 bg-blue-500/15 hover:bg-blue-500/25 border border-solid border-blue-500 rounded-lg text-blue-600 dark:text-blue-400 font-bold cursor-pointer transition-colors"
                         >
                           Clear S00 Filters
                         </button>
                       ) : (
-                        <button onClick={startNewPartyWizard} style={{ padding: '0.6rem 1.2rem', background: '#2563eb', border: 'none', borderRadius: '8px', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>
+                        <button
+                          type="button"
+                          onClick={startNewPartyWizard}
+                          className="py-2.5 px-5 bg-blue-600 hover:bg-blue-700 border-0 rounded-lg text-white font-bold cursor-pointer transition-colors"
+                        >
                           + Create Party Master Directly
                         </button>
                       )}
@@ -3541,72 +3257,52 @@ export default function PartyMasterModule({
                   paginatedS00Leads.map(lead => {
                     const isConfirmed = lead.transfer_status === 'CONFIRMED';
                     return (
-                      <tr key={lead.handoff_id} style={{ borderBottom: '1px solid var(--border-light)' }}>
-                        <td style={{ padding: '0.85rem 1rem', fontWeight: 700, color: '#38bdf8' }}>
+                      <tr key={lead.handoff_id} className="border-0 border-b border-solid border-line hover:bg-raised/60 transition-colors">
+                        <td className="py-3.5 px-4 font-bold text-sky-600 dark:text-sky-400 tabular-nums">
                           {lead.lead_universal_id || 'LEAD'}
                         </td>
-                        <td style={{ padding: '0.85rem 1rem' }}>
-                          <span style={{
-                            fontSize: '0.74rem',
-                            fontWeight: 800,
-                            padding: '0.2rem 0.55rem',
-                            borderRadius: '5px',
-                            background: (lead.our_company === 'NSTL' || lead.our_company === 'NSTLP') ? 'rgba(236,72,153,0.15)' : 'rgba(245,158,11,0.15)',
-                            color: (lead.our_company === 'NSTL' || lead.our_company === 'NSTLP') ? '#ec4899' : '#f59e0b',
-                            border: `1px solid ${(lead.our_company === 'NSTL' || lead.our_company === 'NSTLP') ? 'rgba(236,72,153,0.35)' : 'rgba(245,158,11,0.35)'}`
-                          }}>
+                        <td className="py-3.5 px-4">
+                          <span className={`inline-block text-[11.5px] font-extrabold px-2 py-0.5 rounded-[5px] border border-solid ${
+                            (lead.our_company === 'NSTL' || lead.our_company === 'NSTLP')
+                              ? 'bg-pink-500/15 text-pink-700 dark:text-pink-300 border-pink-500/35'
+                              : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/35'
+                          }`}>
                             {(lead.our_company === 'NSTL' || lead.our_company === 'NSTLP') ? 'NSTLP' : (lead.our_company || 'NSMLR')}
                           </span>
                         </td>
-                        <td style={{ padding: '0.85rem 1rem' }}>
-                          <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{lead.firm_name || lead.lead_name}</div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Category: {lead.order_category || 'Agro Implements'}</div>
+                        <td className="py-3.5 px-4">
+                          <div className="font-bold text-ink">{lead.firm_name || lead.lead_name}</div>
+                          <div className="text-xs text-muted">Category: {lead.order_category || 'Agro Implements'}</div>
                         </td>
-                        <td style={{ padding: '0.85rem 1rem' }}>
-                          <div style={{ fontWeight: 600, marginBottom: '0.2rem' }}>{lead.contact_person || lead.lead_name}</div>
+                        <td className="py-3.5 px-4">
+                          <div className="font-semibold text-ink mb-0.5">{lead.contact_person || lead.lead_name}</div>
                           <MaskedPhoneDisplay phone={lead.primary_mobile} size="sm" />
                         </td>
-                        <td style={{ padding: '0.85rem 1rem', fontSize: '0.82rem' }}>
-                          <div>{lead.state_name || 'Punjab'}</div>
-                          <div style={{ color: 'var(--text-secondary)' }}>{lead.district_name || 'Amritsar'}</div>
+                        <td className="py-3.5 px-4 text-[13px]">
+                          <div className="text-ink">{lead.state_name || 'Punjab'}</div>
+                          <div className="text-muted">{lead.district_name || 'Amritsar'}</div>
                         </td>
-                        <td style={{ padding: '0.85rem 1rem', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                        <td className="py-3.5 px-4 text-[13px] text-muted tabular-nums">
                           {lead.handoff_at ? new Date(lead.handoff_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : '-'}
                         </td>
-                        <td style={{ padding: '0.85rem 1rem' }}>
-                          <span style={{
-                            padding: '0.2rem 0.6rem',
-                            borderRadius: '4px',
-                            fontSize: '0.74rem',
-                            fontWeight: 700,
-                            background: isConfirmed ? 'rgba(16,185,129,0.2)' : 'rgba(245,158,11,0.2)',
-                            color: isConfirmed ? '#34d399' : '#fbbf24'
-                          }}>
+                        <td className="py-3.5 px-4">
+                          <span className={`inline-block px-2.5 py-0.5 rounded text-[11.5px] font-bold border border-solid whitespace-nowrap ${
+                            isConfirmed
+                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                              : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30'
+                          }`}>
                             {isConfirmed ? '✓ Confirmed (In S01)' : '⏳ Pending Confirmation'}
                           </span>
                         </td>
-                        <td style={{ padding: '0.85rem 1rem', textAlign: 'center', position: 'relative' }}>
+                        <td className="py-3.5 px-4 text-center relative">
                           {!isConfirmed ? (
-                            <div style={{ display: 'inline-flex', alignItems: 'center', position: 'relative' }}>
+                            <div className="inline-flex items-center relative">
                               {/* Option 1 Main Button: Confirm to S01 (Default) */}
                               <button
                                 type="button"
                                 onClick={() => handleConfirmHandoffLead(lead)}
                                 title="Default: Confirm to S01 (Keeps lead in Lead Data)"
-                                style={{
-                                  padding: '0.45rem 0.75rem',
-                                  background: 'linear-gradient(135deg, #10b981, #059669)',
-                                  border: 'none',
-                                  borderRadius: '6px 0 0 6px',
-                                  color: '#fff',
-                                  fontWeight: 700,
-                                  fontSize: '0.78rem',
-                                  cursor: 'pointer',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '0.35rem',
-                                  boxShadow: '0 2px 6px rgba(16,185,129,0.3)'
-                                }}
+                                className="py-[7px] px-3 bg-gradient-to-br from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 border-0 rounded-l-md text-white font-bold text-xs cursor-pointer inline-flex items-center gap-1.5 shadow-[0_2px_6px_rgba(16,185,129,0.3)] transition-colors"
                               >
                                 <CheckCircle2 size={13} /> Confirm S01
                               </button>
@@ -3619,18 +3315,7 @@ export default function PartyMasterModule({
                                   setActiveS00ActionMenuId(activeS00ActionMenuId === lead.handoff_id ? null : lead.handoff_id);
                                 }}
                                 title="More Transfer Options (Move & Delete, Revert to Stage 08)"
-                                style={{
-                                  padding: '0.45rem 0.5rem',
-                                  background: '#047857',
-                                  border: 'none',
-                                  borderLeft: '1px solid rgba(255,255,255,0.25)',
-                                  borderRadius: '0 6px 6px 0',
-                                  color: '#fff',
-                                  cursor: 'pointer',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center'
-                                }}
+                                className="py-[7px] px-2 bg-emerald-700 hover:bg-emerald-800 border-0 border-l border-solid border-white/25 rounded-r-md text-white cursor-pointer inline-flex items-center justify-center transition-colors"
                               >
                                 <ChevronDown size={14} />
                               </button>
@@ -3639,45 +3324,18 @@ export default function PartyMasterModule({
                               {activeS00ActionMenuId === lead.handoff_id && (
                                 <div
                                   onClick={(e) => e.stopPropagation()}
-                                  style={{
-                                    position: 'absolute',
-                                    top: 'calc(100% + 4px)',
-                                    right: 0,
-                                    zIndex: 9999,
-                                    background: 'var(--bg-surface, #1e293b)',
-                                    border: '1px solid var(--border-light, rgba(255,255,255,0.15))',
-                                    borderRadius: '10px',
-                                    boxShadow: '0 10px 25px rgba(0,0,0,0.4)',
-                                    minWidth: '240px',
-                                    padding: '0.35rem',
-                                    textAlign: 'left'
-                                  }}
+                                  className="absolute top-[calc(100%+4px)] right-0 z-[9999] bg-surface border border-solid border-line-strong rounded-[10px] shadow-2xl min-w-[min(100%,240px)] p-1.5 text-left"
                                 >
                                   {/* Option 1: Default S00 to S01 */}
                                   <button
                                     type="button"
                                     onClick={() => handleConfirmHandoffLead(lead)}
-                                    style={{
-                                      width: '100%',
-                                      display: 'flex',
-                                      alignItems: 'center',
-                                      gap: '0.6rem',
-                                      padding: '0.55rem 0.75rem',
-                                      background: 'transparent',
-                                      border: 'none',
-                                      borderRadius: '6px',
-                                      color: 'var(--text-primary, #fff)',
-                                      fontSize: '0.8rem',
-                                      cursor: 'pointer',
-                                      fontWeight: 600
-                                    }}
-                                    onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(16,185,129,0.15)'}
-                                    onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
+                                    className="w-full flex items-center gap-2.5 py-2 px-3 bg-transparent hover:bg-emerald-500/15 border-0 rounded-md text-ink text-[12.5px] cursor-pointer font-semibold text-left transition-colors"
                                   >
-                                    <CheckCircle2 size={15} color="#10b981" />
+                                    <CheckCircle2 size={15} className="text-emerald-500 shrink-0" />
                                     <div>
-                                      <div style={{ color: '#10b981' }}>Confirm to S01 (Default)</div>
-                                      <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary, #94a3b8)', fontWeight: 400 }}>Keeps lead in Lead Data</div>
+                                      <div className="text-emerald-600 dark:text-emerald-400">Confirm to S01 (Default)</div>
+                                      <div className="text-[11px] text-muted font-normal">Keeps lead in Lead Data</div>
                                     </div>
                                   </button>
 
@@ -3685,57 +3343,27 @@ export default function PartyMasterModule({
                                   <button
                                     type="button"
                                     onClick={() => handleConfirmAndPurgeHandoffLead(lead)}
-                                    style={{
-                                      width: '100%',
-                                      display: 'flex',
-                                      alignItems: 'center',
-                                      gap: '0.6rem',
-                                      padding: '0.55rem 0.75rem',
-                                      background: 'transparent',
-                                      border: 'none',
-                                      borderRadius: '6px',
-                                      color: 'var(--text-primary, #fff)',
-                                      fontSize: '0.8rem',
-                                      cursor: 'pointer',
-                                      fontWeight: 600
-                                    }}
-                                    onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(56,189,248,0.15)'}
-                                    onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
+                                    className="w-full flex items-center gap-2.5 py-2 px-3 bg-transparent hover:bg-sky-500/15 border-0 rounded-md text-ink text-[12.5px] cursor-pointer font-semibold text-left transition-colors"
                                   >
-                                    <ArrowRightLeft size={15} color="#38bdf8" />
+                                    <ArrowRightLeft size={15} className="text-sky-500 shrink-0" />
                                     <div>
-                                      <div style={{ color: '#38bdf8' }}>Move to S01 &amp; Delete Lead</div>
-                                      <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary, #94a3b8)', fontWeight: 400 }}>Transfers full data &amp; purges lead</div>
+                                      <div className="text-sky-600 dark:text-sky-400">Move to S01 &amp; Delete Lead</div>
+                                      <div className="text-[11px] text-muted font-normal">Transfers full data &amp; purges lead</div>
                                     </div>
                                   </button>
 
-                                  <div style={{ height: '1px', background: 'var(--border-light, rgba(255,255,255,0.1))', margin: '0.25rem 0' }} />
+                                  <div className="h-px bg-line my-1" />
 
                                   {/* Option 3: Revert to Stage 08 Pending Confirmation */}
                                   <button
                                     type="button"
                                     onClick={() => handleRevertHandoffLead(lead)}
-                                    style={{
-                                      width: '100%',
-                                      display: 'flex',
-                                      alignItems: 'center',
-                                      gap: '0.6rem',
-                                      padding: '0.55rem 0.75rem',
-                                      background: 'transparent',
-                                      border: 'none',
-                                      borderRadius: '6px',
-                                      color: 'var(--text-primary, #fff)',
-                                      fontSize: '0.8rem',
-                                      cursor: 'pointer',
-                                      fontWeight: 600
-                                    }}
-                                    onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(239,68,68,0.15)'}
-                                    onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
+                                    className="w-full flex items-center gap-2.5 py-2 px-3 bg-transparent hover:bg-red-500/15 border-0 rounded-md text-ink text-[12.5px] cursor-pointer font-semibold text-left transition-colors"
                                   >
-                                    <RotateCcw size={15} color="#f87171" />
+                                    <RotateCcw size={15} className="text-red-500 shrink-0" />
                                     <div>
-                                      <div style={{ color: '#f87171' }}>Revert to Leads Stage 08</div>
-                                      <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary, #94a3b8)', fontWeight: 400 }}>Pending Confirmation in Leads</div>
+                                      <div className="text-red-600 dark:text-red-400">Revert to Leads Stage 08</div>
+                                      <div className="text-[11px] text-muted font-normal">Pending Confirmation in Leads</div>
                                     </div>
                                   </button>
                                 </div>
@@ -3743,24 +3371,13 @@ export default function PartyMasterModule({
                             </div>
                           ) : (
                             <button
+                              type="button"
                               onClick={() => {
                                 const targetP = parties.find(p => p.id === lead.party_id) || lead;
                                 resumeWizard(targetP, 's01');
                                 setIsStageModalOpen(true);
                               }}
-                              style={{
-                                padding: '0.45rem 0.95rem',
-                                background: 'rgba(59,130,246,0.15)',
-                                border: '1px solid #3b82f6',
-                                borderRadius: '6px',
-                                color: '#60a5fa',
-                                fontWeight: 700,
-                                fontSize: '0.8rem',
-                                cursor: 'pointer',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.35rem'
-                              }}
+                              className="py-[7px] px-3.5 bg-blue-500/15 hover:bg-blue-500/25 border border-solid border-blue-500 rounded-md text-blue-600 dark:text-blue-400 font-bold text-[12.5px] cursor-pointer inline-flex items-center gap-1.5 transition-colors"
                             >
                               Open in S01 ➔
                             </button>
@@ -3771,7 +3388,8 @@ export default function PartyMasterModule({
                   })
                 )}
               </tbody>
-            </table></MobileTableView>
+            </table>}
+            </PartyTable>
 
             {/* Unified Standard Bottom Page Navigation */}
             <StandardTablePagination
@@ -3780,7 +3398,7 @@ export default function PartyMasterModule({
               pageSize={s00PageSize === 'All' ? 100000 : Number(s00PageSize)}
               onPageChange={setS00CurrentPage}
               onPageSizeChange={setS00PageSize}
-              style={{ borderRadius: '0 0 10px 10px' }}
+              className="rounded-b-[10px]"
             />
           </div>
         </div>
@@ -3902,107 +3520,62 @@ export default function PartyMasterModule({
           {/* ========================================================= */}
           {/* KPI SUMMARY METRICS RIBBON */}
           {/* ========================================================= */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
-            gap: '0.75rem',
-            marginBottom: '1rem'
-          }}>
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,160px),1fr))] gap-2 mb-2">
             {/* Card 1: Total Partners */}
-            <div style={{
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--border-light)',
-              borderRadius: '10px',
-              padding: '0.85rem 1rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.75rem'
-            }}>
-              <div style={{ width: '40px', height: '40px', borderRadius: '8px', background: 'rgba(56,189,248,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#38bdf8' }}>
+            <div className="crm-saas-card crm-saas-card-interactive px-3 py-2.5 flex items-center gap-2.5">
+              <div className="w-10 h-10 rounded-lg bg-sky-500/15 flex items-center justify-center text-sky-600 dark:text-sky-400 shrink-0">
                 <Building2 size={20} />
               </div>
-              <div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Filtered</div>
-                <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-primary)' }}>{reportMetrics.total}</div>
+              <div className="min-w-0">
+                <div className="text-[11px] text-muted font-semibold uppercase tracking-wide">Total Filtered</div>
+                <div className="text-[21px] font-extrabold text-ink tabular-nums leading-tight">{reportMetrics.total}</div>
               </div>
             </div>
 
             {/* Card 2: Distributors */}
-            <div style={{
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--border-light)',
-              borderRadius: '10px',
-              padding: '0.85rem 1rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.75rem'
-            }}>
-              <div style={{ width: '40px', height: '40px', borderRadius: '8px', background: 'rgba(56,189,248,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem' }}>
+            <div className="crm-saas-card crm-saas-card-interactive px-3 py-2.5 flex items-center gap-2.5">
+              <div className="w-10 h-10 rounded-lg bg-sky-500/15 flex items-center justify-center text-[19px] shrink-0">
                 👑
               </div>
-              <div>
-                <div style={{ fontSize: '0.72rem', color: '#38bdf8', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Distributors</div>
-                <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#38bdf8' }}>{reportMetrics.distCount}</div>
+              <div className="min-w-0">
+                <div className="text-[11px] text-sky-600 dark:text-sky-400 font-semibold uppercase tracking-wide">Distributors</div>
+                <div className="text-[21px] font-extrabold text-sky-600 dark:text-sky-400 tabular-nums leading-tight">{reportMetrics.distCount}</div>
               </div>
             </div>
 
             {/* Card 3: Dealers */}
-            <div style={{
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--border-light)',
-              borderRadius: '10px',
-              padding: '0.85rem 1rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.75rem'
-            }}>
-              <div style={{ width: '40px', height: '40px', borderRadius: '8px', background: 'rgba(52,211,153,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem' }}>
+            <div className="crm-saas-card crm-saas-card-interactive px-3 py-2.5 flex items-center gap-2.5">
+              <div className="w-10 h-10 rounded-lg bg-emerald-500/15 flex items-center justify-center text-[19px] shrink-0">
                 🏪
               </div>
-              <div>
-                <div style={{ fontSize: '0.72rem', color: '#34d399', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Dealers</div>
-                <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#34d399' }}>{reportMetrics.dealerCount}</div>
+              <div className="min-w-0">
+                <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold uppercase tracking-wide">Dealers</div>
+                <div className="text-[21px] font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums leading-tight">{reportMetrics.dealerCount}</div>
               </div>
             </div>
 
             {/* Card 4: Sub-Dealers */}
-            <div style={{
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--border-light)',
-              borderRadius: '10px',
-              padding: '0.85rem 1rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.75rem'
-            }}>
-              <div style={{ width: '40px', height: '40px', borderRadius: '8px', background: 'rgba(251,191,36,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem' }}>
+            <div className="crm-saas-card crm-saas-card-interactive px-3 py-2.5 flex items-center gap-2.5">
+              <div className="w-10 h-10 rounded-lg bg-amber-500/15 flex items-center justify-center text-[19px] shrink-0">
                 🛒
               </div>
-              <div>
-                <div style={{ fontSize: '0.72rem', color: '#fbbf24', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Sub-Dealers</div>
-                <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#fbbf24' }}>{reportMetrics.subDealerCount}</div>
+              <div className="min-w-0">
+                <div className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold uppercase tracking-wide">Sub-Dealers</div>
+                <div className="text-[21px] font-extrabold text-amber-600 dark:text-amber-400 tabular-nums leading-tight">{reportMetrics.subDealerCount}</div>
               </div>
             </div>
 
             {/* Card 5: Active Verified */}
-            <div style={{
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--border-light)',
-              borderRadius: '10px',
-              padding: '0.85rem 1rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.75rem'
-            }}>
-              <div style={{ width: '40px', height: '40px', borderRadius: '8px', background: 'rgba(16,185,129,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#10b981' }}>
+            <div className="crm-saas-card crm-saas-card-interactive px-3 py-2.5 flex items-center gap-2.5">
+              <div className="w-10 h-10 rounded-lg bg-emerald-500/15 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
                 <CheckCircle2 size={20} />
               </div>
-              <div>
-                <div style={{ fontSize: '0.72rem', color: '#10b981', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Active Verified</div>
-                <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#10b981' }}>
+              <div className="min-w-0">
+                <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold uppercase tracking-wide">Active Verified</div>
+                <div className="text-[21px] font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums leading-tight">
                   {reportMetrics.activeCount}
                   {reportMetrics.pendingCount > 0 && (
-                    <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 500, marginLeft: '0.35rem' }}>
+                    <span className="text-[12.5px] text-muted font-medium ml-1.5 tabular-nums">
                       ({reportMetrics.pendingCount} draft)
                     </span>
                   )}
@@ -4011,21 +3584,13 @@ export default function PartyMasterModule({
             </div>
 
             {/* Card 6: Total Security Deposit */}
-            <div style={{
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--border-light)',
-              borderRadius: '10px',
-              padding: '0.85rem 1rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.75rem'
-            }}>
-              <div style={{ width: '40px', height: '40px', borderRadius: '8px', background: 'rgba(16,185,129,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#10b981' }}>
+            <div className="crm-saas-card crm-saas-card-interactive px-3 py-2.5 flex items-center gap-2.5">
+              <div className="w-10 h-10 rounded-lg bg-emerald-500/15 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
                 <ShieldCheck size={20} />
               </div>
-              <div>
-                <div style={{ fontSize: '0.72rem', color: '#10b981', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Sec. Deposit</div>
-                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#10b981' }}>
+              <div className="min-w-0">
+                <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold uppercase tracking-wide">Total Sec. Deposit</div>
+                <div className="text-[20px] font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums leading-tight">
                   ₹{reportMetrics.totalSecurityDeposit >= 10000000
                     ? `${(reportMetrics.totalSecurityDeposit / 10000000).toFixed(2)} Cr`
                     : reportMetrics.totalSecurityDeposit >= 100000
@@ -4039,75 +3604,43 @@ export default function PartyMasterModule({
           {/* ========================================================= */}
           {/* CONTROLS BAR: SEARCH, EXPORT, COLUMN SELECTOR, FILTERS */}
           {/* ========================================================= */}
-          <div style={{
-            background: 'var(--bg-surface)',
-            padding: '1rem',
-            borderRadius: '12px',
-            marginBottom: '1rem',
-            border: '1px solid var(--border-light)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '0.85rem'
-          }}>
+          <div className="crm-saas-card px-3 py-2.5 mb-2 flex flex-col gap-2">
             {/* Top Row: Search and Action Buttons */}
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ position: 'relative', flex: '1 1 320px', maxWidth: '480px' }}>
-                <Search size={16} style={{ position: 'absolute', left: '10px', top: '10px', color: 'var(--text-secondary)' }} />
+            <div className="flex flex-wrap gap-2 items-center justify-between">
+              <div className="relative flex-[1_1_320px] max-w-[480px]">
+                <Search size={16} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                 <input
                   type="text"
                   value={searchTerm}
                   onChange={e => { setSearchTerm(e.target.value); setReportCurrentPage(1); }}
                   placeholder="Search Firm, Legal Name, Code, Mobile, GSTIN, PAN, State, District..."
-                  style={{ width: '100%', padding: '0.55rem 0.65rem 0.55rem 2.2rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontSize: '0.86rem' }}
+                  className="crm-saas-input w-full py-2 pr-2.5 pl-[35px] bg-canvas border border-solid border-line rounded-lg text-ink text-[13.5px]"
                 />
               </div>
 
-              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+              <div className="flex gap-2 items-center flex-wrap">
                 {/* 22-Column Visibility Selector Dropdown */}
-                <div style={{ position: 'relative' }}>
+                <div className="relative">
                   <button
                     type="button"
                     onClick={() => setShowColumnSelector(prev => !prev)}
                     title="Customize visible report columns"
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.35rem',
-                      padding: '0.55rem 0.85rem',
-                      background: showColumnSelector ? 'rgba(59,130,246,0.18)' : 'var(--bg-primary)',
-                      color: showColumnSelector ? '#60a5fa' : 'var(--text-primary)',
-                      border: `1px solid ${showColumnSelector ? '#3b82f6' : 'var(--border-light)'}`,
-                      borderRadius: '8px',
-                      cursor: 'pointer',
-                      fontWeight: 600,
-                      fontSize: '0.84rem'
-                    }}
+                    className={`inline-flex items-center gap-1.5 py-2 px-3.5 border border-solid rounded-lg cursor-pointer font-semibold text-[13px] transition-colors ${
+                      showColumnSelector
+                        ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500'
+                        : 'bg-canvas text-ink border-line hover:bg-raised'
+                    }`}
                   >
-                    <Filter size={14} /> Columns ({Object.values(visibleColumns).filter(Boolean).length}/22) <ChevronDown size={14} />
+                    <Filter size={14} /> Columns <span className="tabular-nums">({Object.values(visibleColumns).filter(Boolean).length}/22)</span> <ChevronDown size={14} />
                   </button>
 
                   {showColumnSelector && (
-                    <div style={{
-                      position: 'absolute',
-                      right: 0,
-                      top: 'calc(100% + 6px)',
-                      background: '#0f172a',
-                      border: '1.5px solid rgba(255,255,255,0.2)',
-                      borderRadius: '12px',
-                      boxShadow: '0 12px 35px rgba(0,0,0,0.7)',
-                      padding: '0.85rem 1rem',
-                      minWidth: '320px',
-                      maxWidth: '380px',
-                      zIndex: 100,
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '0.6rem'
-                    }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '0.5rem' }}>
-                        <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                    <div className="absolute right-0 top-[calc(100%+6px)] bg-surface border-[1.5px] border-solid border-line-strong rounded-xl shadow-2xl px-3 py-2.5 min-w-[min(100%,320px)] max-w-[380px] z-100 flex flex-col gap-2.5">
+                      <div className="flex items-center justify-between border-0 border-b border-solid border-line pb-2">
+                        <span className="text-[12px] font-extrabold text-muted uppercase tracking-wide">
                           Select Visible Columns
                         </span>
-                        <div style={{ display: 'flex', gap: '0.35rem' }}>
+                        <div className="flex gap-1.5">
                           <button
                             type="button"
                             onClick={() => {
@@ -4120,7 +3653,7 @@ export default function PartyMasterModule({
                                 onboardingStage: true, accountStatus: true, createdDate: true, actions: true
                               });
                             }}
-                            style={{ fontSize: '0.7rem', padding: '0.15rem 0.45rem', borderRadius: '4px', background: 'rgba(59,130,246,0.2)', color: '#60a5fa', border: '1px solid rgba(59,130,246,0.4)', cursor: 'pointer', fontWeight: 700 }}
+                            className="text-[11px] py-0.5 px-2 rounded bg-blue-500/15 hover:bg-blue-500/25 text-blue-600 dark:text-blue-400 border border-solid border-blue-500/40 cursor-pointer font-bold transition-colors"
                           >
                             Show All
                           </button>
@@ -4136,14 +3669,14 @@ export default function PartyMasterModule({
                                 onboardingStage: true, accountStatus: true, createdDate: false, actions: true
                               });
                             }}
-                            style={{ fontSize: '0.7rem', padding: '0.15rem 0.45rem', borderRadius: '4px', background: 'rgba(16,185,129,0.2)', color: '#34d399', border: '1px solid rgba(16,185,129,0.4)', cursor: 'pointer', fontWeight: 700 }}
+                            className="text-[11px] py-0.5 px-2 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 dark:text-emerald-400 border border-solid border-emerald-500/40 cursor-pointer font-bold transition-colors"
                           >
                             Defaults
                           </button>
                         </div>
                       </div>
 
-                      <div style={{ maxHeight: '340px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.35rem', paddingRight: '0.2rem' }}>
+                      <div className="max-h-[340px] overflow-y-auto flex flex-col gap-1 pr-1">
                         {[
                           { key: 'serialNo', label: '# S.No' },
                           { key: 'partyCode', label: 'Party Universal Code' },
@@ -4168,12 +3701,17 @@ export default function PartyMasterModule({
                           { key: 'accountStatus', label: 'Account Status' },
                           { key: 'actions', label: 'Action Column' }
                         ].map(col => (
-                          <label key={col.key} style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', fontSize: '0.82rem', color: '#e2e8f0', cursor: 'pointer', padding: '0.2rem 0.3rem', borderRadius: '4px', background: visibleColumns[col.key] !== false ? 'rgba(255,255,255,0.04)' : 'transparent' }}>
+                          <label
+                            key={col.key}
+                            className={`flex items-center gap-2 text-[13px] text-ink cursor-pointer py-1 px-1.5 rounded transition-colors hover:bg-raised ${
+                              visibleColumns[col.key] !== false ? 'bg-raised/70' : 'bg-transparent'
+                            }`}
+                          >
                             <input
                               type="checkbox"
                               checked={visibleColumns[col.key] !== false}
                               onChange={e => setVisibleColumns(prev => ({ ...prev, [col.key]: e.target.checked }))}
-                              style={{ cursor: 'pointer', accentColor: '#3b82f6' }}
+                              className="cursor-pointer border border-solid border-line-strong rounded accent-blue-500"
                             />
                             <span>{col.label}</span>
                           </label>
@@ -4185,22 +3723,10 @@ export default function PartyMasterModule({
 
                 {/* Export CSV */}
                 <button
+                  type="button"
                   onClick={() => exportPartyReportCSV(false)}
                   title="Download all filtered records as CSV / Excel"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.4rem',
-                    padding: '0.55rem 0.95rem',
-                    background: 'linear-gradient(135deg, #059669 0%, #10b981 100%)',
-                    color: '#ffffff',
-                    border: 'none',
-                    borderRadius: '8px',
-                    cursor: 'pointer',
-                    fontWeight: 700,
-                    fontSize: '0.84rem',
-                    boxShadow: '0 2px 8px rgba(16,185,129,0.25)'
-                  }}
+                  className="inline-flex items-center gap-1.5 py-2 px-4 bg-gradient-to-br from-emerald-600 to-emerald-500 hover:from-emerald-700 hover:to-emerald-600 text-white border-0 rounded-lg cursor-pointer font-bold text-[13px] shadow-[0_2px_8px_rgba(16,185,129,0.25)] transition-colors"
                 >
                   <Download size={15} /> Export CSV
                 </button>
@@ -4210,34 +3736,27 @@ export default function PartyMasterModule({
 
                 {/* Clear Filters Button */}
                 <button
+                  type="button"
                   onClick={handleResetFilters}
                   title="Clear all active filters"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.35rem',
-                    padding: '0.55rem 0.85rem',
-                    background: activeReportFilterCount > 0 ? 'rgba(239,68,68,0.15)' : 'transparent',
-                    color: activeReportFilterCount > 0 ? '#f87171' : 'var(--text-secondary)',
-                    border: `1px solid ${activeReportFilterCount > 0 ? 'rgba(239,68,68,0.4)' : 'var(--border-light)'}`,
-                    borderRadius: '8px',
-                    cursor: 'pointer',
-                    fontWeight: 700,
-                    fontSize: '0.84rem'
-                  }}
+                  className={`inline-flex items-center gap-1.5 py-2 px-3.5 border border-solid rounded-lg cursor-pointer font-bold text-[13px] transition-colors ${
+                    activeReportFilterCount > 0
+                      ? 'bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/40 hover:bg-red-500/25'
+                      : 'bg-transparent text-muted border-line hover:bg-raised hover:text-ink'
+                  }`}
                 >
-                  <RotateCcw size={14} /> Clear Filters {activeReportFilterCount > 0 ? `(${activeReportFilterCount})` : ''}
+                  <RotateCcw size={14} /> Clear Filters {activeReportFilterCount > 0 ? <span className="tabular-nums">({activeReportFilterCount})</span> : ''}
                 </button>
               </div>
             </div>
 
             {/* Bottom Row: Filters Grid */}
-            <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center' }}>
+            <div className="flex gap-2.5 flex-wrap items-center">
               {/* Company Filter */}
               <select
                 value={companyFilter}
                 onChange={e => { setCompanyFilter(e.target.value); setReportCurrentPage(1); }}
-                style={{ padding: '0.5rem 0.75rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                className="crm-saas-input py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] cursor-pointer"
               >
                 {(effectiveBranchAccess.isAllBranches || scopedCompanyOptions.length > 1) && (
                   <option value="ALL">{effectiveBranchAccess.isAllBranches ? 'All Companies' : 'All Assigned Branches'}</option>
@@ -4251,7 +3770,7 @@ export default function PartyMasterModule({
               <select
                 value={typeFilter}
                 onChange={e => { setTypeFilter(e.target.value); setReportCurrentPage(1); }}
-                style={{ padding: '0.5rem 0.75rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                className="crm-saas-input py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] cursor-pointer"
               >
                 <option value="ALL">All Party Tiers</option>
                 <option value="Distributor">Level 1: Distributor</option>
@@ -4263,7 +3782,7 @@ export default function PartyMasterModule({
               <select
                 value={stateFilter}
                 onChange={e => { setStateFilter(e.target.value); setReportCurrentPage(1); }}
-                style={{ padding: '0.5rem 0.75rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                className="crm-saas-input py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] cursor-pointer"
               >
                 <option value="ALL">All States ({availableReportStates.length})</option>
                 {availableReportStates.map(st => (
@@ -4275,7 +3794,7 @@ export default function PartyMasterModule({
               <select
                 value={billingFilter}
                 onChange={e => { setBillingFilter(e.target.value); setReportCurrentPage(1); }}
-                style={{ padding: '0.5rem 0.75rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                className="crm-saas-input py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] cursor-pointer"
               >
                 <option value="ALL">All Billing Routes</option>
                 <option value="DIRECT_COMPANY_BILLING">Direct Company Billing</option>
@@ -4287,7 +3806,7 @@ export default function PartyMasterModule({
               <select
                 value={stageFilter}
                 onChange={e => { setStageFilter(e.target.value); setReportCurrentPage(1); }}
-                style={{ padding: '0.5rem 0.75rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                className="crm-saas-input py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] cursor-pointer"
               >
                 <option value="ALL">All Stages (S01 - S08)</option>
                 <option value="S01">Stage S01: Profile / Creation</option>
@@ -4304,7 +3823,7 @@ export default function PartyMasterModule({
               <select
                 value={statusFilter}
                 onChange={e => { setStatusFilter(e.target.value); setReportCurrentPage(1); }}
-                style={{ padding: '0.5rem 0.75rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                className="crm-saas-input py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] cursor-pointer"
               >
                 <option value="ALL">All Onboarded Partners (Excludes S00 Leads)</option>
                 <option value="Active">Active Partners Only</option>
@@ -4318,110 +3837,109 @@ export default function PartyMasterModule({
           {/* ========================================================= */}
           {/* DISCRETE INDIVIDUAL COLUMN ENTERPRISE REPORT TABLE */}
           {/* ========================================================= */}
-          <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '12px', overflowX: 'auto', overflowY: 'auto', maxHeight: 'calc(100vh - 280px)', position: 'relative' }}>
-            <MobileTableView id="Party/PartyMasterModule-3" view={reportTableView} hideToggle={true}><table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.85rem', whiteSpace: 'nowrap' }}>
-              <thead style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--th-bg)' }}>
-                <tr style={{ background: 'var(--th-bg)', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)' }}>
+          <div className={styles.tableCard}>
+            <PartyTable id="Party/PartyMasterModule-3" widths={Object.fromEntries(Object.entries({
+                select: 42, serialNo: 52, partyCode: 145, firmName: 200, legalName: 180, tier: 112, company: 140,
+                parentFirm: 145, constitution: 125, contactPerson: 165, mobile: 135, email: 200, state: 115, district: 120, tehsilCity: 145, gstin: 140,
+                pan: 125, billingRoute: 150, securityDeposit: 140, productCategory: 160, onboardingStage: 145, accountStatus: 120, actions: 125
+              }).filter(([key]) => key === 'select' || visibleColumns[key] !== false))} view={reportTableView}>
+              {grid => <table data-column-resize-managed="true" style={{ width: '100%', minWidth: grid.minWidth }} className="border-collapse text-left text-[13.5px]">
+                {grid.columns}
+              <thead className="sticky top-0 z-20 bg-raised">
+                <tr className="bg-raised border-0 border-b border-solid border-line text-muted">
                   {/* Selection Checkbox */}
-                  <th style={{ padding: '0.8rem 0.65rem', width: '38px', textAlign: 'center' }}>
+                  <th className="py-3 px-2.5 text-center">
                     <input
                       type="checkbox"
                       checked={isAllReportSelected}
                       onChange={handleToggleSelectAllReport}
                       title="Select all partners on this page"
-                      style={{ cursor: 'pointer', width: '15px', height: '15px' }}
+                      className="cursor-pointer w-[15px] h-[15px] border border-solid border-line-strong rounded accent-accent"
                     />
+                    {grid.handle('select')}
                   </th>
 
                   {/* 1. S.No */}
-                  {visibleColumns.serialNo !== false && <th style={{ padding: '0.8rem 0.6rem', textAlign: 'center', width: '45px' }}>#</th>}
+                  {visibleColumns.serialNo !== false && <th className="py-3 px-2.5 text-center">#{grid.handle('serialNo')}</th>}
 
                   {/* 2. Party Code */}
-                  {visibleColumns.partyCode !== false && <th style={{ padding: '0.8rem 0.85rem' }}>Party Code</th>}
+                  {visibleColumns.partyCode !== false && <th className="py-3 px-3.5">Party Code{grid.handle('partyCode')}</th>}
 
                   {/* 3. Firm Name */}
-                  {visibleColumns.firmName !== false && <th style={{ padding: '0.8rem 1rem' }}>Firm Name</th>}
+                  {visibleColumns.firmName !== false && <th className="py-3 px-4">Firm Name{grid.handle('firmName')}</th>}
 
                   {/* 4. Legal Name */}
-                  {visibleColumns.legalName !== false && <th style={{ padding: '0.8rem 0.85rem' }}>Legal Name</th>}
+                  {visibleColumns.legalName !== false && <th className="py-3 px-3.5">Legal Name{grid.handle('legalName')}</th>}
 
                   {/* 5. Tier */}
-                  {visibleColumns.tier !== false && <th style={{ padding: '0.8rem 0.85rem' }}>Tier</th>}
+                  {visibleColumns.tier !== false && <th className="py-3 px-3.5">Tier{grid.handle('tier')}</th>}
 
                   {/* 6. Company */}
-                  {visibleColumns.company !== false && <th style={{ padding: '0.8rem 0.75rem', textAlign: 'center' }}>Company</th>}
+                  {visibleColumns.company !== false && <th className="py-3 px-3 text-center">Company{grid.handle('company')}</th>}
 
                   {/* 7. Parent Hub */}
-                  {visibleColumns.parentFirm !== false && <th style={{ padding: '0.8rem 0.85rem' }}>Parent Hub</th>}
+                  {visibleColumns.parentFirm !== false && <th className="py-3 px-3.5">Parent Hub{grid.handle('parentFirm')}</th>}
 
                   {/* 8. Constitution */}
-                  {visibleColumns.constitution !== false && <th style={{ padding: '0.8rem 0.85rem' }}>Constitution</th>}
+                  {visibleColumns.constitution !== false && <th className="py-3 px-3.5">Constitution{grid.handle('constitution')}</th>}
 
                   {/* 9. Contact Person */}
-                  {visibleColumns.contactPerson !== false && <th style={{ padding: '0.8rem 0.85rem' }}>Contact Person</th>}
+                  {visibleColumns.contactPerson !== false && <th className="py-3 px-3.5">Contact Person{grid.handle('contactPerson')}</th>}
 
                   {/* 10. Mobile */}
-                  {visibleColumns.mobile !== false && <th style={{ padding: '0.8rem 0.85rem' }}>Mobile</th>}
+                  {visibleColumns.mobile !== false && <th className="py-3 px-3.5">Mobile{grid.handle('mobile')}</th>}
 
                   {/* 11. Email */}
-                  {visibleColumns.email !== false && <th style={{ padding: '0.8rem 0.85rem' }}>Email</th>}
+                  {visibleColumns.email !== false && <th className="py-3 px-3.5">Email{grid.handle('email')}</th>}
 
                   {/* 12. State */}
-                  {visibleColumns.state !== false && <th style={{ padding: '0.8rem 0.85rem' }}>State</th>}
+                  {visibleColumns.state !== false && <th className="py-3 px-3.5">State{grid.handle('state')}</th>}
 
                   {/* 13. District */}
-                  {visibleColumns.district !== false && <th style={{ padding: '0.8rem 0.85rem' }}>District</th>}
+                  {visibleColumns.district !== false && <th className="py-3 px-3.5">District{grid.handle('district')}</th>}
 
                   {/* 14. Location Name */}
-                  {visibleColumns.tehsilCity !== false && <th style={{ padding: '0.8rem 0.85rem' }}>Location Name</th>}
+                  {visibleColumns.tehsilCity !== false && <th className="py-3 px-3.5">Location Name{grid.handle('tehsilCity')}</th>}
 
                   {/* 15. GSTIN */}
-                  {visibleColumns.gstin !== false && <th style={{ padding: '0.8rem 0.85rem' }}>GSTIN</th>}
+                  {visibleColumns.gstin !== false && <th className="py-3 px-3.5">GSTIN{grid.handle('gstin')}</th>}
 
                   {/* 16. PAN */}
-                  {visibleColumns.pan !== false && <th style={{ padding: '0.8rem 0.85rem' }}>PAN</th>}
+                  {visibleColumns.pan !== false && <th className="py-3 px-3.5">PAN{grid.handle('pan')}</th>}
 
                   {/* 17. Billing Route */}
-                  {visibleColumns.billingRoute !== false && <th style={{ padding: '0.8rem 0.85rem' }}>Billing Route</th>}
+                  {visibleColumns.billingRoute !== false && <th className="py-3 px-3.5">Billing Route{grid.handle('billingRoute')}</th>}
 
                   {/* 18. Security Deposit */}
-                  {visibleColumns.securityDeposit !== false && <th style={{ padding: '0.8rem 0.85rem' }}>Security Deposit</th>}
+                  {visibleColumns.securityDeposit !== false && <th className="py-3 px-3.5">Security Deposit{grid.handle('securityDeposit')}</th>}
 
                   {/* 19. Product Category */}
-                  {visibleColumns.productCategory !== false && <th style={{ padding: '0.8rem 0.85rem' }}>Product Category</th>}
+                  {visibleColumns.productCategory !== false && <th className="py-3 px-3.5">Product Category{grid.handle('productCategory')}</th>}
 
                   {/* 20. Onboarding Stage */}
-                  {visibleColumns.onboardingStage !== false && <th style={{ padding: '0.8rem 0.85rem' }}>Stage</th>}
+                  {visibleColumns.onboardingStage !== false && <th className="py-3 px-3.5">Stage{grid.handle('onboardingStage')}</th>}
 
                   {/* 21. Account Status */}
-                  {visibleColumns.accountStatus !== false && <th style={{ padding: '0.8rem 0.85rem', textAlign: 'center' }}>Status</th>}
+                  {visibleColumns.accountStatus !== false && <th className="py-3 px-3.5 text-center">Status{grid.handle('accountStatus')}</th>}
 
                   {/* 22. Actions */}
-                  {visibleColumns.actions !== false && <th style={{ padding: '0.8rem 0.6rem', textAlign: 'center', width: '110px' }}>Actions</th>}
+                  {visibleColumns.actions !== false && <th className="py-3 px-2.5 text-center">Actions{grid.handle('actions')}</th>}
                 </tr>
               </thead>
               <tbody>
                 {paginatedReportParties.length === 0 ? (
                   <tr>
-                    <td colSpan={1 + Object.values(visibleColumns).filter(Boolean).length} style={{ padding: '3rem 1.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-                      <div style={{ fontSize: '1.1rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.5rem' }}>
+                    <td colSpan={grid.count} className="py-12 px-6 text-center text-muted">
+                      <div className="text-[17px] font-semibold text-ink mb-2">
                         No Channel Partners match the selected filters
                       </div>
-                      <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
+                      <div className="text-[13px] text-muted mb-2">
                         Try adjusting your search query, state, tier, or stage filters.
                       </div>
                       <button
+                        type="button"
                         onClick={handleResetFilters}
-                        style={{
-                          padding: '0.45rem 1rem',
-                          background: 'rgba(56,189,248,0.15)',
-                          color: '#38bdf8',
-                          border: '1px solid rgba(56,189,248,0.3)',
-                          borderRadius: '6px',
-                          cursor: 'pointer',
-                          fontSize: '0.82rem',
-                          fontWeight: 600
-                        }}
+                        className="py-[7px] px-4 bg-sky-500/15 hover:bg-sky-500/25 text-sky-700 dark:text-sky-300 border border-solid border-sky-500/30 rounded-md cursor-pointer text-[13px] font-semibold transition-colors"
                       >
                         Reset All Filters
                       </button>
@@ -4460,62 +3978,60 @@ export default function PartyMasterModule({
                     return (
                       <tr
                         key={p.id}
-                        style={{
-                          borderBottom: '1px solid var(--border-light)',
-                          background: isSelected ? 'rgba(59,130,246,0.08)' : 'transparent',
-                          transition: 'background 0.15s'
-                        }}
+                        className={`border-0 border-b border-solid border-line transition-colors hover:bg-raised/60 ${
+                          isSelected ? 'bg-blue-500/10' : 'bg-transparent'
+                        }`}
                       >
                         {/* Checkbox */}
-                        <td style={{ padding: '0.65rem 0.65rem', textAlign: 'center' }}>
+                        <td className="py-2.5 px-2.5 text-center">
                           <input
                             type="checkbox"
                             checked={isSelected}
                             onChange={() => handleToggleSelectParty(p.id)}
-                            style={{ cursor: 'pointer', width: '15px', height: '15px' }}
+                            className="cursor-pointer w-[15px] h-[15px] border border-solid border-line-strong rounded accent-accent"
                           />
                         </td>
 
                         {/* 1. S.No */}
                         {visibleColumns.serialNo !== false && (
-                          <td style={{ padding: '0.65rem 0.6rem', textAlign: 'center', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                          <td className="py-2.5 px-2.5 text-center text-muted font-semibold tabular-nums">
                             {sNo}
                           </td>
                         )}
 
                         {/* 2. Party Code */}
                         {visibleColumns.partyCode !== false && (
-                          <td style={{ padding: '0.65rem 0.85rem', fontFamily: 'monospace', fontWeight: 800, color: isDist ? '#38bdf8' : isDealer ? '#34d399' : '#fbbf24' }}>
+                          <td className={`py-2.5 px-3.5 font-mono font-extrabold tabular-nums ${
+                            isDist ? 'text-sky-600 dark:text-sky-400' : isDealer ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'
+                          }`}>
                             {code}
                           </td>
                         )}
 
                         {/* 3. Firm Name */}
                         {visibleColumns.firmName !== false && (
-                          <td style={{ padding: '0.65rem 1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                          <td className="py-2.5 px-4 font-bold text-ink">
                             {p.firm_name}
                           </td>
                         )}
 
                         {/* 4. Legal Name */}
                         {visibleColumns.legalName !== false && (
-                          <td style={{ padding: '0.65rem 0.85rem', color: 'var(--text-secondary)' }}>
+                          <td className="py-2.5 px-3.5 text-muted">
                             {p.legal_name || '-'}
                           </td>
                         )}
 
                         {/* 5. Tier */}
                         {visibleColumns.tier !== false && (
-                          <td style={{ padding: '0.65rem 0.85rem' }}>
-                            <span style={{
-                              display: 'inline-block',
-                              fontSize: '0.72rem',
-                              fontWeight: 700,
-                              padding: '0.12rem 0.45rem',
-                              borderRadius: '4px',
-                              background: isDist ? 'rgba(56,189,248,0.18)' : isDealer ? 'rgba(16,185,129,0.18)' : 'rgba(245,158,11,0.18)',
-                              color: isDist ? '#38bdf8' : isDealer ? '#34d399' : '#fbbf24'
-                            }}>
+                          <td className="py-2.5 px-3.5">
+                            <span className={`inline-block text-[11.5px] font-bold px-1.5 py-0.5 rounded border border-solid whitespace-nowrap ${
+                              isDist
+                                ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/25'
+                                : isDealer
+                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
+                                : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/25'
+                            }`}>
                               {isDist ? '👑 Distributor' : isDealer ? '🏪 Dealer' : '🛒 Sub-Dealer'}
                             </span>
                           </td>
@@ -4523,17 +4039,12 @@ export default function PartyMasterModule({
 
                         {/* 6. Company */}
                         {visibleColumns.company !== false && (
-                          <td style={{ padding: '0.65rem 0.75rem', textAlign: 'center' }}>
-                            <span style={{
-                              display: 'inline-block',
-                              fontSize: '0.7rem',
-                              fontWeight: 800,
-                              padding: '0.1rem 0.4rem',
-                              borderRadius: '4px',
-                              background: (p.our_company === 'NSTL' || p.our_company === 'NSTLP') ? 'rgba(236,72,153,0.15)' : 'rgba(245,158,11,0.15)',
-                              color: (p.our_company === 'NSTL' || p.our_company === 'NSTLP') ? '#ec4899' : '#f59e0b',
-                              border: `1px solid ${(p.our_company === 'NSTL' || p.our_company === 'NSTLP') ? 'rgba(236,72,153,0.35)' : 'rgba(245,158,11,0.35)'}`
-                            }}>
+                          <td className="py-2.5 px-3 text-center">
+                            <span className={`inline-block text-[11px] font-extrabold px-1.5 py-0.5 rounded border border-solid ${
+                              (p.our_company === 'NSTL' || p.our_company === 'NSTLP')
+                                ? 'bg-pink-500/15 text-pink-700 dark:text-pink-300 border-pink-500/35'
+                                : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/35'
+                            }`}>
                               {(p.our_company === 'NSTL' || p.our_company === 'NSTLP') ? 'NSTLP' : (p.our_company || 'NSMLR')}
                             </span>
                           </td>
@@ -4541,94 +4052,84 @@ export default function PartyMasterModule({
 
                         {/* 7. Parent Hub */}
                         {visibleColumns.parentFirm !== false && (
-                          <td style={{ padding: '0.65rem 0.85rem', color: isDist ? '#38bdf8' : 'var(--text-secondary)' }}>
+                          <td className={`py-2.5 px-3.5 ${isDist ? 'text-sky-600 dark:text-sky-400' : 'text-muted'}`}>
                             {parentCombined}
                           </td>
                         )}
 
                         {/* 8. Constitution */}
                         {visibleColumns.constitution !== false && (
-                          <td style={{ padding: '0.65rem 0.85rem', color: 'var(--text-secondary)', fontSize: '0.8rem' }}>
+                          <td className="py-2.5 px-3.5 text-muted text-[12.5px]">
                             {p.constitution_type || 'PROPRIETORSHIP'}
                           </td>
                         )}
 
                         {/* 9. Contact Person */}
                         {visibleColumns.contactPerson !== false && (
-                          <td style={{ padding: '0.65rem 0.85rem', color: 'var(--text-primary)' }}>
+                          <td className="py-2.5 px-3.5 text-ink">
                             {p.contact_person_name_1 || p.owner_name || '-'}
                           </td>
                         )}
 
                         {/* 10. Mobile */}
                         {visibleColumns.mobile !== false && (
-                          <td style={{ padding: '0.65rem 0.85rem' }}>
+                          <td className="py-2.5 px-3.5 tabular-nums">
                             <MaskedPhoneDisplay phone={p.contact_mobile_1_1 || p.primary_mobile || p.biz_contact_no_1} size="sm" />
                           </td>
                         )}
 
                         {/* 11. Email */}
                         {visibleColumns.email !== false && (
-                          <td style={{ padding: '0.65rem 0.85rem', color: '#94a3b8', fontSize: '0.8rem' }}>
+                          <td className="py-2.5 px-3.5 text-muted text-[12.5px]">
                             {p.biz_email_1 || p.official_email || '-'}
                           </td>
                         )}
 
                         {/* 12. State */}
                         {visibleColumns.state !== false && (
-                          <td style={{ padding: '0.65rem 0.85rem', color: 'var(--text-primary)' }}>
+                          <td className="py-2.5 px-3.5 text-ink">
                             {p.state_name || 'Punjab'}
                           </td>
                         )}
 
                         {/* 13. District */}
                         {visibleColumns.district !== false && (
-                          <td style={{ padding: '0.65rem 0.85rem', color: 'var(--text-secondary)' }}>
+                          <td className="py-2.5 px-3.5 text-muted">
                             {p.district_name || '-'}
                           </td>
                         )}
 
                         {/* 14. Location Name */}
                         {visibleColumns.tehsilCity !== false && (
-                          <td style={{ padding: '0.65rem 0.85rem', color: 'var(--text-secondary)' }}>
+                          <td className="py-2.5 px-3.5 text-muted">
                             {p.city_village || p.tehsil || '-'}
                           </td>
                         )}
 
                         {/* 15. GSTIN */}
                         {visibleColumns.gstin !== false && (
-                          <td style={{ padding: '0.65rem 0.85rem', fontFamily: 'monospace', color: p.gstin ? '#cbd5e1' : '#64748b' }}>
+                          <td className={`py-2.5 px-3.5 font-mono tabular-nums ${p.gstin ? 'text-ink' : 'text-muted'}`}>
                             {p.gstin || '-'}
                           </td>
                         )}
 
                         {/* 16. PAN */}
                         {visibleColumns.pan !== false && (
-                          <td style={{ padding: '0.65rem 0.85rem', fontFamily: 'monospace', color: p.pan ? '#cbd5e1' : '#64748b' }}>
+                          <td className={`py-2.5 px-3.5 font-mono tabular-nums ${p.pan ? 'text-ink' : 'text-muted'}`}>
                             {p.pan || '-'}
                           </td>
                         )}
 
                         {/* 17. Billing Route */}
                         {visibleColumns.billingRoute !== false && (
-                          <td style={{ padding: '0.65rem 0.85rem' }}>
-                            <span style={{
-                              display: 'inline-block',
-                              fontSize: '0.72rem',
-                              fontWeight: 700,
-                              padding: '0.12rem 0.45rem',
-                              borderRadius: '4px',
-                              background: p.billing_route_type === 'DIRECT_COMPANY_BILLING'
-                                ? 'rgba(16,185,129,0.15)'
+                          <td className="py-2.5 px-3.5">
+                            <span className={`inline-block text-[11.5px] font-bold px-1.5 py-0.5 rounded border border-solid whitespace-nowrap ${
+                              p.billing_route_type === 'DIRECT_COMPANY_BILLING'
+                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
                                 : p.billing_route_type === 'DEALER_BILLED'
-                                ? 'rgba(245,158,11,0.15)'
-                                : 'rgba(59,130,246,0.15)',
-                              color: p.billing_route_type === 'DIRECT_COMPANY_BILLING'
-                                ? '#34d399'
-                                : p.billing_route_type === 'DEALER_BILLED'
-                                ? '#f59e0b'
-                                : '#60a5fa'
-                            }}>
+                                ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/25'
+                                : 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/25'
+                            }`}>
                               {p.billing_route_type === 'DIRECT_COMPANY_BILLING'
                                 ? '🏢 Direct Company'
                                 : p.billing_route_type === 'DEALER_BILLED'
@@ -4640,30 +4141,21 @@ export default function PartyMasterModule({
 
                         {/* 18. Security Deposit */}
                         {visibleColumns.securityDeposit !== false && (
-                          <td style={{ padding: '0.65rem 0.85rem' }}>
+                          <td className="py-2.5 px-3.5 tabular-nums">
                             {secDepositVal !== undefined && secDepositVal !== null && secDepositVal !== '' && Number(secDepositVal) > 0 ? (
-                              <span style={{ color: '#34d399', fontWeight: 700 }}>
+                              <span className="text-emerald-600 dark:text-emerald-400 font-bold">
                                 ₹{Number(secDepositVal).toLocaleString('en-IN')}{secModeVal ? ` (${secModeVal})` : ''}
                               </span>
                             ) : (
-                              <span style={{ color: '#64748b' }}>-</span>
+                              <span className="text-muted">-</span>
                             )}
                           </td>
                         )}
 
                         {/* 19. Product Category */}
                         {visibleColumns.productCategory !== false && (
-                          <td style={{ padding: '0.65rem 0.85rem' }}>
-                            <span style={{
-                              display: 'inline-block',
-                              fontSize: '0.72rem',
-                              fontWeight: 600,
-                              padding: '0.1rem 0.4rem',
-                              borderRadius: '4px',
-                              background: 'rgba(167,139,250,0.15)',
-                              color: '#c084fc',
-                              border: '1px solid rgba(167,139,250,0.3)'
-                            }}>
+                          <td className="py-2.5 px-3.5">
+                            <span className="inline-block text-[11.5px] font-semibold px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-solid border-violet-500/30">
                               📦 {productCategoryVal}
                             </span>
                           </td>
@@ -4671,17 +4163,15 @@ export default function PartyMasterModule({
 
                         {/* 20. Onboarding Stage */}
                         {visibleColumns.onboardingStage !== false && (
-                          <td style={{ padding: '0.65rem 0.85rem' }}>
-                            <span style={{
-                              display: 'inline-block',
-                              fontSize: '0.72rem',
-                              fontWeight: 700,
-                              padding: '0.15rem 0.45rem',
-                              borderRadius: '5px',
-                              background: badgeInfo.bg,
-                              color: badgeInfo.color,
-                              border: `1px solid ${badgeInfo.color}40`
-                            }}>
+                          <td className="py-2.5 px-3.5">
+                            <span
+                              className="inline-block text-[11.5px] font-bold px-2 py-0.5 rounded-[5px] border border-solid"
+                              style={{
+                                background: badgeInfo.bg,
+                                color: badgeInfo.color,
+                                borderColor: `${badgeInfo.color}40`
+                              }}
+                            >
                               {badgeInfo.label}
                             </span>
                           </td>
@@ -4689,31 +4179,20 @@ export default function PartyMasterModule({
 
                         {/* 21. Account Status */}
                         {visibleColumns.accountStatus !== false && (
-                          <td style={{ padding: '0.65rem 0.85rem', textAlign: 'center' }}>
+                          <td className="py-2.5 px-3.5 text-center">
                             {renderOperationalStatusBadge(p)}
                           </td>
                         )}
 
                         {/* 22. Compact Action Buttons */}
                         {visibleColumns.actions !== false && (
-                          <td style={{ padding: '0.5rem 0.6rem', textAlign: 'center', width: '110px' }}>
-                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', justifyContent: 'center' }}>
+                          <td className="py-2 px-2.5 text-center w-[110px]">
+                            <div className="inline-flex items-center gap-1.5 justify-center">
                               <button
                                 type="button"
                                 onClick={() => open360Modal(p)}
                                 title={`Full 360° Profile: ${p.firm_name}`}
-                                style={{
-                                  width: '30px',
-                                  height: '30px',
-                                  borderRadius: '6px',
-                                  background: '#2563eb',
-                                  border: 'none',
-                                  color: '#fff',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  cursor: 'pointer'
-                                }}
+                                className="w-[30px] h-[30px] rounded-md bg-blue-600 hover:bg-blue-700 border-0 text-white inline-flex items-center justify-center cursor-pointer transition-colors"
                               >
                                 <Eye size={14} />
                               </button>
@@ -4723,18 +4202,7 @@ export default function PartyMasterModule({
                                   type="button"
                                   onClick={() => resumeWizard(p)}
                                   title={`Resume Onboarding: ${p.firm_name}`}
-                                  style={{
-                                    width: '30px',
-                                    height: '30px',
-                                    borderRadius: '6px',
-                                    background: '#10b981',
-                                    border: 'none',
-                                    color: '#fff',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    cursor: 'pointer'
-                                  }}
+                                  className="w-[30px] h-[30px] rounded-md bg-emerald-500 hover:bg-emerald-600 border-0 text-white inline-flex items-center justify-center cursor-pointer transition-colors"
                                 >
                                   <Sparkles size={14} />
                                 </button>
@@ -4749,18 +4217,7 @@ export default function PartyMasterModule({
                                     }
                                   }}
                                   title={`Channel Operations: Daily Order Followup for ${p.firm_name}`}
-                                  style={{
-                                    width: '30px',
-                                    height: '30px',
-                                    borderRadius: '6px',
-                                    background: '#059669',
-                                    border: 'none',
-                                    color: '#fff',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    cursor: 'pointer'
-                                  }}
+                                  className="w-[30px] h-[30px] rounded-md bg-emerald-600 hover:bg-emerald-700 border-0 text-white inline-flex items-center justify-center cursor-pointer transition-colors"
                                 >
                                   <Phone size={14} />
                                 </button>
@@ -4770,26 +4227,7 @@ export default function PartyMasterModule({
                                 type="button"
                                 onClick={() => handleDeleteParty(p)}
                                 title={`Delete ${p.firm_name}`}
-                                style={{
-                                  width: '30px',
-                                  height: '30px',
-                                  borderRadius: '6px',
-                                  background: 'rgba(239, 68, 68, 0.12)',
-                                  border: '1px solid rgba(239, 68, 68, 0.35)',
-                                  color: '#ef4444',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  cursor: 'pointer'
-                                }}
-                                onMouseEnter={(e) => {
-                                  e.currentTarget.style.background = '#ef4444';
-                                  e.currentTarget.style.color = '#ffffff';
-                                }}
-                                onMouseLeave={(e) => {
-                                  e.currentTarget.style.background = 'rgba(239, 68, 68, 0.12)';
-                                  e.currentTarget.style.color = '#ef4444';
-                                }}
+                                className="w-[30px] h-[30px] rounded-md bg-red-500/12 border border-solid border-red-500/35 text-red-600 dark:text-red-400 hover:bg-red-500 hover:text-white inline-flex items-center justify-center cursor-pointer transition-colors"
                               >
                                 <Trash2 size={14} />
                               </button>
@@ -4801,66 +4239,30 @@ export default function PartyMasterModule({
                   })
                 )}
               </tbody>
-            </table></MobileTableView>
+            </table>}
+            </PartyTable>
 
             {/* Sticky Floating Selection Action Bar */}
             {selectedPartyIds.length > 0 && (
-              <div style={{
-                position: 'sticky',
-                bottom: '1rem',
-                zIndex: 40,
-                margin: '0.75rem auto',
-                maxWidth: '620px',
-                background: 'rgba(15, 23, 42, 0.95)',
-                backdropFilter: 'blur(8px)',
-                border: '1.5px solid #3b82f6',
-                borderRadius: '12px',
-                padding: '0.65rem 1.25rem',
-                boxShadow: '0 8px 30px rgba(0,0,0,0.5)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '1rem',
-                color: '#fff'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, fontSize: '0.88rem' }}>
-                  <span style={{ padding: '0.2rem 0.55rem', background: '#3b82f6', borderRadius: '6px', fontSize: '0.82rem' }}>
+              <div className="sticky bottom-4 z-40 my-3 mx-auto max-w-[620px] bg-surface/95 backdrop-blur-md border-[1.5px] border-solid border-blue-500 rounded-xl py-2.5 px-5 shadow-2xl flex items-center justify-between gap-2 text-ink">
+                <div className="flex items-center gap-2 font-bold text-[14px]">
+                  <span className="py-0.5 px-2 bg-blue-500 text-white rounded-md text-[13px] tabular-nums">
                     {selectedPartyIds.length}
                   </span>
                   <span>Channel Partners Selected</span>
                 </div>
-                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                <div className="flex gap-2 items-center">
                   <button
                     type="button"
                     onClick={() => exportPartyReportCSV(true)}
-                    style={{
-                      padding: '0.45rem 0.9rem',
-                      background: '#10b981',
-                      border: 'none',
-                      color: '#fff',
-                      borderRadius: '6px',
-                      fontWeight: 700,
-                      fontSize: '0.8rem',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.35rem'
-                    }}
+                    className="py-[7px] px-3.5 bg-emerald-600 hover:bg-emerald-700 border-0 text-white rounded-md font-bold text-[12.5px] cursor-pointer inline-flex items-center gap-1.5 transition-colors tabular-nums"
                   >
                     <Download size={13} /> Export Selected ({selectedPartyIds.length})
                   </button>
                   <button
                     type="button"
                     onClick={() => setSelectedPartyIds([])}
-                    style={{
-                      padding: '0.45rem 0.75rem',
-                      background: 'transparent',
-                      border: '1px solid rgba(255,255,255,0.2)',
-                      color: '#cbd5e1',
-                      borderRadius: '6px',
-                      fontSize: '0.8rem',
-                      cursor: 'pointer'
-                    }}
+                    className="py-[7px] px-3 bg-transparent hover:bg-raised border border-solid border-line-strong text-muted hover:text-ink rounded-md text-[12.5px] font-semibold cursor-pointer transition-colors"
                   >
                     Clear Selection
                   </button>
@@ -4875,7 +4277,7 @@ export default function PartyMasterModule({
               pageSize={reportPageSize === 'All' ? 100000 : Number(reportPageSize)}
               onPageChange={setReportCurrentPage}
               onPageSizeChange={setReportPageSize}
-              style={{ borderRadius: '0 0 10px 10px' }}
+              className="rounded-b-[10px]"
             />
           </div>
         </div>
@@ -4886,16 +4288,16 @@ export default function PartyMasterModule({
       {/* ========================================================= */}
       {activeTab === 'hierarchy_tree' && (
         <div>
-          <div style={{ marginBottom: '1.25rem' }}>
-            <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800 }}>Channel Partner Hierarchy Visualizer</h3>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', margin: '0.2rem 0 0 0' }}>
+          <div className="mb-2">
+            <h3 className="m-0 text-xl font-extrabold text-ink">Channel Partner Hierarchy Visualizer</h3>
+            <p className="text-muted text-[13.5px] mt-1 mb-0">
               Full visibility into which Distributors have which Dealers, and which Sub-Dealers belong to which Dealers.
             </p>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+          <div className="flex flex-col gap-2">
             {activeDistributors.length === 0 ? (
-              <div style={{ background: 'var(--bg-surface)', padding: '2rem', textAlign: 'center', borderRadius: '12px', color: 'var(--text-secondary)' }}>
+              <div className="crm-saas-card py-4 px-3 text-center text-muted">
                 No Distributors registered yet. Onboard a Distributor first via S00 ➔ S01.
               </div>
             ) : (
@@ -4904,19 +4306,19 @@ export default function PartyMasterModule({
                 const dealersUnderDist = parties.filter(p => p.party_type === 'Dealer' && p.parent_distributor_id === dist.id);
 
                 return (
-                  <div key={dist.id} style={{ background: 'var(--bg-surface)', border: '1.5px solid rgba(56,189,248,0.4)', borderRadius: '14px', padding: '1.25rem', boxShadow: '0 4px 20px rgba(0,0,0,0.2)' }}>
+                  <div key={dist.id} className="crm-saas-card border-[1.5px] border-solid border-sky-500/40 rounded-[14px] px-3 py-2.5 shadow-sm">
                     {/* Distributor Card Header */}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: '0.85rem' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                        <span style={{ fontSize: '1.3rem' }}>👑</span>
+                    <div className="flex flex-wrap justify-between items-center border-0 border-b border-solid border-line pb-2 gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[20px]">👑</span>
                         <div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                            <span style={{ fontSize: '0.8rem', fontWeight: 800, color: '#38bdf8', background: 'rgba(56,189,248,0.2)', padding: '0.15rem 0.5rem', borderRadius: '4px' }}>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-[12.5px] font-extrabold text-sky-700 dark:text-sky-300 bg-sky-500/15 border border-solid border-sky-500/30 px-2 py-0.5 rounded tabular-nums">
                               {dist.distributor_code || dist.party_universal_code}
                             </span>
-                            <span style={{ fontWeight: 800, fontSize: '1.1rem', color: '#ffffff' }}>{dist.firm_name}</span>
+                            <span className="font-extrabold text-[17px] text-ink">{dist.firm_name}</span>
                           </div>
-                          <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.15rem', display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                          <div className="text-[12.5px] text-muted mt-0.5 flex items-center gap-1.5 flex-wrap tabular-nums">
                             <span>Owner: {dist.owner_name}</span>
                             <span>•</span>
                             <MaskedPhoneDisplay phone={dist.primary_mobile} size="sm" />
@@ -4925,17 +4327,17 @@ export default function PartyMasterModule({
                         </div>
                       </div>
 
-                      <div style={{ textAlign: 'right' }}>
-                        <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#34d399', background: 'rgba(16,185,129,0.2)', padding: '0.2rem 0.6rem', borderRadius: '6px' }}>
+                      <div className="text-right">
+                        <span className="text-[12px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 border border-solid border-emerald-500/30 px-2.5 py-1 rounded-md tabular-nums">
                           {dealersUnderDist.length} Mapped Dealers
                         </span>
                       </div>
                     </div>
 
                     {/* Mapped Dealers and their Sub-Dealers */}
-                    <div style={{ marginTop: '1rem', paddingLeft: '1.5rem', borderLeft: '2px dashed rgba(56,189,248,0.3)', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                    <div className="mt-2 pl-6 border-0 border-l-2 border-dashed border-sky-500/35 flex flex-col gap-2">
                       {dealersUnderDist.length === 0 ? (
-                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.84rem', fontStyle: 'italic', padding: '0.5rem 0' }}>
+                        <div className="text-muted text-[13px] italic py-2">
                           No dealers currently mapped under this distributor.
                         </div>
                       ) : (
@@ -4944,36 +4346,27 @@ export default function PartyMasterModule({
                           const subDealersUnderDlr = parties.filter(p => p.party_type === 'Sub-Dealer' && p.parent_dealer_id === dlr.id);
 
                           return (
-                            <div key={dlr.id} style={{ background: 'var(--bg-primary)', border: '1px solid rgba(16,185,129,0.3)', borderRadius: '10px', padding: '1rem' }}>
-                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                                  <span style={{ fontSize: '1.1rem' }}>🏪</span>
+                            <div key={dlr.id} className="bg-canvas border border-solid border-emerald-500/30 rounded-[10px] px-3 py-2.5">
+                              <div className="flex flex-wrap justify-between items-center gap-2">
+                                <div className="flex flex-wrap items-center gap-2.5">
+                                  <span className="text-[17px]">🏪</span>
                                   <div>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                                      <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#34d399', background: 'rgba(16,185,129,0.2)', padding: '0.15rem 0.45rem', borderRadius: '4px' }}>
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <span className="text-[12px] font-extrabold text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 border border-solid border-emerald-500/30 px-2 py-0.5 rounded tabular-nums">
                                         {dlr.dealer_code || dlr.party_universal_code}
                                       </span>
-                                      <span style={{ fontWeight: 700, fontSize: '0.96rem', color: '#ffffff' }}>{dlr.firm_name}</span>
-                                      <span style={{
-                                        fontSize: '0.72rem',
-                                        fontWeight: 600,
-                                        padding: '0.1rem 0.4rem',
-                                        borderRadius: '4px',
-                                        background: dlr.billing_route_type === 'DIRECT_COMPANY_BILLING'
-                                          ? 'rgba(59,130,246,0.2)'
+                                      <span className="font-bold text-[15px] text-ink">{dlr.firm_name}</span>
+                                      <span className={`text-[11.5px] font-semibold px-1.5 py-0.5 rounded border border-solid ${
+                                        dlr.billing_route_type === 'DIRECT_COMPANY_BILLING'
+                                          ? 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/25'
                                           : dlr.billing_route_type === 'DEALER_BILLED'
-                                          ? 'rgba(245,158,11,0.2)'
-                                          : 'rgba(16,185,129,0.2)',
-                                        color: dlr.billing_route_type === 'DIRECT_COMPANY_BILLING'
-                                          ? '#60a5fa'
-                                          : dlr.billing_route_type === 'DEALER_BILLED'
-                                          ? '#fbbf24'
-                                          : '#34d399'
-                                      }}>
+                                          ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/25'
+                                          : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
+                                      }`}>
                                         {dlr.billing_route_type === 'DIRECT_COMPANY_BILLING' ? 'Direct Swan' : (dlr.billing_route_type === 'DEALER_BILLED' ? 'Dealer Billed' : 'Distributor Billed')}
                                       </span>
                                     </div>
-                                    <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', marginTop: '0.15rem' }}>
+                                    <div className="text-[12.5px] text-muted flex items-center gap-1.5 flex-wrap mt-0.5 tabular-nums">
                                       <span>{dlr.owner_name}</span>
                                       <span>•</span>
                                       <MaskedPhoneDisplay phone={dlr.primary_mobile} size="sm" />
@@ -4982,20 +4375,20 @@ export default function PartyMasterModule({
                                   </div>
                                 </div>
 
-                                <span style={{ fontSize: '0.74rem', color: '#fbbf24', fontWeight: 600 }}>
+                                <span className="text-[12px] text-amber-600 dark:text-amber-400 font-semibold tabular-nums">
                                   {subDealersUnderDlr.length} Sub-Dealers
                                 </span>
                               </div>
 
                               {/* Nested Sub-Dealers */}
                               {subDealersUnderDlr.length > 0 && (
-                                <div style={{ marginTop: '0.75rem', paddingLeft: '1.25rem', borderLeft: '2px dotted rgba(245,158,11,0.4)', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                                <div className="mt-2 pl-5 border-0 border-l-2 border-dotted border-amber-500/40 flex flex-col gap-2">
                                   {subDealersUnderDlr.map(sdl => (
-                                    <div key={sdl.id} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.84rem', color: '#e2e8f0', background: 'rgba(245,158,11,0.08)', padding: '0.4rem 0.65rem', borderRadius: '6px' }}>
+                                    <div key={sdl.id} className="flex flex-wrap items-center gap-2 text-[13px] text-ink bg-amber-500/10 border border-solid border-amber-500/20 py-1.5 px-2.5 rounded-md tabular-nums">
                                       <span>🛒</span>
-                                      <span style={{ fontWeight: 800, color: '#fbbf24', fontSize: '0.75rem' }}>{sdl.sub_dealer_code || sdl.party_universal_code}</span>
-                                      <strong style={{ color: '#fff' }}>{sdl.firm_name}</strong>
-                                      <span style={{ color: 'var(--text-secondary)', fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                                      <span className="font-extrabold text-amber-600 dark:text-amber-400 text-[12px]">{sdl.sub_dealer_code || sdl.party_universal_code}</span>
+                                      <strong className="text-ink">{sdl.firm_name}</strong>
+                                      <span className="text-muted text-[12.5px] inline-flex items-center gap-1.5">
                                         <span>({sdl.owner_name} •</span>
                                         <MaskedPhoneDisplay phone={sdl.primary_mobile} size="sm" />
                                         <span>)</span>
@@ -5021,58 +4414,54 @@ export default function PartyMasterModule({
       {/* TAB: END CUSTOMER MASTER DIRECTORY */}
       {/* ========================================================= */}
       {activeTab === 'end_customers' && (
-        <EndCustomerMasterModule
-          tenantId={tenantId}
-          userCompany={userCompany}
-          userRole={userRole}
-          userName={userName}
-          onNavigateToComplaints={(cust) => {
-            if (onNavigateToChannelOps) {
-              onNavigateToChannelOps('complaints');
-            }
-          }}
-        />
+        <div className={styles.customers}>
+          <EndCustomerMasterModule
+            tenantId={tenantId}
+            userCompany={userCompany}
+            userRole={userRole}
+            userName={userName}
+            onNavigateToComplaints={(cust) => {
+              if (onNavigateToChannelOps) {
+                onNavigateToChannelOps('complaints');
+              }
+            }}
+          />
+        </div>
       )}
 
       {/* ========================================================= */}
       {/* 360 DEGREE PROFILE & RELATIONSHIP AUDIT MODAL */}
       {/* ========================================================= */}
       {view360Party && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '1rem' }}>
-          <div style={{ background: 'var(--bg-surface, #ffffff)', border: '1px solid var(--border-light, #e2e8f0)', borderRadius: '16px', padding: '1.75rem', width: '100%', maxWidth: '960px', maxHeight: '92vh', overflowY: 'auto', color: 'var(--text-primary, #0f172a)', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)' }}>
+        <div className="crm-saas-modal-backdrop z-[1000] p-2">
+          <div className="crm-saas-modal px-3 py-2.5 w-full max-w-[960px] max-h-[calc(100dvh-16px)] overflow-y-auto text-ink">
             
             {/* 1. MODAL HEADER WITH BADGES & CLOSE */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid var(--border-light, #e2e8f0)', paddingBottom: '1rem', marginBottom: '1.25rem' }}>
-              <div>
-                <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', flexWrap: 'wrap', marginBottom: '0.35rem' }}>
+            <div className="flex justify-between items-start gap-2 border-0 border-b border-solid border-line pb-2 mb-2">
+              <div className="min-w-0">
+                <div className="flex gap-1.5 items-center flex-wrap mb-1.5">
                   {/* Channel / Universal Code */}
-                  <span style={{ fontSize: '0.8rem', fontWeight: 800, padding: '0.2rem 0.65rem', background: 'rgba(16,185,129,0.15)', color: '#059669', borderRadius: '6px', border: '1px solid rgba(16,185,129,0.3)', fontFamily: 'monospace' }}>
+                  <span className="text-[12.5px] font-extrabold py-0.5 px-2.5 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 rounded-md border border-solid border-emerald-500/30 font-mono tabular-nums">
                     {view360Party.distributor_code || view360Party.dealer_code || view360Party.sub_dealer_code || view360Party.party_universal_code || 'UNASSIGNED'}
                   </span>
                   
                   {/* Party Tier */}
-                  <span style={{
-                    fontSize: '0.78rem',
-                    fontWeight: 800,
-                    padding: '0.2rem 0.6rem',
-                    borderRadius: '6px',
-                    background: view360Party.party_type === 'Distributor' ? 'rgba(37,99,235,0.12)' : view360Party.party_type === 'Dealer' ? 'rgba(16,185,129,0.12)' : 'rgba(217,119,6,0.12)',
-                    color: view360Party.party_type === 'Distributor' ? '#2563eb' : view360Party.party_type === 'Dealer' ? '#059669' : '#d97706',
-                    border: `1px solid ${view360Party.party_type === 'Distributor' ? 'rgba(37,99,235,0.25)' : view360Party.party_type === 'Dealer' ? 'rgba(16,185,129,0.25)' : 'rgba(217,119,6,0.25)'}`
-                  }}>
+                  <span className={`text-[12px] font-extrabold py-0.5 px-2.5 rounded-md border border-solid ${
+                    view360Party.party_type === 'Distributor'
+                      ? 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/25'
+                      : view360Party.party_type === 'Dealer'
+                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
+                      : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/25'
+                  }`}>
                     {view360Party.party_type === 'Distributor' ? '👑 Level 1: Distributor' : view360Party.party_type === 'Dealer' ? '🏪 Level 2: Dealer' : '🛒 Level 3: Sub-Dealer'}
                   </span>
 
                   {/* Our Company Badge */}
-                  <span style={{
-                    fontSize: '0.75rem',
-                    fontWeight: 800,
-                    padding: '0.18rem 0.55rem',
-                    borderRadius: '6px',
-                    background: (view360Party.our_company === 'NSTL' || view360Party.our_company === 'NSTLP') ? 'rgba(219,39,119,0.12)' : 'rgba(217,119,6,0.12)',
-                    color: (view360Party.our_company === 'NSTL' || view360Party.our_company === 'NSTLP') ? '#db2777' : '#d97706',
-                    border: `1px solid ${(view360Party.our_company === 'NSTL' || view360Party.our_company === 'NSTLP') ? 'rgba(219,39,119,0.25)' : 'rgba(217,119,6,0.25)'}`
-                  }}>
+                  <span className={`text-[12px] font-extrabold py-0.5 px-2 rounded-md border border-solid ${
+                    (view360Party.our_company === 'NSTL' || view360Party.our_company === 'NSTLP')
+                      ? 'bg-pink-500/15 text-pink-700 dark:text-pink-300 border-pink-500/25'
+                      : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/25'
+                  }`}>
                     {(view360Party.our_company === 'NSTL' || view360Party.our_company === 'NSTLP') ? 'NSTLP' : (view360Party.our_company || 'NSMLR')}
                   </span>
 
@@ -5081,131 +4470,120 @@ export default function PartyMasterModule({
 
                   {/* Onboarding Stage */}
                   {view360Party.onboarding_stage && (
-                    <span style={{ fontSize: '0.72rem', fontWeight: 600, padding: '0.18rem 0.5rem', background: 'var(--bg-primary, #f1f5f9)', color: 'var(--text-secondary, #64748b)', borderRadius: '6px', border: '1px solid var(--border-light, #e2e8f0)' }}>
+                    <span className="text-[11.5px] font-semibold py-0.5 px-2 bg-raised text-muted rounded-md border border-solid border-line tabular-nums">
                       Stage: {view360Party.onboarding_stage}
                     </span>
                   )}
                 </div>
 
-                <h2 style={{ fontSize: '1.6rem', fontWeight: 800, margin: '0.2rem 0', color: 'var(--text-primary, #0f172a)' }}>
+                <h2 className="text-2xl font-extrabold my-0.5 mx-0 text-ink">
                   {view360Party.firm_name}
                 </h2>
                 {view360Party.legal_name && view360Party.legal_name !== view360Party.firm_name && (
-                  <div style={{ fontSize: '0.86rem', color: 'var(--text-secondary, #64748b)' }}>
-                    Legal Registered Name: <strong style={{ color: 'var(--text-primary, #0f172a)' }}>{view360Party.legal_name}</strong>
+                  <div className="text-[13.5px] text-muted">
+                    Legal Registered Name: <strong className="text-ink">{view360Party.legal_name}</strong>
                   </div>
                 )}
               </div>
 
               <button
+                type="button"
                 onClick={() => { setView360Party(null); setParty360Data(null); }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  padding: '0.5rem 1.1rem',
-                  background: 'var(--bg-primary, #f1f5f9)',
-                  border: '1px solid var(--border-light, #e2e8f0)',
-                  borderRadius: '8px',
-                  color: 'var(--text-primary, #0f172a)',
-                  fontWeight: 700,
-                  fontSize: '0.85rem',
-                  cursor: 'pointer'
-                }}
+                className="crm-saas-btn-secondary inline-flex items-center gap-1.5 py-2 px-4 bg-raised border border-solid border-line rounded-lg text-ink font-bold text-[13px] cursor-pointer shrink-0 transition-colors"
               >
                 <X size={16} /> Close
               </button>
             </div>
 
             {/* 2. STRICT CHANNEL HIERARCHY CHAIN */}
-            <div style={{ background: 'var(--bg-primary, #f8fafc)', padding: '1rem', borderRadius: '12px', marginBottom: '1.25rem', border: '1px solid var(--border-light, #e2e8f0)' }}>
-              <div style={{ fontSize: '0.75rem', color: 'var(--accent-color, #2563eb)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '0.4rem' }}>
+            <div className="bg-canvas px-3 py-2.5 rounded-xl mb-2 border border-solid border-line">
+              <div className="text-[11.5px] text-accent font-extrabold uppercase tracking-wide mb-1.5">
                 Channel Hierarchy Chain (Who Under Whom)
               </div>
-              <div style={{ fontSize: '1rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <div className="text-[15.5px] font-bold flex items-center gap-2 flex-wrap">
                 {view360Party.party_type === 'Distributor' ? (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--accent-color, #2563eb)' }}>
-                    <span style={{ fontSize: '1.2rem' }}>👑</span>
+                  <div className="flex items-center gap-1.5 text-accent">
+                    <span className="text-[19px]">👑</span>
                     <span>{view360Party.firm_name}</span>
-                    <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)', fontWeight: 500 }}>(Master Regional Hub)</span>
+                    <span className="text-[12.5px] text-muted font-medium">(Master Regional Hub)</span>
                   </div>
                 ) : view360Party.party_type === 'Dealer' ? (
                   <>
-                    <span style={{ color: 'var(--accent-color, #2563eb)' }}>
+                    <span className="text-accent">
                       👑 {view360Party.parent_distributor?.firm_name || view360Party.parent_distributor_name || 'Swan Direct / Open Territory'}
                     </span>
-                    <ArrowRight size={14} style={{ color: 'var(--text-secondary, #64748b)' }} />
-                    <span style={{ color: '#059669' }}>🏪 {view360Party.firm_name}</span>
+                    <ArrowRight size={14} className="text-muted" />
+                    <span className="text-emerald-600 dark:text-emerald-400">🏪 {view360Party.firm_name}</span>
                   </>
                 ) : (
                   <>
                     {(view360Party.parent_distributor?.firm_name || view360Party.parent_distributor_name) && (
                       <>
-                        <span style={{ color: 'var(--accent-color, #2563eb)' }} title="Master Distributor">
+                        <span className="text-accent" title="Master Distributor">
                           👑 {view360Party.parent_distributor?.firm_name || view360Party.parent_distributor_name}
                         </span>
-                        <ArrowRight size={14} style={{ color: 'var(--text-secondary, #64748b)' }} />
+                        <ArrowRight size={14} className="text-muted" />
                       </>
                     )}
-                    <span style={{ color: '#059669' }} title="Parent Dealer">
+                    <span className="text-emerald-600 dark:text-emerald-400" title="Parent Dealer">
                       🏪 {view360Party.parent_dealer?.firm_name || view360Party.parent_dealer_name || 'Parent Dealer'}
                     </span>
-                    <ArrowRight size={14} style={{ color: 'var(--text-secondary, #64748b)' }} />
-                    <span style={{ color: '#d97706' }}>🛒 {view360Party.firm_name}</span>
+                    <ArrowRight size={14} className="text-muted" />
+                    <span className="text-amber-600 dark:text-amber-400">🛒 {view360Party.firm_name}</span>
                   </>
                 )}
               </div>
             </div>
 
             {/* 3. FIRM & TAX IDENTIFICATION + REGISTERED LOCATION */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] gap-2 mb-2">
               {/* Firm Master Details */}
-              <div style={{ background: 'var(--bg-primary, #f8fafc)', padding: '1.1rem', borderRadius: '12px', border: '1px solid var(--border-light, #e2e8f0)' }}>
-                <div style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--accent-color, #2563eb)', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <Building2 size={16} /> Firm & Tax Identification
+              <div className="bg-canvas px-3 py-2.5 rounded-xl border border-solid border-line">
+                <div className="text-[13px] font-extrabold text-accent mb-2 flex items-center gap-1.5">
+                  <Building2 size={16} /> Firm &amp; Tax Identification
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem', fontSize: '0.83rem' }}>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,170px),1fr))] gap-2.5 text-[13px]">
                   <div>
-                    <span style={{ color: 'var(--text-secondary, #64748b)', display: 'block', fontSize: '0.74rem' }}>Constitution Type</span>
-                    <strong style={{ color: 'var(--text-primary, #0f172a)' }}>{view360Party.constitution_type || 'PROPRIETORSHIP'}</strong>
+                    <span className="text-muted block text-[11.5px]">Constitution Type</span>
+                    <strong className="text-ink">{view360Party.constitution_type || 'PROPRIETORSHIP'}</strong>
                   </div>
                   <div>
-                    <span style={{ color: 'var(--text-secondary, #64748b)', display: 'block', fontSize: '0.74rem' }}>Operating Company</span>
-                    <strong style={{ color: (view360Party.our_company === 'NSTL' || view360Party.our_company === 'NSTLP') ? '#db2777' : '#d97706' }}>
+                    <span className="text-muted block text-[11.5px]">Operating Company</span>
+                    <strong className={(view360Party.our_company === 'NSTL' || view360Party.our_company === 'NSTLP') ? 'text-pink-600 dark:text-pink-400' : 'text-amber-600 dark:text-amber-400'}>
                       {(view360Party.our_company === 'NSTL' || view360Party.our_company === 'NSTLP') ? 'NSTLP' : (view360Party.our_company || 'NSMLR')}
                     </strong>
                   </div>
                   <div>
-                    <span style={{ color: 'var(--text-secondary, #64748b)', display: 'block', fontSize: '0.74rem' }}>GSTIN</span>
-                    <span style={{ color: 'var(--accent-color, #2563eb)', fontFamily: 'monospace', fontWeight: 700 }}>
+                    <span className="text-muted block text-[11.5px]">GSTIN</span>
+                    <span className="text-accent font-mono font-bold tabular-nums">
                       {view360Party.gstin || 'NOT REGISTERED'}
                     </span>
                   </div>
                   <div>
-                    <span style={{ color: 'var(--text-secondary, #64748b)', display: 'block', fontSize: '0.74rem' }}>PAN Number</span>
-                    <span style={{ color: '#d97706', fontFamily: 'monospace', fontWeight: 700 }}>
+                    <span className="text-muted block text-[11.5px]">PAN Number</span>
+                    <span className="text-amber-600 dark:text-amber-400 font-mono font-bold tabular-nums">
                       {view360Party.pan || '-'}
                     </span>
                   </div>
                   {view360Party.cin && (
                     <div>
-                      <span style={{ color: 'var(--text-secondary, #64748b)', display: 'block', fontSize: '0.74rem' }}>CIN</span>
-                      <span style={{ color: 'var(--text-primary, #0f172a)', fontFamily: 'monospace' }}>{view360Party.cin}</span>
+                      <span className="text-muted block text-[11.5px]">CIN</span>
+                      <span className="text-ink font-mono tabular-nums">{view360Party.cin}</span>
                     </div>
                   )}
                   {view360Party.udyam_number && (
                     <div>
-                      <span style={{ color: 'var(--text-secondary, #64748b)', display: 'block', fontSize: '0.74rem' }}>Udyam No</span>
-                      <span style={{ color: 'var(--text-primary, #0f172a)', fontFamily: 'monospace' }}>{view360Party.udyam_number}</span>
+                      <span className="text-muted block text-[11.5px]">Udyam No</span>
+                      <span className="text-ink font-mono tabular-nums">{view360Party.udyam_number}</span>
                     </div>
                   )}
                   <div>
-                    <span style={{ color: 'var(--text-secondary, #64748b)', display: 'block', fontSize: '0.74rem' }}>Source of Origin</span>
-                    <span style={{ color: 'var(--text-secondary, #64748b)' }}>{view360Party.acquisition_source || 'Direct Onboarding'}</span>
+                    <span className="text-muted block text-[11.5px]">Source of Origin</span>
+                    <span className="text-muted">{view360Party.acquisition_source || 'Direct Onboarding'}</span>
                   </div>
                   <div>
-                    <span style={{ color: 'var(--text-secondary, #64748b)', display: 'block', fontSize: '0.74rem' }}>Created Date (IST)</span>
-                    <span style={{ color: 'var(--text-secondary, #64748b)' }}>
+                    <span className="text-muted block text-[11.5px]">Created Date (IST)</span>
+                    <span className="text-muted tabular-nums">
                       {view360Party.created_at ? new Date(view360Party.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : '-'}
                     </span>
                   </div>
@@ -5213,31 +4591,31 @@ export default function PartyMasterModule({
               </div>
 
               {/* Registered Address & Location Master */}
-              <div style={{ background: 'var(--bg-primary, #f8fafc)', padding: '1.1rem', borderRadius: '12px', border: '1px solid var(--border-light, #e2e8f0)' }}>
-                <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#059669', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <MapPin size={16} /> Registered Address & Geography
+              <div className="bg-canvas px-3 py-2.5 rounded-xl border border-solid border-line">
+                <div className="text-[13px] font-extrabold text-emerald-600 dark:text-emerald-400 mb-2 flex items-center gap-1.5">
+                  <MapPin size={16} /> Registered Address &amp; Geography
                 </div>
-                <div style={{ fontSize: '0.83rem', display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                <div className="text-[13px] flex flex-col gap-2">
                   <div>
-                    <span style={{ color: 'var(--text-secondary, #64748b)', display: 'block', fontSize: '0.74rem' }}>Premises / Street Address</span>
-                    <strong style={{ color: 'var(--text-primary, #0f172a)' }}>{view360Party.address || 'Address on file'}</strong>
+                    <span className="text-muted block text-[11.5px]">Premises / Street Address</span>
+                    <strong className="text-ink">{view360Party.address || 'Address on file'}</strong>
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem', marginTop: '0.2rem' }}>
+                  <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,170px),1fr))] gap-2.5 mt-0.5">
                     <div>
-                      <span style={{ color: 'var(--text-secondary, #64748b)', display: 'block', fontSize: '0.74rem' }}>State</span>
-                      <strong style={{ color: 'var(--accent-color, #2563eb)' }}>{view360Party.state_name || 'Punjab'}</strong>
+                      <span className="text-muted block text-[11.5px]">State</span>
+                      <strong className="text-accent">{view360Party.state_name || 'Punjab'}</strong>
                     </div>
                     <div>
-                      <span style={{ color: 'var(--text-secondary, #64748b)', display: 'block', fontSize: '0.74rem' }}>Primary District</span>
-                      <strong style={{ color: 'var(--text-primary, #0f172a)' }}>{view360Party.district_name || '-'}</strong>
+                      <span className="text-muted block text-[11.5px]">Primary District</span>
+                      <strong className="text-ink">{view360Party.district_name || '-'}</strong>
                     </div>
                     <div>
-                      <span style={{ color: 'var(--text-secondary, #64748b)', display: 'block', fontSize: '0.74rem' }}>Tehsil / Taluka</span>
-                      <span style={{ color: 'var(--text-primary, #0f172a)' }}>{view360Party.tehsil || '-'}</span>
+                      <span className="text-muted block text-[11.5px]">Tehsil / Taluka</span>
+                      <span className="text-ink">{view360Party.tehsil || '-'}</span>
                     </div>
                     <div>
-                      <span style={{ color: 'var(--text-secondary, #64748b)', display: 'block', fontSize: '0.74rem' }}>Location Name & Pin</span>
-                      <span style={{ color: 'var(--text-primary, #0f172a)' }}>
+                      <span className="text-muted block text-[11.5px]">Location Name &amp; Pin</span>
+                      <span className="text-ink tabular-nums">
                         {view360Party.city_village || '-'} {view360Party.pincode ? `(${view360Party.pincode})` : ''}
                       </span>
                     </div>
@@ -5247,131 +4625,131 @@ export default function PartyMasterModule({
             </div>
 
             {/* 4. COMPLETE CONTACT CHANNELS ("Firm & Contact Details sara data aaye") */}
-            <div style={{ background: 'var(--bg-primary, #f8fafc)', padding: '1.25rem', borderRadius: '12px', marginBottom: '1.25rem', border: '1px solid var(--border-light, #e2e8f0)' }}>
-              <div style={{ fontSize: '0.86rem', fontWeight: 800, color: '#d97706', marginBottom: '0.9rem', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                <Phone size={16} /> Complete Contact Channels & Personnel Records
+            <div className="bg-canvas px-3 py-2.5 rounded-xl mb-2 border border-solid border-line">
+              <div className="text-[13.5px] font-extrabold text-amber-600 dark:text-amber-400 mb-2 flex items-center gap-1.5">
+                <Phone size={16} /> Complete Contact Channels &amp; Personnel Records
               </div>
 
               {/* Grid with 4 Cards: Official Channels + Contact Persons 1, 2, 3 */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '0.9rem' }}>
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-2">
                 
                 {/* Card A: Official Business Channels */}
-                <div style={{ background: 'var(--bg-surface, #ffffff)', border: '1px solid var(--border-light, #e2e8f0)', borderRadius: '10px', padding: '0.85rem' }}>
-                  <div style={{ fontSize: '0.76rem', fontWeight: 800, color: 'var(--accent-color, #2563eb)', textTransform: 'uppercase', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <div className="bg-surface border border-solid border-line rounded-[10px] px-3 py-2.5">
+                  <div className="text-[12px] font-extrabold text-accent uppercase mb-2 flex items-center gap-1.5">
                     🏢 Official Business Channels
                   </div>
-                  <div style={{ fontSize: '0.8rem', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-                      <span style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.72rem' }}>Biz Contact:</span>
+                  <div className="text-[12.5px] flex flex-col gap-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap tabular-nums">
+                      <span className="text-muted text-[11.5px]">Biz Contact:</span>
                       <MaskedPhoneDisplay phone={view360Party.biz_contact_no_1 || view360Party.primary_mobile || view360Party.biz_contact_no_2} size="sm" />
                     </div>
                     {(view360Party.biz_alt_no_1 || view360Party.biz_alt_no_2) && (
-                      <div>
-                        <span style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.72rem' }}>Biz Alt Phone(s):</span>{' '}
-                        <span style={{ color: 'var(--text-primary, #0f172a)' }}>{[view360Party.biz_alt_no_1, view360Party.biz_alt_no_2].filter(Boolean).join(', ')}</span>
+                      <div className="tabular-nums">
+                        <span className="text-muted text-[11.5px]">Biz Alt Phone(s):</span>{' '}
+                        <span className="text-ink">{[view360Party.biz_alt_no_1, view360Party.biz_alt_no_2].filter(Boolean).join(', ')}</span>
                       </div>
                     )}
                     <div>
-                      <span style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.72rem' }}>Official Email 1:</span>{' '}
-                      <span style={{ color: 'var(--accent-color, #2563eb)' }}>{view360Party.biz_email_1 || view360Party.official_email || '-'}</span>
+                      <span className="text-muted text-[11.5px]">Official Email 1:</span>{' '}
+                      <span className="text-accent break-all">{view360Party.biz_email_1 || view360Party.official_email || '-'}</span>
                     </div>
                     {view360Party.biz_email_2 && (
                       <div>
-                        <span style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.72rem' }}>Official Email 2:</span>{' '}
-                        <span style={{ color: 'var(--accent-color, #2563eb)' }}>{view360Party.biz_email_2}</span>
+                        <span className="text-muted text-[11.5px]">Official Email 2:</span>{' '}
+                        <span className="text-accent break-all">{view360Party.biz_email_2}</span>
                       </div>
                     )}
                     {(view360Party.biz_alt_email_1 || view360Party.biz_alt_email_2) && (
                       <div>
-                        <span style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.72rem' }}>Alt Biz Email(s):</span>{' '}
-                        <span style={{ color: 'var(--text-secondary, #64748b)' }}>{[view360Party.biz_alt_email_1, view360Party.biz_alt_email_2].filter(Boolean).join(', ')}</span>
+                        <span className="text-muted text-[11.5px]">Alt Biz Email(s):</span>{' '}
+                        <span className="text-muted break-all">{[view360Party.biz_alt_email_1, view360Party.biz_alt_email_2].filter(Boolean).join(', ')}</span>
                       </div>
                     )}
                   </div>
                 </div>
 
                 {/* Card B: Contact Person 1 (Primary Key Person / Owner) */}
-                <div style={{ background: 'var(--bg-surface, #ffffff)', border: '1px solid var(--border-light, #e2e8f0)', borderRadius: '10px', padding: '0.85rem' }}>
-                  <div style={{ fontSize: '0.76rem', fontWeight: 800, color: '#059669', textTransform: 'uppercase', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <div className="bg-surface border border-solid border-line rounded-[10px] px-3 py-2.5">
+                  <div className="text-[12px] font-extrabold text-emerald-600 dark:text-emerald-400 uppercase mb-2 flex items-center gap-1.5">
                     👤 Contact Person 1 (Primary / Owner)
                   </div>
-                  <div style={{ fontSize: '0.8rem', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                  <div className="text-[12.5px] flex flex-col gap-1.5">
                     <div>
-                      <span style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.72rem' }}>Name:</span>{' '}
-                      <strong style={{ color: 'var(--text-primary, #0f172a)' }}>{view360Party.contact_person_name_1 || view360Party.owner_name || 'Principal'}</strong>
+                      <span className="text-muted text-[11.5px]">Name:</span>{' '}
+                      <strong className="text-ink">{view360Party.contact_person_name_1 || view360Party.owner_name || 'Principal'}</strong>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-                      <span style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.72rem' }}>Mobile:</span>
+                    <div className="flex items-center gap-1.5 flex-wrap tabular-nums">
+                      <span className="text-muted text-[11.5px]">Mobile:</span>
                       <MaskedPhoneDisplay phone={view360Party.contact_mobile_1_1 || view360Party.primary_mobile || view360Party.contact_mobile_1_2} size="sm" />
                     </div>
                     {(view360Party.contact_alt_mobile_1_1 || view360Party.contact_alt_mobile_1_2) && (
-                      <div>
-                        <span style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.72rem' }}>Alt Mobile(s):</span>{' '}
-                        <span style={{ color: 'var(--text-primary, #0f172a)' }}>{[view360Party.contact_alt_mobile_1_1, view360Party.contact_alt_mobile_1_2].filter(Boolean).join(', ')}</span>
+                      <div className="tabular-nums">
+                        <span className="text-muted text-[11.5px]">Alt Mobile(s):</span>{' '}
+                        <span className="text-ink">{[view360Party.contact_alt_mobile_1_1, view360Party.contact_alt_mobile_1_2].filter(Boolean).join(', ')}</span>
                       </div>
                     )}
                     {(view360Party.contact_email_1_2 || view360Party.contact_alt_email_1_1) && (
                       <div>
-                        <span style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.72rem' }}>Email:</span>{' '}
-                        <span style={{ color: 'var(--accent-color, #2563eb)' }}>{[view360Party.contact_email_1_2, view360Party.contact_alt_email_1_1].filter(Boolean).join(', ')}</span>
+                        <span className="text-muted text-[11.5px]">Email:</span>{' '}
+                        <span className="text-accent break-all">{[view360Party.contact_email_1_2, view360Party.contact_alt_email_1_1].filter(Boolean).join(', ')}</span>
                       </div>
                     )}
                   </div>
                 </div>
 
                 {/* Card C: Contact Person 2 (Partner / General Manager) */}
-                <div style={{ background: 'var(--bg-surface, #ffffff)', border: '1px solid var(--border-light, #e2e8f0)', borderRadius: '10px', padding: '0.85rem' }}>
-                  <div style={{ fontSize: '0.76rem', fontWeight: 800, color: '#d97706', textTransform: 'uppercase', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <div className="bg-surface border border-solid border-line rounded-[10px] px-3 py-2.5">
+                  <div className="text-[12px] font-extrabold text-amber-600 dark:text-amber-400 uppercase mb-2 flex items-center gap-1.5">
                     👤 Contact Person 2 (Partner / Manager)
                   </div>
                   {view360Party.contact_person_name_2 || view360Party.contact_mobile_2_1 ? (
-                    <div style={{ fontSize: '0.8rem', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                    <div className="text-[12.5px] flex flex-col gap-1.5">
                       <div>
-                        <span style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.72rem' }}>Name:</span>{' '}
-                        <strong style={{ color: 'var(--text-primary, #0f172a)' }}>{view360Party.contact_person_name_2 || '-'}</strong>
+                        <span className="text-muted text-[11.5px]">Name:</span>{' '}
+                        <strong className="text-ink">{view360Party.contact_person_name_2 || '-'}</strong>
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-                        <span style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.72rem' }}>Mobile:</span>
+                      <div className="flex items-center gap-1.5 flex-wrap tabular-nums">
+                        <span className="text-muted text-[11.5px]">Mobile:</span>
                         <MaskedPhoneDisplay phone={view360Party.contact_mobile_2_1 || view360Party.contact_mobile_2_2} size="sm" />
                       </div>
                       {(view360Party.contact_email_2_2 || view360Party.contact_alt_email_2_1) && (
                         <div>
-                          <span style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.72rem' }}>Email:</span>{' '}
-                          <span style={{ color: 'var(--accent-color, #2563eb)' }}>{view360Party.contact_email_2_2 || view360Party.contact_alt_email_2_1}</span>
+                          <span className="text-muted text-[11.5px]">Email:</span>{' '}
+                          <span className="text-accent break-all">{view360Party.contact_email_2_2 || view360Party.contact_alt_email_2_1}</span>
                         </div>
                       )}
                     </div>
                   ) : (
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)', fontStyle: 'italic', padding: '0.5rem 0' }}>
+                    <div className="text-[12.5px] text-muted italic py-2">
                       No secondary contact person recorded.
                     </div>
                   )}
                 </div>
 
                 {/* Card D: Contact Person 3 (Accountant / Operations) */}
-                <div style={{ background: 'var(--bg-surface, #ffffff)', border: '1px solid var(--border-light, #e2e8f0)', borderRadius: '10px', padding: '0.85rem' }}>
-                  <div style={{ fontSize: '0.76rem', fontWeight: 800, color: '#7c3aed', textTransform: 'uppercase', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <div className="bg-surface border border-solid border-line rounded-[10px] px-3 py-2.5">
+                  <div className="text-[12px] font-extrabold text-violet-600 dark:text-violet-400 uppercase mb-2 flex items-center gap-1.5">
                     👤 Contact Person 3 (Accounts / Ops)
                   </div>
                   {view360Party.contact_person_name_3 || view360Party.contact_mobile_3_1 ? (
-                    <div style={{ fontSize: '0.8rem', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                    <div className="text-[12.5px] flex flex-col gap-1.5">
                       <div>
-                        <span style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.72rem' }}>Name:</span>{' '}
-                        <strong style={{ color: 'var(--text-primary, #0f172a)' }}>{view360Party.contact_person_name_3 || '-'}</strong>
+                        <span className="text-muted text-[11.5px]">Name:</span>{' '}
+                        <strong className="text-ink">{view360Party.contact_person_name_3 || '-'}</strong>
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-                        <span style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.72rem' }}>Mobile:</span>
+                      <div className="flex items-center gap-1.5 flex-wrap tabular-nums">
+                        <span className="text-muted text-[11.5px]">Mobile:</span>
                         <MaskedPhoneDisplay phone={view360Party.contact_mobile_3_1 || view360Party.contact_mobile_3_2} size="sm" />
                       </div>
                       {(view360Party.contact_email_3_1 || view360Party.contact_email_3_2) && (
                         <div>
-                          <span style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.72rem' }}>Email:</span>{' '}
-                          <span style={{ color: 'var(--accent-color, #2563eb)' }}>{view360Party.contact_email_3_1 || view360Party.contact_email_3_2}</span>
+                          <span className="text-muted text-[11.5px]">Email:</span>{' '}
+                          <span className="text-accent break-all">{view360Party.contact_email_3_1 || view360Party.contact_email_3_2}</span>
                         </div>
                       )}
                     </div>
                   ) : (
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)', fontStyle: 'italic', padding: '0.5rem 0' }}>
+                    <div className="text-[12.5px] text-muted italic py-2">
                       No tertiary contact person recorded.
                     </div>
                   )}
@@ -5381,20 +4759,21 @@ export default function PartyMasterModule({
             </div>
 
             {/* 5. COMMERCIAL SECURITY TERMS & BILLING (NO CREDIT LIMIT / SANCTIONED LIMIT AS REQUESTED) */}
-            <div style={{ background: 'var(--bg-primary, #f8fafc)', padding: '1.25rem', borderRadius: '12px', marginBottom: '1.25rem', border: '1px solid var(--border-light, #e2e8f0)' }}>
-              <div style={{ fontSize: '0.86rem', fontWeight: 800, color: '#059669', marginBottom: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <DollarSign size={16} /> Commercial Terms, Security Deposit & Billing Route
+            <div className="bg-canvas px-3 py-2.5 rounded-xl mb-2 border border-solid border-line">
+              <div className="text-[13.5px] font-extrabold text-emerald-600 dark:text-emerald-400 mb-2 flex items-center gap-1.5">
+                <DollarSign size={16} /> Commercial Terms, Security Deposit &amp; Billing Route
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.85rem', fontSize: '0.83rem' }}>
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-2 text-[13px]">
                 {/* Billing Route */}
-                <div style={{ background: 'var(--bg-surface, #ffffff)', padding: '0.75rem', borderRadius: '8px', border: '1px solid var(--border-light, #e2e8f0)' }}>
-                  <span style={{ color: 'var(--text-secondary, #64748b)', display: 'block', fontSize: '0.74rem' }}>Configured Billing Route</span>
-                  <strong style={{
-                    color: view360Party.billing_route_type === 'DIRECT_COMPANY_BILLING' ? '#059669' : view360Party.billing_route_type === 'DEALER_BILLED' ? '#d97706' : 'var(--accent-color, #2563eb)',
-                    fontSize: '0.9rem',
-                    display: 'block',
-                    marginTop: '0.2rem'
-                  }}>
+                <div className="bg-surface p-3 rounded-lg border border-solid border-line">
+                  <span className="text-muted block text-[11.5px]">Configured Billing Route</span>
+                  <strong className={`text-[14px] block mt-0.5 ${
+                    view360Party.billing_route_type === 'DIRECT_COMPANY_BILLING'
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : view360Party.billing_route_type === 'DEALER_BILLED'
+                      ? 'text-amber-600 dark:text-amber-400'
+                      : 'text-accent'
+                  }`}>
                     {view360Party.billing_route_type === 'DIRECT_COMPANY_BILLING'
                       ? '🏢 Direct Company Billing'
                       : view360Party.billing_route_type === 'DEALER_BILLED'
@@ -5404,58 +4783,58 @@ export default function PartyMasterModule({
                 </div>
 
                 {/* Security Deposit Amount */}
-                <div style={{ background: 'var(--bg-surface, #ffffff)', padding: '0.75rem', borderRadius: '8px', border: '1px solid var(--border-light, #e2e8f0)' }}>
-                  <span style={{ color: 'var(--text-secondary, #64748b)', display: 'block', fontSize: '0.74rem' }}>Security Deposit Amount</span>
-                  <strong style={{ color: '#059669', fontSize: '1.05rem', display: 'block', marginTop: '0.2rem' }}>
+                <div className="bg-surface p-3 rounded-lg border border-solid border-line">
+                  <span className="text-muted block text-[11.5px]">Security Deposit Amount</span>
+                  <strong className="text-emerald-600 dark:text-emerald-400 text-[16.5px] block mt-0.5 tabular-nums">
                     ₹{Number(view360Party.security_deposit_amount || 0).toLocaleString('en-IN')}
                   </strong>
                 </div>
 
                 {/* Security Mode & Receipt */}
-                <div style={{ background: 'var(--bg-surface, #ffffff)', padding: '0.75rem', borderRadius: '8px', border: '1px solid var(--border-light, #e2e8f0)' }}>
-                  <span style={{ color: 'var(--text-secondary, #64748b)', display: 'block', fontSize: '0.74rem' }}>Payment Mode & Voucher</span>
-                  <div style={{ marginTop: '0.2rem' }}>
-                    <strong style={{ color: 'var(--text-primary, #0f172a)' }}>{view360Party.security_mode || 'Cheque'}</strong>
+                <div className="bg-surface p-3 rounded-lg border border-solid border-line">
+                  <span className="text-muted block text-[11.5px]">Payment Mode &amp; Voucher</span>
+                  <div className="mt-0.5">
+                    <strong className="text-ink">{view360Party.security_mode || 'Cheque'}</strong>
                     {view360Party.receipt_no && (
-                      <span style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.75rem', display: 'block' }}>
-                        Receipt: <span style={{ color: 'var(--accent-color, #2563eb)', fontFamily: 'monospace' }}>{view360Party.receipt_no}</span>
+                      <span className="text-muted text-[12px] block">
+                        Receipt: <span className="text-accent font-mono tabular-nums">{view360Party.receipt_no}</span>
                       </span>
                     )}
                   </div>
                 </div>
 
                 {/* Deposit Date */}
-                <div style={{ background: 'var(--bg-surface, #ffffff)', padding: '0.75rem', borderRadius: '8px', border: '1px solid var(--border-light, #e2e8f0)' }}>
-                  <span style={{ color: 'var(--text-secondary, #64748b)', display: 'block', fontSize: '0.74rem' }}>Security Deposit Date</span>
-                  <strong style={{ color: 'var(--text-primary, #0f172a)', display: 'block', marginTop: '0.2rem' }}>
+                <div className="bg-surface p-3 rounded-lg border border-solid border-line">
+                  <span className="text-muted block text-[11.5px]">Security Deposit Date</span>
+                  <strong className="text-ink block mt-0.5 tabular-nums">
                     {view360Party.security_deposit_date || '-'}
                   </strong>
                 </div>
 
                 {/* Distributor Margin */}
-                <div style={{ background: 'var(--bg-surface, #ffffff)', padding: '0.75rem', borderRadius: '8px', border: '1px solid var(--border-light, #e2e8f0)' }}>
-                  <span style={{ color: 'var(--text-secondary, #64748b)', display: 'block', fontSize: '0.74rem' }}>Distributor Commission %</span>
-                  <strong style={{ color: '#d97706', fontSize: '0.95rem', display: 'block', marginTop: '0.2rem' }}>
+                <div className="bg-surface p-3 rounded-lg border border-solid border-line">
+                  <span className="text-muted block text-[11.5px]">Distributor Commission %</span>
+                  <strong className="text-amber-600 dark:text-amber-400 text-[15px] block mt-0.5 tabular-nums">
                     {view360Party.distributor_commission_percent ?? 2.5}%
                   </strong>
                 </div>
 
                 {/* 1st Billing Milestone */}
-                <div style={{ background: 'var(--bg-surface, #ffffff)', padding: '0.75rem', borderRadius: '8px', border: '1px solid var(--border-light, #e2e8f0)' }}>
-                  <span style={{ color: 'var(--text-secondary, #64748b)', display: 'block', fontSize: '0.74rem' }}>1st Billing Milestone</span>
-                  <div style={{ marginTop: '0.2rem' }}>
+                <div className="bg-surface p-3 rounded-lg border border-solid border-line">
+                  <span className="text-muted block text-[11.5px]">1st Billing Milestone</span>
+                  <div className="mt-0.5">
                     {view360Party.billing_first_amount ? (
-                      <div>
-                        <strong style={{ color: 'var(--accent-color, #2563eb)' }}>₹{Number(view360Party.billing_first_amount).toLocaleString('en-IN')}</strong>
-                        <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary, #64748b)', marginLeft: '0.3rem' }}>
+                      <div className="tabular-nums">
+                        <strong className="text-accent">₹{Number(view360Party.billing_first_amount).toLocaleString('en-IN')}</strong>
+                        <span className="text-[12px] text-muted ml-1.5">
                           ({view360Party.billing_first_status || 'Pending'})
                         </span>
                         {view360Party.billing_first_date && (
-                          <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary, #64748b)' }}>Date: {view360Party.billing_first_date}</div>
+                          <div className="text-[11.5px] text-muted">Date: {view360Party.billing_first_date}</div>
                         )}
                       </div>
                     ) : (
-                      <span style={{ color: 'var(--text-secondary, #64748b)' }}>Pending 1st Order Dispatch</span>
+                      <span className="text-muted">Pending 1st Order Dispatch</span>
                     )}
                   </div>
                 </div>
@@ -5463,21 +4842,21 @@ export default function PartyMasterModule({
             </div>
 
             {/* 6. PRODUCTS AUTHORIZATION & TERRITORY JURISDICTION */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] gap-2 mb-2">
               
               {/* Product Authorization */}
-              <div style={{ background: 'var(--bg-primary, #f8fafc)', padding: '1.1rem', borderRadius: '12px', border: '1px solid var(--border-light, #e2e8f0)' }}>
-                <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#7c3aed', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <div className="bg-canvas px-3 py-2.5 rounded-xl border border-solid border-line">
+                <div className="text-[13px] font-extrabold text-violet-600 dark:text-violet-400 mb-2 flex items-center gap-1.5">
                   <Package size={16} /> Authorized Product Machinery
                 </div>
-                <div style={{ marginBottom: '0.5rem' }}>
-                  <span style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.74rem' }}>Product Category: </span>
-                  <strong style={{ color: 'var(--text-primary, #0f172a)', fontSize: '0.84rem' }}>
+                <div className="mb-2">
+                  <span className="text-muted text-[11.5px]">Product Category: </span>
+                  <strong className="text-ink text-[13px]">
                     {view360Party.product_category || 'Implement & Spare Parts'}
                   </strong>
                 </div>
 
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginTop: '0.4rem' }}>
+                <div className="flex flex-wrap gap-1.5 mt-1.5">
                   {(() => {
                     const authList = (party360Data?.product_authorizations && party360Data.product_authorizations.length > 0)
                       ? party360Data.product_authorizations.map(a => a.product_name || a.order_category)
@@ -5486,15 +4865,10 @@ export default function PartyMasterModule({
                       : ['ROTAVATOR', 'SPARE_PARTS'];
 
                     return authList.map((pName, i) => (
-                      <span key={i} style={{
-                        fontSize: '0.74rem',
-                        fontWeight: 700,
-                        padding: '0.2rem 0.6rem',
-                        background: 'rgba(124,58,237,0.12)',
-                        color: '#7c3aed',
-                        border: '1px solid rgba(124,58,237,0.25)',
-                        borderRadius: '6px'
-                      }}>
+                      <span
+                        key={i}
+                        className="text-[11.5px] font-bold py-0.5 px-2.5 bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-solid border-violet-500/25 rounded-md"
+                      >
                         ⚙️ {pName}
                       </span>
                     ));
@@ -5503,14 +4877,14 @@ export default function PartyMasterModule({
               </div>
 
               {/* Territory Allocation & Area Jurisdiction */}
-              <div style={{ background: 'var(--bg-primary, #f8fafc)', padding: '1.1rem', borderRadius: '12px', border: '1px solid var(--border-light, #e2e8f0)' }}>
-                <div style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--accent-color, #2563eb)', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <MapPin size={16} /> Territory Jurisdiction & Area Coverage
+              <div className="bg-canvas px-3 py-2.5 rounded-xl border border-solid border-line">
+                <div className="text-[13px] font-extrabold text-accent mb-2 flex items-center gap-1.5">
+                  <MapPin size={16} /> Territory Jurisdiction &amp; Area Coverage
                 </div>
-                <div style={{ fontSize: '0.82rem', display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                <div className="text-[13px] flex flex-col gap-2">
                   <div>
-                    <span style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.74rem' }}>Jurisdiction Zone: </span>
-                    <strong style={{ color: 'var(--text-primary, #0f172a)' }}>{view360Party.zone || 'North Zone'}</strong>
+                    <span className="text-muted text-[11.5px]">Jurisdiction Zone: </span>
+                    <strong className="text-ink">{view360Party.zone || 'North Zone'}</strong>
                   </div>
 
                   {/* Assigned districts chips for distributors */}
@@ -5523,12 +4897,12 @@ export default function PartyMasterModule({
                     if (distList.length > 0) {
                       return (
                         <div>
-                          <span style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.74rem', display: 'block', marginBottom: '0.25rem' }}>
+                          <span className="text-muted text-[11.5px] block mb-1">
                             Assigned Headquarter Districts:
                           </span>
-                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.25rem' }}>
+                          <div className="flex flex-wrap gap-1">
                             {distList.map((d, i) => (
-                              <span key={i} style={{ fontSize: '0.72rem', background: 'rgba(37,99,235,0.12)', color: 'var(--accent-color, #2563eb)', padding: '0.12rem 0.45rem', borderRadius: '4px', border: '1px solid rgba(37,99,235,0.25)' }}>
+                              <span key={i} className="text-[11.5px] bg-blue-500/15 text-blue-700 dark:text-blue-300 py-0.5 px-2 rounded border border-solid border-blue-500/25">
                                 📍 {d}
                               </span>
                             ))}
@@ -5541,14 +4915,14 @@ export default function PartyMasterModule({
 
                   {/* Market Coverage Area for Dealers */}
                   {view360Party.party_type === 'Dealer' && (
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', marginTop: '0.2rem' }}>
+                    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,170px),1fr))] gap-2 mt-0.5">
                       <div>
-                        <span style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.72rem' }}>Showroom Area</span>
-                        <strong style={{ color: 'var(--text-primary, #0f172a)', display: 'block' }}>{view360Party.showroom_area_sqft || 2500} sq.ft.</strong>
+                        <span className="text-muted text-[11.5px]">Showroom Area</span>
+                        <strong className="text-ink block tabular-nums">{view360Party.showroom_area_sqft || 2500} sq.ft.</strong>
                       </div>
                       <div>
-                        <span style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.72rem' }}>Dealership Type</span>
-                        <strong style={{ color: '#059669', display: 'block' }}>{view360Party.dealership_type || 'EXCLUSIVE_SWAN'}</strong>
+                        <span className="text-muted text-[11.5px]">Dealership Type</span>
+                        <strong className="text-emerald-600 dark:text-emerald-400 block">{view360Party.dealership_type || 'EXCLUSIVE_SWAN'}</strong>
                       </div>
                     </div>
                   )}
@@ -5558,11 +4932,11 @@ export default function PartyMasterModule({
             </div>
 
             {/* 7. DEDICATED SWAN SALES & SERVICE TEAM (ALL 8 ROLES) */}
-            <div style={{ background: 'var(--bg-primary, #f8fafc)', padding: '1.25rem', borderRadius: '12px', border: '1px solid var(--border-light, #e2e8f0)' }}>
-              <div style={{ fontSize: '0.86rem', fontWeight: 800, color: 'var(--accent-color, #4f46e5)', marginBottom: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+            <div className="bg-canvas px-3 py-2.5 rounded-xl border border-solid border-line">
+              <div className="text-[13.5px] font-extrabold text-indigo-600 dark:text-indigo-400 mb-2 flex items-center gap-1.5">
                 <Users size={16} /> Dedicated Swan Company Personnel (8 Assigned Roles)
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem' }}>
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-2">
                 {ALL_CLIENT_TEAM_ROLES.map(role => {
                   // Find assigned employee names for this role
                   const assigned = (party360Data?.team_assignments || view360Party.team_assignments || [])
@@ -5570,19 +4944,19 @@ export default function PartyMasterModule({
                     .map(a => a.employee_name);
 
                   return (
-                    <div key={role.id} style={{ background: 'var(--bg-surface, #ffffff)', padding: '0.7rem', borderRadius: '8px', border: '1px solid var(--border-light, #e2e8f0)' }}>
-                      <span style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.73rem', display: 'block', fontWeight: 600 }}>
+                    <div key={role.id} className="bg-surface p-2.5 rounded-lg border border-solid border-line">
+                      <span className="text-muted text-[11.5px] block font-semibold">
                         {role.id}
                       </span>
-                      <div style={{ marginTop: '0.25rem' }}>
+                      <div className="mt-1 flex flex-wrap gap-1">
                         {assigned.length > 0 ? (
                           assigned.map((name, i) => (
-                            <span key={i} style={{ display: 'inline-block', fontSize: '0.76rem', color: 'var(--text-primary, #0f172a)', fontWeight: 700 }}>
+                            <span key={i} className="inline-block text-[12px] text-ink font-bold">
                               {name}
                             </span>
                           ))
                         ) : (
-                          <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary, #64748b)', fontStyle: 'italic' }}>Unassigned</span>
+                          <span className="text-[11.5px] text-muted italic">Unassigned</span>
                         )}
                       </div>
                     </div>
@@ -5600,154 +4974,75 @@ export default function PartyMasterModule({
       {/* ========================================================= */}
       {deleteConfirmParty && (
         <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(0, 0, 0, 0.78)',
-            backdropFilter: 'blur(8px)',
-            WebkitBackdropFilter: 'blur(8px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 99999,
-            padding: '1rem'
-          }}
+          className="crm-saas-modal-backdrop z-[99999] p-2"
           onClick={(e) => {
             if (e.target === e.currentTarget && !isDeletingParty) {
               setDeleteConfirmParty(null);
             }
           }}
         >
-          <div
-            style={{
-              background: '#0f172a',
-              border: '1.5px solid rgba(239, 68, 68, 0.45)',
-              borderRadius: '20px',
-              padding: '2rem',
-              width: '100%',
-              maxWidth: '480px',
-              color: '#ffffff',
-              textAlign: 'center',
-              boxShadow: '0 25px 55px rgba(0,0,0,0.85), 0 0 35px rgba(239, 68, 68, 0.25)',
-              position: 'relative'
-            }}
-          >
+          <div className="crm-saas-modal border-[1.5px] border-solid border-red-500/45 rounded-[20px] py-5 px-4 w-full max-w-[480px] text-ink text-center shadow-[0_25px_55px_rgba(0,0,0,0.45),0_0_30px_rgba(239,68,68,0.18)] relative">
             {/* Top Close [x] */}
             <button
               type="button"
               disabled={isDeletingParty}
               onClick={() => setDeleteConfirmParty(null)}
-              style={{
-                position: 'absolute',
-                top: '1rem',
-                right: '1rem',
-                background: 'rgba(255,255,255,0.06)',
-                border: 'none',
-                color: '#94a3b8',
-                cursor: isDeletingParty ? 'not-allowed' : 'pointer',
-                borderRadius: '50%',
-                width: '32px',
-                height: '32px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
+              className={`absolute top-4 right-4 bg-raised hover:bg-red-500/15 border-0 text-muted hover:text-ink rounded-full w-8 h-8 flex items-center justify-center transition-colors ${
+                isDeletingParty ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
+              }`}
             >
               <X size={16} />
             </button>
 
             {/* Glowing Icon Badge */}
-            <div
-              style={{
-                width: '72px',
-                height: '72px',
-                borderRadius: '50%',
-                margin: '0 auto 1.25rem auto',
-                background: 'linear-gradient(135deg, rgba(239, 68, 68, 0.25), rgba(185, 28, 28, 0.1))',
-                border: '2px solid #ef4444',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                boxShadow: '0 0 25px rgba(239, 68, 68, 0.35)',
-                color: '#ef4444'
-              }}
-            >
+            <div className="w-[72px] h-[72px] rounded-full mx-auto mb-5 bg-gradient-to-br from-red-500/20 to-red-700/10 border-2 border-solid border-red-500 flex items-center justify-center shadow-[0_0_24px_rgba(239,68,68,0.3)] text-red-500">
               <Trash2 size={34} />
             </div>
 
             {/* Badge */}
-            <div style={{ marginBottom: '0.4rem' }}>
-              <span
-                style={{
-                  fontSize: '0.72rem',
-                  fontWeight: 800,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.06em',
-                  padding: '0.2rem 0.65rem',
-                  borderRadius: '6px',
-                  background: 'rgba(239, 68, 68, 0.15)',
-                  color: '#f87171'
-                }}
-              >
+            <div className="mb-1.5">
+              <span className="text-[11.5px] font-extrabold uppercase tracking-wider py-0.5 px-2.5 rounded-md bg-red-500/15 text-red-600 dark:text-red-400 border border-solid border-red-500/30">
                 Delete Channel Partner
               </span>
             </div>
 
             {/* Title */}
-            <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#f8fafc', margin: '0.5rem 0' }}>
+            <h3 className="text-xl font-extrabold text-ink my-2 mx-0">
               Delete &ldquo;{deleteConfirmParty.firm_name}&rdquo;?
             </h3>
 
             {/* Partner Details Card */}
-            <div
-              style={{
-                background: 'rgba(255,255,255,0.03)',
-                border: '1px solid rgba(255,255,255,0.08)',
-                borderRadius: '10px',
-                padding: '0.75rem 1rem',
-                margin: '0.85rem 0 1.25rem 0',
-                fontSize: '0.82rem',
-                textAlign: 'left'
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.25rem' }}>
-                <span style={{ color: '#94a3b8' }}>Partner Code:</span>
-                <strong style={{ color: '#38bdf8' }}>{deleteConfirmParty.party_universal_code || 'Pending'}</strong>
+            <div className="bg-canvas border border-solid border-line rounded-[10px] py-3 px-4 mt-3.5 mb-5 text-[13px] text-left">
+              <div className="flex justify-between mb-1">
+                <span className="text-muted">Partner Code:</span>
+                <strong className="text-sky-600 dark:text-sky-400 font-mono tabular-nums">{deleteConfirmParty.party_universal_code || 'Pending'}</strong>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.25rem' }}>
-                <span style={{ color: '#94a3b8' }}>Partner Tier:</span>
-                <strong style={{ color: '#fbbf24' }}>{deleteConfirmParty.party_type || 'Partner'}</strong>
+              <div className="flex justify-between mb-1">
+                <span className="text-muted">Partner Tier:</span>
+                <strong className="text-amber-600 dark:text-amber-400">{deleteConfirmParty.party_type || 'Partner'}</strong>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: '#94a3b8' }}>Location:</span>
-                <strong style={{ color: '#cbd5e1' }}>
+              <div className="flex justify-between">
+                <span className="text-muted">Location:</span>
+                <strong className="text-ink">
                   {[deleteConfirmParty.district_name, deleteConfirmParty.state_name].filter(Boolean).join(', ') || '-'}
                 </strong>
               </div>
             </div>
 
-            <p style={{ margin: '0 0 1.5rem 0', fontSize: '0.82rem', color: '#94a3b8', lineHeight: 1.45 }}>
+            <p className="mt-0 mb-6 mx-0 text-[13px] text-muted leading-relaxed">
               ⚠️ This will permanently remove this partner and all related contacts, addresses, commercial terms, product authorizations, and stage configurations.
               {deleteConfirmParty.source_lead_id ? ' The associated lead will be safely reset so you can re-transfer it.' : ''}
             </p>
 
             {/* Action Buttons */}
-            <div style={{ display: 'flex', gap: '0.75rem' }}>
+            <div className="flex gap-2">
               <button
                 type="button"
                 disabled={isDeletingParty}
                 onClick={() => setDeleteConfirmParty(null)}
-                style={{
-                  flex: 1,
-                  padding: '0.75rem 1rem',
-                  background: 'rgba(255,255,255,0.08)',
-                  border: '1px solid rgba(255,255,255,0.18)',
-                  borderRadius: '8px',
-                  color: '#cbd5e1',
-                  fontWeight: 700,
-                  fontSize: '0.88rem',
-                  cursor: isDeletingParty ? 'not-allowed' : 'pointer'
-                }}
+                className={`crm-saas-btn-secondary flex-1 py-3 px-4 bg-raised border border-solid border-line-strong rounded-lg text-ink font-bold text-[14px] transition-colors ${
+                  isDeletingParty ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
+                }`}
               >
                 Cancel
               </button>
@@ -5755,22 +5050,9 @@ export default function PartyMasterModule({
                 type="button"
                 disabled={isDeletingParty}
                 onClick={() => executeDeleteParty(deleteConfirmParty)}
-                style={{
-                  flex: 1.25,
-                  padding: '0.75rem 1rem',
-                  background: 'linear-gradient(135deg, #ef4444, #dc2626)',
-                  border: 'none',
-                  borderRadius: '8px',
-                  color: '#ffffff',
-                  fontWeight: 800,
-                  fontSize: '0.88rem',
-                  cursor: isDeletingParty ? 'not-allowed' : 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.45rem',
-                  boxShadow: '0 4px 14px rgba(239, 68, 68, 0.4)'
-                }}
+                className={`flex-[1.25] py-3 px-4 bg-gradient-to-br from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 border-0 rounded-lg text-white font-extrabold text-[14px] flex items-center justify-center gap-1.5 shadow-[0_4px_14px_rgba(239,68,68,0.35)] transition-colors ${
+                  isDeletingParty ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
+                }`}
               >
                 {isDeletingParty ? (
                   <>
@@ -5794,18 +5076,7 @@ export default function PartyMasterModule({
       {/* ========================================================= */}
       {centerAlert.isOpen && (
         <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(0, 0, 0, 0.75)',
-            backdropFilter: 'blur(8px)',
-            WebkitBackdropFilter: 'blur(8px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 99999,
-            padding: '1rem'
-          }}
+          className="crm-saas-modal-backdrop z-[99999] p-2"
           onClick={(e) => {
             if (e.target === e.currentTarget) {
               if (centerAlert.onConfirm) centerAlert.onConfirm();
@@ -5814,177 +5085,102 @@ export default function PartyMasterModule({
           }}
         >
           <div
-            style={{
-              background: '#0f172a',
-              border: centerAlert.type === 'success'
-                ? '1.5px solid rgba(16, 185, 129, 0.45)'
+            className={`crm-saas-modal border-[1.5px] border-solid rounded-[20px] py-5 px-4 w-full max-w-[460px] text-ink text-center relative ${
+              centerAlert.type === 'success'
+                ? 'border-emerald-500/45 shadow-[0_25px_55px_rgba(0,0,0,0.45),0_0_30px_rgba(16,185,129,0.2)]'
                 : centerAlert.type === 'error'
-                  ? '1.5px solid rgba(239, 68, 68, 0.45)'
-                  : '1.5px solid rgba(245, 158, 11, 0.45)',
-              borderRadius: '20px',
-              padding: '2.2rem 2rem',
-              width: '100%',
-              maxWidth: '460px',
-              color: '#ffffff',
-              textAlign: 'center',
-              boxShadow: centerAlert.type === 'success'
-                ? '0 25px 55px rgba(0,0,0,0.85), 0 0 35px rgba(16, 185, 129, 0.25)'
-                : '0 25px 55px rgba(0,0,0,0.85), 0 0 30px rgba(239, 68, 68, 0.25)',
-              position: 'relative'
-            }}
+                ? 'border-red-500/45 shadow-[0_25px_55px_rgba(0,0,0,0.45),0_0_30px_rgba(239,68,68,0.2)]'
+                : 'border-amber-500/45 shadow-[0_25px_55px_rgba(0,0,0,0.45),0_0_30px_rgba(245,158,11,0.2)]'
+            }`}
           >
             {/* Top Close [x] */}
             <button
+              type="button"
               onClick={() => {
                 if (centerAlert.onConfirm) centerAlert.onConfirm();
                 setCenterAlert(prev => ({ ...prev, isOpen: false }));
               }}
-              style={{
-                position: 'absolute',
-                top: '1rem',
-                right: '1rem',
-                background: 'rgba(255,255,255,0.06)',
-                border: 'none',
-                color: '#94a3b8',
-                cursor: 'pointer',
-                borderRadius: '50%',
-                width: '32px',
-                height: '32px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
+              className="absolute top-4 right-4 bg-raised hover:bg-line/60 border-0 text-muted hover:text-ink cursor-pointer rounded-full w-8 h-8 flex items-center justify-center transition-colors"
             >
               <X size={16} />
             </button>
 
             {/* Glowing Icon Badge */}
             <div
-              style={{
-                width: '74px',
-                height: '74px',
-                borderRadius: '50%',
-                margin: '0 auto 1.25rem auto',
-                background: centerAlert.type === 'success'
-                  ? 'linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(5, 150, 105, 0.1))'
+              className={`w-[74px] h-[74px] rounded-full mx-auto mb-5 border-2 border-solid flex items-center justify-center ${
+                centerAlert.type === 'success'
+                  ? 'bg-gradient-to-br from-emerald-500/20 to-emerald-600/10 border-emerald-500 shadow-[0_0_20px_rgba(16,185,129,0.3)]'
                   : centerAlert.type === 'error'
-                    ? 'linear-gradient(135deg, rgba(239, 68, 68, 0.2), rgba(185, 28, 28, 0.1))'
-                    : 'linear-gradient(135deg, rgba(245, 158, 11, 0.2), rgba(180, 83, 9, 0.1))',
-                border: centerAlert.type === 'success'
-                  ? '2px solid #10b981'
-                  : centerAlert.type === 'error'
-                    ? '2px solid #ef4444'
-                    : '2px solid #f59e0b',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                boxShadow: centerAlert.type === 'success'
-                  ? '0 0 20px rgba(16, 185, 129, 0.35)'
-                  : '0 0 20px rgba(239, 68, 68, 0.35)'
-              }}
+                  ? 'bg-gradient-to-br from-red-500/20 to-red-700/10 border-red-500 shadow-[0_0_20px_rgba(239,68,68,0.3)]'
+                  : 'bg-gradient-to-br from-amber-500/20 to-amber-700/10 border-amber-500 shadow-[0_0_20px_rgba(245,158,11,0.3)]'
+              }`}
             >
               {centerAlert.type === 'success' ? (
-                <span style={{ fontSize: '2.3rem', lineHeight: 1 }}>🎉</span>
+                <span className="text-[36px] leading-none">🎉</span>
               ) : centerAlert.type === 'error' ? (
-                <span style={{ fontSize: '2.3rem', lineHeight: 1 }}>⚠️</span>
+                <span className="text-[36px] leading-none">⚠️</span>
               ) : (
-                <span style={{ fontSize: '2.3rem', lineHeight: 1 }}>ℹ️</span>
+                <span className="text-[36px] leading-none">ℹ️</span>
               )}
             </div>
 
             {/* Title / Badge */}
-            <div style={{ marginBottom: '0.4rem' }}>
+            <div className="mb-1.5">
               <span
-                style={{
-                  fontSize: '0.72rem',
-                  fontWeight: 800,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.06em',
-                  padding: '0.2rem 0.65rem',
-                  borderRadius: '6px',
-                  background: centerAlert.type === 'success'
-                    ? 'rgba(16, 185, 129, 0.15)'
-                    : 'rgba(239, 68, 68, 0.15)',
-                  color: centerAlert.type === 'success' ? '#34d399' : '#f87171'
-                }}
+                className={`text-[11.5px] font-extrabold uppercase tracking-wider py-0.5 px-2.5 rounded-md border border-solid ${
+                  centerAlert.type === 'success'
+                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                    : centerAlert.type === 'error'
+                    ? 'bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/30'
+                    : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30'
+                }`}
               >
                 {centerAlert.title || 'Notification'}
               </span>
             </div>
 
             {/* Main Message requested by user */}
-            <h3
-              style={{
-                fontSize: '1.25rem',
-                fontWeight: 800,
-                color: '#f8fafc',
-                margin: '0.65rem 0 0.5rem 0',
-                lineHeight: 1.4
-              }}
-            >
+            <h3 className="text-xl font-extrabold text-ink mt-2.5 mb-2 mx-0 leading-snug">
               {centerAlert.message}
             </h3>
 
             {/* SubMessage if present */}
             {centerAlert.subMessage && (
-              <p style={{ margin: '0 0 1rem 0', fontSize: '0.86rem', color: '#94a3b8', lineHeight: 1.4 }}>
+              <p className="mt-0 mb-4 mx-0 text-[13.5px] text-muted leading-snug">
                 {centerAlert.subMessage}
               </p>
             )}
 
             {/* Partner Info Details if available */}
             {centerAlert.partnerName && (
-              <div
-                style={{
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(255,255,255,0.08)',
-                  borderRadius: '10px',
-                  padding: '0.75rem 1rem',
-                  margin: '1rem 0 1.5rem 0',
-                  fontSize: '0.85rem'
-                }}
-              >
-                <div style={{ fontWeight: 700, color: '#e2e8f0', fontSize: '0.92rem' }}>
+              <div className="bg-canvas border border-solid border-line rounded-[10px] py-3 px-4 mt-4 mb-6 text-[13.5px]">
+                <div className="font-bold text-ink text-[14.5px]">
                   {centerAlert.partnerName}
                 </div>
-                <div style={{ color: '#94a3b8', fontSize: '0.78rem', marginTop: '0.2rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}>
-                  {centerAlert.partnerCode && <span>Code: <strong>{centerAlert.partnerCode}</strong></span>}
+                <div className="text-muted text-[12.5px] mt-1 flex items-center justify-center gap-2 flex-wrap tabular-nums">
+                  {centerAlert.partnerCode && <span>Code: <strong className="font-mono text-ink">{centerAlert.partnerCode}</strong></span>}
                   <span>•</span>
-                  <span>Operational Status: <strong style={{ color: '#34d399' }}>{centerAlert.status || 'Active'}</strong></span>
+                  <span>Operational Status: <strong className="text-emerald-600 dark:text-emerald-400">{centerAlert.status || 'Active'}</strong></span>
                 </div>
               </div>
             )}
 
-            {!centerAlert.partnerName && !centerAlert.subMessage && <div style={{ height: '1.25rem' }} />}
+            {!centerAlert.partnerName && !centerAlert.subMessage && <div className="h-5" />}
 
             {/* Action Button */}
             <button
+              type="button"
               onClick={() => {
                 if (centerAlert.onConfirm) centerAlert.onConfirm();
                 setCenterAlert(prev => ({ ...prev, isOpen: false }));
               }}
-              style={{
-                width: '100%',
-                padding: '0.85rem 1.5rem',
-                background: centerAlert.type === 'success'
-                  ? 'linear-gradient(135deg, #10b981, #059669)'
+              className={`w-full py-3.5 px-6 border-0 rounded-[10px] text-white font-extrabold text-[15px] cursor-pointer flex items-center justify-center gap-2 transition-colors ${
+                centerAlert.type === 'success'
+                  ? 'bg-gradient-to-br from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 shadow-[0_4px_18px_rgba(16,185,129,0.35)]'
                   : centerAlert.type === 'error'
-                    ? 'linear-gradient(135deg, #ef4444, #dc2626)'
-                    : 'linear-gradient(135deg, #f59e0b, #d97706)',
-                border: 'none',
-                borderRadius: '10px',
-                color: '#ffffff',
-                fontWeight: 800,
-                fontSize: '0.96rem',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '0.5rem',
-                boxShadow: centerAlert.type === 'success'
-                  ? '0 4px 18px rgba(16, 185, 129, 0.45)'
-                  : '0 4px 18px rgba(239, 68, 68, 0.45)'
-              }}
+                  ? 'bg-gradient-to-br from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 shadow-[0_4px_18px_rgba(239,68,68,0.35)]'
+                  : 'bg-gradient-to-br from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 shadow-[0_4px_18px_rgba(245,158,11,0.35)]'
+              }`}
             >
               <CheckCircle2 size={18} />
               {centerAlert.confirmText || 'OK'}

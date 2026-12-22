@@ -1,6 +1,7 @@
 'use client';
 
-import MobileTableView from '@/components/common/MobileTableView';
+import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
+import MasterDataTable from './MasterAdmin/MasterDataTable';
 import React, { useState, useEffect } from 'react';
 import { getTeamMembers, toggleUserApproval, updateEmployeeDetailsAdmin } from '@/app/actions/team';
 import { Eye, EyeOff } from 'lucide-react';
@@ -8,7 +9,23 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { PremiumProgressLoader } from './PremiumProgressLoader';
 
-export default function PublicUserManagement() {
+function PublicUsersGrid({ searchQuery, search, children }) {
+  const [view, setView] = useTableViewPreference('PublicUserManagement-1');
+  return (
+    <>
+      <div className="flex flex-wrap justify-between gap-3 items-center mb-4">
+        {search}
+        <TableViewToggle view={view} onChange={setView} />
+      </div>
+      <MasterDataTable id="PublicUserManagement-1" key={searchQuery} label="Public users"
+        widths={[140, 230, 170, 172, 255]} view={view} hideToggle>
+        {children}
+      </MasterDataTable>
+    </>
+  );
+}
+
+export default function PublicUserManagement({ masterView = false }) {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -194,72 +211,56 @@ export default function PublicUserManagement() {
 
   if (loading) return <PremiumProgressLoader message="Loading Public User Management" active={loading} />;
 
-  return (
-    <div className="card" style={{ padding: '1.5rem', overflowX: 'auto' }}>
-      <h2 style={{ fontSize: '1.2rem', fontWeight: 600, marginBottom: '1.5rem' }}>Public User Management</h2>
-      <p style={{ color: 'var(--text-secondary)', marginBottom: '2rem' }}>
-        Maintain and monitor accounts of public customers who registered via the standalone chat interface.
-      </p>
-
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
-        <input 
-          type="text" 
-          placeholder="Search by name, email, or mobile..." 
-          value={searchQuery}
-          onChange={e => setSearchQuery(e.target.value)}
-          style={{ padding: '0.6rem 1rem', borderRadius: '6px', border: '1px solid var(--border-light)', width: '100%', maxWidth: '350px' }}
-        />
-      </div>
-
-      <div style={{ overflow: 'auto', width: '100%', maxHeight: 'calc(100vh - 240px)', borderRadius: '8px', border: '1px solid var(--border-light)' }}>
-        <MobileTableView id="PublicUserManagement-1"><table style={{ width: '100%', minWidth: '800px', borderCollapse: 'separate', borderSpacing: 0, textAlign: 'left', fontSize: '0.9rem' }}>
-        <thead style={{ position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--th-bg)' }}>
-          <tr style={{ backgroundColor: 'var(--th-bg)' }}>
-            <th style={{ position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--th-bg)', boxShadow: '0 1px 0 var(--border-light)', padding: '0.75rem 1rem', color: 'var(--text-secondary)' }}>Customer ID</th>
-            <th style={{ position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--th-bg)', boxShadow: '0 1px 0 var(--border-light)', padding: '0.75rem 1rem', color: 'var(--text-secondary)' }}>Name & Contact Details</th>
-            <th style={{ position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--th-bg)', boxShadow: '0 1px 0 var(--border-light)', padding: '0.75rem 1rem', color: 'var(--text-secondary)' }}>Status</th>
-            <th style={{ position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--th-bg)', boxShadow: '0 1px 0 var(--border-light)', padding: '0.75rem 1rem', color: 'var(--text-secondary)' }}>Date Registered</th>
-            <th style={{ position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--th-bg)', boxShadow: '0 1px 0 var(--border-light)', padding: '0.75rem 1rem', color: 'var(--text-secondary)' }}>Actions</th>
+  const search = (
+    <input type="text" aria-label="Search public users" placeholder="Search by name, email, or mobile..."
+      value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
+      className="crm-saas-input px-3 py-2 w-full max-w-[350px] text-sm"
+    />
+  );
+  const userTable = (
+    <table className="w-full min-w-[800px] border-separate border-spacing-0 text-left text-sm">
+        <thead className="sticky top-0 z-10 bg-raised">
+          <tr className="bg-raised">
+            <th className="sticky top-0 z-10 bg-raised border-0 border-b border-solid border-line px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted">Customer ID</th>
+            <th className="sticky top-0 z-10 bg-raised border-0 border-b border-solid border-line px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted">Name & Contact Details</th>
+            <th className="sticky top-0 z-10 bg-raised border-0 border-b border-solid border-line px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted">Status</th>
+            <th className="sticky top-0 z-10 bg-raised border-0 border-b border-solid border-line px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted">Date Registered</th>
+            <th className="sticky top-0 z-10 bg-raised border-0 border-b border-solid border-line px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted">Actions</th>
           </tr>
         </thead>
         <tbody>
           {filteredUsers.length === 0 ? (
             <tr>
-              <td colSpan="5" style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+              <td colSpan="5" className="p-8 text-center text-muted">
                 No public users found matching your search.
               </td>
             </tr>
           ) : (
             filteredUsers.map(user => (
-              <tr key={user.user_id} style={{ borderBottom: '1px solid var(--border-light)' }}>
-                <td style={{ padding: '1rem', fontWeight: 500 }}>{user.emp_id || '-'}</td>
-                <td style={{ padding: '1rem' }}>
-                  <div style={{ fontWeight: 600 }}>{user.emp_name || 'Public User'}</div>
-                  <div style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}>{user.email}</div>
-                  <div style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}>{user.emp_mobile || '-'}</div>
+              <tr key={user.user_id} className="border-0 border-b border-solid border-line hover:bg-raised/60 transition-colors">
+                <td className="p-4 font-medium text-ink tabular-nums">{user.emp_id || '-'}</td>
+                <td className="p-4">
+                  <div className="font-semibold text-ink">{user.emp_name || 'Public User'}</div>
+                  <div className="text-muted text-xs">{user.email}</div>
+                  <div className="text-muted text-xs tabular-nums">{user.emp_mobile || '-'}</div>
                 </td>
-                <td style={{ padding: '1rem' }}>
+                <td className="p-4">
                   <button 
                     onClick={() => toggleApproval(user.user_id, user.is_approved, user.emp_name || user.email)}
-                    style={{ 
-                      padding: '0.3rem 0.6rem', 
-                      borderRadius: '99px', 
-                      fontSize: '0.75rem', 
-                      fontWeight: 600, 
-                      border: 'none', 
-                      cursor: 'pointer',
-                      backgroundColor: user.is_approved ? '#dcfce7' : '#fee2e2',
-                      color: user.is_approved ? '#166534' : '#991b1b'
-                    }}
+                    className={`px-2.5 py-1 rounded-full text-xs font-semibold border border-solid cursor-pointer transition-colors ${
+                      user.is_approved
+                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/25'
+                        : 'bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/30 hover:bg-red-500/25'
+                    }`}
                   >
                     {user.is_approved ? '✓ Approved' : '⏳ Pending Approval'}
                   </button>
                 </td>
-                <td style={{ padding: '1rem', color: 'var(--text-secondary)' }}>
+                <td className="p-4 text-muted tabular-nums">
                   {formatDate(user.created_at)}
                 </td>
-                <td style={{ padding: '1rem' }}>
-                  <div style={{ display: 'flex', gap: '0.5rem' }}>
+                <td className="p-4">
+                  <div className="flex gap-2 flex-wrap">
                     <button 
                       onClick={() => handleViewChatClick(user)}
                       className="btn-action-success"
@@ -284,60 +285,51 @@ export default function PublicUserManagement() {
             ))
           )}
         </tbody>
-      </table></MobileTableView>
-      </div>
+    </table>
+  );
+
+  return (
+    <div className={masterView ? "crm-saas-card p-4 sm:p-5" : "crm-saas-card p-6 overflow-x-auto"}>
+      <h2 className="text-lg font-bold m-0 text-ink">Public User Management</h2>
+      <p className={`text-sm text-muted mt-1 ${masterView ? 'mb-4' : 'mb-6'}`}>
+        Maintain and monitor accounts of public customers who registered via the standalone chat interface.
+      </p>
+      {masterView ? (
+        <PublicUsersGrid searchQuery={searchQuery} search={search}>{userTable}</PublicUsersGrid>
+      ) : (
+        <>
+          <div className="flex justify-between items-center mb-6 flex-wrap gap-4">
+            {search}
+          </div>
+          <div className="overflow-auto w-full max-h-[calc(100vh-240px)] rounded-xl border border-solid border-line">
+            <MobileTableView id="PublicUserManagement-1">{userTable}</MobileTableView>
+          </div>
+        </>
+      )}
 
       {/* Confirmation Modal */}
       {confirmModal.show && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(15, 23, 42, 0.6)',
-          backdropFilter: 'blur(8px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 9999,
-          animation: 'fadeIn 0.2s ease-out'
-        }}>
-          <div style={{
-            background: 'var(--bg-surface)',
-            border: '1px solid var(--border-light)',
-            borderRadius: '16px',
-            padding: '2rem',
-            width: '90%',
-            maxWidth: '430px',
-            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
-            textAlign: 'center',
-            color: 'var(--text-primary)'
-          }}>
-            <div style={{ fontSize: '2.8rem', marginBottom: '1rem' }}>❓</div>
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 600, marginBottom: '0.75rem' }}>Confirm Status Change</h3>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem', lineHeight: '1.5', marginBottom: '2rem' }}>
-              Are you sure you want to {confirmModal.currentValue ? 'suspend/unapprove' : 'approve'} <strong>{confirmModal.userName}</strong>?
+        <div className="crm-saas-modal-backdrop z-[9999]">
+          <div className="crm-saas-modal p-8 w-[90%] max-w-[430px] text-center">
+            <div className="text-[2.8rem] mb-4">❓</div>
+            <h3 className="m-0 mb-3 text-lg font-semibold text-ink">Confirm Status Change</h3>
+            <p className="m-0 mb-8 text-muted text-[0.95rem] leading-relaxed">
+              Are you sure you want to {confirmModal.currentValue ? 'suspend/unapprove' : 'approve'} <strong className="text-ink">{confirmModal.userName}</strong>?
             </p>
-            <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem' }}>
+            <div className="flex justify-center gap-4">
               <button 
                 onClick={() => setConfirmModal({ show: false, userId: null, currentValue: null, userName: '' })}
-                className="btn-secondary"
-                style={{ padding: '0.6rem 1.5rem', borderRadius: '8px' }}
+                className="crm-saas-btn-secondary border border-solid border-line-strong px-6 py-2.5 text-sm cursor-pointer"
               >
                 Cancel
               </button>
               <button 
                 onClick={confirmToggleApproval}
-                className="btn-primary"
-                style={{ 
-                  padding: '0.6rem 1.5rem', 
-                  borderRadius: '8px', 
-                  backgroundColor: confirmModal.currentValue ? '#dc2626' : '#16a34a',
-                  border: 'none',
-                  color: '#fff',
-                  cursor: 'pointer'
-                }}
+                className={`border-0 px-6 py-2.5 rounded-xl text-sm font-semibold text-white cursor-pointer transition-colors ${
+                  confirmModal.currentValue
+                    ? 'bg-red-600 hover:bg-red-700'
+                    : 'bg-emerald-600 hover:bg-emerald-700'
+                }`}
               >
                 Yes, {confirmModal.currentValue ? 'Unapprove' : 'Approve'}
               </button>
@@ -348,43 +340,42 @@ export default function PublicUserManagement() {
 
       {/* Edit Modal */}
       {editingUser && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-          <div className="card" style={{ padding: '2rem', width: '100%', maxWidth: '400px' }}>
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 600, marginBottom: '1.5rem' }}>Edit Customer Details</h3>
+        <div className="crm-saas-modal-backdrop z-[1000]">
+          <div className="crm-saas-modal p-6 sm:p-8 w-full max-w-[400px]">
+            <h3 className="m-0 mb-6 text-lg font-semibold text-ink">Edit Customer Details</h3>
             
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginBottom: '1.5rem' }}>
+            <div className="flex flex-col gap-4 mb-6">
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.25rem' }}>Full Name *</label>
+                <label className="block text-[0.85rem] font-semibold mb-1 text-ink">Full Name *</label>
                 <input 
                   type="text" 
                   value={editForm.emp_name} 
                   onChange={e => setEditForm({...editForm, emp_name: e.target.value})}
-                  style={{ width: '100%', padding: '0.5rem', borderRadius: '4px', border: '1px solid var(--border-light)' }} 
+                  className="crm-saas-input w-full px-3 py-2 text-sm"
                 />
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.25rem' }}>Mobile Number</label>
+                <label className="block text-[0.85rem] font-semibold mb-1 text-ink">Mobile Number</label>
                 <input 
                   type="tel" 
                   value={editForm.emp_mobile} 
                   onChange={e => setEditForm({...editForm, emp_mobile: e.target.value})}
-                  style={{ width: '100%', padding: '0.5rem', borderRadius: '4px', border: '1px solid var(--border-light)' }} 
+                  className="crm-saas-input w-full px-3 py-2 text-sm tabular-nums"
                 />
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: '1rem', justifyContent: 'flex-end' }}>
+            <div className="flex gap-3 justify-end">
               <button 
                 onClick={() => setEditingUser(null)}
-                style={{ padding: '0.5rem 1rem', background: 'transparent', border: '1px solid var(--border-light)', borderRadius: '4px', cursor: 'pointer' }}
+                className="crm-saas-btn-secondary border border-solid border-line-strong px-4 py-2 text-sm cursor-pointer"
               >
                 Cancel
               </button>
               <button 
                 onClick={handleSaveEdit}
                 disabled={savingEdit || !editForm.emp_name.trim()}
-                className="btn-primary"
-                style={{ padding: '0.5rem 1.5rem', borderRadius: '4px' }}
+                className="crm-saas-btn-primary border-0 px-5 py-2 text-sm cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {savingEdit ? 'Saving...' : 'Save Changes'}
               </button>
@@ -395,26 +386,26 @@ export default function PublicUserManagement() {
 
       {/* Change Password Modal */}
       {passwordUser && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-          <div className="card" style={{ padding: '2rem', width: '100%', maxWidth: '400px' }}>
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 600, marginBottom: '1.5rem' }}>Reset Password</h3>
+        <div className="crm-saas-modal-backdrop z-[1000]">
+          <div className="crm-saas-modal p-6 sm:p-8 w-full max-w-[400px]">
+            <h3 className="m-0 mb-6 text-lg font-semibold text-ink">Reset Password</h3>
             
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginBottom: '1.5rem' }}>
+            <div className="flex flex-col gap-4 mb-6">
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.25rem' }}>New Password *</label>
-                <div style={{ position: 'relative' }}>
+                <label className="block text-[0.85rem] font-semibold mb-1 text-ink">New Password *</label>
+                <div className="relative">
                   <input 
                     type={showResetPassword ? "text" : "password"} 
                     value={newPassword} 
                     onChange={e => setNewPassword(e.target.value)}
                     placeholder="At least 6 characters"
-                    style={{ width: '100%', padding: '0.5rem 2.5rem 0.5rem 0.5rem', borderRadius: '4px', border: '1px solid var(--border-light)' }} 
+                    className="crm-saas-input w-full py-2 pl-3 pr-10 text-sm"
                   />
                   <button
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => setShowResetPassword(prev => !prev)}
-                    style={{ position: 'absolute', right: '0.5rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', padding: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', touchAction: 'manipulation', userSelect: 'none' }}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-1 flex items-center justify-center touch-manipulation select-none"
                     title={showResetPassword ? "Hide password" : "Show password"}
                   >
                     {showResetPassword ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -423,18 +414,17 @@ export default function PublicUserManagement() {
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: '1rem', justifyContent: 'flex-end' }}>
+            <div className="flex gap-3 justify-end">
               <button 
                 onClick={() => { setPasswordUser(null); setNewPassword(''); }}
-                style={{ padding: '0.5rem 1rem', background: 'transparent', border: '1px solid var(--border-light)', borderRadius: '4px', cursor: 'pointer' }}
+                className="crm-saas-btn-secondary border border-solid border-line-strong px-4 py-2 text-sm cursor-pointer"
               >
                 Cancel
               </button>
               <button 
                 onClick={handleSavePassword}
                 disabled={savingPassword || !newPassword || newPassword.length < 6}
-                className="btn-primary"
-                style={{ padding: '0.5rem 1.5rem', borderRadius: '4px' }}
+                className="crm-saas-btn-primary border-0 px-5 py-2 text-sm cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {savingPassword ? 'Updating...' : 'Update Password'}
               </button>
@@ -445,18 +435,18 @@ export default function PublicUserManagement() {
 
       {/* View Chat Modal */}
       {viewChatUser && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-          <div className="card" style={{ padding: '2rem', width: '100%', maxWidth: '650px', display: 'flex', flexDirection: 'column', maxHeight: '85vh', background: 'var(--bg-surface)', border: '1px solid var(--border-light)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-light)', paddingBottom: '1rem', marginBottom: '1.5rem' }}>
+        <div className="crm-saas-modal-backdrop z-[1000]">
+          <div className="crm-saas-modal p-6 sm:p-8 w-full max-w-[650px] flex flex-col max-h-[85vh]">
+            <div className="flex justify-between items-center border-0 border-b border-solid border-line pb-4 mb-6">
               <div>
-                <h3 style={{ fontSize: '1.15rem', fontWeight: 600, margin: 0 }}>Public Chat History</h3>
-                <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', margin: '0.25rem 0 0 0' }}>
+                <h3 className="text-[1.15rem] font-semibold m-0 text-ink">Public Chat History</h3>
+                <p className="text-muted text-xs mt-1 mb-0 tabular-nums">
                   User: {viewChatUser.emp_name || 'Public User'} ({viewChatUser.emp_id || '-'})
                 </p>
               </div>
               <button 
                 onClick={() => setViewChatUser(null)}
-                style={{ background: 'transparent', border: 'none', cursor: 'pointer', fontSize: '1.2rem', fontWeight: 'bold', color: 'var(--text-secondary)' }}
+                className="bg-transparent border-0 cursor-pointer text-lg font-bold text-muted hover:text-ink px-2 py-1 rounded-lg"
               >
                 ✕
               </button>
@@ -464,22 +454,12 @@ export default function PublicUserManagement() {
 
             {/* Session selector */}
             {!loadingChat && userSessions.length > 0 && (
-              <div style={{ marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Select Chat Session:</span>
+              <div className="mb-4 flex items-center gap-2 flex-wrap">
+                <span className="text-xs font-semibold text-muted">Select Chat Session:</span>
                 <select 
                   value={selectedSessionId}
                   onChange={(e) => handleSessionChange(e.target.value)}
-                  style={{ 
-                    padding: '0.4rem 0.75rem', 
-                    borderRadius: '6px', 
-                    border: '1px solid var(--border-light)', 
-                    backgroundColor: 'var(--bg-surface)', 
-                    color: 'var(--text-primary)',
-                    fontSize: '0.8rem',
-                    fontWeight: 500,
-                    outline: 'none',
-                    cursor: 'pointer'
-                  }}
+                  className="crm-saas-input px-3 py-1.5 text-xs font-medium cursor-pointer"
                 >
                   {userSessions.map(s => (
                     <option key={s.id} value={s.id}>
@@ -490,32 +470,28 @@ export default function PublicUserManagement() {
               </div>
             )}
 
-            <div style={{ flex: 1, overflowY: 'auto', paddingRight: '0.5rem', minHeight: '350px', display: 'flex', flexDirection: 'column', gap: '1rem', marginBottom: '1.5rem' }}>
+            <div className="flex-1 overflow-y-auto pr-2 min-h-[350px] flex flex-col gap-4 mb-6">
               {loadingChat ? (
-                <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', minHeight: '350px', color: 'var(--text-secondary)' }}>
+                <div className="flex justify-center items-center h-full min-h-[350px] text-muted text-sm">
                   Loading chat logs...
                 </div>
               ) : chatMessages.length === 0 ? (
-                <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', minHeight: '350px', color: 'var(--text-secondary)' }}>
+                <div className="flex justify-center items-center h-full min-h-[350px] text-muted text-sm">
                   No chat history recorded yet for this customer.
                 </div>
               ) : (
                 chatMessages.map((msg, idx) => {
                   const isUser = msg.role === 'user';
                   return (
-                    <div key={idx} style={{ display: 'flex', justifyContent: isUser ? 'flex-end' : 'flex-start' }}>
-                      <div style={{ 
-                        maxWidth: '85%', 
-                        padding: '0.75rem 1rem', 
-                        borderRadius: '12px',
-                        fontSize: '0.85rem',
-                        lineHeight: 1.45,
-                        backgroundColor: isUser ? '#1e3a8a' : 'var(--th-bg)',
-                        color: isUser ? '#ffffff' : 'var(--text-primary)',
-                        border: isUser ? 'none' : '1px solid var(--border-light)',
-                        textAlign: 'left'
-                      }}>
-                        <div style={{ fontSize: '0.7rem', color: isUser ? 'rgba(255,255,255,0.75)' : 'var(--text-secondary)', marginBottom: '0.25rem', fontWeight: 600 }}>
+                    <div key={idx} className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
+                      <div className={`max-w-[85%] px-4 py-3 rounded-xl text-[0.85rem] leading-relaxed text-left ${
+                        isUser
+                          ? 'bg-indigo-600 text-white'
+                          : 'bg-raised text-ink border border-solid border-line'
+                      }`}>
+                        <div className={`text-[0.7rem] mb-1 font-semibold ${
+                          isUser ? 'text-white/75' : 'text-muted'
+                        }`}>
                           {isUser ? 'Customer' : 'Swan AI'}
                         </div>
                         <div className="markdown-body">
@@ -530,11 +506,10 @@ export default function PublicUserManagement() {
               )}
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', borderTop: '1px solid var(--border-light)', paddingTop: '1rem' }}>
+            <div className="flex justify-end border-0 border-t border-solid border-line pt-4">
               <button 
                 onClick={() => setViewChatUser(null)}
-                className="btn-primary"
-                style={{ padding: '0.5rem 1.5rem', borderRadius: '4px' }}
+                className="crm-saas-btn-primary border-0 px-6 py-2 text-sm cursor-pointer"
               >
                 Close View
               </button>

@@ -1,4 +1,5 @@
 'use client';
+import { PagedWorkspaceDataTable } from '@/components/common/WorkspaceDataTable';
 
 import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
@@ -538,8 +539,8 @@ function SearchableQualificationSelect({ value, onChange, placeholder = "Select 
   }, [search]);
 
   return (
-    <div style={{ position: 'relative', width: '100%' }}>
-      <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+    <div className="relative w-full">
+      <div className="relative flex items-center">
         <input
           type="text"
           value={search}
@@ -553,63 +554,23 @@ function SearchableQualificationSelect({ value, onChange, placeholder = "Select 
             setTimeout(() => setIsOpen(false), 250);
           }}
           placeholder={placeholder}
-          style={{
-            width: '100%',
-            boxSizing: 'border-box',
-            padding: '0.5rem 2.2rem 0.5rem 0.65rem',
-            borderRadius: '8px',
-            border: '1px solid var(--border-light)',
-            backgroundColor: 'var(--bg-surface)',
-            fontSize: '0.85rem'
-          }}
+          className="crm-saas-input w-full box-border py-2 pr-9 pl-3 text-[13px] text-ink"
         />
         <button
           type="button"
           tabIndex={-1}
           onClick={() => setIsOpen(prev => !prev)}
-          style={{
-            position: 'absolute',
-            right: '8px',
-            background: 'transparent',
-            border: 'none',
-            cursor: 'pointer',
-            color: 'var(--text-secondary)',
-            display: 'flex',
-            alignItems: 'center',
-            fontSize: '0.75rem',
-            padding: '0.2rem'
-          }}
+          className="absolute right-2 bg-transparent border-0 cursor-pointer text-muted hover:text-ink flex items-center text-xs p-1 transition-colors"
         >
           ▾
         </button>
       </div>
 
       {isOpen && filtered.length > 0 && (
-        <div style={{
-          position: 'absolute',
-          top: 'calc(100% + 4px)',
-          left: 0,
-          right: 0,
-          zIndex: 1000,
-          backgroundColor: 'var(--bg-surface, #ffffff)',
-          border: '1px solid var(--border-light, #cbd5e1)',
-          borderRadius: '8px',
-          boxShadow: '0 12px 28px rgba(0,0,0,0.15)',
-          maxHeight: '260px',
-          overflowY: 'auto'
-        }}>
+        <div className="absolute top-[calc(100%+4px)] left-0 right-0 z-[1000] bg-surface border border-solid border-line rounded-xl shadow-xl max-h-[260px] overflow-y-auto">
           {filtered.map(cat => (
             <div key={cat.category}>
-              <div style={{
-                padding: '0.4rem 0.75rem',
-                fontSize: '0.7rem',
-                fontWeight: 700,
-                textTransform: 'uppercase',
-                color: 'var(--text-secondary)',
-                backgroundColor: 'var(--bg-primary)',
-                borderBottom: '1px solid var(--border-light)',
-                letterSpacing: '0.03em'
-              }}>
+              <div className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-muted bg-canvas border-b border-solid border-line">
                 {cat.category}
               </div>
               {cat.options.map(opt => (
@@ -620,16 +581,7 @@ function SearchableQualificationSelect({ value, onChange, placeholder = "Select 
                     onChange(opt);
                     setIsOpen(false);
                   }}
-                  style={{
-                    padding: '0.5rem 0.85rem',
-                    cursor: 'pointer',
-                    fontSize: '0.83rem',
-                    color: 'var(--text-primary)',
-                    borderBottom: '1px solid var(--border-light)',
-                    transition: 'background-color 0.15s ease'
-                  }}
-                  onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-primary)'}
-                  onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                  className="px-3.5 py-2 cursor-pointer text-[13px] text-ink border-b border-solid border-line/60 hover:bg-canvas transition-colors"
                 >
                   {opt}
                 </div>
@@ -700,53 +652,20 @@ function InteractiveSkillTagInput({ value, onChange }) {
   }, [inputVal, currentSkills]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', width: '100%' }}>
+    <div className="flex flex-col gap-2 w-full">
       {/* Container box with active tags and input */}
-      <div 
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          gap: '0.35rem',
-          alignItems: 'center',
-          padding: '0.4rem 0.5rem',
-          borderRadius: '8px',
-          border: '1px solid var(--border-light)',
-          backgroundColor: 'var(--bg-surface)',
-          minHeight: '42px',
-          position: 'relative'
-        }}
-      >
+      <div className="relative flex flex-wrap gap-1.5 items-center px-2.5 py-1.5 rounded-lg border border-solid border-line bg-surface min-h-[42px] focus-within:border-accent transition-colors">
         {currentSkills.map((sk, idx) => (
-          <span 
+          <span
             key={idx}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.3rem',
-              fontSize: '0.75rem',
-              fontWeight: 600,
-              backgroundColor: 'rgba(37, 99, 235, 0.1)',
-              color: 'var(--accent-color, #2563eb)',
-              border: '1px solid rgba(37, 99, 235, 0.25)',
-              padding: '0.2rem 0.5rem',
-              borderRadius: '14px'
-            }}
+            className="inline-flex items-center gap-1 text-xs font-semibold bg-accent/10 text-accent border border-solid border-accent/25 px-2.5 py-0.5 rounded-full"
           >
             <span>{sk}</span>
             <button
               type="button"
               tabIndex={-1}
               onClick={() => removeSkill(idx)}
-              style={{
-                border: 'none',
-                background: 'transparent',
-                cursor: 'pointer',
-                padding: '0 0.1rem',
-                fontSize: '0.75rem',
-                color: 'var(--accent-color, #2563eb)',
-                display: 'inline-flex',
-                alignItems: 'center'
-              }}
+              className="border-0 bg-transparent cursor-pointer px-0.5 text-xs text-accent inline-flex items-center hover:opacity-75"
               title="Remove skill"
             >
               ✕
@@ -754,8 +673,8 @@ function InteractiveSkillTagInput({ value, onChange }) {
           </span>
         ))}
 
-        <div style={{ flex: 1, minWidth: '160px', display: 'flex', alignItems: 'center', position: 'relative' }}>
-          <input 
+        <div className="flex-1 min-w-[160px] flex items-center relative">
+          <input
             type="text"
             value={inputVal}
             onChange={(e) => {
@@ -791,32 +710,14 @@ function InteractiveSkillTagInput({ value, onChange }) {
               }
             }}
             placeholder={currentSkills.length === 0 ? "Type skill (AutoCAD, CNC, Tally...) or click ▾" : "Add more skills..."}
-            style={{
-              border: 'none',
-              outline: 'none',
-              background: 'transparent',
-              fontSize: '0.82rem',
-              width: '100%',
-              padding: '0.2rem',
-              color: 'var(--text-primary)'
-            }}
+            className="border-0 outline-none bg-transparent text-[13px] w-full p-1 text-ink placeholder:text-muted"
           />
 
           <button
             type="button"
             tabIndex={-1}
             onClick={() => setIsOpen(prev => !prev)}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              cursor: 'pointer',
-              color: 'var(--text-secondary)',
-              fontSize: '0.75rem',
-              padding: '0.2rem 0.4rem',
-              display: 'flex',
-              alignItems: 'center',
-              borderRadius: '4px'
-            }}
+            className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink text-xs px-1.5 py-1 flex items-center rounded transition-colors"
             title="Browse all skills"
           >
             ▾
@@ -825,37 +726,12 @@ function InteractiveSkillTagInput({ value, onChange }) {
 
         {/* Dropdown Popup */}
         {isOpen && (
-          <div 
-            style={{
-              position: 'absolute',
-              top: 'calc(100% + 6px)',
-              left: 0,
-              right: 0,
-              zIndex: 1050,
-              backgroundColor: 'var(--bg-surface, #ffffff)',
-              border: '1px solid var(--border-light, #cbd5e1)',
-              borderRadius: '8px',
-              boxShadow: '0 12px 30px rgba(0,0,0,0.18)',
-              maxHeight: '270px',
-              overflowY: 'auto'
-            }}
-          >
+          <div className="absolute top-[calc(100%+6px)] left-0 right-0 z-[1050] bg-surface border border-solid border-line rounded-xl shadow-xl max-h-[270px] overflow-y-auto">
             {/* If user typed something not matching, allow ➕ Add custom skill */}
             {inputVal.trim() && !isExactMatch && (
               <div
                 onMouseDown={() => addSkill(inputVal)}
-                style={{
-                  padding: '0.6rem 0.85rem',
-                  cursor: 'pointer',
-                  fontSize: '0.82rem',
-                  fontWeight: 600,
-                  backgroundColor: 'rgba(37, 99, 235, 0.08)',
-                  color: 'var(--accent-color, #2563eb)',
-                  borderBottom: '1px solid var(--border-light)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem'
-                }}
+                className="px-3.5 py-2.5 cursor-pointer text-[13px] font-semibold bg-accent/10 text-accent border-b border-solid border-line flex items-center gap-1.5 hover:bg-accent/15 transition-colors"
               >
                 <span>➕ Add custom skill: <strong>"{inputVal.trim()}"</strong></span>
               </div>
@@ -865,72 +741,39 @@ function InteractiveSkillTagInput({ value, onChange }) {
             {inputVal.trim() ? (
               matchingSuggestions.length > 0 ? (
                 matchingSuggestions.map(s => (
-                  <div 
+                  <div
                     key={s}
                     onMouseDown={() => addSkill(s)}
-                    style={{
-                      padding: '0.5rem 0.85rem',
-                      cursor: 'pointer',
-                      fontSize: '0.82rem',
-                      borderBottom: '1px solid var(--border-light)',
-                      color: 'var(--text-primary)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between'
-                    }}
-                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-primary)'}
-                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                    className="px-3.5 py-2 cursor-pointer text-[13px] border-b border-solid border-line/60 text-ink flex items-center justify-between hover:bg-canvas transition-colors"
                   >
                     <span>{s}</span>
-                    <span style={{ fontSize: '0.7rem', color: 'var(--accent-color)', fontWeight: 600 }}>+ Add</span>
+                    <span className="text-[11px] text-accent font-semibold">+ Add</span>
                   </div>
                 ))
               ) : !isExactMatch ? null : (
-                <div style={{ padding: '0.75rem', fontSize: '0.8rem', color: 'var(--text-secondary)', textAlign: 'center' }}>
+                <div className="p-3 text-xs text-muted text-center">
                   No more matching skills
                 </div>
               )
             ) : (
               /* If input is empty: show CATEGORIZED browse list */
               <div>
-                <div style={{ padding: '0.4rem 0.75rem', fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)', backgroundColor: 'var(--bg-primary)', borderBottom: '1px solid var(--border-light)' }}>
+                <div className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-muted bg-canvas border-b border-solid border-line">
                   Browse All Skills by Department (Click to Add)
                 </div>
                 {SKILLS_CATEGORIES.map(cat => (
                   <div key={cat.category}>
-                    <div style={{
-                      padding: '0.35rem 0.75rem',
-                      fontSize: '0.72rem',
-                      fontWeight: 700,
-                      color: 'var(--text-secondary)',
-                      backgroundColor: 'var(--bg-primary)',
-                      borderBottom: '1px solid var(--border-light)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.3rem'
-                    }}>
+                    <div className="px-3 py-1.5 text-[11px] font-bold text-muted bg-canvas border-b border-solid border-line flex items-center gap-1">
                       {cat.category}
                     </div>
                     {cat.skills.filter(s => !currentSkills.some(cs => cs.toLowerCase() === s.toLowerCase())).map(sk => (
                       <div
                         key={sk}
                         onMouseDown={() => addSkill(sk)}
-                        style={{
-                          padding: '0.45rem 0.85rem',
-                          cursor: 'pointer',
-                          fontSize: '0.8rem',
-                          color: 'var(--text-primary)',
-                          borderBottom: '1px solid var(--border-light)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          transition: 'background-color 0.15s ease'
-                        }}
-                        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-primary)'}
-                        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                        className="px-3.5 py-2 cursor-pointer text-xs text-ink border-b border-solid border-line/60 flex items-center justify-between hover:bg-canvas transition-colors"
                       >
                         <span>{sk}</span>
-                        <span style={{ fontSize: '0.7rem', color: 'var(--accent-color)' }}>+ Add</span>
+                        <span className="text-[11px] text-accent font-medium">+ Add</span>
                       </div>
                     ))}
                   </div>
@@ -942,8 +785,8 @@ function InteractiveSkillTagInput({ value, onChange }) {
       </div>
 
       {/* Quick Add Popular Chips */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', alignItems: 'center' }}>
-        <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Popular:</span>
+      <div className="flex flex-wrap gap-1.5 items-center">
+        <span className="text-[11px] font-semibold text-muted">Popular:</span>
         {POPULAR_QUICK_SKILLS.map(quick => {
           const isAdded = currentSkills.some(cs => cs.toLowerCase() === quick.toLowerCase());
           return (
@@ -959,17 +802,11 @@ function InteractiveSkillTagInput({ value, onChange }) {
                   addSkill(quick);
                 }
               }}
-              style={{
-                fontSize: '0.68rem',
-                padding: '0.15rem 0.45rem',
-                borderRadius: '12px',
-                border: isAdded ? '1px solid var(--accent-color)' : '1px solid var(--border-light)',
-                backgroundColor: isAdded ? 'var(--accent-color)' : 'var(--bg-primary)',
-                color: isAdded ? '#ffffff' : 'var(--text-secondary)',
-                cursor: 'pointer',
-                fontWeight: 600,
-                transition: 'all 0.15s ease'
-              }}
+              className={`text-[11px] px-2 py-0.5 rounded-full border border-solid cursor-pointer font-semibold transition-all ${
+                isAdded
+                  ? 'border-accent bg-accent text-white'
+                  : 'border-line bg-canvas text-muted hover:text-ink hover:border-line-strong'
+              }`}
             >
               {isAdded ? `✓ ${quick}` : `+ ${quick}`}
             </button>
@@ -2798,7 +2635,7 @@ export default function RecruiterDashboard({
   }, [dashFilteredPositions, dashFilteredCandidates, reqSearch, reqFulfillmentFilter, reqDeptFilter, reqRecruiterFilter, reqSort]);
 
   return (
-    <div className="flex flex-col h-full gap-6">
+    <div data-spc-module-theme className="flex min-w-0 flex-col h-full gap-2.5">
 
       {/* ACCESS DENIED guard for specific stages */}
       {selectedStage !== 'dashboard' && selectedStage !== 'all_stages' && !canAccessStage(selectedStage) ? (
@@ -2835,28 +2672,28 @@ export default function RecruiterDashboard({
       ) : (
       <>
       {/* Sub-Header & Stage Title */}
-      <div className="flex justify-between items-center flex-wrap gap-4 border-b border-line pb-4">
+      <div className="flex justify-between items-center flex-wrap gap-2 border-b border-solid border-line pb-2">
         <div className="min-w-0">
-          <h2 className="text-xl font-bold text-ink m-0 flex items-center gap-2">
+          <h2 className="text-xl font-bold text-ink tracking-tight m-0 flex items-center gap-2">
             {selectedStage === 'dashboard' ? (
               <>
-                {dashboardSubTab === 'overview' && <ClipboardList size={20} style={{ color: 'var(--accent-color)' }} />}
-                {dashboardSubTab === 'daily_activity' && <Activity size={20} style={{ color: 'var(--accent-color)' }} />}
-                {dashboardSubTab === 'scoring' && <Award size={20} style={{ color: 'var(--accent-color)' }} />}
+                {dashboardSubTab === 'overview' && <ClipboardList size={20} className="text-accent shrink-0" />}
+                {dashboardSubTab === 'daily_activity' && <Activity size={20} className="text-accent shrink-0" />}
+                {dashboardSubTab === 'scoring' && <Award size={20} className="text-accent shrink-0" />}
                 {dashboardSubTab === 'overview' ? 'Recruiter Dashboard Overview' : dashboardSubTab === 'daily_activity' ? 'Recruiter Daily Activity' : 'Recruiter Scoring & Requirements Leaderboard'}
               </>
             ) : selectedStage === 'all_stages' ? (
               <>
-                <Users size={20} style={{ color: 'var(--accent-color)' }} /> Recruiter All Stage Pipeline
+                <Users size={20} className="text-accent shrink-0" /> Recruiter All Stage Pipeline
               </>
             ) : selectedStage === 'S00' || selectedStage === 'S01' ? (
               <>
-                <Briefcase size={20} style={{ color: 'var(--accent-color)' }} />{' '}
+                <Briefcase size={20} className="text-accent shrink-0" />{' '}
                 {selectedStage === 'S00' ? 'S00: Requirements Received' : 'S01: JDs Prepared & Posted'}
               </>
             ) : (
               <>
-                <Users size={20} style={{ color: 'var(--accent-color)' }} /> {STAGES.find(s => s.id === selectedStage)?.label || 'Candidate Pipeline'}
+                <Users size={20} className="text-accent shrink-0" /> {STAGES.find(s => s.id === selectedStage)?.label || 'Candidate Pipeline'}
               </>
             )}
           </h2>
@@ -2878,67 +2715,68 @@ export default function RecruiterDashboard({
         </div>
 
         <div className="flex gap-2.5 items-center flex-wrap">
-          {selectedStage !== 'dashboard' && (
-            <TableViewToggle view={recruiterTableView} onChange={setRecruiterTableView} style={{ marginLeft: 0 }} />
-          )}
 
-          <button 
+          <button
             type="button"
             onClick={() => loadData(true)}
-            className="p-2 rounded-full border border-line bg-surface hover:border-accent/50 cursor-pointer flex items-center justify-center transition"
-            style={{ color: isBackgroundSyncing ? 'var(--accent-color, #2563eb)' : 'var(--text-secondary)' }}
+            className={`p-2 rounded-full border border-solid border-line bg-surface hover:border-accent/50 cursor-pointer flex items-center justify-center transition ${
+              isBackgroundSyncing ? 'text-accent' : 'text-muted hover:text-ink'
+            }`}
             title={isBackgroundSyncing ? "Syncing fresh data from Supabase..." : "Refresh Data"}
           >
             <RefreshCw size={16} className={isBackgroundSyncing ? 'animate-spin' : ''} />
           </button>
 
           {selectedStage === 'dashboard' ? null : selectedStage === 'S00' || selectedStage === 'S01' ? (
-            <button 
+            <button
               type="button"
               onClick={() => setIsPositionModalOpen(true)}
               disabled={!canEditStage(selectedStage)}
-              className="btn-primary text-[13px] px-5 py-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              className="crm-saas-btn-primary text-[13px] px-4 py-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <Plus size={16} /> <span>Create Position</span>
             </button>
           ) : (
-            <button 
+            <button
               type="button"
               onClick={() => setIsCandidateModalOpen(true)}
               disabled={!canEditStage('S02')}
-              className="btn-primary text-[13px] px-5 py-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              className="crm-saas-btn-primary text-[13px] px-4 py-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <UserPlus size={16} /> <span>Add Candidate</span>
             </button>
           )}
+            {selectedStage !== 'dashboard' && (
+              <TableViewToggle view={recruiterTableView} onChange={setRecruiterTableView} />
+            )}
         </div>
       </div>
 
-      {syncError && <p role="status" style={{ color: 'var(--text-secondary)' }}>{syncError}</p>}
+      {syncError && <p role="status" className="text-xs text-muted m-0">{syncError}</p>}
       {loading && positions.length === 0 && candidates.length === 0 ? (
-        <div style={{ display: 'flex', flex: 1, justifyContent: 'center', alignItems: 'center', height: '300px', color: 'var(--text-secondary)' }}>
+        <div className="flex flex-1 justify-center items-center h-[300px] text-sm text-muted">
           Loading recruiter workspace...
         </div>
       ) : selectedStage === 'dashboard' ? (
         /* ==================== TAB: RECRUITER DASHBOARD ==================== */
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-          
+        <div className="flex flex-col gap-6">
+
           {/* Universal Multi-Filter Bar (Strict IST) */}
-          <div className="card" style={{ padding: '1rem 1.25rem', borderRadius: '12px', border: '1px solid var(--border-light)', display: 'flex', flexDirection: 'column', gap: '0.85rem', backgroundColor: 'var(--bg-surface)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <div style={{ padding: '0.35rem', borderRadius: '8px', backgroundColor: 'rgba(99, 102, 241, 0.1)', color: 'var(--accent-color)' }}>
+          <div className="crm-saas-card p-3 flex flex-col gap-2">
+            <div className="flex justify-between items-center flex-wrap gap-3">
+              <div className="flex items-center gap-2">
+                <div className="p-1.5 rounded-lg bg-accent/10 text-accent flex items-center justify-center">
                   <Filter size={16} />
                 </div>
-                <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                <span className="text-sm font-bold text-ink">
                   Recruitment Analysis &amp; Filter Options (Strict IST)
                 </span>
                 {hasActiveDashFilters ? (
-                  <span style={{ fontSize: '0.7rem', padding: '0.15rem 0.5rem', borderRadius: '12px', backgroundColor: 'rgba(99, 102, 241, 0.15)', color: 'var(--accent-color)', fontWeight: 700 }}>
+                  <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-accent/15 text-accent font-bold">
                     Active Filters Applied
                   </span>
                 ) : (
-                  <span style={{ fontSize: '0.7rem', padding: '0.15rem 0.5rem', borderRadius: '12px', backgroundColor: 'var(--bg-primary)', color: 'var(--text-secondary)' }}>
+                  <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-canvas text-muted font-medium">
                     Showing All Records
                   </span>
                 )}
@@ -2946,15 +2784,9 @@ export default function RecruiterDashboard({
 
               {hasActiveDashFilters && (
                 <button
+                  type="button"
                   onClick={handleResetDashFilters}
-                  style={{
-                    display: 'flex', alignItems: 'center', gap: '0.35rem',
-                    padding: '0.35rem 0.75rem', borderRadius: '6px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-primary)', color: 'var(--text-secondary)',
-                    cursor: 'pointer', fontSize: '0.75rem', fontWeight: 600,
-                    transition: 'all 0.15s ease'
-                  }}
+                  className="crm-saas-btn-secondary px-3 py-1.5 text-xs font-semibold"
                   title="Reset all filters to default"
                 >
                   <RotateCcw size={12} /> Reset Filters
@@ -2963,11 +2795,11 @@ export default function RecruiterDashboard({
             </div>
 
             {/* Filter Controls Grid */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.85rem', alignItems: 'flex-end' }}>
-              
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3.5 items-end">
+
               {/* Date Period Preset */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: '180px' }}>
-                <label style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+              <div className="flex flex-col gap-1 min-w-[180px]">
+                <label className="text-[11px] font-bold text-muted uppercase tracking-wider flex items-center gap-1">
                   <Calendar size={12} /> Date Range (IST)
                 </label>
                 <DateRangePicker
@@ -2985,8 +2817,8 @@ export default function RecruiterDashboard({
               </div>
 
               {/* Branch / Plant Filter */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: '180px' }}>
-                <label style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+              <div className="flex flex-col gap-1 min-w-[180px]">
+                <label className="text-[11px] font-bold text-muted uppercase tracking-wider flex items-center gap-1">
                   <Building2 size={12} /> Branch / Plant
                 </label>
                 <UniversalBranchSelect
@@ -3002,14 +2834,14 @@ export default function RecruiterDashboard({
               </div>
 
               {/* Department Filter */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                <label style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+              <div className="flex flex-col gap-1">
+                <label className="text-[11px] font-bold text-muted uppercase tracking-wider">
                   Department
                 </label>
                 <select
                   value={dashDeptFilter}
                   onChange={(e) => setDashDeptFilter(e.target.value)}
-                  style={{ padding: '0.5rem', minHeight: '38px', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontSize: '0.8rem', color: 'var(--text-primary)' }}
+                  className="crm-saas-input min-h-[38px] text-[13px] py-1.5 px-2.5 text-ink"
                 >
                   <option value="All">All Departments ({departments.length})</option>
                   {departments.map((d, idx) => (
@@ -3019,14 +2851,14 @@ export default function RecruiterDashboard({
               </div>
 
               {/* Position / Role Filter */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                <label style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+              <div className="flex flex-col gap-1">
+                <label className="text-[11px] font-bold text-muted uppercase tracking-wider flex items-center gap-1">
                   <Briefcase size={12} /> Position / Role
                 </label>
                 <select
                   value={dashPosFilter}
                   onChange={(e) => setDashPosFilter(e.target.value)}
-                  style={{ padding: '0.5rem', minHeight: '38px', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontSize: '0.8rem', color: 'var(--text-primary)' }}
+                  className="crm-saas-input min-h-[38px] text-[13px] py-1.5 px-2.5 text-ink"
                 >
                   <option value="All">All Positions ({positions.length})</option>
                   {positions.map((p, idx) => {
@@ -3041,14 +2873,14 @@ export default function RecruiterDashboard({
               </div>
 
               {/* Recruiter / HR Filter */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                <label style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+              <div className="flex flex-col gap-1">
+                <label className="text-[11px] font-bold text-muted uppercase tracking-wider flex items-center gap-1">
                   <Users size={12} /> Recruiter
                 </label>
                 <select
                   value={dashRecruiterFilter}
                   onChange={(e) => setDashRecruiterFilter(e.target.value)}
-                  style={{ padding: '0.5rem', minHeight: '38px', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontSize: '0.8rem', color: 'var(--text-primary)' }}
+                  className="crm-saas-input min-h-[38px] text-[13px] py-1.5 px-2.5 text-ink"
                 >
                   <option value="All">All Recruiters ({recruitersList.length})</option>
                   {recruitersList.map((r, idx) => {
@@ -3066,14 +2898,14 @@ export default function RecruiterDashboard({
               </div>
 
               {/* Candidate Status & Funnel Health Filter */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                <label style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+              <div className="flex flex-col gap-1">
+                <label className="text-[11px] font-bold text-muted uppercase tracking-wider flex items-center gap-1">
                   <Target size={12} /> Pipeline Status
                 </label>
                 <select
                   value={dashStatusFilter}
                   onChange={(e) => setDashStatusFilter(e.target.value)}
-                  style={{ padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontSize: '0.8rem', color: 'var(--text-primary)' }}
+                  className="crm-saas-input min-h-[38px] text-[13px] py-1.5 px-2.5 text-ink"
                 >
                   <option value="All">All Statuses</option>
                   <option value="active_pipeline">⏳ Active Pipeline (S02–S08)</option>
@@ -3089,74 +2921,39 @@ export default function RecruiterDashboard({
           </div>
 
           {/* Sub-Tab Navigation Switcher */}
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.45rem',
-            padding: '0.35rem',
-            backgroundColor: 'var(--bg-surface)',
-            borderRadius: '12px',
-            border: '1px solid var(--border-light)',
-            width: 'fit-content',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
-            flexWrap: 'wrap'
-          }}>
+          <div className="crm-saas-pill-track inline-flex items-center gap-1.5 flex-wrap w-fit">
             <button
+              type="button"
               onClick={() => handleSwitchSubTab('overview')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-                padding: '0.55rem 1.15rem',
-                borderRadius: '8px',
-                border: 'none',
-                fontSize: '0.84rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-                backgroundColor: dashboardSubTab === 'overview' ? 'var(--accent-color, #2563eb)' : 'transparent',
-                color: dashboardSubTab === 'overview' ? '#ffffff' : 'var(--text-secondary)',
-                transition: 'all 0.15s ease'
-              }}
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg border-0 text-[13px] font-bold cursor-pointer transition-all ${
+                dashboardSubTab === 'overview'
+                  ? 'bg-accent text-white shadow-sm'
+                  : 'bg-transparent text-muted hover:text-ink hover:bg-surface/60'
+              }`}
             >
               <LayoutDashboard size={15} /> Recruiter Dashboard Overview
             </button>
 
             <button
+              type="button"
               onClick={() => handleSwitchSubTab('daily_activity')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-                padding: '0.55rem 1.15rem',
-                borderRadius: '8px',
-                border: 'none',
-                fontSize: '0.84rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-                backgroundColor: dashboardSubTab === 'daily_activity' ? 'var(--accent-color, #2563eb)' : 'transparent',
-                color: dashboardSubTab === 'daily_activity' ? '#ffffff' : 'var(--text-secondary)',
-                transition: 'all 0.15s ease'
-              }}
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg border-0 text-[13px] font-bold cursor-pointer transition-all ${
+                dashboardSubTab === 'daily_activity'
+                  ? 'bg-accent text-white shadow-sm'
+                  : 'bg-transparent text-muted hover:text-ink hover:bg-surface/60'
+              }`}
             >
               <Activity size={15} /> Recruiter Daily Activity
             </button>
 
             <button
+              type="button"
               onClick={() => handleSwitchSubTab('scoring')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-                padding: '0.55rem 1.15rem',
-                borderRadius: '8px',
-                border: 'none',
-                fontSize: '0.84rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-                backgroundColor: dashboardSubTab === 'scoring' ? 'var(--accent-color, #2563eb)' : 'transparent',
-                color: dashboardSubTab === 'scoring' ? '#ffffff' : 'var(--text-secondary)',
-                transition: 'all 0.15s ease'
-              }}
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg border-0 text-[13px] font-bold cursor-pointer transition-all ${
+                dashboardSubTab === 'scoring'
+                  ? 'bg-accent text-white shadow-sm'
+                  : 'bg-transparent text-muted hover:text-ink hover:bg-surface/60'
+              }`}
             >
               <Award size={15} /> Recruiter Scoring
             </button>
@@ -3166,153 +2963,125 @@ export default function RecruiterDashboard({
           {/* SUB-TAB 1: RECRUITER DASHBOARD OVERVIEW                    */}
           {/* ========================================================= */}
           {dashboardSubTab === 'overview' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+            <div className="flex flex-col gap-6">
               {/* 6 Executive Reporting KPI Cards */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1.15rem' }}>
-                
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
+
                 {/* Card 1: S00 Requirements */}
-                <div 
-                  className="card" 
+                <div
                   onClick={() => onSelectStage && onSelectStage('S00')}
-                  style={{ 
-                    padding: '1.25rem', display: 'flex', alignItems: 'center', gap: '1.15rem', 
-                    borderLeft: '4px solid var(--accent-color)', boxShadow: '0 4px 12px rgba(0,0,0,0.03)', 
-                    borderRadius: '12px', cursor: onSelectStage ? 'pointer' : 'default',
-                    transition: 'transform 0.15s ease'
-                  }}
+                  className={`crm-saas-card-interactive p-5 flex items-center gap-4 border-l-4 border-l-accent ${onSelectStage ? 'cursor-pointer' : 'cursor-default'}`}
                 >
-                  <div style={{ padding: '0.7rem', borderRadius: '12px', backgroundColor: 'rgba(99, 102, 241, 0.1)', color: 'var(--accent-color)' }}>
+                  <div className="p-2.5 rounded-xl bg-accent/10 text-accent shrink-0">
                     <Briefcase size={22} />
                   </div>
-                  <div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Total Requirements</div>
-                    <div style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '0.2rem' }}>
+                  <div className="min-w-0">
+                    <div className="text-xs text-muted font-semibold">Total Requirements</div>
+                    <div className="text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
                       {dashStats.s00Pos.length}
                     </div>
-                    <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginTop: '0.1rem' }}>
+                    <div className="text-[11px] text-muted mt-1 tabular-nums">
                       {dashStats.s00Openings} Openings Pending JD
                     </div>
                   </div>
                 </div>
 
                 {/* Card 2: S01 Active JDs */}
-                <div 
-                  className="card" 
+                <div
                   onClick={() => onSelectStage && onSelectStage('S01')}
-                  style={{ 
-                    padding: '1.25rem', display: 'flex', alignItems: 'center', gap: '1.15rem', 
-                    borderLeft: '4px solid #10b981', boxShadow: '0 4px 12px rgba(0,0,0,0.03)', 
-                    borderRadius: '12px', cursor: onSelectStage ? 'pointer' : 'default',
-                    transition: 'transform 0.15s ease'
-                  }}
+                  className={`crm-saas-card-interactive p-5 flex items-center gap-4 border-l-4 border-l-emerald-500 ${onSelectStage ? 'cursor-pointer' : 'cursor-default'}`}
                 >
-                  <div style={{ padding: '0.7rem', borderRadius: '12px', backgroundColor: 'rgba(16, 185, 129, 0.1)', color: '#10b981' }}>
+                  <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-500 shrink-0">
                     <FileText size={22} />
                   </div>
-                  <div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Active Job JDs (S01)</div>
-                    <div style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '0.2rem' }}>
+                  <div className="min-w-0">
+                    <div className="text-xs text-muted font-semibold">Active Job JDs (S01)</div>
+                    <div className="text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
                       {dashStats.s01Pos.length}
                     </div>
-                    <div style={{ fontSize: '0.7rem', color: '#10b981', marginTop: '0.1rem', fontWeight: 600 }}>
+                    <div className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 font-semibold tabular-nums">
                       {dashStats.s01Openings} Active Openings Live
                     </div>
                   </div>
                 </div>
 
                 {/* Card 3: Active Pipeline */}
-                <div 
-                  className="card" 
+                <div
                   onClick={() => onSelectStage && onSelectStage('all_stages')}
-                  style={{ 
-                    padding: '1.25rem', display: 'flex', alignItems: 'center', gap: '1.15rem', 
-                    borderLeft: '4px solid #3b82f6', boxShadow: '0 4px 12px rgba(0,0,0,0.03)', 
-                    borderRadius: '12px', cursor: onSelectStage ? 'pointer' : 'default',
-                    transition: 'transform 0.15s ease'
-                  }}
+                  className={`crm-saas-card-interactive p-5 flex items-center gap-4 border-l-4 border-l-blue-500 ${onSelectStage ? 'cursor-pointer' : 'cursor-default'}`}
                 >
-                  <div style={{ padding: '0.7rem', borderRadius: '12px', backgroundColor: 'rgba(59, 130, 246, 0.1)', color: '#3b82f6' }}>
+                  <div className="p-2.5 rounded-xl bg-blue-500/10 text-blue-500 shrink-0">
                     <Users size={22} />
                   </div>
-                  <div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Active Candidate Pipeline</div>
-                    <div style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '0.2rem' }}>
+                  <div className="min-w-0">
+                    <div className="text-xs text-muted font-semibold">Active Candidate Pipeline</div>
+                    <div className="text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
                       {dashStats.activePipeline.length}
                     </div>
-                    <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginTop: '0.1rem' }}>
+                    <div className="text-[11px] text-muted mt-1 tabular-nums">
                       Across S02–S08 Pipeline ({dashStats.totalApplicants} Total)
                     </div>
                   </div>
                 </div>
 
                 {/* Card 4: S09 Joined & Conversion */}
-                <div 
-                  className="card" 
+                <div
                   onClick={() => onSelectStage && onSelectStage('S09')}
-                  style={{ 
-                    padding: '1.25rem', display: 'flex', alignItems: 'center', gap: '1.15rem', 
-                    borderLeft: '4px solid #22c55e', boxShadow: '0 4px 12px rgba(0,0,0,0.03)', 
-                    borderRadius: '12px', cursor: onSelectStage ? 'pointer' : 'default',
-                    transition: 'transform 0.15s ease'
-                  }}
+                  className={`crm-saas-card-interactive p-5 flex items-center gap-4 border-l-4 border-l-green-500 ${onSelectStage ? 'cursor-pointer' : 'cursor-default'}`}
                 >
-                  <div style={{ padding: '0.7rem', borderRadius: '12px', backgroundColor: 'rgba(34, 197, 94, 0.1)', color: '#22c55e' }}>
+                  <div className="p-2.5 rounded-xl bg-green-500/10 text-green-500 shrink-0">
                     <CheckCircle2 size={22} />
                   </div>
-                  <div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Total Joined (S09)</div>
-                    <div style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '0.2rem' }}>
+                  <div className="min-w-0">
+                    <div className="text-xs text-muted font-semibold">Total Joined (S09)</div>
+                    <div className="text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
                       {dashStats.joined.length}
                     </div>
-                    <div style={{ fontSize: '0.7rem', color: '#22c55e', marginTop: '0.1rem', fontWeight: 600 }}>
+                    <div className="text-[11px] text-green-600 dark:text-green-400 mt-1 font-semibold tabular-nums">
                       {dashStats.joinRatio}% Selection &amp; Join Ratio
                     </div>
                   </div>
                 </div>
 
                 {/* Card 5: Candidate Scoring Index */}
-                <div 
-                  className="card" 
+                <div
                   onClick={() => handleSwitchSubTab('scoring')}
-                  style={{ 
-                    padding: '1.25rem', display: 'flex', alignItems: 'center', gap: '1.15rem', 
-                    borderLeft: '4px solid #a855f7', boxShadow: '0 4px 12px rgba(0,0,0,0.03)', 
-                    borderRadius: '12px', cursor: 'pointer'
-                  }}
+                  className="crm-saas-card-interactive p-5 flex items-center gap-4 border-l-4 border-l-purple-500 cursor-pointer"
                   title="Click to open Created Job Requirements Scoring & Fulfillment Leaderboard"
                 >
-                  <div style={{ padding: '0.7rem', borderRadius: '12px', backgroundColor: 'rgba(168, 85, 247, 0.1)', color: '#a855f7' }}>
+                  <div className="p-2.5 rounded-xl bg-purple-500/10 text-purple-500 shrink-0">
                     <Star size={22} />
                   </div>
-                  <div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Candidate Scoring Index</div>
-                    <div style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '0.2rem' }}>
+                  <div className="min-w-0">
+                    <div className="text-xs text-muted font-semibold">Candidate Scoring Index</div>
+                    <div className="text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
                       {dashStats.avgInterviewRating ? `⭐ ${dashStats.avgInterviewRating}` : (dashStats.testPassRate !== null ? `${dashStats.testPassRate}%` : 'N/A')}
                     </div>
-                    <div style={{ fontSize: '0.7rem', color: '#a855f7', marginTop: '0.1rem', fontWeight: 600 }}>
+                    <div className="text-[11px] text-purple-600 dark:text-purple-400 mt-1 font-semibold tabular-nums">
                       {dashStats.testPassRate !== null ? `Test Pass Rate: ${dashStats.testPassRate}%` : (dashStats.avgInterviewRating ? 'Avg Interview Rating' : 'Awaiting Evaluations')}
                     </div>
                   </div>
                 </div>
 
                 {/* Card 6: SLA & TAT Compliance */}
-                <div 
-                  className="card" 
-                  style={{ 
-                    padding: '1.25rem', display: 'flex', alignItems: 'center', gap: '1.15rem', 
-                    borderLeft: `4px solid ${dashStats.delayedCount > 0 ? '#f59e0b' : '#10b981'}`, boxShadow: '0 4px 12px rgba(0,0,0,0.03)', 
-                    borderRadius: '12px'
-                  }}
+                <div
+                  className={`crm-saas-card p-5 flex items-center gap-4 border-l-4 ${
+                    dashStats.delayedCount > 0 ? 'border-l-amber-500' : 'border-l-emerald-500'
+                  }`}
                 >
-                  <div style={{ padding: '0.7rem', borderRadius: '12px', backgroundColor: dashStats.delayedCount > 0 ? 'rgba(245, 158, 11, 0.1)' : 'rgba(16, 185, 129, 0.1)', color: dashStats.delayedCount > 0 ? '#f59e0b' : '#10b981' }}>
+                  <div className={`p-2.5 rounded-xl shrink-0 ${
+                    dashStats.delayedCount > 0 ? 'bg-amber-500/10 text-amber-500' : 'bg-emerald-500/10 text-emerald-500'
+                  }`}>
                     <Clock size={22} />
                   </div>
-                  <div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600 }}>SLA &amp; TAT Health</div>
-                    <div style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '0.2rem' }}>
+                  <div className="min-w-0">
+                    <div className="text-xs text-muted font-semibold">SLA &amp; TAT Health</div>
+                    <div className="text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
                       {dashStats.onTrackPct}%
                     </div>
-                    <div style={{ fontSize: '0.7rem', color: dashStats.delayedCount > 0 ? '#b45309' : '#166534', marginTop: '0.1rem', fontWeight: 600 }}>
+                    <div className={`text-[11px] mt-1 font-semibold tabular-nums ${
+                      dashStats.delayedCount > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'
+                    }`}>
                       {dashStats.delayedCount > 0 ? `⚠️ ${dashStats.delayedCount} Delayed` : '🟢 100% On Track'}
                     </div>
                   </div>
@@ -3321,23 +3090,23 @@ export default function RecruiterDashboard({
               </div>
 
               {/* Direct Visible Recruiter Performance & Workload Cards Grid */}
-              <div className="card" style={{ padding: '1.25rem 1.5rem', borderRadius: '12px', border: '1px solid var(--border-light)', display: 'flex', flexDirection: 'column', gap: '1rem', backgroundColor: 'var(--bg-surface)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <Users size={18} style={{ color: 'var(--accent-color)' }} />
-                    <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+              <div className="crm-saas-card p-3 flex flex-col gap-2">
+                <div className="flex justify-between items-center flex-wrap gap-2">
+                  <div className="flex items-center gap-2">
+                    <Users size={18} className="text-accent shrink-0" />
+                    <h3 className="text-base font-bold m-0 text-ink">
                       Recruiter Workload &amp; Performance Cards
                     </h3>
-                    <span style={{ fontSize: '0.72rem', padding: '0.15rem 0.5rem', borderRadius: '12px', backgroundColor: 'var(--bg-primary)', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                    <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-canvas text-muted font-semibold tabular-nums">
                       {recruiterMetrics.length} Active Recruiters
                     </span>
                   </div>
-                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                  <span className="text-xs text-muted">
                     Directly visible • Click any card to filter dashboard by that recruiter
                   </span>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '1rem' }}>
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4">
                   {recruiterMetrics.map(rec => {
                     const isSelected = dashRecruiterFilter.toLowerCase() === rec.name.toLowerCase() || (rec.email && dashRecruiterFilter.toLowerCase() === rec.email.toLowerCase());
                     return (
@@ -3350,98 +3119,84 @@ export default function RecruiterDashboard({
                             setDashRecruiterFilter(rec.name);
                           }
                         }}
-                        style={{
-                          padding: '1.15rem',
-                          borderRadius: '12px',
-                          border: isSelected ? '2px solid var(--accent-color)' : '1px solid var(--border-light)',
-                          backgroundColor: isSelected ? 'rgba(99, 102, 241, 0.04)' : 'var(--bg-surface)',
-                          cursor: 'pointer',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: '0.85rem',
-                          transition: 'all 0.15s ease',
-                          boxShadow: isSelected ? '0 4px 14px rgba(99, 102, 241, 0.15)' : '0 2px 8px rgba(0,0,0,0.03)'
-                        }}
+                        className={`p-4 rounded-xl border border-solid cursor-pointer flex flex-col gap-3.5 transition-all ${
+                          isSelected
+                            ? 'border-2 border-accent bg-accent/5 shadow-md ring-1 ring-accent/20'
+                            : 'border-line bg-surface hover:border-line-strong hover:shadow-sm'
+                        }`}
                         title={isSelected ? "Click to clear recruiter filter" : `Click to filter dashboard by ${rec.name}`}
                       >
                         {/* Top: Name, Branch, Workload */}
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                            <div style={{
-                              width: '36px', height: '36px', borderRadius: '50%',
-                              backgroundColor: 'var(--accent-color, #2563eb)',
-                              color: '#ffffff',
-                              display: 'flex', alignItems: 'center', justifyContent: 'center',
-                              fontWeight: 800, fontSize: '0.88rem'
-                            }}>
+                        <div className="flex justify-between items-start gap-2">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-9 h-9 rounded-full bg-accent text-white flex items-center justify-center font-extrabold text-sm shrink-0">
                               {rec.name.substring(0, 2).toUpperCase()}
                             </div>
-                            <div>
-                              <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                            <div className="min-w-0">
+                              <div className="text-sm font-bold text-ink truncate">
                                 {rec.name}
                               </div>
-                              <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                              <div className="text-xs text-muted truncate">
                                 {rec.branch_code || (rec.emp_id ? `ID: ${rec.emp_id}` : 'Recruiter')}
                               </div>
                             </div>
                           </div>
 
-                          <span style={{
-                            fontSize: '0.68rem', padding: '0.15rem 0.5rem', borderRadius: '12px',
-                            fontWeight: 700, backgroundColor: rec.workloadBg, color: rec.workloadColor
-                          }}>
+                          <span
+                            className="text-[11px] px-2 py-0.5 rounded-full font-bold shrink-0"
+                            style={{ backgroundColor: rec.workloadBg, color: rec.workloadColor }}
+                          >
                             {rec.workloadLevel}
                           </span>
                         </div>
 
                         {/* Middle: 3 Stat Columns */}
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.4rem', padding: '0.5rem', backgroundColor: 'var(--bg-primary)', borderRadius: '8px', textAlign: 'center' }}>
+                        <div className="grid grid-cols-3 gap-1.5 p-2.5 bg-canvas rounded-lg text-center tabular-nums">
                           <div>
-                            <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Positions</div>
-                            <div style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '0.1rem' }}>
+                            <div className="text-[11px] text-muted font-semibold">Positions</div>
+                            <div className="text-base font-extrabold text-ink mt-0.5">
                               {rec.positionsCount}
                             </div>
-                            <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)' }}>{rec.openingsCount} Openings</div>
+                            <div className="text-[10px] text-muted">{rec.openingsCount} Openings</div>
                           </div>
                           <div>
-                            <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Pipeline</div>
-                            <div style={{ fontSize: '1rem', fontWeight: 800, color: '#3b82f6', marginTop: '0.1rem' }}>
+                            <div className="text-[11px] text-muted font-semibold">Pipeline</div>
+                            <div className="text-base font-extrabold text-blue-600 dark:text-blue-400 mt-0.5">
                               {rec.pipelineCount}
                             </div>
-                            <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)' }}>{rec.candidatesCount} Total</div>
+                            <div className="text-[10px] text-muted">{rec.candidatesCount} Total</div>
                           </div>
                           <div>
-                            <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Joined (S09)</div>
-                            <div style={{ fontSize: '1rem', fontWeight: 800, color: '#166534', marginTop: '0.1rem' }}>
+                            <div className="text-[11px] text-muted font-semibold">Joined (S09)</div>
+                            <div className="text-base font-extrabold text-emerald-700 dark:text-emerald-400 mt-0.5">
                               {rec.joinedCount}
                             </div>
-                            <div style={{ fontSize: '0.65rem', color: '#166534', fontWeight: 600 }}>{rec.joinRate}% Ratio</div>
+                            <div className="text-[10px] text-emerald-700 dark:text-emerald-400 font-semibold">{rec.joinRate}% Ratio</div>
                           </div>
                         </div>
 
                         {/* Bottom: Score & SLA */}
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.74rem' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                            <span style={{ fontWeight: 700, color: '#b45309' }}>
+                        <div className="flex justify-between items-center text-xs tabular-nums">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-bold text-amber-700 dark:text-amber-400">
                               {rec.avgRating ? `⭐ ${rec.avgRating}` : '⭐ Unrated'}
                             </span>
-                            <span style={{ color: 'var(--text-secondary)', fontSize: '0.68rem' }}>
+                            <span className="text-muted text-[11px]">
                               ({rec.ratings.length} scored)
                             </span>
                           </div>
 
-                          <span style={{
-                            fontSize: '0.68rem', padding: '0.15rem 0.45rem', borderRadius: '10px',
-                            fontWeight: 700,
-                            backgroundColor: rec.onTrackPct >= 90 ? '#dcfce7' : '#fee2e2',
-                            color: rec.onTrackPct >= 90 ? '#166534' : '#991b1b'
-                          }}>
+                          <span className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${
+                            rec.onTrackPct >= 90
+                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'
+                              : 'bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300'
+                          }`}>
                             {rec.onTrackPct}% SLA On-Track
                           </span>
                         </div>
 
                         {isSelected && (
-                          <div style={{ fontSize: '0.7rem', color: 'var(--accent-color)', fontWeight: 700, textAlign: 'center', marginTop: '-0.2rem' }}>
+                          <div className="text-[11px] text-accent font-bold text-center -mt-1">
                             ✓ Active Filter Applied • Click to clear
                           </div>
                         )}
@@ -3450,7 +3205,7 @@ export default function RecruiterDashboard({
                   })}
 
                   {recruiterMetrics.length === 0 && (
-                    <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-secondary)', gridColumn: '1 / -1' }}>
+                    <div className="p-8 text-center text-sm text-muted col-span-full">
                       No recruiters registered or assigned yet.
                     </div>
                   )}
@@ -3458,22 +3213,22 @@ export default function RecruiterDashboard({
               </div>
 
               {/* Pipeline Breakdown, Scoring & Conversion Grid */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '1.5rem' }}>
-                
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(360px,1fr))] gap-6">
+
                 {/* Column 1: Funnel & Stage Conversion Rates */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-                  
+                <div className="flex flex-col gap-6">
+
                   {/* Funnel Pipeline */}
-                  <div className="card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.25rem', borderRadius: '12px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        <TrendingUp size={18} style={{ color: 'var(--accent-color)' }} />
-                        <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>Recruitment Funnel Pipeline</h3>
+                  <div className="crm-saas-card p-6 flex flex-col gap-5">
+                    <div className="flex justify-between items-center">
+                      <div className="flex items-center gap-2">
+                        <TrendingUp size={18} className="text-accent shrink-0" />
+                        <h3 className="text-base font-bold m-0 text-ink">Recruitment Funnel Pipeline</h3>
                       </div>
-                      <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Click stage to view</span>
+                      <span className="text-xs text-muted">Click stage to view</span>
                     </div>
-                    
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+
+                    <div className="flex flex-col gap-3">
                       {STAGES.map(stage => {
                         let countText = '';
                         let pct = 0;
@@ -3492,28 +3247,21 @@ export default function RecruiterDashboard({
                         }
 
                         return (
-                          <div 
-                            key={stage.id} 
+                          <div
+                            key={stage.id}
                             onClick={() => onSelectStage && onSelectStage(stage.id)}
-                            style={{ 
-                              display: 'flex', 
-                              flexDirection: 'column', 
-                              gap: '0.35rem',
-                              cursor: onSelectStage ? 'pointer' : 'default',
-                              padding: '0.35rem 0.5rem',
-                              borderRadius: '8px',
-                              transition: 'background-color 0.15s ease'
-                            }}
-                            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--bg-primary)'; }}
-                            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+                            className={`flex flex-col gap-1.5 px-2.5 py-1.5 rounded-lg hover:bg-canvas transition-colors ${onSelectStage ? 'cursor-pointer' : 'cursor-default'}`}
                             title={`Open ${stage.label}`}
                           >
-                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', fontWeight: 600 }}>
-                              <span style={{ color: 'var(--text-primary)' }}>{stage.label}</span>
-                              <span style={{ color: 'var(--text-secondary)' }}>{countText}</span>
+                            <div className="flex justify-between text-[13px] font-semibold tabular-nums">
+                              <span className="text-ink">{stage.label}</span>
+                              <span className="text-muted">{countText}</span>
                             </div>
-                            <div style={{ height: '8px', backgroundColor: 'var(--bg-primary)', borderRadius: '4px', overflow: 'hidden' }}>
-                              <div style={{ height: '100%', width: `${pct}%`, backgroundColor: stage.textColor || 'var(--accent-color)', borderRadius: '4px', transition: 'width 0.5s ease-in-out' }} />
+                            <div className="h-2 bg-canvas rounded-full overflow-hidden">
+                              <div
+                                className="h-full rounded-full transition-all duration-500 ease-in-out"
+                                style={{ width: `${pct}%`, backgroundColor: stage.textColor || 'var(--accent-color)' }}
+                              />
                             </div>
                           </div>
                         );
@@ -3522,67 +3270,67 @@ export default function RecruiterDashboard({
                   </div>
 
                   {/* Stage Clearance & Conversion Rates Widget */}
-                  <div className="card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.15rem', borderRadius: '12px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <Award size={18} style={{ color: '#10b981' }} />
-                      <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+                  <div className="crm-saas-card p-6 flex flex-col gap-4.5">
+                    <div className="flex items-center gap-2">
+                      <Award size={18} className="text-emerald-500 shrink-0" />
+                      <h3 className="text-base font-bold m-0 text-ink">
                         Stage Clearance &amp; Conversion Rates (%)
                       </h3>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '0.75rem' }}>
-                      
+                    <div className="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-3">
+
                       {/* S02 Screening */}
-                      <div style={{ padding: '0.75rem', borderRadius: '10px', backgroundColor: 'var(--bg-primary)', border: '1px solid var(--border-light)' }}>
-                        <div style={{ fontSize: '0.68rem', fontWeight: 600, color: 'var(--text-secondary)' }}>S02 Screening</div>
-                        <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#334155', marginTop: '0.2rem' }}>
+                      <div className="p-3 rounded-xl bg-canvas border border-solid border-line tabular-nums">
+                        <div className="text-[11px] font-semibold text-muted">S02 Screening</div>
+                        <div className="text-xl font-extrabold text-ink mt-1">
                           {dashFilteredCandidates.length > 0 ? '100%' : '0%'}
                         </div>
-                        <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', marginTop: '0.1rem' }}>
+                        <div className="text-[11px] text-muted mt-0.5">
                           {dashFilteredCandidates.length} Screened
                         </div>
                       </div>
 
                       {/* S03 Interview Clearance */}
-                      <div style={{ padding: '0.75rem', borderRadius: '10px', backgroundColor: 'var(--bg-primary)', border: '1px solid var(--border-light)' }}>
-                        <div style={{ fontSize: '0.68rem', fontWeight: 600, color: 'var(--text-secondary)' }}>S03 Interview Clear</div>
-                        <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#854d0e', marginTop: '0.2rem' }}>
+                      <div className="p-3 rounded-xl bg-canvas border border-solid border-line tabular-nums">
+                        <div className="text-[11px] font-semibold text-muted">S03 Interview Clear</div>
+                        <div className="text-xl font-extrabold text-amber-700 dark:text-amber-400 mt-1">
                           {dashStats.interviewClearRate}%
                         </div>
-                        <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', marginTop: '0.1rem' }}>
+                        <div className="text-[11px] text-muted mt-0.5">
                           Passed Interview Round
                         </div>
                       </div>
 
                       {/* S04 Test Clearance */}
-                      <div style={{ padding: '0.75rem', borderRadius: '10px', backgroundColor: 'var(--bg-primary)', border: '1px solid var(--border-light)' }}>
-                        <div style={{ fontSize: '0.68rem', fontWeight: 600, color: 'var(--text-secondary)' }}>S04 Skill Test Pass</div>
-                        <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#1e40af', marginTop: '0.2rem' }}>
+                      <div className="p-3 rounded-xl bg-canvas border border-solid border-line tabular-nums">
+                        <div className="text-[11px] font-semibold text-muted">S04 Skill Test Pass</div>
+                        <div className="text-xl font-extrabold text-blue-700 dark:text-blue-400 mt-1">
                           {dashStats.testPassRate !== null ? `${dashStats.testPassRate}%` : 'N/A'}
                         </div>
-                        <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', marginTop: '0.1rem' }}>
+                        <div className="text-[11px] text-muted mt-0.5">
                           Cleared Assessment
                         </div>
                       </div>
 
                       {/* S05 Final Confirmation Rate */}
-                      <div style={{ padding: '0.75rem', borderRadius: '10px', backgroundColor: 'var(--bg-primary)', border: '1px solid var(--border-light)' }}>
-                        <div style={{ fontSize: '0.68rem', fontWeight: 600, color: 'var(--text-secondary)' }}>{s05Name} Rate</div>
-                        <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#c2410c', marginTop: '0.2rem' }}>
+                      <div className="p-3 rounded-xl bg-canvas border border-solid border-line tabular-nums">
+                        <div className="text-[11px] font-semibold text-muted">{s05Name} Rate</div>
+                        <div className="text-xl font-extrabold text-orange-700 dark:text-orange-400 mt-1">
                           {dashStats.finalConfirmationRate}%
                         </div>
-                        <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', marginTop: '0.1rem' }}>
+                        <div className="text-[11px] text-muted mt-0.5">
                           Confirmed &amp; Approved
                         </div>
                       </div>
 
                       {/* S08 LOI Acceptance */}
-                      <div style={{ padding: '0.75rem', borderRadius: '10px', backgroundColor: 'var(--bg-primary)', border: '1px solid var(--border-light)' }}>
-                        <div style={{ fontSize: '0.68rem', fontWeight: 600, color: 'var(--text-secondary)' }}>S08 LOI Acceptance</div>
-                        <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#166534', marginTop: '0.2rem' }}>
+                      <div className="p-3 rounded-xl bg-canvas border border-solid border-line tabular-nums">
+                        <div className="text-[11px] font-semibold text-muted">S08 LOI Acceptance</div>
+                        <div className="text-xl font-extrabold text-emerald-700 dark:text-emerald-400 mt-1">
                           {dashStats.loiAcceptRate}%
                         </div>
-                        <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', marginTop: '0.1rem' }}>
+                        <div className="text-[11px] text-muted mt-0.5">
                           Offer Accepted &amp; Joined
                         </div>
                       </div>
@@ -3593,24 +3341,25 @@ export default function RecruiterDashboard({
                 </div>
 
                 {/* Column 2: Scoring Leaderboard & Department Tracker */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-                  
+                <div className="flex flex-col gap-6">
+
                   {/* Candidate Scoring Leaderboard */}
-                  <div className="card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem', borderRadius: '12px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        <Star size={18} style={{ color: '#f59e0b' }} />
-                        <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>Top Evaluated Candidates</h3>
+                  <div className="crm-saas-card p-6 flex flex-col gap-4">
+                    <div className="flex justify-between items-center">
+                      <div className="flex items-center gap-2">
+                        <Star size={18} className="text-amber-500 shrink-0" />
+                        <h3 className="text-base font-bold m-0 text-ink">Top Evaluated Candidates</h3>
                       </div>
-                      <button 
+                      <button
+                        type="button"
                         onClick={() => handleSwitchSubTab('scoring')}
-                        style={{ fontSize: '0.74rem', color: 'var(--accent-color)', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.2rem' }}
+                        className="text-xs text-accent bg-transparent border-0 cursor-pointer font-semibold flex items-center gap-1 hover:underline"
                       >
                         View All Scores <ArrowUpRight size={13} />
                       </button>
                     </div>
 
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                    <div className="flex flex-col gap-2">
                       {dashStats.topCandidates.map(cand => {
                         const rating = cand.interview_rating || cand.evaluation?.interview_rating;
                         const rec = cand.evaluation_recommendation || cand.evaluation?.recommendation;
@@ -3620,49 +3369,43 @@ export default function RecruiterDashboard({
                           <div
                             key={cand.id}
                             onClick={() => { setSelectedCandidate(cand); setIsProfileOpen(true); }}
-                            style={{
-                              display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                              padding: '0.65rem 0.5rem', borderBottom: '1px solid var(--border-light)',
-                              cursor: 'pointer', borderRadius: '8px', transition: 'background-color 0.15s'
-                            }}
-                            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--bg-primary)'; }}
-                            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+                            className="flex justify-between items-center px-2.5 py-2.5 border-b border-solid border-line/70 cursor-pointer rounded-lg hover:bg-canvas transition-colors gap-2"
                           >
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-                              <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                            <div className="flex flex-col gap-0.5 min-w-0">
+                              <div className="text-sm font-bold text-ink truncate">
                                 {cand.name}
                               </div>
-                              <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                              <div className="text-xs text-muted truncate">
                                 {cand.recruitment_positions?.title || 'Position'} {cand.candidate_code ? `• ${cand.candidate_code}` : ''}
                               </div>
                             </div>
 
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                            <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end tabular-nums">
                               {rating ? (
-                                <span style={{ fontSize: '0.72rem', padding: '0.2rem 0.45rem', borderRadius: '10px', backgroundColor: '#fef3c7', color: '#b45309', fontWeight: 700 }}>
+                                <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 font-bold">
                                   ⭐ {rating} / 5
                                 </span>
                               ) : testScore ? (
-                                <span style={{ fontSize: '0.72rem', padding: '0.2rem 0.45rem', borderRadius: '10px', backgroundColor: '#dbeafe', color: '#1e40af', fontWeight: 700 }}>
+                                <span className="text-[11px] px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300 font-bold">
                                   📝 {testScore}
                                 </span>
                               ) : (
-                                <span style={{ fontSize: '0.7rem', padding: '0.2rem 0.45rem', borderRadius: '10px', backgroundColor: 'var(--bg-primary)', color: 'var(--text-secondary)' }}>
+                                <span className="text-[11px] px-2 py-0.5 rounded-full bg-canvas text-muted">
                                   In Review
                                 </span>
                               )}
 
                               {rec && (
-                                <span style={{
-                                  fontSize: '0.68rem', padding: '0.15rem 0.45rem', borderRadius: '10px', fontWeight: 700,
-                                  backgroundColor: rec.includes('Strong') || rec.includes('Hire') ? '#dcfce7' : '#fef9c3',
-                                  color: rec.includes('Strong') || rec.includes('Hire') ? '#166534' : '#854d0e'
-                                }}>
+                                <span className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${
+                                  rec.includes('Strong') || rec.includes('Hire')
+                                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'
+                                    : 'bg-yellow-100 text-yellow-800 dark:bg-yellow-500/15 dark:text-yellow-300'
+                                }`}>
                                   {rec}
                                 </span>
                               )}
 
-                              <span style={{ fontSize: '0.68rem', padding: '0.15rem 0.4rem', borderRadius: '6px', backgroundColor: 'var(--bg-primary)', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                              <span className="text-[11px] px-1.5 py-0.5 rounded-md bg-canvas text-muted font-semibold">
                                 {cand.current_stage}
                               </span>
                             </div>
@@ -3671,7 +3414,7 @@ export default function RecruiterDashboard({
                       })}
 
                       {dashStats.topCandidates.length === 0 && (
-                        <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontStyle: 'italic', margin: 0 }}>
+                        <p className="text-[13px] text-muted italic m-0">
                           No candidates found matching the selected filters.
                         </p>
                       )}
@@ -3679,35 +3422,38 @@ export default function RecruiterDashboard({
                   </div>
 
                   {/* Department Hiring Progress */}
-                  <div className="card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem', borderRadius: '12px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        <Building2 size={18} style={{ color: 'var(--accent-color)' }} />
-                        <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>Department Fulfillment Progress</h3>
+                  <div className="crm-saas-card p-6 flex flex-col gap-4">
+                    <div className="flex justify-between items-center">
+                      <div className="flex items-center gap-2">
+                        <Building2 size={18} className="text-accent shrink-0" />
+                        <h3 className="text-base font-bold m-0 text-ink">Department Fulfillment Progress</h3>
                       </div>
-                      <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Openings vs Hired</span>
+                      <span className="text-xs text-muted">Openings vs Hired</span>
                     </div>
 
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                    <div className="flex flex-col gap-3.5">
                       {Object.entries(dashStats.deptMap).slice(0, 5).map(([deptName, info]) => {
                         const fillPct = info.openings > 0 ? Math.min(Math.round((info.joined / info.openings) * 100), 100) : 0;
                         return (
-                          <div key={deptName} style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', fontWeight: 600 }}>
-                              <span style={{ color: 'var(--text-primary)' }}>{deptName}</span>
-                              <span style={{ color: 'var(--text-secondary)' }}>
+                          <div key={deptName} className="flex flex-col gap-1.5">
+                            <div className="flex justify-between text-xs font-semibold tabular-nums">
+                              <span className="text-ink">{deptName}</span>
+                              <span className="text-muted">
                                 {info.joined} / {info.openings} Filled ({info.candidates} in pipe)
                               </span>
                             </div>
-                            <div style={{ height: '6px', backgroundColor: 'var(--bg-primary)', borderRadius: '3px', overflow: 'hidden' }}>
-                              <div style={{ height: '100%', width: `${fillPct}%`, backgroundColor: fillPct === 100 ? '#10b981' : 'var(--accent-color)', borderRadius: '3px' }} />
+                            <div className="h-1.5 bg-canvas rounded-full overflow-hidden">
+                              <div
+                                className={`h-full rounded-full transition-all ${fillPct === 100 ? 'bg-emerald-500' : 'bg-accent'}`}
+                                style={{ width: `${fillPct}%` }}
+                              />
                             </div>
                           </div>
                         );
                       })}
 
                       {Object.keys(dashStats.deptMap).length === 0 && (
-                        <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontStyle: 'italic', margin: 0 }}>
+                        <p className="text-[13px] text-muted italic m-0">
                           No department data available.
                         </p>
                       )}
@@ -3719,58 +3465,49 @@ export default function RecruiterDashboard({
               </div>
 
               {/* Quick Summary / Recent Entries */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '1.5rem' }}>
-                
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(360px,1fr))] gap-6">
+
                 {/* Recent Requirements */}
-                <div className="card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem', borderRadius: '12px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>Filtered Requirements</h3>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{dashFilteredPositions.length} total</span>
+                <div className="crm-saas-card p-6 flex flex-col gap-4">
+                  <div className="flex justify-between items-center">
+                    <h3 className="text-base font-bold m-0 text-ink">Filtered Requirements</h3>
+                    <span className="text-xs text-muted tabular-nums">{dashFilteredPositions.length} total</span>
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                  <div className="flex flex-col gap-2">
                     {dashFilteredPositions.slice(0, 5).map(pos => (
-                      <div 
-                        key={pos.id} 
+                      <div
+                        key={pos.id}
                         onClick={() => onSelectStage && onSelectStage(pos.status || 'S00')}
-                        style={{ 
-                          display: 'flex', justifyContent: 'space-between', alignItems: 'center', 
-                          padding: '0.5rem 0.4rem', borderBottom: '1px solid var(--border-light)',
-                          cursor: onSelectStage ? 'pointer' : 'default',
-                          borderRadius: '6px',
-                          transition: 'background-color 0.15s'
-                        }}
-                        onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--bg-primary)'; }}
-                        onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+                        className={`flex justify-between items-center px-2 py-2 border-b border-solid border-line/70 rounded-lg hover:bg-canvas transition-colors gap-2 ${
+                          onSelectStage ? 'cursor-pointer' : 'cursor-default'
+                        }`}
                       >
-                        <div>
-                          <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>{pos.title}</div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                        <div className="min-w-0">
+                          <div className="text-sm font-semibold text-ink truncate">{pos.title}</div>
+                          <div className="text-xs text-muted truncate tabular-nums">
                             {pos.department} {pos.openings ? `• ${pos.openings} opening${pos.openings > 1 ? 's' : ''}` : ''}
                           </div>
                         </div>
-                        <span style={{ 
-                          fontSize: '0.65rem', 
-                          padding: '0.2rem 0.5rem', 
-                          borderRadius: '12px', 
-                          fontWeight: 'bold',
-                          background: pos.status === 'S00' ? '#fee2e2' : '#dcfce7',
-                          color: pos.status === 'S00' ? '#991b1b' : '#166534'
-                        }}>
+                        <span className={`text-[11px] px-2.5 py-0.5 rounded-full font-bold shrink-0 ${
+                          pos.status === 'S00'
+                            ? 'bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300'
+                            : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'
+                        }`}>
                           {pos.status === 'S00' ? 'S00: Requirement' : 'S01: JD Posted'}
                         </span>
                       </div>
                     ))}
-                    {dashFilteredPositions.length === 0 && <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontStyle: 'italic', margin: 0 }}>No requirements found matching filters.</p>}
+                    {dashFilteredPositions.length === 0 && <p className="text-[13px] text-muted italic m-0">No requirements found matching filters.</p>}
                   </div>
                 </div>
 
                 {/* Recent Applicants with Evaluation Badges */}
-                <div className="card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem', borderRadius: '12px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>Recent Filtered Candidates</h3>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{dashFilteredCandidates.length} total</span>
+                <div className="crm-saas-card p-6 flex flex-col gap-4">
+                  <div className="flex justify-between items-center">
+                    <h3 className="text-base font-bold m-0 text-ink">Recent Filtered Candidates</h3>
+                    <span className="text-xs text-muted tabular-nums">{dashFilteredCandidates.length} total</span>
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                  <div className="flex flex-col gap-2">
                     {dashFilteredCandidates.slice(0, 5).map(cand => {
                       const rating = cand.interview_rating || cand.evaluation?.interview_rating;
                       const cCreated = cand.created_at ? new Date(cand.created_at) : null;
@@ -3780,59 +3517,48 @@ export default function RecruiterDashboard({
                       const sla = getSlaDelayInfo(planned, cand.current_stage === 'S09' ? new Date(cand.updated_at || cand.created_at) : null);
 
                       return (
-                        <div 
-                          key={cand.id} 
+                        <div
+                          key={cand.id}
                           onClick={() => onSelectStage && onSelectStage(cand.current_stage || 'S02')}
-                          style={{ 
-                            display: 'flex', justifyContent: 'space-between', alignItems: 'center', 
-                            padding: '0.5rem 0.4rem', borderBottom: '1px solid var(--border-light)',
-                            cursor: onSelectStage ? 'pointer' : 'default',
-                            borderRadius: '6px',
-                            transition: 'background-color 0.15s'
-                          }}
-                          onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--bg-primary)'; }}
-                          onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+                          className={`flex justify-between items-center px-2 py-2 border-b border-solid border-line/70 rounded-lg hover:bg-canvas transition-colors gap-2 ${
+                            onSelectStage ? 'cursor-pointer' : 'cursor-default'
+                          }`}
                         >
-                          <div>
-                            <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>{cand.name}</div>
-                            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                          <div className="min-w-0">
+                            <div className="text-sm font-semibold text-ink truncate">{cand.name}</div>
+                            <div className="text-xs text-muted truncate">
                               {cand.recruitment_positions?.title || 'Unknown Position'} {cand.candidate_code ? `• ${cand.candidate_code}` : ''}
                             </div>
                           </div>
-                          <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+                          <div className="flex gap-1.5 items-center shrink-0 flex-wrap justify-end tabular-nums">
                             {rating && (
-                              <span style={{ fontSize: '0.68rem', padding: '0.15rem 0.4rem', backgroundColor: '#fef3c7', color: '#b45309', borderRadius: '10px', fontWeight: 700 }}>
+                              <span className="text-[11px] px-2 py-0.5 bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 rounded-full font-bold">
                                 ⭐ {rating}
                               </span>
                             )}
-                            <span style={{ fontSize: '0.7rem', padding: '0.2rem 0.4rem', backgroundColor: 'var(--bg-primary)', borderRadius: '6px', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                            <span className="text-[11px] px-1.5 py-0.5 bg-canvas rounded-md font-semibold text-muted">
                               {cand.current_stage}
                             </span>
-                            <span style={{ 
-                              fontSize: '0.7rem', 
-                              padding: '0.2rem 0.4rem', 
-                              borderRadius: '12px', 
-                              fontWeight: 'bold',
-                              background: cand.candidate_status?.includes('Rejected') || cand.candidate_status?.includes('Failed') ? '#fee2e2' : cand.candidate_status?.includes('Cleared') || cand.candidate_status?.includes('Passed') || cand.candidate_status?.includes('Approved') || cand.candidate_status?.includes('Joined') ? '#dcfce7' : '#fef9c3',
-                              color: cand.candidate_status?.includes('Rejected') || cand.candidate_status?.includes('Failed') ? '#991b1b' : cand.candidate_status?.includes('Cleared') || cand.candidate_status?.includes('Passed') || cand.candidate_status?.includes('Approved') || cand.candidate_status?.includes('Joined') ? '#166534' : '#854d0e'
-                            }}>
+                            <span className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${
+                              cand.candidate_status?.includes('Rejected') || cand.candidate_status?.includes('Failed')
+                                ? 'bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300'
+                                : cand.candidate_status?.includes('Cleared') || cand.candidate_status?.includes('Passed') || cand.candidate_status?.includes('Approved') || cand.candidate_status?.includes('Joined')
+                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'
+                                : 'bg-yellow-100 text-yellow-800 dark:bg-yellow-500/15 dark:text-yellow-300'
+                            }`}>
                               {cand.candidate_status || 'Pending'}
                             </span>
-                            <span style={{
-                              fontSize: '0.68rem',
-                              padding: '0.15rem 0.4rem',
-                              borderRadius: '10px',
-                              fontWeight: 700,
-                              background: sla.bg,
-                              color: sla.color
-                            }}>
+                            <span
+                              className="text-[11px] px-2 py-0.5 rounded-full font-bold"
+                              style={{ background: sla.bg, color: sla.color }}
+                            >
                               {sla.isDelayed ? '⚠️ SLA Delay' : '🟢 On Track'}
                             </span>
                           </div>
                         </div>
                       );
                     })}
-                    {dashFilteredCandidates.length === 0 && <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontStyle: 'italic', margin: 0 }}>No candidates found matching filters.</p>}
+                    {dashFilteredCandidates.length === 0 && <p className="text-[13px] text-muted italic m-0">No candidates found matching filters.</p>}
                   </div>
                 </div>
 
@@ -3844,27 +3570,27 @@ export default function RecruiterDashboard({
           {/* SUB-TAB 2: RECRUITER DAILY ACTIVITY                        */}
           {/* ========================================================= */}
           {dashboardSubTab === 'daily_activity' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-              
+            <div className="flex flex-col gap-6">
+
               {/* Daily Filter Bar (Strict IST) */}
-              <div className="card" style={{ padding: '1rem 1.25rem', borderRadius: '12px', border: '1px solid var(--border-light)', display: 'flex', flexDirection: 'column', gap: '0.85rem', backgroundColor: 'var(--bg-surface)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <div style={{ padding: '0.35rem', borderRadius: '8px', backgroundColor: 'rgba(99, 102, 241, 0.1)', color: 'var(--accent-color)' }}>
+              <div className="crm-saas-card p-3 flex flex-col gap-2">
+                <div className="flex justify-between items-center flex-wrap gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="p-1.5 rounded-lg bg-accent/10 text-accent flex items-center justify-center shrink-0">
                       <Activity size={16} />
                     </div>
                     <div>
-                      <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                      <span className="text-sm font-bold text-ink">
                         Daily Operations &amp; Team Workload (Strict IST / Asia/Kolkata)
                       </span>
-                      <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.1rem' }}>
+                      <div className="text-xs text-muted mt-0.5">
                         Tracking real-time candidate actions, interview throughput, and recruiter capacity.
                       </div>
                     </div>
                   </div>
 
                   {/* Preset Pills */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                  <div className="flex items-center gap-1.5 flex-wrap">
                     {[
                       { id: 'today', label: 'Today (IST)' },
                       { id: 'yesterday', label: 'Yesterday' },
@@ -3874,19 +3600,14 @@ export default function RecruiterDashboard({
                       { id: 'custom', label: 'Custom Range' }
                     ].map(p => (
                       <button
+                        type="button"
                         key={p.id}
                         onClick={() => setDailyDatePreset(p.id)}
-                        style={{
-                          padding: '0.35rem 0.75rem',
-                          borderRadius: '8px',
-                          border: '1px solid var(--border-light)',
-                          fontSize: '0.78rem',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                          backgroundColor: dailyDatePreset === p.id ? 'var(--accent-color, #2563eb)' : 'var(--bg-primary)',
-                          color: dailyDatePreset === p.id ? '#ffffff' : 'var(--text-secondary)',
-                          transition: 'all 0.15s ease'
-                        }}
+                        className={`px-3 py-1.5 rounded-lg border border-solid text-xs font-semibold cursor-pointer transition-all ${
+                          dailyDatePreset === p.id
+                            ? 'bg-accent text-white border-accent shadow-xs'
+                            : 'bg-canvas text-muted border-line hover:text-ink hover:border-line-strong'
+                        }`}
                       >
                         {p.label}
                       </button>
@@ -3896,23 +3617,23 @@ export default function RecruiterDashboard({
 
                 {/* Custom Date Inputs if 'custom' is active */}
                 {dailyDatePreset === 'custom' && (
-                  <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', borderTop: '1px solid var(--border-light)', paddingTop: '0.75rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      <label style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Start Date (IST):</label>
-                      <input 
-                        type="date" 
-                        value={dailyCustomStart} 
-                        onChange={(e) => setDailyCustomStart(e.target.value)} 
-                        style={{ padding: '0.4rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.8rem', backgroundColor: 'var(--bg-surface)' }}
+                  <div className="flex gap-3 items-center flex-wrap border-t border-solid border-line pt-3">
+                    <div className="flex items-center gap-2">
+                      <label className="text-xs text-muted font-semibold">Start Date (IST):</label>
+                      <input
+                        type="date"
+                        value={dailyCustomStart}
+                        onChange={(e) => setDailyCustomStart(e.target.value)}
+                        className="crm-saas-input py-1.5 px-2.5 text-xs text-ink"
                       />
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      <label style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600 }}>End Date (IST):</label>
-                      <input 
-                        type="date" 
-                        value={dailyCustomEnd} 
-                        onChange={(e) => setDailyCustomEnd(e.target.value)} 
-                        style={{ padding: '0.4rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.8rem', backgroundColor: 'var(--bg-surface)' }}
+                    <div className="flex items-center gap-2">
+                      <label className="text-xs text-muted font-semibold">End Date (IST):</label>
+                      <input
+                        type="date"
+                        value={dailyCustomEnd}
+                        onChange={(e) => setDailyCustomEnd(e.target.value)}
+                        className="crm-saas-input py-1.5 px-2.5 text-xs text-ink"
                       />
                     </div>
                   </div>
@@ -3920,142 +3641,129 @@ export default function RecruiterDashboard({
               </div>
 
               {/* 5 Daily Operational Counters */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
-                
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
+
                 {/* 1. Sourced */}
-                <div className="card" style={{ padding: '1.15rem', borderRadius: '12px', borderLeft: '4px solid #3b82f6', display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                  <div style={{ padding: '0.65rem', borderRadius: '10px', backgroundColor: 'rgba(59, 130, 246, 0.1)', color: '#3b82f6' }}>
+                <div className="crm-saas-card p-4.5 border-l-4 border-l-blue-500 flex items-center gap-4">
+                  <div className="p-2.5 rounded-xl bg-blue-500/10 text-blue-500 shrink-0">
                     <UserPlus size={20} />
                   </div>
-                  <div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Candidates Sourced</div>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '0.15rem' }}>
+                  <div className="min-w-0">
+                    <div className="text-xs text-muted font-semibold">Candidates Sourced</div>
+                    <div className="text-2xl font-extrabold text-ink mt-0.5 tabular-nums leading-none">
                       {dailyActivityStats.sourcedCount}
                     </div>
-                    <div style={{ fontSize: '0.68rem', color: '#3b82f6' }}>In selected period</div>
+                    <div className="text-[11px] text-blue-600 dark:text-blue-400 mt-1">In selected period</div>
                   </div>
                 </div>
 
                 {/* 2. Actions Logged */}
-                <div className="card" style={{ padding: '1.15rem', borderRadius: '12px', borderLeft: '4px solid var(--accent-color)', display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                  <div style={{ padding: '0.65rem', borderRadius: '10px', backgroundColor: 'rgba(99, 102, 241, 0.1)', color: 'var(--accent-color)' }}>
+                <div className="crm-saas-card p-4.5 border-l-4 border-l-accent flex items-center gap-4">
+                  <div className="p-2.5 rounded-xl bg-accent/10 text-accent shrink-0">
                     <CheckSquare size={20} />
                   </div>
-                  <div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Candidate Updates / Actions</div>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '0.15rem' }}>
+                  <div className="min-w-0">
+                    <div className="text-xs text-muted font-semibold">Candidate Updates / Actions</div>
+                    <div className="text-2xl font-extrabold text-ink mt-0.5 tabular-nums leading-none">
                       {dailyActivityStats.actionedCount}
                     </div>
-                    <div style={{ fontSize: '0.68rem', color: 'var(--accent-color)' }}>Stage movements &amp; notes</div>
+                    <div className="text-[11px] text-accent mt-1">Stage movements &amp; notes</div>
                   </div>
                 </div>
 
                 {/* 3. Interviews */}
-                <div className="card" style={{ padding: '1.15rem', borderRadius: '12px', borderLeft: '4px solid #f59e0b', display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                  <div style={{ padding: '0.65rem', borderRadius: '10px', backgroundColor: 'rgba(245, 158, 11, 0.1)', color: '#f59e0b' }}>
+                <div className="crm-saas-card p-4.5 border-l-4 border-l-amber-500 flex items-center gap-4">
+                  <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-500 shrink-0">
                     <Users size={20} />
                   </div>
-                  <div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Interviews Conducted (S03+)</div>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '0.15rem' }}>
+                  <div className="min-w-0">
+                    <div className="text-xs text-muted font-semibold">Interviews Conducted (S03+)</div>
+                    <div className="text-2xl font-extrabold text-ink mt-0.5 tabular-nums leading-none">
                       {dailyActivityStats.interviewsCount}
                     </div>
-                    <div style={{ fontSize: '0.68rem', color: '#b45309' }}>Interview rounds held</div>
+                    <div className="text-[11px] text-amber-700 dark:text-amber-400 mt-1">Interview rounds held</div>
                   </div>
                 </div>
 
                 {/* 4. Tests Conducted */}
-                <div className="card" style={{ padding: '1.15rem', borderRadius: '12px', borderLeft: '4px solid #a855f7', display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                  <div style={{ padding: '0.65rem', borderRadius: '10px', backgroundColor: 'rgba(168, 85, 247, 0.1)', color: '#a855f7' }}>
+                <div className="crm-saas-card p-4.5 border-l-4 border-l-purple-500 flex items-center gap-4">
+                  <div className="p-2.5 rounded-xl bg-purple-500/10 text-purple-500 shrink-0">
                     <FileText size={20} />
                   </div>
-                  <div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Skill Tests Evaluated (S04+)</div>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '0.15rem' }}>
+                  <div className="min-w-0">
+                    <div className="text-xs text-muted font-semibold">Skill Tests Evaluated (S04+)</div>
+                    <div className="text-2xl font-extrabold text-ink mt-0.5 tabular-nums leading-none">
                       {dailyActivityStats.testsCount}
                     </div>
-                    <div style={{ fontSize: '0.68rem', color: '#a855f7' }}>Technical assessments</div>
+                    <div className="text-[11px] text-purple-600 dark:text-purple-400 mt-1">Technical assessments</div>
                   </div>
                 </div>
 
                 {/* 5. Joins */}
-                <div className="card" style={{ padding: '1.15rem', borderRadius: '12px', borderLeft: '4px solid #10b981', display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                  <div style={{ padding: '0.65rem', borderRadius: '10px', backgroundColor: 'rgba(16, 185, 129, 0.1)', color: '#10b981' }}>
+                <div className="crm-saas-card p-4.5 border-l-4 border-l-emerald-500 flex items-center gap-4">
+                  <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-500 shrink-0">
                     <CheckCircle2 size={20} />
                   </div>
-                  <div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Candidates Joined (S09)</div>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '0.15rem' }}>
+                  <div className="min-w-0">
+                    <div className="text-xs text-muted font-semibold">Candidates Joined (S09)</div>
+                    <div className="text-2xl font-extrabold text-ink mt-0.5 tabular-nums leading-none">
                       {dailyActivityStats.joinsCount}
                     </div>
-                    <div style={{ fontSize: '0.68rem', color: '#166534' }}>Successful placements</div>
+                    <div className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1">Successful placements</div>
                   </div>
                 </div>
 
               </div>
 
               {/* Recruiter Daily Workload Grid */}
-              <div className="card" style={{ padding: '1.25rem 1.5rem', borderRadius: '12px', border: '1px solid var(--border-light)', display: 'flex', flexDirection: 'column', gap: '1rem', backgroundColor: 'var(--bg-surface)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <Users size={18} style={{ color: 'var(--accent-color)' }} />
-                    <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+              <div className="crm-saas-card p-3 flex flex-col gap-2">
+                <div className="flex justify-between items-center flex-wrap gap-2">
+                  <div className="flex items-center gap-2">
+                    <Users size={18} className="text-accent shrink-0" />
+                    <h3 className="text-base font-bold m-0 text-ink">
                       Recruiter Today's Output &amp; Capacity
                     </h3>
                   </div>
-                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Strict Indian Standard Time (IST)</span>
+                  <span className="text-xs text-muted">Strict Indian Standard Time (IST)</span>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '1rem' }}>
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4">
                   {recruiterMetrics.map(rec => (
                     <div
                       key={`daily-${rec.key}`}
-                      style={{
-                        padding: '1rem',
-                        borderRadius: '10px',
-                        border: '1px solid var(--border-light)',
-                        backgroundColor: 'var(--bg-primary)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '0.65rem'
-                      }}
+                      className="p-4 rounded-xl border border-solid border-line bg-canvas flex flex-col gap-3"
                     >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                          <div style={{
-                            width: '32px', height: '32px', borderRadius: '50%',
-                            backgroundColor: 'var(--accent-color)', color: '#ffffff',
-                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            fontWeight: 700, fontSize: '0.82rem'
-                          }}>
+                      <div className="flex justify-between items-center gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div className="w-8 h-8 rounded-full bg-accent text-white flex items-center justify-center font-bold text-xs shrink-0">
                             {rec.name.substring(0, 2).toUpperCase()}
                           </div>
-                          <div>
-                            <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>{rec.name}</div>
-                            <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>{rec.branch_code || 'General'}</div>
+                          <div className="min-w-0">
+                            <div className="text-[13px] font-bold text-ink truncate">{rec.name}</div>
+                            <div className="text-[11px] text-muted truncate">{rec.branch_code || 'General'}</div>
                           </div>
                         </div>
 
-                        <span style={{
-                          fontSize: '0.65rem', padding: '0.15rem 0.45rem', borderRadius: '10px',
-                          fontWeight: 700, backgroundColor: rec.workloadBg, color: rec.workloadColor
-                        }}>
+                        <span
+                          className="text-[11px] px-2 py-0.5 rounded-full font-bold shrink-0"
+                          style={{ backgroundColor: rec.workloadBg, color: rec.workloadColor }}
+                        >
                           {rec.workloadLevel}
                         </span>
                       </div>
 
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.35rem', textAlign: 'center', fontSize: '0.72rem', backgroundColor: 'var(--bg-surface)', padding: '0.45rem', borderRadius: '6px', border: '1px solid var(--border-light)' }}>
+                      <div className="grid grid-cols-3 gap-1.5 text-center text-xs bg-surface p-2 rounded-lg border border-solid border-line tabular-nums">
                         <div>
-                          <div style={{ color: 'var(--text-secondary)', fontSize: '0.65rem' }}>Today's Actions</div>
-                          <div style={{ fontWeight: 800, color: 'var(--accent-color)', fontSize: '0.95rem' }}>{rec.todayActionCount}</div>
+                          <div className="text-muted text-[10px] font-medium">Today's Actions</div>
+                          <div className="font-extrabold text-accent text-[15px]">{rec.todayActionCount}</div>
                         </div>
                         <div>
-                          <div style={{ color: 'var(--text-secondary)', fontSize: '0.65rem' }}>Pipeline</div>
-                          <div style={{ fontWeight: 800, color: '#3b82f6', fontSize: '0.95rem' }}>{rec.pipelineCount}</div>
+                          <div className="text-muted text-[10px] font-medium">Pipeline</div>
+                          <div className="font-extrabold text-blue-600 dark:text-blue-400 text-[15px]">{rec.pipelineCount}</div>
                         </div>
                         <div>
-                          <div style={{ color: 'var(--text-secondary)', fontSize: '0.65rem' }}>Openings</div>
-                          <div style={{ fontWeight: 800, color: 'var(--text-primary)', fontSize: '0.95rem' }}>{rec.openingsCount}</div>
+                          <div className="text-muted text-[10px] font-medium">Openings</div>
+                          <div className="font-extrabold text-ink text-[15px]">{rec.openingsCount}</div>
                         </div>
                       </div>
                     </div>
@@ -4064,82 +3772,61 @@ export default function RecruiterDashboard({
               </div>
 
               {/* Realtime Candidate Activity Stream / Movement Timeline */}
-              <div className="card" style={{ padding: '1.25rem 1.5rem', borderRadius: '12px', border: '1px solid var(--border-light)', display: 'flex', flexDirection: 'column', gap: '1rem', backgroundColor: 'var(--bg-surface)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <Clock size={18} style={{ color: 'var(--accent-color)' }} />
-                    <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+              <div className="crm-saas-card p-3 flex flex-col gap-2">
+                <div className="flex justify-between items-center flex-wrap gap-2">
+                  <div className="flex items-center gap-2">
+                    <Clock size={18} className="text-accent shrink-0" />
+                    <h3 className="text-base font-bold m-0 text-ink">
                       Candidate Activity &amp; Movement Stream
                     </h3>
                   </div>
-                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                  <span className="text-xs text-muted tabular-nums">
                     {dailyActivityStats.timeline.length} recent activity events in period
                   </span>
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                <div className="flex flex-col gap-2.5">
                   {dailyActivityStats.timeline.map((ev) => (
                     <div
                       key={ev.id}
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        padding: '0.75rem 1rem',
-                        borderRadius: '8px',
-                        border: '1px solid var(--border-light)',
-                        backgroundColor: 'var(--bg-primary)',
-                        flexWrap: 'wrap',
-                        gap: '0.5rem'
-                      }}
+                      className="flex justify-between items-center px-4 py-3 rounded-xl border border-solid border-line bg-canvas flex-wrap gap-2.5"
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600, minWidth: '135px' }}>
+                      <div className="flex items-center gap-3 min-w-0 flex-wrap">
+                        <div className="text-xs text-muted font-semibold min-w-[135px] tabular-nums">
                           📅 {ev.timeFormatted}
                         </div>
-                        <div>
-                          <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                        <div className="min-w-0">
+                          <div className="text-sm font-bold text-ink">
                             {ev.candidateName} {ev.candidateCode ? `(${ev.candidateCode})` : ''}
                           </div>
-                          <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-                            {ev.positionTitle} • Assigned to: <strong style={{ color: 'var(--text-primary)' }}>{ev.recruiter}</strong>
+                          <div className="text-xs text-muted">
+                            {ev.positionTitle} • Assigned to: <strong className="text-ink">{ev.recruiter}</strong>
                           </div>
                         </div>
                       </div>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        <span style={{
-                          fontSize: '0.7rem', padding: '0.2rem 0.5rem', borderRadius: '6px',
-                          backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-light)',
-                          fontWeight: 700, color: 'var(--accent-color)'
-                        }}>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[11px] px-2 py-1 rounded-md bg-surface border border-solid border-line font-bold text-accent">
                           {ev.stageLabel}
                         </span>
 
-                        <span style={{
-                          fontSize: '0.68rem', padding: '0.2rem 0.5rem', borderRadius: '12px',
-                          fontWeight: 700,
-                          backgroundColor: ev.status.includes('Joined') || ev.status.includes('Cleared') || ev.status.includes('Approved') ? '#dcfce7' : ev.status.includes('Rejected') || ev.status.includes('Failed') ? '#fee2e2' : '#fef9c3',
-                          color: ev.status.includes('Joined') || ev.status.includes('Cleared') || ev.status.includes('Approved') ? '#166534' : ev.status.includes('Rejected') || ev.status.includes('Failed') ? '#991b1b' : '#854d0e'
-                        }}>
+                        <span className={`text-[11px] px-2.5 py-0.5 rounded-full font-bold ${
+                          ev.status.includes('Joined') || ev.status.includes('Cleared') || ev.status.includes('Approved')
+                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'
+                            : ev.status.includes('Rejected') || ev.status.includes('Failed')
+                            ? 'bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300'
+                            : 'bg-yellow-100 text-yellow-800 dark:bg-yellow-500/15 dark:text-yellow-300'
+                        }`}>
                           {ev.status}
                         </span>
 
                         <button
+                          type="button"
                           onClick={() => {
                             setSelectedCandidate(ev.candidate);
                             setIsProfileOpen(true);
                           }}
-                          style={{
-                            padding: '0.25rem 0.6rem',
-                            borderRadius: '6px',
-                            border: '1px solid var(--border-light)',
-                            backgroundColor: 'var(--bg-surface)',
-                            fontSize: '0.72rem',
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                            color: 'var(--text-primary)'
-                          }}
+                          className="crm-saas-btn-secondary px-2.5 py-1 text-xs font-semibold"
                         >
                           View Candidate
                         </button>
@@ -4148,7 +3835,7 @@ export default function RecruiterDashboard({
                   ))}
 
                   {dailyActivityStats.timeline.length === 0 && (
-                    <div style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
+                    <div className="p-10 text-center text-sm text-muted italic">
                       No candidate movements or actions recorded for this date period.
                     </div>
                   )}
@@ -4162,70 +3849,76 @@ export default function RecruiterDashboard({
           {/* SUB-TAB 3: RECRUITER SCORING                               */}
           {/* ========================================================= */}
           {dashboardSubTab === 'scoring' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-              
+            <div className="flex flex-col gap-6">
+
               {/* 4 Executive Requirement KPI Summary Cards */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
-                
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4">
+
                 {/* 1. Total Job Requirements */}
-                <div className="card" style={{ padding: '1.25rem', borderRadius: '12px', borderLeft: '4px solid #6366f1', display: 'flex', alignItems: 'center', gap: '1.15rem' }}>
-                  <div style={{ padding: '0.7rem', borderRadius: '12px', backgroundColor: 'rgba(99, 102, 241, 0.1)', color: '#6366f1' }}>
+                <div className="crm-saas-card p-5 border-l-4 border-l-indigo-500 flex items-center gap-4">
+                  <div className="p-2.5 rounded-xl bg-indigo-500/10 text-indigo-500 shrink-0">
                     <Briefcase size={22} />
                   </div>
-                  <div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Total Job Requirements</div>
-                    <div style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '0.2rem' }}>
+                  <div className="min-w-0">
+                    <div className="text-xs text-muted font-semibold">Total Job Requirements</div>
+                    <div className="text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
                       {positionScoringData.totalRequirements}
                     </div>
-                    <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginTop: '0.1rem', fontWeight: 600 }}>
+                    <div className="text-[11px] text-muted mt-1 font-semibold tabular-nums">
                       {positionScoringData.totalOpenings} Total Openings Target
                     </div>
                   </div>
                 </div>
 
                 {/* 2. Overall Fulfillment Rate */}
-                <div className="card" style={{ padding: '1.25rem', borderRadius: '12px', borderLeft: '4px solid #10b981', display: 'flex', alignItems: 'center', gap: '1.15rem' }}>
-                  <div style={{ padding: '0.7rem', borderRadius: '12px', backgroundColor: 'rgba(16, 185, 129, 0.1)', color: '#10b981' }}>
+                <div className="crm-saas-card p-5 border-l-4 border-l-emerald-500 flex items-center gap-4">
+                  <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-500 shrink-0">
                     <CheckCircle2 size={22} />
                   </div>
-                  <div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Overall Fulfillment Rate</div>
-                    <div style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '0.2rem' }}>
+                  <div className="min-w-0">
+                    <div className="text-xs text-muted font-semibold">Overall Fulfillment Rate</div>
+                    <div className="text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
                       {positionScoringData.overallFulfillmentRate}%
                     </div>
-                    <div style={{ fontSize: '0.7rem', color: '#166534', marginTop: '0.1rem', fontWeight: 600 }}>
+                    <div className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1 font-semibold tabular-nums">
                       {positionScoringData.totalJoined} Hired / {positionScoringData.totalOpenings} Openings
                     </div>
                   </div>
                 </div>
 
                 {/* 3. Requirements Closed / Fulfilled */}
-                <div className="card" style={{ padding: '1.25rem', borderRadius: '12px', borderLeft: '4px solid #3b82f6', display: 'flex', alignItems: 'center', gap: '1.15rem' }}>
-                  <div style={{ padding: '0.7rem', borderRadius: '12px', backgroundColor: 'rgba(59, 130, 246, 0.1)', color: '#3b82f6' }}>
+                <div className="crm-saas-card p-5 border-l-4 border-l-blue-500 flex items-center gap-4">
+                  <div className="p-2.5 rounded-xl bg-blue-500/10 text-blue-500 shrink-0">
                     <Award size={22} />
                   </div>
-                  <div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600 }}>100% Fulfilled Requirements</div>
-                    <div style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '0.2rem' }}>
+                  <div className="min-w-0">
+                    <div className="text-xs text-muted font-semibold">100% Fulfilled Requirements</div>
+                    <div className="text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
                       {positionScoringData.fulfilledRequirementsCount}
                     </div>
-                    <div style={{ fontSize: '0.7rem', color: '#1e40af', marginTop: '0.1rem', fontWeight: 600 }}>
+                    <div className="text-[11px] text-blue-700 dark:text-blue-400 mt-1 font-semibold tabular-nums">
                       Out of {positionScoringData.totalRequirements} Total Positions
                     </div>
                   </div>
                 </div>
 
                 {/* 4. On-Time SLA Delivery % */}
-                <div className="card" style={{ padding: '1.25rem', borderRadius: '12px', borderLeft: `4px solid ${positionScoringData.overdueRequirementsCount > 0 ? '#f59e0b' : '#22c55e'}`, display: 'flex', alignItems: 'center', gap: '1.15rem' }}>
-                  <div style={{ padding: '0.7rem', borderRadius: '12px', backgroundColor: positionScoringData.overdueRequirementsCount > 0 ? 'rgba(245, 158, 11, 0.1)' : 'rgba(34, 197, 94, 0.1)', color: positionScoringData.overdueRequirementsCount > 0 ? '#f59e0b' : '#22c55e' }}>
+                <div className={`crm-saas-card p-5 border-l-4 flex items-center gap-4 ${
+                  positionScoringData.overdueRequirementsCount > 0 ? 'border-l-amber-500' : 'border-l-green-500'
+                }`}>
+                  <div className={`p-2.5 rounded-xl shrink-0 ${
+                    positionScoringData.overdueRequirementsCount > 0 ? 'bg-amber-500/10 text-amber-500' : 'bg-green-500/10 text-green-500'
+                  }`}>
                     <Clock size={22} />
                   </div>
-                  <div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600 }}>On-Time SLA Delivery</div>
-                    <div style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '0.2rem' }}>
+                  <div className="min-w-0">
+                    <div className="text-xs text-muted font-semibold">On-Time SLA Delivery</div>
+                    <div className="text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
                       {positionScoringData.onTimeRate}%
                     </div>
-                    <div style={{ fontSize: '0.7rem', color: positionScoringData.overdueRequirementsCount > 0 ? '#b45309' : '#166534', marginTop: '0.1rem', fontWeight: 600 }}>
+                    <div className={`text-[11px] mt-1 font-semibold tabular-nums ${
+                      positionScoringData.overdueRequirementsCount > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'
+                    }`}>
                       {positionScoringData.overdueRequirementsCount > 0 ? `⚠️ ${positionScoringData.overdueRequirementsCount} Overdue Deadline` : '✅ All Positions Within SLA'}
                     </div>
                   </div>
@@ -4234,20 +3927,20 @@ export default function RecruiterDashboard({
               </div>
 
               {/* Recruiter Requirement Delivery Scorecards Grid */}
-              <div className="card" style={{ padding: '1.25rem 1.5rem', borderRadius: '12px', border: '1px solid var(--border-light)', display: 'flex', flexDirection: 'column', gap: '1rem', backgroundColor: 'var(--bg-surface)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <Award size={18} style={{ color: '#6366f1' }} />
-                    <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+              <div className="crm-saas-card p-3 flex flex-col gap-2">
+                <div className="flex justify-between items-center flex-wrap gap-2">
+                  <div className="flex items-center gap-2">
+                    <Award size={18} className="text-indigo-500 shrink-0" />
+                    <h3 className="text-base font-bold m-0 text-ink">
                       Recruiter Requirement Delivery &amp; Fulfillment Scorecards
                     </h3>
                   </div>
-                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                  <span className="text-xs text-muted">
                     Assigned Job Requirements • Openings vs Hired • SLA Compliance
                   </span>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '1rem' }}>
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4">
                   {recruiterMetrics.map(rec => {
                     const recPositions = positionScoringData.allScoredPositions.filter(p => {
                       const pRec = (p.recruiter_assigned || '').trim().toLowerCase();
@@ -4261,76 +3954,61 @@ export default function RecruiterDashboard({
                     return (
                       <div
                         key={`score-rec-${rec.key}`}
-                        style={{
-                          padding: '1.15rem',
-                          borderRadius: '12px',
-                          border: '1px solid var(--border-light)',
-                          backgroundColor: 'var(--bg-surface)',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: '0.85rem',
-                          boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
-                        }}
+                        className="p-4 rounded-xl border border-solid border-line bg-surface flex flex-col gap-3.5 shadow-xs"
                       >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                            <div style={{
-                              width: '36px', height: '36px', borderRadius: '50%',
-                              backgroundColor: '#6366f1', color: '#ffffff',
-                              display: 'flex', alignItems: 'center', justifyContent: 'center',
-                              fontWeight: 800, fontSize: '0.88rem'
-                            }}>
+                        <div className="flex justify-between items-start gap-2">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-9 h-9 rounded-full bg-indigo-500 text-white flex items-center justify-center font-extrabold text-sm shrink-0">
                               {rec.name.substring(0, 2).toUpperCase()}
                             </div>
-                            <div>
-                              <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                            <div className="min-w-0">
+                              <div className="text-sm font-bold text-ink truncate">
                                 {rec.name}
                               </div>
-                              <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                              <div className="text-xs text-muted truncate">
                                 {rec.branch_code || 'General Staff'}
                               </div>
                             </div>
                           </div>
 
-                          <span style={{
-                            fontSize: '0.68rem', padding: '0.2rem 0.55rem', borderRadius: '12px',
-                            fontWeight: 700, backgroundColor: 'rgba(99, 102, 241, 0.1)', color: '#4338ca'
-                          }}>
+                          <span className="text-[11px] px-2.5 py-0.5 rounded-full font-bold bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 shrink-0 tabular-nums">
                             {recPositions.length} Requirements
                           </span>
                         </div>
 
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.4rem', padding: '0.5rem', backgroundColor: 'var(--bg-primary)', borderRadius: '8px', textAlign: 'center' }}>
+                        <div className="grid grid-cols-3 gap-1.5 p-2.5 bg-canvas rounded-lg text-center tabular-nums">
                           <div>
-                            <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)' }}>Openings Target</div>
-                            <div style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '0.1rem' }}>
+                            <div className="text-[10px] text-muted font-medium">Openings Target</div>
+                            <div className="text-base font-extrabold text-ink mt-0.5">
                               {recOpenings}
                             </div>
                           </div>
                           <div>
-                            <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)' }}>Hired / Joined</div>
-                            <div style={{ fontSize: '1rem', fontWeight: 800, color: '#166534', marginTop: '0.1rem' }}>
+                            <div className="text-[10px] text-muted font-medium">Hired / Joined</div>
+                            <div className="text-base font-extrabold text-emerald-700 dark:text-emerald-400 mt-0.5">
                               {recJoined}
                             </div>
                           </div>
                           <div>
-                            <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)' }}>Health Score</div>
-                            <div style={{ fontSize: '1rem', fontWeight: 800, color: '#4338ca', marginTop: '0.1rem' }}>
+                            <div className="text-[10px] text-muted font-medium">Health Score</div>
+                            <div className="text-base font-extrabold text-indigo-700 dark:text-indigo-400 mt-0.5">
                               {recAvgScore !== null ? `${recAvgScore}%` : '—'}
                             </div>
                           </div>
                         </div>
 
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.72rem' }}>
-                          <span style={{ color: 'var(--text-secondary)' }}>
-                            Fulfillment: <strong style={{ color: recFulfillment >= 80 ? '#166534' : '#b45309' }}>{recFulfillment}%</strong>
+                        <div className="flex justify-between items-center text-xs tabular-nums">
+                          <span className="text-muted">
+                            Fulfillment:{' '}
+                            <strong className={recFulfillment >= 80 ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}>
+                              {recFulfillment}%
+                            </strong>
                           </span>
-                          <span style={{
-                            fontSize: '0.68rem', padding: '0.15rem 0.45rem', borderRadius: '10px',
-                            fontWeight: 700,
-                            backgroundColor: rec.onTrackPct >= 90 ? '#dcfce7' : '#fee2e2',
-                            color: rec.onTrackPct >= 90 ? '#166534' : '#991b1b'
-                          }}>
+                          <span className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${
+                            rec.onTrackPct >= 90
+                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'
+                              : 'bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300'
+                          }`}>
                             {rec.onTrackPct}% SLA Compliance
                           </span>
                         </div>
@@ -4338,7 +4016,7 @@ export default function RecruiterDashboard({
                     );
                   })}
                   {recruiterMetrics.length === 0 && (
-                    <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-secondary)', gridColumn: '1 / -1' }}>
+                    <div className="p-8 text-center text-sm text-muted col-span-full">
                       No recruiters registered or assigned yet.
                     </div>
                   )}
@@ -4346,28 +4024,28 @@ export default function RecruiterDashboard({
               </div>
 
               {/* Comprehensive Created Job Requirements Scoring & Fulfillment Leaderboard */}
-              <div className="card" style={{ padding: '1.25rem 1.5rem', borderRadius: '12px', border: '1px solid var(--border-light)', display: 'flex', flexDirection: 'column', gap: '1rem', backgroundColor: 'var(--bg-surface)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+              <div className="crm-saas-card p-3 flex flex-col gap-2">
+                <div className="flex justify-between items-center flex-wrap gap-3">
                   <div>
-                    <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <Briefcase size={18} style={{ color: '#6366f1' }} /> Created Job Requirements Scoring &amp; Fulfillment Leaderboard
+                    <h3 className="text-base font-bold m-0 text-ink flex items-center gap-2">
+                      <Briefcase size={18} className="text-indigo-500 shrink-0" /> Created Job Requirements Scoring &amp; Fulfillment Leaderboard
                     </h3>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
+                    <div className="text-xs text-muted mt-1 tabular-nums">
                       Showing {positionScoringData.filteredPositions.length} of {positionScoringData.totalRequirements} created job requirements ranked by fulfillment rate, pipeline velocity &amp; deadline health.
                     </div>
                   </div>
 
                   {/* Search, Filter & Sort Controls */}
-                  <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <div className="flex gap-2 items-center flex-wrap">
                     {/* Search */}
-                    <div style={{ position: 'relative' }}>
-                      <Search size={14} style={{ position: 'absolute', left: '0.6rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
+                    <div className="relative">
+                      <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                       <input
                         type="text"
                         placeholder="Search requirement, role, dept..."
                         value={reqSearch}
                         onChange={(e) => setReqSearch(e.target.value)}
-                        style={{ padding: '0.45rem 0.6rem 0.45rem 2rem', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.8rem', minWidth: '200px', backgroundColor: 'var(--bg-surface)' }}
+                        className="crm-saas-input py-1.5 pr-2.5 pl-8 text-[13px] min-w-[200px] text-ink"
                       />
                     </div>
 
@@ -4375,7 +4053,7 @@ export default function RecruiterDashboard({
                     <select
                       value={reqFulfillmentFilter}
                       onChange={(e) => setReqFulfillmentFilter(e.target.value)}
-                      style={{ padding: '0.45rem 0.65rem', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.8rem', backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }}
+                      className="crm-saas-input py-1.5 px-2.5 text-[13px] text-ink"
                     >
                       <option value="All">All Requirements</option>
                       <option value="fulfilled">🏆 100% Fulfilled</option>
@@ -4388,7 +4066,7 @@ export default function RecruiterDashboard({
                     <select
                       value={reqDeptFilter}
                       onChange={(e) => setReqDeptFilter(e.target.value)}
-                      style={{ padding: '0.45rem 0.65rem', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.8rem', backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }}
+                      className="crm-saas-input py-1.5 px-2.5 text-[13px] text-ink"
                     >
                       <option value="All">All Departments</option>
                       {departments.map((d, idx) => (
@@ -4400,7 +4078,7 @@ export default function RecruiterDashboard({
                     <select
                       value={reqRecruiterFilter}
                       onChange={(e) => setReqRecruiterFilter(e.target.value)}
-                      style={{ padding: '0.45rem 0.65rem', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.8rem', backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }}
+                      className="crm-saas-input py-1.5 px-2.5 text-[13px] text-ink"
                     >
                       <option value="All">All Recruiters</option>
                       {recruiterMetrics.map(r => (
@@ -4412,7 +4090,7 @@ export default function RecruiterDashboard({
                     <select
                       value={reqSort}
                       onChange={(e) => setReqSort(e.target.value)}
-                      style={{ padding: '0.45rem 0.65rem', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.8rem', backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }}
+                      className="crm-saas-input py-1.5 px-2.5 text-[13px] text-ink"
                     >
                       <option value="score_desc">Highest Health Score (Top)</option>
                       <option value="score_asc">Lowest Health Score</option>
@@ -4424,115 +4102,105 @@ export default function RecruiterDashboard({
                 </div>
 
                 {/* Table */}
-                <div style={{ width: '100%', overflowX: 'auto', border: '1px solid var(--border-light)', borderRadius: '10px' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.82rem' }}>
-                    <thead>
-                      <tr style={{ backgroundColor: 'var(--bg-primary)', borderBottom: '1px solid var(--border-light)' }}>
-                        <th style={{ padding: '0.75rem 1rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Requirement &amp; Code</th>
-                        <th style={{ padding: '0.75rem 1rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Department &amp; Branch</th>
-                        <th style={{ padding: '0.75rem 1rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Assigned Recruiter</th>
-                        <th style={{ padding: '0.75rem 1rem', fontWeight: 700, color: 'var(--text-secondary)', textAlign: 'center' }}>Openings vs Hired</th>
-                        <th style={{ padding: '0.75rem 1rem', fontWeight: 700, color: 'var(--text-secondary)', textAlign: 'center' }}>Candidate Pipeline</th>
-                        <th style={{ padding: '0.75rem 1rem', fontWeight: 700, color: 'var(--text-secondary)', textAlign: 'center' }}>Target Deadline &amp; SLA</th>
-                        <th style={{ padding: '0.75rem 1rem', fontWeight: 700, color: 'var(--text-secondary)', textAlign: 'center' }}>Health Score &amp; Grade</th>
-                        <th style={{ padding: '0.75rem 1rem', fontWeight: 700, color: 'var(--text-secondary)', textAlign: 'center' }}>Stage</th>
-                        <th style={{ padding: '0.75rem 1rem', fontWeight: 700, color: 'var(--text-secondary)', textAlign: 'center' }}>Action</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {positionScoringData.filteredPositions.map((pos, idx) => {
+              <PagedWorkspaceDataTable
+                key={JSON.stringify([reqSearch, reqFulfillmentFilter, reqDeptFilter, reqRecruiterFilter, reqSort,
+                  dashDatePreset, dashStartDate, dashEndDate, dashBranchFilter, dashDeptFilter, dashPosFilter, dashRecruiterFilter, dashStatusFilter])}
+                id="recruiter_requirement_scores" label="Job requirement scores"
+                rows={positionScoringData.filteredPositions}
+                empty="No job requirements found matching the scoring filters."
+                columns={[
+                  ['requirement', 'Requirement & Code', 195], ['department', 'Department & Branch', 180],
+                  ['owner', 'Assigned Recruiter', 160], ['hired', 'Openings vs Hired', 130, 95, 'center'],
+                  ['pipeline', 'Candidate Pipeline', 185, 130, 'center'], ['sla', 'Target Deadline & SLA', 175, 120, 'center'],
+                  ['score', 'Health Score & Grade', 145, 100, 'center'], ['stage', 'Stage', 140, 95, 'center'],
+                  ['action', 'Action', 155, 120, 'center']
+                ]}>
+                {(pos, idx) => {
                         return (
-                          <tr 
+                          <tr
                             key={pos.id || `req-score-row-${idx}`}
-                            style={{ 
-                              borderBottom: '1px solid var(--border-light)',
-                              backgroundColor: idx % 2 === 0 ? 'transparent' : 'rgba(0,0,0,0.01)',
-                              transition: 'background-color 0.15s ease'
-                            }}
-                            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--bg-primary)'; }}
-                            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = idx % 2 === 0 ? 'transparent' : 'rgba(0,0,0,0.01)'; }}
+                            className={`hover:bg-canvas transition-colors ${idx % 2 === 1 ? 'bg-canvas/40' : ''}`}
                           >
                             {/* Requirement & Code */}
-                            <td style={{ padding: '0.75rem 1rem' }}>
-                              <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{pos.title}</div>
-                              <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontFamily: 'monospace' }}>
+                            <td className="px-4 py-3">
+                              <div className="font-bold text-ink">{pos.title}</div>
+                              <div className="text-[11px] text-muted font-mono">
                                 {pos.position_code || pos.id}
                               </div>
                             </td>
 
                             {/* Department & Branch */}
-                            <td style={{ padding: '0.75rem 1rem' }}>
-                              <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                            <td className="px-4 py-3">
+                              <div className="font-semibold text-ink">
                                 {pos.department || 'General'}
                               </div>
-                              <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
+                              <div className="text-[11px] text-muted">
                                 {pos.workspace_branch_code || pos.branch_code || 'All Branches'}
                               </div>
                             </td>
 
                             {/* Assigned Recruiter */}
-                            <td style={{ padding: '0.75rem 1rem' }}>
-                              <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                            <td className="px-4 py-3">
+                              <div className="font-semibold text-ink">
                                 {pos.recruiter_assigned || 'Unassigned'}
                               </div>
                             </td>
 
                             {/* Openings vs Hired Progress */}
-                            <td style={{ padding: '0.75rem 1rem', minWidth: '150px' }}>
-                              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', marginBottom: '0.25rem' }}>
-                                <span style={{ fontWeight: 700, color: pos.isFulfilled ? '#166534' : 'var(--text-primary)' }}>
+                            <td className="px-4 py-3 min-w-[150px] tabular-nums">
+                              <div className="flex justify-between text-xs mb-1">
+                                <span className={`font-bold ${pos.isFulfilled ? 'text-emerald-700 dark:text-emerald-400' : 'text-ink'}`}>
                                   {pos.joinedCount} / {pos.openings} Hired
                                 </span>
-                                <span style={{ fontWeight: 800, color: pos.isFulfilled ? '#166534' : 'var(--accent-color)' }}>
+                                <span className={`font-extrabold ${pos.isFulfilled ? 'text-emerald-700 dark:text-emerald-400' : 'text-accent'}`}>
                                   {pos.fulfillmentPct}%
                                 </span>
                               </div>
-                              <div style={{ width: '100%', height: '6px', backgroundColor: 'var(--border-light)', borderRadius: '3px', overflow: 'hidden' }}>
-                                <div style={{ 
-                                  width: `${pos.fulfillmentPct}%`, 
-                                  height: '100%', 
-                                  backgroundColor: pos.isFulfilled ? '#22c55e' : (pos.isOverdue ? '#ef4444' : 'var(--accent-color)'),
-                                  borderRadius: '3px',
-                                  transition: 'width 0.3s ease'
-                                }} />
+                              <div className="w-full h-1.5 bg-line rounded-full overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full transition-all duration-300 ${
+                                    pos.isFulfilled ? 'bg-green-500' : (pos.isOverdue ? 'bg-red-500' : 'bg-accent')
+                                  }`}
+                                  style={{ width: `${pos.fulfillmentPct}%` }}
+                                />
                               </div>
                             </td>
 
                             {/* Candidate Pipeline Depth */}
-                            <td style={{ padding: '0.75rem 1rem', textAlign: 'center' }}>
-                              <div style={{ display: 'flex', gap: '0.3rem', justifyContent: 'center', flexWrap: 'wrap' }}>
-                                <span title="Total Candidates" style={{ fontSize: '0.68rem', padding: '0.15rem 0.4rem', borderRadius: '4px', backgroundColor: 'var(--bg-primary)', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                            <td className="px-4 py-3 text-center tabular-nums">
+                              <div className="flex gap-1.5 justify-center flex-wrap">
+                                <span title="Total Candidates" className="text-[11px] px-1.5 py-0.5 rounded bg-canvas text-muted font-semibold">
                                   👥 {pos.totalApplicants}
                                 </span>
-                                <span title="Interviewed" style={{ fontSize: '0.68rem', padding: '0.15rem 0.4rem', borderRadius: '4px', backgroundColor: '#e0e7ff', color: '#3730a3', fontWeight: 600 }}>
+                                <span title="Interviewed" className="text-[11px] px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-300 font-semibold">
                                   🎤 {pos.interviewedCount}
                                 </span>
-                                <span title="Joined" style={{ fontSize: '0.68rem', padding: '0.15rem 0.4rem', borderRadius: '4px', backgroundColor: '#dcfce7', color: '#166534', fontWeight: 700 }}>
+                                <span title="Joined" className="text-[11px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-bold">
                                   ✅ {pos.joinedCount}
                                 </span>
                               </div>
                             </td>
 
                             {/* Target Deadline & SLA */}
-                            <td style={{ padding: '0.75rem 1rem', textAlign: 'center' }}>
-                              <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                            <td className="px-4 py-3 text-center tabular-nums">
+                              <div className="text-xs font-semibold text-ink">
                                 {pos.deadlineFormatted}
                               </div>
-                              <div style={{ marginTop: '0.2rem' }}>
+                              <div className="mt-1">
                                 {pos.isFulfilled ? (
-                                  <span style={{ fontSize: '0.68rem', padding: '0.15rem 0.45rem', borderRadius: '10px', backgroundColor: '#dcfce7', color: '#166534', fontWeight: 700 }}>
+                                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-bold">
                                     ✓ Fulfilled
                                   </span>
                                 ) : pos.isOverdue ? (
-                                  <span style={{ fontSize: '0.68rem', padding: '0.15rem 0.45rem', borderRadius: '10px', backgroundColor: '#fee2e2', color: '#991b1b', fontWeight: 700 }}>
+                                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300 font-bold">
                                     ⚠️ Overdue ({Math.abs(pos.daysRemaining || 0)}d)
                                   </span>
                                 ) : pos.daysRemaining !== null ? (
-                                  <span style={{ fontSize: '0.68rem', padding: '0.15rem 0.45rem', borderRadius: '10px', backgroundColor: '#fef3c7', color: '#b45309', fontWeight: 700 }}>
+                                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 font-bold">
                                     ⏳ {pos.daysRemaining} days left
                                   </span>
                                 ) : (
-                                  <span style={{ fontSize: '0.68rem', color: 'var(--text-secondary)' }}>
+                                  <span className="text-[11px] text-muted">
                                     Ongoing
                                   </span>
                                 )}
@@ -4540,62 +4208,43 @@ export default function RecruiterDashboard({
                             </td>
 
                             {/* Health Score & Grade */}
-                            <td style={{ padding: '0.75rem 1rem', textAlign: 'center' }}>
-                              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.2rem 0.55rem', borderRadius: '12px', backgroundColor: pos.gradeBg, color: pos.gradeColor, fontWeight: 700, fontSize: '0.72rem' }}>
+                            <td className="px-4 py-3 text-center tabular-nums">
+                              <div
+                                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-bold text-xs"
+                                style={{ backgroundColor: pos.gradeBg, color: pos.gradeColor }}
+                              >
                                 <span>{pos.gradeIcon}</span>
                                 <span>{pos.grade}</span>
                               </div>
-                              <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginTop: '0.2rem', fontWeight: 600 }}>
+                              <div className="text-[11px] text-muted mt-1 font-semibold">
                                 Score: {pos.totalScore} / 100
                               </div>
                             </td>
 
                             {/* Stage */}
-                            <td style={{ padding: '0.75rem 1rem', textAlign: 'center' }}>
-                              <span style={{
-                                fontSize: '0.7rem', padding: '0.2rem 0.45rem', borderRadius: '6px',
-                                backgroundColor: 'var(--bg-primary)', color: 'var(--text-secondary)', fontWeight: 700
-                              }}>
+                            <td className="px-4 py-3 text-center">
+                              <span className="text-[11px] px-2 py-0.5 rounded-md bg-canvas text-muted font-bold">
                                 {pos.status || 'S01'}
                               </span>
                             </td>
 
                             {/* Action */}
-                            <td style={{ padding: '0.75rem 1rem', textAlign: 'center' }}>
+                            <td className="px-4 py-3 text-center">
                               <button
+                                type="button"
                                 onClick={() => {
                                   setSelectedPositionForDetails(pos);
                                   setIsPositionDetailsOpen(true);
                                 }}
-                                style={{
-                                  padding: '0.35rem 0.75rem',
-                                  borderRadius: '6px',
-                                  border: '1px solid var(--accent-color)',
-                                  backgroundColor: 'rgba(99, 102, 241, 0.08)',
-                                  color: 'var(--accent-color)',
-                                  fontSize: '0.75rem',
-                                  fontWeight: 700,
-                                  cursor: 'pointer',
-                                  transition: 'all 0.15s ease'
-                                }}
+                                className="px-3 py-1.5 rounded-lg border border-solid border-accent bg-accent/10 hover:bg-accent hover:text-white text-accent text-xs font-bold cursor-pointer transition-colors"
                               >
                                 View Requirement
                               </button>
                             </td>
                           </tr>
                         );
-                      })}
-
-                      {positionScoringData.filteredPositions.length === 0 && (
-                        <tr>
-                          <td colSpan={9} style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
-                            No job requirements found matching the scoring filters.
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
+                }}
+              </PagedWorkspaceDataTable>
               </div>
 
             </div>
@@ -4604,27 +4253,27 @@ export default function RecruiterDashboard({
         </div>
       ) : selectedStage === 'S00' || selectedStage === 'S01' ? (
         /* ==================== TAB: JOB POSITIONS ==================== */
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', height: '100%' }}>
-          
+        <div className="flex min-w-0 flex-col gap-2 h-full">
+
           {/* Top Search & Filter Bar with Status & Priority Count Pills */}
-          <div className="card" style={{ padding: '0.85rem 1.15rem', display: 'flex', flexDirection: 'column', gap: '0.75rem', background: 'var(--bg-surface)' }}>
-            
+          <div className="crm-saas-card px-4 py-3.5 flex flex-col gap-3">
+
             {/* Top Row: Search & Dropdowns */}
-            <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
-              <div style={{ position: 'relative', flex: 1, minWidth: '220px' }}>
-                <Search size={16} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
-                <input 
-                  type="text" 
-                  placeholder="Search openings by role, position code (POS-xxxx), department, recruiter..." 
+            <div className="flex gap-3 items-center flex-wrap">
+              <div className="relative flex-1 min-w-[220px]">
+                <Search size={16} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
+                <input
+                  type="text"
+                  placeholder="Search openings by role, position code (POS-xxxx), department, recruiter..."
                   value={searchTerm}
                   onChange={e => setSearchTerm(e.target.value)}
-                  style={{ padding: '0.45rem 2rem 0.45rem 2rem', borderRadius: '8px', border: '1px solid var(--border-light)', width: '100%', fontSize: '0.85rem', boxSizing: 'border-box' }}
+                  className="crm-saas-input py-2 px-8 w-full text-[13px] box-border text-ink"
                 />
                 {searchTerm && (
-                  <button 
+                  <button
                     type="button"
-                    onClick={() => setSearchTerm('')} 
-                    style={{ position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', padding: '2px' }}
+                    onClick={() => setSearchTerm('')}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-0.5 flex items-center"
                     title="Clear search"
                   >
                     <X size={14} />
@@ -4632,12 +4281,12 @@ export default function RecruiterDashboard({
                 )}
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', minWidth: '180px' }}>
-                <Filter size={15} style={{ color: 'var(--text-secondary)' }} />
-                <select 
-                  value={selectedPositionFilter} 
-                  onChange={e => setSelectedPositionFilter(e.target.value)} 
-                  style={{ padding: '0.45rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', width: '100%', fontSize: '0.83rem', backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }}
+              <div className="flex items-center gap-1.5 min-w-[180px]">
+                <Filter size={15} className="text-muted shrink-0" />
+                <select
+                  value={selectedPositionFilter}
+                  onChange={e => setSelectedPositionFilter(e.target.value)}
+                  className="crm-saas-input py-1.5 px-3 w-full text-[13px] text-ink"
                 >
                   <option value="All">All Job Positions</option>
                   {positions.map(p => {
@@ -4651,12 +4300,12 @@ export default function RecruiterDashboard({
                 </select>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', minWidth: '170px' }}>
-                <Users size={15} style={{ color: 'var(--text-secondary)' }} />
-                <select 
-                  value={selectedRecruiterFilter} 
-                  onChange={e => setSelectedRecruiterFilter(e.target.value)} 
-                  style={{ padding: '0.45rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', width: '100%', fontSize: '0.83rem', backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }}
+              <div className="flex items-center gap-1.5 min-w-[170px]">
+                <Users size={15} className="text-muted shrink-0" />
+                <select
+                  value={selectedRecruiterFilter}
+                  onChange={e => setSelectedRecruiterFilter(e.target.value)}
+                  className="crm-saas-input py-1.5 px-3 w-full text-[13px] text-ink"
                 >
                   <option value="All">All Recruiters ({recruitersList.length})</option>
                   {recruitersList.map((r, idx) => {
@@ -4674,61 +4323,43 @@ export default function RecruiterDashboard({
               </div>
 
               {isAnyCandidateFilterActive && (
-                <button 
+                <button
                   type="button"
-                  onClick={handleClearCandidateFilters} 
-                  style={{ 
-                    padding: '0.45rem 0.85rem', borderRadius: '8px', 
-                    border: '1px solid var(--border-light)', background: 'var(--bg-surface-variant)', 
-                    color: 'var(--text-secondary)', fontSize: '0.8rem', fontWeight: 600, 
-                    cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' 
-                  }}
+                  onClick={handleClearCandidateFilters}
+                  className="crm-saas-btn-secondary px-3 py-1.5 text-xs font-semibold"
                   title="Reset all active filters"
                 >
                   <RotateCcw size={13} /> Reset
                 </button>
               )}
 
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600, marginLeft: 'auto', whiteSpace: 'nowrap' }}>
-                Showing <strong>{filteredPositions.length}</strong> of {stagePositionsPool.length} openings
+              <div className="text-[13px] text-muted font-semibold ml-auto whitespace-nowrap tabular-nums">
+                Showing <strong className="text-ink">{filteredPositions.length}</strong> of {stagePositionsPool.length} openings
               </div>
             </div>
 
             {/* Bottom Row: Status / Urgency Count Pills */}
-            <div style={{ display: 'flex', gap: '0.5rem', overflowX: 'auto', paddingBottom: '0.15rem', alignItems: 'center', scrollbarWidth: 'thin' }}>
-              <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px', whiteSpace: 'nowrap' }}>
+            <div className="flex gap-2 overflow-x-auto pb-0.5 items-center">
+              <span className="text-[11px] font-bold text-muted uppercase tracking-wider whitespace-nowrap">
                 Status / Priority:
               </span>
-              
+
               {/* All Openings / Requirements Pill */}
               <button
                 type="button"
                 onClick={() => setSelectedStatusFilter('All')}
-                style={{
-                  padding: '0.3rem 0.75rem',
-                  borderRadius: '20px',
-                  fontSize: '0.78rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  border: selectedStatusFilter === 'All' ? '1px solid var(--accent-color, #2563eb)' : '1px solid var(--border-light)',
-                  background: selectedStatusFilter === 'All' ? 'var(--accent-color, #2563eb)' : 'var(--bg-surface-variant, #f8fafc)',
-                  color: selectedStatusFilter === 'All' ? '#ffffff' : 'var(--text-primary)',
-                  whiteSpace: 'nowrap',
-                  transition: 'all 0.15s ease'
-                }}
+                className={`px-3 py-1 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid whitespace-nowrap transition-all tabular-nums ${
+                  selectedStatusFilter === 'All'
+                    ? 'border-accent bg-accent text-white'
+                    : 'border-line bg-canvas text-ink hover:border-line-strong'
+                }`}
               >
                 <span>{selectedStage === 'S00' ? 'All Requirements' : 'All Openings'}</span>
-                <span style={{
-                  padding: '0.1rem 0.45rem',
-                  borderRadius: '10px',
-                  fontSize: '0.7rem',
-                  fontWeight: 700,
-                  background: selectedStatusFilter === 'All' ? 'rgba(255,255,255,0.25)' : 'var(--bg-surface, #fff)',
-                  color: selectedStatusFilter === 'All' ? '#ffffff' : 'var(--text-secondary)'
-                }}>
+                <span className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold ${
+                  selectedStatusFilter === 'All'
+                    ? 'bg-white/25 text-white'
+                    : 'bg-surface text-muted'
+                }`}>
                   {stagePositionsPool.length}
                 </span>
               </button>
@@ -4757,38 +4388,22 @@ export default function RecruiterDashboard({
                         key={opt.key}
                         type="button"
                         onClick={() => setSelectedStatusFilter(curr => curr === opt.key ? 'All' : opt.key)}
-                        style={{
-                          padding: '0.3rem 0.75rem',
-                          borderRadius: '20px',
-                          fontSize: '0.78rem',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.4rem',
-                          border: isActive ? `1px solid ${opt.color}` : '1px solid var(--border-light)',
-                          background: isActive ? opt.color : 'var(--bg-surface-variant, #f8fafc)',
-                          color: isActive ? '#ffffff' : 'var(--text-primary)',
-                          whiteSpace: 'nowrap',
-                          transition: 'all 0.15s ease'
-                        }}
+                        className={`px-3 py-1 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid whitespace-nowrap transition-all tabular-nums ${
+                          isActive ? 'text-white' : 'border-line bg-canvas text-ink hover:border-line-strong'
+                        }`}
+                        style={isActive ? { borderColor: opt.color, backgroundColor: opt.color } : undefined}
                       >
                         <span>{opt.label}</span>
-                        <span style={{
-                          padding: '0.1rem 0.45rem',
-                          borderRadius: '10px',
-                          fontSize: '0.7rem',
-                          fontWeight: 700,
-                          background: isActive ? 'rgba(255,255,255,0.25)' : 'var(--bg-surface, #fff)',
-                          color: isActive ? '#ffffff' : 'var(--text-secondary)'
-                        }}>
+                        <span className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold ${
+                          isActive ? 'bg-white/25 text-white' : 'bg-surface text-muted'
+                        }`}>
                           {count}
                         </span>
                       </button>
                     );
                   })}
 
-                  <div style={{ width: '1px', height: '16px', background: 'var(--border-light)', margin: '0 0.2rem' }} />
+                  <div className="w-px h-4 bg-line mx-1 shrink-0" />
 
                   {/* S01 Secondary Urgency & Assignment Pills */}
                   {[
@@ -4809,31 +4424,15 @@ export default function RecruiterDashboard({
                         key={opt.key}
                         type="button"
                         onClick={() => setSelectedStatusFilter(curr => curr === opt.key ? 'All' : opt.key)}
-                        style={{
-                          padding: '0.3rem 0.75rem',
-                          borderRadius: '20px',
-                          fontSize: '0.78rem',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.4rem',
-                          border: isActive ? `1px solid ${opt.color}` : '1px solid var(--border-light)',
-                          background: isActive ? opt.color : 'var(--bg-surface-variant, #f8fafc)',
-                          color: isActive ? '#ffffff' : 'var(--text-primary)',
-                          whiteSpace: 'nowrap',
-                          transition: 'all 0.15s ease'
-                        }}
+                        className={`px-3 py-1 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid whitespace-nowrap transition-all tabular-nums ${
+                          isActive ? 'text-white' : 'border-line bg-canvas text-ink hover:border-line-strong'
+                        }`}
+                        style={isActive ? { borderColor: opt.color, backgroundColor: opt.color } : undefined}
                       >
                         <span>{opt.label}</span>
-                        <span style={{
-                          padding: '0.1rem 0.45rem',
-                          borderRadius: '10px',
-                          fontSize: '0.7rem',
-                          fontWeight: 700,
-                          background: isActive ? 'rgba(255,255,255,0.25)' : 'var(--bg-surface, #fff)',
-                          color: isActive ? '#ffffff' : 'var(--text-secondary)'
-                        }}>
+                        <span className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold ${
+                          isActive ? 'bg-white/25 text-white' : 'bg-surface text-muted'
+                        }`}>
                           {count}
                         </span>
                       </button>
@@ -4863,31 +4462,15 @@ export default function RecruiterDashboard({
                         key={opt.key}
                         type="button"
                         onClick={() => setSelectedStatusFilter(curr => curr === opt.key ? 'All' : opt.key)}
-                        style={{
-                          padding: '0.3rem 0.75rem',
-                          borderRadius: '20px',
-                          fontSize: '0.78rem',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.4rem',
-                          border: isActive ? `1px solid ${opt.color}` : '1px solid var(--border-light)',
-                          background: isActive ? opt.color : 'var(--bg-surface-variant, #f8fafc)',
-                          color: isActive ? '#ffffff' : 'var(--text-primary)',
-                          whiteSpace: 'nowrap',
-                          transition: 'all 0.15s ease'
-                        }}
+                        className={`px-3 py-1 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid whitespace-nowrap transition-all tabular-nums ${
+                          isActive ? 'text-white' : 'border-line bg-canvas text-ink hover:border-line-strong'
+                        }`}
+                        style={isActive ? { borderColor: opt.color, backgroundColor: opt.color } : undefined}
                       >
                         <span>{opt.label}</span>
-                        <span style={{
-                          padding: '0.1rem 0.45rem',
-                          borderRadius: '10px',
-                          fontSize: '0.7rem',
-                          fontWeight: 700,
-                          background: isActive ? 'rgba(255,255,255,0.25)' : 'var(--bg-surface, #fff)',
-                          color: isActive ? '#ffffff' : 'var(--text-secondary)'
-                        }}>
+                        <span className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold ${
+                          isActive ? 'bg-white/25 text-white' : 'bg-surface text-muted'
+                        }`}>
                           {count}
                         </span>
                       </button>
@@ -4900,135 +4483,134 @@ export default function RecruiterDashboard({
           </div>
 
           {/* Job Positions Table Wrapper */}
-          <div style={{ width: '100%', overflow: 'auto', maxHeight: 'calc(100vh - 310px)', minHeight: '380px', backgroundColor: 'var(--bg-surface)', borderRadius: '12px', border: '1px solid var(--border-light)', position: 'relative' }}>
+          <div className="min-w-0 w-full overflow-auto max-h-[clamp(15rem,60dvh,46rem)] bg-surface rounded-xl border border-solid border-line relative shadow-xs">
           {filteredPositions.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-secondary)' }}>
-              <h3>No Job Openings in this stage</h3>
-              <p>Either create a new position or shift existing positions to change their status.</p>
+            <div className="text-center p-12 text-muted">
+              <h3 className="text-base font-bold text-ink m-0 mb-1.5">No Job Openings in this stage</h3>
+              <p className="text-sm m-0">Either create a new position or shift existing positions to change their status.</p>
             </div>
           ) : (
-            <MobileTableView id="Recruiter/RecruiterDashboard-1" hideToggle={true} view={recruiterTableView}><table style={{ width: '100%', minWidth: `${getPosTotalTableWidth()}px`, borderCollapse: 'collapse', textAlign: 'left', tableLayout: 'fixed' }}>
-              <thead style={{ position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)' }}>
-                <tr style={{ backgroundColor: 'var(--bg-surface)', borderBottom: '1px solid var(--border-light)' }}>
-                  <th style={{ width: `${posColWidths.actions || 140}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', textAlign: 'center', position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', paddingRight: '8px' }}>
-                      <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Actions</span>
+            <MobileTableView id="Recruiter/RecruiterDashboard-1" hideToggle={true} view={recruiterTableView}><table data-column-resize-managed="true" className="w-full border-collapse text-left table-fixed" style={{ minWidth: `${getPosTotalTableWidth() - (selectedStage === 'S01' ? 0 : posColWidths.apply_link)}px` }}>
+              <thead className="sticky top-0 z-10 bg-surface">
+                <tr className="bg-surface border-b border-solid border-line">
+                  <th style={{ width: `${posColWidths.actions || 140}px` }} className="px-3 py-2 text-[13px] font-bold text-muted text-center sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
+                    <div className="flex items-center justify-center pr-2">
+                      <span className="whitespace-normal break-words leading-snug">Actions</span>
                     </div>
                     <ColumnResizer colKey="actions" isResizing={posResizingCol === 'actions'} onResizeStart={handlePosResizeStart} onReset={resetPosColWidth} />
                   </th>
-                  <th style={{ width: `${posColWidths.title}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                      <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Job Title</span>
+                  <th style={{ width: `${posColWidths.title}px` }} className="px-3 py-2 text-[13px] font-bold text-muted sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
+                    <div className="flex items-center justify-between pr-2">
+                      <span className="whitespace-normal break-words leading-snug">Job Title</span>
                     </div>
                     <ColumnResizer colKey="title" isResizing={posResizingCol === 'title'} onResizeStart={handlePosResizeStart} onReset={resetPosColWidth} />
                   </th>
-                  <th style={{ width: `${posColWidths.position_id}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                      <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Position Code</span>
+                  <th style={{ width: `${posColWidths.position_id}px` }} className="px-3 py-2 text-[13px] font-bold text-muted sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
+                    <div className="flex items-center justify-between pr-2">
+                      <span className="whitespace-normal break-words leading-snug">Position Code</span>
                     </div>
                     <ColumnResizer colKey="position_id" isResizing={posResizingCol === 'position_id'} onResizeStart={handlePosResizeStart} onReset={resetPosColWidth} />
                   </th>
-                  <th style={{ width: `${posColWidths.department}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                      <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Department</span>
+                  <th style={{ width: `${posColWidths.department}px` }} className="px-3 py-2 text-[13px] font-bold text-muted sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
+                    <div className="flex items-center justify-between pr-2">
+                      <span className="whitespace-normal break-words leading-snug">Department</span>
                     </div>
                     <ColumnResizer colKey="department" isResizing={posResizingCol === 'department'} onResizeStart={handlePosResizeStart} onReset={resetPosColWidth} />
                   </th>
-                  <th style={{ width: `${posColWidths.branch || 180}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                      <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Branch / Plant</span>
+                  <th style={{ width: `${posColWidths.branch || 180}px` }} className="px-3 py-2 text-[13px] font-bold text-muted sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
+                    <div className="flex items-center justify-between pr-2">
+                      <span className="whitespace-normal break-words leading-snug">Branch / Plant</span>
                     </div>
                     <ColumnResizer colKey="branch" isResizing={posResizingCol === 'branch'} onResizeStart={handlePosResizeStart} onReset={resetPosColWidth} />
                   </th>
-                  <th style={{ width: `${posColWidths.openings}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                      <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Openings</span>
+                  <th style={{ width: `${posColWidths.openings}px` }} className="px-3 py-2 text-[13px] font-bold text-muted sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
+                    <div className="flex items-center justify-between pr-2">
+                      <span className="whitespace-normal break-words leading-snug">Openings</span>
                     </div>
                     <ColumnResizer colKey="openings" isResizing={posResizingCol === 'openings'} onResizeStart={handlePosResizeStart} onReset={resetPosColWidth} />
                   </th>
-                  <th style={{ width: `${posColWidths.salary}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                      <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Salary Range</span>
+                  <th style={{ width: `${posColWidths.salary}px` }} className="px-3 py-2 text-[13px] font-bold text-muted sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
+                    <div className="flex items-center justify-between pr-2">
+                      <span className="whitespace-normal break-words leading-snug">Salary Range</span>
                     </div>
                     <ColumnResizer colKey="salary" isResizing={posResizingCol === 'salary'} onResizeStart={handlePosResizeStart} onReset={resetPosColWidth} />
                   </th>
-                  <th style={{ width: `${posColWidths.status}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                      <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Stage</span>
+                  <th style={{ width: `${posColWidths.status}px` }} className="px-3 py-2 text-[13px] font-bold text-muted sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
+                    <div className="flex items-center justify-between pr-2">
+                      <span className="whitespace-normal break-words leading-snug">Stage</span>
                     </div>
                     <ColumnResizer colKey="status" isResizing={posResizingCol === 'status'} onResizeStart={handlePosResizeStart} onReset={resetPosColWidth} />
                   </th>
-                  <th style={{ width: `${posColWidths.posting_status || 160}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                      <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>{selectedStage === 'S01' ? '📢 Posting Status' : 'Requirement Status'}</span>
+                  <th style={{ width: `${posColWidths.posting_status || 160}px` }} className="px-3 py-2 text-[13px] font-bold text-muted sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
+                    <div className="flex items-center justify-between pr-2">
+                      <span className="whitespace-normal break-words leading-snug">{selectedStage === 'S01' ? '📢 Posting Status' : 'Requirement Status'}</span>
                     </div>
                     <ColumnResizer colKey="posting_status" isResizing={posResizingCol === 'posting_status'} onResizeStart={handlePosResizeStart} onReset={resetPosColWidth} />
                   </th>
-                  <th style={{ width: `${posColWidths.posting_sources || 220}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                      <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>{selectedStage === 'S01' ? '🌐 Posting Channels' : 'Stage Details / Remarks'}</span>
+                  <th style={{ width: `${posColWidths.posting_sources || 220}px` }} className="px-3 py-2 text-[13px] font-bold text-muted sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
+                    <div className="flex items-center justify-between pr-2">
+                      <span className="whitespace-normal break-words leading-snug">{selectedStage === 'S01' ? '🌐 Posting Channels' : 'Stage Details / Remarks'}</span>
                     </div>
                     <ColumnResizer colKey="posting_sources" isResizing={posResizingCol === 'posting_sources'} onResizeStart={handlePosResizeStart} onReset={resetPosColWidth} />
                   </th>
-                  <th style={{ width: `${posColWidths.jd}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                      <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Job Description (JD)</span>
+                  <th style={{ width: `${posColWidths.jd}px` }} className="px-3 py-2 text-[13px] font-bold text-muted sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
+                    <div className="flex items-center justify-between pr-2">
+                      <span className="whitespace-normal break-words leading-snug">Job Description (JD)</span>
                     </div>
                     <ColumnResizer colKey="jd" isResizing={posResizingCol === 'jd'} onResizeStart={handlePosResizeStart} onReset={resetPosColWidth} />
                   </th>
                   {selectedStage === 'S01' && (
-                    <th style={{ width: `${posColWidths.apply_link}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                        <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>🔗 Apply Link</span>
+                    <th style={{ width: `${posColWidths.apply_link}px` }} className="px-3 py-2 text-[13px] font-bold text-muted sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
+                      <div className="flex items-center justify-between pr-2">
+                        <span className="whitespace-normal break-words leading-snug">🔗 Apply Link</span>
                       </div>
                       <ColumnResizer colKey="apply_link" isResizing={posResizingCol === 'apply_link'} onResizeStart={handlePosResizeStart} onReset={resetPosColWidth} />
                     </th>
                   )}
-                  <th style={{ width: `${posColWidths.deadline}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                      <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Deadline</span>
+                  <th style={{ width: `${posColWidths.deadline}px` }} className="px-3 py-2 text-[13px] font-bold text-muted sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
+                    <div className="flex items-center justify-between pr-2">
+                      <span className="whitespace-normal break-words leading-snug">Deadline</span>
                     </div>
                     <ColumnResizer colKey="deadline" isResizing={posResizingCol === 'deadline'} onResizeStart={handlePosResizeStart} onReset={resetPosColWidth} />
                   </th>
-                  <th style={{ width: `${posColWidths.planned_tat || 155}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                      <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>⏱️ Planned Target (IST)</span>
+                  <th style={{ width: `${posColWidths.planned_tat || 155}px` }} className="px-3 py-2 text-[13px] font-bold text-muted sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
+                    <div className="flex items-center justify-between pr-2">
+                      <span className="whitespace-normal break-words leading-snug">⏱️ Planned Target (IST)</span>
                     </div>
                     <ColumnResizer colKey="planned_tat" isResizing={posResizingCol === 'planned_tat'} onResizeStart={handlePosResizeStart} onReset={resetPosColWidth} />
                   </th>
-                  <th style={{ width: `${posColWidths.actual_logged || 155}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                      <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>📅 Actual Logged (IST)</span>
+                  <th style={{ width: `${posColWidths.actual_logged || 155}px` }} className="px-3 py-2 text-[13px] font-bold text-muted sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
+                    <div className="flex items-center justify-between pr-2">
+                      <span className="whitespace-normal break-words leading-snug">📅 Actual Logged (IST)</span>
                     </div>
                     <ColumnResizer colKey="actual_logged" isResizing={posResizingCol === 'actual_logged'} onResizeStart={handlePosResizeStart} onReset={resetPosColWidth} />
                   </th>
-                  <th style={{ width: `${posColWidths.delay_status || 145}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                      <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>⚡ Delay Status</span>
+                  <th style={{ width: `${posColWidths.delay_status || 145}px` }} className="px-3 py-2 text-[13px] font-bold text-muted sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
+                    <div className="flex items-center justify-between pr-2">
+                      <span className="whitespace-normal break-words leading-snug">⚡ Delay Status</span>
                     </div>
                     <ColumnResizer colKey="delay_status" isResizing={posResizingCol === 'delay_status'} onResizeStart={handlePosResizeStart} onReset={resetPosColWidth} />
                   </th>
-                  <th style={{ width: `${posColWidths.interviewer}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                      <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Interviewer</span>
+                  <th style={{ width: `${posColWidths.interviewer}px` }} className="px-3 py-2 text-[13px] font-bold text-muted sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
+                    <div className="flex items-center justify-between pr-2">
+                      <span className="whitespace-normal break-words leading-snug">Interviewer</span>
                     </div>
                     <ColumnResizer colKey="interviewer" isResizing={posResizingCol === 'interviewer'} onResizeStart={handlePosResizeStart} onReset={resetPosColWidth} />
                   </th>
-                  <th style={{ width: `${posColWidths.recruiter}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                      <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>🎯 Recruiter Assigned</span>
+                  <th style={{ width: `${posColWidths.recruiter}px` }} className="px-3 py-2 text-[13px] font-bold text-muted sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
+                    <div className="flex items-center justify-between pr-2">
+                      <span className="whitespace-normal break-words leading-snug">🎯 Recruiter Assigned</span>
                     </div>
                     <ColumnResizer colKey="recruiter" isResizing={posResizingCol === 'recruiter'} onResizeStart={handlePosResizeStart} onReset={resetPosColWidth} />
                   </th>
-                  <th style={{ width: `${posColWidths.created_by}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                      <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Created By</span>
+                  <th style={{ minWidth: RECRUITER_POSITIONS_MIN_COL_WIDTHS.created_by }} className="px-3 py-2 text-[13px] font-bold text-muted sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
+                    <div className="flex items-center justify-between pr-2">
+                      <span className="whitespace-normal break-words leading-snug">Created By</span>
                     </div>
-                    <ColumnResizer colKey="created_by" isResizing={posResizingCol === 'created_by'} onResizeStart={handlePosResizeStart} onReset={resetPosColWidth} />
                   </th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-line">
                 {paginatedPositions.map(pos => {
                   const posDeadlineObj = pos.deadline_date ? new Date(pos.deadline_date) : null;
                   const posCreatedObj = pos.created_at ? new Date(pos.created_at) : null;
@@ -5039,47 +4621,36 @@ export default function RecruiterDashboard({
                   const posDelay = getSlaDelayInfo(posPlannedObj, pos.status === 'S01' ? posActualObj : null);
 
                   return (
-                    <tr key={pos.id} style={{ borderBottom: '1px solid var(--border-light)', transition: 'background-color 0.2s' }}>
-                      <td style={{ width: `${posColWidths.actions || 140}px`, padding: '0.65rem 0.75rem', textAlign: 'center', boxSizing: 'border-box', verticalAlign: 'top' }}>
-                        <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: '0.35rem', justifyContent: 'center' }}>
+                    <tr key={pos.id} className="hover:bg-canvas/70 transition-colors">
+                      <td style={{ width: `${posColWidths.actions || 140}px` }} className="px-3 py-2.5 text-center box-border align-top">
+                        <div className="inline-flex flex-col items-center gap-1.5 justify-center">
                           {/* 👁️ Position Details */}
                           <button
+                            type="button"
                             onClick={() => { setSelectedPositionForDetails(pos); setIsPositionDetailsOpen(true); }}
                             title="👁️ View Full Position Specs & Linked Applicants"
-                            style={{
-                              padding: '0.35rem 0.55rem', borderRadius: '6px',
-                              border: '1px solid var(--border-light)', background: 'var(--bg-surface)',
-                              cursor: 'pointer', fontSize: '0.85rem', lineHeight: 1
-                            }}
+                            className="px-2 py-1.5 rounded-md border border-solid border-line bg-surface hover:bg-canvas cursor-pointer text-sm leading-none transition-colors"
                           >
                             👁️
                           </button>
 
                           {/* 👤+ Add Candidate */}
                           <button
+                            type="button"
                             onClick={() => handleOpenAddCandidateForPosition(pos)}
                             title="👤+ Add Candidate for this Job Opening"
-                            style={{
-                              padding: '0.35rem 0.55rem', borderRadius: '6px',
-                              border: '1px solid #10b981', background: '#ecfdf5',
-                              color: '#065f46', cursor: 'pointer', fontSize: '0.85rem', lineHeight: 1
-                            }}
+                            className="px-2 py-1.5 rounded-md border border-solid border-emerald-500 bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 cursor-pointer text-sm leading-none transition-colors"
                           >
                             👤+
                           </button>
 
                           {/* ✏️ Edit */}
                           <button
+                            type="button"
                             onClick={() => handleOpenEditPosition(pos)}
                             disabled={!canEditStage(pos.status)}
                             title="✏️ Edit Position"
-                            style={{
-                              padding: '0.35rem 0.55rem', borderRadius: '6px',
-                              border: '1px solid #6366f1', background: 'var(--bg-surface)',
-                              cursor: !canEditStage(pos.status) ? 'not-allowed' : 'pointer',
-                              opacity: !canEditStage(pos.status) ? 0.5 : 1,
-                              fontSize: '0.85rem', lineHeight: 1
-                            }}
+                            className="px-2 py-1.5 rounded-md border border-solid border-indigo-500 bg-surface hover:bg-indigo-50 dark:hover:bg-indigo-500/15 text-sm leading-none transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             ✏️
                           </button>
@@ -5087,77 +4658,65 @@ export default function RecruiterDashboard({
                           {/* 🙋 Claim / 🔓 Release */}
                           {(!pos.recruiter_assigned || pos.recruiter_assigned === 'All') ? (
                             <button
+                              type="button"
                               onClick={() => handleClaimPosition(pos.id)}
                               disabled={!canEditStage(pos.status)}
                               title="🙋 Claim this Position"
-                              style={{
-                                padding: '0.35rem 0.55rem', borderRadius: '6px',
-                                border: '1px solid #10b981', background: '#10b981',
-                                color: 'white', cursor: !canEditStage(pos.status) ? 'not-allowed' : 'pointer',
-                                opacity: !canEditStage(pos.status) ? 0.5 : 1,
-                                fontSize: '0.85rem', lineHeight: 1
-                              }}
+                              className="px-2 py-1.5 rounded-md border border-solid border-emerald-500 bg-emerald-500 hover:bg-emerald-600 text-white text-sm leading-none transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                             >
                               🙋
                             </button>
                           ) : (pos.recruiter_assigned?.toLowerCase().trim() === (userName || '').toLowerCase().trim()) ? (
                             <button
+                              type="button"
                               onClick={() => { setSelectedPositionForDetails(pos); setIsPositionDetailsOpen(true); }}
                               disabled={!canEditStage(pos.status)}
                               title="🔓 Release Position back to Open Pool"
-                              style={{
-                                padding: '0.35rem 0.55rem', borderRadius: '6px',
-                                border: '1px solid #f97316', background: '#fff7ed',
-                                color: '#c2410c', cursor: !canEditStage(pos.status) ? 'not-allowed' : 'pointer',
-                                opacity: !canEditStage(pos.status) ? 0.5 : 1,
-                                fontSize: '0.85rem', lineHeight: 1
-                              }}
+                              className="px-2 py-1.5 rounded-md border border-solid border-orange-500 bg-orange-50 dark:bg-orange-500/15 text-orange-700 dark:text-orange-300 text-sm leading-none transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                             >
                               🔓
                             </button>
                           ) : null}
                         </div>
                       </td>
-                      <td style={{ width: `${posColWidths.title}px`, padding: '0.85rem 1rem', fontSize: '0.85rem', color: 'var(--text-primary)', boxSizing: 'border-box', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.3, verticalAlign: 'top' }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                          <span style={{ fontWeight: 700 }} title={pos.title}>{pos.title}</span>
-                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.25rem', alignItems: 'center' }}>
+                      <td style={{ width: `${posColWidths.title}px` }} className="px-4 py-3 text-[13px] text-ink box-border whitespace-normal break-words leading-snug align-top">
+                        <div className="flex flex-col gap-1.5">
+                          <span className="font-bold text-ink" title={pos.title}>{pos.title}</span>
+                          <div className="flex flex-wrap gap-1 items-center">
                             {pos.urgency && (
-                              <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.12rem 0.35rem', borderRadius: '4px', background: 'var(--bg-primary)', border: '1px solid var(--border-light)' }}>
+                              <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-canvas border border-solid border-line">
                                 {pos.urgency}
                               </span>
                             )}
                             {pos.job_type && (
-                              <span style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', padding: '0.12rem 0.35rem', borderRadius: '4px', background: 'var(--bg-primary)', border: '1px solid var(--border-light)' }}>
+                              <span className="text-[11px] text-muted px-1.5 py-0.5 rounded bg-canvas border border-solid border-line">
                                 💼 {pos.job_type}
                               </span>
                             )}
                             {pos.vacancy_reason && (
-                              <span style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', padding: '0.12rem 0.35rem', borderRadius: '4px', background: 'var(--bg-primary)', border: '1px solid var(--border-light)' }}>
+                              <span className="text-[11px] text-muted px-1.5 py-0.5 rounded bg-canvas border border-solid border-line">
                                 🏷️ {pos.vacancy_reason}
                               </span>
                             )}
                             {pos.experience_required && pos.experience_required !== 'Any Experience' && (
-                              <span style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', padding: '0.12rem 0.35rem', borderRadius: '4px', background: 'var(--bg-primary)', border: '1px solid var(--border-light)' }}>
+                              <span className="text-[11px] text-muted px-1.5 py-0.5 rounded bg-canvas border border-solid border-line">
                                 ⏳ {pos.experience_required}
                               </span>
                             )}
                           </div>
                         </div>
                       </td>
-                      <td style={{ width: `${posColWidths.position_id}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', fontFamily: 'monospace', color: 'var(--text-secondary)', boxSizing: 'border-box', verticalAlign: 'top' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', overflow: 'hidden' }}>
-                          <span style={{ textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }} title={`Full ID: ${pos.id}`}>{pos.id ? `POS-${pos.id.substring(0, 8).toUpperCase()}` : 'N/A'}</span>
+                      <td style={{ width: `${posColWidths.position_id}px` }} className="px-4 py-3 text-xs font-mono text-muted box-border align-top">
+                        <div className="flex items-center gap-1 overflow-hidden">
+                          <span className="truncate" title={`Full ID: ${pos.id}`}>{pos.id ? `POS-${pos.id.substring(0, 8).toUpperCase()}` : 'N/A'}</span>
                           {pos.id && (
                             <button
+                              type="button"
                               onClick={() => {
                                 navigator.clipboard.writeText(`POS-${pos.id.substring(0, 8).toUpperCase()}`);
                                 alert('Position Code copied!');
                               }}
-                              style={{
-                                background: 'none', border: 'none', cursor: 'pointer', padding: '0.1rem 0.25rem',
-                                color: 'var(--text-secondary)', fontSize: '0.75rem', flexShrink: 0
-                              }}
+                              className="bg-transparent border-0 cursor-pointer px-1 py-0.5 text-muted hover:text-ink text-xs shrink-0"
                               title="Copy Position Code"
                             >
                               📋
@@ -5165,13 +4724,13 @@ export default function RecruiterDashboard({
                           )}
                         </div>
                       </td>
-                      <td style={{ width: `${posColWidths.department}px`, padding: '0.85rem 1rem', fontSize: '0.85rem', color: 'var(--text-primary)', boxSizing: 'border-box', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.3, verticalAlign: 'top' }} title={pos.department}>{pos.department}</td>
-                      <td style={{ width: `${posColWidths.branch || 200}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', color: 'var(--text-secondary)', boxSizing: 'border-box', whiteSpace: 'normal', wordBreak: 'break-word', verticalAlign: 'top' }}>
+                      <td style={{ width: `${posColWidths.department}px` }} className="px-4 py-3 text-[13px] text-ink box-border whitespace-normal break-words leading-snug align-top" title={pos.department}>{pos.department}</td>
+                      <td style={{ width: `${posColWidths.branch || 200}px` }} className="px-4 py-3 text-xs text-muted box-border whitespace-normal break-words align-top">
                         {(() => {
                           const rawVal = pos.branch_code || pos.workspace_branch_code || pos.company || '';
                           if (!rawVal || rawVal === 'All Branches') {
                             return (
-                              <span style={{ display: 'inline-block', padding: '0.2rem 0.5rem', borderRadius: '4px', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', fontSize: '0.75rem', fontWeight: 600 }}>
+                              <span className="inline-block px-2 py-0.5 rounded bg-canvas border border-solid border-line text-xs font-semibold">
                                 All Branches
                               </span>
                             );
@@ -5182,43 +4741,35 @@ export default function RecruiterDashboard({
                           const branchName = parts[1] || branchCode;
 
                           return (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }} title={standardStr}>
-                              <span style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.82rem', lineHeight: 1.25, whiteSpace: 'normal', wordBreak: 'break-word' }}>
+                            <div className="flex flex-col gap-1" title={standardStr}>
+                              <span className="font-semibold text-ink text-[13px] leading-snug whitespace-normal break-words">
                                 {branchName}
                               </span>
-                              <span style={{ display: 'inline-block', width: 'fit-content', fontSize: '0.68rem', fontFamily: 'monospace', color: 'var(--text-secondary)', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', padding: '0.1rem 0.35rem', borderRadius: '4px' }}>
+                              <span className="inline-block w-fit text-[11px] font-mono text-muted bg-canvas border border-solid border-line px-1.5 py-0.5 rounded">
                                 {branchCode}
                               </span>
                             </div>
                           );
                         })()}
                       </td>
-                      <td style={{ width: `${posColWidths.openings}px`, padding: '0.85rem 1rem', fontSize: '0.85rem', color: 'var(--text-primary)', boxSizing: 'border-box', verticalAlign: 'top' }}>{pos.openings}</td>
-                      <td style={{ width: `${posColWidths.salary}px`, padding: '0.85rem 1rem', fontSize: '0.85rem', color: 'var(--text-primary)', boxSizing: 'border-box', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.3, verticalAlign: 'top' }}>
+                      <td style={{ width: `${posColWidths.openings}px` }} className="px-4 py-3 text-[13px] font-semibold text-ink box-border align-top tabular-nums">{pos.openings}</td>
+                      <td style={{ width: `${posColWidths.salary}px` }} className="px-4 py-3 text-[13px] text-ink box-border whitespace-normal break-words leading-snug align-top tabular-nums">
                         {pos.salary_min || pos.salary_max ? (
                           <span title={`${pos.salary_min ? `₹${pos.salary_min.toLocaleString('en-IN')}` : '0'} - ${pos.salary_max ? `₹${pos.salary_max.toLocaleString('en-IN')}` : 'Any'} / month`}>
                             {pos.salary_min ? `₹${pos.salary_min.toLocaleString('en-IN')}` : '0'} - {pos.salary_max ? `₹${pos.salary_max.toLocaleString('en-IN')}` : 'Any'} / month
                           </span>
                         ) : (
-                          <span style={{ fontStyle: 'italic', color: 'var(--text-secondary)' }}>Not Disclosed</span>
+                          <span className="italic text-muted">Not Disclosed</span>
                         )}
                       </td>
                       {/* 8. Stage */}
-                      <td style={{ width: `${posColWidths.status}px`, padding: '0.85rem 1rem', fontSize: '0.85rem', boxSizing: 'border-box', verticalAlign: 'top' }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                          <span style={{ 
-                            fontSize: '0.7rem', 
-                            padding: '0.2rem 0.5rem', 
-                            borderRadius: '12px', 
-                            fontWeight: 'bold',
-                            background: pos.status === 'S00' ? '#fee2e2' : '#dcfce7',
-                            color: pos.status === 'S00' ? '#991b1b' : '#166534',
-                            display: 'inline-block',
-                            whiteSpace: 'normal',
-                            wordBreak: 'break-word',
-                            lineHeight: 1.25,
-                            textAlign: 'center'
-                          }}>
+                      <td style={{ width: `${posColWidths.status}px` }} className="px-4 py-3 text-[13px] box-border align-top">
+                        <div className="flex flex-col gap-1.5">
+                          <span className={`text-[11px] px-2 py-0.5 rounded-full font-bold inline-block whitespace-normal break-words leading-snug text-center ${
+                            pos.status === 'S00'
+                              ? 'bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300'
+                              : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'
+                          }`}>
                             {pos.status === 'S00' ? 'S00: Requirement' : 'S01: Posted & Active'}
                           </span>
 
@@ -5227,18 +4778,17 @@ export default function RecruiterDashboard({
                             const appCount = candidates.filter(c => c.position_id === pos.id).length;
                             return (
                               <button
+                                type="button"
                                 onClick={() => {
                                   setSelectedPositionForDetails(pos);
                                   setIsPositionDetailsOpen(true);
                                 }}
                                 title="Click to view applicants in details"
-                                style={{
-                                  fontSize: '0.68rem', padding: '0.12rem 0.4rem', borderRadius: '8px',
-                                  background: appCount > 0 ? '#eff6ff' : 'var(--bg-primary)',
-                                  color: appCount > 0 ? '#1d4ed8' : 'var(--text-secondary)',
-                                  border: '1px solid var(--border-light)', cursor: 'pointer', fontWeight: 600,
-                                  display: 'inline-flex', alignItems: 'center', gap: '0.2rem'
-                                }}
+                                className={`text-[11px] px-2 py-0.5 rounded-lg border border-solid border-line cursor-pointer font-semibold inline-flex items-center gap-1 tabular-nums transition-colors ${
+                                  appCount > 0
+                                    ? 'bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300 hover:bg-blue-100'
+                                    : 'bg-canvas text-muted hover:text-ink'
+                                }`}
                               >
                                 👥 {appCount} {appCount === 1 ? 'Applicant' : 'Applicants'}
                               </button>
@@ -5248,39 +4798,30 @@ export default function RecruiterDashboard({
                       </td>
 
                       {/* 9. Stage Status (Posting Status in S01 / Requirement Status in S00) */}
-                      <td style={{ width: `${posColWidths.posting_status || 160}px`, padding: '0.75rem 0.85rem', fontSize: '0.8rem', boxSizing: 'border-box', verticalAlign: 'middle' }}>
+                      <td style={{ width: `${posColWidths.posting_status || 160}px` }} className="px-3.5 py-3 text-xs box-border align-middle">
                         {selectedStage === 'S01' ? (() => {
                           const posJoinedCount = candidates.filter(c => c.position_id === pos.id && (c.current_stage === 'S09' || c.current_stage >= 'S09')).length;
                           const posOpenings = parseInt(pos.openings, 10) || 1;
                           const isAutoClosed = posJoinedCount >= posOpenings;
                           const effectiveStatus = isAutoClosed ? 'Closed' : (pos.posting_status || 'Draft');
 
-                          const bg = effectiveStatus === 'Posted' ? '#f0fdf4' : effectiveStatus === 'Closed' ? '#fef2f2' : effectiveStatus === 'Paused' ? '#fff7ed' : '#fefce8';
-                          const border = effectiveStatus === 'Posted' ? '1px solid #86efac' : effectiveStatus === 'Closed' ? '1px solid #fca5a5' : effectiveStatus === 'Paused' ? '1px solid #fed7aa' : '1px solid #fde047';
-                          const color = effectiveStatus === 'Posted' ? '#15803d' : effectiveStatus === 'Closed' ? '#b91c1c' : effectiveStatus === 'Paused' ? '#c2410c' : '#a16207';
-                          const dotColor = effectiveStatus === 'Posted' ? '#22c55e' : effectiveStatus === 'Closed' ? '#ef4444' : effectiveStatus === 'Paused' ? '#f97316' : '#eab308';
+                          const pillClass = effectiveStatus === 'Posted'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30'
+                            : effectiveStatus === 'Closed'
+                            ? 'bg-red-50 text-red-700 border-red-300 dark:bg-red-500/15 dark:text-red-300 dark:border-red-500/30'
+                            : effectiveStatus === 'Paused'
+                            ? 'bg-orange-50 text-orange-700 border-orange-300 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/30'
+                            : 'bg-yellow-50 text-yellow-700 border-yellow-300 dark:bg-yellow-500/15 dark:text-yellow-300 dark:border-yellow-500/30';
+                          const dotClass = effectiveStatus === 'Posted' ? 'bg-green-500' : effectiveStatus === 'Closed' ? 'bg-red-500' : effectiveStatus === 'Paused' ? 'bg-orange-500' : 'bg-yellow-500';
                           const label = effectiveStatus === 'Posted' ? 'Posted' : effectiveStatus === 'Closed' ? 'Closed' : effectiveStatus === 'Paused' ? 'Paused' : 'Draft';
 
                           return (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
-                              <span style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.35rem',
-                                padding: '0.25rem 0.65rem',
-                                borderRadius: '12px',
-                                fontSize: '0.75rem',
-                                fontWeight: 700,
-                                background: bg,
-                                color: color,
-                                border: border,
-                                width: 'fit-content',
-                                whiteSpace: 'nowrap'
-                              }}>
-                                <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: dotColor, flexShrink: 0 }} />
+                            <div className="flex flex-col gap-1 tabular-nums">
+                              <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border border-solid w-fit whitespace-nowrap ${pillClass}`}>
+                                <span className={`w-[7px] h-[7px] rounded-full shrink-0 ${dotClass}`} />
                                 {label}
                               </span>
-                              <div style={{ fontSize: '0.68rem', fontWeight: 600, color: isAutoClosed ? '#b91c1c' : 'var(--text-secondary)' }}>
+                              <div className={`text-[11px] font-semibold ${isAutoClosed ? 'text-red-700 dark:text-red-400' : 'text-muted'}`}>
                                 {isAutoClosed ? (
                                   <span>🎉 {posJoinedCount}/{posOpenings} Fulfilled (Closed)</span>
                                 ) : (
@@ -5290,93 +4831,59 @@ export default function RecruiterDashboard({
                             </div>
                           );
                         })() : (
-                          <span style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '0.35rem',
-                            padding: '0.25rem 0.6rem',
-                            borderRadius: '12px',
-                            fontSize: '0.75rem',
-                            fontWeight: 700,
-                            background: '#eff6ff',
-                            color: '#1d4ed8',
-                            border: '1px solid #bfdbfe',
-                            whiteSpace: 'nowrap'
-                          }}>
-                            <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#2563eb', flexShrink: 0 }} />
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-solid border-blue-200 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/30 whitespace-nowrap">
+                            <span className="w-1.5 h-1.5 rounded-full bg-blue-600 shrink-0" />
                             Requirement Open
                           </span>
                         )}
                       </td>
 
                       {/* 10. Stage Details / Remarks (Posting Channels in S01 / Vacancy Details in S00) */}
-                      <td style={{ width: `${posColWidths.posting_sources || 220}px`, padding: '0.75rem 0.85rem', fontSize: '0.8rem', boxSizing: 'border-box', verticalAlign: 'middle' }}>
+                      <td style={{ width: `${posColWidths.posting_sources || 220}px` }} className="px-3.5 py-3 text-xs box-border align-middle">
                         {selectedStage === 'S01' ? (() => {
                           const sources = Array.isArray(pos.posting_sources) ? pos.posting_sources : [];
                           return (
-                            <div style={{ display: 'flex', gap: '0.25rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                            <div className="flex gap-1 flex-wrap items-center">
                               {sources.length > 0 ? (
                                 <>
                                   {sources.slice(0, 3).map((src, i) => (
-                                    <span key={i} style={{ fontSize: '0.7rem', padding: '0.15rem 0.45rem', borderRadius: '4px', background: '#e0e7ff', color: '#3730a3', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                                    <span key={i} className="text-[11px] px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-300 font-semibold whitespace-nowrap">
                                       {src}
                                     </span>
                                   ))}
                                   {sources.length > 3 && (
-                                    <span style={{ fontSize: '0.68rem', padding: '0.15rem 0.4rem', borderRadius: '4px', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', color: 'var(--text-secondary)', fontWeight: 600 }} title={sources.slice(3).join(', ')}>
+                                    <span className="text-[11px] px-1.5 py-0.5 rounded bg-canvas border border-solid border-line text-muted font-semibold" title={sources.slice(3).join(', ')}>
                                       +{sources.length - 3} more
                                     </span>
                                   )}
                                 </>
                               ) : (
-                                <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
+                                <span className="text-xs text-muted italic">
                                   No channels tagged
                                 </span>
                               )}
                             </div>
                           );
                         })() : (
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', lineHeight: 1.3 }}>
+                          <div className="text-xs text-muted leading-snug">
                             <div>🏷️ {pos.vacancy_reason || 'New Position'}</div>
-                            <div style={{ fontSize: '0.7rem' }}>💼 {pos.job_type || 'Full Time'}</div>
+                            <div className="text-[11px]">💼 {pos.job_type || 'Full Time'}</div>
                           </div>
                         )}
                       </td>
 
                       {/* 11. Job Description (JD) */}
-                      <td style={{ width: `${posColWidths.jd}px`, padding: '0.75rem 0.85rem', fontSize: '0.8rem', color: 'var(--text-secondary)', boxSizing: 'border-box', verticalAlign: 'top', lineHeight: 1.35 }}>
+                      <td style={{ width: `${posColWidths.jd}px` }} className="px-3.5 py-3 text-xs text-muted box-border align-top leading-snug">
                         {pos.jd_text ? (
                           <div>
-                            <div style={{
-                              display: '-webkit-box',
-                              WebkitLineClamp: 3,
-                              WebkitBoxOrient: 'vertical',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              maxHeight: '4.2em',
-                              whiteSpace: 'pre-line',
-                              wordBreak: 'break-word',
-                              lineHeight: 1.35
-                            }} title={pos.jd_text}>
+                            <div className="line-clamp-3 whitespace-pre-line break-words leading-snug" title={pos.jd_text}>
                               {pos.jd_text}
                             </div>
                             {pos.jd_text.length > 70 && (
                               <button
+                                type="button"
                                 onClick={() => setSelectedJdPosition(pos)}
-                                style={{
-                                  marginTop: '0.35rem',
-                                  padding: '0.2rem 0.55rem',
-                                  borderRadius: '6px',
-                                  border: '1px solid var(--border-light)',
-                                  background: 'var(--bg-primary)',
-                                  color: 'var(--accent-color, #2563eb)',
-                                  fontSize: '0.72rem',
-                                  fontWeight: 700,
-                                  cursor: 'pointer',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '0.3rem'
-                                }}
+                                className="mt-1.5 px-2 py-0.5 rounded-md border border-solid border-line bg-canvas text-accent text-[11px] font-bold cursor-pointer inline-flex items-center gap-1 hover:border-accent/50 transition-colors"
                                 title="👁️ View Full Job Description"
                               >
                                 👁️ View More
@@ -5384,33 +4891,31 @@ export default function RecruiterDashboard({
                             )}
                           </div>
                         ) : (
-                          <span style={{ fontStyle: 'italic', color: '#c2410c' }}>⚠️ No JD logged — please edit.</span>
+                          <span className="italic text-orange-700 dark:text-orange-400">⚠️ No JD logged — please edit.</span>
                         )}
                       </td>
 
                       {/* 12. Apply Link (S01 only) */}
                       {selectedStage === 'S01' && (
-                        <td style={{ width: `${posColWidths.apply_link}px`, padding: '0.85rem 1rem', fontSize: '0.85rem', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                          <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+                        <td style={{ width: `${posColWidths.apply_link}px` }} className="px-4 py-3 text-[13px] box-border align-middle">
+                          <div className="flex gap-1.5 items-center">
                             <button
+                              type="button"
                               onClick={() => handleCopyApplyLink(pos.id)}
-                              style={{
-                                fontSize: '0.72rem', padding: '0.3rem 0.6rem', borderRadius: '6px',
-                                border: '1px solid var(--accent-color)',
-                                background: copiedPosId === pos.id ? '#10b981' : 'var(--accent-color)',
-                                borderColor: copiedPosId === pos.id ? '#10b981' : 'var(--accent-color)',
-                                cursor: 'pointer', fontWeight: 600, color: 'white', display: 'inline-flex', alignItems: 'center', gap: '0.2rem',
-                                transition: 'all 0.2s'
-                              }}
+                              className={`text-xs px-2.5 py-1 rounded-md border border-solid cursor-pointer font-semibold text-white inline-flex items-center gap-1 transition-all ${
+                                copiedPosId === pos.id
+                                  ? 'bg-emerald-500 border-emerald-500'
+                                  : 'bg-accent border-accent hover:opacity-90'
+                              }`}
                               title="Copy application link"
                             >
                               {copiedPosId === pos.id ? 'Copied! ✓' : 'Copy'}
                             </button>
-                            <a 
-                              href={`/apply/${pos.id}`} 
-                              target="_blank" 
+                            <a
+                              href={`/apply/${pos.id}`}
+                              target="_blank"
                               rel="noopener noreferrer"
-                              style={{ color: 'var(--accent-color)', textDecoration: 'none', fontSize: '0.8rem', fontWeight: 600 }}
+                              className="text-accent no-underline hover:underline text-xs font-semibold"
                             >
                               Open ↗
                             </a>
@@ -5419,64 +4924,46 @@ export default function RecruiterDashboard({
                       )}
 
                       {/* 13. Deadline */}
-                      <td style={{ width: `${posColWidths.deadline}px`, padding: '0.85rem 1rem', fontSize: '0.85rem', color: 'var(--text-primary)', boxSizing: 'border-box', whiteSpace: 'nowrap', verticalAlign: 'top' }}>
-                        {pos.deadline_date ? new Date(pos.deadline_date).toLocaleDateString() : <span style={{ fontStyle: 'italic', color: 'var(--text-secondary)' }}>None</span>}
+                      <td style={{ width: `${posColWidths.deadline}px` }} className="px-4 py-3 text-[13px] text-ink box-border whitespace-nowrap align-top tabular-nums">
+                        {pos.deadline_date ? new Date(pos.deadline_date).toLocaleDateString() : <span className="italic text-muted">None</span>}
                       </td>
 
                       {/* 14. Planned TAT */}
-                      <td style={{ width: `${posColWidths.planned_tat || 155}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', color: 'var(--text-primary)', boxSizing: 'border-box', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.3, verticalAlign: 'top' }}>
-                        <div style={{ fontWeight: 600 }}>{posPlannedStr}</div>
-                        <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Target Deadline</div>
+                      <td style={{ width: `${posColWidths.planned_tat || 155}px` }} className="px-4 py-3 text-xs text-ink box-border whitespace-normal break-words leading-snug align-top tabular-nums">
+                        <div className="font-semibold">{posPlannedStr}</div>
+                        <div className="text-[11px] text-muted">Target Deadline</div>
                       </td>
 
                       {/* 15. Actual Logged */}
-                      <td style={{ width: `${posColWidths.actual_logged || 155}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', color: 'var(--text-primary)', boxSizing: 'border-box', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.3, verticalAlign: 'top' }}>
-                        <div style={{ fontWeight: 600 }}>{posActualStr}</div>
-                        <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>IST Entry</div>
+                      <td style={{ width: `${posColWidths.actual_logged || 155}px` }} className="px-4 py-3 text-xs text-ink box-border whitespace-normal break-words leading-snug align-top tabular-nums">
+                        <div className="font-semibold">{posActualStr}</div>
+                        <div className="text-[11px] text-muted">IST Entry</div>
                       </td>
 
                       {/* 16. Delay Status */}
-                      <td style={{ width: `${posColWidths.delay_status || 145}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', boxSizing: 'border-box', verticalAlign: 'top' }}>
-                        <span style={{ 
-                          display: 'inline-block', 
-                          padding: '0.2rem 0.55rem', 
-                          borderRadius: '12px', 
-                          fontWeight: 'bold', 
-                          fontSize: '0.72rem', 
-                          background: posDelay.bg, 
-                          color: posDelay.color,
-                          whiteSpace: 'normal',
-                          wordBreak: 'break-word',
-                          lineHeight: 1.25
-                        }}>
+                      <td style={{ width: `${posColWidths.delay_status || 145}px` }} className="px-4 py-3 text-xs box-border align-top">
+                        <span
+                          className="inline-block px-2 py-0.5 rounded-full font-bold text-[11px] whitespace-normal break-words leading-snug"
+                          style={{ background: posDelay.bg, color: posDelay.color }}
+                        >
                           {posDelay.badgeText}
                         </span>
                       </td>
 
                       {/* 17. Interviewer */}
-                      <td style={{ width: `${posColWidths.interviewer}px`, padding: '0.85rem 1rem', fontSize: '0.85rem', color: 'var(--text-primary)', boxSizing: 'border-box', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.3, verticalAlign: 'top' }} title={pos.interviewer_name || 'Not Assigned'}>
-                        {pos.interviewer_name || <span style={{ fontStyle: 'italic', color: 'var(--text-secondary)' }}>Not Assigned</span>}
+                      <td style={{ width: `${posColWidths.interviewer}px` }} className="px-4 py-3 text-[13px] text-ink box-border whitespace-normal break-words leading-snug align-top" title={pos.interviewer_name || 'Not Assigned'}>
+                        {pos.interviewer_name || <span className="italic text-muted">Not Assigned</span>}
                       </td>
 
                       {/* 18. Recruiter Assigned */}
-                      <td style={{ width: `${posColWidths.recruiter}px`, padding: '0.85rem 1rem', fontSize: '0.85rem', boxSizing: 'border-box', verticalAlign: 'top' }}>
+                      <td style={{ width: `${posColWidths.recruiter}px` }} className="px-4 py-3 text-[13px] box-border align-top">
                         {pos.recruiter_assigned && pos.recruiter_assigned !== 'All' ? (
-                          <span style={{ 
-                            display: 'inline-flex', alignItems: 'center', gap: '0.3rem',
-                            padding: '0.2rem 0.6rem', borderRadius: '12px', fontWeight: 600,
-                            background: '#dbeafe', color: '#1e40af', fontSize: '0.75rem',
-                            maxWidth: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25
-                          }} title={pos.recruiter_assigned}>👤 {pos.recruiter_assigned}</span>
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-semibold bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300 text-xs max-w-full whitespace-normal break-words leading-snug" title={pos.recruiter_assigned}>👤 {pos.recruiter_assigned}</span>
                         ) : (
-                          <span style={{ 
-                            display: 'inline-flex', alignItems: 'center', gap: '0.3rem',
-                            padding: '0.2rem 0.6rem', borderRadius: '12px', fontWeight: 600,
-                            background: '#fef9c3', color: '#854d0e', fontSize: '0.75rem',
-                            whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25
-                          }}>📢 All Recruiters</span>
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-semibold bg-yellow-100 text-yellow-800 dark:bg-yellow-500/15 dark:text-yellow-300 text-xs whitespace-normal break-words leading-snug">📢 All Recruiters</span>
                         )}
                       </td>
-                    <td style={{ width: `${posColWidths.created_by}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', color: 'var(--text-secondary)', boxSizing: 'border-box', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={pos.created_by || 'System'}>{pos.created_by || 'System'}</td>
+                    <td style={{ width: `${posColWidths.created_by}px` }} className="px-4 py-3 text-xs text-muted box-border truncate" title={pos.created_by || 'System'}>{pos.created_by || 'System'}</td>
                   </tr>
                 );
               })}
@@ -5487,7 +4974,7 @@ export default function RecruiterDashboard({
 
           {/* Standard Bottom Table Pagination for Positions (S00 & S01) */}
           {filteredPositions.length > 0 && (
-            <div style={{ marginTop: '0.5rem' }}>
+            <div className="mt-2">
               <StandardTablePagination
                 currentPage={validPositionPage}
                 totalRecords={filteredPositions.length}
@@ -5503,27 +4990,27 @@ export default function RecruiterDashboard({
         </div>
       ) : (
         /* ==================== TAB: CANDIDATE PIPELINE ==================== */
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', height: '100%' }}>
-          
+        <div className="flex min-w-0 flex-col gap-2 h-full">
+
           {/* Top Search & Filter Card with Dynamic Status Count Pills */}
-          <div className="card" style={{ padding: '0.85rem 1.15rem', display: 'flex', flexDirection: 'column', gap: '0.75rem', background: 'var(--bg-surface)' }}>
-            
+          <div className="crm-saas-card px-4 py-3.5 flex flex-col gap-3">
+
             {/* Top Row: Main Search & Dropdowns */}
-            <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
-              <div style={{ position: 'relative', flex: 1, minWidth: '220px' }}>
-                <Search size={16} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
-                <input 
-                  type="text" 
-                  placeholder="Search candidate by name, phone, email, candidate code (POS-xxxx-xxx)..." 
+            <div className="flex gap-3 items-center flex-wrap">
+              <div className="relative flex-1 min-w-[220px]">
+                <Search size={16} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
+                <input
+                  type="text"
+                  placeholder="Search candidate by name, phone, email, candidate code (POS-xxxx-xxx)..."
                   value={searchTerm}
                   onChange={e => setSearchTerm(e.target.value)}
-                  style={{ padding: '0.45rem 2rem 0.45rem 2rem', borderRadius: '8px', border: '1px solid var(--border-light)', width: '100%', fontSize: '0.85rem', boxSizing: 'border-box' }}
+                  className="crm-saas-input py-2 px-8 w-full text-[13px] box-border text-ink"
                 />
                 {searchTerm && (
-                  <button 
+                  <button
                     type="button"
-                    onClick={() => setSearchTerm('')} 
-                    style={{ position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', padding: '2px' }}
+                    onClick={() => setSearchTerm('')}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-0.5 flex items-center"
                     title="Clear search"
                   >
                     <X size={14} />
@@ -5531,12 +5018,12 @@ export default function RecruiterDashboard({
                 )}
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', minWidth: '180px' }}>
-                <Filter size={15} style={{ color: 'var(--text-secondary)' }} />
-                <select 
-                  value={selectedPositionFilter} 
-                  onChange={e => setSelectedPositionFilter(e.target.value)} 
-                  style={{ padding: '0.45rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', width: '100%', fontSize: '0.83rem', backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }}
+              <div className="flex items-center gap-1.5 min-w-[180px]">
+                <Filter size={15} className="text-muted shrink-0" />
+                <select
+                  value={selectedPositionFilter}
+                  onChange={e => setSelectedPositionFilter(e.target.value)}
+                  className="crm-saas-input py-1.5 px-3 w-full text-[13px] text-ink"
                 >
                   <option value="All">All Job Positions</option>
                   {positions.map(p => {
@@ -5550,12 +5037,12 @@ export default function RecruiterDashboard({
                 </select>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', minWidth: '170px' }}>
-                <Users size={15} style={{ color: 'var(--text-secondary)' }} />
-                <select 
-                  value={selectedRecruiterFilter} 
-                  onChange={e => setSelectedRecruiterFilter(e.target.value)} 
-                  style={{ padding: '0.45rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', width: '100%', fontSize: '0.83rem', backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }}
+              <div className="flex items-center gap-1.5 min-w-[170px]">
+                <Users size={15} className="text-muted shrink-0" />
+                <select
+                  value={selectedRecruiterFilter}
+                  onChange={e => setSelectedRecruiterFilter(e.target.value)}
+                  className="crm-saas-input py-1.5 px-3 w-full text-[13px] text-ink"
                 >
                   <option value="All">All Recruiters ({recruitersList.length})</option>
                   {recruitersList.map((r, idx) => {
@@ -5573,29 +5060,24 @@ export default function RecruiterDashboard({
               </div>
 
               {isAnyCandidateFilterActive && (
-                <button 
+                <button
                   type="button"
-                  onClick={handleClearCandidateFilters} 
-                  style={{ 
-                    padding: '0.45rem 0.85rem', borderRadius: '8px', 
-                    border: '1px solid var(--border-light)', background: 'var(--bg-surface-variant)', 
-                    color: 'var(--text-secondary)', fontSize: '0.8rem', fontWeight: 600, 
-                    cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' 
-                  }}
+                  onClick={handleClearCandidateFilters}
+                  className="crm-saas-btn-secondary px-3 py-1.5 text-xs font-semibold"
                   title="Reset all active filters"
                 >
                   <RotateCcw size={13} /> Reset
                 </button>
               )}
 
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600, marginLeft: 'auto', whiteSpace: 'nowrap' }}>
-                Showing <strong>{filteredCandidates.length}</strong> of {stageCandidatesPool.length} applicants
+              <div className="text-[13px] text-muted font-semibold ml-auto whitespace-nowrap tabular-nums">
+                Showing <strong className="text-ink">{filteredCandidates.length}</strong> of {stageCandidatesPool.length} applicants
               </div>
             </div>
 
             {/* Bottom Row: Stage-Wise Status Count Pills (Click-to-Filter) */}
-            <div style={{ display: 'flex', gap: '0.5rem', overflowX: 'auto', paddingBottom: '0.15rem', alignItems: 'center', scrollbarWidth: 'thin' }}>
-              <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px', whiteSpace: 'nowrap' }}>
+            <div className="flex gap-2 overflow-x-auto pb-0.5 items-center">
+              <span className="text-[11px] font-bold text-muted uppercase tracking-wider whitespace-nowrap">
                 {selectedStage === 'all_stages' ? 'Filter By Stage:' : 'Stage Statuses:'}
               </span>
 
@@ -5605,31 +5087,18 @@ export default function RecruiterDashboard({
                   <button
                     type="button"
                     onClick={() => setSelectedAllStagesPillFilter('All')}
-                    style={{
-                      padding: '0.3rem 0.75rem',
-                      borderRadius: '20px',
-                      fontSize: '0.78rem',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.4rem',
-                      border: selectedAllStagesPillFilter === 'All' ? '1px solid var(--accent-color, #2563eb)' : '1px solid var(--border-light)',
-                      background: selectedAllStagesPillFilter === 'All' ? 'var(--accent-color, #2563eb)' : 'var(--bg-surface-variant, #f8fafc)',
-                      color: selectedAllStagesPillFilter === 'All' ? '#ffffff' : 'var(--text-primary)',
-                      whiteSpace: 'nowrap',
-                      transition: 'all 0.15s ease'
-                    }}
+                    className={`px-3 py-1 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid whitespace-nowrap transition-all tabular-nums ${
+                      selectedAllStagesPillFilter === 'All'
+                        ? 'border-accent bg-accent text-white'
+                        : 'border-line bg-canvas text-ink hover:border-line-strong'
+                    }`}
                   >
                     <span>All Stages</span>
-                    <span style={{
-                      padding: '0.1rem 0.45rem',
-                      borderRadius: '10px',
-                      fontSize: '0.7rem',
-                      fontWeight: 700,
-                      background: selectedAllStagesPillFilter === 'All' ? 'rgba(255,255,255,0.25)' : 'var(--bg-surface, #fff)',
-                      color: selectedAllStagesPillFilter === 'All' ? '#ffffff' : 'var(--text-secondary)'
-                    }}>
+                    <span className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold ${
+                      selectedAllStagesPillFilter === 'All'
+                        ? 'bg-white/25 text-white'
+                        : 'bg-surface text-muted'
+                    }`}>
                       {stageCandidatesPool.length}
                     </span>
                   </button>
@@ -5645,32 +5114,17 @@ export default function RecruiterDashboard({
                         key={st.id}
                         type="button"
                         onClick={() => setSelectedAllStagesPillFilter(curr => curr === st.id ? 'All' : st.id)}
-                        style={{
-                          padding: '0.3rem 0.75rem',
-                          borderRadius: '20px',
-                          fontSize: '0.78rem',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.4rem',
-                          border: isActive ? '1px solid var(--accent-color, #2563eb)' : '1px solid var(--border-light)',
-                          background: isActive ? 'var(--accent-color, #2563eb)' : 'var(--bg-surface-variant, #f8fafc)',
-                          color: isActive ? '#ffffff' : 'var(--text-primary)',
-                          whiteSpace: 'nowrap',
-                          transition: 'all 0.15s ease'
-                        }}
+                        className={`px-3 py-1 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid whitespace-nowrap transition-all tabular-nums ${
+                          isActive
+                            ? 'border-accent bg-accent text-white'
+                            : 'border-line bg-canvas text-ink hover:border-line-strong'
+                        }`}
                       >
-                        <span style={{ opacity: 0.85 }}>{st.id}:</span>
+                        <span className="opacity-85">{st.id}:</span>
                         <span>{shortName}</span>
-                        <span style={{
-                          padding: '0.1rem 0.45rem',
-                          borderRadius: '10px',
-                          fontSize: '0.7rem',
-                          fontWeight: 700,
-                          background: isActive ? 'rgba(255,255,255,0.25)' : 'var(--bg-surface, #fff)',
-                          color: isActive ? '#ffffff' : 'var(--text-secondary)'
-                        }}>
+                        <span className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold ${
+                          isActive ? 'bg-white/25 text-white' : 'bg-surface text-muted'
+                        }`}>
                           {count}
                         </span>
                       </button>
@@ -5683,31 +5137,16 @@ export default function RecruiterDashboard({
                   <button
                     type="button"
                     onClick={() => setSelectedStatusFilter('All')}
-                    style={{
-                      padding: '0.3rem 0.75rem',
-                      borderRadius: '20px',
-                      fontSize: '0.78rem',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.4rem',
-                      border: selectedStatusFilter === 'All' ? '1px solid var(--accent-color, #2563eb)' : '1px solid var(--border-light)',
-                      background: selectedStatusFilter === 'All' ? 'var(--accent-color, #2563eb)' : 'var(--bg-surface-variant, #f8fafc)',
-                      color: selectedStatusFilter === 'All' ? '#ffffff' : 'var(--text-primary)',
-                      whiteSpace: 'nowrap',
-                      transition: 'all 0.15s ease'
-                    }}
+                    className={`px-3 py-1 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid whitespace-nowrap transition-all tabular-nums ${
+                      selectedStatusFilter === 'All'
+                        ? 'border-accent bg-accent text-white'
+                        : 'border-line bg-canvas text-ink hover:border-line-strong'
+                    }`}
                   >
                     <span>All</span>
-                    <span style={{
-                      padding: '0.1rem 0.45rem',
-                      borderRadius: '10px',
-                      fontSize: '0.7rem',
-                      fontWeight: 700,
-                      background: selectedStatusFilter === 'All' ? 'rgba(255,255,255,0.25)' : 'var(--bg-surface, #fff)',
-                      color: selectedStatusFilter === 'All' ? '#ffffff' : 'var(--text-secondary)'
-                    }}>
+                    <span className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold ${
+                      selectedStatusFilter === 'All' ? 'bg-white/25 text-white' : 'bg-surface text-muted'
+                    }`}>
                       {stageCandidatesPool.length}
                     </span>
                   </button>
@@ -5723,14 +5162,14 @@ export default function RecruiterDashboard({
                       const isActive = selectedStatusFilter === statusLabel;
 
                       // Status dot color
-                      let dotColor = '#64748b';
+                      let dotClass = 'bg-slate-500';
                       const lower = statusLabel.toLowerCase();
                       if (lower.includes('reject') || lower.includes('drop') || lower.includes('failed') || lower.includes('decline') || lower.includes('no show')) {
-                        dotColor = '#ef4444';
+                        dotClass = 'bg-red-500';
                       } else if (lower.includes('selected') || lower.includes('passed') || lower.includes('approved') || lower.includes('agreed') || lower.includes('shortlist') || lower.includes('accepted') || lower.includes('joined') || lower.includes('completed')) {
-                        dotColor = '#10b981';
+                        dotClass = 'bg-emerald-500';
                       } else if (lower.includes('schedule') || lower.includes('pending') || lower.includes('negotiat') || lower.includes('review') || lower.includes('hold')) {
-                        dotColor = '#f59e0b';
+                        dotClass = 'bg-amber-500';
                       }
 
                       return (
@@ -5738,32 +5177,17 @@ export default function RecruiterDashboard({
                           key={statusLabel}
                           type="button"
                           onClick={() => setSelectedStatusFilter(curr => curr === statusLabel ? 'All' : statusLabel)}
-                          style={{
-                            padding: '0.3rem 0.75rem',
-                            borderRadius: '20px',
-                            fontSize: '0.78rem',
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '0.4rem',
-                            border: isActive ? '1px solid var(--accent-color, #2563eb)' : '1px solid var(--border-light)',
-                            background: isActive ? 'var(--accent-color, #2563eb)' : 'var(--bg-surface-variant, #f8fafc)',
-                            color: isActive ? '#ffffff' : 'var(--text-primary)',
-                            whiteSpace: 'nowrap',
-                            transition: 'all 0.15s ease'
-                          }}
+                          className={`px-3 py-1 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid whitespace-nowrap transition-all tabular-nums ${
+                            isActive
+                              ? 'border-accent bg-accent text-white'
+                              : 'border-line bg-canvas text-ink hover:border-line-strong'
+                          }`}
                         >
-                          <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: isActive ? '#ffffff' : dotColor, display: 'inline-block' }} />
+                          <span className={`w-[7px] h-[7px] rounded-full inline-block shrink-0 ${isActive ? 'bg-white' : dotClass}`} />
                           <span>{statusLabel}</span>
-                          <span style={{
-                            padding: '0.1rem 0.45rem',
-                            borderRadius: '10px',
-                            fontSize: '0.7rem',
-                            fontWeight: 700,
-                            background: isActive ? 'rgba(255,255,255,0.25)' : 'var(--bg-surface, #fff)',
-                            color: isActive ? '#ffffff' : 'var(--text-secondary)'
-                          }}>
+                          <span className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold ${
+                            isActive ? 'bg-white/25 text-white' : 'bg-surface text-muted'
+                          }`}>
                             {count}
                           </span>
                         </button>
@@ -5778,78 +5202,77 @@ export default function RecruiterDashboard({
 
           {/* Candidates Table */}
           {filteredCandidates.length === 0 ? (
-            <div className="card" style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-              <h3>No Candidates in this Stage</h3>
-              <p>Either add a new candidate or update existing candidates' stages to shift them here.</p>
+            <div className="crm-saas-card p-12 text-center text-muted">
+              <h3 className="text-base font-bold text-ink m-0 mb-1.5">No Candidates in this Stage</h3>
+              <p className="text-sm m-0">Either add a new candidate or update existing candidates' stages to shift them here.</p>
             </div>
           ) : (
-            <div style={{ width: '100%', overflow: 'auto', maxHeight: 'calc(100vh - 310px)', minHeight: '380px', backgroundColor: 'var(--bg-surface)', borderRadius: '12px', border: '1px solid var(--border-light)', position: 'relative' }}>
-              <MobileTableView id="Recruiter/RecruiterDashboard-2" hideToggle={true} view={recruiterTableView}><table style={{ width: '100%', minWidth: `${getCandTotalTableWidth()}px`, borderCollapse: 'collapse', textAlign: 'left', tableLayout: 'fixed' }}>
-                <thead style={{ position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)' }}>
-                  <tr style={{ backgroundColor: 'var(--bg-surface)', borderBottom: '1px solid var(--border-light)' }}>
-                    <th style={{ width: `${candColWidths.actions || 125}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', textAlign: 'center', position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', paddingRight: '8px' }}>
-                        <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Actions</span>
+            <div className="min-w-0 w-full overflow-auto max-h-[clamp(15rem,60dvh,46rem)] bg-surface rounded-xl border border-solid border-line relative shadow-xs">
+              <MobileTableView id="Recruiter/RecruiterDashboard-2" hideToggle={true} view={recruiterTableView}><table data-column-resize-managed="true" className="w-full border-collapse text-left table-fixed" style={{ minWidth: `${getCandTotalTableWidth()}px` }}>
+                <thead className="sticky top-0 z-10 bg-surface">
+                  <tr className="bg-surface border-b border-solid border-line">
+                    <th style={{ width: `${candColWidths.actions || 125}px` }} className="px-3 py-2 text-[13px] font-bold text-muted text-center sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
+                      <div className="flex items-center justify-center pr-2">
+                        <span className="whitespace-normal break-words leading-snug">Actions</span>
                       </div>
                       <ColumnResizer colKey="actions" isResizing={candResizingCol === 'actions'} onResizeStart={handleCandResizeStart} onReset={resetCandColWidth} />
                     </th>
-                    <th style={{ width: `${candColWidths.name}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                        <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Candidate Name</span>
+                    <th style={{ width: `${candColWidths.name}px` }} className="px-3 py-2 text-[13px] font-bold text-muted sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
+                      <div className="flex items-center justify-between pr-2">
+                        <span className="whitespace-normal break-words leading-snug">Candidate Name</span>
                       </div>
                       <ColumnResizer colKey="name" isResizing={candResizingCol === 'name'} onResizeStart={handleCandResizeStart} onReset={resetCandColWidth} />
                     </th>
-                    <th style={{ width: `${candColWidths.applying_for}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                        <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Applying For</span>
+                    <th style={{ width: `${candColWidths.applying_for}px` }} className="px-3 py-2 text-[13px] font-bold text-muted sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
+                      <div className="flex items-center justify-between pr-2">
+                        <span className="whitespace-normal break-words leading-snug">Applying For</span>
                       </div>
                       <ColumnResizer colKey="applying_for" isResizing={candResizingCol === 'applying_for'} onResizeStart={handleCandResizeStart} onReset={resetCandColWidth} />
                     </th>
-                    <th style={{ width: `${candColWidths.resume}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', textAlign: 'center', position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', paddingRight: '8px' }}>
-                        <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Resume</span>
+                    <th style={{ width: `${candColWidths.resume}px` }} className="px-3 py-2 text-[13px] font-bold text-muted text-center sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
+                      <div className="flex items-center justify-center pr-2">
+                        <span className="whitespace-normal break-words leading-snug">Resume</span>
                       </div>
                       <ColumnResizer colKey="resume" isResizing={candResizingCol === 'resume'} onResizeStart={handleCandResizeStart} onReset={resetCandColWidth} />
                     </th>
-                    <th style={{ width: `${candColWidths.stage_status || (candColWidths.status ? candColWidths.status + 10 : 195)}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                        <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Stage Status</span>
+                    <th style={{ width: `${candColWidths.stage_status || (candColWidths.status ? candColWidths.status + 10 : 195)}px` }} className="px-3 py-2 text-[13px] font-bold text-muted sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
+                      <div className="flex items-center justify-between pr-2">
+                        <span className="whitespace-normal break-words leading-snug">Stage Status</span>
                       </div>
                       <ColumnResizer colKey="stage_status" isResizing={candResizingCol === 'stage_status'} onResizeStart={handleCandResizeStart} onReset={resetCandColWidth} />
                     </th>
-                    <th style={{ width: `${candColWidths.details}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                        <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Stage Details / Remarks</span>
+                    <th style={{ width: `${candColWidths.details}px` }} className="px-3 py-2 text-[13px] font-bold text-muted sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
+                      <div className="flex items-center justify-between pr-2">
+                        <span className="whitespace-normal break-words leading-snug">Stage Details / Remarks</span>
                       </div>
                       <ColumnResizer colKey="details" isResizing={candResizingCol === 'details'} onResizeStart={handleCandResizeStart} onReset={resetCandColWidth} />
                     </th>
-                    <th style={{ width: `${candColWidths.planned_tat || 155}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                        <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>⏱️ Planned Target (IST)</span>
+                    <th style={{ width: `${candColWidths.planned_tat || 155}px` }} className="px-3 py-2 text-[13px] font-bold text-muted sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
+                      <div className="flex items-center justify-between pr-2">
+                        <span className="whitespace-normal break-words leading-snug">⏱️ Planned Target (IST)</span>
                       </div>
                       <ColumnResizer colKey="planned_tat" isResizing={candResizingCol === 'planned_tat'} onResizeStart={handleCandResizeStart} onReset={resetCandColWidth} />
                     </th>
-                    <th style={{ width: `${candColWidths.actual_logged || 155}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                        <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>📅 Actual Logged (IST)</span>
+                    <th style={{ width: `${candColWidths.actual_logged || 155}px` }} className="px-3 py-2 text-[13px] font-bold text-muted sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
+                      <div className="flex items-center justify-between pr-2">
+                        <span className="whitespace-normal break-words leading-snug">📅 Actual Logged (IST)</span>
                       </div>
                       <ColumnResizer colKey="actual_logged" isResizing={candResizingCol === 'actual_logged'} onResizeStart={handleCandResizeStart} onReset={resetCandColWidth} />
                     </th>
-                    <th style={{ width: `${candColWidths.delay_status || 145}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                        <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>⚡ Delay Status</span>
+                    <th style={{ width: `${candColWidths.delay_status || 145}px` }} className="px-3 py-2 text-[13px] font-bold text-muted sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
+                      <div className="flex items-center justify-between pr-2">
+                        <span className="whitespace-normal break-words leading-snug">⚡ Delay Status</span>
                       </div>
                       <ColumnResizer colKey="delay_status" isResizing={candResizingCol === 'delay_status'} onResizeStart={handleCandResizeStart} onReset={resetCandColWidth} />
                     </th>
-                    <th style={{ width: `${candColWidths.date}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                        <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Date Applied</span>
+                    <th style={{ minWidth: RECRUITER_CANDIDATES_MIN_COL_WIDTHS.date }} className="px-3 py-2 text-[13px] font-bold text-muted sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
+                      <div className="flex items-center justify-between pr-2">
+                        <span className="whitespace-normal break-words leading-snug">Date Applied</span>
                       </div>
-                      <ColumnResizer colKey="date" isResizing={candResizingCol === 'date'} onResizeStart={handleCandResizeStart} onReset={resetCandColWidth} />
                     </th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-line">
                   {paginatedCandidates.map(cand => {
                     const candCreatedObj = cand.created_at ? new Date(cand.created_at) : null;
                     const candStageObj = STAGES.find(s => s.id === (cand.current_stage || 'S02'));
@@ -5861,61 +5284,67 @@ export default function RecruiterDashboard({
                     const candDelay = getSlaDelayInfo(candPlannedObj, cand.current_stage === 'S09' ? candActualObj : null);
 
                     // Compute stage details cell
-                    let stageDetailsText = <span style={{ fontStyle: 'italic', color: 'var(--text-secondary)' }}>No remarks logged.</span>;
+                    let stageDetailsText = <span className="italic text-muted">No remarks logged.</span>;
                     if (cand.current_stage === 'S02') {
-                      stageDetailsText = <span style={{ color: 'var(--text-secondary)' }}>Registered in S02 - Resume Filtered</span>;
+                      stageDetailsText = <span className="text-muted">Registered in S02 - Resume Filtered</span>;
                     } else if (cand.current_stage === 'S03') {
                       stageDetailsText = (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
+                        <div className="flex flex-col gap-0.5">
                           <div>🗣️ Interviewer: <strong>{cand.interviewer_name || 'Not assigned'}</strong></div>
                           <div>
                             Feedback: {cand.interview_feedback ? (
-                              <span style={{ fontStyle: 'italic' }}>"{cand.interview_feedback}"</span>
+                              <span className="italic">"{cand.interview_feedback}"</span>
                             ) : (
-                              <span style={{ color: '#c2410c', fontStyle: 'italic' }}>Pending comments</span>
+                              <span className="text-orange-700 dark:text-orange-400 italic">Pending comments</span>
                             )}
                           </div>
                         </div>
                       );
                     } else if (cand.current_stage === 'S04') {
                       stageDetailsText = cand.test_results ? (
-                        <span>📊 Test Score: <strong>{cand.test_results}</strong></span>
+                        <span>📊 Test Score: <strong className="tabular-nums">{cand.test_results}</strong></span>
                       ) : (
-                        <span style={{ color: '#1e40af' }}>Test Results Awaiting Update</span>
+                        <span className="text-blue-700 dark:text-blue-400">Test Results Awaiting Update</span>
                       );
                     } else if (cand.current_stage === 'S05') {
                       stageDetailsText = (
                         <span>
                           🔑 ED Approval:{' '}
-                          <strong style={{ color: cand.ed_approval_status === 'Approved' ? '#166534' : cand.ed_approval_status === 'Rejected' ? '#991b1b' : '#c2410c' }}>
+                          <strong className={
+                            cand.ed_approval_status === 'Approved'
+                              ? 'text-emerald-700 dark:text-emerald-400'
+                              : cand.ed_approval_status === 'Rejected'
+                              ? 'text-red-700 dark:text-red-400'
+                              : 'text-orange-700 dark:text-orange-400'
+                          }>
                             {cand.ed_approval_status}
                           </strong>
                         </span>
                       );
                     } else if (cand.current_stage === 'S06') {
                       stageDetailsText = (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-                          {cand.actual_salary && <div style={{ fontWeight: 600, color: '#166534' }}>💵 Actual Salary: ₹{cand.actual_salary.toLocaleString('en-IN')} / month</div>}
-                          <div>💰 Structure: {cand.salary_negotiation_details || <span style={{ color: '#86198f', fontStyle: 'italic' }}>Negotiation in progress</span>}</div>
+                        <div className="flex flex-col gap-0.5 tabular-nums">
+                          {cand.actual_salary && <div className="font-semibold text-emerald-700 dark:text-emerald-400">💵 Actual Salary: ₹{cand.actual_salary.toLocaleString('en-IN')} / month</div>}
+                          <div>💰 Structure: {cand.salary_negotiation_details || <span className="text-fuchsia-700 dark:text-fuchsia-400 italic">Negotiation in progress</span>}</div>
                         </div>
                       );
                     } else if (cand.current_stage === 'S07') {
-                      stageDetailsText = <span style={{ color: '#166534', fontWeight: 600 }}>✓ Structure Approved (ED Shortlisted)</span>;
+                      stageDetailsText = <span className="text-emerald-700 dark:text-emerald-400 font-semibold">✓ Structure Approved (ED Shortlisted)</span>;
                     } else if (cand.current_stage === 'S08') {
                       stageDetailsText = (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                        <div className="flex flex-col gap-0.5 tabular-nums">
                           <span>✉️ Offer/LOI Status: <strong>{cand.loi_status}</strong></span>
-                          {cand.joining_date && <span style={{ color: 'var(--text-secondary)', fontSize: '0.75rem' }}>📅 Expected Joining: <strong>{cand.joining_date}</strong></span>}
+                          {cand.joining_date && <span className="text-muted text-xs">📅 Expected Joining: <strong>{cand.joining_date}</strong></span>}
                         </div>
                       );
                     } else if (cand.current_stage === 'S09') {
                       stageDetailsText = (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                          {cand.actual_joining_date && <span style={{ color: '#166534', fontSize: '0.75rem', fontWeight: 600 }}>📅 Joined Date: {cand.actual_joining_date}</span>}
+                        <div className="flex flex-col gap-0.5 tabular-nums">
+                          {cand.actual_joining_date && <span className="text-emerald-700 dark:text-emerald-400 text-xs font-semibold">📅 Joined Date: {cand.actual_joining_date}</span>}
                           {cand.joining_details ? (
                             <span>🤝 Details: {cand.joining_details}</span>
                           ) : (
-                            <span style={{ color: '#166534' }}>Joined - Awaiting onboarding checklist</span>
+                            <span className="text-emerald-700 dark:text-emerald-400">Joined - Awaiting onboarding checklist</span>
                           )}
                         </div>
                       );
@@ -5927,9 +5356,9 @@ export default function RecruiterDashboard({
                       } catch (_) {}
                       const collectedCount = Object.values(s10Data.checklist || {}).filter(Boolean).length;
                       stageDetailsText = (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
+                        <div className="flex flex-col gap-0.5 tabular-nums">
                           <div>📁 Docs: <strong>{cand.candidate_status || s10Data.status || 'Pending Documents'}</strong></div>
-                          <div style={{ fontSize: '0.75rem', color: collectedCount >= 8 ? '#166534' : '#c2410c' }}>
+                          <div className={`text-xs ${collectedCount >= 8 ? 'text-emerald-700 dark:text-emerald-400' : 'text-orange-700 dark:text-orange-400'}`}>
                             ✓ {collectedCount} / 8 Documents Collected
                           </div>
                         </div>
@@ -5941,10 +5370,10 @@ export default function RecruiterDashboard({
                         s11Data = parsed?.s11_emp_mapping || {};
                       } catch (_) {}
                       stageDetailsText = (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-                          <div>🆔 Emp ID: <strong style={{ color: '#312e81' }}>{s11Data.employee_id || cand.employee_id || 'Pending Generation'}</strong></div>
-                          {s11Data.assigned_branch && <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>📍 {s11Data.assigned_branch}</div>}
-                          {s11Data.reporting_manager && <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>👤 HOD: {s11Data.reporting_manager}</div>}
+                        <div className="flex flex-col gap-0.5">
+                          <div>🆔 Emp ID: <strong className="text-indigo-800 dark:text-indigo-300 font-mono">{s11Data.employee_id || cand.employee_id || 'Pending Generation'}</strong></div>
+                          {s11Data.assigned_branch && <div className="text-xs text-muted">📍 {s11Data.assigned_branch}</div>}
+                          {s11Data.reporting_manager && <div className="text-xs text-muted">👤 HOD: {s11Data.reporting_manager}</div>}
                         </div>
                       );
                     } else if (cand.current_stage === 'S12') {
@@ -5955,66 +5384,59 @@ export default function RecruiterDashboard({
                       } catch (_) {}
                       const ratingVal = s12Data.rating ? Number(s12Data.rating) : null;
                       stageDetailsText = (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
+                        <div className="flex flex-col gap-0.5 tabular-nums">
                           <div>
                             ⭐ Rating: {ratingVal ? (
-                              <strong style={{ color: '#b45309' }}>{'⭐'.repeat(Math.min(5, Math.max(1, Math.round(ratingVal))))} ({ratingVal.toFixed(1)})</strong>
+                              <strong className="text-amber-700 dark:text-amber-400">{'⭐'.repeat(Math.min(5, Math.max(1, Math.round(ratingVal))))} ({ratingVal.toFixed(1)})</strong>
                             ) : (
-                              <span style={{ color: 'var(--text-secondary)' }}>Awaiting Review</span>
+                              <span className="text-muted">Awaiting Review</span>
                             )}
                           </div>
-                          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: s12Data.probation_status?.includes('Confirmed') ? '#166534' : '#4338ca' }}>
+                          <div className={`text-xs font-semibold ${s12Data.probation_status?.includes('Confirmed') ? 'text-emerald-700 dark:text-emerald-400' : 'text-indigo-700 dark:text-indigo-400'}`}>
                             {s12Data.probation_status || cand.candidate_status || 'Under Probation'}
                           </div>
-                          {s12Data.remarks && <div style={{ fontSize: '0.72rem', fontStyle: 'italic', color: 'var(--text-secondary)' }}>"{s12Data.remarks}"</div>}
+                          {s12Data.remarks && <div className="text-[11px] italic text-muted">"{s12Data.remarks}"</div>}
                         </div>
                       );
                     }
 
                     return (
-                      <tr 
-                        key={cand.id} 
-                        style={{ borderBottom: '1px solid var(--border-light)', transition: 'background-color 0.2s' }}
+                      <tr
+                        key={cand.id}
+                        className="hover:bg-canvas/70 transition-colors"
                       >
-                        <td style={{ width: `${candColWidths.actions || 125}px`, padding: '0.65rem 0.75rem', textAlign: 'center', boxSizing: 'border-box' }}>
-                          <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: '0.35rem', justifyContent: 'center' }}>
+                        <td style={{ width: `${candColWidths.actions || 125}px` }} className="px-3 py-2.5 text-center box-border">
+                          <div className="inline-flex flex-col items-center gap-1.5 justify-center">
                             {/* 📝 Edit & Profile Details */}
                             <button
+                              type="button"
                               onClick={() => {
                                 setSelectedCandidate(cand);
                                 setCandidateProfileInitialView('details');
                                 setIsProfileOpen(true);
                               }}
                               title="📝 Edit Candidate Profile & Submit Stage Form"
-                              style={{
-                                padding: '0.35rem 0.55rem', borderRadius: '6px',
-                                border: '1px solid var(--border-light)', background: 'var(--bg-surface)',
-                                cursor: 'pointer', fontSize: '0.85rem', lineHeight: 1,
-                                transition: 'all 0.15s'
-                              }}
+                              className="px-2 py-1.5 rounded-md border border-solid border-line bg-surface hover:bg-canvas cursor-pointer text-sm leading-none transition-colors"
                             >
                               📝
                             </button>
 
                             {/* 📜 Stage History & Audit Table */}
                             <button
+                              type="button"
                               onClick={() => {
                                 setSelectedCandidateForHistory(cand);
                                 setIsHistoryModalOpen(true);
                               }}
                               title="📜 View Candidate Stage History & Audit Table"
-                              style={{
-                                padding: '0.35rem 0.55rem', borderRadius: '6px',
-                                border: '1px solid var(--border-light)', background: 'var(--bg-surface)',
-                                cursor: 'pointer', fontSize: '0.85rem', lineHeight: 1,
-                                transition: 'all 0.15s'
-                              }}
+                              className="px-2 py-1.5 rounded-md border border-solid border-line bg-surface hover:bg-canvas cursor-pointer text-sm leading-none transition-colors"
                             >
                               📜
                             </button>
 
                             {/* 🔀 Stage Force-Change (Admin / Manager Only) */}
                             <button
+                              type="button"
                               onClick={() => {
                                 if (!isManagerOrAdmin) {
                                   alert("🔒 Stage Force-Change is restricted to Admin & HR Manager only. Standard recruiters must advance stages by submitting evaluations in Edit (📝).");
@@ -6026,103 +5448,77 @@ export default function RecruiterDashboard({
                                 setIsStageChangeModalOpen(true);
                               }}
                               title={isManagerOrAdmin ? "🔀 Admin / Manager Force Stage Change" : "🔒 Stage Force-Change (Admin/Manager Only)"}
-                              style={{
-                                padding: '0.35rem 0.55rem', borderRadius: '6px',
-                                border: '1px solid var(--border-light)',
-                                background: isManagerOrAdmin ? 'var(--bg-surface)' : 'var(--bg-primary)',
-                                cursor: isManagerOrAdmin ? 'pointer' : 'not-allowed',
-                                opacity: isManagerOrAdmin ? 1 : 0.45,
-                                fontSize: '0.85rem', lineHeight: 1,
-                                transition: 'all 0.15s'
-                              }}
+                              className={`px-2 py-1.5 rounded-md border border-solid border-line text-sm leading-none transition-colors ${
+                                isManagerOrAdmin
+                                  ? 'bg-surface hover:bg-canvas cursor-pointer opacity-100'
+                                  : 'bg-canvas cursor-not-allowed opacity-45'
+                              }`}
                             >
                               🔀
                             </button>
                           </div>
                         </td>
-                        <td style={{ width: `${candColWidths.name}px`, padding: '0.85rem 1rem', boxSizing: 'border-box' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-                            <span 
+                        <td style={{ width: `${candColWidths.name}px` }} className="px-4 py-3 box-border">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span
                               onClick={() => { setSelectedCandidate(cand); setIsProfileOpen(true); }}
-                              style={{ fontWeight: 600, color: 'var(--accent-color)', cursor: 'pointer', fontSize: '0.875rem' }}
+                              className="font-semibold text-accent hover:underline cursor-pointer text-sm"
                               title={cand.name}
                             >
                               {cand.name}
                             </span>
                             {cand.candidate_code && (
-                              <span style={{ 
-                                fontSize: '0.68rem', fontFamily: 'monospace', 
-                                padding: '0.1rem 0.35rem', borderRadius: '4px',
-                                background: 'var(--bg-surface-variant)', border: '1px solid var(--border-light)',
-                                color: 'var(--text-secondary)'
-                              }}>
+                              <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-canvas border border-solid border-line text-muted">
                                 {cand.candidate_code}
                               </span>
                             )}
                           </div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
-                            {cand.phone && <span style={{ marginRight: '0.75rem' }}>📞 {cand.phone}</span>}
+                          <div className="text-xs text-muted mt-1 tabular-nums">
+                            {cand.phone && <span className="mr-3">📞 {cand.phone}</span>}
                             {cand.email && <span>✉️ {cand.email}</span>}
                           </div>
                           {(cand.total_experience || cand.current_city || cand.highest_qualification || cand.notice_period) && (
-                            <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.2rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                            <div className="text-[11px] text-muted mt-1 flex gap-2 flex-wrap">
                               {cand.total_experience && <span title="Total Experience">💼 {cand.total_experience}</span>}
                               {cand.highest_qualification && <span title="Highest Qualification">🎓 {cand.highest_qualification}</span>}
                               {cand.current_city && <span title="Current City">📍 {cand.current_city}</span>}
-                              {cand.notice_period && <span style={{ color: '#0284c7' }} title="Notice Period">⏳ {cand.notice_period}</span>}
+                              {cand.notice_period && <span className="text-sky-600 dark:text-sky-400" title="Notice Period">⏳ {cand.notice_period}</span>}
                             </div>
                           )}
                           {(cand.expected_salary_min || cand.expected_salary_max) && (
-                            <div style={{ fontSize: '0.72rem', color: '#0f766e', marginTop: '0.2rem', fontWeight: 500 }}>
+                            <div className="text-[11px] text-teal-700 dark:text-teal-400 mt-1 font-medium tabular-nums">
                               💰 Exp: {cand.expected_salary_min ? `₹${cand.expected_salary_min.toLocaleString('en-IN')}` : '0'} - {cand.expected_salary_max ? `₹${cand.expected_salary_max.toLocaleString('en-IN')}` : 'Any'} / month
                             </div>
                           )}
                         </td>
-                        <td style={{ width: `${candColWidths.applying_for}px`, padding: '0.85rem 1rem', fontSize: '0.85rem', color: 'var(--text-primary)', boxSizing: 'border-box', verticalAlign: 'top' }}>
-                          <div style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.3 }} title={cand.recruitment_positions?.title || 'Unknown'}>{cand.recruitment_positions?.title || 'Unknown'}</div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'flex', gap: '0.4rem', alignItems: 'center', flexWrap: 'wrap', marginTop: '0.2rem' }}>
-                            <span style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{cand.recruitment_positions?.department}</span>
+                        <td style={{ width: `${candColWidths.applying_for}px` }} className="px-4 py-3 text-[13px] text-ink box-border align-top">
+                          <div className="whitespace-normal break-words leading-snug font-medium" title={cand.recruitment_positions?.title || 'Unknown'}>{cand.recruitment_positions?.title || 'Unknown'}</div>
+                          <div className="text-xs text-muted flex gap-1.5 items-center flex-wrap mt-1">
+                            <span className="whitespace-normal break-words">{cand.recruitment_positions?.department}</span>
                             {cand.position_id && (
-                              <span style={{ 
-                                fontSize: '0.68rem', fontFamily: 'monospace', 
-                                padding: '0.1rem 0.35rem', borderRadius: '4px',
-                                background: 'var(--bg-surface-variant)', border: '1px solid var(--border-light)',
-                                color: 'var(--text-secondary)', flexShrink: 0
-                              }} title={`Full Position ID: ${cand.position_id}`}>
+                              <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-canvas border border-solid border-line text-muted shrink-0" title={`Full Position ID: ${cand.position_id}`}>
                                 {`POS-${cand.position_id.substring(0, 8).toUpperCase()}`}
                               </span>
                             )}
                           </div>
                         </td>
-                        <td style={{ width: `${candColWidths.resume}px`, padding: '0.85rem 1rem', textAlign: 'center', boxSizing: 'border-box' }}>
+                        <td style={{ width: `${candColWidths.resume}px` }} className="px-4 py-3 text-center box-border">
                           {cand.resume_url ? (
-                            <a 
-                              href={cand.resume_url} 
-                              target="_blank" 
-                              rel="noopener noreferrer" 
-                              style={{ 
-                                display: 'inline-flex', 
-                                alignItems: 'center', 
-                                gap: '0.25rem', 
-                                padding: '0.25rem 0.5rem', 
-                                borderRadius: '6px', 
-                                backgroundColor: 'var(--bg-primary)', 
-                                border: '1px solid var(--border-light)',
-                                fontSize: '0.75rem', 
-                                color: 'var(--accent-color)', 
-                                textDecoration: 'none',
-                                fontWeight: 600
-                              }}
+                            <a
+                              href={cand.resume_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-canvas border border-solid border-line hover:border-accent/50 text-xs text-accent no-underline font-semibold transition-colors"
                             >
                               <FileText size={12} /> View Resume
                             </a>
                           ) : (
-                            <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>No Resume</span>
+                            <span className="text-xs text-muted italic">No Resume</span>
                           )}
                         </td>
 
                         {/* Stage Status Cell with Current Stage & Status (Combined Single Column) */}
-                        <td style={{ width: `${candColWidths.stage_status || (candColWidths.status ? candColWidths.status + 10 : 195)}px`, padding: '0.85rem 1rem', boxSizing: 'border-box', verticalAlign: 'middle' }}>
+                        <td style={{ width: `${candColWidths.stage_status || (candColWidths.status ? candColWidths.status + 10 : 195)}px` }} className="px-4 py-3 box-border align-middle">
                           {(() => {
                             const statusText = cand.candidate_status || getStatusOptions(cand.current_stage || 'S02')[0] || 'Pending';
                             const isNegative = statusText.includes('Rejected') || statusText.includes('Failed') || statusText.includes('Dropped') || statusText.includes('No Show') || statusText.includes('Declined');
@@ -6130,10 +5526,16 @@ export default function RecruiterDashboard({
                             const isNoResponse = statusText === 'No Response';
                             const isReSchedule = statusText === 'ReSchedule';
 
-                            const bg = isNoResponse ? '#fff7ed' : isReSchedule ? '#eef2ff' : isNegative ? '#fee2e2' : isPositive ? '#dcfce7' : '#fef9c3';
-                            const color = isNoResponse ? '#c2410c' : isReSchedule ? '#3730a3' : isNegative ? '#991b1b' : isPositive ? '#166534' : '#854d0e';
-                            const dotColor = isNoResponse ? '#f97316' : isReSchedule ? '#6366f1' : isNegative ? '#ef4444' : isPositive ? '#22c55e' : '#eab308';
-                            const border = isNoResponse ? '1px solid #fed7aa' : isReSchedule ? '1px solid #c7d2fe' : `1px solid ${isNegative ? '#fecaca' : isPositive ? '#bbf7d0' : '#fef08a'}`;
+                            const statusPillClass = isNoResponse
+                              ? 'bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/30'
+                              : isReSchedule
+                              ? 'bg-indigo-50 text-indigo-800 border-indigo-200 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-500/30'
+                              : isNegative
+                              ? 'bg-red-100 text-red-800 border-red-200 dark:bg-red-500/15 dark:text-red-300 dark:border-red-500/30'
+                              : isPositive
+                              ? 'bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30'
+                              : 'bg-yellow-100 text-yellow-800 border-yellow-200 dark:bg-yellow-500/15 dark:text-yellow-300 dark:border-yellow-500/30';
+                            const dotClass = isNoResponse ? 'bg-orange-500' : isReSchedule ? 'bg-indigo-500' : isNegative ? 'bg-red-500' : isPositive ? 'bg-green-500' : 'bg-yellow-500';
 
                             let reschedObj = null;
                             let noRespObj = null;
@@ -6146,83 +5548,40 @@ export default function RecruiterDashboard({
                             }
 
                             return (
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', alignItems: 'flex-start' }}>
+                              <div className="flex flex-col gap-1.5 items-start">
                                 {/* Current Stage Badge */}
-                                <span style={{
-                                  fontSize: '0.72rem',
-                                  padding: '0.2rem 0.55rem',
-                                  borderRadius: '6px',
-                                  fontWeight: 700,
-                                  background: candStageObj?.color || '#cbd5e1',
-                                  color: candStageObj?.textColor || '#334155',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '0.3rem',
-                                  whiteSpace: 'nowrap'
-                                }}>
+                                <span
+                                  className="text-[11px] px-2 py-0.5 rounded-md font-bold inline-flex items-center gap-1 whitespace-nowrap"
+                                  style={{ background: candStageObj?.color || '#cbd5e1', color: candStageObj?.textColor || '#334155' }}
+                                >
                                   <span>{candStageObj?.id || cand.current_stage || 'S02'}</span>
                                   {candStageObj?.name?.split(' — ')[1] && (
-                                    <span style={{ opacity: 0.9 }}>• {candStageObj.name.split(' — ')[1]}</span>
+                                    <span className="opacity-90">• {candStageObj.name.split(' — ')[1]}</span>
                                   )}
                                 </span>
 
                                 {/* Stage Status Badge */}
-                                <span style={{
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '0.35rem',
-                                  padding: '0.22rem 0.6rem',
-                                  borderRadius: '12px',
-                                  fontSize: '0.74rem',
-                                  fontWeight: 700,
-                                  background: bg,
-                                  color: color,
-                                  border: border,
-                                  whiteSpace: 'nowrap',
-                                  lineHeight: 1.2
-                                }}>
-                                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: dotColor, flexShrink: 0 }} />
+                                <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border border-solid whitespace-nowrap leading-tight ${statusPillClass}`}>
+                                  <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotClass}`} />
                                   {statusText}
                                 </span>
 
                                 {/* Dependent Sub-Status Badge when No Response */}
                                 {isNoResponse && (
-                                  <span style={{
-                                    fontSize: '0.68rem',
-                                    color: '#c2410c',
-                                    fontWeight: 600,
-                                    background: '#fff7ed',
-                                    border: '1px solid #fed7aa',
-                                    padding: '0.15rem 0.45rem',
-                                    borderRadius: '4px',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '0.25rem',
-                                    whiteSpace: 'normal',
-                                    wordBreak: 'break-word',
-                                    lineHeight: 1.25
-                                  }} title={noRespObj?.remarks ? `Note: ${noRespObj.remarks}` : (noRespObj?.substatus || 'No Response Reason')}>
+                                  <span
+                                    className="text-[11px] text-orange-700 dark:text-orange-300 font-semibold bg-orange-50 dark:bg-orange-500/15 border border-solid border-orange-200 dark:border-orange-500/30 px-2 py-0.5 rounded inline-flex items-center gap-1 whitespace-normal break-words leading-snug"
+                                    title={noRespObj?.remarks ? `Note: ${noRespObj.remarks}` : (noRespObj?.substatus || 'No Response Reason')}
+                                  >
                                     📞 {noRespObj?.substatus || 'Call Not Picked / Ringing'}
                                   </span>
                                 )}
 
                                 {/* Dependent Rescheduled Date & Time Badge when ReSchedule */}
                                 {isReSchedule && (
-                                  <span style={{
-                                    fontSize: '0.68rem',
-                                    color: '#4338ca',
-                                    fontWeight: 600,
-                                    background: '#e0e7ff',
-                                    border: '1px solid #c7d2fe',
-                                    padding: '0.15rem 0.45rem',
-                                    borderRadius: '4px',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '0.25rem',
-                                    whiteSpace: 'normal',
-                                    wordBreak: 'break-word',
-                                    lineHeight: 1.25
-                                  }} title={reschedObj?.reschedule_remarks || 'Rescheduled target'}>
+                                  <span
+                                    className="text-[11px] text-indigo-700 dark:text-indigo-300 font-semibold bg-indigo-100 dark:bg-indigo-500/15 border border-solid border-indigo-200 dark:border-indigo-500/30 px-2 py-0.5 rounded inline-flex items-center gap-1 whitespace-normal break-words leading-snug tabular-nums"
+                                    title={reschedObj?.reschedule_remarks || 'Rescheduled target'}
+                                  >
                                     📅 {reschedObj?.reschedule_date ? formatISTDateTime(reschedObj.reschedule_date) : 'Date Not Set (Edit 📝)'}
                                   </span>
                                 )}
@@ -6232,34 +5591,26 @@ export default function RecruiterDashboard({
                         </td>
 
                         {/* Stage Details / Remarks Cell */}
-                        <td style={{ width: `${candColWidths.details}px`, padding: '0.85rem 1rem', fontSize: '0.82rem', color: 'var(--text-primary)', boxSizing: 'border-box', verticalAlign: 'top' }}>
+                        <td style={{ width: `${candColWidths.details}px` }} className="px-4 py-3 text-[13px] text-ink box-border align-top">
                           {stageDetailsText}
                         </td>
-                        <td style={{ width: `${candColWidths.planned_tat || 155}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', color: 'var(--text-primary)', boxSizing: 'border-box', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.3, verticalAlign: 'top' }}>
-                          <div style={{ fontWeight: 600 }}>{candPlannedStr}</div>
-                          <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>{candStageObj?.id || 'Stage'} Target ({stageTatHours}h)</div>
+                        <td style={{ width: `${candColWidths.planned_tat || 155}px` }} className="px-4 py-3 text-xs text-ink box-border whitespace-normal break-words leading-snug align-top tabular-nums">
+                          <div className="font-semibold">{candPlannedStr}</div>
+                          <div className="text-[11px] text-muted">{candStageObj?.id || 'Stage'} Target ({stageTatHours}h)</div>
                         </td>
-                        <td style={{ width: `${candColWidths.actual_logged || 155}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', color: 'var(--text-primary)', boxSizing: 'border-box', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.3, verticalAlign: 'top' }}>
-                          <div style={{ fontWeight: 600 }}>{candActualStr}</div>
-                          <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>IST Entry</div>
+                        <td style={{ width: `${candColWidths.actual_logged || 155}px` }} className="px-4 py-3 text-xs text-ink box-border whitespace-normal break-words leading-snug align-top tabular-nums">
+                          <div className="font-semibold">{candActualStr}</div>
+                          <div className="text-[11px] text-muted">IST Entry</div>
                         </td>
-                        <td style={{ width: `${candColWidths.delay_status || 145}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', boxSizing: 'border-box', verticalAlign: 'top' }}>
-                          <span style={{ 
-                            display: 'inline-block', 
-                            padding: '0.2rem 0.55rem', 
-                            borderRadius: '12px', 
-                            fontWeight: 'bold', 
-                            fontSize: '0.72rem', 
-                            background: candDelay.bg, 
-                            color: candDelay.color,
-                            whiteSpace: 'normal',
-                            wordBreak: 'break-word',
-                            lineHeight: 1.25
-                          }}>
+                        <td style={{ width: `${candColWidths.delay_status || 145}px` }} className="px-4 py-3 text-xs box-border align-top">
+                          <span
+                            className="inline-block px-2 py-0.5 rounded-full font-bold text-[11px] whitespace-normal break-words leading-snug"
+                            style={{ background: candDelay.bg, color: candDelay.color }}
+                          >
                             {candDelay.badgeText}
                           </span>
                         </td>
-                        <td style={{ width: `${candColWidths.date}px`, padding: '0.85rem 1rem', fontSize: '0.8rem', color: 'var(--text-secondary)', boxSizing: 'border-box', whiteSpace: 'nowrap' }}>
+                        <td style={{ width: `${candColWidths.date}px` }} className="px-4 py-3 text-xs text-muted box-border whitespace-nowrap tabular-nums">
                           {new Date(cand.created_at).toLocaleDateString()}
                         </td>
                       </tr>
@@ -6272,7 +5623,7 @@ export default function RecruiterDashboard({
 
           {/* Standard Bottom Table Pagination for Candidates (all_stages & S02-S12) */}
           {filteredCandidates.length > 0 && (
-            <div style={{ marginTop: '0.5rem' }}>
+            <div className="mt-2">
               <StandardTablePagination
                 currentPage={validCandidatePage}
                 totalRecords={filteredCandidates.length}
@@ -6290,7 +5641,7 @@ export default function RecruiterDashboard({
 
       {/* Profile/Detail Slide Panel */}
       {selectedCandidate && (
-        <CandidateProfilePanel 
+        <CandidateProfilePanel
           recruiterScope={recruiterScope}
           candidate={selectedCandidate}
           isOpen={isProfileOpen}
@@ -6306,7 +5657,7 @@ export default function RecruiterDashboard({
 
       {/* Candidate Stage History Table Modal */}
       {selectedCandidateForHistory && (
-        <CandidateStageHistoryModal 
+        <CandidateStageHistoryModal
           recruiterScope={recruiterScope}
           candidate={selectedCandidateForHistory}
           isOpen={isHistoryModalOpen}
@@ -6343,28 +5694,32 @@ export default function RecruiterDashboard({
 
       {/* Admin / Manager Quick Stage Change Modal */}
       {isStageChangeModalOpen && stageChangeCandidate && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.65)', zIndex: 9999, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '1rem', backdropFilter: 'blur(3px)' }}>
-          <div className="card" style={{ width: '480px', maxWidth: '95vw', padding: '1.5rem', borderRadius: '12px', background: 'var(--bg-surface)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-              <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+        <div className="crm-saas-modal-backdrop fixed inset-0 z-[9999] flex justify-center items-center p-4">
+          <div className="crm-saas-modal w-[480px] max-w-[95vw] p-6">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-base font-bold m-0 text-ink flex items-center gap-1.5">
                 🔀 Admin / Manager Stage Change
               </h3>
-              <button onClick={() => setIsStageChangeModalOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}>
+              <button
+                type="button"
+                onClick={() => setIsStageChangeModalOpen(false)}
+                className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-1 rounded-md flex items-center"
+              >
                 <X size={18} />
               </button>
             </div>
 
-            <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', margin: '0 0 1rem 0' }}>
-              Candidate: <strong style={{ color: 'var(--text-primary)' }}>{stageChangeCandidate.name}</strong> • Current Stage: <strong style={{ color: 'var(--accent-color)' }}>{stageChangeCandidate.current_stage || 'S02'}</strong>
+            <p className="text-[13px] text-muted mt-0 mb-4">
+              Candidate: <strong className="text-ink">{stageChangeCandidate.name}</strong> • Current Stage: <strong className="text-accent">{stageChangeCandidate.current_stage || 'S02'}</strong>
             </p>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Target Stage</label>
+            <div className="flex flex-col gap-3.5">
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-semibold text-muted">Target Stage</label>
                 <select
                   value={targetStageOverride}
                   onChange={e => setTargetStageOverride(e.target.value)}
-                  style={{ padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontSize: '0.82rem', fontWeight: 600 }}
+                  className="crm-saas-input p-2 text-[13px] font-semibold text-ink"
                 >
                   {CANDIDATE_STAGES.map(s => (
                     <option key={s.id} value={s.id}>
@@ -6374,8 +5729,8 @@ export default function RecruiterDashboard({
                 </select>
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-semibold text-muted">
                   Mandatory Override Reason *
                 </label>
                 <textarea
@@ -6383,26 +5738,24 @@ export default function RecruiterDashboard({
                   onChange={e => setStageOverrideReason(e.target.value)}
                   placeholder="e.g. Direct walk-in approved by MD, Lateral transfer, Candidate verified offline..."
                   rows={3}
-                  style={{ padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.82rem', resize: 'vertical' }}
+                  className="crm-saas-input p-2.5 text-[13px] resize-y text-ink"
                 />
               </div>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '1.25rem' }}>
+            <div className="flex justify-end gap-2 mt-5">
               <button
+                type="button"
                 onClick={() => setIsStageChangeModalOpen(false)}
-                style={{ padding: '0.45rem 1rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', cursor: 'pointer', fontSize: '0.8rem' }}
+                className="crm-saas-btn-secondary px-4 py-2 text-[13px]"
               >
                 Cancel
               </button>
               <button
+                type="button"
                 onClick={handleConfirmAdminStageOverride}
                 disabled={isOverridingStage || !stageOverrideReason.trim()}
-                style={{
-                  padding: '0.45rem 1.15rem', borderRadius: '6px', border: 'none',
-                  background: !stageOverrideReason.trim() ? '#cbd5e1' : 'var(--accent-color)',
-                  color: 'white', fontWeight: 700, cursor: !stageOverrideReason.trim() ? 'not-allowed' : 'pointer', fontSize: '0.8rem'
-                }}
+                className="crm-saas-btn-primary px-4 py-2 text-[13px] font-bold disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isOverridingStage ? 'Applying...' : 'Apply Stage Change 🔀'}
               </button>
@@ -6413,53 +5766,53 @@ export default function RecruiterDashboard({
 
       {/* Modal: Add Job Position */}
       {isPositionModalOpen && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.65)', zIndex: 9999, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '1rem', backdropFilter: 'blur(3px)' }}>
-          <div className="card" style={{ width: '920px', maxWidth: '96vw', maxHeight: '92vh', height: 'auto', display: 'flex', flexDirection: 'column', padding: 0, borderRadius: '14px', overflow: 'hidden', boxShadow: '0 25px 60px rgba(0,0,0,0.35)', background: 'var(--bg-surface)' }}>
-            
+        <div className="crm-saas-modal-backdrop fixed inset-0 z-[9999] flex justify-center items-center p-4">
+          <div className="crm-saas-modal w-[920px] max-w-[96vw] max-h-[92vh] h-auto flex flex-col p-0 overflow-hidden">
+
             {/* Pinned Sticky Header */}
-            <div style={{ padding: '1.1rem 1.5rem', borderBottom: '1px solid var(--border-light)', background: 'var(--bg-surface)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: 'var(--accent-color, #3b82f6)15', color: 'var(--accent-color, #3b82f6)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div className="px-6 py-4 border-b border-solid border-line bg-surface flex justify-between items-center shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-accent/10 text-accent flex items-center justify-center shrink-0">
                   <Briefcase size={20} />
                 </div>
                 <div>
-                  <h3 style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>Create Job Requirement</h3>
-                  <p style={{ margin: '0.15rem 0 0 0', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Log department requirement, set qualifications, urgency & roles (S00 stage)</p>
+                  <h3 className="text-lg font-bold m-0 text-ink">Create Job Requirement</h3>
+                  <p className="mt-0.5 mb-0 text-xs text-muted">Log department requirement, set qualifications, urgency &amp; roles (S00 stage)</p>
                 </div>
               </div>
-              <button 
-                type="button" 
-                onClick={() => setIsPositionModalOpen(false)} 
-                style={{ border: 'none', background: 'transparent', cursor: 'pointer', fontSize: '1.3rem', color: 'var(--text-secondary)', padding: '0.25rem 0.5rem', borderRadius: '6px' }}
+              <button
+                type="button"
+                onClick={() => setIsPositionModalOpen(false)}
+                className="border-0 bg-transparent cursor-pointer text-xl text-muted hover:text-ink px-2 py-1 rounded-md transition-colors"
                 title="Close"
               >✕</button>
             </div>
 
             {/* Form enclosing Scrollable Body and Pinned Footer */}
-            <form onSubmit={handleCreatePosition} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden', margin: 0 }}>
-              
+            <form onSubmit={handleCreatePosition} className="flex flex-col flex-1 min-h-0 overflow-hidden m-0">
+
               {/* Scrollable Form Body */}
-              <div style={{ flex: 1, overflowY: 'auto', padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.15rem', boxSizing: 'border-box' }}>
-                
+              <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-4.5 box-border">
+
                 {/* Position Title (Full Width) */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', width: '100%' }}>
-                  <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Position Title *</label>
-                  <input required type="text" value={newPosition.title} onChange={e => setNewPosition(prev => ({ ...prev, title: e.target.value }))} placeholder="e.g. Sales Manager, Quality Engineer, CNC Operator" style={{ width: '100%', boxSizing: 'border-box', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }} />
+                <div className="flex flex-col gap-1 w-full">
+                  <label className="text-xs font-semibold text-muted">Position Title *</label>
+                  <input required type="text" value={newPosition.title} onChange={e => setNewPosition(prev => ({ ...prev, title: e.target.value }))} placeholder="e.g. Sales Manager, Quality Engineer, CNC Operator" className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink" />
                 </div>
 
                 {/* Row 2: Department & Branch / Plant (2-Column Grid) */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem', width: '100%' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Department *</label>
-                    <select required value={newPosition.department} onChange={e => setNewPosition(prev => ({ ...prev, department: e.target.value }))} style={{ width: '100%', boxSizing: 'border-box', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontSize: '0.85rem' }}>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4 w-full">
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <label className="text-xs font-semibold text-muted">Department *</label>
+                    <select required value={newPosition.department} onChange={e => setNewPosition(prev => ({ ...prev, department: e.target.value }))} className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink">
                       <option value="">Select Department</option>
                       {departments.map(d => (
                         <option key={d} value={d}>{d}</option>
                       ))}
                     </select>
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Branch / Plant *</label>
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <label className="text-xs font-semibold text-muted">Branch / Plant *</label>
                     <UniversalBranchSelect
                       mode="form"
                       value={newPosition.branch_code}
@@ -6471,38 +5824,38 @@ export default function RecruiterDashboard({
                 </div>
 
                 {/* Row 3: Job Type & Vacancy Reason (2-Column Grid) */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem', width: '100%' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Job Type / Employment Type *</label>
-                    <select value={newPosition.job_type} onChange={e => setNewPosition(prev => ({ ...prev, job_type: e.target.value }))} style={{ width: '100%', boxSizing: 'border-box', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontSize: '0.85rem' }}>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4 w-full">
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <label className="text-xs font-semibold text-muted">Job Type / Employment Type *</label>
+                    <select value={newPosition.job_type} onChange={e => setNewPosition(prev => ({ ...prev, job_type: e.target.value }))} className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink">
                       {POSITION_JOB_TYPES.map(jt => <option key={jt} value={jt}>{jt}</option>)}
                     </select>
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Vacancy Reason *</label>
-                    <select value={newPosition.vacancy_reason} onChange={e => setNewPosition(prev => ({ ...prev, vacancy_reason: e.target.value }))} style={{ width: '100%', boxSizing: 'border-box', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontSize: '0.85rem' }}>
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <label className="text-xs font-semibold text-muted">Vacancy Reason *</label>
+                    <select value={newPosition.vacancy_reason} onChange={e => setNewPosition(prev => ({ ...prev, vacancy_reason: e.target.value }))} className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink">
                       {POSITION_VACANCY_REASONS.map(vr => <option key={vr} value={vr}>{vr}</option>)}
                     </select>
                   </div>
                 </div>
 
                 {/* Row 4: No. of Openings & Required Experience (2-Column Grid) */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem', width: '100%' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>No. of Openings *</label>
-                    <input required type="number" min="1" value={newPosition.openings} onChange={e => setNewPosition(prev => ({ ...prev, openings: parseInt(e.target.value, 10) || 1 }))} style={{ width: '100%', boxSizing: 'border-box', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }} />
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4 w-full">
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <label className="text-xs font-semibold text-muted">No. of Openings *</label>
+                    <input required type="number" min="1" value={newPosition.openings} onChange={e => setNewPosition(prev => ({ ...prev, openings: parseInt(e.target.value, 10) || 1 }))} className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink tabular-nums" />
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Required Experience *</label>
-                    <select value={newPosition.experience_required} onChange={e => setNewPosition(prev => ({ ...prev, experience_required: e.target.value }))} style={{ width: '100%', boxSizing: 'border-box', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontSize: '0.85rem' }}>
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <label className="text-xs font-semibold text-muted">Required Experience *</label>
+                    <select value={newPosition.experience_required} onChange={e => setNewPosition(prev => ({ ...prev, experience_required: e.target.value }))} className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink">
                       {POSITION_EXPERIENCES.map(exp => <option key={exp} value={exp}>{exp}</option>)}
                     </select>
                   </div>
                 </div>
 
                 {/* Row 5: Minimum Qualification (Full Width) */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', width: '100%' }}>
-                  <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Minimum Qualification * (Select or Type)</label>
+                <div className="flex flex-col gap-1 w-full">
+                  <label className="text-xs font-semibold text-muted">Minimum Qualification * (Select or Type)</label>
                   <SearchableQualificationSelect
                     value={newPosition.min_qualification}
                     onChange={(val) => setNewPosition(prev => ({ ...prev, min_qualification: val }))}
@@ -6511,57 +5864,57 @@ export default function RecruiterDashboard({
                 </div>
 
                 {/* Row 6: Salary Min & Salary Max (2-Column Grid) */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem', width: '100%' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Salary Range Min (₹/month)</label>
-                    <input type="number" value={newPosition.salary_min} onChange={e => setNewPosition(prev => ({ ...prev, salary_min: e.target.value }))} placeholder="e.g. 35000" style={{ width: '100%', boxSizing: 'border-box', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }} />
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4 w-full">
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <label className="text-xs font-semibold text-muted">Salary Range Min (₹/month)</label>
+                    <input type="number" value={newPosition.salary_min} onChange={e => setNewPosition(prev => ({ ...prev, salary_min: e.target.value }))} placeholder="e.g. 35000" className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink tabular-nums" />
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Salary Range Max (₹/month)</label>
-                    <input type="number" value={newPosition.salary_max} onChange={e => setNewPosition(prev => ({ ...prev, salary_max: e.target.value }))} placeholder="e.g. 60000" style={{ width: '100%', boxSizing: 'border-box', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }} />
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <label className="text-xs font-semibold text-muted">Salary Range Max (₹/month)</label>
+                    <input type="number" value={newPosition.salary_max} onChange={e => setNewPosition(prev => ({ ...prev, salary_max: e.target.value }))} placeholder="e.g. 60000" className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink tabular-nums" />
                   </div>
                 </div>
 
                 {/* Row 7: Hiring Urgency & Work Mode (2-Column Grid) */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem', width: '100%' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Hiring Urgency / Priority</label>
-                    <select value={newPosition.urgency} onChange={e => setNewPosition(prev => ({ ...prev, urgency: e.target.value }))} style={{ width: '100%', boxSizing: 'border-box', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontSize: '0.85rem' }}>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4 w-full">
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <label className="text-xs font-semibold text-muted">Hiring Urgency / Priority</label>
+                    <select value={newPosition.urgency} onChange={e => setNewPosition(prev => ({ ...prev, urgency: e.target.value }))} className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink">
                       {POSITION_URGENCIES.map(u => <option key={u} value={u}>{u}</option>)}
                     </select>
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Work Mode / Location Type</label>
-                    <select value={newPosition.work_mode} onChange={e => setNewPosition(prev => ({ ...prev, work_mode: e.target.value }))} style={{ width: '100%', boxSizing: 'border-box', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontSize: '0.85rem' }}>
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <label className="text-xs font-semibold text-muted">Work Mode / Location Type</label>
+                    <select value={newPosition.work_mode} onChange={e => setNewPosition(prev => ({ ...prev, work_mode: e.target.value }))} className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink">
                       {POSITION_WORK_MODES.map(wm => <option key={wm} value={wm}>{wm}</option>)}
                     </select>
                   </div>
                 </div>
 
                 {/* Row 8: Shift Type & Gender Preference (2-Column Grid) */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem', width: '100%' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Shift Type</label>
-                    <select value={newPosition.shift_type} onChange={e => setNewPosition(prev => ({ ...prev, shift_type: e.target.value }))} style={{ width: '100%', boxSizing: 'border-box', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontSize: '0.85rem' }}>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4 w-full">
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <label className="text-xs font-semibold text-muted">Shift Type</label>
+                    <select value={newPosition.shift_type} onChange={e => setNewPosition(prev => ({ ...prev, shift_type: e.target.value }))} className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink">
                       {POSITION_SHIFT_TYPES.map(st => <option key={st} value={st}>{st}</option>)}
                     </select>
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Gender Preference</label>
-                    <select value={newPosition.gender_preference} onChange={e => setNewPosition(prev => ({ ...prev, gender_preference: e.target.value }))} style={{ width: '100%', boxSizing: 'border-box', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontSize: '0.85rem' }}>
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <label className="text-xs font-semibold text-muted">Gender Preference</label>
+                    <select value={newPosition.gender_preference} onChange={e => setNewPosition(prev => ({ ...prev, gender_preference: e.target.value }))} className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink">
                       {POSITION_GENDERS.map(g => <option key={g} value={g}>{g}</option>)}
                     </select>
                   </div>
                 </div>
 
                 {/* Row 9: Deadline Date & Interviewer Name (2-Column Grid) */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem', width: '100%' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Deadline Date</label>
-                    <input type="date" value={newPosition.deadline_date || ''} onChange={e => setNewPosition(prev => ({ ...prev, deadline_date: e.target.value }))} style={{ width: '100%', boxSizing: 'border-box', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontSize: '0.85rem' }} />
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4 w-full">
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <label className="text-xs font-semibold text-muted">Deadline Date</label>
+                    <input type="date" value={newPosition.deadline_date || ''} onChange={e => setNewPosition(prev => ({ ...prev, deadline_date: e.target.value }))} className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink tabular-nums" />
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Interviewer Name</label>
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <label className="text-xs font-semibold text-muted">Interviewer Name</label>
                     <SearchableEmployeeSelect
                       employees={teamMembers}
                       selectedEmail={newPosition.interviewer_name || ''}
@@ -6572,12 +5925,12 @@ export default function RecruiterDashboard({
                 </div>
 
                 {/* Recruiter Assigned (Full Width) */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', width: '100%' }}>
-                  <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>🎯 Assign Recruiter (HR Recruitment Team)</label>
-                  <select 
-                    value={newPosition.recruiter_assigned || 'All'} 
-                    onChange={e => setNewPosition(prev => ({ ...prev, recruiter_assigned: e.target.value }))} 
-                    style={{ width: '100%', boxSizing: 'border-box', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontSize: '0.85rem' }}
+                <div className="flex flex-col gap-1 w-full">
+                  <label className="text-xs font-semibold text-muted">🎯 Assign Recruiter (HR Recruitment Team)</label>
+                  <select
+                    value={newPosition.recruiter_assigned || 'All'}
+                    onChange={e => setNewPosition(prev => ({ ...prev, recruiter_assigned: e.target.value }))}
+                    className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink"
                   >
                     <option value="All">📢 All Recruiters (Anyone can Claim)</option>
                     {recruitersList.map(r => (
@@ -6586,12 +5939,12 @@ export default function RecruiterDashboard({
                       </option>
                     ))}
                   </select>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>Select "All" if unsure — any recruiter can claim it from S00.</span>
+                  <span className="text-[11px] text-muted italic">Select "All" if unsure — any recruiter can claim it from S00.</span>
                 </div>
 
                 {/* Key Skills / Tags (Full Width) */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', width: '100%' }}>
-                  <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Key Skills / Tags (Type & Auto-Suggest or Click Popular)</label>
+                <div className="flex flex-col gap-1 w-full">
+                  <label className="text-xs font-semibold text-muted">Key Skills / Tags (Type &amp; Auto-Suggest or Click Popular)</label>
                   <InteractiveSkillTagInput
                     value={newPosition.key_skills || ''}
                     onChange={(val) => setNewPosition(prev => ({ ...prev, key_skills: val }))}
@@ -6599,40 +5952,29 @@ export default function RecruiterDashboard({
                 </div>
 
                 {/* Job Description (Full Width) */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', width: '100%' }}>
-                  <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Job Description (JD Summary)</label>
-                  <textarea rows="3" value={newPosition.jd_text} onChange={e => setNewPosition(prev => ({ ...prev, jd_text: e.target.value }))} placeholder="Key roles and qualifications required..." style={{ width: '100%', boxSizing: 'border-box', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', resize: 'vertical', fontSize: '0.85rem' }} />
+                <div className="flex flex-col gap-1 w-full">
+                  <label className="text-xs font-semibold text-muted">Job Description (JD Summary)</label>
+                  <textarea rows="3" value={newPosition.jd_text} onChange={e => setNewPosition(prev => ({ ...prev, jd_text: e.target.value }))} placeholder="Key roles and qualifications required..." className="crm-saas-input w-full box-border py-2 px-3 resize-y text-[13px] text-ink" />
                 </div>
 
               </div>
 
               {/* Pinned Sticky Footer - NEVER SCROLLS AWAY */}
-              <div style={{ 
-                padding: '0.9rem 1.5rem', 
-                borderTop: '1px solid var(--border-light)', 
-                background: 'var(--bg-surface)', 
-                display: 'flex', 
-                justifyContent: 'space-between', 
-                alignItems: 'center', 
-                flexShrink: 0, 
-                gap: '1rem', 
-                flexWrap: 'wrap' 
-              }}>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+              <div className="px-6 py-3.5 border-t border-solid border-line bg-surface flex justify-between items-center shrink-0 gap-4 flex-wrap">
+                <div className="text-xs text-muted">
                   * Required fields must be completed
                 </div>
-                <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
-                  <button 
-                    type="button" 
-                    onClick={() => setIsPositionModalOpen(false)} 
-                    style={{ padding: '0.55rem 1.25rem', border: '1px solid var(--border-light)', borderRadius: '8px', background: 'var(--bg-primary)', color: 'var(--text-primary)', cursor: 'pointer', fontWeight: 600, fontSize: '0.85rem' }}
+                <div className="flex gap-3 items-center">
+                  <button
+                    type="button"
+                    onClick={() => setIsPositionModalOpen(false)}
+                    className="crm-saas-btn-secondary px-5 py-2 text-[13px] font-semibold"
                   >
                     Cancel
                   </button>
-                  <button 
-                    type="submit" 
-                    className="btn-primary" 
-                    style={{ padding: '0.55rem 1.5rem', borderRadius: '8px', fontWeight: 600, fontSize: '0.85rem' }}
+                  <button
+                    type="submit"
+                    className="crm-saas-btn-primary px-6 py-2 text-[13px] font-semibold"
                   >
                     Create Requirement
                   </button>
@@ -6646,52 +5988,52 @@ export default function RecruiterDashboard({
 
       {/* Modal: Edit Position */}
       {editingPosition && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.65)', zIndex: 9999, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '1rem', backdropFilter: 'blur(3px)' }}>
-          <div className="card" style={{ width: '920px', maxWidth: '96vw', maxHeight: '92vh', height: 'auto', display: 'flex', flexDirection: 'column', padding: 0, borderRadius: '14px', overflow: 'hidden', boxShadow: '0 25px 60px rgba(0,0,0,0.35)', background: 'var(--bg-surface)' }}>
-            
+        <div className="crm-saas-modal-backdrop fixed inset-0 z-[9999] flex justify-center items-center p-4">
+          <div className="crm-saas-modal w-[920px] max-w-[96vw] max-h-[92vh] h-auto flex flex-col p-0 overflow-hidden">
+
             {/* Pinned Sticky Header */}
-            <div style={{ padding: '1.1rem 1.5rem', borderBottom: '1px solid var(--border-light)', background: 'var(--bg-surface)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: '#6366f115', color: '#6366f1', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem' }}>
+            <div className="px-6 py-4 border-b border-solid border-line bg-surface flex justify-between items-center shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-500 flex items-center justify-center text-lg shrink-0">
                   ✏️
                 </div>
                 <div>
-                  <h3 style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>Edit Position — {editingPosition.title}</h3>
-                  <p style={{ margin: '0.15rem 0 0 0', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Update requirement details, target experience, skills or assigned recruiter</p>
+                  <h3 className="text-lg font-bold m-0 text-ink">Edit Position — {editingPosition.title}</h3>
+                  <p className="mt-0.5 mb-0 text-xs text-muted">Update requirement details, target experience, skills or assigned recruiter</p>
                 </div>
               </div>
-              <button 
-                type="button" 
-                onClick={() => setEditingPosition(null)} 
-                style={{ border: 'none', background: 'transparent', cursor: 'pointer', fontSize: '1.3rem', color: 'var(--text-secondary)', padding: '0.25rem 0.5rem', borderRadius: '6px' }}
+              <button
+                type="button"
+                onClick={() => setEditingPosition(null)}
+                className="border-0 bg-transparent cursor-pointer text-xl text-muted hover:text-ink px-2 py-1 rounded-md transition-colors"
                 title="Close"
               >✕</button>
             </div>
 
-            <form onSubmit={handleSaveEditPosition} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden', margin: 0 }}>
-              
+            <form onSubmit={handleSaveEditPosition} className="flex flex-col flex-1 min-h-0 overflow-hidden m-0">
+
               {/* Scrollable Form Body */}
-              <div style={{ flex: 1, overflowY: 'auto', padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.15rem', boxSizing: 'border-box' }}>
-                
+              <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-4.5 box-border">
+
                 {/* Position Title */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', width: '100%' }}>
-                  <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Position Title *</label>
-                  <input required type="text" value={editPositionForm.title} onChange={e => setEditPositionForm(prev => ({ ...prev, title: e.target.value }))} style={{ width: '100%', boxSizing: 'border-box', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }} />
+                <div className="flex flex-col gap-1 w-full">
+                  <label className="text-xs font-semibold text-muted">Position Title *</label>
+                  <input required type="text" value={editPositionForm.title} onChange={e => setEditPositionForm(prev => ({ ...prev, title: e.target.value }))} className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink" />
                 </div>
 
                 {/* Row 2: Department & Branch / Plant (2-Column Grid) */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem', width: '100%' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Department *</label>
-                    <select value={editPositionForm.department} onChange={e => setEditPositionForm(prev => ({ ...prev, department: e.target.value }))} style={{ width: '100%', boxSizing: 'border-box', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontSize: '0.85rem' }}>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4 w-full">
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <label className="text-xs font-semibold text-muted">Department *</label>
+                    <select value={editPositionForm.department} onChange={e => setEditPositionForm(prev => ({ ...prev, department: e.target.value }))} className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink">
                       <option value="">Select Department</option>
                       {departments.map(d => (
                         <option key={d} value={d}>{d}</option>
                       ))}
                     </select>
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Branch / Plant *</label>
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <label className="text-xs font-semibold text-muted">Branch / Plant *</label>
                     <UniversalBranchSelect
                       mode="form"
                       value={editPositionForm.branch_code}
@@ -6703,38 +6045,38 @@ export default function RecruiterDashboard({
                 </div>
 
                 {/* Row 3: Job Type & Vacancy Reason (2-Column Grid) */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem', width: '100%' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Job Type / Employment Type *</label>
-                    <select value={editPositionForm.job_type || 'Full Time (Permanent)'} onChange={e => setEditPositionForm(prev => ({ ...prev, job_type: e.target.value }))} style={{ width: '100%', boxSizing: 'border-box', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontSize: '0.85rem' }}>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4 w-full">
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <label className="text-xs font-semibold text-muted">Job Type / Employment Type *</label>
+                    <select value={editPositionForm.job_type || 'Full Time (Permanent)'} onChange={e => setEditPositionForm(prev => ({ ...prev, job_type: e.target.value }))} className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink">
                       {POSITION_JOB_TYPES.map(jt => <option key={jt} value={jt}>{jt}</option>)}
                     </select>
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Vacancy Reason *</label>
-                    <select value={editPositionForm.vacancy_reason || 'New Position'} onChange={e => setEditPositionForm(prev => ({ ...prev, vacancy_reason: e.target.value }))} style={{ width: '100%', boxSizing: 'border-box', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontSize: '0.85rem' }}>
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <label className="text-xs font-semibold text-muted">Vacancy Reason *</label>
+                    <select value={editPositionForm.vacancy_reason || 'New Position'} onChange={e => setEditPositionForm(prev => ({ ...prev, vacancy_reason: e.target.value }))} className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink">
                       {POSITION_VACANCY_REASONS.map(vr => <option key={vr} value={vr}>{vr}</option>)}
                     </select>
                   </div>
                 </div>
 
                 {/* Row 4: No. of Openings & Required Experience (2-Column Grid) */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem', width: '100%' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>No. of Openings *</label>
-                    <input type="number" min="1" value={editPositionForm.openings} onChange={e => setEditPositionForm(prev => ({ ...prev, openings: parseInt(e.target.value, 10) || 1 }))} style={{ width: '100%', boxSizing: 'border-box', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }} />
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4 w-full">
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <label className="text-xs font-semibold text-muted">No. of Openings *</label>
+                    <input type="number" min="1" value={editPositionForm.openings} onChange={e => setEditPositionForm(prev => ({ ...prev, openings: parseInt(e.target.value, 10) || 1 }))} className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink tabular-nums" />
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Required Experience *</label>
-                    <select value={editPositionForm.experience_required || 'Any Experience'} onChange={e => setEditPositionForm(prev => ({ ...prev, experience_required: e.target.value }))} style={{ width: '100%', boxSizing: 'border-box', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontSize: '0.85rem' }}>
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <label className="text-xs font-semibold text-muted">Required Experience *</label>
+                    <select value={editPositionForm.experience_required || 'Any Experience'} onChange={e => setEditPositionForm(prev => ({ ...prev, experience_required: e.target.value }))} className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink">
                       {POSITION_EXPERIENCES.map(exp => <option key={exp} value={exp}>{exp}</option>)}
                     </select>
                   </div>
                 </div>
 
                 {/* Row 5: Minimum Qualification (Full Width) */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', width: '100%' }}>
-                  <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Minimum Qualification * (Select or Type)</label>
+                <div className="flex flex-col gap-1 w-full">
+                  <label className="text-xs font-semibold text-muted">Minimum Qualification * (Select or Type)</label>
                   <SearchableQualificationSelect
                     value={editPositionForm.min_qualification || ''}
                     onChange={(val) => setEditPositionForm(prev => ({ ...prev, min_qualification: val }))}
@@ -6743,57 +6085,57 @@ export default function RecruiterDashboard({
                 </div>
 
                 {/* Row 6: Salary Min & Salary Max (2-Column Grid) */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem', width: '100%' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Salary Range Min (₹/month)</label>
-                    <input type="number" value={editPositionForm.salary_min || ''} onChange={e => setEditPositionForm(prev => ({ ...prev, salary_min: e.target.value }))} placeholder="e.g. 35000" style={{ width: '100%', boxSizing: 'border-box', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }} />
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4 w-full">
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <label className="text-xs font-semibold text-muted">Salary Range Min (₹/month)</label>
+                    <input type="number" value={editPositionForm.salary_min || ''} onChange={e => setEditPositionForm(prev => ({ ...prev, salary_min: e.target.value }))} placeholder="e.g. 35000" className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink tabular-nums" />
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Salary Range Max (₹/month)</label>
-                    <input type="number" value={editPositionForm.salary_max || ''} onChange={e => setEditPositionForm(prev => ({ ...prev, salary_max: e.target.value }))} placeholder="e.g. 60000" style={{ width: '100%', boxSizing: 'border-box', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }} />
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <label className="text-xs font-semibold text-muted">Salary Range Max (₹/month)</label>
+                    <input type="number" value={editPositionForm.salary_max || ''} onChange={e => setEditPositionForm(prev => ({ ...prev, salary_max: e.target.value }))} placeholder="e.g. 60000" className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink tabular-nums" />
                   </div>
                 </div>
 
                 {/* Row 7: Hiring Urgency & Work Mode (2-Column Grid) */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem', width: '100%' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Hiring Urgency / Priority</label>
-                    <select value={editPositionForm.urgency || '🟡 Medium Priority'} onChange={e => setEditPositionForm(prev => ({ ...prev, urgency: e.target.value }))} style={{ width: '100%', boxSizing: 'border-box', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontSize: '0.85rem' }}>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4 w-full">
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <label className="text-xs font-semibold text-muted">Hiring Urgency / Priority</label>
+                    <select value={editPositionForm.urgency || '🟡 Medium Priority'} onChange={e => setEditPositionForm(prev => ({ ...prev, urgency: e.target.value }))} className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink">
                       {POSITION_URGENCIES.map(u => <option key={u} value={u}>{u}</option>)}
                     </select>
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Work Mode / Location Type</label>
-                    <select value={editPositionForm.work_mode || 'On-Site (Plant / Office)'} onChange={e => setEditPositionForm(prev => ({ ...prev, work_mode: e.target.value }))} style={{ width: '100%', boxSizing: 'border-box', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontSize: '0.85rem' }}>
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <label className="text-xs font-semibold text-muted">Work Mode / Location Type</label>
+                    <select value={editPositionForm.work_mode || 'On-Site (Plant / Office)'} onChange={e => setEditPositionForm(prev => ({ ...prev, work_mode: e.target.value }))} className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink">
                       {POSITION_WORK_MODES.map(wm => <option key={wm} value={wm}>{wm}</option>)}
                     </select>
                   </div>
                 </div>
 
                 {/* Row 8: Shift Type & Gender Preference (2-Column Grid) */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem', width: '100%' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Shift Type</label>
-                    <select value={editPositionForm.shift_type || 'General Shift (Day)'} onChange={e => setEditPositionForm(prev => ({ ...prev, shift_type: e.target.value }))} style={{ width: '100%', boxSizing: 'border-box', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontSize: '0.85rem' }}>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4 w-full">
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <label className="text-xs font-semibold text-muted">Shift Type</label>
+                    <select value={editPositionForm.shift_type || 'General Shift (Day)'} onChange={e => setEditPositionForm(prev => ({ ...prev, shift_type: e.target.value }))} className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink">
                       {POSITION_SHIFT_TYPES.map(st => <option key={st} value={st}>{st}</option>)}
                     </select>
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Gender Preference</label>
-                    <select value={editPositionForm.gender_preference || 'No Preference (Any)'} onChange={e => setEditPositionForm(prev => ({ ...prev, gender_preference: e.target.value }))} style={{ width: '100%', boxSizing: 'border-box', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontSize: '0.85rem' }}>
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <label className="text-xs font-semibold text-muted">Gender Preference</label>
+                    <select value={editPositionForm.gender_preference || 'No Preference (Any)'} onChange={e => setEditPositionForm(prev => ({ ...prev, gender_preference: e.target.value }))} className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink">
                       {POSITION_GENDERS.map(g => <option key={g} value={g}>{g}</option>)}
                     </select>
                   </div>
                 </div>
 
                 {/* Row 9: Deadline Date & Interviewer Name (2-Column Grid) */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem', width: '100%' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Deadline Date</label>
-                    <input type="date" value={editPositionForm.deadline_date || ''} onChange={e => setEditPositionForm(prev => ({ ...prev, deadline_date: e.target.value }))} style={{ width: '100%', boxSizing: 'border-box', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontSize: '0.85rem' }} />
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4 w-full">
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <label className="text-xs font-semibold text-muted">Deadline Date</label>
+                    <input type="date" value={editPositionForm.deadline_date || ''} onChange={e => setEditPositionForm(prev => ({ ...prev, deadline_date: e.target.value }))} className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink tabular-nums" />
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Interviewer Name</label>
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <label className="text-xs font-semibold text-muted">Interviewer Name</label>
                     <SearchableEmployeeSelect
                       employees={teamMembers}
                       selectedEmail={editPositionForm.interviewer_name || ''}
@@ -6804,12 +6146,12 @@ export default function RecruiterDashboard({
                 </div>
 
                 {/* Recruiter Assigned */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', width: '100%' }}>
-                  <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>🎯 Assign Recruiter (HR Recruitment Team)</label>
-                  <select 
-                    value={editPositionForm.recruiter_assigned || 'All'} 
-                    onChange={e => setEditPositionForm(prev => ({ ...prev, recruiter_assigned: e.target.value }))} 
-                    style={{ width: '100%', boxSizing: 'border-box', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontSize: '0.85rem' }}
+                <div className="flex flex-col gap-1 w-full">
+                  <label className="text-xs font-semibold text-muted">🎯 Assign Recruiter (HR Recruitment Team)</label>
+                  <select
+                    value={editPositionForm.recruiter_assigned || 'All'}
+                    onChange={e => setEditPositionForm(prev => ({ ...prev, recruiter_assigned: e.target.value }))}
+                    className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink"
                   >
                     <option value="All">📢 All Recruiters (Anyone can Claim)</option>
                     {recruitersList.map(r => (
@@ -6821,8 +6163,8 @@ export default function RecruiterDashboard({
                 </div>
 
                 {/* Key Skills / Tags */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', width: '100%' }}>
-                  <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Key Skills / Tags (Type & Auto-Suggest or Click Popular)</label>
+                <div className="flex flex-col gap-1 w-full">
+                  <label className="text-xs font-semibold text-muted">Key Skills / Tags (Type &amp; Auto-Suggest or Click Popular)</label>
                   <InteractiveSkillTagInput
                     value={editPositionForm.key_skills || ''}
                     onChange={(val) => setEditPositionForm(prev => ({ ...prev, key_skills: val }))}
@@ -6830,22 +6172,15 @@ export default function RecruiterDashboard({
                 </div>
 
                 {/* S01 Posting Status & Channels Checklist */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', padding: '1rem', borderRadius: '10px', background: 'var(--bg-primary)', border: '1px solid var(--border-light)' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-                    <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <div className="flex flex-col gap-3 p-4 rounded-xl bg-canvas border border-solid border-line">
+                  <div className="flex justify-between items-center flex-wrap gap-2">
+                    <label className="text-[13px] font-bold text-ink flex items-center gap-1.5">
                       📢 S01 Job Posting Status
                     </label>
                     <select
                       value={editPositionForm.posting_status || 'Draft'}
                       onChange={e => setEditPositionForm(prev => ({ ...prev, posting_status: e.target.value }))}
-                      style={{
-                        padding: '0.35rem 0.75rem',
-                        borderRadius: '8px',
-                        border: '1px solid var(--border-light)',
-                        backgroundColor: 'var(--bg-surface)',
-                        fontWeight: 700,
-                        fontSize: '0.82rem'
-                      }}
+                      className="crm-saas-input py-1.5 px-3 font-bold text-[13px] text-ink"
                     >
                       <option value="Draft">🟡 Draft</option>
                       <option value="Posted">🟢 Posted</option>
@@ -6855,28 +6190,28 @@ export default function RecruiterDashboard({
                   </div>
 
                   <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.45rem' }}>
-                      <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                    <div className="flex justify-between items-center mb-2">
+                      <label className="text-xs font-semibold text-muted">
                         🌐 Job Posting Channels (Where is this position posted?)
                       </label>
-                      <div style={{ display: 'flex', gap: '0.4rem' }}>
+                      <div className="flex gap-1.5">
                         <button
                           type="button"
                           onClick={() => setEditPositionForm(prev => ({ ...prev, posting_sources: [...STANDARD_POSTING_SOURCES] }))}
-                          style={{ fontSize: '0.68rem', padding: '0.15rem 0.45rem', borderRadius: '4px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', cursor: 'pointer' }}
+                          className="text-[11px] px-2 py-0.5 rounded border border-solid border-line bg-surface hover:bg-canvas text-ink cursor-pointer font-semibold"
                         >
                           Select All
                         </button>
                         <button
                           type="button"
                           onClick={() => setEditPositionForm(prev => ({ ...prev, posting_sources: [] }))}
-                          style={{ fontSize: '0.68rem', padding: '0.15rem 0.45rem', borderRadius: '4px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', cursor: 'pointer', color: '#dc2626' }}
+                          className="text-[11px] px-2 py-0.5 rounded border border-solid border-line bg-surface hover:bg-red-50 dark:hover:bg-red-500/10 cursor-pointer font-semibold text-red-600 dark:text-red-400"
                         >
                           Clear
                         </button>
                       </div>
                     </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '0.45rem' }}>
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-2">
                       {STANDARD_POSTING_SOURCES.map(source => {
                         const isChecked = Array.isArray(editPositionForm.posting_sources) && editPositionForm.posting_sources.includes(source);
                         return (
@@ -6887,26 +6222,17 @@ export default function RecruiterDashboard({
                               const next = curr.includes(source) ? curr.filter(s => s !== source) : [...curr, source];
                               setEditPositionForm(prev => ({ ...prev, posting_sources: next }));
                             }}
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '0.45rem',
-                              padding: '0.45rem 0.6rem',
-                              borderRadius: '6px',
-                              border: isChecked ? '1px solid var(--accent-color, #2563eb)' : '1px solid var(--border-light)',
-                              backgroundColor: isChecked ? 'rgba(37, 99, 235, 0.08)' : 'var(--bg-surface)',
-                              cursor: 'pointer',
-                              fontSize: '0.75rem',
-                              fontWeight: isChecked ? 700 : 500,
-                              color: isChecked ? 'var(--accent-color, #2563eb)' : 'var(--text-primary)',
-                              userSelect: 'none'
-                            }}
+                            className={`flex items-center gap-2 px-2.5 py-2 rounded-lg border border-solid cursor-pointer text-xs select-none transition-colors ${
+                              isChecked
+                                ? 'border-accent bg-accent/10 font-bold text-accent'
+                                : 'border-line bg-surface font-medium text-ink hover:border-line-strong'
+                            }`}
                           >
                             <input
                               type="checkbox"
                               checked={isChecked}
                               onChange={() => {}}
-                              style={{ width: '14px', height: '14px', cursor: 'pointer', accentColor: 'var(--accent-color, #2563eb)' }}
+                              className="w-3.5 h-3.5 cursor-pointer accent-accent"
                             />
                             <span>{source}</span>
                           </label>
@@ -6917,47 +6243,36 @@ export default function RecruiterDashboard({
                 </div>
 
                 {/* JD */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', width: '100%' }}>
-                  <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Job Description (JD Summary)</label>
-                  <textarea 
-                    rows="4" 
-                    value={editPositionForm.jd_text} 
-                    onChange={e => setEditPositionForm(prev => ({ ...prev, jd_text: e.target.value }))} 
+                <div className="flex flex-col gap-1 w-full">
+                  <label className="text-xs font-semibold text-muted">Job Description (JD Summary)</label>
+                  <textarea
+                    rows="4"
+                    value={editPositionForm.jd_text}
+                    onChange={e => setEditPositionForm(prev => ({ ...prev, jd_text: e.target.value }))}
                     placeholder="Add detailed job roles, skills required, experience, qualifications etc..."
-                    style={{ width: '100%', boxSizing: 'border-box', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', resize: 'vertical', fontSize: '0.85rem' }}
+                    className="crm-saas-input w-full box-border py-2 px-3 resize-y text-[13px] text-ink"
                   />
                 </div>
 
               </div>
 
               {/* Pinned Sticky Footer - NEVER SCROLLS AWAY */}
-              <div style={{ 
-                padding: '0.9rem 1.5rem', 
-                borderTop: '1px solid var(--border-light)', 
-                background: 'var(--bg-surface)', 
-                display: 'flex', 
-                justifyContent: 'space-between', 
-                alignItems: 'center', 
-                flexShrink: 0, 
-                gap: '1rem', 
-                flexWrap: 'wrap' 
-              }}>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+              <div className="px-6 py-3.5 border-t border-solid border-line bg-surface flex justify-between items-center shrink-0 gap-4 flex-wrap">
+                <div className="text-xs text-muted font-mono">
                   ID: {editingPosition.id ? `POS-${editingPosition.id.substring(0, 8).toUpperCase()}` : ''}
                 </div>
-                <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
-                  <button 
-                    type="button" 
-                    onClick={() => setEditingPosition(null)} 
-                    style={{ padding: '0.55rem 1.25rem', border: '1px solid var(--border-light)', borderRadius: '8px', background: 'var(--bg-primary)', color: 'var(--text-primary)', cursor: 'pointer', fontWeight: 600, fontSize: '0.85rem' }}
+                <div className="flex gap-3 items-center">
+                  <button
+                    type="button"
+                    onClick={() => setEditingPosition(null)}
+                    className="crm-saas-btn-secondary px-5 py-2 text-[13px] font-semibold"
                   >
                     Cancel
                   </button>
-                  <button 
-                    type="submit" 
-                    disabled={savingEditPos} 
-                    className="btn-primary" 
-                    style={{ padding: '0.55rem 1.5rem', borderRadius: '8px', fontWeight: 600, fontSize: '0.85rem' }}
+                  <button
+                    type="submit"
+                    disabled={savingEditPos}
+                    className="crm-saas-btn-primary px-6 py-2 text-[13px] font-semibold disabled:opacity-60"
                   >
                     {savingEditPos ? 'Saving...' : '💾 Save Changes'}
                   </button>
@@ -6971,58 +6286,48 @@ export default function RecruiterDashboard({
 
       {/* Modal: Add Candidate (Full ATS Rich Profile matching /apply/[id]) */}
       {isCandidateModalOpen && (
-        <div 
-          style={{ 
-            position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, 
-            backgroundColor: 'rgba(9, 13, 22, 0.65)', backdropFilter: 'blur(5px)',
-            zIndex: 9999, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '1rem' 
-          }}
+        <div
+          className="crm-saas-modal-backdrop fixed inset-0 z-[9999] flex justify-center items-center p-4"
           onClick={() => setIsCandidateModalOpen(false)}
         >
-          <div 
-            className="card" 
+          <div
             onClick={e => e.stopPropagation()}
-            style={{ 
-              width: '840px', maxWidth: '96vw', maxHeight: '92vh', height: 'auto',
-              backgroundColor: 'var(--bg-surface)', borderRadius: '16px',
-              boxShadow: '0 25px 60px rgba(0,0,0,0.35)', display: 'flex', flexDirection: 'column',
-              overflow: 'hidden', padding: 0
-            }}
+            className="crm-saas-modal w-[840px] max-w-[96vw] max-h-[92vh] h-auto flex flex-col overflow-hidden p-0"
           >
             {/* Modal Header */}
-            <div style={{ padding: '1rem 1.5rem', borderBottom: '1px solid var(--border-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--bg-surface)', flexShrink: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: 'var(--bg-surface-variant)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-color)' }}>
+            <div className="px-6 py-4 border-b border-solid border-line flex justify-between items-center bg-surface shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-accent/10 flex items-center justify-center text-accent shrink-0">
                   <UserPlus size={20} />
                 </div>
                 <div>
-                  <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>Register Candidate Profile</h3>
-                  <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Direct S02 (Resume Filtered) registration with complete ATS applicant profile</p>
+                  <h3 className="text-lg font-bold m-0 text-ink">Register Candidate Profile</h3>
+                  <p className="m-0 text-xs text-muted">Direct S02 (Resume Filtered) registration with complete ATS applicant profile</p>
                 </div>
               </div>
-              <button 
-                type="button" 
-                onClick={() => setIsCandidateModalOpen(false)} 
-                style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '0.35rem', color: 'var(--text-secondary)', borderRadius: '6px' }}
+              <button
+                type="button"
+                onClick={() => setIsCandidateModalOpen(false)}
+                className="bg-transparent border-0 cursor-pointer p-1.5 text-muted hover:text-ink rounded-md flex items-center transition-colors"
                 title="Close"
               >
                 <X size={20} />
               </button>
             </div>
-            
+
             {/* Modal Body */}
-            <form onSubmit={handleCreateCandidate} style={{ flex: 1, overflowY: 'auto', padding: '1.25rem 1.5rem', display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
-              
+            <form onSubmit={handleCreateCandidate} className="flex-1 overflow-y-auto px-6 py-5 flex flex-col gap-4.5 m-0">
+
               {/* Card 1: Job Requirement / Target Position */}
-              <div className="card" style={{ padding: '1rem 1.15rem', display: 'flex', flexDirection: 'column', gap: '0.65rem', background: 'var(--bg-surface-variant, #f8fafc)', border: '1px solid var(--border-light)' }}>
-                <label style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <Briefcase size={14} style={{ color: 'var(--accent-color)' }} /> Applying For Job Position *
+              <div className="p-4 rounded-xl flex flex-col gap-2.5 bg-canvas border border-solid border-line">
+                <label className="text-[13px] font-bold text-ink flex items-center gap-1.5">
+                  <Briefcase size={14} className="text-accent shrink-0" /> Applying For Job Position *
                 </label>
-                <select 
-                  required 
-                  value={newCandidate.position_id} 
-                  onChange={e => setNewCandidate({...newCandidate, position_id: e.target.value})} 
-                  style={{ width: '100%', boxSizing: 'border-box', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-primary)' }}
+                <select
+                  required
+                  value={newCandidate.position_id}
+                  onChange={e => setNewCandidate({...newCandidate, position_id: e.target.value})}
+                  className="crm-saas-input w-full box-border py-2 px-3 font-semibold text-[13px] text-ink"
                 >
                   <option value="">Select Open Job Position...</option>
                   {positions.map(pos => {
@@ -7039,19 +6344,19 @@ export default function RecruiterDashboard({
                   if (!selectedPos) return null;
                   const posCode = formatPositionCode(selectedPos);
                   return (
-                    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', fontSize: '0.72rem', marginTop: '0.1rem' }}>
+                    <div className="flex gap-2 flex-wrap text-xs mt-0.5 tabular-nums">
                       {posCode && (
-                        <span style={{ padding: '0.15rem 0.5rem', borderRadius: '6px', background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1d4ed8', fontWeight: 700 }}>
+                        <span className="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-500/15 border border-solid border-blue-200 dark:border-blue-500/30 text-blue-700 dark:text-blue-300 font-bold font-mono">
                           {posCode}
                         </span>
                       )}
-                      <span style={{ padding: '0.15rem 0.5rem', borderRadius: '6px', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', color: 'var(--text-secondary)' }}>
-                        Dept: <strong>{selectedPos.department}</strong>
+                      <span className="px-2 py-0.5 rounded-md bg-surface border border-solid border-line text-muted">
+                        Dept: <strong className="text-ink">{selectedPos.department}</strong>
                       </span>
-                      <span style={{ padding: '0.15rem 0.5rem', borderRadius: '6px', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', color: 'var(--text-secondary)' }}>
-                        Branch: <strong>{formatBranchStandard(selectedPos.branch_code || selectedPos.workspace_branch_code)}</strong>
+                      <span className="px-2 py-0.5 rounded-md bg-surface border border-solid border-line text-muted">
+                        Branch: <strong className="text-ink">{formatBranchStandard(selectedPos.branch_code || selectedPos.workspace_branch_code)}</strong>
                       </span>
-                      <span style={{ padding: '0.15rem 0.5rem', borderRadius: '6px', background: '#dcfce7', border: '1px solid #bbf7d0', color: '#166534', fontWeight: 600 }}>
+                      <span className="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-500/15 border border-solid border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300 font-semibold">
                         {selectedPos.openings || 1} Vacancies Open
                       </span>
                     </div>
@@ -7060,93 +6365,86 @@ export default function RecruiterDashboard({
               </div>
 
               {/* Card 2: Candidate Personal & Contact Information */}
-              <div className="card" style={{ padding: '1rem 1.15rem', display: 'flex', flexDirection: 'column', gap: '0.75rem', background: 'var(--bg-surface)' }}>
-                <h4 style={{ fontSize: '0.82rem', fontWeight: 700, margin: 0, color: 'var(--accent-color)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+              <div className="crm-saas-card p-4 flex flex-col gap-3">
+                <h4 className="text-[13px] font-bold m-0 text-accent flex items-center gap-1.5">
                   <Users size={14} /> Candidate Contact &amp; Personal Details
                 </h4>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', width: '100%' }}>
-                  <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Candidate Full Name *</label>
-                  <input 
-                    required 
-                    type="text" 
-                    value={newCandidate.name} 
-                    onChange={e => setNewCandidate({...newCandidate, name: e.target.value})} 
-                    placeholder="e.g. Rahul Sharma" 
-                    style={{ width: '100%', boxSizing: 'border-box', padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)' }} 
+                <div className="flex flex-col gap-1 w-full">
+                  <label className="text-xs font-semibold text-muted">Candidate Full Name *</label>
+                  <input
+                    required
+                    type="text"
+                    value={newCandidate.name}
+                    onChange={e => setNewCandidate({...newCandidate, name: e.target.value})}
+                    placeholder="e.g. Rahul Sharma"
+                    className="crm-saas-input w-full box-border p-2 text-[13px] text-ink"
                   />
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.75rem', width: '100%' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Primary Mobile Number *</label>
-                    <input 
-                      required 
-                      type="tel" 
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3 w-full">
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-semibold text-muted">Primary Mobile Number *</label>
+                    <input
+                      required
+                      type="tel"
                       maxLength={10}
-                      value={newCandidate.phone} 
-                      onChange={e => setNewCandidate({...newCandidate, phone: e.target.value.replace(/[^0-9]/g, '')})} 
-                      placeholder="10-digit mobile" 
-                      style={{ width: '100%', boxSizing: 'border-box', padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)' }} 
+                      value={newCandidate.phone}
+                      onChange={e => setNewCandidate({...newCandidate, phone: e.target.value.replace(/[^0-9]/g, '')})}
+                      placeholder="10-digit mobile"
+                      className="crm-saas-input w-full box-border p-2 text-[13px] text-ink tabular-nums"
                     />
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Alternate Mobile Number</label>
-                    <input 
-                      type="tel" 
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-semibold text-muted">Alternate Mobile Number</label>
+                    <input
+                      type="tel"
                       maxLength={10}
-                      value={newCandidate.alternate_phone} 
-                      onChange={e => setNewCandidate({...newCandidate, alternate_phone: e.target.value.replace(/[^0-9]/g, '')})} 
-                      placeholder="Optional 10-digit" 
-                      style={{ width: '100%', boxSizing: 'border-box', padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)' }} 
+                      value={newCandidate.alternate_phone}
+                      onChange={e => setNewCandidate({...newCandidate, alternate_phone: e.target.value.replace(/[^0-9]/g, '')})}
+                      placeholder="Optional 10-digit"
+                      className="crm-saas-input w-full box-border p-2 text-[13px] text-ink tabular-nums"
                     />
                   </div>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.75rem', width: '100%' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Email Address</label>
-                    <input 
-                      type="email" 
-                      value={newCandidate.email} 
-                      onChange={e => setNewCandidate({...newCandidate, email: e.target.value})} 
-                      placeholder="candidate@gmail.com" 
-                      style={{ width: '100%', boxSizing: 'border-box', padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)' }} 
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3 w-full">
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-semibold text-muted">Email Address</label>
+                    <input
+                      type="email"
+                      value={newCandidate.email}
+                      onChange={e => setNewCandidate({...newCandidate, email: e.target.value})}
+                      placeholder="candidate@gmail.com"
+                      className="crm-saas-input w-full box-border p-2 text-[13px] text-ink"
                     />
                   </div>
-                  
+
                   {/* Current City with Search Autocomplete */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', position: 'relative' }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>City / Location (Search or Type)</label>
-                    <input 
-                      type="text" 
-                      value={newCandidate.current_city} 
+                  <div className="flex flex-col gap-1 relative">
+                    <label className="text-xs font-semibold text-muted">City / Location (Search or Type)</label>
+                    <input
+                      type="text"
+                      value={newCandidate.current_city}
                       onChange={e => {
                         setNewCandidate({...newCandidate, current_city: e.target.value});
                         setShowCandidateCityDropdown(true);
-                      }} 
+                      }}
                       onFocus={() => setShowCandidateCityDropdown(true)}
                       onBlur={() => setTimeout(() => setShowCandidateCityDropdown(false), 200)}
-                      placeholder="e.g. Ludhiana, Raian, Chandigarh..." 
-                      style={{ width: '100%', boxSizing: 'border-box', padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)' }} 
+                      placeholder="e.g. Ludhiana, Raian, Chandigarh..."
+                      className="crm-saas-input w-full box-border p-2 text-[13px] text-ink"
                     />
                     {showCandidateCityDropdown && candidateCitySuggestions.length > 0 && (
-                      <div style={{
-                        position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 50,
-                        backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-light)',
-                        borderRadius: '8px', boxShadow: '0 10px 25px rgba(0,0,0,0.15)',
-                        maxHeight: '160px', overflowY: 'auto', marginTop: '4px'
-                      }}>
+                      <div className="absolute top-full left-0 right-0 z-50 bg-surface border border-solid border-line rounded-xl shadow-xl max-h-[160px] overflow-y-auto mt-1">
                         {candidateCitySuggestions.map(city => (
-                          <div 
+                          <div
                             key={city}
                             onMouseDown={() => {
                               setNewCandidate(prev => ({ ...prev, current_city: city }));
                               setShowCandidateCityDropdown(false);
                             }}
-                            style={{ padding: '0.45rem 0.75rem', fontSize: '0.8rem', cursor: 'pointer', borderBottom: '1px solid var(--border-light)' }}
-                            onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--bg-surface-variant)'}
-                            onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
+                            className="px-3 py-2 text-[13px] text-ink cursor-pointer border-b border-solid border-line/60 hover:bg-canvas transition-colors"
                           >
                             📍 {city}
                           </div>
@@ -7158,19 +6456,19 @@ export default function RecruiterDashboard({
               </div>
 
               {/* Card 3: Experience & Qualification (Categorized) */}
-              <div className="card" style={{ padding: '1rem 1.15rem', display: 'flex', flexDirection: 'column', gap: '0.75rem', background: 'var(--bg-surface)' }}>
-                <h4 style={{ fontSize: '0.82rem', fontWeight: 700, margin: 0, color: 'var(--accent-color)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+              <div className="crm-saas-card p-4 flex flex-col gap-3">
+                <h4 className="text-[13px] font-bold m-0 text-accent flex items-center gap-1.5">
                   <Award size={14} /> Professional &amp; Educational Background
                 </h4>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.75rem', width: '100%' }}>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3 w-full">
                   {/* Total Experience */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Total Experience</label>
-                    <select 
-                      value={newCandidate.total_experience} 
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-semibold text-muted">Total Experience</label>
+                    <select
+                      value={newCandidate.total_experience}
                       onChange={e => setNewCandidate({...newCandidate, total_experience: e.target.value})}
-                      style={{ width: '100%', boxSizing: 'border-box', padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)' }}
+                      className="crm-saas-input w-full box-border p-2 text-[13px] text-ink"
                     >
                       <option value="">Select Experience Level...</option>
                       {EXPERIENCE_LEVEL_OPTIONS.map(opt => (
@@ -7180,12 +6478,12 @@ export default function RecruiterDashboard({
                   </div>
 
                   {/* Highest Qualification with Categorized Optgroups */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Highest Qualification</label>
-                    <select 
-                      value={newCandidate.highest_qualification} 
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-semibold text-muted">Highest Qualification</label>
+                    <select
+                      value={newCandidate.highest_qualification}
                       onChange={e => setNewCandidate({...newCandidate, highest_qualification: e.target.value})}
-                      style={{ width: '100%', boxSizing: 'border-box', padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)' }}
+                      className="crm-saas-input w-full box-border p-2 text-[13px] text-ink"
                     >
                       <option value="">Select Qualification...</option>
                       {QUALIFICATION_CATEGORIES.map(cat => (
@@ -7199,46 +6497,46 @@ export default function RecruiterDashboard({
                   </div>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.75rem', width: '100%' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Current Monthly Salary (₹/month)</label>
-                    <input 
-                      type="number" 
-                      value={newCandidate.current_salary} 
-                      onChange={e => setNewCandidate({...newCandidate, current_salary: e.target.value})} 
-                      placeholder="e.g. 25000" 
-                      style={{ width: '100%', boxSizing: 'border-box', padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)' }} 
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3 w-full">
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-semibold text-muted">Current Monthly Salary (₹/month)</label>
+                    <input
+                      type="number"
+                      value={newCandidate.current_salary}
+                      onChange={e => setNewCandidate({...newCandidate, current_salary: e.target.value})}
+                      placeholder="e.g. 25000"
+                      className="crm-saas-input w-full box-border p-2 text-[13px] text-ink tabular-nums"
                     />
                   </div>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Expected Salary Min - Max (₹/month)</label>
-                    <div style={{ display: 'flex', gap: '0.4rem' }}>
-                      <input 
-                        type="number" 
-                        value={newCandidate.expected_salary_min} 
-                        onChange={e => setNewCandidate({...newCandidate, expected_salary_min: e.target.value})} 
-                        placeholder="Min" 
-                        style={{ width: '50%', boxSizing: 'border-box', padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)' }} 
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-semibold text-muted">Expected Salary Min - Max (₹/month)</label>
+                    <div className="flex gap-1.5">
+                      <input
+                        type="number"
+                        value={newCandidate.expected_salary_min}
+                        onChange={e => setNewCandidate({...newCandidate, expected_salary_min: e.target.value})}
+                        placeholder="Min"
+                        className="crm-saas-input w-1/2 box-border p-2 text-[13px] text-ink tabular-nums"
                       />
-                      <input 
-                        type="number" 
-                        value={newCandidate.expected_salary_max} 
-                        onChange={e => setNewCandidate({...newCandidate, expected_salary_max: e.target.value})} 
-                        placeholder="Max" 
-                        style={{ width: '50%', boxSizing: 'border-box', padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)' }} 
+                      <input
+                        type="number"
+                        value={newCandidate.expected_salary_max}
+                        onChange={e => setNewCandidate({...newCandidate, expected_salary_max: e.target.value})}
+                        placeholder="Max"
+                        className="crm-saas-input w-1/2 box-border p-2 text-[13px] text-ink tabular-nums"
                       />
                     </div>
                   </div>
                 </div>
 
                 {/* Notice Period */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', width: '100%' }}>
-                  <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Notice Period / Availability</label>
-                  <select 
-                    value={newCandidate.notice_period} 
+                <div className="flex flex-col gap-1 w-full">
+                  <label className="text-xs font-semibold text-muted">Notice Period / Availability</label>
+                  <select
+                    value={newCandidate.notice_period}
                     onChange={e => setNewCandidate({...newCandidate, notice_period: e.target.value})}
-                    style={{ width: '100%', boxSizing: 'border-box', padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)' }}
+                    className="crm-saas-input w-full box-border p-2 text-[13px] text-ink"
                   >
                     <option value="">Select Notice Period...</option>
                     {NOTICE_PERIOD_OPTIONS.map(opt => (
@@ -7249,39 +6547,39 @@ export default function RecruiterDashboard({
               </div>
 
               {/* Card 4: Key Skills, Remarks & Resume Upload */}
-              <div className="card" style={{ padding: '1rem 1.15rem', display: 'flex', flexDirection: 'column', gap: '0.75rem', background: 'var(--bg-surface)' }}>
-                <h4 style={{ fontSize: '0.82rem', fontWeight: 700, margin: 0, color: 'var(--accent-color)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+              <div className="crm-saas-card p-4 flex flex-col gap-3">
+                <h4 className="text-[13px] font-bold m-0 text-accent flex items-center gap-1.5">
                   <FileText size={14} /> Key Skills, Remarks &amp; Resume
                 </h4>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', width: '100%' }}>
-                  <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Key Skills / Candidate Remarks</label>
-                  <textarea 
-                    rows={2} 
-                    value={newCandidate.cover_note} 
-                    onChange={e => setNewCandidate({...newCandidate, cover_note: e.target.value})} 
-                    placeholder="Enter candidate summary, CNC/VMC machines operated, ERP skills, communication proficiency..." 
-                    style={{ width: '100%', boxSizing: 'border-box', padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)', resize: 'vertical' }} 
+                <div className="flex flex-col gap-1 w-full">
+                  <label className="text-xs font-semibold text-muted">Key Skills / Candidate Remarks</label>
+                  <textarea
+                    rows={2}
+                    value={newCandidate.cover_note}
+                    onChange={e => setNewCandidate({...newCandidate, cover_note: e.target.value})}
+                    placeholder="Enter candidate summary, CNC/VMC machines operated, ERP skills, communication proficiency..."
+                    className="crm-saas-input w-full box-border p-2 text-[13px] resize-y text-ink"
                   />
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', width: '100%' }}>
-                  <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Resume / CV Link or Upload Document</label>
-                  <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', width: '100%' }}>
-                    <input 
-                      type="url" 
-                      value={newCandidate.resume_url} 
-                      onChange={e => setNewCandidate({...newCandidate, resume_url: e.target.value})} 
-                      placeholder="Paste resume link (Drive, Dropbox) or click Upload" 
-                      style={{ flex: 1, width: '100%', boxSizing: 'border-box', padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)', minWidth: 0 }} 
+                <div className="flex flex-col gap-1 w-full">
+                  <label className="text-xs font-semibold text-muted">Resume / CV Link or Upload Document</label>
+                  <div className="flex gap-2 items-center w-full">
+                    <input
+                      type="url"
+                      value={newCandidate.resume_url}
+                      onChange={e => setNewCandidate({...newCandidate, resume_url: e.target.value})}
+                      placeholder="Paste resume link (Drive, Dropbox) or click Upload"
+                      className="crm-saas-input flex-1 w-full box-border p-2 text-[13px] min-w-0 text-ink"
                     />
-                    <label className="btn-secondary" style={{ display: 'inline-flex', padding: '0.5rem 1rem', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg-surface-variant)', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)', cursor: uploadingResume ? 'not-allowed' : 'pointer', whiteSpace: 'nowrap', userSelect: 'none' }}>
+                    <label className={`crm-saas-btn-secondary inline-flex px-4 py-2 text-[13px] font-semibold whitespace-nowrap select-none ${uploadingResume ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
                       {uploadingResume ? 'Uploading...' : 'Upload File'}
-                      <input type="file" accept=".pdf,.doc,.docx,.rtf,.txt" onChange={handleResumeUpload} style={{ display: 'none' }} disabled={uploadingResume} />
+                      <input type="file" accept=".pdf,.doc,.docx,.rtf,.txt" onChange={handleResumeUpload} className="hidden" disabled={uploadingResume} />
                     </label>
                   </div>
                   {newCandidate.resume_url && (
-                    <div style={{ fontSize: '0.72rem', color: '#166534', display: 'flex', alignItems: 'center', gap: '0.3rem', marginTop: '0.15rem' }}>
+                    <div className="text-xs text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5 mt-0.5 font-medium">
                       <CheckCircle size={12} /> Resume file attached
                     </div>
                   )}
@@ -7289,23 +6587,22 @@ export default function RecruiterDashboard({
               </div>
 
               {/* Modal Sticky Footer */}
-              <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--border-light)', paddingTop: '0.75rem', marginTop: '0.25rem' }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                  Entry Stage: <strong style={{ color: 'var(--text-primary)' }}>S02 — Resume Filtered</strong>
+              <div className="flex gap-3 justify-between items-center border-t border-solid border-line pt-3.5 mt-1 flex-wrap">
+                <span className="text-xs text-muted">
+                  Entry Stage: <strong className="text-ink">S02 — Resume Filtered</strong>
                 </span>
-                <div style={{ display: 'flex', gap: '0.5rem' }}>
-                  <button 
-                    type="button" 
-                    onClick={() => setIsCandidateModalOpen(false)} 
-                    style={{ padding: '0.5rem 1rem', border: '1px solid var(--border-light)', borderRadius: '8px', background: 'var(--bg-surface)', cursor: 'pointer', fontWeight: 600, fontSize: '0.82rem' }}
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsCandidateModalOpen(false)}
+                    className="crm-saas-btn-secondary px-4 py-2 text-[13px] font-semibold"
                   >
                     Cancel
                   </button>
-                  <button 
-                    type="submit" 
+                  <button
+                    type="submit"
                     disabled={isRegisteringCandidate || uploadingResume}
-                    className="btn-primary" 
-                    style={{ padding: '0.5rem 1.4rem', fontWeight: 600, fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}
+                    className="crm-saas-btn-primary px-5 py-2 font-semibold text-[13px] flex items-center gap-1.5 disabled:opacity-60"
                   >
                     {isRegisteringCandidate ? (
                       <>
@@ -7329,42 +6626,28 @@ export default function RecruiterDashboard({
 
       {/* Custom Confirmation Modal */}
       {confirmModal.isOpen && (
-        <div 
-          style={{
-            position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-            backgroundColor: 'rgba(9, 13, 22, 0.65)', backdropFilter: 'blur(8px)',
-            zIndex: 9999, display: 'flex', justifyContent: 'center', alignItems: 'center'
-          }}
+        <div
+          className="crm-saas-modal-backdrop fixed inset-0 z-[9999] flex justify-center items-center p-4"
           onClick={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))}
         >
-          <div 
-            style={{
-              width: '100%', maxWidth: '420px', backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border-light)', borderRadius: '16px',
-              boxShadow: '0 25px 50px -12px rgba(0,0,0,0.4)', padding: '1.5rem 1.75rem',
-              display: 'flex', flexDirection: 'column', gap: '1.25rem', zIndex: 10000,
-              transform: 'scale(1)', transition: 'transform 0.2s ease', margin: '1rem'
-            }}
+          <div
+            className="crm-saas-modal w-full max-w-[420px] p-6 flex flex-col gap-5 z-[10000]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+            <div className="flex flex-col gap-2">
+              <h3 className="m-0 text-lg font-bold text-ink">
                 {confirmModal.title}
               </h3>
-              <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+              <p className="m-0 text-sm text-muted leading-relaxed">
                 {confirmModal.message}
               </p>
             </div>
 
-            <div style={{ display: 'flex', justifyItems: 'flex-end', justifyContent: 'flex-end', gap: '0.75rem' }}>
+            <div className="flex justify-end gap-3">
               <button
                 type="button"
                 onClick={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))}
-                style={{
-                  padding: '0.5rem 1rem', borderRadius: '8px', border: '1px solid var(--border-light)',
-                  backgroundColor: 'transparent', color: 'var(--text-primary)', fontSize: '0.85rem',
-                  fontWeight: 600, cursor: 'pointer', transition: 'background-color 0.2s'
-                }}
+                className="crm-saas-btn-secondary px-4 py-2 text-[13px] font-semibold"
               >
                 {confirmModal.cancelText || 'Cancel'}
               </button>
@@ -7376,12 +6659,7 @@ export default function RecruiterDashboard({
                   }
                   setConfirmModal(prev => ({ ...prev, isOpen: false }));
                 }}
-                style={{
-                  padding: '0.5rem 1.25rem', borderRadius: '8px', border: 'none',
-                  backgroundColor: 'var(--accent-color)', color: 'white', fontSize: '0.85rem',
-                  fontWeight: 700, cursor: 'pointer', transition: 'background-color 0.2s',
-                  boxShadow: '0 4px 12px rgba(99, 102, 241, 0.2)'
-                }}
+                className="crm-saas-btn-primary px-5 py-2 text-[13px] font-bold"
               >
                 {confirmModal.confirmText || 'Confirm'}
               </button>
@@ -7392,54 +6670,43 @@ export default function RecruiterDashboard({
 
       {/* Modal: Full Job Description (JD) Preview & Copy */}
       {selectedJdPosition && (
-        <div 
-          style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.65)', zIndex: 9999, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '1rem', backdropFilter: 'blur(3px)' }}
+        <div
+          className="crm-saas-modal-backdrop fixed inset-0 z-[9999] flex justify-center items-center p-4"
           onClick={() => setSelectedJdPosition(null)}
         >
-          <div 
-            className="card" 
+          <div
             onClick={e => e.stopPropagation()}
-            style={{ width: '720px', maxWidth: '95vw', maxHeight: '85vh', display: 'flex', flexDirection: 'column', padding: 0, borderRadius: '14px', overflow: 'hidden', boxShadow: '0 25px 60px rgba(0,0,0,0.35)', background: 'var(--bg-surface)' }}
+            className="crm-saas-modal w-[720px] max-w-[95vw] max-h-[85vh] flex flex-col p-0 overflow-hidden"
           >
             {/* Header */}
-            <div style={{ padding: '1.1rem 1.5rem', borderBottom: '1px solid var(--border-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--bg-surface)', flexShrink: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#3b82f615', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem' }}>
+            <div className="px-6 py-4 border-b border-solid border-line flex justify-between items-center bg-surface shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center text-lg shrink-0">
                   📄
                 </div>
                 <div>
-                  <h3 style={{ fontSize: '1.05rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+                  <h3 className="text-base font-bold m-0 text-ink">
                     Job Description — {selectedJdPosition.title}
                   </h3>
-                  <p style={{ margin: '0.15rem 0 0 0', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                  <p className="mt-0.5 mb-0 text-xs text-muted tabular-nums">
                     {selectedJdPosition.department} • {selectedJdPosition.openings || 1} Openings • {selectedJdPosition.branch_code || selectedJdPosition.workspace_branch_code || 'All Plants'}
                   </p>
                 </div>
               </div>
-              <button onClick={() => setSelectedJdPosition(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', padding: '0.3rem' }} title="Close">
+              <button type="button" onClick={() => setSelectedJdPosition(null)} className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-1 rounded-md flex items-center" title="Close">
                 <X size={18} />
               </button>
             </div>
 
             {/* Body */}
-            <div style={{ flex: 1, overflowY: 'auto', padding: '1.5rem', backgroundColor: 'var(--bg-primary)' }}>
-              <div style={{
-                backgroundColor: 'var(--bg-surface)',
-                padding: '1.25rem',
-                borderRadius: '10px',
-                border: '1px solid var(--border-light)',
-                whiteSpace: 'pre-wrap',
-                wordBreak: 'break-word',
-                lineHeight: 1.6,
-                fontSize: '0.85rem',
-                color: 'var(--text-primary)'
-              }}>
+            <div className="flex-1 overflow-y-auto p-6 bg-canvas">
+              <div className="bg-surface p-5 rounded-xl border border-solid border-line whitespace-pre-wrap break-words leading-relaxed text-[13px] text-ink">
                 {selectedJdPosition.jd_text || 'No Job Description content logged.'}
               </div>
             </div>
 
             {/* Footer */}
-            <div style={{ padding: '0.9rem 1.5rem', borderTop: '1px solid var(--border-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--bg-surface)', flexShrink: 0 }}>
+            <div className="px-6 py-3.5 border-t border-solid border-line flex justify-between items-center bg-surface shrink-0">
               <button
                 type="button"
                 onClick={async () => {
@@ -7450,16 +6717,14 @@ export default function RecruiterDashboard({
                     prompt('Copy JD text below:', selectedJdPosition.jd_text || '');
                   }
                 }}
-                className="btn-secondary"
-                style={{ padding: '0.45rem 1rem', fontSize: '0.8rem', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+                className="crm-saas-btn-secondary px-4 py-2 text-[13px] font-semibold inline-flex items-center gap-1.5"
               >
                 📋 Copy Full JD
               </button>
               <button
                 type="button"
                 onClick={() => setSelectedJdPosition(null)}
-                className="btn-primary"
-                style={{ padding: '0.45rem 1.25rem', fontSize: '0.8rem', fontWeight: 600 }}
+                className="crm-saas-btn-primary px-5 py-2 text-[13px] font-semibold"
               >
                 Close
               </button>
@@ -7470,52 +6735,51 @@ export default function RecruiterDashboard({
 
       {/* Modal: Job Posting Channels / Sources Checklist */}
       {editingChannelsPos && (
-        <div 
-          style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.65)', zIndex: 9999, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '1rem', backdropFilter: 'blur(3px)' }}
+        <div
+          className="crm-saas-modal-backdrop fixed inset-0 z-[9999] flex justify-center items-center p-4"
           onClick={() => setEditingChannelsPos(null)}
         >
-          <div 
-            className="card" 
+          <div
             onClick={e => e.stopPropagation()}
-            style={{ width: '640px', maxWidth: '95vw', maxHeight: '88vh', display: 'flex', flexDirection: 'column', padding: 0, borderRadius: '14px', overflow: 'hidden', boxShadow: '0 25px 60px rgba(0,0,0,0.35)', background: 'var(--bg-surface)' }}
+            className="crm-saas-modal w-[640px] max-w-[95vw] max-h-[88vh] flex flex-col p-0 overflow-hidden"
           >
             {/* Header */}
-            <div style={{ padding: '1.1rem 1.5rem', borderBottom: '1px solid var(--border-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--bg-surface)', flexShrink: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#10b98115', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem' }}>
+            <div className="px-6 py-4 border-b border-solid border-line flex justify-between items-center bg-surface shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center text-lg shrink-0">
                   🌐
                 </div>
                 <div>
-                  <h3 style={{ fontSize: '1.05rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+                  <h3 className="text-base font-bold m-0 text-ink">
                     Tag Job Posting Channels
                   </h3>
-                  <p style={{ margin: '0.15rem 0 0 0', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                  <p className="mt-0.5 mb-0 text-xs text-muted">
                     Mark where this JD is active ({editingChannelsPos.title})
                   </p>
                 </div>
               </div>
-              <button onClick={() => setEditingChannelsPos(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', padding: '0.3rem' }} title="Close">
+              <button type="button" onClick={() => setEditingChannelsPos(null)} className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-1 rounded-md flex items-center" title="Close">
                 <X size={18} />
               </button>
             </div>
 
             {/* Quick Actions Bar */}
-            <div style={{ padding: '0.65rem 1.5rem', background: 'var(--bg-primary)', borderBottom: '1px solid var(--border-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
-              <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                Active: <strong style={{ color: 'var(--accent-color, #2563eb)' }}>{tempChannels.length}</strong> of {STANDARD_POSTING_SOURCES.length} channels
+            <div className="px-6 py-2.5 bg-canvas border-b border-solid border-line flex justify-between items-center shrink-0">
+              <span className="text-xs font-semibold text-muted tabular-nums">
+                Active: <strong className="text-accent">{tempChannels.length}</strong> of {STANDARD_POSTING_SOURCES.length} channels
               </span>
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
+              <div className="flex gap-2">
                 <button
                   type="button"
                   onClick={handleSelectAllChannels}
-                  style={{ fontSize: '0.72rem', padding: '0.2rem 0.6rem', borderRadius: '4px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', cursor: 'pointer', fontWeight: 600 }}
+                  className="text-xs px-2.5 py-1 rounded border border-solid border-line bg-surface hover:bg-canvas text-ink cursor-pointer font-semibold"
                 >
                   Select All
                 </button>
                 <button
                   type="button"
                   onClick={handleClearAllChannels}
-                  style={{ fontSize: '0.72rem', padding: '0.2rem 0.6rem', borderRadius: '4px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', cursor: 'pointer', fontWeight: 600, color: '#dc2626' }}
+                  className="text-xs px-2.5 py-1 rounded border border-solid border-line bg-surface hover:bg-red-50 dark:hover:bg-red-500/10 cursor-pointer font-semibold text-red-600 dark:text-red-400"
                 >
                   Clear All
                 </button>
@@ -7523,33 +6787,26 @@ export default function RecruiterDashboard({
             </div>
 
             {/* Checklist Grid */}
-            <div style={{ flex: 1, overflowY: 'auto', padding: '1.25rem 1.5rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '0.75rem' }}>
+            <div className="flex-1 overflow-y-auto px-6 py-5 grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3">
               {STANDARD_POSTING_SOURCES.map(source => {
                 const isChecked = tempChannels.includes(source);
                 return (
                   <label
                     key={source}
                     onClick={() => handleToggleChannel(source)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.65rem',
-                      padding: '0.75rem 0.9rem',
-                      borderRadius: '8px',
-                      border: isChecked ? '1px solid var(--accent-color, #2563eb)' : '1px solid var(--border-light)',
-                      backgroundColor: isChecked ? 'rgba(37, 99, 235, 0.07)' : 'var(--bg-surface)',
-                      cursor: 'pointer',
-                      transition: 'all 0.15s ease',
-                      userSelect: 'none'
-                    }}
+                    className={`flex items-center gap-2.5 px-3.5 py-3 rounded-lg border border-solid cursor-pointer transition-all select-none ${
+                      isChecked
+                        ? 'border-accent bg-accent/10'
+                        : 'border-line bg-surface hover:border-line-strong'
+                    }`}
                   >
                     <input
                       type="checkbox"
                       checked={isChecked}
                       onChange={() => {}}
-                      style={{ width: '16px', height: '16px', cursor: 'pointer', accentColor: 'var(--accent-color, #2563eb)' }}
+                      className="w-4 h-4 cursor-pointer accent-accent"
                     />
-                    <span style={{ fontSize: '0.82rem', fontWeight: isChecked ? 700 : 500, color: isChecked ? 'var(--accent-color, #2563eb)' : 'var(--text-primary)' }}>
+                    <span className={`text-[13px] ${isChecked ? 'font-bold text-accent' : 'font-medium text-ink'}`}>
                       {source}
                     </span>
                   </label>
@@ -7558,11 +6815,11 @@ export default function RecruiterDashboard({
             </div>
 
             {/* Footer */}
-            <div style={{ padding: '0.9rem 1.5rem', borderTop: '1px solid var(--border-light)', display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', background: 'var(--bg-surface)', flexShrink: 0 }}>
+            <div className="px-6 py-3.5 border-t border-solid border-line flex justify-end gap-3 bg-surface shrink-0">
               <button
                 type="button"
                 onClick={() => setEditingChannelsPos(null)}
-                style={{ padding: '0.5rem 1.25rem', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', cursor: 'pointer', fontWeight: 600, fontSize: '0.82rem' }}
+                className="crm-saas-btn-secondary px-5 py-2 text-[13px] font-semibold"
               >
                 Cancel
               </button>
@@ -7570,8 +6827,7 @@ export default function RecruiterDashboard({
                 type="button"
                 onClick={handleSaveChannels}
                 disabled={savingChannels}
-                className="btn-primary"
-                style={{ padding: '0.5rem 1.5rem', borderRadius: '8px', fontWeight: 600, fontSize: '0.82rem' }}
+                className="crm-saas-btn-primary px-6 py-2 text-[13px] font-semibold disabled:opacity-60"
               >
                 {savingChannels ? 'Saving...' : '💾 Save Channels'}
               </button>

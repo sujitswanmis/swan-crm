@@ -89,6 +89,7 @@ export default function DateRangePicker({
   allowAllTime = false,
   variant = 'default', // 'default' | 'glass' | 'compact'
   title = 'Select Date Range',
+  className = '',
   style = {},
   presetOptions = null,
   rangeResolver = computeDateRange
@@ -182,37 +183,9 @@ export default function DateRangePicker({
 
   // Styles based on variant
   const isGlass = variant === 'glass';
-  const buttonStyle = isGlass ? {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '0.45rem',
-    padding: '0.5rem 0.9rem',
-    borderRadius: '8px',
-    backgroundColor: 'rgba(255, 255, 255, 0.18)',
-    border: '1px solid rgba(255, 255, 255, 0.35)',
-    color: '#ffffff',
-    fontSize: '0.86rem',
-    fontWeight: 700,
-    cursor: 'pointer',
-    boxShadow: '0 2px 6px rgba(0,0,0,0.1)',
-    transition: 'all 0.15s ease',
-    ...style
-  } : {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '0.45rem',
-    padding: '0.45rem 0.8rem',
-    borderRadius: '8px',
-    backgroundColor: 'var(--bg-surface, #ffffff)',
-    border: '1px solid var(--border-light, #cbd5e1)',
-    color: 'var(--text-primary, #0f172a)',
-    fontSize: '0.84rem',
-    fontWeight: 600,
-    cursor: 'pointer',
-    boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
-    transition: 'all 0.15s ease',
-    ...style
-  };
+  const triggerClassName = isGlass
+    ? 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white/18 hover:bg-white/25 border border-solid border-white/35 text-white text-[13.5px] font-bold cursor-pointer shadow-sm transition-all'
+    : 'crm-saas-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface hover:bg-raised border border-solid border-line-strong text-ink text-[13.5px] font-semibold cursor-pointer shadow-xs transition-all';
 
   // Opt-in options keep module-specific date logic out of existing callers.
   const presetList = presetOptions ? presetOptions
@@ -232,24 +205,26 @@ export default function DateRangePicker({
   ];
 
   return (
-    <div className="relative inline-block" ref={dropdownRef}>
+    <div className={`relative inline-block ${className}`.trim()} ref={dropdownRef}>
       {/* Trigger Button */}
       <button
         type="button"
         onClick={() => setShowDropdown(prev => !prev)}
-        style={buttonStyle}
+        className={triggerClassName}
+        style={style}
         title="Click to choose a date range"
       >
-        <Calendar size={15} style={{ opacity: isGlass ? 0.9 : 0.7 }} />
+        <Calendar size={15} className={isGlass ? 'opacity-90 shrink-0' : 'opacity-70 shrink-0'} />
         <span>{getButtonLabel()}</span>
-        <ChevronDown size={14} style={{ opacity: 0.75, transform: showDropdown ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }} />
+        <ChevronDown size={14} className={`opacity-75 shrink-0 transition-transform duration-150 ${showDropdown ? 'rotate-180' : ''}`} />
       </button>
 
       {/* Step 1: Dropdown List of Presets */}
       {showDropdown && (
         <div
-          className="absolute top-[calc(100%+6px)] left-0 z-[99999] w-[260px] max-w-[calc(100vw-24px)] rounded-xl border border-line bg-surface p-1.5 shadow-xl overflow-hidden"
-          style={presetOptions ? { maxHeight: 'min(50vh, 440px)', overflowY: 'auto' } : undefined}
+          className={`crm-saas-card absolute top-[calc(100%+6px)] left-0 z-[99999] w-[260px] max-w-[calc(100vw-24px)] rounded-xl border border-solid border-line bg-surface p-1.5 shadow-xl overflow-hidden ${
+            presetOptions ? 'max-h-[min(50vh,440px)] overflow-y-auto' : ''
+          }`}
         >
           <div className="px-2.5 pt-1.5 pb-1 text-[11px] font-extrabold uppercase tracking-wider text-muted">
             Quick Date Presets
@@ -263,10 +238,10 @@ export default function DateRangePicker({
                   key={p.id}
                   type="button"
                   onClick={() => handleSelectPreset(p.id)}
-                  className={`flex items-center justify-between px-2.5 py-2 rounded-lg text-left text-[13px] cursor-pointer transition-colors ${
+                  className={`flex items-center justify-between px-2.5 py-2 rounded-lg text-left text-[13px] cursor-pointer transition-colors border border-solid ${
                     isSelected
-                      ? 'border border-blue-500/30 bg-blue-500/12 text-accent font-bold'
-                      : 'border border-transparent bg-transparent text-ink font-medium hover:bg-surface-subtle'
+                      ? 'border-accent/30 bg-accent/12 text-accent font-bold'
+                      : 'border-transparent bg-transparent text-ink font-medium hover:bg-raised'
                   }`}
                 >
                   <div>
@@ -292,17 +267,17 @@ export default function DateRangePicker({
           <button
             type="button"
             onClick={() => handleSelectPreset('custom')}
-            className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left text-[13px] font-bold cursor-pointer transition-colors ${
+            className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left text-[13px] font-bold cursor-pointer transition-colors border border-solid ${
               preset === 'custom'
-                ? 'border border-blue-500/30 bg-blue-500/12 text-accent'
-                : 'border border-transparent bg-transparent text-ink hover:bg-surface-subtle'
+                ? 'border-accent/30 bg-accent/12 text-accent'
+                : 'border-transparent bg-transparent text-ink hover:bg-raised'
             }`}
           >
             <div className="flex items-center gap-2">
               <CalendarRange size={16} className="text-accent" />
               <span>Custom Date Range...</span>
             </div>
-            <span className="text-[11px] font-semibold text-muted bg-surface-subtle px-1.5 py-0.5 rounded">
+            <span className="text-[11px] font-semibold text-muted bg-raised px-1.5 py-0.5 rounded">
               Popup ↗
             </span>
           </button>
@@ -312,20 +287,17 @@ export default function DateRangePicker({
       {/* Step 2: Custom Date Range Popup Modal (Theme-Aware & Mobile Responsive) */}
       {showModal && (
         <div
-          className="fixed inset-0 z-[999999] flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-3 sm:p-4"
+          className="crm-saas-modal-backdrop z-[999999] p-3 sm:p-4"
           onClick={(e) => { if (e.target === e.currentTarget) setShowModal(false); }}
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-label={title}
-            className="w-full max-w-[440px] rounded-2xl border border-line bg-surface text-ink shadow-2xl overflow-hidden"
+            className="crm-saas-modal w-full max-w-[440px] rounded-2xl border border-solid border-line bg-surface text-ink shadow-2xl overflow-hidden"
           >
             {/* Header */}
-            <div
-              className="flex items-center justify-between px-5 py-4 text-white border-b border-white/15"
-              style={{ background: 'linear-gradient(135deg, var(--accent-color, #4338ca) 0%, var(--accent-hover, #312e81) 100%)' }}
-            >
+            <div className="flex items-center justify-between px-5 py-4 text-white border-b border-solid border-white/15 bg-gradient-to-br from-accent to-accent-hover">
               <div className="flex items-center gap-2.5">
                 <Calendar size={20} />
                 <div>
@@ -339,7 +311,7 @@ export default function DateRangePicker({
                 type="button"
                 aria-label="Close date range modal"
                 onClick={() => setShowModal(false)}
-                className="bg-transparent border-0 text-white/85 hover:text-white cursor-pointer p-1 rounded-md"
+                className="bg-transparent border-0 text-white/85 hover:text-white cursor-pointer p-1 rounded-md transition-colors"
               >
                 <X size={20} />
               </button>
@@ -347,7 +319,7 @@ export default function DateRangePicker({
 
             <div className="p-4 sm:p-5 flex flex-col gap-4">
               {/* Custom Date Pickers */}
-              <div className="p-3.5 sm:p-4 rounded-xl border border-line bg-canvas">
+              <div className="p-3.5 sm:p-4 rounded-xl border border-solid border-line bg-canvas">
                 <label className="flex items-center gap-1.5 text-xs font-bold text-muted uppercase tracking-wider mb-3">
                   <CalendarRange size={13} className="text-accent" />
                   Select Date Range
@@ -361,7 +333,7 @@ export default function DateRangePicker({
                       type="date"
                       value={tempStart}
                       onChange={(e) => setTempStart(e.target.value)}
-                      className="w-full px-2.5 py-2 rounded-lg border border-line bg-surface text-ink text-sm font-semibold outline-none focus:ring-2 focus:ring-accent/30"
+                      className="crm-saas-input w-full px-2.5 py-2 rounded-lg border border-solid border-line-strong bg-surface text-ink text-sm font-semibold outline-none box-border"
                     />
                   </div>
                   <div>
@@ -372,7 +344,7 @@ export default function DateRangePicker({
                       type="date"
                       value={tempEnd}
                       onChange={(e) => setTempEnd(e.target.value)}
-                      className="w-full px-2.5 py-2 rounded-lg border border-line bg-surface text-ink text-sm font-semibold outline-none focus:ring-2 focus:ring-accent/30"
+                      className="crm-saas-input w-full px-2.5 py-2 rounded-lg border border-solid border-line-strong bg-surface text-ink text-sm font-semibold outline-none box-border"
                     />
                   </div>
                 </div>
@@ -383,14 +355,14 @@ export default function DateRangePicker({
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="px-4 py-2 rounded-lg border border-line bg-surface text-muted font-semibold text-sm cursor-pointer hover:text-ink transition-colors"
+                  className="crm-saas-btn-secondary px-4 py-2 rounded-lg border border-solid border-line bg-surface text-muted font-semibold text-sm cursor-pointer hover:text-ink transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={handleApplyCustom}
-                  className="px-5 py-2 rounded-lg border-0 bg-accent hover:bg-accent-hover text-white font-bold text-sm cursor-pointer shadow-md transition-colors"
+                  className="crm-saas-btn-primary px-5 py-2 rounded-lg border-0 bg-accent hover:bg-accent-hover text-white font-bold text-sm cursor-pointer shadow-md transition-colors"
                 >
                   Apply Date Range
                 </button>

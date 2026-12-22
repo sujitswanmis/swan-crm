@@ -52,12 +52,12 @@ function parseFormattedInline(text) {
     } else if (token.startsWith('[') && token.includes('](')) {
       const labelMatch = token.match(/\[([^\]]+)\]\(([^)]+)\)/);
       if (labelMatch) {
-        parts.push(<a key={match.index} href={labelMatch[2]} target="_blank" rel="noopener noreferrer" style={{ color: '#4f46e5', textDecoration: 'underline' }}>{labelMatch[1]}</a>);
+        parts.push(<a key={match.index} href={labelMatch[2]} target="_blank" rel="noopener noreferrer" className="text-accent underline transition-opacity hover:opacity-80">{labelMatch[1]}</a>);
       } else {
         parts.push(token);
       }
     } else if (token.startsWith('http')) {
-      parts.push(<a key={match.index} href={token} target="_blank" rel="noopener noreferrer" style={{ color: '#4f46e5', textDecoration: 'underline' }}>{token}</a>);
+      parts.push(<a key={match.index} href={token} target="_blank" rel="noopener noreferrer" className="text-accent underline transition-opacity hover:opacity-80">{token}</a>);
     }
     lastIndex = regex.lastIndex;
   }
@@ -76,23 +76,23 @@ function renderNotificationBody(message) {
         const trimmed = line.trim();
         if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
           return (
-            <div key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: 6, margin: '2px 0 2px 4px' }}>
-              <span style={{ color: '#6366f1', fontWeight: 800 }}>•</span>
-              <span style={{ flex: 1 }}>{parseFormattedInline(trimmed.substring(2))}</span>
+            <div key={idx} className="my-0.5 ml-1 flex items-start gap-1.5">
+              <span className="font-extrabold text-accent">•</span>
+              <span className="flex-1">{parseFormattedInline(trimmed.substring(2))}</span>
             </div>
           );
         }
         const numMatch = trimmed.match(/^(\d+)\.\s+(.*)$/);
         if (numMatch) {
           return (
-            <div key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: 6, margin: '2px 0 2px 4px' }}>
-              <span style={{ fontWeight: 700, color: '#4f46e5', minWidth: 16 }}>{numMatch[1]}.</span>
-              <span style={{ flex: 1 }}>{parseFormattedInline(numMatch[2])}</span>
+            <div key={idx} className="my-0.5 ml-1 flex items-start gap-1.5">
+              <span className="min-w-4 font-bold text-accent tabular-nums">{numMatch[1]}.</span>
+              <span className="flex-1">{parseFormattedInline(numMatch[2])}</span>
             </div>
           );
         }
         return (
-          <p key={idx} style={{ margin: trimmed ? '3px 0' : '6px 0', minHeight: trimmed ? 'auto' : '8px', lineHeight: 1.55 }}>
+          <p key={idx} className={`m-0 leading-relaxed ${trimmed ? 'my-[3px] min-h-0' : 'my-1.5 min-h-2'}`}>
             {parseFormattedInline(line)}
           </p>
         );
@@ -318,38 +318,41 @@ export function BroadcastNotificationCard({
             {['urgent', 'critical', 'important'].includes(notifType.id) ? <AlertCircle size={16} /> : <Bell size={16} />}
             <span className="workspace-preview-priority">{notifType.label}</span>
           </span>
-        ) : <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        ) : <div className="flex flex-wrap items-center gap-2">
           <span>
             {presetMode === 'process' ? <ListChecks size={16} /> : presetMode === 'spc_feedback_rating' ? <Star size={16} /> : <Bell size={16} />}
             {' '}
             {preview ? 'Preview · Announcement' : (presetMode === 'process' ? 'Process Health Audit' : presetMode === 'spc_feedback_rating' ? 'SPC Experience Rating' : 'Admin announcement')}
           </span>
-          <span className="notif-type-pill" style={{ background: notifType.bg, color: notifType.color, border: `1px solid ${notifType.color}33`, fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 12 }}>
+          <span
+            className="notif-type-pill inline-flex items-center gap-1 rounded-full border border-solid px-2 py-0.5 text-[11px] font-bold"
+            style={{ backgroundColor: `${notifType.color}18`, color: notifType.color, borderColor: `${notifType.color}40` }}
+          >
             {notifType.icon} {notifType.label}
           </span>
         </div>}
         {(notification.duration_seconds > 0 || preview || isButtonMode) && !(isPresentation && !preview && responseRequired) && (
-          <button type="button" onClick={onClose} aria-label="Close announcement without marking read" className="close-x">
+          <button type="button" onClick={onClose} aria-label="Close announcement without marking read" className="close-x border-0">
             <X size={16} />
           </button>
         )}
       </header>
 
-      <h3>{notification.title}</h3>
+      <h3 className="m-0">{notification.title}</h3>
       <div className="message-container">
         {renderNotificationBody(notification.message)}
       </div>
-      {!isPresentation && <small className="time-caption">{notification.created_at ? timeIST(notification.created_at) + ' IST' : 'Time shown in IST'}</small>}
+      {!isPresentation && <small className="time-caption tabular-nums">{notification.created_at ? timeIST(notification.created_at) + ' IST' : 'Time shown in IST'}</small>}
 
-      {error && <p role="alert" className="error-text"><AlertCircle size={14} /> {error}</p>}
-      {snoozeNotice && <p role="status" className="notice-text"><Clock size={14} /> {snoozeNotice}</p>}
+      {error && <p role="alert" className="error-text m-0"><AlertCircle size={14} /> {error}</p>}
+      {snoozeNotice && <p role="status" className="notice-text m-0"><Clock size={14} /> {snoozeNotice}</p>}
 
       {/* Preset 2: Process Health Audit Matrix */}
       {presetMode === 'process' && (
         <div className="process-matrix-box">
           <div className="process-matrix-header">
             <span className="matrix-title">Check status of processes below:</span>
-            <span className="matrix-progress">{completedProcessesCount} of {processList.length} Checked</span>
+            <span className="matrix-progress tabular-nums">{completedProcessesCount} of {processList.length} Checked</span>
           </div>
           <div className="process-items-scroll">
             {processList.map((proc, pIdx) => {
@@ -358,7 +361,7 @@ export function BroadcastNotificationCard({
               return (
                 <div key={proc.id || pIdx} className={`process-row-card ${curAns.status ? `status-${curAns.status}` : ''}`}>
                   <div className="proc-main-line">
-                    <span className="proc-num">#{pIdx + 1}</span>
+                    <span className="proc-num tabular-nums">#{pIdx + 1}</span>
                     <strong className="proc-name">{proc.name}</strong>
                   </div>
                   <div className="proc-radio-group">
@@ -398,7 +401,7 @@ export function BroadcastNotificationCard({
                         placeholder="Problem ya error kya aa rahi hai? (Optional remark)"
                         value={curAns.remark || ''}
                         onChange={e => handleProcessRemarkChange(proc.id, e.target.value)}
-                        className="proc-remark-input"
+                        className="proc-remark-input crm-saas-input border border-solid"
                       />
                     </div>
                   )}
@@ -420,7 +423,7 @@ export function BroadcastNotificationCard({
                 <button
                   key={star}
                   type="button"
-                  className={`star-btn ${isFilled ? 'filled' : ''}`}
+                  className={`star-btn border-0 ${isFilled ? 'filled' : ''}`}
                   onMouseEnter={() => setHoverRating(star)}
                   onMouseLeave={() => setHoverRating(0)}
                   onClick={() => setSelectedRating(star)}
@@ -439,6 +442,7 @@ export function BroadcastNotificationCard({
               <textarea
                 rows={2}
                 maxLength={500}
+                className="crm-saas-input border border-solid"
                 placeholder="Apna experience, sujhav ya feedback likhein (Optional)…"
                 value={ratingComment}
                 onChange={e => setRatingComment(e.target.value)}
@@ -463,6 +467,7 @@ export function BroadcastNotificationCard({
             rows={2}
             maxLength={500}
             autoFocus
+            className="crm-saas-input border border-solid"
             value={feedbackText}
             onChange={e => setFeedbackText(e.target.value)}
             placeholder="Apna doubt, problem ya sujhav yahan likhein (optional)…"
@@ -470,7 +475,7 @@ export function BroadcastNotificationCard({
           <div className="feedback-actions">
             <button
               type="button"
-              className="btn-feedback-cancel"
+              className="btn-feedback-cancel border-0"
               disabled={busy}
               onClick={() => { setFeedbackOpen(false); setFeedbackText(''); }}
             >
@@ -478,7 +483,7 @@ export function BroadcastNotificationCard({
             </button>
             <button
               type="button"
-              className="btn-feedback-skip"
+              className="btn-feedback-skip border border-solid"
               disabled={busy}
               onClick={() => submitAction(selectedAction, '')}
             >
@@ -486,7 +491,7 @@ export function BroadcastNotificationCard({
             </button>
             <button
               type="button"
-              className="btn-feedback-submit"
+              className="btn-feedback-submit border border-solid"
               disabled={busy}
               onClick={() => submitAction(selectedAction, feedbackText)}
             >
@@ -500,14 +505,14 @@ export function BroadcastNotificationCard({
         <div className="snooze-drawer">
           <div className="snooze-header">
             <span><Clock size={13} /> Test karke feedback dene ke liye snooze karein:</span>
-            <button type="button" onClick={() => setShowSnoozeMenu(false)} className="snooze-close"><X size={13} /></button>
+            <button type="button" onClick={() => setShowSnoozeMenu(false)} className="snooze-close border-0"><X size={13} /></button>
           </div>
           <div className="snooze-pills">
             {SNOOZE_OPTIONS.map(m => (
               <button
                 key={m}
                 type="button"
-                className="snooze-pill-btn"
+                className="snooze-pill-btn border border-solid tabular-nums"
                 disabled={busy}
                 onClick={() => handleSnooze(m)}
               >
@@ -520,7 +525,7 @@ export function BroadcastNotificationCard({
 
       <footer>
         <div className="footer-meta">
-          {!isWorkspacePreview && <small>
+          {!isWorkspacePreview && <small className="tabular-nums">
             {preview && notification.duration_seconds
               ? `Auto-close: ${notification.duration_seconds}s (paused in preview)`
               : notification.duration_seconds
@@ -530,7 +535,7 @@ export function BroadcastNotificationCard({
           {allowReminder && !feedbackOpen && (
             <button
               type="button"
-              className="btn-reminder-toggle"
+              className="btn-reminder-toggle border-0"
               disabled={busy}
               onClick={() => setShowSnoozeMenu(v => !v)}
               title="Remind me later to test and give feedback"
@@ -552,7 +557,7 @@ export function BroadcastNotificationCard({
                   key={btn.id}
                   type="button"
                   disabled={busy}
-                  className={`btn-action btn-${btn.variant || 'secondary'}`}
+                  className={`btn-action border border-solid btn-${btn.variant || 'secondary'}`}
                   onClick={() => handleActionClick(btn)}
                 >
                   {isPrimary && <Check size={15} />}
@@ -569,7 +574,7 @@ export function BroadcastNotificationCard({
         {presetMode === 'process' && (
           <button
             type="button"
-            className="btn-submit-process"
+            className="btn-submit-process border-0 tabular-nums"
             disabled={busy || completedProcessesCount === 0}
             onClick={submitProcessAudit}
           >
@@ -581,7 +586,7 @@ export function BroadcastNotificationCard({
         {presetMode === 'spc_feedback_rating' && (
           <button
             type="button"
-            className="btn-submit-rating"
+            className="btn-submit-rating border-0 tabular-nums"
             disabled={busy || !selectedRating}
             onClick={submitRating}
           >
@@ -592,9 +597,9 @@ export function BroadcastNotificationCard({
 
       <style jsx>{`
         .broadcast-card {
-          background: var(--bg-card, #ffffff);
-          color: var(--text-primary, #0f172a);
-          border: 1px solid #cbd5e1;
+          background: var(--spc-surface, var(--bg-surface, var(--bg-card, #ffffff)));
+          color: var(--spc-text, var(--text-primary, #0f172a));
+          border: 1px solid var(--spc-line, var(--border-strong, #cbd5e1));
           border-top: 4px solid #6366f1;
           border-radius: 14px;
           box-shadow: 0 16px 40px -10px rgba(15, 23, 42, 0.22);
@@ -607,25 +612,25 @@ export function BroadcastNotificationCard({
           border-top: 4px solid #6366f1;
         }
         .broadcast-card.theme-indigo header {
-          color: #4f46e5;
+          color: var(--accent-color, #4f46e5);
         }
         .broadcast-card.theme-emerald {
           border-top: 4px solid #10b981;
         }
         .broadcast-card.theme-emerald header {
-          color: #059669;
+          color: #10b981;
         }
         .broadcast-card.theme-amber {
           border-top: 4px solid #f59e0b;
         }
         .broadcast-card.theme-amber header {
-          color: #d97706;
+          color: #f59e0b;
         }
         .broadcast-card.theme-rose {
           border-top: 4px solid #f43f5e;
         }
         .broadcast-card.theme-rose header {
-          color: #e11d48;
+          color: #f43f5e;
         }
         .broadcast-card.placement-top_banner {
           border-top-left-radius: 0;
@@ -645,14 +650,14 @@ export function BroadcastNotificationCard({
           display: flex;
           align-items: center;
           gap: 6px;
-          background: #fef3c7;
-          color: #92400e;
+          background: rgba(245, 158, 11, 0.14);
+          color: #d97706;
           font-size: 11px;
           font-weight: 700;
           padding: 6px 10px;
           border-radius: 8px;
           margin-bottom: 12px;
-          border: 1px solid #fde68a;
+          border: 1px solid rgba(245, 158, 11, 0.35);
         }
         header, header span {
           display: flex;
@@ -662,14 +667,14 @@ export function BroadcastNotificationCard({
         }
         header {
           font-size: 12px;
-          color: #6366f1;
+          color: var(--accent-color, #6366f1);
           font-weight: 700;
           letter-spacing: 0.2px;
         }
         .close-x {
           background: transparent;
           border: 0;
-          color: #64748b;
+          color: var(--text-secondary, #64748b);
           padding: 4px;
           border-radius: 6px;
           cursor: pointer;
@@ -677,13 +682,13 @@ export function BroadcastNotificationCard({
           align-items: center;
         }
         .close-x:hover {
-          background: #f1f5f9;
-          color: #0f172a;
+          background: var(--spc-raised, var(--th-bg, #f1f5f9));
+          color: var(--spc-text, var(--text-primary, #0f172a));
         }
         h3 {
           font-size: 17px;
           font-weight: 700;
-          color: var(--text-primary, #0f172a);
+          color: var(--spc-text, var(--text-primary, #0f172a));
           margin: 12px 0 8px;
           line-height: 1.4;
           overflow-wrap: anywhere;
@@ -700,12 +705,13 @@ export function BroadcastNotificationCard({
         }
         .time-caption {
           font-size: 11px;
-          color: #64748b;
+          color: var(--text-secondary, #64748b);
           display: block;
           margin-bottom: 14px;
+          font-variant-numeric: tabular-nums;
         }
         .error-text {
-          color: #dc2626;
+          color: #ef4444;
           font-size: 12px;
           display: flex;
           align-items: center;
@@ -713,7 +719,7 @@ export function BroadcastNotificationCard({
           margin: 6px 0;
         }
         .notice-text {
-          color: #059669;
+          color: #10b981;
           font-size: 12px;
           display: flex;
           align-items: center;
@@ -723,8 +729,8 @@ export function BroadcastNotificationCard({
 
         /* Process Audit Matrix Styling */
         .process-matrix-box {
-          background: #f8fafc;
-          border: 1px solid #e2e8f0;
+          background: var(--spc-raised, var(--th-bg, #f8fafc));
+          border: 1px solid var(--spc-line, var(--border-light, #e2e8f0));
           border-radius: 12px;
           padding: 12px 14px;
           margin-bottom: 12px;
@@ -741,15 +747,16 @@ export function BroadcastNotificationCard({
         }
         .matrix-title {
           font-weight: 700;
-          color: #1e293b;
+          color: var(--spc-text, var(--text-primary, #1e293b));
         }
         .matrix-progress {
           font-size: 11px;
           font-weight: 700;
-          background: #e0e7ff;
-          color: #4338ca;
+          background: rgba(79, 70, 229, 0.14);
+          color: var(--accent-color, #4f46e5);
           padding: 3px 8px;
           border-radius: 10px;
+          font-variant-numeric: tabular-nums;
         }
         .process-items-scroll {
           max-height: 42vh;
@@ -760,8 +767,8 @@ export function BroadcastNotificationCard({
           padding-right: 4px;
         }
         .process-row-card {
-          background: #ffffff;
-          border: 1px solid #e2e8f0;
+          background: var(--spc-surface, var(--bg-surface, #ffffff));
+          border: 1px solid var(--spc-line, var(--border-light, #e2e8f0));
           border-radius: 8px;
           padding: 9px 12px;
           display: flex;
@@ -786,14 +793,15 @@ export function BroadcastNotificationCard({
         .proc-num {
           font-size: 10.5px;
           font-weight: 700;
-          color: #64748b;
-          background: #f1f5f9;
+          color: var(--text-secondary, #64748b);
+          background: var(--spc-raised, var(--th-bg, #f1f5f9));
           padding: 2px 5px;
           border-radius: 4px;
+          font-variant-numeric: tabular-nums;
         }
         .proc-name {
           font-size: 12.5px;
-          color: #0f172a;
+          color: var(--spc-text, var(--text-primary, #0f172a));
         }
         .proc-radio-group {
           display: flex;
@@ -806,12 +814,12 @@ export function BroadcastNotificationCard({
           gap: 5px;
           font-size: 11px;
           font-weight: 600;
-          background: #f8fafc;
-          border: 1px solid #cbd5e1;
+          background: var(--spc-raised, var(--th-bg, #f8fafc));
+          border: 1px solid var(--spc-line, var(--border-strong, #cbd5e1));
           border-radius: 6px;
           padding: 4px 8px;
           cursor: pointer;
-          color: #475569;
+          color: var(--text-secondary, #475569);
           transition: all 0.15s ease;
         }
         .proc-radio-label input {
@@ -820,22 +828,22 @@ export function BroadcastNotificationCard({
           cursor: pointer;
         }
         .proc-radio-label:hover {
-          background: #f1f5f9;
+          background: var(--th-hover-bg, rgba(148, 163, 184, 0.12));
         }
         .proc-radio-label.selected.green {
-          background: #ecfdf5;
+          background: rgba(16, 185, 129, 0.14);
           border-color: #10b981;
-          color: #047857;
+          color: #10b981;
         }
         .proc-radio-label.selected.yellow {
-          background: #fefce8;
+          background: rgba(245, 158, 11, 0.14);
           border-color: #f59e0b;
-          color: #b45309;
+          color: #d97706;
         }
         .proc-radio-label.selected.red {
-          background: #fef2f2;
+          background: rgba(239, 68, 68, 0.14);
           border-color: #ef4444;
-          color: #b91c1c;
+          color: #ef4444;
         }
         .proc-remark-drawer {
           margin-top: 4px;
@@ -843,12 +851,12 @@ export function BroadcastNotificationCard({
         .proc-remark-input {
           width: 100%;
           box-sizing: border-box;
-          border: 1px solid #fecaca;
-          background: #fffafa;
+          border: 1px solid rgba(239, 68, 68, 0.35);
+          background: var(--spc-surface, var(--bg-surface, #ffffff));
           border-radius: 6px;
           padding: 6px 9px;
           font-size: 11.5px;
-          color: #0f172a;
+          color: var(--spc-text, var(--text-primary, #0f172a));
         }
         .btn-submit-process {
           background: linear-gradient(135deg, #10b981 0%, #059669 100%);
@@ -874,8 +882,8 @@ export function BroadcastNotificationCard({
 
         /* SPC Feedback Rating Widget Styling */
         .rating-widget-box {
-          background: #f8fafc;
-          border: 1px solid #e2e8f0;
+          background: var(--spc-raised, var(--th-bg, #f8fafc));
+          border: 1px solid var(--spc-line, var(--border-light, #e2e8f0));
           border-radius: 12px;
           padding: 16px 18px;
           margin-bottom: 14px;
@@ -888,7 +896,7 @@ export function BroadcastNotificationCard({
         .rating-prompt-title {
           font-size: 13px;
           font-weight: 700;
-          color: #1e293b;
+          color: var(--spc-text, var(--text-primary, #1e293b));
         }
         .stars-row {
           display: flex;
@@ -898,7 +906,7 @@ export function BroadcastNotificationCard({
           background: transparent;
           border: 0;
           font-size: 28px;
-          color: #cbd5e1;
+          color: var(--border-strong, #cbd5e1);
           cursor: pointer;
           padding: 2px 4px;
           transition: all 0.15s ease;
@@ -921,13 +929,14 @@ export function BroadcastNotificationCard({
         .rating-comment-box textarea {
           width: 100%;
           box-sizing: border-box;
-          border: 1px solid #cbd5e1;
+          border: 1px solid var(--spc-line, var(--border-strong, #cbd5e1));
+          background: var(--spc-surface, var(--bg-surface, #ffffff));
           border-radius: 8px;
           padding: 8px 10px;
           font-size: 12px;
           font-family: inherit;
           resize: vertical;
-          color: #0f172a;
+          color: var(--spc-text, var(--text-primary, #0f172a));
         }
         .btn-submit-rating {
           background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
@@ -953,8 +962,8 @@ export function BroadcastNotificationCard({
 
         /* Feedback Drawer for Preset 1 */
         .feedback-drawer {
-          background: #f8fafc;
-          border: 1px solid #e2e8f0;
+          background: var(--spc-raised, var(--th-bg, #f8fafc));
+          border: 1px solid var(--spc-line, var(--border-light, #e2e8f0));
           border-radius: 10px;
           padding: 12px 14px;
           margin-top: 10px;
@@ -973,19 +982,19 @@ export function BroadcastNotificationCard({
           gap: 6px;
           font-size: 12px;
           font-weight: 600;
-          color: #1e293b;
+          color: var(--spc-text, var(--text-primary, #1e293b));
         }
         .feedback-drawer textarea {
           width: 100%;
           box-sizing: border-box;
-          border: 1px solid #cbd5e1;
+          border: 1px solid var(--spc-line, var(--border-strong, #cbd5e1));
           border-radius: 6px;
           padding: 8px 10px;
           font-size: 12px;
           font-family: inherit;
           resize: vertical;
-          background: #ffffff;
-          color: #0f172a;
+          background: var(--spc-surface, var(--bg-surface, #ffffff));
+          color: var(--spc-text, var(--text-primary, #0f172a));
         }
         .feedback-actions {
           display: flex;
@@ -996,16 +1005,16 @@ export function BroadcastNotificationCard({
         .btn-feedback-cancel {
           background: transparent;
           border: 0;
-          color: #64748b;
+          color: var(--text-secondary, #64748b);
           font-size: 11px;
           font-weight: 600;
           padding: 5px 8px;
           cursor: pointer;
         }
         .btn-feedback-skip {
-          background: #f1f5f9;
-          border: 1px solid #cbd5e1;
-          color: #475569;
+          background: var(--spc-raised, var(--th-bg, #f1f5f9));
+          border: 1px solid var(--spc-line, var(--border-strong, #cbd5e1));
+          color: var(--text-secondary, #475569);
           font-size: 11px;
           font-weight: 600;
           padding: 5px 10px;
@@ -1028,8 +1037,8 @@ export function BroadcastNotificationCard({
 
         /* Snooze Drawer */
         .snooze-drawer {
-          background: #fffbeb;
-          border: 1px solid #fde68a;
+          background: rgba(245, 158, 11, 0.12);
+          border: 1px solid rgba(245, 158, 11, 0.35);
           border-radius: 10px;
           padding: 10px 12px;
           margin-top: 10px;
@@ -1043,12 +1052,12 @@ export function BroadcastNotificationCard({
           align-items: center;
           font-size: 11.5px;
           font-weight: 700;
-          color: #92400e;
+          color: #d97706;
         }
         .snooze-close {
           background: transparent;
           border: 0;
-          color: #92400e;
+          color: #d97706;
           cursor: pointer;
           padding: 2px;
         }
@@ -1064,14 +1073,15 @@ export function BroadcastNotificationCard({
           font-size: 11px;
           font-weight: 700;
           border-radius: 6px;
-          background: #ffffff;
-          color: #92400e;
-          border: 1px solid #fcd34d;
+          background: var(--spc-surface, var(--bg-surface, #ffffff));
+          color: #d97706;
+          border: 1px solid rgba(245, 158, 11, 0.45);
           cursor: pointer;
           transition: all 0.15s ease;
+          font-variant-numeric: tabular-nums;
         }
         .snooze-pill-btn:hover {
-          background: #fef3c7;
+          background: rgba(245, 158, 11, 0.18);
           border-color: #f59e0b;
         }
 
@@ -1081,7 +1091,7 @@ export function BroadcastNotificationCard({
           display: flex;
           flex-direction: column;
           gap: 12px;
-          border-top: 1px solid #e2e8f0;
+          border-top: 1px solid var(--spc-line, var(--border-light, #e2e8f0));
           padding-top: 14px;
         }
         .footer-meta {
@@ -1089,12 +1099,12 @@ export function BroadcastNotificationCard({
           align-items: center;
           justify-content: space-between;
           font-size: 11px;
-          color: #64748b;
+          color: var(--text-secondary, #64748b);
         }
         .btn-reminder-toggle {
           background: transparent;
           border: 0;
-          color: #6366f1;
+          color: var(--accent-color, #6366f1);
           font-size: 11px;
           font-weight: 600;
           display: inline-flex;
@@ -1105,7 +1115,7 @@ export function BroadcastNotificationCard({
           border-radius: 4px;
         }
         .btn-reminder-toggle:hover {
-          background: #eef2ff;
+          background: rgba(79, 70, 229, 0.12);
         }
 
         /* Action Buttons */
@@ -1143,33 +1153,31 @@ export function BroadcastNotificationCard({
           box-shadow: 0 4px 10px rgba(16, 185, 129, 0.35);
         }
         .btn-danger {
-          background: #fff1f2;
-          color: #be123c;
-          border: 1px solid #fecdd3;
+          background: rgba(244, 63, 94, 0.12);
+          color: #e11d48;
+          border: 1px solid rgba(244, 63, 94, 0.32);
         }
         .btn-danger:hover:not(:disabled) {
-          background: #ffe4e6;
-          border-color: #fda4af;
-          color: #9f1239;
+          background: rgba(244, 63, 94, 0.2);
+          border-color: rgba(244, 63, 94, 0.5);
         }
         .btn-warning {
-          background: #fffbeb;
-          color: #b45309;
-          border: 1px solid #fde68a;
+          background: rgba(245, 158, 11, 0.12);
+          color: #d97706;
+          border: 1px solid rgba(245, 158, 11, 0.35);
         }
         .btn-warning:hover:not(:disabled) {
-          background: #fef3c7;
-          border-color: #fcd34d;
+          background: rgba(245, 158, 11, 0.2);
+          border-color: rgba(245, 158, 11, 0.55);
         }
         .btn-secondary {
-          background: #ffffff;
-          color: #334155;
-          border: 1px solid #cbd5e1;
+          background: var(--spc-surface, var(--bg-surface, #ffffff));
+          color: var(--spc-text, var(--text-primary, #334155));
+          border: 1px solid var(--spc-line, var(--border-strong, #cbd5e1));
         }
         .btn-secondary:hover:not(:disabled) {
-          background: #f8fafc;
-          border-color: #94a3b8;
-          color: #0f172a;
+          background: var(--spc-raised, var(--th-bg, #f8fafc));
+          border-color: var(--border-strong, #94a3b8);
         }
       `}</style>
     </section>
@@ -1419,20 +1427,20 @@ export default function BroadcastNotificationReceiver({ userId }) {
       {inbox.length > 0 && (
         <button
           type="button"
-          className="broadcast-inbox-button"
+          className="broadcast-inbox-button border-0 tabular-nums"
           onClick={() => { setInboxOpen(value => !value); refreshRef.current?.(); }}
         >
           <Bell size={16} /> Announcements ({inbox.length}{inbox.length === 100 ? '+' : ''})
         </button>
       )}
       {inboxOpen && (
-        <aside className="broadcast-inbox" aria-label="Announcements inbox">
+        <aside className="broadcast-inbox crm-saas-card" aria-label="Announcements inbox">
           <header>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-              <Bell size={17} color="#4f46e5" />
+            <div className="flex items-center gap-2">
+              <Bell size={17} className="shrink-0 text-accent" />
               <strong>Company Announcements</strong>
             </div>
-            <button type="button" onClick={() => setInboxOpen(false)} aria-label="Close announcements inbox">
+            <button type="button" className="border-0" onClick={() => setInboxOpen(false)} aria-label="Close announcements inbox">
               <X size={18} />
             </button>
           </header>
@@ -1447,20 +1455,20 @@ export default function BroadcastNotificationReceiver({ userId }) {
               <button
                 key={tab.id}
                 type="button"
-                className={`inbox-tab-pill ${inboxTab === tab.id ? 'active' : ''}`}
+                className={`inbox-tab-pill border-0 tabular-nums ${inboxTab === tab.id ? 'active' : ''}`}
                 onClick={() => setInboxTab(tab.id)}
               >
                 {tab.label}
               </button>
             ))}
           </div>
-          <small style={{ display: 'block', margin: '8px 0', color: '#64748b' }}>
+          <small className="my-2 block text-[11px] text-muted">
             {inboxTab === 'unread' ? 'Unread messages requiring attention. Auto-close does not mark read.' :
              inboxTab === 'pending' ? 'Announcements waiting for your response or feedback.' :
              inboxTab === 'acknowledged' ? 'Historical announcements already acknowledged by you.' :
              'All company notifications for your profile.'}
           </small>
-          {inboxError && <p role="alert" style={{ color: '#ef4444', fontSize: 12 }}>{inboxError}</p>}
+          {inboxError && <p role="alert" className="m-0 my-1.5 text-xs font-medium text-rose-500">{inboxError}</p>}
           {(() => {
             const displayRows = inbox.filter(row => {
               if (inboxTab === 'unread') return !row.read_at;
@@ -1470,7 +1478,7 @@ export default function BroadcastNotificationReceiver({ userId }) {
             });
             if (!displayRows.length) {
               return (
-                <div style={{ padding: '24px 12px', textAlign: 'center', color: '#64748b', fontSize: 13 }}>
+                <div className="px-3 py-6 text-center text-[13px] text-muted">
                   No announcements in {inboxTab} tab.
                 </div>
               );
@@ -1480,20 +1488,20 @@ export default function BroadcastNotificationReceiver({ userId }) {
               const isRead = !!row.read_at;
               return (
                 <article key={row.broadcast_id} className={`inbox-article ${isRead ? 'read' : 'unread'}`}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 4 }}>
-                    <strong style={{ fontSize: 13, color: '#0f172a' }}>{b.title}</strong>
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <strong className="text-[13px] font-bold text-ink">{b.title}</strong>
                     {isRead ? (
-                      <span style={{ fontSize: 11, background: '#ecfdf5', color: '#059669', padding: '2px 8px', borderRadius: 12, fontWeight: 600 }}>✓ Acknowledged</span>
+                      <span className="shrink-0 rounded-full border border-solid border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-500">✓ Acknowledged</span>
                     ) : (
-                      <span style={{ fontSize: 11, background: '#eff6ff', color: '#2563eb', padding: '2px 8px', borderRadius: 12, fontWeight: 600 }}>Pending</span>
+                      <span className="shrink-0 rounded-full border border-solid border-blue-500/30 bg-blue-500/15 px-2 py-0.5 text-[11px] font-semibold text-blue-500">Pending</span>
                     )}
                   </div>
-                  <div style={{ fontSize: 12.5, color: '#334155', margin: '6px 0' }}>
+                  <div className="my-1.5 text-[12.5px] text-ink/90">
                     {renderNotificationBody(b.message)}
                   </div>
-                  <small style={{ color: '#94a3b8' }}>{timeIST(b.created_at)} IST</small>
+                  <small className="text-[11px] text-muted tabular-nums">{timeIST(b.created_at)} IST</small>
                   {!isRead && (
-                    <div style={{ marginTop: 10 }}>
+                    <div className="mt-2.5">
                       <BroadcastNotificationCard
                         notification={b}
                         onClose={() => {}}
@@ -1572,21 +1580,21 @@ export default function BroadcastNotificationReceiver({ userId }) {
           from { opacity: 0; transform: translateY(-100%); }
           to { opacity: 1; transform: translateY(0); }
         }
-        .broadcast-inbox-button { position:fixed;bottom:16px;left:16px;z-index:9980;display:flex;align-items:center;gap:8px;background:#4338ca;color:#fff;border:0;border-radius:24px;padding:10px 16px;box-shadow:0 4px 16px #0002;cursor:pointer;font-weight:600;font-size:13px; }
-        .broadcast-inbox { position:fixed;bottom:65px;left:16px;width:min(440px,calc(100vw - 32px));max-height:75vh;overflow-y:auto;background:var(--bg-card,#fff);color:var(--text-primary,#172554);padding:18px;border:1px solid #c7d2fe;border-radius:14px;box-sizing:border-box;z-index:9981;box-shadow:0 8px 30px #0002; }
-        .inbox-tab-bar { display:flex;gap:5px;background:#f1f5f9;padding:4px;border-radius:8px;overflow-x:auto; }
-        .inbox-tab-pill { background:transparent;border:0;padding:5px 9px;border-radius:6px;font-size:11.5px;font-weight:600;color:#64748b;cursor:pointer;white-space:nowrap;transition:all 0.15s ease; }
-        .inbox-tab-pill:hover { color:#0f172a;background:rgba(255,255,255,0.6); }
-        .inbox-tab-pill.active { background:#fff;color:#4f46e5;box-shadow:0 1px 3px rgba(0,0,0,0.1); }
-        .inbox-article { border-top:1px solid #e2e8f0;padding-top:14px;margin-top:14px;overflow-wrap:anywhere; }
-        .inbox-article.read { opacity:0.85;background:#f8fafc;padding:10px;border-radius:8px;border:1px solid #e2e8f0;margin-top:10px; }
+        .broadcast-inbox-button { position:fixed;bottom:16px;left:16px;z-index:9980;display:flex;align-items:center;gap:8px;background:var(--accent-color,#4338ca);color:#fff;border:0;border-radius:24px;padding:10px 16px;box-shadow:0 4px 16px rgba(15,23,42,0.22);cursor:pointer;font-weight:600;font-size:13px;font-variant-numeric:tabular-nums; }
+        .broadcast-inbox { position:fixed;bottom:65px;left:16px;width:min(440px,calc(100vw - 32px));max-height:75vh;overflow-y:auto;background:var(--spc-surface,var(--bg-surface,#fff));color:var(--spc-text,var(--text-primary,#0f172a));padding:18px;border:1px solid var(--spc-line,var(--border-strong,#c7d2fe));border-radius:14px;box-sizing:border-box;z-index:9981;box-shadow:0 12px 36px rgba(15,23,42,0.22); }
+        .inbox-tab-bar { display:flex;gap:5px;background:var(--spc-raised,var(--th-bg,#f1f5f9));border:1px solid var(--spc-line,var(--border-light,#e2e8f0));padding:4px;border-radius:8px;overflow-x:auto; }
+        .inbox-tab-pill { background:transparent;border:0;padding:5px 9px;border-radius:6px;font-size:11.5px;font-weight:600;color:var(--text-secondary,#64748b);cursor:pointer;white-space:nowrap;transition:all 0.15s ease;font-variant-numeric:tabular-nums; }
+        .inbox-tab-pill:hover { color:var(--spc-text,var(--text-primary,#0f172a));background:var(--spc-surface,var(--bg-surface,rgba(255,255,255,0.6))); }
+        .inbox-tab-pill.active { background:var(--spc-surface,var(--bg-surface,#fff));color:var(--accent-color,#4f46e5);box-shadow:0 1px 3px rgba(0,0,0,0.1); }
+        .inbox-article { border-top:1px solid var(--spc-line,var(--border-light,#e2e8f0));padding-top:14px;margin-top:14px;overflow-wrap:anywhere; }
+        .inbox-article.read { opacity:0.85;background:var(--spc-raised,var(--th-bg,#f8fafc));padding:10px;border-radius:8px;border:1px solid var(--spc-line,var(--border-light,#e2e8f0));margin-top:10px; }
         header { display:flex;align-items:center;justify-content:space-between;margin-bottom:12px; }
-        header strong { font-size:14px;color:#1e293b; }
-        header button { cursor:pointer;border:0;background:transparent;color:#64748b;padding:4px;border-radius:6px; }
-        header button:hover { background:#f1f5f9;color:#0f172a; }
-        article { border-top:1px solid #e2e8f0;padding-top:15px;margin-top:15px;overflow-wrap:anywhere; }
-        article strong { font-size:14px;color:#0f172a; }
-        article p { white-space:pre-wrap;font-size:13px;line-height:1.5;margin:6px 0;color:#334155; }
+        header strong { font-size:14px;color:var(--spc-text,var(--text-primary,#1e293b)); }
+        header button { cursor:pointer;border:0;background:transparent;color:var(--text-secondary,#64748b);padding:4px;border-radius:6px; }
+        header button:hover { background:var(--spc-raised,var(--th-bg,#f1f5f9));color:var(--spc-text,var(--text-primary,#0f172a)); }
+        article { border-top:1px solid var(--spc-line,var(--border-light,#e2e8f0));padding-top:15px;margin-top:15px;overflow-wrap:anywhere; }
+        article strong { font-size:14px;color:var(--spc-text,var(--text-primary,#0f172a)); }
+        article p { white-space:pre-wrap;font-size:13px;line-height:1.5;margin:6px 0;color:var(--text-secondary,#334155); }
         small { color:var(--text-secondary,#64748b);font-size:11px; }
         @media(max-width:600px) { .broadcast-popup { top:12px;right:12px; } }
       `}</style>

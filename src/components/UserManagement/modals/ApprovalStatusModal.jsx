@@ -70,66 +70,25 @@ export default function ApprovalStatusModal({
   };
 
   return createPortal(
-    <div style={{
-      position: 'fixed',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      backgroundColor: 'rgba(15, 23, 42, 0.65)',
-      backdropFilter: 'blur(5px)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 1075,
-      padding: '1rem'
-    }}>
-      <div 
-        role="dialog" 
-        aria-modal="true" 
-        aria-labelledby={titleId} 
-        aria-busy={loading} 
-        style={{
-          width: '100%',
-          maxWidth: '480px',
-          maxHeight: 'calc(100dvh - 2rem)',
-          backgroundColor: 'var(--bg-surface, #ffffff)',
-          borderRadius: '16px',
-          boxShadow: '0 25px 60px -15px rgba(0, 0, 0, 0.35)',
-          border: '1px solid var(--border-light, #e2e8f0)',
-          overflow: 'hidden',
-          display: 'flex',
-          flexDirection: 'column'
-        }}
+    <div className="crm-saas-modal-backdrop z-[1075]">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-busy={loading}
+        className="crm-saas-modal flex max-h-[calc(100dvh-2rem)] w-full max-w-[480px] flex-col overflow-hidden"
       >
         {/* Header */}
-        <div style={{
-          padding: '1.25rem 1.5rem',
-          borderBottom: '1px solid var(--border-light, #e2e8f0)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '1rem',
-          backgroundColor: 'var(--bg-primary, #f8fafc)'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <div style={{
-              width: '38px',
-              height: '38px',
-              borderRadius: '10px',
-              backgroundColor: '#e0e7ff',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0
-            }}>
-              <ShieldCheck size={20} style={{ color: '#4338ca' }} />
+        <div className="flex items-center justify-between gap-4 border-0 border-b border-solid border-line bg-raised px-6 py-5">
+          <div className="flex items-center gap-3">
+            <div className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[10px] border border-solid border-indigo-500/25 bg-indigo-500/10 text-indigo-600">
+              <ShieldCheck size={20} />
             </div>
             <div>
-              <h3 id={titleId} style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary, #0f172a)' }}>
+              <h3 id={titleId} className="m-0 text-base font-bold text-ink">
                 Update Approval Status
               </h3>
-              <p style={{ margin: '0.15rem 0 0 0', fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)' }}>
+              <p className="m-0 mt-0.5 text-[0.78rem] text-muted tabular-nums">
                 {user?.emp_name || user?.email || 'Selected Employee'} ({user?.emp_id || 'ID: —'})
               </p>
             </div>
@@ -138,27 +97,20 @@ export default function ApprovalStatusModal({
             type="button"
             disabled={loading}
             onClick={onClose}
-            style={{
-              background: 'none',
-              border: 'none',
-              cursor: loading ? 'not-allowed' : 'pointer',
-              color: 'var(--text-secondary, #64748b)',
-              padding: '0.25rem',
-              borderRadius: '6px'
-            }}
+            className="cursor-pointer rounded-md border-0 bg-transparent p-1 text-muted transition-colors hover:bg-surface hover:text-ink disabled:cursor-not-allowed disabled:opacity-60"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Body */}
-        <form onSubmit={handleSubmit} style={{ padding: '1.25rem 1.5rem', overflowY: 'auto' }}>
+        <form onSubmit={handleSubmit} className="overflow-y-auto px-6 py-5">
           {/* Status Selection Cards */}
-          <div style={{ marginBottom: '1.25rem' }}>
-            <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary, #0f172a)', marginBottom: '0.5rem' }}>
+          <div className="mb-5">
+            <label className="mb-2 block text-[0.8rem] font-semibold text-ink">
               Select Status *
             </label>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.65rem' }}>
+            <div className="grid grid-cols-3 gap-2.5">
               {/* Approved Card */}
               <button
                 type="button"
@@ -166,21 +118,14 @@ export default function ApprovalStatusModal({
                   setSelectedStatus('Approved');
                   if (validationError) setValidationError('');
                 }}
-                style={{
-                  padding: '0.75rem 0.5rem',
-                  borderRadius: '10px',
-                  border: selectedStatus === 'Approved' ? '2px solid #16a34a' : '1px solid var(--border-light, #e2e8f0)',
-                  backgroundColor: selectedStatus === 'Approved' ? '#f0fdf4' : 'var(--bg-primary, #f8fafc)',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  textAlign: 'center'
-                }}
+                className={`flex cursor-pointer flex-col items-center gap-1.5 rounded-[10px] border-solid px-2 py-3 text-center transition-all ${
+                  selectedStatus === 'Approved'
+                    ? 'border-2 border-emerald-600 bg-emerald-500/10'
+                    : 'border border-line bg-raised hover:bg-emerald-500/5'
+                }`}
               >
-                <CheckCircle2 size={20} style={{ color: '#16a34a' }} />
-                <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#15803d' }}>Approved</span>
+                <CheckCircle2 size={20} className="text-emerald-600" />
+                <span className="text-[0.78rem] font-bold text-emerald-600">Approved</span>
               </button>
 
               {/* Pending Card */}
@@ -190,21 +135,14 @@ export default function ApprovalStatusModal({
                   setSelectedStatus('Pending');
                   if (validationError) setValidationError('');
                 }}
-                style={{
-                  padding: '0.75rem 0.5rem',
-                  borderRadius: '10px',
-                  border: selectedStatus === 'Pending' ? '2px solid #d97706' : '1px solid var(--border-light, #e2e8f0)',
-                  backgroundColor: selectedStatus === 'Pending' ? '#fffbeb' : 'var(--bg-primary, #f8fafc)',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  textAlign: 'center'
-                }}
+                className={`flex cursor-pointer flex-col items-center gap-1.5 rounded-[10px] border-solid px-2 py-3 text-center transition-all ${
+                  selectedStatus === 'Pending'
+                    ? 'border-2 border-amber-600 bg-amber-500/10'
+                    : 'border border-line bg-raised hover:bg-amber-500/5'
+                }`}
               >
-                <Clock size={20} style={{ color: '#d97706' }} />
-                <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#b45309' }}>Pending</span>
+                <Clock size={20} className="text-amber-600" />
+                <span className="text-[0.78rem] font-bold text-amber-600">Pending</span>
               </button>
 
               {/* Rejected Card */}
@@ -214,47 +152,35 @@ export default function ApprovalStatusModal({
                   setSelectedStatus('Rejected');
                   if (validationError) setValidationError('');
                 }}
-                style={{
-                  padding: '0.75rem 0.5rem',
-                  borderRadius: '10px',
-                  border: selectedStatus === 'Rejected' ? '2px solid #dc2626' : '1px solid var(--border-light, #e2e8f0)',
-                  backgroundColor: selectedStatus === 'Rejected' ? '#fef2f2' : 'var(--bg-primary, #f8fafc)',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  textAlign: 'center'
-                }}
+                className={`flex cursor-pointer flex-col items-center gap-1.5 rounded-[10px] border-solid px-2 py-3 text-center transition-all ${
+                  selectedStatus === 'Rejected'
+                    ? 'border-2 border-red-600 bg-red-500/10'
+                    : 'border border-line bg-raised hover:bg-red-500/5'
+                }`}
               >
-                <XCircle size={20} style={{ color: '#dc2626' }} />
-                <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#b91c1c' }}>Rejected</span>
+                <XCircle size={20} className="text-red-600" />
+                <span className="text-[0.78rem] font-bold text-red-600">Rejected</span>
               </button>
             </div>
           </div>
 
           {/* Quick Suggestions */}
           {quickPills.length > 0 && (
-            <div style={{ marginBottom: '0.65rem' }}>
-              <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-secondary, #64748b)', marginBottom: '0.35rem' }}>
+            <div className="mb-2.5">
+              <label className="mb-1.5 block text-[0.74rem] font-semibold text-muted">
                 Quick Remarks (Click to fill)
               </label>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
+              <div className="flex flex-wrap gap-1.5">
                 {quickPills.map((pill) => (
                   <button
                     key={pill}
                     type="button"
                     onClick={() => setRemarks(pill)}
-                    style={{
-                      padding: '0.2rem 0.5rem',
-                      borderRadius: '6px',
-                      border: '1px solid var(--border-light, #e2e8f0)',
-                      backgroundColor: remarks === pill ? '#e2e8f0' : 'var(--bg-primary, #f8fafc)',
-                      color: remarks === pill ? '#0f172a' : 'var(--text-secondary, #64748b)',
-                      fontSize: '0.72rem',
-                      fontWeight: remarks === pill ? 600 : 500,
-                      cursor: 'pointer'
-                    }}
+                    className={`cursor-pointer rounded-md border border-solid px-2 py-1 text-[0.72rem] transition-colors ${
+                      remarks === pill
+                        ? 'border-accent/40 bg-accent/10 font-semibold text-accent'
+                        : 'border-line bg-raised font-medium text-muted hover:text-ink'
+                    }`}
                   >
                     {pill}
                   </button>
@@ -264,17 +190,9 @@ export default function ApprovalStatusModal({
           )}
 
           {/* Remarks Textarea */}
-          <div style={{ marginBottom: '1.25rem' }}>
-            <label style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.35rem',
-              fontSize: '0.8rem',
-              fontWeight: 600,
-              color: 'var(--text-primary, #0f172a)',
-              marginBottom: '0.35rem'
-            }}>
-              <FileText size={14} style={{ color: 'var(--text-secondary)' }} />
+          <div className="mb-5">
+            <label className="mb-1.5 flex items-center gap-1.5 text-[0.8rem] font-semibold text-ink">
+              <FileText size={14} className="text-muted" />
               <span>Remarks {isRejected ? '*' : '(Optional)'}</span>
             </label>
             <textarea
@@ -286,60 +204,37 @@ export default function ApprovalStatusModal({
                 if (validationError) setValidationError('');
               }}
               placeholder={isRejected ? 'Enter reason for rejection (required)...' : 'Enter approval notes / verification comments...'}
-              style={{
-                width: '100%',
-                padding: '0.55rem 0.75rem',
-                borderRadius: '8px',
-                border: `1px solid ${validationError ? '#ef4444' : 'var(--border-light, #e2e8f0)'}`,
-                backgroundColor: 'var(--bg-surface, #ffffff)',
-                color: 'var(--text-primary, #0f172a)',
-                fontSize: '0.85rem',
-                outline: 'none',
-                resize: 'vertical'
-              }}
+              className={`crm-saas-input w-full resize-y border border-solid px-3 py-2 text-[0.85rem] outline-none ${
+                validationError ? 'border-red-500 focus:border-red-500' : 'border-line'
+              }`}
             />
             {validationError && (
-              <div style={{ fontSize: '0.74rem', color: '#dc2626', marginTop: '0.3rem', fontWeight: 500 }}>
+              <div className="mt-1.5 text-[0.74rem] font-medium text-red-600">
                 {validationError}
               </div>
             )}
           </div>
 
           {/* Footer Actions */}
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+          <div className="flex justify-end gap-3">
             <button
               type="button"
               disabled={loading}
               onClick={onClose}
-              style={{
-                padding: '0.55rem 1.15rem',
-                borderRadius: '8px',
-                border: '1px solid var(--border-light, #e2e8f0)',
-                backgroundColor: 'transparent',
-                color: 'var(--text-primary, #0f172a)',
-                fontWeight: 600,
-                fontSize: '0.82rem',
-                cursor: loading ? 'not-allowed' : 'pointer'
-              }}
+              className="crm-saas-btn-secondary cursor-pointer border border-solid border-line px-4 py-2 text-[0.82rem] disabled:cursor-not-allowed disabled:opacity-60"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading}
-              style={{
-                padding: '0.55rem 1.35rem',
-                borderRadius: '8px',
-                border: 'none',
-                backgroundColor: isRejected ? '#dc2626' : (selectedStatus === 'Approved' ? '#16a34a' : '#d97706'),
-                color: '#ffffff',
-                fontWeight: 600,
-                fontSize: '0.82rem',
-                cursor: loading ? 'not-allowed' : 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.45rem'
-              }}
+              className={`flex cursor-pointer items-center gap-2 rounded-xl border-0 px-5 py-2 text-[0.82rem] font-semibold text-white shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                isRejected
+                  ? 'bg-red-600 hover:bg-red-700'
+                  : selectedStatus === 'Approved'
+                    ? 'bg-emerald-600 hover:bg-emerald-700'
+                    : 'bg-amber-600 hover:bg-amber-700'
+              }`}
             >
               {loading && <Loader2 size={15} className="spin" />}
               <span>Save Approval Status</span>

@@ -3,6 +3,24 @@
 import React, { useState, useEffect, useRef, useImperativeHandle, forwardRef, useCallback } from 'react';
 import { Clock, Play, Square, ShieldCheck, BarChart3, X, RefreshCw, AlertCircle, CheckCircle2 } from 'lucide-react';
 
+const SessionGrid = React.lazy(() => import('./LeadDashboard').then(module => ({
+  default: module.LeadWorkspaceTable
+})));
+
+function SessionSummaryTable({ compact, rows, children, ...props }) {
+  const plain = () => (
+    <div className="overflow-x-auto rounded-lg border border-solid border-line">
+      {children({ handle: () => null }, render => rows.map(render))}
+    </div>
+  );
+  if (!compact) return plain();
+  return (
+    <React.Suspense fallback={<div role="status" className="p-2 text-sm text-muted">Loading summary…</div>}>
+      <SessionGrid {...props} rows={rows}>{children}</SessionGrid>
+    </React.Suspense>
+  );
+}
+
 async function postWorkSessionApi(payload, { keepalive = false } = {}) {
   const res = await fetch('/api/leads/work-session', {
     method: 'POST',
@@ -103,39 +121,28 @@ const CHECKOUT_REASON_LABELS = {
 };
 
 const ACTION_BADGE_MAP = [
-  { key: 'status_changed', label: 'Stage/Status', bg: '#eff6ff', color: '#1d4ed8', border: '#bfdbfe' },
-  { key: 'remark_added', label: 'Remark', bg: '#ecfdf5', color: '#047857', border: '#a7f3d0' },
-  { key: 'field_updated', label: 'Details', bg: '#f5f3ff', color: '#6d28d9', border: '#ddd6fe' },
-  { key: 'followup_updated', label: 'Follow-Up', bg: '#fffbeb', color: '#b45309', border: '#fde68a' },
-  { key: 'field_visit_assigned', label: 'Field Visit', bg: '#eef2ff', color: '#4338ca', border: '#c7d2fe' },
-  { key: 'profile_edited', label: 'Profile Edit', bg: '#fdf2f8', color: '#be185d', border: '#fbcfe8' }
+  { key: 'status_changed', label: 'Stage/Status', badgeClass: 'bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/30' },
+  { key: 'remark_added', label: 'Remark', badgeClass: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' },
+  { key: 'field_updated', label: 'Details', badgeClass: 'bg-violet-500/10 text-violet-700 dark:text-violet-300 border-violet-500/30' },
+  { key: 'followup_updated', label: 'Follow-Up', badgeClass: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30' },
+  { key: 'field_visit_assigned', label: 'Field Visit', badgeClass: 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-500/30' },
+  { key: 'profile_edited', label: 'Profile Edit', badgeClass: 'bg-pink-500/10 text-pink-700 dark:text-pink-300 border-pink-500/30' }
 ];
 
 export function LeadWorkSessionsHistoryList({ sessions = [], totals = {} }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-      <div style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        gap: '0.6rem',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '0.65rem 0.85rem',
-        borderRadius: '8px',
-        backgroundColor: 'var(--bg-primary, #f8fafc)',
-        border: '1px solid var(--border-light, #e2e8f0)',
-        fontSize: '0.78rem'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-solid border-line bg-raised px-3.5 py-2.5 text-[0.78rem] text-ink">
+        <div className="flex flex-wrap items-center gap-3 tabular-nums">
           <span><strong>Sessions:</strong> {totals?.sessionCount ?? sessions.length}</span>
           <span><strong>Total Time:</strong> {formatDurationHuman(totals?.totalSeconds || 0)}</span>
-          <span style={{ color: '#047857' }}><strong>Active Time:</strong> {formatDurationHuman(totals?.totalActiveSeconds || 0)}</span>
+          <span className="text-emerald-700 dark:text-emerald-300"><strong>Active Time:</strong> {formatDurationHuman(totals?.totalActiveSeconds || 0)}</span>
         </div>
-        <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>All times in IST (Asia/Kolkata)</span>
+        <span className="text-[0.7rem] text-muted">All times in IST (Asia/Kolkata)</span>
       </div>
 
       {sessions.length === 0 ? (
-        <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', fontStyle: 'italic', margin: '0.25rem 0' }}>
+        <p className="m-0 my-1 text-[0.84rem] italic text-muted">
           No work check-in sessions recorded on this lead yet.
         </p>
       ) : (
@@ -146,69 +153,54 @@ export function LeadWorkSessionsHistoryList({ sessions = [], totals = {} }) {
           return (
             <div
               key={s.id}
-              style={{
-                padding: '0.8rem 0.95rem',
-                borderRadius: '8px',
-                backgroundColor: isActive ? '#f0fdf4' : 'var(--th-bg, #f8fafc)',
-                border: isActive ? '1px solid #86efac' : '1px solid var(--border-light, #e2e8f0)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.4rem'
-              }}
+              className={`flex flex-col gap-1.5 rounded-lg border border-solid px-3.5 py-3 ${
+                isActive ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-line bg-raised'
+              }`}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-                  <span style={{ fontWeight: 700, fontSize: '0.85rem', color: 'var(--text-primary)' }}>
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[0.85rem] font-bold text-ink">
                     👤 {s.user_name || 'Employee'}
                   </span>
                   {s.user_role && (
-                    <span style={{ fontSize: '0.68rem', padding: '1px 6px', borderRadius: '9999px', backgroundColor: '#e2e8f0', color: '#475569', fontWeight: 600 }}>
+                    <span className="rounded-full bg-surface px-1.5 py-px text-[0.68rem] font-semibold text-muted border border-solid border-line">
                       {s.user_role}
                     </span>
                   )}
-                  <span style={{
-                    fontSize: '0.68rem',
-                    fontWeight: 700,
-                    padding: '2px 7px',
-                    borderRadius: '9999px',
-                    backgroundColor: isActive ? '#dcfce7' : s.status === 'checked_out' ? '#e0f2fe' : '#fef3c7',
-                    color: isActive ? '#166534' : s.status === 'checked_out' ? '#0369a1' : '#b45309'
-                  }}>
+                  <span className={`rounded-full px-2 py-0.5 text-[0.68rem] font-bold ${
+                    isActive
+                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                      : s.status === 'checked_out'
+                        ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
+                        : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                  }`}>
                     {isActive ? '🟢 Active Now' : reasonLabel}
                   </span>
                 </div>
-                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#0f172a' }}>
+                <div className="text-[0.78rem] font-bold text-ink tabular-nums">
                   ⏱️ {formatDurationHuman(s.total_seconds)}
-                  <span style={{ fontWeight: 500, color: '#047857', marginLeft: '0.4rem', fontSize: '0.72rem' }}>
+                  <span className="ml-1.5 text-[0.72rem] font-medium text-emerald-700 dark:text-emerald-300">
                     (Active: {formatDurationHuman(s.active_seconds)})
                   </span>
                 </div>
               </div>
 
-              <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', display: 'flex', gap: '0.9rem', flexWrap: 'wrap' }}>
+              <div className="flex flex-wrap gap-3.5 text-[0.74rem] text-muted tabular-nums">
                 <span>🟢 In: {formatISTDateTime(s.check_in_at)}</span>
                 <span>🔴 Out: {s.check_out_at ? formatISTDateTime(s.check_out_at) : 'Working...'}</span>
               </div>
 
-              <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', alignItems: 'center' }}>
+              <div className="flex flex-wrap items-center gap-1.5">
                 {ACTION_BADGE_MAP.filter(b => Boolean(summary[b.key])).map(b => (
                   <span
                     key={b.key}
-                    style={{
-                      fontSize: '0.68rem',
-                      fontWeight: 600,
-                      padding: '1px 6px',
-                      borderRadius: '4px',
-                      backgroundColor: b.bg,
-                      color: b.color,
-                      border: `1px solid ${b.border}`
-                    }}
+                    className={`rounded border border-solid px-1.5 py-px text-[0.68rem] font-semibold ${b.badgeClass}`}
                   >
                     ✓ {b.label}
                   </span>
                 ))}
                 {Number(summary.action_count || 0) === 0 && (
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
+                  <span className="text-[0.7rem] italic text-muted">
                     View / Review only (0 updates saved)
                   </span>
                 )}
@@ -223,6 +215,7 @@ export function LeadWorkSessionsHistoryList({ sessions = [], totals = {} }) {
 
 const LeadWorkSessionBar = forwardRef(function LeadWorkSessionBar(
   {
+    leadWorkspace = false,
     lead,
     userId,
     userName,
@@ -652,107 +645,56 @@ const LeadWorkSessionBar = forwardRef(function LeadWorkSessionBar(
   return (
     <>
       <div
-        style={{
-          padding: '0.5rem 1.25rem',
-          borderBottom: '1px solid var(--border-light, #e2e8f0)',
-          backgroundColor: isExempt
-            ? 'rgba(241, 245, 249, 0.7)'
+        data-lead-session={leadWorkspace || undefined}
+        className={`flex flex-wrap items-center justify-between gap-2.5 border-0 border-b border-solid border-line px-5 py-2 transition-colors duration-200 ${
+          isExempt
+            ? 'bg-raised'
             : isCheckedInState
-              ? '#ecfdf5'
+              ? 'bg-emerald-500/10'
               : pulseActive
-                ? '#fef2f2'
-                : '#fffbeb',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '0.65rem',
-          flexWrap: 'wrap',
-          transition: 'background-color 0.2s ease'
-        }}
+                ? 'bg-red-500/15'
+                : 'bg-amber-500/10'
+        }`}
       >
         {/* Left status & controls */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+        <div className="flex flex-wrap items-center gap-2.5">
           {isExempt ? (
             <>
-              <span style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                fontSize: '0.74rem',
-                fontWeight: 700,
-                color: checkInDisabledByAccess ? '#475569' : '#0f766e',
-                backgroundColor: checkInDisabledByAccess ? '#e2e8f0' : '#ccfbf1',
-                border: checkInDisabledByAccess ? '1px solid #cbd5e1' : '1px solid #99f6e4',
-                padding: '0.2rem 0.55rem',
-                borderRadius: '9999px'
-              }}>
+              <span className={`inline-flex items-center gap-1.5 rounded-full border border-solid px-2 py-0.5 text-[0.74rem] font-bold ${
+                checkInDisabledByAccess
+                  ? 'border-line-strong bg-surface text-muted'
+                  : 'border-teal-500/35 bg-teal-500/15 text-teal-700 dark:text-teal-300'
+              }`}>
                 <ShieldCheck size={13} />
                 {checkInDisabledByAccess
                   ? 'Lead Check-In OFF (Manage Access)'
                   : 'Admin / Super Admin (Check-In Exempt)'}
               </span>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                Lead Work Time: <strong style={{ color: 'var(--text-primary)' }}>{formatDurationHuman(totals.totalSeconds)}</strong> ({totals.sessionCount} sessions)
+              <span className="text-[0.75rem] text-muted tabular-nums">
+                Lead Work Time: <strong className="text-ink">{formatDurationHuman(totals.totalSeconds)}</strong> ({totals.sessionCount} sessions)
               </span>
             </>
           ) : isCheckedInState ? (
             <>
-              <span style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                fontSize: '0.78rem',
-                fontWeight: 700,
-                color: '#065f46',
-                backgroundColor: '#d1fae5',
-                border: '1px solid #6ee7b7',
-                padding: '0.25rem 0.65rem',
-                borderRadius: '9999px',
-                fontVariantNumeric: 'tabular-nums'
-              }}>
-                <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#10b981', display: 'inline-block' }} />
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-solid border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[0.78rem] font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" />
                 Checked-In · {formatDurationClock(elapsedSeconds)}
               </span>
 
               {isIdleNow && (
-                <span style={{
-                  fontSize: '0.7rem',
-                  fontWeight: 700,
-                  color: '#b45309',
-                  backgroundColor: '#fef3c7',
-                  border: '1px solid #fde68a',
-                  padding: '2px 7px',
-                  borderRadius: '9999px'
-                }}>
+                <span className="rounded-full border border-solid border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[0.7rem] font-bold text-amber-700 dark:text-amber-300 tabular-nums">
                   ⏸ Idle ({formatDurationClock(idleSeconds)})
                 </span>
               )}
 
               {failOpenLocal && (
-                <span style={{
-                  fontSize: '0.7rem',
-                  fontWeight: 600,
-                  color: '#92400e',
-                  backgroundColor: '#fef3c7',
-                  padding: '2px 7px',
-                  borderRadius: '9999px'
-                }} title="DB table pending migration — working in safe local timer mode">
+                <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[0.7rem] font-semibold text-amber-700 dark:text-amber-300" title="DB table pending migration — working in safe local timer mode">
                   Local Timer
                 </span>
               )}
 
               {actionCount > 0 && (
-                <span style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.25rem',
-                  fontSize: '0.72rem',
-                  fontWeight: 600,
-                  color: '#0369a1',
-                  backgroundColor: '#e0f2fe',
-                  padding: '2px 7px',
-                  borderRadius: '9999px'
-                }}>
+                <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-2 py-0.5 text-[0.72rem] font-semibold text-sky-700 dark:text-sky-300 tabular-nums">
                   <CheckCircle2 size={12} /> {actionCount} update{actionCount > 1 ? 's' : ''}
                 </span>
               )}
@@ -761,20 +703,7 @@ const LeadWorkSessionBar = forwardRef(function LeadWorkSessionBar(
                 type="button"
                 onClick={handleManualCheckOut}
                 disabled={isCheckingOut}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  padding: '0.3rem 0.7rem',
-                  borderRadius: '6px',
-                  border: 'none',
-                  backgroundColor: '#dc2626',
-                  color: '#ffffff',
-                  fontSize: '0.76rem',
-                  fontWeight: 700,
-                  cursor: isCheckingOut ? 'wait' : 'pointer',
-                  boxShadow: '0 1px 3px rgba(220,38,38,0.25)'
-                }}
+                className={`inline-flex items-center gap-1.5 rounded-md border-0 bg-red-600 px-3 py-1 text-[0.76rem] font-bold text-white shadow-sm transition-colors hover:bg-red-700 ${isCheckingOut ? 'cursor-wait opacity-80' : 'cursor-pointer'}`}
                 title="Complete work and record Check-Out time"
               >
                 <Square size={11} fill="#ffffff" />
@@ -787,35 +716,17 @@ const LeadWorkSessionBar = forwardRef(function LeadWorkSessionBar(
                 type="button"
                 onClick={handleCheckIn}
                 disabled={isStarting}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  padding: '0.32rem 0.8rem',
-                  borderRadius: '6px',
-                  border: 'none',
-                  backgroundColor: '#059669',
-                  color: '#ffffff',
-                  fontSize: '0.78rem',
-                  fontWeight: 700,
-                  cursor: isStarting ? 'wait' : 'pointer',
-                  boxShadow: pulseActive ? '0 0 0 4px rgba(239, 68, 68, 0.35)' : '0 1px 3px rgba(5,150,105,0.25)',
-                  transform: pulseActive ? 'scale(1.03)' : 'scale(1)',
-                  transition: 'all 0.15s ease'
-                }}
+                className={`inline-flex items-center gap-1.5 rounded-md border-0 bg-emerald-600 px-3 py-1.5 text-[0.78rem] font-bold text-white transition-all duration-150 hover:bg-emerald-700 ${isStarting ? 'cursor-wait opacity-80' : 'cursor-pointer'} ${
+                  pulseActive ? 'scale-[1.03] shadow-[0_0_0_4px_rgba(239,68,68,0.35)]' : 'scale-100 shadow-sm'
+                }`}
               >
                 <Play size={12} fill="#ffffff" />
                 {isStarting ? 'Starting...' : 'Check-In to Work'}
               </button>
 
-              <span style={{
-                fontSize: '0.74rem',
-                fontWeight: hintMessage ? 700 : 500,
-                color: hintMessage ? '#b91c1c' : '#92400e',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.3rem'
-              }}>
+              <span className={`inline-flex items-center gap-1 text-[0.74rem] ${
+                hintMessage ? 'font-bold text-red-700 dark:text-red-300' : 'font-medium text-amber-800 dark:text-amber-300'
+              }`}>
                 {hintMessage ? (
                   <>
                     <AlertCircle size={13} /> {hintMessage}
@@ -829,9 +740,9 @@ const LeadWorkSessionBar = forwardRef(function LeadWorkSessionBar(
         </div>
 
         {/* Right actions: Lead Work Logs + Team Time Summary */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+        <div className="flex items-center gap-1.5">
           {!isExempt && totals.sessionCount > 0 && (
-            <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+            <span className="text-[0.72rem] font-semibold text-muted tabular-nums">
               Total: {formatDurationHuman(totals.totalSeconds)}
             </span>
           )}
@@ -839,19 +750,7 @@ const LeadWorkSessionBar = forwardRef(function LeadWorkSessionBar(
             <button
               type="button"
               onClick={onOpenWorkLogsTab}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.28rem',
-                padding: '0.25rem 0.55rem',
-                borderRadius: '6px',
-                border: '1px solid var(--border-light, #cbd5e1)',
-                backgroundColor: 'var(--bg-surface, #ffffff)',
-                color: 'var(--text-primary)',
-                fontSize: '0.72rem',
-                fontWeight: 600,
-                cursor: 'pointer'
-              }}
+              className="crm-saas-btn-secondary inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[0.72rem] font-semibold tabular-nums"
               title="View work sessions recorded on this lead"
             >
               <Clock size={12} />
@@ -862,19 +761,7 @@ const LeadWorkSessionBar = forwardRef(function LeadWorkSessionBar(
             <button
               type="button"
               onClick={openSummary}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.3rem',
-                padding: '0.25rem 0.6rem',
-                borderRadius: '6px',
-                border: '1px solid #0284c7',
-                backgroundColor: '#e0f2fe',
-                color: '#0369a1',
-                fontSize: '0.72rem',
-                fontWeight: 700,
-                cursor: 'pointer'
-              }}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-solid border-sky-500/50 bg-sky-500/15 px-2.5 py-1 text-[0.72rem] font-bold text-sky-700 dark:text-sky-300 transition-colors hover:bg-sky-500/25"
               title="View employee-wise time spent across leads"
             >
               <BarChart3 size={13} />
@@ -887,80 +774,42 @@ const LeadWorkSessionBar = forwardRef(function LeadWorkSessionBar(
       {/* Team Time Summary Modal (Admin / Super Admin) */}
       {showSummaryModal && (
         <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(15, 23, 42, 0.6)',
-            zIndex: 10020,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '1rem'
-          }}
+          data-lead-summary={leadWorkspace || undefined}
+          className="crm-saas-modal-backdrop z-[10020]"
           onClick={() => setShowSummaryModal(false)}
         >
           <div
-            style={{
-              width: 'min(900px, 95vw)',
-              maxHeight: '88vh',
-              backgroundColor: 'var(--bg-surface, #ffffff)',
-              borderRadius: '14px',
-              border: '1px solid var(--border-light, #e2e8f0)',
-              boxShadow: '0 25px 50px -12px rgba(0,0,0,0.35)',
-              display: 'flex',
-              flexDirection: 'column',
-              overflow: 'hidden'
-            }}
+            className="crm-saas-modal flex max-h-[88vh] w-[min(900px,95vw)] flex-col overflow-hidden"
             onClick={e => e.stopPropagation()}
           >
-            <div style={{
-              padding: '0.9rem 1.2rem',
-              borderBottom: '1px solid var(--border-light, #e2e8f0)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '0.75rem',
-              flexWrap: 'wrap'
-            }}>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-0 border-b border-solid border-line px-5 py-3.5">
               <div>
-                <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                <h3 className="m-0 text-base font-bold text-ink">
                   📊 Lead Work Time Summary (IST)
                 </h3>
-                <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
+                <div className="text-[0.74rem] text-muted">
                   Employee-wise Check-In / Check-Out duration across leads
                 </div>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+              <div className="flex flex-wrap items-center gap-2">
                 <input
                   type="date"
                   value={summaryDateFrom}
                   onChange={e => setSummaryDateFrom(e.target.value)}
-                  style={{ padding: '0.28rem 0.5rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.76rem' }}
+                  className="crm-saas-input rounded-md px-2 py-1 text-[0.76rem] tabular-nums"
                 />
-                <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>to</span>
+                <span className="text-[0.74rem] text-muted">to</span>
                 <input
                   type="date"
                   value={summaryDateTo}
                   onChange={e => setSummaryDateTo(e.target.value)}
-                  style={{ padding: '0.28rem 0.5rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.76rem' }}
+                  className="crm-saas-input rounded-md px-2 py-1 text-[0.76rem] tabular-nums"
                 />
                 <button
                   type="button"
                   onClick={() => loadSummaryReport(summaryDateFrom, summaryDateTo)}
                   disabled={isLoadingSummary}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.25rem',
-                    padding: '0.32rem 0.65rem',
-                    borderRadius: '6px',
-                    border: 'none',
-                    backgroundColor: 'var(--accent-color, #0284c7)',
-                    color: '#ffffff',
-                    fontSize: '0.76rem',
-                    fontWeight: 600,
-                    cursor: 'pointer'
-                  }}
+                  className="crm-saas-btn-primary inline-flex cursor-pointer items-center gap-1 rounded-md px-2.5 py-1.5 text-[0.76rem] font-semibold"
                 >
                   <RefreshCw size={12} />
                   {isLoadingSummary ? 'Loading...' : 'Refresh'}
@@ -968,83 +817,75 @@ const LeadWorkSessionBar = forwardRef(function LeadWorkSessionBar(
                 <button
                   type="button"
                   onClick={() => setShowSummaryModal(false)}
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '0.25rem', color: 'var(--text-secondary)' }}
+                  className="cursor-pointer border-0 bg-transparent p-1 text-muted hover:text-ink"
                 >
                   <X size={18} />
                 </button>
               </div>
             </div>
 
-            <div style={{ padding: '1rem 1.2rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <div className="flex flex-col gap-4 overflow-y-auto px-5 py-4">
               {summaryError && (
-                <div style={{ padding: '0.65rem 0.85rem', borderRadius: '8px', backgroundColor: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', fontSize: '0.8rem' }}>
+                <div className="rounded-lg border border-solid border-red-500/40 bg-red-500/10 px-3.5 py-2.5 text-[0.8rem] text-red-700 dark:text-red-300">
                   ⚠️ {summaryError}
                 </div>
               )}
 
               {summaryData.length === 0 && !isLoadingSummary ? (
-                <div style={{ textAlign: 'center', padding: '1.5rem', color: 'var(--text-secondary)', fontSize: '0.86rem' }}>
+                <div className="p-6 text-center text-[0.86rem] text-muted tabular-nums">
                   No lead work sessions recorded for {summaryDateFrom} to {summaryDateTo}.
                 </div>
               ) : (
-                <div style={{ overflowX: 'auto', border: '1px solid var(--border-light, #e2e8f0)', borderRadius: '8px' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem' }}>
+                <SessionSummaryTable compact={leadWorkspace} id="LeadWorkSessionSummary" widths={{ employee: 165, worked: 110, sessions: 90, total: 110, active: 110, average: 104, updates: 90 }}
+                  rows={summaryData} query={[summaryDateFrom, summaryDateTo]}>
+                  {(grid, mapRows) => <table data-column-resize-managed={leadWorkspace || undefined} style={leadWorkspace ? { minWidth: grid.minWidth } : undefined} className="w-full border-collapse text-[0.78rem]">
+                    {grid.columns}
                     <thead>
-                      <tr style={{ backgroundColor: 'var(--bg-primary, #f8fafc)', borderBottom: '1px solid var(--border-light)' }}>
-                        <th style={{ textAlign: 'left', padding: '0.55rem 0.7rem' }}>Employee</th>
-                        <th style={{ textAlign: 'right', padding: '0.55rem 0.7rem' }}>Leads Worked</th>
-                        <th style={{ textAlign: 'right', padding: '0.55rem 0.7rem' }}>Sessions</th>
-                        <th style={{ textAlign: 'right', padding: '0.55rem 0.7rem' }}>Total Time</th>
-                        <th style={{ textAlign: 'right', padding: '0.55rem 0.7rem' }}>Active Time</th>
-                        <th style={{ textAlign: 'right', padding: '0.55rem 0.7rem' }}>Avg / Lead</th>
-                        <th style={{ textAlign: 'right', padding: '0.55rem 0.7rem' }}>Updates</th>
+                      <tr className="border-0 border-b border-solid border-line bg-raised text-muted">
+                        <th className="px-3 py-2 text-left">Employee{grid.handle('employee')}</th>
+                        <th className="px-3 py-2 text-right">Leads Worked{grid.handle('worked')}</th>
+                        <th className="px-3 py-2 text-right">Sessions{grid.handle('sessions')}</th>
+                        <th className="px-3 py-2 text-right">Total Time{grid.handle('total')}</th>
+                        <th className="px-3 py-2 text-right">Active Time{grid.handle('active')}</th>
+                        <th className="px-3 py-2 text-right">Avg / Lead{grid.handle('average')}</th>
+                        <th className="px-3 py-2 text-right">Updates{grid.handle('updates')}</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {summaryData.map(row => (
-                        <tr key={row.userName} style={{ borderBottom: '1px solid var(--border-light, #e2e8f0)' }}>
-                          <td style={{ padding: '0.55rem 0.7rem', fontWeight: 700 }}>
+                      {mapRows(row => (
+                        <tr key={row.userName} className="border-0 border-b border-solid border-line text-ink hover:bg-raised">
+                          <td className="px-3 py-2 font-bold">
                             {row.userName}
                             {row.activeNowCount > 0 && (
-                              <span style={{ marginLeft: '0.4rem', fontSize: '0.68rem', color: '#059669' }}>🟢 Live</span>
+                              <span className="ml-1.5 text-[0.68rem] text-emerald-600 dark:text-emerald-400">🟢 Live</span>
                             )}
                           </td>
-                          <td style={{ padding: '0.55rem 0.7rem', textAlign: 'right' }}>{row.uniqueLeadsCount}</td>
-                          <td style={{ padding: '0.55rem 0.7rem', textAlign: 'right' }}>{row.sessionsCount}</td>
-                          <td style={{ padding: '0.55rem 0.7rem', textAlign: 'right', fontWeight: 700 }}>{formatDurationHuman(row.totalSeconds)}</td>
-                          <td style={{ padding: '0.55rem 0.7rem', textAlign: 'right', color: '#047857', fontWeight: 600 }}>{formatDurationHuman(row.activeSeconds)}</td>
-                          <td style={{ padding: '0.55rem 0.7rem', textAlign: 'right' }}>{formatDurationHuman(row.avgSecondsPerLead)}</td>
-                          <td style={{ padding: '0.55rem 0.7rem', textAlign: 'right' }}>{row.actionsCount}</td>
+                          <td className="px-3 py-2 text-right tabular-nums">{row.uniqueLeadsCount}</td>
+                          <td className="px-3 py-2 text-right tabular-nums">{row.sessionsCount}</td>
+                          <td className="px-3 py-2 text-right font-bold tabular-nums">{formatDurationHuman(row.totalSeconds)}</td>
+                          <td className="px-3 py-2 text-right font-semibold text-emerald-700 dark:text-emerald-300 tabular-nums">{formatDurationHuman(row.activeSeconds)}</td>
+                          <td className="px-3 py-2 text-right tabular-nums">{formatDurationHuman(row.avgSecondsPerLead)}</td>
+                          <td className="px-3 py-2 text-right tabular-nums">{row.actionsCount}</td>
                         </tr>
                       ))}
                     </tbody>
-                  </table>
-                </div>
+                  </table>}
+                </SessionSummaryTable>
               )}
 
               {summarySessions.length > 0 && (
                 <div>
-                  <div style={{ fontSize: '0.78rem', fontWeight: 700, marginBottom: '0.4rem', color: 'var(--text-primary)' }}>
+                  <div className="mb-1.5 text-[0.78rem] font-bold text-ink tabular-nums">
                     Recent Sessions ({summarySessions.length})
                   </div>
-                  <div style={{ maxHeight: '220px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                  <div className="flex max-h-[220px] flex-col gap-1.5 overflow-y-auto">
                     {summarySessions.slice(0, 30).map(s => (
-                      <div key={s.id} style={{
-                        padding: '0.45rem 0.7rem',
-                        borderRadius: '6px',
-                        backgroundColor: 'var(--bg-primary, #f8fafc)',
-                        border: '1px solid var(--border-light, #e2e8f0)',
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        gap: '0.5rem',
-                        flexWrap: 'wrap',
-                        fontSize: '0.74rem'
-                      }}>
+                      <div key={s.id} className="flex flex-wrap justify-between gap-2 rounded-md border border-solid border-line bg-raised px-3 py-2 text-[0.74rem] text-ink">
                         <span>
                           <strong>{s.user_name}</strong> → {s.lead_company || s.lead_name || s.lead_ref_id || s.lead_id}
                         </span>
-                        <span>
-                          <strong>{formatDurationHuman(s.total_seconds)}</strong> · {CHECKOUT_REASON_LABELS[s.checkout_reason] || s.status}
+                        <span className="tabular-nums text-muted">
+                          <strong className="text-ink">{formatDurationHuman(s.total_seconds)}</strong> · {CHECKOUT_REASON_LABELS[s.checkout_reason] || s.status}
                         </span>
                       </div>
                     ))}

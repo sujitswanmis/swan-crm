@@ -84,19 +84,19 @@ function StageEmployeeMultiSelect({ employees = [], selectedIds = [], onChange }
   };
 
   return (
-    <div ref={wrapperRef} style={{ position: 'relative', width: '100%' }}>
+    <div ref={wrapperRef} className="relative w-full">
       {/* Selected Employee Badges / Chips */}
       {selectedEmployees.length > 0 && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginBottom: '0.4rem', padding: '0.35rem', background: 'var(--bg-surface, #ffffff)', border: '1px solid var(--border-light, #e2e8f0)', borderRadius: '6px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', width: '100%', marginBottom: '0.2rem' }}>
-            <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#2563eb', background: 'rgba(37, 99, 235, 0.1)', padding: '0.1rem 0.4rem', borderRadius: '10px' }}>
+        <div className="flex flex-wrap gap-1.5 mb-1.5 p-1.5 bg-surface border border-solid border-line rounded-md">
+          <div className="flex items-center gap-1.5 w-full mb-1">
+            <span className="text-[0.72rem] font-bold text-blue-600 bg-blue-500/10 px-1.5 py-0.5 rounded-[10px] tabular-nums">
               {selectedEmployees.length} Employee{selectedEmployees.length > 1 ? 's' : ''} Selected
             </span>
-            <div style={{ marginLeft: 'auto', display: 'flex', gap: '0.5rem' }}>
+            <div className="ml-auto flex gap-2">
               <button
                 type="button"
                 onClick={handleClearAll}
-                style={{ fontSize: '0.7rem', color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer', padding: 0, textDecoration: 'underline' }}
+                className="text-[0.7rem] text-red-500 hover:text-red-600 bg-transparent border-0 cursor-pointer p-0 underline"
               >
                 Clear All
               </button>
@@ -105,24 +105,13 @@ function StageEmployeeMultiSelect({ employees = [], selectedIds = [], onChange }
           {selectedEmployees.map(emp => (
             <span
               key={emp.id}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.3rem',
-                background: '#eff6ff',
-                border: '1px solid #bfdbfe',
-                borderRadius: '5px',
-                padding: '0.15rem 0.45rem',
-                fontSize: '0.75rem',
-                color: '#1e40af',
-                fontWeight: 600
-              }}
+              className="inline-flex items-center gap-1.5 bg-blue-500/10 border border-solid border-blue-500/30 rounded-[5px] px-2 py-0.5 text-xs text-blue-700 font-semibold"
             >
               <span>{emp.emp_name || emp.name} {emp.emp_code ? `(${emp.emp_code})` : ''}</span>
               <button
                 type="button"
                 onClick={(e) => removeEmployee(emp.id, e)}
-                style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center' }}
+                className="bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-0 flex items-center"
                 title="Remove"
               >
                 <X size={12} />
@@ -138,20 +127,13 @@ function StageEmployeeMultiSelect({ employees = [], selectedIds = [], onChange }
           setIsOpen(true);
           inputRef.current?.focus();
         }}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.5rem',
-          background: 'var(--bg-surface, #ffffff)',
-          border: isOpen ? '1.5px solid #2563eb' : '1px solid var(--border-strong, #cbd5e1)',
-          borderRadius: '6px',
-          padding: '0.45rem 0.65rem',
-          cursor: 'text',
-          boxShadow: isOpen ? '0 0 0 3px rgba(37, 99, 235, 0.12)' : 'none',
-          transition: 'all 0.15s ease'
-        }}
+        className={`flex items-center gap-2 bg-surface border border-solid rounded-md px-2.5 py-1.5 cursor-text transition-all ${
+          isOpen
+            ? 'border-blue-600 shadow-[0_0_0_3px_rgba(37,99,235,0.12)]'
+            : 'border-line-strong'
+        }`}
       >
-        <Search size={14} style={{ color: '#64748b', flexShrink: 0 }} />
+        <Search size={14} className="text-muted shrink-0" />
         <input
           ref={inputRef}
           type="text"
@@ -162,17 +144,10 @@ function StageEmployeeMultiSelect({ employees = [], selectedIds = [], onChange }
           }}
           onFocus={() => setIsOpen(true)}
           placeholder={selectedIds.length > 0 ? "Search more employees by name / code..." : "Search & Select employee by name, code (e.g. 50775)..."}
-          style={{
-            flex: 1,
-            border: 'none',
-            outline: 'none',
-            background: 'transparent',
-            fontSize: '0.85rem',
-            color: 'var(--text-primary, #0f172a)'
-          }}
+          className="flex-1 border-0 outline-none bg-transparent text-[0.85rem] text-ink"
         />
         {selectedIds.length > 0 && (
-          <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#2563eb', background: '#dbeafe', padding: '0.1rem 0.4rem', borderRadius: '4px' }}>
+          <span className="text-xs font-semibold text-blue-600 bg-blue-500/15 px-1.5 py-0.5 rounded tabular-nums">
             {selectedIds.length}
           </span>
         )}
@@ -180,38 +155,16 @@ function StageEmployeeMultiSelect({ employees = [], selectedIds = [], onChange }
 
       {/* Floating Dropdown List */}
       {isOpen && (
-        <div style={{
-          position: 'absolute',
-          top: 'calc(100% + 4px)',
-          left: 0,
-          right: 0,
-          zIndex: 1000,
-          background: 'var(--bg-surface, #ffffff)',
-          border: '1px solid var(--border-strong, #cbd5e1)',
-          borderRadius: '8px',
-          boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1)',
-          maxHeight: '260px',
-          display: 'flex',
-          flexDirection: 'column'
-        }}>
+        <div className="absolute top-[calc(100%+4px)] left-0 right-0 z-[1000] bg-surface border border-solid border-line-strong rounded-lg shadow-[0_10px_25px_-5px_rgba(0,0,0,0.15),0_8px_10px_-6px_rgba(0,0,0,0.1)] max-h-[260px] flex flex-col">
           {/* Header Actions */}
-          <div style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            padding: '0.4rem 0.75rem',
-            background: 'var(--bg-primary, #f8fafc)',
-            borderBottom: '1px solid var(--border-light, #e2e8f0)',
-            fontSize: '0.72rem',
-            color: 'var(--text-secondary, #64748b)'
-          }}>
-            <span>Showing {filteredEmployees.length} employee{filteredEmployees.length !== 1 ? 's' : ''}</span>
-            <div style={{ display: 'flex', gap: '0.6rem' }}>
+          <div className="flex justify-between items-center px-3 py-1.5 bg-canvas border-0 border-b border-solid border-line text-[0.72rem] text-muted rounded-t-lg">
+            <span className="tabular-nums">Showing {filteredEmployees.length} employee{filteredEmployees.length !== 1 ? 's' : ''}</span>
+            <div className="flex gap-2.5">
               {filteredEmployees.length > 0 && (
                 <button
                   type="button"
                   onClick={handleSelectAllFiltered}
-                  style={{ background: 'none', border: 'none', color: '#2563eb', cursor: 'pointer', fontWeight: 600, padding: 0 }}
+                  className="bg-transparent border-0 text-blue-600 hover:underline cursor-pointer font-semibold p-0"
                 >
                   Select All
                 </button>
@@ -220,7 +173,7 @@ function StageEmployeeMultiSelect({ employees = [], selectedIds = [], onChange }
                 <button
                   type="button"
                   onClick={handleClearAll}
-                  style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontWeight: 600, padding: 0 }}
+                  className="bg-transparent border-0 text-red-500 hover:underline cursor-pointer font-semibold p-0"
                 >
                   Clear
                 </button>
@@ -229,9 +182,9 @@ function StageEmployeeMultiSelect({ employees = [], selectedIds = [], onChange }
           </div>
 
           {/* List Items */}
-          <div style={{ overflowY: 'auto', flex: 1, padding: '0.25rem 0' }}>
+          <div className="overflow-y-auto flex-1 py-1">
             {filteredEmployees.length === 0 ? (
-              <div style={{ padding: '0.75rem', textAlign: 'center', color: 'var(--text-secondary, #64748b)', fontSize: '0.8rem' }}>
+              <div className="p-3 text-center text-muted text-[0.8rem]">
                 No employees matching &quot;{searchQuery}&quot;
               </div>
             ) : (
@@ -241,54 +194,37 @@ function StageEmployeeMultiSelect({ employees = [], selectedIds = [], onChange }
                   <div
                     key={emp.id}
                     onClick={() => toggleEmployee(emp)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.5rem',
-                      padding: '0.45rem 0.75rem',
-                      cursor: 'pointer',
-                      background: isSelected ? 'rgba(37, 99, 235, 0.08)' : 'transparent',
-                      borderLeft: isSelected ? '3px solid #2563eb' : '3px solid transparent',
-                      transition: 'background 0.1s ease'
-                    }}
-                    onMouseEnter={e => {
-                      if (!isSelected) e.currentTarget.style.background = 'var(--bg-primary, #f8fafc)';
-                    }}
-                    onMouseLeave={e => {
-                      if (!isSelected) e.currentTarget.style.background = 'transparent';
-                    }}
+                    className={`flex items-center gap-2 px-3 py-2 cursor-pointer transition-colors border-0 border-l-[3px] border-solid ${
+                      isSelected
+                        ? 'bg-blue-500/10 border-l-blue-600'
+                        : 'bg-transparent border-l-transparent hover:bg-canvas'
+                    }`}
                   >
                     <input
                       type="checkbox"
                       checked={isSelected}
                       onChange={() => {}}
-                      style={{ cursor: 'pointer', accentColor: '#2563eb' }}
+                      className="cursor-pointer border-0 accent-blue-600"
                     />
-                    <div style={{
-                      width: '24px',
-                      height: '24px',
-                      borderRadius: '50%',
-                      background: isSelected ? '#2563eb' : '#e2e8f0',
-                      color: isSelected ? '#ffffff' : '#475569',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: '0.65rem',
-                      fontWeight: 700,
-                      flexShrink: 0
-                    }}>
+                    <div
+                      className={`w-6 h-6 rounded-full flex items-center justify-center text-[0.65rem] font-bold shrink-0 ${
+                        isSelected
+                          ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)]'
+                          : 'bg-raised text-muted'
+                      }`}
+                    >
                       {(emp.emp_name || emp.name || 'U').charAt(0).toUpperCase()}
                     </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: '0.82rem', fontWeight: isSelected ? 700 : 500, color: 'var(--text-primary, #0f172a)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    <div className="flex-1 min-w-0">
+                      <div className={`text-[0.82rem] text-ink whitespace-nowrap overflow-hidden text-ellipsis ${isSelected ? 'font-bold' : 'font-medium'}`}>
                         {emp.emp_name || emp.name}
                         {emp.emp_code && (
-                          <span style={{ marginLeft: '0.35rem', fontSize: '0.72rem', color: '#64748b', fontWeight: 500 }}>
+                          <span className="ml-1.5 text-[0.72rem] text-muted font-medium tabular-nums">
                             ({emp.emp_code})
                           </span>
                         )}
                       </div>
-                      <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary, #64748b)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <div className="text-[0.7rem] text-muted whitespace-nowrap overflow-hidden text-ellipsis">
                         {emp.designation_name || emp.designation || 'Staff'}
                         {emp.department && ` • ${emp.department}`}
                       </div>
@@ -300,20 +236,11 @@ function StageEmployeeMultiSelect({ employees = [], selectedIds = [], onChange }
           </div>
 
           {/* Footer Done Button */}
-          <div style={{ padding: '0.35rem 0.75rem', background: 'var(--bg-primary, #f8fafc)', borderTop: '1px solid var(--border-light, #e2e8f0)', display: 'flex', justifyContent: 'flex-end' }}>
+          <div className="px-3 py-1.5 bg-canvas border-0 border-t border-solid border-line flex justify-end rounded-b-lg">
             <button
               type="button"
               onClick={() => setIsOpen(false)}
-              style={{
-                padding: '0.25rem 0.6rem',
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                background: '#2563eb',
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: '4px',
-                cursor: 'pointer'
-              }}
+              className="px-2.5 py-1 text-xs font-semibold bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] hover:opacity-90 border-0 rounded cursor-pointer transition-opacity tabular-nums"
             >
               Done ({selectedIds.length} Selected)
             </button>
@@ -797,30 +724,33 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
   };
 
   return (
-    <div style={{ padding: '1.5rem', color: 'var(--text-primary, #f8fafc)' }}>
-      {workflowError && <div role="alert" style={{ padding: '0.75rem', marginBottom: '1rem', color: '#b91c1c', background: '#fee2e2', borderRadius: '8px' }}>{workflowError}</div>}
-      {workflowPending && <p role="status">Loading / saving workflow…</p>}
-      {legacyWorkflowNotice && <p style={{ fontSize: '0.85rem' }}>Older local stage settings remain preserved in this browser. Supabase records are shown as the saved source.</p>}
+    <div className="p-6 text-ink">
+      {workflowError && (
+        <div role="alert" className="p-3 mb-4 text-red-700 bg-red-500/15 border border-solid border-red-500/30 rounded-lg text-sm">
+          {workflowError}
+        </div>
+      )}
+      {workflowPending && <p role="status" className="m-0 mb-2 text-sm text-muted">Loading / saving workflow…</p>}
+      {legacyWorkflowNotice && <p className="m-0 mb-3 text-[0.85rem] text-muted">Older local stage settings remain preserved in this browser. Supabase records are shown as the saved source.</p>}
 
       {/* Top Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '1rem' }}>
+      <div className="flex justify-between items-center mb-5 flex-wrap gap-4">
         <div>
-          <h1 style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: '0.6rem', color: 'var(--text-primary, #0f172a)' }}>
-            <GitMerge size={26} style={{ color: 'var(--accent-color, #2563eb)' }} />
+          <h1 className="text-2xl font-bold m-0 flex items-center gap-2.5 text-ink">
+            <GitMerge size={26} className="text-accent shrink-0" />
             Universal Workflow Builder
           </h1>
-          <p style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.85rem', margin: '0.25rem 0 0 0' }}>
+          <p className="text-muted text-[0.85rem] m-0 mt-1">
             Build dynamic multi-stage process flows, assign designated workers & approvers, and track live executions in real-time.
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+        <div className="flex gap-3 items-center">
           <button
             type="button"
             disabled={workflowPending}
             onClick={() => startWorkflowTransition(loadWorkflowData)}
-            className="btn-action-secondary"
-            style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.5rem 0.9rem', fontSize: '0.85rem' }}
+            className="btn-action-secondary border border-solid border-line flex items-center gap-1.5 px-3.5 py-2 text-[0.85rem]"
           >
             <RefreshCw size={15} /> Refresh
           </button>
@@ -828,20 +758,7 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
           <button
             type="button"
             onClick={() => setShowAddWorkflowModal(true)}
-            style={{
-              padding: '0.5rem 1rem',
-              background: 'var(--accent-color, #2563eb)',
-              border: 'none',
-              borderRadius: '8px',
-              color: '#fff',
-              fontWeight: 600,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              fontSize: '0.85rem',
-              boxShadow: 'var(--shadow-sm)'
-            }}
+            className="px-4 py-2 bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] hover:opacity-90 border-0 rounded-lg font-semibold cursor-pointer flex items-center gap-1.5 text-[0.85rem] shadow-sm transition-opacity"
           >
             <Plus size={16} /> Create Workflow
           </button>
@@ -878,28 +795,28 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
 
       {/* SUB-PAGE 2: LIVE WORKING TRACKER VIEW */}
       {workflowFilter === 'tracker' && (
-        <div style={{ color: 'var(--text-primary, #0f172a)', background: 'var(--bg-surface, #ffffff)', border: '1px solid var(--border-light, #e2e8f0)', borderRadius: '12px', padding: '1.5rem', boxShadow: 'var(--shadow-sm)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
-            <PlayCircle size={24} style={{ color: 'var(--accent-color, #2563eb)' }} />
+        <div className="crm-saas-card text-ink bg-surface border border-solid border-line rounded-xl p-6 shadow-sm">
+          <div className="flex items-center gap-3 mb-4">
+            <PlayCircle size={24} className="text-accent shrink-0" />
             <div>
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0, color: 'var(--text-primary, #0f172a)' }}>Live Working Execution & Operational Integration</h3>
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary, #64748b)', margin: '0.2rem 0 0 0' }}>
+              <h3 className="text-[1.1rem] font-bold m-0 text-ink">Live Working Execution & Operational Integration</h3>
+              <p className="text-[0.85rem] text-muted m-0 mt-0.5">
                 Track real-time workflow orders, review completed stages, and advance pending operational handovers.
               </p>
             </div>
           </div>
 
-          <div style={{ marginTop: '1.25rem' }}>
-            <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--accent-color, #2563eb)', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+          <div className="mt-5">
+            <h4 className="text-[0.95rem] font-bold text-accent m-0 mb-3 flex items-center gap-1.5 tabular-nums">
               <PlayCircle size={16} /> Active Live Operational Instances ({liveInstances.length})
             </h4>
 
             {liveInstances.length === 0 ? (
-              <div style={{ background: 'var(--bg-primary, #f8fafc)', border: '1px dashed var(--border-strong, #cbd5e1)', borderRadius: '8px', padding: '1.75rem', textAlign: 'center', color: 'var(--text-secondary, #64748b)', fontSize: '0.85rem' }}>
-                No live workflow instances launched yet. Go to <strong style={{ color: 'var(--accent-color, #2563eb)' }}>Active Workflows</strong> and click <strong>&quot;🚀 Start Live Instance&quot;</strong> on any workflow to launch live execution!
+              <div className="bg-canvas border border-dashed border-line-strong rounded-lg p-7 text-center text-muted text-[0.85rem]">
+                No live workflow instances launched yet. Go to <strong className="text-accent">Active Workflows</strong> and click <strong>&quot;🚀 Start Live Instance&quot;</strong> on any workflow to launch live execution!
               </div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+              <div className="flex flex-col gap-3">
                 {liveInstances
                   .filter((inst) => {
                     if (highlightedInstanceId && String(inst.id) === String(highlightedInstanceId)) return true;
@@ -915,66 +832,89 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
                   const isHighlighted = Boolean(highlightedInstanceId && String(inst.id) === String(highlightedInstanceId));
 
                   return (
-                    <div key={inst.id} style={{ background: 'var(--bg-primary, #f8fafc)', border: isHighlighted ? '2px solid #ef4444' : '1px solid var(--border-light, #e2e8f0)', borderRadius: '10px', padding: '1rem' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.5rem' }}>
+                    <div
+                      key={inst.id}
+                      className={`bg-canvas rounded-[10px] p-4 border-solid ${
+                        isHighlighted ? 'border-2 border-red-500' : 'border border-line'
+                      }`}
+                    >
+                      <div className="flex justify-between items-start mb-2 gap-2 flex-wrap">
                         <div>
-                          <span style={{ fontSize: '0.7rem', fontWeight: 700, padding: '0.15rem 0.4rem', borderRadius: '4px', background: 'rgba(59, 130, 246, 0.15)', color: 'var(--accent-color, #2563eb)' }}>{inst.category}</span>
-                          <h4 style={{ fontSize: '1rem', fontWeight: 700, margin: '0.2rem 0 0 0', color: 'var(--text-primary, #0f172a)' }}>{inst.workflow_name} ({inst.reference_no})</h4>
-                          <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)' }}>Order / Customer: {inst.customer_name} {inst.notes && `• ${inst.notes}`}</div>
+                          <span className="text-[0.7rem] font-bold px-1.5 py-0.5 rounded bg-blue-500/15 text-accent">{inst.category}</span>
+                          <h4 className="text-base font-bold m-0 mt-1 text-ink">{inst.workflow_name} ({inst.reference_no})</h4>
+                          <div className="text-[0.8rem] text-muted">Order / Customer: {inst.customer_name} {inst.notes && `• ${inst.notes}`}</div>
                         </div>
 
-                        <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '0.2rem 0.6rem', borderRadius: '6px', background: isDone ? 'rgba(16, 185, 129, 0.2)' : 'rgba(245, 158, 11, 0.2)', color: isDone ? '#10b981' : '#f59e0b' }}>
+                        <span
+                          className={`text-xs font-bold px-2.5 py-1 rounded-md tabular-nums ${
+                            isDone ? 'bg-emerald-500/20 text-emerald-500' : 'bg-amber-500/20 text-amber-500'
+                          }`}
+                        >
                           {isDone ? '✓ COMPLETED' : `IN PROGRESS (Stage ${inst.current_stage_index + 1}/${inst.total_stages})`}
                         </span>
                       </div>
 
-                      <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #475569)', marginTop: '0.6rem' }}>
+                      <div className="text-[0.8rem] text-muted mt-2.5">
                         Planning rule: <strong>{inst.planning_mode === 'PLANNED_PLUS_TAT' ? 'Planned + TAT' : 'Actual + TAT'}</strong>
                       </div>
-                      <div style={{ display: 'grid', gap: '0.6rem', margin: '0.75rem 0' }}>
+                      <div className="grid gap-2.5 my-3">
                         {inst.history.map(stage => (
-                          <div key={stage.stage_instance_id || stage.stage_id} style={{ border: '1px solid var(--border-light, #e2e8f0)', background: 'var(--bg-surface, #ffffff)', borderRadius: '6px', padding: '0.65rem', color: 'var(--text-primary, #0f172a)' }}>
+                          <div key={stage.stage_instance_id || stage.stage_id} className="border border-solid border-line bg-surface rounded-md p-2.5 text-ink">
                             <strong>[{stage.stage_code}] {stage.stage_name} — {stage.status || 'PENDING'}</strong>
-                            <div style={{ fontSize: '0.8rem', marginTop: '0.3rem', color: 'var(--text-secondary, #64748b)' }}>Planned completion: {formatWorkflowIST(stage.planned_end)}</div>
-                            <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)' }}>Actual start: {formatWorkflowIST(stage.actual_start)}</div>
-                            <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)' }}>Actual completion: {formatWorkflowIST(stage.actual_end)}</div>
-                            <div style={{ fontSize: '0.8rem', fontWeight: 600 }}>{workflowVariance(stage.planned_end, stage.actual_end)}</div>
+                            <div className="text-[0.8rem] mt-1 text-muted tabular-nums">Planned completion: {formatWorkflowIST(stage.planned_end)}</div>
+                            <div className="text-[0.8rem] text-muted tabular-nums">Actual start: {formatWorkflowIST(stage.actual_start)}</div>
+                            <div className="text-[0.8rem] text-muted tabular-nums">Actual completion: {formatWorkflowIST(stage.actual_end)}</div>
+                            <div className="text-[0.8rem] font-semibold tabular-nums">{workflowVariance(stage.planned_end, stage.actual_end)}</div>
                             {stage.status === 'IN_PROGRESS' && (stage.fields || []).map(field => (
-                              <label key={field.field_key} style={{ display: 'block', marginTop: '0.5rem', fontSize: '0.85rem', color: 'var(--text-primary, #0f172a)' }}>
+                              <label key={field.field_key} className="block mt-2 text-[0.85rem] text-ink">
                                 {field.field_name}{field.is_required ? ' *' : ''}
                                 {field.data_type === 'BOOLEAN' ? (
-                                  <select disabled={workflowPending} value={stageInputs[stage.stage_instance_id]?.[field.field_key] ?? ''}
+                                  <select
+                                    disabled={workflowPending}
+                                    value={stageInputs[stage.stage_instance_id]?.[field.field_key] ?? ''}
                                     onChange={e => setStageInputs(prev => ({ ...prev, [stage.stage_instance_id]: { ...prev[stage.stage_instance_id], [field.field_key]: e.target.value } }))}
-                                    style={{ display: 'block', width: '100%', padding: '0.4rem', color: 'var(--text-primary, #0f172a)', background: 'var(--bg-primary, #f8fafc)', border: '1px solid var(--border-strong, #cbd5e1)', borderRadius: '4px' }}>
+                                    className="block w-full box-border p-1.5 mt-1 text-ink bg-canvas border border-solid border-line-strong rounded"
+                                  >
                                     <option value="">Select</option><option value="true">Yes</option><option value="false">No</option>
                                   </select>
                                 ) : (
-                                  <input type={field.data_type === 'NUMBER' ? 'number' : field.data_type === 'DATE' ? 'date' : 'text'}
-                                    step={field.data_type === 'NUMBER' ? 'any' : undefined} disabled={workflowPending}
+                                  <input
+                                    type={field.data_type === 'NUMBER' ? 'number' : field.data_type === 'DATE' ? 'date' : 'text'}
+                                    step={field.data_type === 'NUMBER' ? 'any' : undefined}
+                                    disabled={workflowPending}
                                     value={stageInputs[stage.stage_instance_id]?.[field.field_key] ?? ''}
                                     onChange={e => setStageInputs(prev => ({ ...prev, [stage.stage_instance_id]: { ...prev[stage.stage_instance_id], [field.field_key]: e.target.value } }))}
-                                    style={{ display: 'block', width: '100%', padding: '0.4rem', color: 'var(--text-primary, #0f172a)', background: 'var(--bg-primary, #f8fafc)', border: '1px solid var(--border-strong, #cbd5e1)', borderRadius: '4px' }} />
+                                    className="block w-full box-border p-1.5 mt-1 text-ink bg-canvas border border-solid border-line-strong rounded"
+                                  />
                                 )}
                               </label>
                             ))}
                             {stage.status === 'IN_PROGRESS' && stage.approval_required && (
-                              <label style={{ display: 'block', marginTop: '0.6rem', color: 'var(--text-primary, #0f172a)' }}>
-                                <input type="checkbox" disabled={workflowPending} checked={!!stageApprovals[stage.stage_instance_id]}
-                                  onChange={e => setStageApprovals(prev => ({ ...prev, [stage.stage_instance_id]: e.target.checked }))} />
+                              <label className="flex items-center gap-1.5 mt-2.5 text-ink cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  disabled={workflowPending}
+                                  checked={!!stageApprovals[stage.stage_instance_id]}
+                                  onChange={e => setStageApprovals(prev => ({ ...prev, [stage.stage_instance_id]: e.target.checked }))}
+                                  className="border-0 accent-blue-600 cursor-pointer"
+                                />
                                 Confirm approval ({stage.approver_designation_name || 'configured approver / admin'})
                               </label>
                             )}
                           </div>
                         ))}
                       </div>
-                      <div style={{ background: 'var(--border-light, #e2e8f0)', height: '6px', borderRadius: '3px', overflow: 'hidden', margin: '0.6rem 0' }}>
-                        <div style={{ background: isDone ? '#10b981' : 'var(--accent-color, #2563eb)', height: '100%', width: `${progressPct}%`, transition: 'width 0.3s ease' }} />
+                      <div className="bg-line h-1.5 rounded-[3px] overflow-hidden my-2.5">
+                        <div
+                          className={`h-full transition-[width] duration-300 ease-out ${isDone ? 'bg-emerald-500' : 'bg-[var(--spc-view-action,var(--accent-color))]'}`}
+                          style={{ width: `${progressPct}%` }}
+                        />
                       </div>
 
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.5rem' }}>
-                        <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)' }}>
-                          Current Stage: <strong style={{ color: 'var(--accent-color, #2563eb)' }}>[{inst.current_stage?.stage_code || 'S00'}] {inst.current_stage?.stage_name}</strong>
-                          <span style={{ marginLeft: '0.6rem', color: 'var(--text-secondary, #64748b)', fontSize: '0.75rem' }}>Worker: <strong>{inst.current_stage?.assigned_designation_name || inst.current_stage?.assigned_employee_name || 'Assigned Worker'}</strong></span>
+                      <div className="flex justify-between items-center mt-2 gap-2 flex-wrap">
+                        <div className="text-[0.8rem] text-muted">
+                          Current Stage: <strong className="text-accent">[{inst.current_stage?.stage_code || 'S00'}] {inst.current_stage?.stage_name}</strong>
+                          <span className="ml-2.5 text-muted text-xs">Worker: <strong>{inst.current_stage?.assigned_designation_name || inst.current_stage?.assigned_employee_name || 'Assigned Worker'}</strong></span>
                         </div>
 
                         {!isDone && inst.status === 'IN_PROGRESS' && (
@@ -982,7 +922,7 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
                             type="button"
                             disabled={workflowPending}
                             onClick={() => handleAdvanceStage(inst.id)}
-                            style={{ padding: '0.4rem 0.8rem', background: 'var(--accent-color, #2563eb)', border: 'none', borderRadius: '6px', color: '#fff', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.3rem' }}
+                            className="px-3 py-1.5 bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] hover:opacity-90 border-0 rounded-md text-xs font-semibold cursor-pointer flex items-center gap-1 transition-opacity tabular-nums"
                           >
                             {inst.current_stage_index + 1 >= inst.total_stages ? 'Complete Workflow' : `Complete Stage & Start Next (${inst.current_stage_index + 2}/${inst.total_stages})`}
                           </button>
@@ -999,74 +939,103 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
 
       {/* SUB-PAGES 1 & 3: ACTIVE WORKFLOWS OR TRASH BIN VIEW */}
       {workflowFilter !== 'tracker' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(350px, 1fr))', gap: '1.25rem' }}>
+        <div className="grid grid-cols-1 md:grid-cols-[repeat(auto-fill,minmax(350px,1fr))] gap-5">
           {workflows.filter(w => workflowFilter === 'trash' ? w.status === 'DELETED' : w.status !== 'DELETED').length === 0 ? (
-            <div style={{ gridColumn: '1 / -1', padding: '3rem', textAlign: 'center', background: 'var(--bg-surface, #ffffff)', borderRadius: '12px', border: '1px dashed var(--border-light, #e2e8f0)', boxShadow: 'var(--shadow-sm)' }}>
-              <GitMerge size={40} style={{ color: 'var(--accent-color, #2563eb)', margin: '0 auto 1rem auto' }} />
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 600, margin: 0, color: 'var(--text-primary, #0f172a)' }}>
+            <div className="col-span-full p-12 text-center bg-surface rounded-xl border border-dashed border-line shadow-sm">
+              <GitMerge size={40} className="text-accent mx-auto mb-4 block" />
+              <h3 className="text-[1.1rem] font-semibold m-0 text-ink">
                 {workflowFilter === 'trash' ? 'Trash Bin is Empty' : 'No Workflows Defined Yet'}
               </h3>
-              <p style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.85rem', margin: '0.4rem 0 1rem 0' }}>
+              <p className="text-muted text-[0.85rem] m-0 mt-1.5 mb-4">
                 {workflowFilter === 'trash' ? 'No deleted workflows in trash.' : 'Click "Create Workflow" to build custom stage-by-stage workflows.'}
               </p>
               {workflowFilter === 'active' && (
-                <button onClick={() => setShowAddWorkflowModal(true)} style={{ padding: '0.5rem 1rem', background: 'var(--accent-color, #2563eb)', border: 'none', borderRadius: '6px', color: '#fff', fontSize: '0.85rem', cursor: 'pointer' }}>+ Add First Workflow</button>
+                <button
+                  type="button"
+                  onClick={() => setShowAddWorkflowModal(true)}
+                  className="px-4 py-2 bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] hover:opacity-90 border-0 rounded-md text-[0.85rem] font-semibold cursor-pointer transition-opacity"
+                >
+                  + Add First Workflow
+                </button>
               )}
             </div>
           ) : (
             workflows.filter(w => workflowFilter === 'trash' ? w.status === 'DELETED' : w.status !== 'DELETED').map(wf => (
-              <div key={wf.id} style={{ color: 'var(--text-primary, #0f172a)', background: 'var(--bg-surface, #ffffff)', border: wf.status === 'DELETED' ? '1px solid rgba(239, 68, 68, 0.4)' : '1px solid var(--border-light, #e2e8f0)', borderRadius: '12px', padding: '1.25rem', boxShadow: 'var(--shadow-sm)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.5rem' }}>
+              <div
+                key={wf.id}
+                className={`crm-saas-card text-ink bg-surface rounded-xl p-5 shadow-sm border border-solid ${
+                  wf.status === 'DELETED' ? 'border-red-500/40' : 'border-line'
+                }`}
+              >
+                <div className="flex justify-between items-start mb-2 gap-2">
                   <div>
-                    <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                      <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '0.2rem 0.5rem', borderRadius: '4px', background: 'rgba(59, 130, 246, 0.12)', color: 'var(--accent-color, #2563eb)' }}>
+                    <div className="flex gap-1.5 items-center flex-wrap">
+                      <span className="text-xs font-bold px-2 py-0.5 rounded bg-blue-500/15 text-accent">
                         {wf.category || 'WORKFLOW'}
                       </span>
-                      <span style={{ fontSize: '0.7rem', padding: '0.15rem 0.45rem', borderRadius: '4px', background: 'var(--bg-primary, #f1f5f9)', color: 'var(--text-secondary, #475569)', fontWeight: 600, border: '1px solid var(--border-light, #e2e8f0)', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                      <span className="text-[0.7rem] px-1.5 py-0.5 rounded bg-raised text-muted font-semibold border border-solid border-line inline-flex items-center gap-1">
                         <Building2 size={11} /> {wf.company_tenant || wf.tenant_code || 'TNT00002'}
                       </span>
-                      <span style={{ fontSize: '0.7rem', padding: '0.15rem 0.45rem', borderRadius: '4px', background: (wf.branch_code && wf.branch_code !== 'All') ? 'rgba(59, 130, 246, 0.1)' : 'rgba(16, 185, 129, 0.1)', color: (wf.branch_code && wf.branch_code !== 'All') ? '#2563eb' : '#059669', fontWeight: 600, border: '1px solid var(--border-light, #e2e8f0)', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                      <span
+                        className={`text-[0.7rem] px-1.5 py-0.5 rounded font-semibold border border-solid border-line inline-flex items-center gap-1 ${
+                          wf.branch_code && wf.branch_code !== 'All'
+                            ? 'bg-blue-500/10 text-blue-600'
+                            : 'bg-emerald-500/10 text-emerald-600'
+                        }`}
+                      >
                         <MapPin size={11} /> {wf.branch_code && wf.branch_code !== 'All' ? formatBranchStandard(wf.branch_code) : 'All Branches'}
                       </span>
                     </div>
-                    <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: '0.4rem 0 0 0', color: 'var(--text-primary, #0f172a)' }}>{wf.workflow_name}</h3>
-                    <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)' }}>Code: {wf.workflow_code}</div>
+                    <h3 className="text-[1.1rem] font-bold m-0 mt-1.5 text-ink">{wf.workflow_name}</h3>
+                    <div className="text-[0.8rem] text-muted tabular-nums">Code: {wf.workflow_code}</div>
                   </div>
-                  <span style={{ fontSize: '0.75rem', background: wf.status === 'DELETED' ? 'rgba(239, 68, 68, 0.15)' : 'rgba(16, 185, 129, 0.15)', color: wf.status === 'DELETED' ? '#ef4444' : '#10b981', padding: '0.2rem 0.5rem', borderRadius: '4px' }}>
+                  <span
+                    className={`text-xs font-semibold px-2 py-0.5 rounded shrink-0 ${
+                      wf.status === 'DELETED'
+                        ? 'bg-red-500/15 text-red-500'
+                        : 'bg-emerald-500/15 text-emerald-500'
+                    }`}
+                  >
                     {wf.status || 'ACTIVE'}
                   </span>
                 </div>
-                <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary, #64748b)', marginBottom: '0.75rem' }}>
+                <div className="text-[0.85rem] text-muted mb-3">
                   {wf.description || 'Universal business process workflow'}
                 </div>
 
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)', borderTop: '1px solid var(--border-light, #e2e8f0)', paddingTop: '0.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span>{wf.persisted ? 'Saved in Supabase' : 'Local — not saved'} · Version <strong style={{ color: 'var(--accent-color, #2563eb)' }}>{wf.workflow_versions?.[0]?.version_number || 1}</strong></span>
-                  <span style={{ fontSize: '0.75rem', color: '#10b981' }}>{wf.stages?.length || 0} Stages</span>
+                <div className="text-[0.8rem] text-muted border-0 border-t border-solid border-line pt-2 flex justify-between items-center tabular-nums">
+                  <span>{wf.persisted ? 'Saved in Supabase' : 'Local — not saved'} · Version <strong className="text-accent">{wf.workflow_versions?.[0]?.version_number || 1}</strong></span>
+                  <span className="text-xs text-emerald-500 font-semibold">{wf.stages?.length || 0} Stages</span>
                 </div>
 
-                <label style={{ display: 'block', marginTop: '0.75rem', fontSize: '0.85rem', color: 'var(--text-secondary, #64748b)' }}>
+                <label className="block mt-3 text-[0.85rem] text-muted">
                   Next stage planning rule
-                  <select aria-label={`Planning rule for ${wf.workflow_name}`} disabled={workflowPending}
-                    value={wf.planning_mode || 'ACTUAL_PLUS_TAT'} onChange={e => handlePlanningMode(wf, e.target.value)}
-                    style={{ display: 'block', width: '100%', padding: '0.5rem', marginTop: '0.3rem', color: 'var(--text-primary, #0f172a)', background: 'var(--bg-primary, #f8fafc)', border: '1px solid var(--border-strong, #cbd5e1)', borderRadius: '6px' }}>
+                  <select
+                    aria-label={`Planning rule for ${wf.workflow_name}`}
+                    disabled={workflowPending}
+                    value={wf.planning_mode || 'ACTUAL_PLUS_TAT'}
+                    onChange={e => handlePlanningMode(wf, e.target.value)}
+                    className="block w-full box-border p-2 mt-1 text-ink bg-canvas border border-solid border-line-strong rounded-md"
+                  >
                     <option value="ACTUAL_PLUS_TAT">Previous Actual Completion + TAT</option>
                     <option value="PLANNED_PLUS_TAT">Previous Planned Completion + TAT</option>
                   </select>
                 </label>
                 {!wf.persisted && (
                   <button
+                    type="button"
                     disabled={workflowPending}
                     onClick={() => handleImportWorkflow(wf)}
-                    style={{ marginTop: '0.5rem', width: '100%', padding: '0.4rem', background: 'rgba(59, 130, 246, 0.1)', border: '1px dashed var(--accent-color, #2563eb)', borderRadius: '6px', color: 'var(--accent-color, #2563eb)', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}
+                    className="mt-2 w-full p-1.5 bg-blue-500/10 hover:bg-blue-500/15 border border-dashed border-accent rounded-md text-accent text-[0.8rem] font-semibold cursor-pointer transition-colors"
                   >
                     ☁️ Save Local Workflow to Supabase
                   </button>
                 )}
-                <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.75rem', flexWrap: 'wrap' }}>
+                <div className="flex gap-2 mt-3 flex-wrap">
                   {wf.status !== 'DELETED' ? (
                     <>
                       <button
+                        type="button"
                         disabled={workflowPending || !wf.stages?.length}
                         onClick={async () => {
                           let targetWf = wf;
@@ -1084,37 +1053,41 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
                           launchRequestKey.current = crypto.randomUUID();
                           setLiveLaunchWf(targetWf);
                         }}
-                        style={{ padding: '0.5rem 0.8rem', background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', border: 'none', borderRadius: '6px', color: '#fff', fontSize: '0.85rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem', boxShadow: '0 4px 12px rgba(16, 185, 129, 0.3)' }}
+                        className="px-3 py-2 bg-gradient-to-br from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 border-0 rounded-md text-white text-[0.85rem] font-bold cursor-pointer flex items-center gap-1.5 shadow-[0_4px_12px_rgba(16,185,129,0.3)] disabled:opacity-50 disabled:cursor-not-allowed transition-all"
                         title="Launch Live Workflow Order Instance"
                       >
                         <PlayCircle size={15} /> Start Live Instance
                       </button>
                       <button
+                        type="button"
                         disabled={workflowPending}
                         onClick={() => handleOpenConfigureStages(wf)}
-                        style={{ flex: 1, padding: '0.5rem', background: 'rgba(59, 130, 246, 0.12)', border: '1px solid rgba(59, 130, 246, 0.3)', borderRadius: '6px', color: 'var(--accent-color, #2563eb)', fontSize: '0.85rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem' }}
+                        className="flex-1 p-2 bg-blue-500/10 hover:bg-blue-500/20 border border-solid border-blue-500/30 rounded-md text-accent text-[0.85rem] font-semibold cursor-pointer flex items-center justify-center gap-1.5 transition-colors tabular-nums"
                       >
                         <Settings size={15} /> Configure Stages ({wf.stages?.length || 0})
                       </button>
                       <button
+                        type="button"
                         onClick={() => setDeleteConfirmWf(wf)}
                         title="Move to Trash Bin"
-                        style={{ padding: '0.5rem 0.75rem', background: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239, 68, 68, 0.3)', borderRadius: '6px', color: '#f87171', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.3rem' }}
+                        className="px-3 py-2 bg-red-500/10 hover:bg-red-500/20 border border-solid border-red-500/30 rounded-md text-red-500 cursor-pointer flex items-center gap-1 transition-colors"
                       >
                         <Trash2 size={15} />
                       </button>
                     </>
                   ) : (
-                    <div style={{ display: 'flex', gap: '0.5rem', width: '100%' }}>
+                    <div className="flex gap-2 w-full">
                       <button
+                        type="button"
                         onClick={() => handleRestoreWorkflow(wf.id)}
-                        style={{ flex: 1, padding: '0.5rem', background: 'rgba(16, 185, 129, 0.15)', border: '1px solid rgba(16, 185, 129, 0.3)', borderRadius: '6px', color: '#34d399', fontSize: '0.85rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem' }}
+                        className="flex-1 p-2 bg-emerald-500/15 hover:bg-emerald-500/25 border border-solid border-emerald-500/30 rounded-md text-emerald-500 text-[0.85rem] font-semibold cursor-pointer flex items-center justify-center gap-1.5 transition-colors"
                       >
                         <RotateCcw size={15} /> Restore
                       </button>
                       <button
+                        type="button"
                         onClick={() => setPurgeConfirmWf(wf)}
-                        style={{ padding: '0.5rem 0.8rem', background: 'rgba(239, 68, 68, 0.2)', border: '1px solid rgba(239, 68, 68, 0.4)', borderRadius: '6px', color: '#f87171', fontSize: '0.85rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.3rem' }}
+                        className="px-3 py-2 bg-red-500/20 hover:bg-red-500/30 border border-solid border-red-500/40 rounded-md text-red-500 text-[0.85rem] font-semibold cursor-pointer flex items-center gap-1 transition-colors"
                         title="Hide Workflow and Preserve History"
                       >
                         <XCircle size={15} /> Hide Workflow
@@ -1130,49 +1103,55 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
 
       {/* CENTERED MODAL: LAUNCH LIVE WORKFLOW INSTANCE */}
       {liveLaunchWf && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1100, padding: '1rem' }}>
-          <div style={{ background: 'var(--bg-surface, #ffffff)', border: '1px solid var(--border-light, #e2e8f0)', borderRadius: '16px', padding: '1.75rem', width: '100%', maxWidth: '480px', boxShadow: 'var(--shadow-lg)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: 'rgba(16, 185, 129, 0.15)', border: '1px solid rgba(16, 185, 129, 0.3)', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div className="fixed inset-0 bg-black/65 backdrop-blur-[6px] flex items-center justify-center z-[1100] p-4">
+          <div className="bg-surface border border-solid border-line rounded-2xl p-7 w-full max-w-[480px] shadow-lg">
+            <div className="flex justify-between items-center mb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-full bg-emerald-500/15 border border-solid border-emerald-500/30 text-emerald-500 flex items-center justify-center shrink-0">
                   <PlayCircle size={22} />
                 </div>
                 <div>
-                  <h3 style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0, color: 'var(--text-primary, #0f172a)' }}>Launch Live Workflow Execution</h3>
-                  <div style={{ fontSize: '0.8rem', color: 'var(--accent-color, #2563eb)' }}>{liveLaunchWf.workflow_name} ({liveLaunchWf.stages?.length || 0} Stages)</div>
+                  <h3 className="text-[1.15rem] font-bold m-0 text-ink">Launch Live Workflow Execution</h3>
+                  <div className="text-[0.8rem] text-accent tabular-nums">{liveLaunchWf.workflow_name} ({liveLaunchWf.stages?.length || 0} Stages)</div>
                 </div>
               </div>
-              <button onClick={() => setLiveLaunchWf(null)} style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary, #64748b)', cursor: 'pointer', fontSize: '1.2rem' }}>✕</button>
+              <button
+                type="button"
+                onClick={() => setLiveLaunchWf(null)}
+                className="bg-transparent border-0 text-muted hover:text-ink cursor-pointer text-xl leading-none"
+              >
+                ✕
+              </button>
             </div>
 
-            {workflowError && <p role="alert" style={{ color: '#ef4444' }}>{workflowError}</p>}
+            {workflowError && <p role="alert" className="m-0 mb-3 text-red-500 text-sm">{workflowError}</p>}
             <form onSubmit={handleStartLiveExecution}>
-              <div style={{ marginBottom: '0.85rem' }}>
-                <label style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)', display: 'block', marginBottom: '0.3rem' }}>Order / Reference Number</label>
+              <div className="mb-3.5">
+                <label className="text-[0.8rem] text-muted block mb-1">Order / Reference Number</label>
                 <input
                   type="text"
                   required
                   value={liveForm.reference_no}
                   onChange={e => setLiveForm({ ...liveForm, reference_no: e.target.value })}
                   placeholder="e.g. SO-2026-001 / PO-9812 / PR-004"
-                  style={{ width: '100%', padding: '0.6rem', background: 'var(--bg-primary, #f8fafc)', border: '1px solid var(--border-strong, #cbd5e1)', borderRadius: '6px', color: 'var(--text-primary, #0f172a)', fontSize: '0.85rem' }}
+                  className="w-full box-border p-2.5 bg-canvas border border-solid border-line-strong rounded-md text-ink text-[0.85rem] outline-none focus:border-accent"
                 />
               </div>
 
-              <div style={{ marginBottom: '0.85rem' }}>
-                <label style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)', display: 'block', marginBottom: '0.3rem' }}>Customer / Department Name</label>
+              <div className="mb-3.5">
+                <label className="text-[0.8rem] text-muted block mb-1">Customer / Department Name</label>
                 <input
                   type="text"
                   required
                   value={liveForm.customer_name}
                   onChange={e => setLiveForm({ ...liveForm, customer_name: e.target.value })}
                   placeholder="e.g. Swan Agro / Punjab Dealer Indent"
-                  style={{ width: '100%', padding: '0.6rem', background: 'var(--bg-primary, #f8fafc)', border: '1px solid var(--border-strong, #cbd5e1)', borderRadius: '6px', color: 'var(--text-primary, #0f172a)', fontSize: '0.85rem' }}
+                  className="w-full box-border p-2.5 bg-canvas border border-solid border-line-strong rounded-md text-ink text-[0.85rem] outline-none focus:border-accent"
                 />
               </div>
 
-              <div style={{ marginBottom: '0.85rem' }}>
-                <label style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)', display: 'block', marginBottom: '0.3rem' }}>Operational Branch / Plant *</label>
+              <div className="mb-3.5">
+                <label className="text-[0.8rem] text-muted block mb-1">Operational Branch / Plant *</label>
                 <UniversalBranchSelect
                   value={liveForm.branch_code || (liveLaunchWf.branch_code && liveLaunchWf.branch_code !== 'All' ? liveLaunchWf.branch_code : 'TNT00002-B0002')}
                   onChange={val => setLiveForm({ ...liveForm, branch_code: val })}
@@ -1183,29 +1162,29 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
                 />
               </div>
 
-              <div style={{ marginBottom: '1.25rem' }}>
-                <label style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)', display: 'block', marginBottom: '0.3rem' }}>Execution Instructions / Notes (Optional)</label>
+              <div className="mb-5">
+                <label className="text-[0.8rem] text-muted block mb-1">Execution Instructions / Notes (Optional)</label>
                 <textarea
                   value={liveForm.notes}
                   onChange={e => setLiveForm({ ...liveForm, notes: e.target.value })}
                   placeholder="e.g. Priority Rotavator delivery - Stage S00 Entry required"
                   rows={2}
-                  style={{ width: '100%', padding: '0.6rem', background: 'var(--bg-primary, #f8fafc)', border: '1px solid var(--border-strong, #cbd5e1)', borderRadius: '6px', color: 'var(--text-primary, #0f172a)', fontSize: '0.85rem' }}
+                  className="w-full box-border p-2.5 bg-canvas border border-solid border-line-strong rounded-md text-ink text-[0.85rem] outline-none focus:border-accent"
                 />
               </div>
 
-              <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end' }}>
+              <div className="flex gap-3 justify-end">
                 <button
                   type="button"
                   onClick={() => setLiveLaunchWf(null)}
-                  style={{ padding: '0.6rem 1.2rem', background: 'transparent', border: '1px solid var(--border-strong, #cbd5e1)', borderRadius: '8px', color: 'var(--text-secondary, #64748b)', fontWeight: 600, cursor: 'pointer' }}
+                  className="px-5 py-2.5 bg-transparent hover:bg-raised border border-solid border-line-strong rounded-lg text-muted font-semibold cursor-pointer transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={workflowPending}
-                  style={{ padding: '0.6rem 1.2rem', background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', border: 'none', borderRadius: '8px', color: '#fff', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem' }}
+                  className="px-5 py-2.5 bg-gradient-to-br from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 border-0 rounded-lg text-white font-bold cursor-pointer flex items-center gap-1.5 transition-all"
                 >
                   <PlayCircle size={16} /> 🚀 Launch Live Instance
                 </button>
@@ -1217,30 +1196,30 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
 
       {/* CENTERED MODAL: MOVE TO TRASH CONFIRMATION */}
       {deleteConfirmWf && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1100, padding: '1rem' }}>
-          <div style={{ background: 'var(--bg-surface, #ffffff)', border: '1px solid var(--border-light, #e2e8f0)', borderRadius: '16px', padding: '1.75rem', width: '100%', maxWidth: '460px', textAlign: 'center', boxShadow: 'var(--shadow-lg)' }}>
-            <div style={{ width: '56px', height: '56px', borderRadius: '50%', background: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.3)', color: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.25rem auto' }}>
+        <div className="fixed inset-0 bg-black/65 backdrop-blur-[6px] flex items-center justify-center z-[1100] p-4">
+          <div className="bg-surface border border-solid border-line rounded-2xl p-7 w-full max-w-[460px] text-center shadow-lg">
+            <div className="w-14 h-14 rounded-full bg-red-500/15 border border-solid border-red-500/30 text-red-500 flex items-center justify-center mx-auto mb-5">
               <Trash2 size={28} />
             </div>
-            <h3 style={{ fontSize: '1.25rem', fontWeight: 700, margin: '0 0 0.5rem 0', color: 'var(--text-primary, #0f172a)' }}>
+            <h3 className="text-xl font-bold m-0 mb-2 text-ink">
               Move Workflow to Trash Bin?
             </h3>
-            <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary, #64748b)', margin: '0 0 1.5rem 0', lineHeight: 1.5 }}>
-              Are you sure you want to move <strong style={{ color: 'var(--accent-color, #2563eb)' }}>{deleteConfirmWf.workflow_name}</strong> ({deleteConfirmWf.workflow_code}) to Trash Bin? You can restore it anytime from Trash Bin.
+            <p className="text-[0.9rem] text-muted m-0 mb-6 leading-relaxed">
+              Are you sure you want to move <strong className="text-accent">{deleteConfirmWf.workflow_name}</strong> ({deleteConfirmWf.workflow_code}) to Trash Bin? You can restore it anytime from Trash Bin.
             </p>
 
-            <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center' }}>
+            <div className="flex gap-3 justify-center">
               <button
                 type="button"
                 onClick={() => setDeleteConfirmWf(null)}
-                style={{ flex: 1, padding: '0.6rem 1.2rem', background: 'transparent', border: '1px solid var(--border-strong, #cbd5e1)', borderRadius: '8px', color: 'var(--text-secondary, #64748b)', fontWeight: 600, cursor: 'pointer' }}
+                className="flex-1 px-5 py-2.5 bg-transparent hover:bg-raised border border-solid border-line-strong rounded-lg text-muted font-semibold cursor-pointer transition-colors"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={confirmSoftDelete}
-                style={{ flex: 1, padding: '0.6rem 1.2rem', background: '#ef4444', border: 'none', borderRadius: '8px', color: '#fff', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem' }}
+                className="flex-1 px-5 py-2.5 bg-red-500 hover:bg-red-600 border-0 rounded-lg text-white font-semibold cursor-pointer flex items-center justify-center gap-1.5 transition-colors"
               >
                 <Trash2 size={16} /> Yes, Move to Trash
               </button>
@@ -1251,30 +1230,30 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
 
       {/* CENTERED MODAL: PERMANENT PURGE CONFIRMATION */}
       {purgeConfirmWf && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1100, padding: '1rem' }}>
-          <div style={{ background: 'var(--bg-surface, #ffffff)', border: '1px solid var(--border-light, #e2e8f0)', borderRadius: '16px', padding: '1.75rem', width: '100%', maxWidth: '460px', textAlign: 'center', boxShadow: 'var(--shadow-lg)' }}>
-            <div style={{ width: '56px', height: '56px', borderRadius: '50%', background: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.3)', color: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.25rem auto' }}>
+        <div className="fixed inset-0 bg-black/65 backdrop-blur-[6px] flex items-center justify-center z-[1100] p-4">
+          <div className="bg-surface border border-solid border-line rounded-2xl p-7 w-full max-w-[460px] text-center shadow-lg">
+            <div className="w-14 h-14 rounded-full bg-red-500/15 border border-solid border-red-500/30 text-red-500 flex items-center justify-center mx-auto mb-5">
               <XCircle size={28} />
             </div>
-            <h3 style={{ fontSize: '1.25rem', fontWeight: 700, margin: '0 0 0.5rem 0', color: 'var(--text-primary, #0f172a)' }}>
+            <h3 className="text-xl font-bold m-0 mb-2 text-ink">
               Permanently Delete Workflow?
             </h3>
-            <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary, #64748b)', margin: '0 0 1.5rem 0', lineHeight: 1.5 }}>
-              Are you sure you want to hide <strong style={{ color: '#ef4444' }}>{purgeConfirmWf.workflow_name}</strong>? Historical execution records will be preserved.
+            <p className="text-[0.9rem] text-muted m-0 mb-6 leading-relaxed">
+              Are you sure you want to hide <strong className="text-red-500">{purgeConfirmWf.workflow_name}</strong>? Historical execution records will be preserved.
             </p>
 
-            <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center' }}>
+            <div className="flex gap-3 justify-center">
               <button
                 type="button"
                 onClick={() => setPurgeConfirmWf(null)}
-                style={{ flex: 1, padding: '0.6rem 1.2rem', background: 'transparent', border: '1px solid var(--border-strong, #cbd5e1)', borderRadius: '8px', color: 'var(--text-secondary, #64748b)', fontWeight: 600, cursor: 'pointer' }}
+                className="flex-1 px-5 py-2.5 bg-transparent hover:bg-raised border border-solid border-line-strong rounded-lg text-muted font-semibold cursor-pointer transition-colors"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={confirmPurgeDelete}
-                style={{ flex: 1, padding: '0.6rem 1.2rem', background: '#dc2626', border: 'none', borderRadius: '8px', color: '#fff', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem' }}
+                className="flex-1 px-5 py-2.5 bg-red-600 hover:bg-red-700 border-0 rounded-lg text-white font-semibold cursor-pointer flex items-center justify-center gap-1.5 transition-colors"
               >
                 <XCircle size={16} /> Hide Workflow
               </button>
@@ -1285,70 +1264,84 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
 
       {/* MODAL: STAGE CONFIGURATOR */}
       {selectedWfForStages && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '1rem' }}>
-          <div style={{ color: 'var(--text-primary, #0f172a)', background: 'var(--bg-surface, #ffffff)', border: '1px solid var(--border-light, #e2e8f0)', borderRadius: '16px', padding: '1.5rem', width: '100%', maxWidth: '720px', maxHeight: '90vh', overflowY: 'auto', boxShadow: 'var(--shadow-lg)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
+        <div className="fixed inset-0 bg-black/65 backdrop-blur-[6px] flex items-center justify-center z-[1000] p-4">
+          <div className="text-ink bg-surface border border-solid border-line rounded-2xl p-6 w-full max-w-[720px] max-h-[90vh] overflow-y-auto shadow-lg">
+            <div className="flex justify-between items-start mb-3">
               <div>
-                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--accent-color, #2563eb)', background: 'rgba(59,130,246,0.12)', padding: '0.2rem 0.5rem', borderRadius: '4px' }}>{selectedWfForStages.category}</span>
-                <h2 style={{ fontSize: '1.3rem', fontWeight: 700, margin: '0.4rem 0 0 0', color: 'var(--text-primary, #0f172a)' }}>{selectedWfForStages.workflow_name}</h2>
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)' }}>Code: {selectedWfForStages.workflow_code}</div>
+                <span className="text-xs font-bold text-accent bg-blue-500/15 px-2 py-0.5 rounded">{selectedWfForStages.category}</span>
+                <h2 className="text-[1.3rem] font-bold m-0 mt-1.5 text-ink">{selectedWfForStages.workflow_name}</h2>
+                <div className="text-[0.8rem] text-muted tabular-nums">Code: {selectedWfForStages.workflow_code}</div>
               </div>
-              <button onClick={() => setSelectedWfForStages(null)} style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary, #64748b)', cursor: 'pointer', fontSize: '1.2rem' }}>✕</button>
+              <button
+                type="button"
+                onClick={() => setSelectedWfForStages(null)}
+                className="bg-transparent border-0 text-muted hover:text-ink cursor-pointer text-xl leading-none"
+              >
+                ✕
+              </button>
             </div>
 
-            {workflowError && <p role="alert" style={{ color: '#ef4444' }}>{workflowError}</p>}
-            <div style={{ background: 'rgba(59, 130, 246, 0.08)', border: '1px solid rgba(59, 130, 246, 0.2)', padding: '0.6rem 0.8rem', borderRadius: '8px', fontSize: '0.8rem', color: 'var(--text-primary, #0f172a)', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <PlayCircle size={16} style={{ color: 'var(--accent-color, #2563eb)' }} />
+            {workflowError && <p role="alert" className="m-0 mb-3 text-red-500 text-sm">{workflowError}</p>}
+            <div className="bg-blue-500/10 border border-solid border-blue-500/20 px-3 py-2.5 rounded-lg text-[0.8rem] text-ink mb-5 flex items-center gap-2">
+              <PlayCircle size={16} className="text-accent shrink-0" />
               <span><strong>Operational Location:</strong> Launch an instance from Workflow Builder to track planned and actual completion. Running instances retain their stage settings.</span>
             </div>
 
             {/* Configured Stages List with Reordering */}
-            <div style={{ marginBottom: '1.5rem' }}>
-              <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text-primary, #0f172a)', marginBottom: '0.75rem' }}>
+            <div className="mb-6">
+              <h3 className="text-base font-semibold text-ink m-0 mb-3 tabular-nums">
                 Configured Stages ({selectedWfForStages.stages?.length || 0})
               </h3>
               {(!selectedWfForStages.stages || selectedWfForStages.stages.length === 0) ? (
-                <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary, #64748b)', background: 'var(--bg-primary, #f8fafc)', padding: '1rem', borderRadius: '8px', textAlign: 'center', border: '1px dashed var(--border-light, #e2e8f0)' }}>No stages added yet. Fill out the assignment form below to add Stage #1.</p>
+                <p className="text-[0.85rem] text-muted bg-canvas p-4 rounded-lg text-center border border-dashed border-line m-0">
+                  No stages added yet. Fill out the assignment form below to add Stage #1.
+                </p>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                <div className="flex flex-col gap-2.5">
                   {selectedWfForStages.stages.map((stg, idx) => {
                     const stageCode = stg.stage_code || `S${String(idx).padStart(2, '0')}`;
                     const isExpanded = expandedStageId === (stg.id || idx);
+                    const isFirst = idx === 0;
+                    const isLast = idx === selectedWfForStages.stages.length - 1;
 
                     return (
-                      <div key={stg.id || idx} style={{ background: 'var(--bg-primary, #f8fafc)', border: '1px solid var(--border-light, #e2e8f0)', borderRadius: '8px', padding: '0.75rem 1rem' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                      <div key={stg.id || idx} className="bg-canvas border border-solid border-line rounded-lg px-4 py-3">
+                        <div className="flex justify-between items-center gap-2 flex-wrap">
+                          <div className="flex items-center gap-3">
+                            <div className="flex flex-col gap-0.5">
                               <button
                                 type="button"
-                                disabled={idx === 0}
+                                disabled={isFirst}
                                 onClick={() => handleMoveStageUp(idx)}
-                                style={{ background: 'var(--bg-surface, #ffffff)', border: '1px solid var(--border-strong, #cbd5e1)', borderRadius: '3px', color: idx === 0 ? 'var(--text-secondary, #94a3b8)' : 'var(--accent-color, #2563eb)', cursor: idx === 0 ? 'not-allowed' : 'pointer', padding: '1px 3px' }}
+                                className={`bg-surface border border-solid border-line-strong rounded-[3px] px-1 py-px ${
+                                  isFirst ? 'text-muted opacity-50 cursor-not-allowed' : 'text-accent hover:bg-raised cursor-pointer'
+                                }`}
                                 title="Move Stage Up"
                               >
                                 <ArrowUp size={12} />
                               </button>
                               <button
                                 type="button"
-                                disabled={idx === selectedWfForStages.stages.length - 1}
+                                disabled={isLast}
                                 onClick={() => handleMoveStageDown(idx)}
-                                style={{ background: 'var(--bg-surface, #ffffff)', border: '1px solid var(--border-strong, #cbd5e1)', borderRadius: '3px', color: idx === selectedWfForStages.stages.length - 1 ? 'var(--text-secondary, #94a3b8)' : 'var(--accent-color, #2563eb)', cursor: idx === selectedWfForStages.stages.length - 1 ? 'not-allowed' : 'pointer', padding: '1px 3px' }}
+                                className={`bg-surface border border-solid border-line-strong rounded-[3px] px-1 py-px ${
+                                  isLast ? 'text-muted opacity-50 cursor-not-allowed' : 'text-accent hover:bg-raised cursor-pointer'
+                                }`}
                                 title="Move Stage Down"
                               >
                                 <ArrowDown size={12} />
                               </button>
                             </div>
 
-                            <span style={{ fontSize: '0.8rem', fontWeight: 800, padding: '0.2rem 0.6rem', borderRadius: '6px', background: 'var(--accent-color, #2563eb)', color: '#fff', letterSpacing: '0.5px' }}>
+                            <span className="text-[0.8rem] font-extrabold px-2.5 py-0.5 rounded-md bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] tracking-wide tabular-nums">
                               {stageCode}
                             </span>
 
                             <div>
-                              <div style={{ fontWeight: 600, fontSize: '0.95rem', color: 'var(--text-primary, #0f172a)' }}>{stg.stage_name}</div>
-                              <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary, #64748b)', display: 'flex', gap: '0.6rem', marginTop: '0.2rem' }}>
+                              <div className="font-semibold text-[0.95rem] text-ink">{stg.stage_name}</div>
+                              <div className="text-xs text-muted flex gap-2.5 mt-0.5 flex-wrap">
                                 <span>Type: <strong>{stg.execution_type}</strong></span>
-                                <span>| Worker: <strong style={{ color: 'var(--accent-color, #2563eb)' }}>
+                                <span>| Worker: <strong className="text-accent">
                                   {stg.assigned_designation_name ||
                                    (Array.isArray(stg.assigned_employees) && stg.assigned_employees.length > 1
                                      ? `${stg.assigned_employees.map(e => e.emp_name || e.name).join(', ')} (${stg.assigned_employees.length} assigned)`
@@ -1358,19 +1351,23 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
                             </div>
                           </div>
 
-                          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                            <span style={{ fontSize: '0.75rem', background: 'rgba(59, 130, 246, 0.12)', color: 'var(--accent-color, #2563eb)', padding: '0.2rem 0.5rem', borderRadius: '4px', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                          <div className="flex gap-2 items-center flex-wrap">
+                            <span className="text-xs bg-blue-500/15 text-accent px-2 py-0.5 rounded flex items-center gap-1 tabular-nums">
                               <Clock size={12} /> TAT {stg.tat_formatted_display || `${stg.planned_tat_hours || 24}h`}
                             </span>
                             {stg.approval_required && (
-                              <span style={{ fontSize: '0.75rem', background: 'rgba(245, 158, 11, 0.15)', color: '#d97706', padding: '0.2rem 0.5rem', borderRadius: '4px', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                              <span className="text-xs bg-amber-500/15 text-amber-600 px-2 py-0.5 rounded flex items-center gap-1">
                                 <CheckSquare size={12} /> Sign-off: {stg.approver_designation_name || 'Designation Required'}
                               </span>
                             )}
                             <button
                               type="button"
                               onClick={() => setExpandedStageId(isExpanded ? null : (stg.id || idx))}
-                              style={{ padding: '0.3rem 0.6rem', background: isExpanded ? 'var(--accent-color, #2563eb)' : 'var(--bg-surface, #ffffff)', border: '1px solid var(--border-strong, #cbd5e1)', borderRadius: '6px', color: isExpanded ? '#fff' : 'var(--text-primary, #0f172a)', fontSize: '0.75rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.3rem' }}
+                              className={`px-2.5 py-1 border border-solid rounded-md text-xs cursor-pointer flex items-center gap-1 transition-colors tabular-nums ${
+                                isExpanded
+                                  ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] border-transparent'
+                                  : 'bg-surface border-line-strong text-ink hover:bg-raised'
+                              }`}
                             >
                               <FileText size={12} /> Stage Fields ({(stg.fields || []).length})
                             </button>
@@ -1379,36 +1376,36 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
 
                         {/* EXPANDED STAGE FIELDS MAPPING CONFIGURATOR */}
                         {isExpanded && (
-                          <div style={{ marginTop: '0.75rem', paddingTop: '0.75rem', borderTop: '1px dashed var(--border-strong, #cbd5e1)', background: 'var(--bg-surface, #ffffff)', padding: '0.75rem', borderRadius: '6px', border: '1px solid var(--border-light, #e2e8f0)' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                              <h4 style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--accent-color, #2563eb)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                          <div className="mt-3 bg-surface p-3 rounded-md border border-solid border-line">
+                            <div className="flex justify-between items-center mb-2 gap-2 flex-wrap">
+                              <h4 className="text-[0.85rem] font-bold text-accent m-0 flex items-center gap-1.5">
                                 <ListPlus size={14} /> Stage [{stageCode}] Input & Validation Fields:
                               </h4>
-                              <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary, #64748b)' }}>Snapshot Mode: LIVE_REFERENCE vs STAGE_SNAPSHOT</span>
+                              <span className="text-[0.7rem] text-muted">Snapshot Mode: LIVE_REFERENCE vs STAGE_SNAPSHOT</span>
                             </div>
 
                             {(!stg.fields || stg.fields.length === 0) ? (
-                              <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary, #64748b)', margin: '0.4rem 0' }}>No specific fields mapped for this stage yet.</p>
+                              <p className="text-xs text-muted m-0 my-1.5">No specific fields mapped for this stage yet.</p>
                             ) : (
-                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
+                              <div className="flex flex-wrap gap-2 mb-3">
                                 {stg.fields.map((fld, fIdx) => {
                                   const fldId = fld.id || fld.field_key || `fld-${fIdx}`;
                                   const isEditing = editingField?.fieldId === fldId && editingField?.stageId === stg.id;
 
                                   if (isEditing) {
                                     return (
-                                      <form key={fldId} onSubmit={handleUpdateStageField} style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', background: 'var(--bg-primary, #f8fafc)', border: '1px solid var(--accent-color, #2563eb)', padding: '0.3rem 0.5rem', borderRadius: '6px' }}>
+                                      <form key={fldId} onSubmit={handleUpdateStageField} className="flex gap-1.5 items-center bg-canvas border border-solid border-accent px-2 py-1 rounded-md flex-wrap">
                                         <input
                                           type="text"
                                           required
                                           value={editingField.field_name}
                                           onChange={e => setEditingField({ ...editingField, field_name: e.target.value })}
-                                          style={{ padding: '0.2rem 0.4rem', background: 'var(--bg-surface, #ffffff)', border: '1px solid var(--border-strong, #cbd5e1)', borderRadius: '4px', color: 'var(--text-primary, #0f172a)', fontSize: '0.75rem', width: '120px' }}
+                                          className="px-1.5 py-0.5 bg-surface border border-solid border-line-strong rounded text-ink text-xs w-[120px]"
                                         />
                                         <select
                                           value={editingField.data_type}
                                           onChange={e => setEditingField({ ...editingField, data_type: e.target.value })}
-                                          style={{ padding: '0.2rem 0.4rem', background: 'var(--bg-surface, #ffffff)', border: '1px solid var(--border-strong, #cbd5e1)', borderRadius: '4px', color: 'var(--text-primary, #0f172a)', fontSize: '0.75rem' }}
+                                          className="px-1.5 py-0.5 bg-surface border border-solid border-line-strong rounded text-ink text-xs"
                                         >
                                           <option value="TEXT">TEXT</option>
                                           <option value="NUMBER">NUMBER</option>
@@ -1419,15 +1416,22 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
                                         <select
                                           value={editingField.is_required ? 'REQ' : 'OPT'}
                                           onChange={e => setEditingField({ ...editingField, is_required: e.target.value === 'REQ' })}
-                                          style={{ padding: '0.2rem 0.4rem', background: 'var(--bg-surface, #ffffff)', border: '1px solid var(--border-strong, #cbd5e1)', borderRadius: '4px', color: 'var(--text-primary, #0f172a)', fontSize: '0.75rem' }}
+                                          className="px-1.5 py-0.5 bg-surface border border-solid border-line-strong rounded text-ink text-xs"
                                         >
                                           <option value="REQ">Required*</option>
                                           <option value="OPT">Optional</option>
                                         </select>
-                                        <button type="submit" style={{ padding: '0.2rem 0.5rem', background: '#10b981', border: 'none', borderRadius: '4px', color: '#fff', fontSize: '0.7rem', fontWeight: 600, cursor: 'pointer' }}>
+                                        <button
+                                          type="submit"
+                                          className="px-2 py-0.5 bg-emerald-500 hover:bg-emerald-600 border-0 rounded text-white text-[0.7rem] font-semibold cursor-pointer"
+                                        >
                                           Save
                                         </button>
-                                        <button type="button" onClick={() => setEditingField(null)} style={{ padding: '0.2rem 0.4rem', background: 'transparent', border: 'none', color: 'var(--text-secondary, #64748b)', fontSize: '0.7rem', cursor: 'pointer' }}>
+                                        <button
+                                          type="button"
+                                          onClick={() => setEditingField(null)}
+                                          className="px-1.5 py-0.5 bg-transparent border-0 text-muted hover:text-ink text-[0.7rem] cursor-pointer"
+                                        >
                                           Cancel
                                         </button>
                                       </form>
@@ -1435,16 +1439,16 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
                                   }
 
                                   return (
-                                    <div key={fldId} style={{ background: 'var(--bg-primary, #f8fafc)', border: '1px solid var(--border-light, #e2e8f0)', padding: '0.3rem 0.6rem', borderRadius: '6px', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                                      <Tag size={10} style={{ color: 'var(--accent-color, #2563eb)' }} />
-                                      <strong style={{ color: 'var(--text-primary, #0f172a)' }}>{fld.field_name}</strong>
-                                      <span style={{ color: 'var(--text-secondary, #64748b)' }}>({fld.data_type})</span>
-                                      {fld.is_required && <span style={{ color: '#ef4444', fontWeight: 700 }}>*</span>}
+                                    <div key={fldId} className="bg-canvas border border-solid border-line px-2.5 py-1 rounded-md text-xs flex items-center gap-1.5">
+                                      <Tag size={10} className="text-accent shrink-0" />
+                                      <strong className="text-ink">{fld.field_name}</strong>
+                                      <span className="text-muted">({fld.data_type})</span>
+                                      {fld.is_required && <span className="text-red-500 font-bold">*</span>}
 
                                       <button
                                         type="button"
                                         onClick={() => setEditingField({ stageId: stg.id, fieldId: fldId, field_name: fld.field_name, data_type: fld.data_type || 'TEXT', is_required: !!fld.is_required })}
-                                        style={{ background: 'transparent', border: 'none', color: 'var(--accent-color, #2563eb)', cursor: 'pointer', padding: '0 2px', fontSize: '0.7rem' }}
+                                        className="bg-transparent border-0 text-accent cursor-pointer px-0.5 text-[0.7rem]"
                                         title="Edit Field"
                                       >
                                         ✏️
@@ -1452,7 +1456,7 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
                                       <button
                                         type="button"
                                         onClick={() => handleDeleteStageField(stg.id, fld.id || fldId)}
-                                        style={{ background: 'transparent', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '0 2px', fontSize: '0.7rem' }}
+                                        className="bg-transparent border-0 text-red-500 cursor-pointer px-0.5 text-[0.7rem]"
                                         title="Delete Field"
                                       >
                                         ✕
@@ -1464,18 +1468,18 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
                             )}
 
                             {/* Add New Field to Stage */}
-                            <form onSubmit={(e) => handleAddStageField(stg.id, e)} style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                            <form onSubmit={(e) => handleAddStageField(stg.id, e)} className="flex gap-1.5 items-center flex-wrap">
                               <input
                                 type="text"
                                 placeholder="+ Field Name (e.g. Batch Code, Heat No)"
                                 value={fieldForm.field_name}
                                 onChange={e => setFieldForm({ ...fieldForm, field_name: e.target.value })}
-                                style={{ padding: '0.3rem 0.6rem', background: 'var(--bg-primary, #f8fafc)', border: '1px solid var(--border-strong, #cbd5e1)', borderRadius: '6px', color: 'var(--text-primary, #0f172a)', fontSize: '0.75rem', minWidth: '180px' }}
+                                className="px-2.5 py-1 bg-canvas border border-solid border-line-strong rounded-md text-ink text-xs min-w-[180px]"
                               />
                               <select
                                 value={fieldForm.data_type}
                                 onChange={e => setFieldForm({ ...fieldForm, data_type: e.target.value })}
-                                style={{ padding: '0.3rem 0.5rem', background: 'var(--bg-primary, #f8fafc)', border: '1px solid var(--border-strong, #cbd5e1)', borderRadius: '6px', color: 'var(--text-primary, #0f172a)', fontSize: '0.75rem' }}
+                                className="px-2 py-1 bg-canvas border border-solid border-line-strong rounded-md text-ink text-xs"
                               >
                                 <option value="TEXT">TEXT Input</option>
                                 <option value="NUMBER">NUMBER Value</option>
@@ -1483,17 +1487,18 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
                                 <option value="FILE">FILE / Document Upload</option>
                                 <option value="DATE">DATE Selector</option>
                               </select>
-                              <label style={{ fontSize: '0.75rem', color: 'var(--text-secondary, #64748b)', display: 'flex', alignItems: 'center', gap: '0.3rem', cursor: 'pointer' }}>
+                              <label className="text-xs text-muted flex items-center gap-1 cursor-pointer">
                                 <input
                                   type="checkbox"
                                   checked={fieldForm.is_required}
                                   onChange={e => setFieldForm({ ...fieldForm, is_required: e.target.checked })}
+                                  className="border-0 accent-blue-600 cursor-pointer"
                                 />
                                 Mandatory / Required*
                               </label>
                               <button
                                 type="submit"
-                                style={{ padding: '0.3rem 0.75rem', background: 'var(--accent-color, #2563eb)', border: 'none', borderRadius: '6px', color: '#fff', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer' }}
+                                className="px-3 py-1 bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] hover:opacity-90 border-0 rounded-md text-xs font-semibold cursor-pointer transition-opacity"
                               >
                                 + Add Field
                               </button>
@@ -1508,19 +1513,30 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
             </div>
 
             {/* Add New Stage & Assignment Form */}
-            <form onSubmit={handleSaveStage} style={{ background: 'var(--bg-primary, #f8fafc)', padding: '1rem', borderRadius: '10px', border: '1px solid var(--border-light, #e2e8f0)' }}>
-              <h3 style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--accent-color, #2563eb)', marginTop: 0, marginBottom: '0.75rem' }}>
+            <form onSubmit={handleSaveStage} className="bg-canvas p-4 rounded-[10px] border border-solid border-line">
+              <h3 className="text-[0.95rem] font-semibold text-accent m-0 mb-3 tabular-nums">
                 + Add Stage #{(selectedWfForStages.stages?.length || 0) + 1} & Assign Work Roles
               </h3>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '0.75rem' }}>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
                 <div>
-                  <label style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)', display: 'block', marginBottom: '0.2rem' }}>Stage Name</label>
-                  <input type="text" required value={stageForm.stage_name} onChange={e => setStageForm({ ...stageForm, stage_name: e.target.value })} placeholder="e.g. Cutting / Welding / Quality Test" style={{ width: '100%', padding: '0.5rem', background: 'var(--bg-surface, #ffffff)', border: '1px solid var(--border-strong, #cbd5e1)', borderRadius: '6px', color: 'var(--text-primary, #0f172a)', fontSize: '0.85rem' }} />
+                  <label className="text-[0.8rem] text-muted block mb-1">Stage Name</label>
+                  <input
+                    type="text"
+                    required
+                    value={stageForm.stage_name}
+                    onChange={e => setStageForm({ ...stageForm, stage_name: e.target.value })}
+                    placeholder="e.g. Cutting / Welding / Quality Test"
+                    className="w-full box-border p-2 bg-surface border border-solid border-line-strong rounded-md text-ink text-[0.85rem] outline-none focus:border-accent"
+                  />
                 </div>
                 <div>
-                  <label style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)', display: 'block', marginBottom: '0.2rem' }}>Execution Type</label>
-                  <select value={stageForm.execution_type} onChange={e => setStageForm({ ...stageForm, execution_type: e.target.value })} style={{ width: '100%', padding: '0.5rem', background: 'var(--bg-surface, #ffffff)', border: '1px solid var(--border-strong, #cbd5e1)', borderRadius: '6px', color: 'var(--text-primary, #0f172a)', fontSize: '0.85rem' }}>
+                  <label className="text-[0.8rem] text-muted block mb-1">Execution Type</label>
+                  <select
+                    value={stageForm.execution_type}
+                    onChange={e => setStageForm({ ...stageForm, execution_type: e.target.value })}
+                    className="w-full box-border p-2 bg-surface border border-solid border-line-strong rounded-md text-ink text-[0.85rem] outline-none focus:border-accent"
+                  >
                     <option value="SEQUENTIAL">SEQUENTIAL (Step by Step)</option>
                     <option value="PARALLEL">PARALLEL (Simultaneous Execution)</option>
                     <option value="CONDITIONAL_BRANCH">CONDITIONAL BRANCH</option>
@@ -1529,15 +1545,19 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
               </div>
 
               {/* Work Assignment Rules */}
-              <div style={{ background: 'rgba(59, 130, 246, 0.05)', border: '1px dashed var(--border-strong, #cbd5e1)', padding: '0.75rem', borderRadius: '8px', marginBottom: '0.75rem' }}>
-                <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--accent-color, #2563eb)', display: 'block', marginBottom: '0.4rem' }}>
+              <div className="bg-blue-500/5 border border-dashed border-line-strong p-3 rounded-lg mb-3">
+                <label className="text-[0.8rem] font-semibold text-accent block mb-1.5">
                   👷 Who Will Perform The Work At This Stage? (Work Assignment)
                 </label>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label style={{ fontSize: '0.75rem', color: 'var(--text-secondary, #64748b)', display: 'block', marginBottom: '0.2rem' }}>Assignee Rule</label>
-                    <select value={stageForm.assignee_type} onChange={e => setStageForm({ ...stageForm, assignee_type: e.target.value })} style={{ width: '100%', padding: '0.5rem', background: 'var(--bg-surface, #ffffff)', border: '1px solid var(--border-strong, #cbd5e1)', borderRadius: '6px', color: 'var(--text-primary, #0f172a)', fontSize: '0.85rem' }}>
+                    <label className="text-xs text-muted block mb-1">Assignee Rule</label>
+                    <select
+                      value={stageForm.assignee_type}
+                      onChange={e => setStageForm({ ...stageForm, assignee_type: e.target.value })}
+                      className="w-full box-border p-2 bg-surface border border-solid border-line-strong rounded-md text-ink text-[0.85rem] outline-none focus:border-accent"
+                    >
                       <option value="BY_DESIGNATION">Assign By Designation (All employees of designation)</option>
                       <option value="SPECIFIC_EMPLOYEE">Assign Specific Employee</option>
                       <option value="REPORTING_MANAGER">Reporting Manager</option>
@@ -1546,8 +1566,12 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
 
                   {stageForm.assignee_type === 'BY_DESIGNATION' && (
                     <div>
-                      <label style={{ fontSize: '0.75rem', color: 'var(--text-secondary, #64748b)', display: 'block', marginBottom: '0.2rem' }}>Assigned Worker Designation</label>
-                      <select value={stageForm.assigned_designation_id} onChange={e => setStageForm({ ...stageForm, assigned_designation_id: e.target.value })} style={{ width: '100%', padding: '0.5rem', background: 'var(--bg-surface, #ffffff)', border: '1px solid var(--border-strong, #cbd5e1)', borderRadius: '6px', color: 'var(--text-primary, #0f172a)', fontSize: '0.85rem' }}>
+                      <label className="text-xs text-muted block mb-1">Assigned Worker Designation</label>
+                      <select
+                        value={stageForm.assigned_designation_id}
+                        onChange={e => setStageForm({ ...stageForm, assigned_designation_id: e.target.value })}
+                        className="w-full box-border p-2 bg-surface border border-solid border-line-strong rounded-md text-ink text-[0.85rem] outline-none focus:border-accent"
+                      >
                         <option value="">-- Select Worker Designation --</option>
                         {designations.map(d => <option key={d.id} value={d.id}>{d.designation_name} ({d.designation_level})</option>)}
                       </select>
@@ -1555,8 +1579,8 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
                   )}
 
                   {stageForm.assignee_type === 'SPECIFIC_EMPLOYEE' && (
-                    <div style={{ gridColumn: 'span 2' }}>
-                      <label style={{ fontSize: '0.75rem', color: 'var(--text-secondary, #64748b)', display: 'block', marginBottom: '0.2rem', fontWeight: 600 }}>
+                    <div className="sm:col-span-2">
+                      <label className="text-xs text-muted block mb-1 font-semibold">
                         Assigned Employee(s) — Search & Select (Multiple Selection Allowed)
                       </label>
                       <StageEmployeeMultiSelect
@@ -1577,10 +1601,10 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
               </div>
 
               {/* TAT & Sign-off */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '0.75rem' }}>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
                 <div>
-                  <label style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)', display: 'block', marginBottom: '0.2rem' }}>Target TAT (Turnaround Time)</label>
-                  <div style={{ display: 'flex', gap: '0.4rem' }}>
+                  <label className="text-[0.8rem] text-muted block mb-1">Target TAT (Turnaround Time)</label>
+                  <div className="flex gap-1.5">
                     <input
                       type="number"
                       min="1"
@@ -1588,12 +1612,12 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
                       value={stageForm.tat_value || ''}
                       onChange={e => setStageForm({ ...stageForm, tat_value: Number(e.target.value) })}
                       placeholder="e.g. 15, 30, 24"
-                      style={{ flex: 1, padding: '0.5rem', background: 'var(--bg-surface, #ffffff)', border: '1px solid var(--border-strong, #cbd5e1)', borderRadius: '6px', color: 'var(--text-primary, #0f172a)', fontSize: '0.85rem' }}
+                      className="flex-1 box-border p-2 bg-surface border border-solid border-line-strong rounded-md text-ink text-[0.85rem] outline-none focus:border-accent tabular-nums"
                     />
                     <select
                       value={stageForm.tat_unit || 'HOURS'}
                       onChange={e => setStageForm({ ...stageForm, tat_unit: e.target.value })}
-                      style={{ padding: '0.5rem', background: 'var(--bg-surface, #ffffff)', border: '1px solid var(--border-strong, #cbd5e1)', borderRadius: '6px', color: 'var(--accent-color, #2563eb)', fontSize: '0.85rem', fontWeight: 600 }}
+                      className="p-2 bg-surface border border-solid border-line-strong rounded-md text-accent text-[0.85rem] font-semibold outline-none focus:border-accent"
                     >
                       <option value="MINUTES">Minutes (Mins)</option>
                       <option value="HOURS">Hours (Hrs)</option>
@@ -1602,8 +1626,12 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
                   </div>
                 </div>
                 <div>
-                  <label style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)', display: 'block', marginBottom: '0.2rem' }}>Approval Sign-off Required?</label>
-                  <select value={stageForm.approval_required ? 'YES' : 'NO'} onChange={e => setStageForm({ ...stageForm, approval_required: e.target.value === 'YES' })} style={{ width: '100%', padding: '0.5rem', background: 'var(--bg-surface, #ffffff)', border: '1px solid var(--border-strong, #cbd5e1)', borderRadius: '6px', color: 'var(--text-primary, #0f172a)', fontSize: '0.85rem' }}>
+                  <label className="text-[0.8rem] text-muted block mb-1">Approval Sign-off Required?</label>
+                  <select
+                    value={stageForm.approval_required ? 'YES' : 'NO'}
+                    onChange={e => setStageForm({ ...stageForm, approval_required: e.target.value === 'YES' })}
+                    className="w-full box-border p-2 bg-surface border border-solid border-line-strong rounded-md text-ink text-[0.85rem] outline-none focus:border-accent"
+                  >
                     <option value="NO">NO (Direct Completion)</option>
                     <option value="YES">YES (Requires Manager/Quality Sign-off)</option>
                   </select>
@@ -1611,24 +1639,37 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
               </div>
 
               {stageForm.approval_required && (
-                <div style={{ marginBottom: '0.75rem' }}>
-                  <label style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)', display: 'block', marginBottom: '0.2rem' }}>Approver Designation (Sign-off Authority)</label>
-                  <select value={stageForm.approver_designation_id} onChange={e => setStageForm({ ...stageForm, approver_designation_id: e.target.value })} style={{ width: '100%', padding: '0.5rem', background: 'var(--bg-surface, #ffffff)', border: '1px solid var(--border-strong, #cbd5e1)', borderRadius: '6px', color: 'var(--text-primary, #0f172a)', fontSize: '0.85rem' }}>
+                <div className="mb-3">
+                  <label className="text-[0.8rem] text-muted block mb-1">Approver Designation (Sign-off Authority)</label>
+                  <select
+                    value={stageForm.approver_designation_id}
+                    onChange={e => setStageForm({ ...stageForm, approver_designation_id: e.target.value })}
+                    className="w-full box-border p-2 bg-surface border border-solid border-line-strong rounded-md text-ink text-[0.85rem] outline-none focus:border-accent"
+                  >
                     <option value="">-- Select Approver Designation --</option>
                     {designations.map(d => <option key={d.id} value={d.id}>{d.designation_name} ({d.designation_level})</option>)}
                   </select>
                 </div>
               )}
 
-              <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
-                <button type="submit" style={{ padding: '0.5rem 1.2rem', background: '#10b981', border: 'none', borderRadius: '6px', color: '#fff', fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer' }}>
+              <div className="flex gap-2 justify-end">
+                <button
+                  type="submit"
+                  className="px-5 py-2 bg-emerald-500 hover:bg-emerald-600 border-0 rounded-md text-white font-semibold text-[0.85rem] cursor-pointer transition-colors"
+                >
                   + Save Stage & Work Assignment
                 </button>
               </div>
             </form>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1.25rem' }}>
-              <button onClick={() => setSelectedWfForStages(null)} className="btn-action-secondary">Done / Close</button>
+            <div className="flex justify-end mt-5">
+              <button
+                type="button"
+                onClick={() => setSelectedWfForStages(null)}
+                className="btn-action-secondary border border-solid border-line"
+              >
+                Done / Close
+              </button>
             </div>
           </div>
         </div>
@@ -1637,22 +1678,40 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
       {/* MODAL: ADD WORKFLOW */}
       {showAddWorkflowModal && (
         <div className="modal-overlay">
-          <div className="modal-card" style={{ padding: '1.5rem', width: '100%', maxWidth: '500px' }}>
-            <h2 style={{ fontSize: '1.3rem', fontWeight: 700, marginBottom: '1rem', color: 'var(--text-primary)' }}>Create Enterprise Workflow</h2>
-            {workflowError && <p role="alert" style={{ color: '#b91c1c' }}>{workflowError}</p>}
+          <div className="modal-card p-6 w-full max-w-[500px]">
+            <h2 className="text-[1.3rem] font-bold m-0 mb-4 text-ink">Create Enterprise Workflow</h2>
+            {workflowError && <p role="alert" className="m-0 mb-3 text-red-700 text-sm">{workflowError}</p>}
             <form onSubmit={handleCreateWorkflow}>
-              <div style={{ display: 'grid', gap: '1rem', marginBottom: '1rem' }}>
+              <div className="grid gap-4 mb-4">
                 <div>
-                  <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.3rem' }}>Workflow Name *</label>
-                  <input type="text" required value={workflowForm.workflow_name} onChange={e => setWorkflowForm({ ...workflowForm, workflow_name: e.target.value })} placeholder="e.g. Quality Inspection Process" style={{ width: '100%' }} />
+                  <label className="text-[0.85rem] text-muted block mb-1">Workflow Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={workflowForm.workflow_name}
+                    onChange={e => setWorkflowForm({ ...workflowForm, workflow_name: e.target.value })}
+                    placeholder="e.g. Quality Inspection Process"
+                    className="w-full box-border p-2 bg-surface border border-solid border-line-strong rounded-md text-ink text-[0.85rem] outline-none focus:border-accent"
+                  />
                 </div>
                 <div>
-                  <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.3rem' }}>Workflow Code (Prefix)</label>
-                  <input type="text" required value={workflowForm.workflow_code} onChange={e => setWorkflowForm({ ...workflowForm, workflow_code: e.target.value.toUpperCase() })} placeholder="e.g. WF-QUAL" style={{ width: '100%' }} />
+                  <label className="text-[0.85rem] text-muted block mb-1">Workflow Code (Prefix)</label>
+                  <input
+                    type="text"
+                    required
+                    value={workflowForm.workflow_code}
+                    onChange={e => setWorkflowForm({ ...workflowForm, workflow_code: e.target.value.toUpperCase() })}
+                    placeholder="e.g. WF-QUAL"
+                    className="w-full box-border p-2 bg-surface border border-solid border-line-strong rounded-md text-ink text-[0.85rem] outline-none focus:border-accent"
+                  />
                 </div>
                 <div>
-                  <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.3rem' }}>Category</label>
-                  <select value={workflowForm.category} onChange={e => setWorkflowForm({ ...workflowForm, category: e.target.value })} style={{ width: '100%' }}>
+                  <label className="text-[0.85rem] text-muted block mb-1">Category</label>
+                  <select
+                    value={workflowForm.category}
+                    onChange={e => setWorkflowForm({ ...workflowForm, category: e.target.value })}
+                    className="w-full box-border p-2 bg-surface border border-solid border-line-strong rounded-md text-ink text-[0.85rem] outline-none focus:border-accent"
+                  >
                     <option value="PRODUCTION">Production</option>
                     <option value="QUALITY">Quality & Testing</option>
                     <option value="PURCHASE">Purchase & Procurement</option>
@@ -1661,13 +1720,13 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
                     <option value="HR">HR</option>
                   </select>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.3rem' }}>Target Company / Tenant *</label>
+                    <label className="text-[0.85rem] text-muted block mb-1">Target Company / Tenant *</label>
                     <select
                       value={workflowForm.company_tenant || 'TNT00002'}
                       onChange={e => setWorkflowForm({ ...workflowForm, company_tenant: e.target.value })}
-                      style={{ width: '100%', padding: '0.5rem', background: 'var(--bg-surface, #ffffff)', border: '1px solid var(--border-strong, #cbd5e1)', borderRadius: '6px', color: 'var(--text-primary, #0f172a)', fontSize: '0.85rem' }}
+                      className="w-full box-border p-2 bg-surface border border-solid border-line-strong rounded-md text-ink text-[0.85rem] outline-none focus:border-accent"
                     >
                       <option value="TNT00002">TNT00002 — New Swan Group</option>
                       <option value="TNT00001">TNT00001 — SuPuja Creations</option>
@@ -1675,7 +1734,7 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
                     </select>
                   </div>
                   <div>
-                    <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.3rem' }}>Assigned Branch / Plant *</label>
+                    <label className="text-[0.85rem] text-muted block mb-1">Assigned Branch / Plant *</label>
                     <UniversalBranchSelect
                       value={workflowForm.branch_code || 'All'}
                       onChange={val => setWorkflowForm({ ...workflowForm, branch_code: val })}
@@ -1687,18 +1746,40 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
                   </div>
                 </div>
                 <div>
-                  <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.3rem' }}>Planning Rule</label>
-                  <select value={workflowForm.planning_mode} disabled={workflowPending} onChange={e => setWorkflowForm({ ...workflowForm, planning_mode: e.target.value })} style={{ width: '100%', marginBottom: '0.5rem' }}>
+                  <label className="text-[0.85rem] text-muted block mb-1">Planning Rule</label>
+                  <select
+                    value={workflowForm.planning_mode}
+                    disabled={workflowPending}
+                    onChange={e => setWorkflowForm({ ...workflowForm, planning_mode: e.target.value })}
+                    className="w-full box-border p-2 mb-2 bg-surface border border-solid border-line-strong rounded-md text-ink text-[0.85rem] outline-none focus:border-accent"
+                  >
                     <option value="ACTUAL_PLUS_TAT">Actual Completion + TAT</option>
                     <option value="PLANNED_PLUS_TAT">Planned Completion + TAT</option>
                   </select>
-                  <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.3rem' }}>Description</label>
-                  <textarea value={workflowForm.description} onChange={e => setWorkflowForm({ ...workflowForm, description: e.target.value })} placeholder="Brief workflow purpose" style={{ width: '100%', minHeight: '60px' }} />
+                  <label className="text-[0.85rem] text-muted block mb-1">Description</label>
+                  <textarea
+                    value={workflowForm.description}
+                    onChange={e => setWorkflowForm({ ...workflowForm, description: e.target.value })}
+                    placeholder="Brief workflow purpose"
+                    className="w-full box-border p-2 min-h-[60px] bg-surface border border-solid border-line-strong rounded-md text-ink text-[0.85rem] outline-none focus:border-accent"
+                  />
                 </div>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1.5rem' }}>
-                <button type="button" onClick={() => setShowAddWorkflowModal(false)} className="btn-action-secondary">Cancel</button>
-                <button type="submit" disabled={workflowPending} className="btn-primary" style={{ borderRadius: '8px' }}>Publish Workflow (v1.0)</button>
+              <div className="flex justify-end gap-3 mt-6">
+                <button
+                  type="button"
+                  onClick={() => setShowAddWorkflowModal(false)}
+                  className="btn-action-secondary border border-solid border-line"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={workflowPending}
+                  className="btn-primary border border-solid border-transparent rounded-lg"
+                >
+                  Publish Workflow (v1.0)
+                </button>
               </div>
             </form>
           </div>

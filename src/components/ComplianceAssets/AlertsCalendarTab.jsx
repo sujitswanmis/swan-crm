@@ -152,18 +152,23 @@ export default function AlertsCalendarTab({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div className="flex flex-col gap-5">
       {/* Header Control */}
-      <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 800, fontSize: 15 }}>
-            <Calendar size={17} color="#ea580c" /> IST Renewal Calendar & Auto-Alert Engine (Next 90 Days)
-          </div>
-          <div style={{ fontSize: 12, color: 'var(--spc-view-muted, #64748b)', marginTop: 2 }}>
-            Triggers deduplicated alerts at <strong>60 / 30 / 15 / 7 / 1 days</strong> prior to expiry + Overdue escalation (IST).
+      <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex justify-between items-center flex-wrap gap-3">
+        <div className="flex items-center gap-3">
+          <span className="w-10 h-10 rounded-xl bg-orange-50 text-orange-600 inline-flex items-center justify-center shrink-0">
+            <Calendar size={18} />
+          </span>
+          <div>
+            <div className="font-bold text-[15px] text-[var(--spc-view-text,#0f172a)] tracking-tight">
+              IST Renewal Calendar & Auto-Alert Engine (Next 90 Days)
+            </div>
+            <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-0.5">
+              Triggers deduplicated alerts at <strong>60 / 30 / 15 / 7 / 1 days</strong> prior to expiry + Overdue escalation (IST).
+            </div>
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div className="flex gap-2 flex-wrap items-center">
           {canExport && (
             <button
               type="button"
@@ -171,7 +176,7 @@ export default function AlertsCalendarTab({
                 await exportAlertsCalendarExcel({ upcomingTimeline, alertLogs: filteredAlertLogs });
                 onToast('Exported 90-Day Watchlist & Alert Logs Excel.', 'success');
               }}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '8px 12px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', background: 'transparent', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] text-xs font-semibold cursor-pointer transition-colors"
             >
               <Download size={14} /> Export Excel
             </button>
@@ -180,7 +185,7 @@ export default function AlertsCalendarTab({
             <button
               type="button"
               onClick={onOpenImport}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '8px 12px', borderRadius: 8, border: '1px solid #0f766e', background: '#f0fdfa', color: '#0f766e', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold cursor-pointer transition-colors"
             >
               <Upload size={14} /> Import Excel
             </button>
@@ -190,7 +195,7 @@ export default function AlertsCalendarTab({
               type="button"
               disabled={running}
               onClick={handleRunSweep}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 8, border: 'none', background: '#ea580c', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border-0 bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors disabled:opacity-60"
             >
               <PlayCircle size={14} /> {running ? 'Scanning IST Dates...' : 'Run Alert Check Now'}
             </button>
@@ -198,44 +203,68 @@ export default function AlertsCalendarTab({
         </div>
       </div>
 
-      {/* 90-Day Watchlist */}
-      <section style={{ padding: 12, border: '1px solid var(--border-light, #dbe2ea)', borderRadius: 12 }}>
+      {/* Monthly Calendar */}
+      <section className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
         <div className={styles.toolbar}>
-          <strong>Monthly calendar · IST</strong>
-          <input type="month" aria-label="Calendar month" value={month} onChange={e => {
-            if (e.target.value) { setMonth(e.target.value); setDay(''); }
-          }} />
-          <span>Choose a date to filter the list</span>
-          {day && <button type="button" onClick={() => setDay('')}>Show 90 days</button>}
+          <strong className="text-[13px] font-bold text-[var(--spc-view-text,#0f172a)]">Monthly calendar · IST</strong>
+          <input
+            type="month"
+            aria-label="Calendar month"
+            value={month}
+            onChange={e => {
+              if (e.target.value) { setMonth(e.target.value); setDay(''); }
+            }}
+            className="px-2.5 py-1.5 rounded-lg border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+          />
+          <span className="text-xs text-[var(--spc-view-muted,#64748b)]">Choose a date to filter the list</span>
+          {day && (
+            <button
+              type="button"
+              onClick={() => setDay('')}
+              className="ml-auto px-2.5 py-1 rounded-lg border border-solid border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold cursor-pointer transition-colors"
+            >
+              Show 90 days
+            </button>
+          )}
         </div>
-        <div className={styles.calendar}>
-          {['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(label => <strong key={label}>{label}</strong>)}
-          {Array.from({ length: offset }, (_, i) => <span key={`gap${i}`} />)}
-          {Array.from({ length: count }, (_, i) => {
-            const key = `${month}-${String(i + 1).padStart(2, '0')}`;
-            const total = counts.get(key);
-            return <button type="button" key={key} disabled={!total} aria-pressed={key === day}
-              aria-label={`${key} · ${total || 0} due`} onClick={() => setDay(key === day ? '' : key)}>
-              {i + 1}{total ? <strong style={{ display: 'block' }}>{total} due</strong> : null}
-            </button>;
-          })}
+        <div className="p-4">
+          <div className={styles.calendar}>
+            {['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(label => (
+              <strong key={label} className="text-[11px] font-semibold uppercase tracking-wider text-[var(--spc-view-muted,#64748b)] pb-1">{label}</strong>
+            ))}
+            {Array.from({ length: offset }, (_, i) => <span key={`gap${i}`} />)}
+            {Array.from({ length: count }, (_, i) => {
+              const key = `${month}-${String(i + 1).padStart(2, '0')}`;
+              const total = counts.get(key);
+              return <button type="button" key={key} disabled={!total} aria-pressed={key === day}
+                aria-label={`${key} · ${total || 0} due`} onClick={() => setDay(key === day ? '' : key)}>
+                <span className="tabular-nums">{i + 1}</span>
+                {total ? <strong className="block text-[10px] mt-0.5 tabular-nums">{total} due</strong> : null}
+              </button>;
+            })}
+          </div>
         </div>
       </section>
 
-      <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 16 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
-          <h3 style={{ margin: 0, fontSize: 14, fontWeight: 700 }}>{day ? formatISTDate(day) : 'Due within 90 days / overdue'} ({upcomingTimeline.length})</h3>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <div className="flex justify-between items-center flex-wrap gap-3 pb-4 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)]">
+          <h3 className="m-0 text-[15px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">
+            {day ? formatISTDate(day) : 'Due within 90 days / overdue'}
+            <span className="ml-2 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#475569)] tabular-nums">
+              {upcomingTimeline.length}
+            </span>
+          </h3>
+          <div className="flex gap-2 flex-wrap items-center">
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search title, category, branch..."
-              style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', fontSize: 12, width: 210, background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)' }}
+              className="px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] text-xs w-[220px] bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
             />
             <select
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
-              style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', fontSize: 12, background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)' }}
+              className="px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] text-xs bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
             >
               <option value="ALL">All Types</option>
               <option value="COMPLIANCE">Licenses &amp; Contracts</option>
@@ -246,72 +275,77 @@ export default function AlertsCalendarTab({
           </div>
         </div>
         {upcomingTimeline.length === 0 ? (
-          <div style={{ padding: 20, textAlign: 'center', color: 'var(--spc-view-muted, #64748b)', fontSize: 13 }}>
+          <div className="p-8 text-center rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 text-[var(--spc-view-muted,#64748b)] text-[13px]">
             No matching renewals or bills for this period.
           </div>
         ) : (
-          <div style={{ border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10, overflow: 'hidden' }}>
-            <div style={watchView.props.view === 'tiles' ? { overflow: 'visible' } : { overflow: 'auto', maxHeight: 'calc(100vh - 360px)', minHeight: 180 }}>
+          <div className="border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl overflow-hidden">
+            <div className={watchView.props.view === 'tiles' ? 'overflow-visible' : 'overflow-auto max-h-[calc(100vh-360px)] min-h-[180px]'}>
               <MobileTableView {...watchView.props}>
-              <table data-column-resize-managed="true" style={{ tableLayout: 'fixed', width: '100%', minWidth: watchTotalMinWidth, borderCollapse: 'collapse', fontSize: 12 }}>
+              <table data-column-resize-managed="true" className="table-fixed w-full border-collapse text-xs" style={{ minWidth: watchTotalMinWidth }}>
                 <thead>
-                  <tr style={{ textAlign: 'left', color: 'var(--spc-view-muted, #64748b)' }}>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', width: watchResize.colWidths.item, minWidth: WATCH_MIN_WIDTHS.item }}>
+                  <tr className="bg-[var(--spc-view-raised,#f8fafc)] text-left text-[11px] font-semibold uppercase tracking-wider text-[var(--spc-view-muted,#64748b)]">
+                    <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: watchResize.colWidths.item, minWidth: WATCH_MIN_WIDTHS.item }}>
                       Title &amp; Category
                       <ColumnResizer colKey="item" isResizing={watchResize.resizingCol === 'item'} onResizeStart={watchResize.handleResizeStart} onReset={watchResize.resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', width: watchResize.colWidths.type, minWidth: WATCH_MIN_WIDTHS.type }}>
+                    <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: watchResize.colWidths.type, minWidth: WATCH_MIN_WIDTHS.type }}>
                       Source Type
                       <ColumnResizer colKey="type" isResizing={watchResize.resizingCol === 'type'} onResizeStart={watchResize.handleResizeStart} onReset={watchResize.resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', width: watchResize.colWidths.due, minWidth: WATCH_MIN_WIDTHS.due }}>
+                    <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: watchResize.colWidths.due, minWidth: WATCH_MIN_WIDTHS.due }}>
                       Due Date (IST)
                       <ColumnResizer colKey="due" isResizing={watchResize.resizingCol === 'due'} onResizeStart={watchResize.handleResizeStart} onReset={watchResize.resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', width: watchResize.colWidths.owner, minWidth: WATCH_MIN_WIDTHS.owner }}>
+                    <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: watchResize.colWidths.owner, minWidth: WATCH_MIN_WIDTHS.owner }}>
                       Owner / Workflow
                       <ColumnResizer colKey="owner" isResizing={watchResize.resizingCol === 'owner'} onResizeStart={watchResize.handleResizeStart} onReset={watchResize.resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', textAlign: 'center', width: watchResize.colWidths.status, minWidth: WATCH_MIN_WIDTHS.status }}>
+                    <th className="px-3 py-2.5 text-center" style={{ ...STICKY_TH_BASE_STYLE, width: watchResize.colWidths.status, minWidth: WATCH_MIN_WIDTHS.status }}>
                       Health
                       <ColumnResizer colKey="status" isResizing={watchResize.resizingCol === 'status'} onResizeStart={watchResize.handleResizeStart} onReset={watchResize.resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', textAlign: 'right', minWidth: WATCH_MIN_WIDTHS.actions }}>
+                    <th className="px-3 py-2.5 text-right" style={{ ...STICKY_TH_BASE_STYLE, minWidth: WATCH_MIN_WIDTHS.actions }}>
                       Quick Action
                     </th>
                   </tr>
                 </thead>
                 <tbody>
                   {watchPag.visibleRows.map((it) => (
-                    <tr key={it.id} style={{ borderBottom: '1px solid var(--spc-view-border, #e2e8f0)' }}>
-                      <td style={{ padding: '9px 10px' }}>
-                        <div style={{ fontWeight: 700, color: 'var(--spc-view-ink, #0f172a)' }}>{it.title}</div>
-                        <div style={{ fontSize: 11, color: '#64748b' }}>{it.category} · {it.branch_name}</div>
+                    <tr key={it.id} className="border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)] hover:bg-[var(--spc-view-info-bg,#f8fafc)] transition-colors">
+                      <td className="px-3 py-2.5">
+                        <div className="font-semibold text-[var(--spc-view-text,#0f172a)]">{it.title}</div>
+                        <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-0.5">{it.category} · {it.branch_name}</div>
                       </td>
-                      <td style={{ padding: '9px 10px', fontSize: 11, fontWeight: 700 }}>
-                        {it._isMonthlyBill ? 'Monthly Bill' : it._isAsset ? 'Asset / SIM' : 'Compliance'}
+                      <td className="px-3 py-2.5 text-[11px] font-semibold">
+                        <span className="px-2 py-0.5 rounded-md bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#475569)]">
+                          {it._isMonthlyBill ? 'Monthly Bill' : it._isAsset ? 'Asset / SIM' : 'Compliance'}
+                        </span>
                       </td>
-                      <td style={{ padding: '9px 10px', fontWeight: 700, whiteSpace: 'nowrap' }}>{formatISTDate(it.expiry_date)}</td>
-                      <td style={{ padding: '9px 10px', fontSize: 11 }}>
-                        <div>{it.owner_name || it.owner_email || 'Admin'}</div>
-                        <div style={{ fontSize: 10, color: '#64748b' }}>{it.workflow_status}</div>
+                      <td className="px-3 py-2.5 font-semibold whitespace-nowrap tabular-nums">{formatISTDate(it.expiry_date)}</td>
+                      <td className="px-3 py-2.5 text-[11px]">
+                        <div className="font-medium text-[var(--spc-view-text,#0f172a)]">{it.owner_name || it.owner_email || 'Admin'}</div>
+                        <div className="text-[10px] text-[var(--spc-view-muted,#64748b)]">{it.workflow_status}</div>
                       </td>
-                      <td style={{ padding: '9px 10px', textAlign: 'center' }}>
-                        <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: 99, fontSize: 11, fontWeight: 800, background: it.health.bg, color: it.health.color, border: `1px solid ${it.health.border}` }}>
+                      <td className="px-3 py-2.5 text-center">
+                        <span
+                          className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold border border-solid whitespace-nowrap"
+                          style={{ background: it.health.bg, color: it.health.color, borderColor: it.health.border }}
+                        >
                           {it.health.label}
                         </span>
                       </td>
-                      <td style={{ padding: '9px 10px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      <td className="px-3 py-2.5 text-right whitespace-nowrap">
                         {it._isMonthlyBill && onGoTab ? (
-                          <button type="button" onClick={() => onGoTab('monthly_billing')} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 9px', borderRadius: 7, border: '1px solid #047857', background: '#ecfdf5', color: '#047857', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>
+                          <button type="button" onClick={() => onGoTab('monthly_billing')} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-solid border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-semibold cursor-pointer transition-colors">
                             <CreditCard size={11} /> Pay Bill
                           </button>
                         ) : canWrite && !it._milestone && !it._isAsset && !it._isMonthlyBill && it.workflow_status !== 'RENEWAL_IN_PROGRESS' ? (
-                          <button type="button" onClick={() => handleMarkInProgress(it)} style={{ padding: '4px 9px', borderRadius: 7, border: '1px solid #cbd5e1', background: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>
+                          <button type="button" onClick={() => handleMarkInProgress(it)} className="px-2.5 py-1 rounded-lg border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] text-[11px] font-semibold cursor-pointer transition-colors">
                             Mark In-Progress
                           </button>
                         ) : (
-                          <span style={{ fontSize: 11, color: '#94a3b8' }}>—</span>
+                          <span className="text-[11px] text-[var(--spc-view-muted,#94a3b8)]">—</span>
                         )}
                       </td>
                     </tr>
@@ -320,85 +354,96 @@ export default function AlertsCalendarTab({
               </table>
               </MobileTableView>
             </div>
-            <StandardTablePagination
-              currentPage={watchPag.currentPage}
-              totalRecords={watchPag.totalRecords}
-              pageSize={watchPag.pageSize}
-              onPageChange={watchPag.onPageChange}
-              onPageSizeChange={watchPag.onPageSizeChange}
-            />
+            <div className="border-0 border-t border-solid border-[var(--spc-view-border,#e2e8f0)] px-3 py-1">
+              <StandardTablePagination
+                currentPage={watchPag.currentPage}
+                totalRecords={watchPag.totalRecords}
+                pageSize={watchPag.pageSize}
+                onPageChange={watchPag.onPageChange}
+                onPageSizeChange={watchPag.onPageSizeChange}
+              />
+            </div>
           </div>
         )}
       </div>
 
       {/* Sent Alert Logs */}
-      <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 16 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-            <Bell size={15} color="#4f46e5" />
-            <h3 style={{ margin: 0, fontSize: 14, fontWeight: 700 }}>Alert Dispatch Log ({filteredAlertLogs.length})</h3>
+      <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <div className="flex justify-between items-center flex-wrap gap-3 pb-4 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)]">
+          <div className="flex items-center gap-2.5">
+            <span className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 inline-flex items-center justify-center shrink-0">
+              <Bell size={15} />
+            </span>
+            <h3 className="m-0 text-[15px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">
+              Alert Dispatch Log
+              <span className="ml-2 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#475569)] tabular-nums">
+                {filteredAlertLogs.length}
+              </span>
+            </h3>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <div className="flex items-center gap-2 flex-wrap">
             <input
               value={logSearch}
               onChange={(e) => setLogSearch(e.target.value)}
               placeholder="Search dispatched alerts..."
-              style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', fontSize: 12, width: 210, background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)' }}
+              className="px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] text-xs w-[220px] bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
             />
             {dispatchView.toggle}
           </div>
         </div>
         {filteredAlertLogs.length === 0 ? (
-          <div style={{ fontSize: 12, color: 'var(--spc-view-muted, #64748b)' }}>No matching alert logs recorded yet.</div>
+          <div className="p-8 text-center rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 text-xs text-[var(--spc-view-muted,#64748b)]">No matching alert logs recorded yet.</div>
         ) : (
-          <div style={{ border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10, overflow: 'hidden' }}>
-            <div style={dispatchView.props.view === 'tiles' ? { overflow: 'visible' } : { overflow: 'auto', maxHeight: 300, minHeight: 140 }}>
+          <div className="border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl overflow-hidden">
+            <div className={dispatchView.props.view === 'tiles' ? 'overflow-visible' : 'overflow-auto max-h-[320px] min-h-[140px]'}>
               <MobileTableView {...dispatchView.props}>
-              <table data-column-resize-managed="true" style={{ tableLayout: 'fixed', width: '100%', minWidth: logTotalMinWidth, borderCollapse: 'collapse', fontSize: 12 }}>
+              <table data-column-resize-managed="true" className="table-fixed w-full border-collapse text-xs" style={{ minWidth: logTotalMinWidth }}>
                 <thead>
-                  <tr style={{ textAlign: 'left', color: 'var(--spc-view-muted, #64748b)', fontSize: 11 }}>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', width: logResize.colWidths.target, minWidth: LOG_MIN_WIDTHS.target }}>
+                  <tr className="bg-[var(--spc-view-raised,#f8fafc)] text-left text-[11px] font-semibold uppercase tracking-wider text-[var(--spc-view-muted,#64748b)]">
+                    <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: logResize.colWidths.target, minWidth: LOG_MIN_WIDTHS.target }}>
                       Alert Message
                       <ColumnResizer colKey="target" isResizing={logResize.resizingCol === 'target'} onResizeStart={logResize.handleResizeStart} onReset={logResize.resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', width: logResize.colWidths.stage, minWidth: LOG_MIN_WIDTHS.stage }}>
+                    <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: logResize.colWidths.stage, minWidth: LOG_MIN_WIDTHS.stage }}>
                       Stage
                       <ColumnResizer colKey="stage" isResizing={logResize.resizingCol === 'stage'} onResizeStart={logResize.handleResizeStart} onReset={logResize.resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', width: logResize.colWidths.channel, minWidth: LOG_MIN_WIDTHS.channel }}>
+                    <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: logResize.colWidths.channel, minWidth: LOG_MIN_WIDTHS.channel }}>
                       Channel
                       <ColumnResizer colKey="channel" isResizing={logResize.resizingCol === 'channel'} onResizeStart={logResize.handleResizeStart} onReset={logResize.resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', width: logResize.colWidths.recipient, minWidth: LOG_MIN_WIDTHS.recipient }}>
+                    <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: logResize.colWidths.recipient, minWidth: LOG_MIN_WIDTHS.recipient }}>
                       Recipient
                       <ColumnResizer colKey="recipient" isResizing={logResize.resizingCol === 'recipient'} onResizeStart={logResize.handleResizeStart} onReset={logResize.resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', minWidth: LOG_MIN_WIDTHS.sent }}>
+                    <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, minWidth: LOG_MIN_WIDTHS.sent }}>
                       Sent On (IST)
                     </th>
                   </tr>
                 </thead>
                 <tbody>
                   {logPag.visibleRows.map((log) => (
-                    <tr key={log.id} style={{ borderBottom: '1px solid var(--spc-view-border, #e2e8f0)' }}>
-                      <td style={{ padding: '8px 10px', fontWeight: 600 }}>{log.message_preview || log.target_title}</td>
-                      <td style={{ padding: '8px 10px', fontSize: 11 }}>{log.trigger_stage}</td>
-                      <td style={{ padding: '8px 10px', fontSize: 11 }}>{log.channel} · {log.delivery_status}</td>
-                      <td style={{ padding: '8px 10px', fontSize: 11 }}>{log.recipient_name || log.recipient_email || 'Admin'}</td>
-                      <td style={{ padding: '8px 10px', fontSize: 11, whiteSpace: 'nowrap' }}>{formatISTDate(log.sent_at)}</td>
+                    <tr key={log.id} className="border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)] hover:bg-[var(--spc-view-info-bg,#f8fafc)] transition-colors">
+                      <td className="px-3 py-2.5 font-medium text-[var(--spc-view-text,#0f172a)]">{log.message_preview || log.target_title}</td>
+                      <td className="px-3 py-2.5 text-[11px] font-semibold">{log.trigger_stage}</td>
+                      <td className="px-3 py-2.5 text-[11px] text-[var(--spc-view-muted,#475569)]">{log.channel} · {log.delivery_status}</td>
+                      <td className="px-3 py-2.5 text-[11px]">{log.recipient_name || log.recipient_email || 'Admin'}</td>
+                      <td className="px-3 py-2.5 text-[11px] whitespace-nowrap tabular-nums text-[var(--spc-view-muted,#64748b)]">{formatISTDate(log.sent_at)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
               </MobileTableView>
             </div>
-            <StandardTablePagination
-              currentPage={logPag.currentPage}
-              totalRecords={logPag.totalRecords}
-              pageSize={logPag.pageSize}
-              onPageChange={logPag.onPageChange}
-              onPageSizeChange={logPag.onPageSizeChange}
-            />
+            <div className="border-0 border-t border-solid border-[var(--spc-view-border,#e2e8f0)] px-3 py-1">
+              <StandardTablePagination
+                currentPage={logPag.currentPage}
+                totalRecords={logPag.totalRecords}
+                pageSize={logPag.pageSize}
+                onPageChange={logPag.onPageChange}
+                onPageSizeChange={logPag.onPageSizeChange}
+              />
+            </div>
           </div>
         )}
       </div>

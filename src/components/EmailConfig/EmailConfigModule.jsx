@@ -1,6 +1,7 @@
 'use client';
+import WorkspaceDataTable from '@/components/common/WorkspaceDataTable';
 
-import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
+import { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { 
   Mail, Save, Plus, Trash2, Edit3, Send, CheckCircle2, AlertCircle, 
@@ -11,7 +12,7 @@ import {
   Repeat, Zap, Filter, Megaphone, Calendar
 } from 'lucide-react';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
-import { CRMTabs } from '@/components/common/CRMDesignSystem';
+import { CRMTabs, useCRMPageSize, useCRMPageSizeOptions } from '@/components/common/CRMDesignSystem';
 import EmailCampaignStudio from '@/components/EmailConfig/EmailCampaignStudio';
 import EmailDailyDigestPanel from '@/components/EmailConfig/EmailDailyDigestPanel';
 import { 
@@ -532,6 +533,7 @@ export default function EmailConfigModule({
     }
     return 12;
   });
+  const templatePageSizes = useCRMPageSizeOptions(templatePerPage);
   const [templatePage, setTemplatePage] = useState(1);
   const [templateViewMode, setTemplateViewMode] = useState(() => {
     if (typeof window !== 'undefined') {
@@ -542,27 +544,6 @@ export default function EmailConfigModule({
   const [deletingBulkTemplates, setDeletingBulkTemplates] = useState(false);
   const [seedingTemplates, setSeedingTemplates] = useState(false);
   const [duplicatingTemplateId, setDuplicatingTemplateId] = useState(null);
-
-  // Column Resizing for Template Table View (Mandatory Lead Data Table Rule)
-  const [emailColWidths, setEmailColWidths] = useState(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localStorage.getItem('crm_email_templates_col_widths');
-        if (saved) return JSON.parse(saved);
-      } catch (e) {}
-    }
-    return {
-      select: 50,
-      name: 180,
-      branch: 140,
-      category: 120,
-      stage: 120,
-      subject: 200,
-      preview: 250,
-      actions: 160
-    };
-  });
-  const [resizingCol, setResizingCol] = useState(null);
 
   // Automations & CRM Stages State
   const [stages, setStages] = useState(() => {
@@ -616,76 +597,9 @@ export default function EmailConfigModule({
   const [autoStatusFilter, setAutoStatusFilter] = useState('ALL');
   const [autoFrequencyFilter, setAutoFrequencyFilter] = useState('ALL');
   const [autoPage, setAutoPage] = useState(1);
-  const [autoPageSize, setAutoPageSize] = useState(15);
+  const [autoPageSize, setAutoPageSize] = useCRMPageSize(setAutoPage);
   const [autoTableView, setAutoTableView] = useTableViewPreference('EmailConfig-Automations-1');
   const [logTableView, setLogTableView] = useTableViewPreference('EmailConfig/EmailConfigModule-1');
-
-  // Column Resizing for Automations Table (Mandatory Lead Data Pattern)
-  const [autoColWidths, setAutoColWidths] = useState(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localStorage.getItem('crm_email_automations_col_widths');
-        if (saved) return JSON.parse(saved);
-      } catch (e) {}
-    }
-    return {
-      company: 130,
-      stage: 260,
-      template: 240,
-      frequency: 140,
-      status: 120,
-      actions: 140
-    };
-  });
-  const [resizingAutoCol, setResizingAutoCol] = useState(null);
-
-  const handleAutoColResizeMouseDown = (e, colKey) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const startX = e.clientX;
-    const startWidth = autoColWidths[colKey] || 150;
-    setResizingAutoCol(colKey);
-
-    const onMouseMove = (moveEvent) => {
-      const deltaX = moveEvent.clientX - startX;
-      const minW = 80;
-      const newWidth = Math.max(minW, startWidth + deltaX);
-      setAutoColWidths(prev => {
-        const updated = { ...prev, [colKey]: newWidth };
-        try {
-          localStorage.setItem('crm_email_automations_col_widths', JSON.stringify(updated));
-        } catch (err) {}
-        return updated;
-      });
-    };
-
-    const onMouseUp = () => {
-      setResizingAutoCol(null);
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('mouseup', onMouseUp);
-    };
-
-    window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('mouseup', onMouseUp);
-  };
-
-  const handleResetAutoColWidth = (colKey) => {
-    const defaults = {
-      company: 130,
-      stage: 260,
-      template: 240,
-      frequency: 140,
-      status: 120,
-      actions: 140
-    };
-    setAutoColWidths(prev => {
-      const updated = { ...prev, [colKey]: defaults[colKey] || 150 };
-      try {
-        localStorage.setItem('crm_email_automations_col_widths', JSON.stringify(updated));
-      } catch (e) {}
-      return updated;
-    });
-  };
 
   // Logs State
   const [logs, setLogs] = useState([]);
@@ -696,7 +610,7 @@ export default function EmailConfigModule({
   const [logCustomTo, setLogCustomTo] = useState('');
   const [logModuleFilter, setLogModuleFilter] = useState('ALL');
   const [logPage, setLogPage] = useState(1);
-  const [logPageSize, setLogPageSize] = useState(15);
+  const [logPageSize, setLogPageSize] = useCRMPageSize(setLogPage);
 
   // Test Email State (Tab 4)
   const [testEmailRecipient, setTestEmailRecipient] = useState('');
@@ -1046,57 +960,6 @@ export default function EmailConfigModule({
     } finally {
       setTestModalSending(false);
     }
-  };
-
-  // --- Column Resize Handlers for Table (Mandatory Lead Data Pattern) ---
-  const handleColumnResizeMouseDown = (e, colKey) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const startX = e.clientX;
-    const startWidth = emailColWidths[colKey] || 150;
-    setResizingCol(colKey);
-
-    const onMouseMove = (moveEvent) => {
-      const deltaX = moveEvent.clientX - startX;
-      const minW = colKey === 'select' ? 40 : 80;
-      const newWidth = Math.max(minW, startWidth + deltaX);
-      setEmailColWidths(prev => {
-        const updated = { ...prev, [colKey]: newWidth };
-        try {
-          localStorage.setItem('crm_email_templates_col_widths', JSON.stringify(updated));
-        } catch (err) {}
-        return updated;
-      });
-    };
-
-    const onMouseUp = () => {
-      setResizingCol(null);
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('mouseup', onMouseUp);
-    };
-
-    window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('mouseup', onMouseUp);
-  };
-
-  const handleResetColumnWidth = (colKey) => {
-    const defaults = {
-      select: 50,
-      name: 180,
-      branch: 140,
-      category: 120,
-      stage: 120,
-      subject: 200,
-      preview: 250,
-      actions: 120
-    };
-    setEmailColWidths(prev => {
-      const updated = { ...prev, [colKey]: defaults[colKey] || 150 };
-      try {
-        localStorage.setItem('crm_email_templates_col_widths', JSON.stringify(updated));
-      } catch (e) {}
-      return updated;
-    });
   };
 
   // --- Template Multi-Selection & Pagination Handlers ---
@@ -1556,7 +1419,7 @@ export default function EmailConfigModule({
   };
 
   return (
-    <div style={{ width: '100%', paddingBottom: '3rem' }}>
+    <div data-spc-module-theme className="w-full min-w-0 pb-2 text-ink">
       
       {/* Official CRMTabs Segmented Top Navigation Bar with Aligned Refresh */}
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.65rem', width: '100%' }}>
@@ -1624,7 +1487,7 @@ export default function EmailConfigModule({
       {/* TAB 1: MULTIPLE SMTP SERVER SETTINGS */}
       {/* ========================================================================= */}
       {activeTab === 'smtp' && visibleTabs.some(vt => vt.id === 'smtp') && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+        <div className="flex flex-col min-w-0 gap-2.5">
           
           {/* Header Action Bar */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
@@ -1774,7 +1637,7 @@ export default function EmailConfigModule({
               </button>
             </div>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '1rem' }}>
               {smtpAccounts.map((acc) => {
                 const isDef = !!acc.is_default;
                 const presetInfo = SMTP_PRESETS.find(p => p.name === acc.provider);
@@ -1942,7 +1805,7 @@ export default function EmailConfigModule({
       {/* TAB 2: EMAIL TEMPLATES LIBRARY (SEARCH, MULTI-SELECT, PER-PAGE & VIEWS) */}
       {/* ========================================================================= */}
       {activeTab === 'templates' && visibleTabs.some(vt => vt.id === 'templates') && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+        <div className="flex flex-col min-w-0 gap-2.5">
           
           {/* TOOLBAR: Filter Tabs, Real-Time Search, Items Per Page & View Mode Toggle */}
           <div style={{
@@ -1950,8 +1813,8 @@ export default function EmailConfigModule({
             alignItems: 'center',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
-            gap: '1rem',
-            padding: '1rem',
+            gap: '0.625rem',
+            padding: '0.625rem',
             backgroundColor: 'var(--bg-surface)',
             borderRadius: '12px',
             border: '1px solid var(--border-light)'
@@ -2093,12 +1956,9 @@ export default function EmailConfigModule({
                     cursor: 'pointer'
                   }}
                 >
-                  <option value={6}>6</option>
-                  <option value={10}>10</option>
-                  <option value={12}>12</option>
-                  <option value={24}>24</option>
-                  <option value={50}>50</option>
-                  <option value={100}>100</option>
+                {templatePageSizes.map(size => (
+                  <option key={size} value={size}>{size === 100000 ? 'All' : size}</option>
+                ))}
                 </select>
               </div>
 
@@ -2263,7 +2123,7 @@ export default function EmailConfigModule({
 
           {/* 1. GRID CARDS VIEW */}
           {filteredTemplates.length > 0 && templateViewMode === 'grid' && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '1rem' }}>
               {paginatedTemplates.map(tpl => {
                 const isSelected = selectedTemplateIds.includes(tpl.id);
                 const isMarketing = tpl.template_type === 'marketing' || !!tpl.cta_button_text;
@@ -2487,107 +2347,25 @@ export default function EmailConfigModule({
 
           {/* 2. TABLE / SELECTION LIST VIEW (MANDATORY LEAD DATA COLUMN RESIZING PATTERN) */}
           {filteredTemplates.length > 0 && templateViewMode === 'table' && (
-            <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 320px)', minHeight: '380px', border: '1px solid var(--border-light)', borderRadius: '10px 10px 0 0', backgroundColor: 'var(--bg-surface)' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem', tableLayout: 'fixed' }}>
-                <thead style={{ position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                  <tr style={{ borderBottom: '2px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', textAlign: 'left', color: 'var(--text-secondary)' }}>
-                    
-                    {/* Checkbox Header */}
-                    <th style={{ width: `${emailColWidths.select}px`, padding: '0.75rem 0.6rem', textAlign: 'center', position: 'relative' }}>
-                      <button
-                        type="button"
-                        onClick={handleSelectAllVisible}
-                        style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: paginatedTemplates.every(t => selectedTemplateIds.includes(t.id)) ? 'var(--accent-color, #2563eb)' : 'var(--text-secondary)' }}
-                        title="Toggle Select Page"
-                      >
-                        {paginatedTemplates.length > 0 && paginatedTemplates.every(t => selectedTemplateIds.includes(t.id)) ? <CheckSquare size={16} /> : <Square size={16} />}
-                      </button>
-                      <div
-                        onMouseDown={(e) => handleColumnResizeMouseDown(e, 'select')}
-                        onDoubleClick={() => handleResetColumnWidth('select')}
-                        style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: '5px', cursor: 'col-resize', userSelect: 'none', touchAction: 'none', backgroundColor: resizingCol === 'select' ? 'var(--accent-color, #2563eb)' : 'transparent' }}
-                      />
-                    </th>
-
-                    {/* Template Name Header */}
-                    <th style={{ width: `${emailColWidths.name}px`, padding: '0.75rem', position: 'relative', fontWeight: 600 }}>
-                      Template Name
-                      <div
-                        onMouseDown={(e) => handleColumnResizeMouseDown(e, 'name')}
-                        onDoubleClick={() => handleResetColumnWidth('name')}
-                        style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: '5px', cursor: 'col-resize', userSelect: 'none', touchAction: 'none', backgroundColor: resizingCol === 'name' ? 'var(--accent-color, #2563eb)' : 'transparent' }}
-                        title="Drag to resize, double-click to reset"
-                      />
-                    </th>
-
-                    {/* Pipeline / Category Header */}
-                    <th style={{ width: `${emailColWidths.category}px`, padding: '0.75rem', position: 'relative', fontWeight: 600 }}>
-                      Pipeline
-                      <div
-                        onMouseDown={(e) => handleColumnResizeMouseDown(e, 'category')}
-                        onDoubleClick={() => handleResetColumnWidth('category')}
-                        style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: '5px', cursor: 'col-resize', userSelect: 'none', touchAction: 'none', backgroundColor: resizingCol === 'category' ? 'var(--accent-color, #2563eb)' : 'transparent' }}
-                        title="Drag to resize, double-click to reset"
-                      />
-                    </th>
-
-                    {/* Branch Scope Header (Mandatory Lead Data Pattern) */}
-                    <th style={{ width: `${emailColWidths.branch}px`, padding: '0.75rem', position: 'relative', fontWeight: 600 }}>
-                      Branch Scope
-                      <div
-                        onMouseDown={(e) => handleColumnResizeMouseDown(e, 'branch')}
-                        onDoubleClick={() => handleResetColumnWidth('branch')}
-                        style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: '5px', cursor: 'col-resize', userSelect: 'none', touchAction: 'none', backgroundColor: resizingCol === 'branch' ? 'var(--accent-color, #2563eb)' : 'transparent' }}
-                        title="Drag to resize, double-click to reset"
-                      />
-                    </th>
-
-                    {/* Target Stage Header */}
-                    <th style={{ width: `${emailColWidths.stage}px`, padding: '0.75rem', position: 'relative', fontWeight: 600 }}>
-                      Target Stage
-                      <div
-                        onMouseDown={(e) => handleColumnResizeMouseDown(e, 'stage')}
-                        onDoubleClick={() => handleResetColumnWidth('stage')}
-                        style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: '5px', cursor: 'col-resize', userSelect: 'none', touchAction: 'none', backgroundColor: resizingCol === 'stage' ? 'var(--accent-color, #2563eb)' : 'transparent' }}
-                        title="Drag to resize, double-click to reset"
-                      />
-                    </th>
-
-                    {/* Subject Header */}
-                    <th style={{ width: `${emailColWidths.subject}px`, padding: '0.75rem', position: 'relative', fontWeight: 600 }}>
-                      Subject Line
-                      <div
-                        onMouseDown={(e) => handleColumnResizeMouseDown(e, 'subject')}
-                        onDoubleClick={() => handleResetColumnWidth('subject')}
-                        style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: '5px', cursor: 'col-resize', userSelect: 'none', touchAction: 'none', backgroundColor: resizingCol === 'subject' ? 'var(--accent-color, #2563eb)' : 'transparent' }}
-                        title="Drag to resize, double-click to reset"
-                      />
-                    </th>
-
-                    {/* Preview Header */}
-                    <th style={{ width: `${emailColWidths.preview}px`, padding: '0.75rem', position: 'relative', fontWeight: 600 }}>
-                      Message Preview
-                      <div
-                        onMouseDown={(e) => handleColumnResizeMouseDown(e, 'preview')}
-                        onDoubleClick={() => handleResetColumnWidth('preview')}
-                        style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: '5px', cursor: 'col-resize', userSelect: 'none', touchAction: 'none', backgroundColor: resizingCol === 'preview' ? 'var(--accent-color, #2563eb)' : 'transparent' }}
-                        title="Drag to resize, double-click to reset"
-                      />
-                    </th>
-
-                    {/* Actions Header */}
-                    <th style={{ width: `${emailColWidths.actions}px`, padding: '0.75rem', position: 'relative', fontWeight: 600, textAlign: 'center' }}>
-                      Actions
-                      <div
-                        onMouseDown={(e) => handleColumnResizeMouseDown(e, 'actions')}
-                        onDoubleClick={() => handleResetColumnWidth('actions')}
-                        style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: '5px', cursor: 'col-resize', userSelect: 'none', touchAction: 'none', backgroundColor: resizingCol === 'actions' ? 'var(--accent-color, #2563eb)' : 'transparent' }}
-                        title="Drag to resize, double-click to reset"
-                      />
-                    </th>
-                  </tr>
-                </thead>
-
+            <WorkspaceDataTable id="crm_email_templates_col_widths" label="Email templates"
+              columns={[
+                ['select',
+                        <button key="select-all"
+                          type="button"
+                          onClick={handleSelectAllVisible}
+                          style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: paginatedTemplates.every(t => selectedTemplateIds.includes(t.id)) ? 'var(--accent-color, #2563eb)' : 'var(--text-secondary)' }}
+                          title="Toggle Select Page"
+                        >
+                          {paginatedTemplates.length > 0 && paginatedTemplates.every(t => selectedTemplateIds.includes(t.id)) ? <CheckSquare size={16} /> : <Square size={16} />}
+                        </button>, 50, 46],
+                ['name', 'Template Name', 180],
+                ['category', 'Pipeline', 120],
+                ['branch', 'Branch Scope', 140],
+                ['stage', 'Target Stage', 120],
+                ['subject', 'Subject Line', 200],
+                ['preview', 'Message Preview', 250],
+                ['actions', 'Actions', 160]
+              ]}>
                 <tbody>
                   {paginatedTemplates.map((tpl) => {
                     const isSelected = selectedTemplateIds.includes(tpl.id);
@@ -2722,8 +2500,7 @@ export default function EmailConfigModule({
                     );
                   })}
                 </tbody>
-              </table>
-            </div>
+            </WorkspaceDataTable>
           )}
 
           {/* PAGINATION NAVIGATION BAR (Config Master StandardTablePagination) */}
@@ -2881,7 +2658,7 @@ export default function EmailConfigModule({
                       </div>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.15rem' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%, 260px),1fr))', gap: '.75rem', marginBottom: '.75rem' }}>
                       <div>
                         <label style={{ fontSize: '0.84rem', fontWeight: 600, display: 'block', marginBottom: '0.35rem' }}>Company / Branch</label>
                         <select value={currentAuto.company || 'All'} onChange={e => setCurrentAuto({ ...currentAuto, company: e.target.value })} style={{ width: '100%', padding: '0.58rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)' }}>
@@ -3068,44 +2845,15 @@ export default function EmailConfigModule({
           </div>
 
           {/* Rules Table */}
-          <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 340px)', minHeight: '280px', borderRadius: '8px 8px 0 0', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)' }}>
-            <MobileTableView id="EmailConfig-Automations-1" view={autoTableView} hideToggle={true}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', tableLayout: 'fixed' }}>
-                <thead style={{ position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                  <tr style={{ borderBottom: '1px solid var(--border-light)' }}>
-                    {[
-                      { key: 'company', label: 'Company' },
-                      { key: 'stage', label: 'Module & Target Stage' },
-                      { key: 'template', label: 'Template Assigned' },
-                      { key: 'frequency', label: 'Frequency' },
-                      { key: 'status', label: 'Status' },
-                      { key: 'actions', label: 'Actions', align: 'right' }
-                    ].map(col => (
-                      <th
-                        key={col.key}
-                        style={{
-                          width: autoColWidths[col.key] || 150,
-                          position: 'relative',
-                          padding: '0.9rem 1rem',
-                          fontSize: '0.85rem',
-                          fontWeight: 600,
-                          color: 'var(--text-secondary)',
-                          textAlign: col.align || 'left',
-                          userSelect: 'none',
-                          whiteSpace: 'nowrap'
-                        }}
-                      >
-                        {col.label}
-                        <div
-                          onMouseDown={(e) => handleAutoColResizeMouseDown(e, col.key)}
-                          onDoubleClick={() => handleResetAutoColWidth(col.key)}
-                          title="Drag to resize, double click to reset"
-                          style={{ position: 'absolute', top: 0, right: 0, width: '7px', height: '100%', cursor: 'col-resize', userSelect: 'none', touchAction: 'none', backgroundColor: resizingAutoCol === col.key ? 'var(--accent-color, #2563eb)' : 'transparent' }}
-                        />
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
+          <WorkspaceDataTable id="crm_email_automations_col_widths" label="Email automations" viewId="EmailConfig-Automations-1" view={autoTableView}
+            columns={[
+              ['company', 'Company', 130],
+              ['stage', 'Module & Target Stage', 260],
+              ['template', 'Template Assigned', 240],
+              ['frequency', 'Frequency', 140],
+              ['status', 'Status', 120],
+              ['actions', 'Actions', 140, 110, 'right']
+            ]}>
                 <tbody>
                   {paginatedEmailAutos.length === 0 ? (
                     <tr>
@@ -3122,12 +2870,12 @@ export default function EmailConfigModule({
 
                       return (
                         <tr key={auto.id} style={{ borderBottom: '1px solid var(--border-light)' }}>
-                          <td style={{ padding: '1rem', width: autoColWidths.company }}>
+                          <td style={{ padding: '1rem' }}>
                             <span style={{ fontSize: '0.75rem', fontWeight: 600, padding: '0.15rem 0.4rem', backgroundColor: 'var(--th-hover-bg, #f1f5f9)', borderRadius: '4px', color: 'var(--text-primary)' }}>
                               {auto.company || 'All'}
                             </span>
                           </td>
-                          <td style={{ padding: '1rem', width: autoColWidths.stage, wordBreak: 'break-word' }}>
+                          <td style={{ padding: '1rem', wordBreak: 'break-word' }}>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.22rem' }}>
                               <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
                                 <span style={{ fontSize: '0.7rem', fontWeight: 700, padding: '0.12rem 0.45rem', borderRadius: '999px', backgroundColor: `${catMeta.color}18`, color: catMeta.color }}>
@@ -3140,7 +2888,7 @@ export default function EmailConfigModule({
                               <div style={{ fontWeight: 600, fontSize: '0.86rem', color: 'var(--text-primary)' }}>{parsedStage.stageLabel || 'Any Stage'}</div>
                             </div>
                           </td>
-                          <td style={{ padding: '1rem', width: autoColWidths.template, wordBreak: 'break-word' }}>
+                          <td style={{ padding: '1rem', wordBreak: 'break-word' }}>
                             {matchedTemplate ? (
                               <div>
                                 <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.86rem' }}>{matchedTemplate.template_name}</div>
@@ -3150,12 +2898,12 @@ export default function EmailConfigModule({
                               <span style={{ color: '#ef4444', fontSize: '0.85rem' }}>Missing Template</span>
                             )}
                           </td>
-                          <td style={{ padding: '1rem', width: autoColWidths.frequency }}>
+                          <td style={{ padding: '1rem' }}>
                             <span style={{ padding: '0.2rem 0.5rem', backgroundColor: '#e0f2fe', color: '#0284c7', borderRadius: '4px', fontSize: '0.8rem', fontWeight: 600 }}>
                               {auto.frequency || 'Once'}
                             </span>
                           </td>
-                          <td style={{ padding: '1rem', width: autoColWidths.status }}>
+                          <td style={{ padding: '1rem' }}>
                             <span
                               onClick={() => handleToggleAutoActive(auto)}
                               style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: auto.is_active ? '#10b981' : '#94a3b8', fontSize: '0.85rem', fontWeight: 600, cursor: 'pointer' }}
@@ -3165,7 +2913,7 @@ export default function EmailConfigModule({
                               {auto.is_active ? 'Active' : 'Paused'}
                             </span>
                           </td>
-                          <td style={{ padding: '1rem', textAlign: 'right', width: autoColWidths.actions }}>
+                          <td style={{ padding: '1rem', textAlign: 'right' }}>
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.5rem' }}>
                               <button type="button" onClick={() => handleOpenEditAuto(auto)} style={{ padding: '0.4rem', background: 'transparent', color: '#475569', border: 'none', cursor: 'pointer', fontSize: '0.85rem' }}>Edit</button>
                               <button type="button" onClick={() => handleDeleteAutomation(auto.id)} style={{ padding: '0.4rem', background: 'transparent', color: '#ef4444', border: 'none', cursor: 'pointer', fontSize: '0.85rem' }}>Delete</button>
@@ -3176,9 +2924,7 @@ export default function EmailConfigModule({
                     })
                   )}
                 </tbody>
-              </table>
-            </MobileTableView>
-          </div>
+          </WorkspaceDataTable>
 
           <StandardTablePagination
             currentPage={autoPage}
@@ -3222,7 +2968,7 @@ export default function EmailConfigModule({
       {/* TAB 4: LIVE TEST EMAIL SENDER */}
       {/* ========================================================================= */}
       {activeTab === 'test' && visibleTabs.some(vt => vt.id === 'test') && (
-        <div className="card" style={{ padding: '1.75rem', borderRadius: '14px', maxWidth: '650px' }}>
+        <div className="card" style={{ padding: '1rem', borderRadius: '12px', maxWidth: '650px' }}>
           <h3 style={{ fontSize: '1.1rem', fontWeight: 600, margin: '0 0 0.5rem 0', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <Send size={18} style={{ color: 'var(--accent-color)' }} />
             <span>Send Live SMTP Test Email</span>
@@ -3398,7 +3144,7 @@ export default function EmailConfigModule({
           : filteredLogs.slice((logPage - 1) * logPageSize, logPage * logPageSize);
 
         return (
-        <div className="card" style={{ padding: '1.5rem', borderRadius: '14px' }}>
+        <div className="card" style={{ padding: '0.75rem', borderRadius: '12px' }}>
           
           {/* Top Realtime Tracking Analytics Cards */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
@@ -3550,17 +3296,14 @@ export default function EmailConfigModule({
             </div>
           ) : (
             <>
-              <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 340px)', minHeight: '280px', border: '1px solid var(--border-light)', borderRadius: '10px 10px 0 0' }}>
-                <MobileTableView id="EmailConfig/EmailConfigModule-1" view={logTableView} hideToggle={true}><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
-                  <thead style={{ position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                    <tr style={{ borderBottom: '1px solid var(--border-light)', textAlign: 'left', color: 'var(--text-secondary)' }}>
-                      <th style={{ padding: '0.75rem' }}>Recipient</th>
-                      <th style={{ padding: '0.75rem' }}>Subject / Template</th>
-                      <th style={{ padding: '0.75rem' }}>Status</th>
-                      <th style={{ padding: '0.75rem' }}>Realtime Tracking</th>
-                      <th style={{ padding: '0.75rem' }}>Timestamp (IST)</th>
-                    </tr>
-                  </thead>
+              <WorkspaceDataTable id="email_history_widths" label="Sent email history" viewId="EmailConfig/EmailConfigModule-1" view={logTableView}
+                columns={[
+                  ['recipient', 'Recipient', 215],
+                  ['subject', 'Subject / Template', 265],
+                  ['status', 'Status', 140],
+                  ['track', 'Realtime Tracking', 205],
+                  ['sent', 'Timestamp (IST)', 175]
+                ]}>
                   <tbody>
                     {paginatedLogs.map(log => {
                       const hasClicked = !!log.clicked_at || (log.click_count && log.click_count > 0);
@@ -3623,8 +3366,7 @@ export default function EmailConfigModule({
                       );
                     })}
                   </tbody>
-                </table></MobileTableView>
-              </div>
+              </WorkspaceDataTable>
               <StandardTablePagination
                 currentPage={logPage}
                 totalRecords={filteredLogs.length}

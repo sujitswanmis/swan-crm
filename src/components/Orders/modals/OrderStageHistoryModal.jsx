@@ -6,7 +6,7 @@ import {
   Truck, FileText, IndianRupee, Layers, Check, ArrowRight, Table,
   ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Edit3, Ban, Package, Info
 } from 'lucide-react';
-import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
+import WorkspaceDataTable from '@/components/common/WorkspaceDataTable';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 
 // Format ISO date string to readable Indian Standard Time (+05:30)
@@ -255,27 +255,6 @@ export default function OrderStageHistoryModal({
     return masterStages.filter(s => !completedStageIds.has(s.id.toUpperCase()) && !s.is_cancelled);
   }, [masterStages, completedStageIds]);
 
-  // Column Resizer setup
-  const defaultColWidths = {
-    stage: 210,
-    action_by: 165,
-    planned: 175,
-    actual: 175,
-    sla: 160,
-    details: 330
-  };
-
-  const {
-    colWidths,
-    isResizing,
-    handleResizeStart,
-    resetColWidth,
-    resetAllWidths
-  } = useTableColumnResize(
-    'order_stage_history_modal_cols_v1',
-    defaultColWidths,
-    { stage: 150, action_by: 120, planned: 130, actual: 130, sla: 120, details: 200 }
-  );
 
   // Pagination calculation
   const totalRecords = allAuditRows.length;
@@ -299,92 +278,37 @@ export default function OrderStageHistoryModal({
   }, []);
 
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      background: 'rgba(0, 0, 0, 0.75)',
-      backdropFilter: 'blur(4px)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 1150,
-      padding: '1rem'
-    }}>
-      <div style={{
-        background: 'var(--bg-surface)',
-        border: '1px solid var(--border-light)',
-        borderRadius: '14px',
-        width: '96%',
-        maxWidth: '1200px',
-        maxHeight: '92vh',
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden',
-        boxShadow: '0 25px 40px -5px rgba(0, 0, 0, 0.5)'
-      }}>
+    <div className="crm-saas-modal-backdrop z-[1150]">
+      <div className="crm-saas-modal w-[96%] max-w-[1200px] max-h-[92vh] flex flex-col overflow-hidden">
         {/* Header */}
-        <div style={{
-          padding: '1.1rem 1.5rem',
-          borderBottom: '1px solid var(--border-light)',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          background: 'var(--bg-surface)',
-          flexWrap: 'wrap',
-          gap: '0.75rem'
-        }}>
+        <div className="px-6 py-4 border-0 border-b border-solid border-line flex justify-between items-center bg-surface flex-wrap gap-3">
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-              <span style={{
-                fontSize: '0.74rem',
-                fontWeight: 800,
-                padding: '0.2rem 0.55rem',
-                borderRadius: '6px',
-                background: 'rgba(56, 189, 248, 0.15)',
-                color: '#0284c7',
-                border: '1px solid rgba(56, 189, 248, 0.3)'
-              }}>
+            <div className="flex items-center gap-2.5">
+              <span className="text-[0.74rem] font-extrabold px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-500 border border-solid border-sky-500/30">
                 AUDIT MATRIX
               </span>
-              <h3 style={{ margin: 0, fontSize: '1.22rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+              <h3 className="m-0 text-[1.22rem] font-extrabold text-ink tabular-nums">
                 Order Pipeline History — {order.order_number}
               </h3>
             </div>
-            <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-              Channel Partner: <strong style={{ color: 'var(--text-primary)' }}>{order.party?.firm_name || 'Channel Partner'}</strong>
+            <p className="m-0 mt-1 text-[0.82rem] text-muted tabular-nums">
+              Channel Partner: <strong className="text-ink">{order.party?.firm_name || 'Channel Partner'}</strong>
               {' '}• Ordered: <strong>{order.total_ordered_qty || 1} Unit(s)</strong>
-              {' '}• Amount: <strong style={{ color: '#059669' }}>₹{Number(order.total_amount || 0).toLocaleString('en-IN')}</strong>
+              {' '}• Amount: <strong className="text-emerald-500">₹{Number(order.total_amount || 0).toLocaleString('en-IN')}</strong>
             </p>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <div className="flex items-center gap-3">
             {/* View Mode Switcher */}
-            <div style={{
-              display: 'flex',
-              gap: '0.25rem',
-              background: 'var(--bg-primary)',
-              padding: '3px',
-              borderRadius: '8px',
-              border: '1px solid var(--border-light)'
-            }}>
+            <div className="crm-saas-pill-track">
               <button
                 type="button"
                 onClick={() => { setActiveView('TABLE'); setCurrentPage(1); }}
-                style={{
-                  padding: '0.35rem 0.75rem',
-                  borderRadius: '6px',
-                  border: 'none',
-                  background: activeView === 'TABLE' ? 'var(--bg-surface)' : 'transparent',
-                  color: activeView === 'TABLE' ? '#2563eb' : 'var(--text-secondary)',
-                  fontWeight: activeView === 'TABLE' ? 800 : 600,
-                  fontSize: '0.78rem',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  boxShadow: activeView === 'TABLE' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-                  transition: 'all 0.15s ease'
-                }}
+                className={`px-3 py-1.5 rounded-lg border-0 text-[0.78rem] cursor-pointer inline-flex items-center gap-1.5 transition-all ${
+                  activeView === 'TABLE'
+                    ? 'bg-surface text-accent font-extrabold shadow-xs'
+                    : 'bg-transparent text-muted hover:text-ink font-semibold'
+                }`}
               >
                 <Table size={14} />
                 Table Matrix View
@@ -393,21 +317,11 @@ export default function OrderStageHistoryModal({
               <button
                 type="button"
                 onClick={() => setActiveView('TIMELINE')}
-                style={{
-                  padding: '0.35rem 0.75rem',
-                  borderRadius: '6px',
-                  border: 'none',
-                  background: activeView === 'TIMELINE' ? 'var(--bg-surface)' : 'transparent',
-                  color: activeView === 'TIMELINE' ? '#2563eb' : 'var(--text-secondary)',
-                  fontWeight: activeView === 'TIMELINE' ? 800 : 600,
-                  fontSize: '0.78rem',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  boxShadow: activeView === 'TIMELINE' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-                  transition: 'all 0.15s ease'
-                }}
+                className={`px-3 py-1.5 rounded-lg border-0 text-[0.78rem] cursor-pointer inline-flex items-center gap-1.5 transition-all ${
+                  activeView === 'TIMELINE'
+                    ? 'bg-surface text-accent font-extrabold shadow-xs'
+                    : 'bg-transparent text-muted hover:text-ink font-semibold'
+                }`}
               >
                 <Clock size={14} />
                 Stepper Timeline View
@@ -417,15 +331,7 @@ export default function OrderStageHistoryModal({
             <button
               type="button"
               onClick={onClose}
-              style={{
-                background: 'transparent',
-                border: 'none',
-                color: 'var(--text-secondary)',
-                cursor: 'pointer',
-                padding: '0.35rem',
-                display: 'flex',
-                borderRadius: '6px'
-              }}
+              className="bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-1.5 flex rounded-lg hover:bg-raised transition-colors"
               title="Close Audit View"
             >
               <X size={20} />
@@ -434,66 +340,37 @@ export default function OrderStageHistoryModal({
         </div>
 
         {/* Modal Body */}
-        <div style={{
-          padding: '1.25rem 1.5rem',
-          overflowY: 'auto',
-          flex: 1,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '1.15rem'
-        }}>
+        <div className="px-6 py-5 overflow-y-auto flex-1 flex flex-col gap-5">
           {/* SLA Performance Scorecard */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
-            gap: '0.75rem'
-          }}>
-            <div style={{
-              padding: '0.75rem 1rem',
-              background: 'var(--bg-primary)',
-              border: '1px solid var(--border-light)',
-              borderRadius: '10px'
-            }}>
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Total Audit Actions</div>
-              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '0.15rem' }}>
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">
+            <div className="px-4 py-3 bg-raised border border-solid border-line rounded-[10px]">
+              <div className="text-[0.72rem] text-muted font-semibold">Total Audit Actions</div>
+              <div className="text-[1.25rem] font-extrabold text-ink mt-0.5 tabular-nums">
                 {scorecard.totalCompleted} Event(s)
               </div>
             </div>
 
-            <div style={{
-              padding: '0.75rem 1rem',
-              background: 'rgba(16, 185, 129, 0.08)',
-              border: '1px solid rgba(16, 185, 129, 0.25)',
-              borderRadius: '10px'
-            }}>
-              <div style={{ fontSize: '0.72rem', color: '#059669', fontWeight: 600 }}>SLA On-Time (Within TAT)</div>
-              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#10b981', marginTop: '0.15rem' }}>
+            <div className="px-4 py-3 bg-emerald-500/10 border border-solid border-emerald-500/25 rounded-[10px]">
+              <div className="text-[0.72rem] text-emerald-500 font-semibold">SLA On-Time (Within TAT)</div>
+              <div className="text-[1.25rem] font-extrabold text-emerald-500 mt-0.5 tabular-nums">
                 {scorecard.onTimeCount} Stages (On-Time)
               </div>
             </div>
 
-            <div style={{
-              padding: '0.75rem 1rem',
-              background: scorecard.delayedCount > 0 ? 'rgba(239, 68, 68, 0.08)' : 'var(--bg-primary)',
-              border: `1px solid ${scorecard.delayedCount > 0 ? 'rgba(239, 68, 68, 0.25)' : 'var(--border-light)'}`,
-              borderRadius: '10px'
-            }}>
-              <div style={{ fontSize: '0.72rem', color: scorecard.delayedCount > 0 ? '#dc2626' : 'var(--text-secondary)', fontWeight: 600 }}>
+            <div className={`px-4 py-3 rounded-[10px] border border-solid ${
+              scorecard.delayedCount > 0 ? 'bg-red-500/10 border-red-500/25' : 'bg-raised border-line'
+            }`}>
+              <div className={`text-[0.72rem] font-semibold ${scorecard.delayedCount > 0 ? 'text-red-500' : 'text-muted'}`}>
                 SLA Breached / Delayed
               </div>
-              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: scorecard.delayedCount > 0 ? '#ef4444' : 'var(--text-secondary)', marginTop: '0.15rem' }}>
+              <div className={`text-[1.25rem] font-extrabold mt-0.5 tabular-nums ${scorecard.delayedCount > 0 ? 'text-red-500' : 'text-muted'}`}>
                 {scorecard.delayedCount} Stage(s)
               </div>
             </div>
 
-            <div style={{
-              padding: '0.75rem 1rem',
-              background: 'var(--bg-primary)',
-              border: '1px solid var(--border-light)',
-              borderRadius: '10px'
-            }}>
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Total Elapsed Pipeline Time</div>
-              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#2563eb', marginTop: '0.15rem' }}>
+            <div className="px-4 py-3 bg-raised border border-solid border-line rounded-[10px]">
+              <div className="text-[0.72rem] text-muted font-semibold">Total Elapsed Pipeline Time</div>
+              <div className="text-[1.25rem] font-extrabold text-blue-500 mt-0.5 tabular-nums">
                 {scorecard.elapsedFormatted}
               </div>
             </div>
@@ -501,144 +378,21 @@ export default function OrderStageHistoryModal({
 
           {/* VIEW MODE 1: TABULAR AUDIT MATRIX (1-2 Page Comprehensive View) */}
           {activeView === 'TABLE' && (
-            <div style={{
-              background: 'var(--bg-surface)',
-              borderRadius: '10px',
-              border: '1px solid var(--border-light)',
-              overflow: 'hidden',
-              display: 'flex',
-              flexDirection: 'column'
-            }}>
+            <div className="bg-surface rounded-[10px] border border-solid border-line overflow-hidden flex flex-col">
               {/* Bounded Scrollable Table Area with Sticky Header */}
-              <div style={{
-                overflow: 'auto',
-                maxHeight: 'calc(80vh - 210px)',
-                minHeight: '320px',
-                width: '100%'
-              }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.82rem' }}>
-                  <thead style={{ position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)' }}>
-                    <tr style={{ background: 'var(--bg-surface)', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)' }}>
-                      {/* Column 1: Stage / Action */}
-                      <th style={{
-                        width: `${colWidths.stage}px`,
-                        padding: '0.8rem 1rem',
-                        position: 'sticky',
-                        top: 0,
-                        zIndex: 10,
-                        background: 'var(--bg-surface)',
-                        boxShadow: 'inset 0 -1px 0 var(--border-light)'
-                      }}>
-                        Stage / Event
-                        <ColumnResizer
-                          colKey="stage"
-                          isResizing={isResizing('stage')}
-                          onResizeStart={handleResizeStart}
-                          onReset={resetColWidth}
-                        />
-                      </th>
-
-                      {/* Column 2: Done By & Dept */}
-                      <th style={{
-                        width: `${colWidths.action_by}px`,
-                        padding: '0.8rem 1rem',
-                        position: 'sticky',
-                        top: 0,
-                        zIndex: 10,
-                        background: 'var(--bg-surface)',
-                        boxShadow: 'inset 0 -1px 0 var(--border-light)'
-                      }}>
-                        Action By &amp; Dept
-                        <ColumnResizer
-                          colKey="action_by"
-                          isResizing={isResizing('action_by')}
-                          onResizeStart={handleResizeStart}
-                          onReset={resetColWidth}
-                        />
-                      </th>
-
-                      {/* Column 3: Planned Timestamp */}
-                      <th style={{
-                        width: `${colWidths.planned}px`,
-                        padding: '0.8rem 1rem',
-                        position: 'sticky',
-                        top: 0,
-                        zIndex: 10,
-                        background: 'var(--bg-surface)',
-                        boxShadow: 'inset 0 -1px 0 var(--border-light)'
-                      }}>
-                        Planned Target (SLA)
-                        <ColumnResizer
-                          colKey="planned"
-                          isResizing={isResizing('planned')}
-                          onResizeStart={handleResizeStart}
-                          onReset={resetColWidth}
-                        />
-                      </th>
-
-                      {/* Column 4: Actual Timestamp */}
-                      <th style={{
-                        width: `${colWidths.actual}px`,
-                        padding: '0.8rem 1rem',
-                        position: 'sticky',
-                        top: 0,
-                        zIndex: 10,
-                        background: 'var(--bg-surface)',
-                        boxShadow: 'inset 0 -1px 0 var(--border-light)'
-                      }}>
-                        Actual Timestamp
-                        <ColumnResizer
-                          colKey="actual"
-                          isResizing={isResizing('actual')}
-                          onResizeStart={handleResizeStart}
-                          onReset={resetColWidth}
-                        />
-                      </th>
-
-                      {/* Column 5: SLA Duration / TAT */}
-                      <th style={{
-                        width: `${colWidths.sla}px`,
-                        padding: '0.8rem 1rem',
-                        position: 'sticky',
-                        top: 0,
-                        zIndex: 10,
-                        background: 'var(--bg-surface)',
-                        boxShadow: 'inset 0 -1px 0 var(--border-light)'
-                      }}>
-                        SLA Duration / Status
-                        <ColumnResizer
-                          colKey="sla"
-                          isResizing={isResizing('sla')}
-                          onResizeStart={handleResizeStart}
-                          onReset={resetColWidth}
-                        />
-                      </th>
-
-                      {/* Column 6: Details & Remarks */}
-                      <th style={{
-                        width: `${colWidths.details}px`,
-                        padding: '0.8rem 1rem',
-                        position: 'sticky',
-                        top: 0,
-                        zIndex: 10,
-                        background: 'var(--bg-surface)',
-                        boxShadow: 'inset 0 -1px 0 var(--border-light)'
-                      }}>
-                        Key Details &amp; Audit Log
-                        <ColumnResizer
-                          colKey="details"
-                          isResizing={isResizing('details')}
-                          onResizeStart={handleResizeStart}
-                          onReset={resetColWidth}
-                        />
-                      </th>
-                    </tr>
-                  </thead>
-
+              <WorkspaceDataTable id="order_stage_history_modal_cols_v1" label="Order stage history" compact
+                columns={[
+                  ['stage', 'Stage / Event', 210, 150],
+                  ['action_by', 'Action By & Dept', 165, 120],
+                  ['planned', 'Planned Target (SLA)', 175, 130],
+                  ['actual', 'Actual Timestamp', 175, 130],
+                  ['sla', 'SLA Duration / Status', 160, 120],
+                  ['details', 'Key Details & Audit Log', 330, 200]
+                ]}>
                   <tbody>
                     {paginatedRows.length === 0 ? (
                       <tr>
-                        <td colSpan={6} style={{ padding: '3rem 1rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                        <td colSpan={6} className="px-4 py-12 text-center text-muted">
                           No stage history recorded for this order yet.
                         </td>
                       </tr>
@@ -649,114 +403,76 @@ export default function OrderStageHistoryModal({
                         return (
                           <tr
                             key={row.id}
-                            style={{
-                              background: isEven ? 'var(--bg-surface)' : 'rgba(148, 163, 184, 0.03)',
-                              borderBottom: '1px solid var(--border-light)'
-                            }}
+                            className={`border-0 border-b border-solid border-line ${isEven ? 'bg-surface' : 'bg-raised/40'}`}
                           >
                             {/* 1. Stage / Event */}
-                            <td style={{ padding: '0.75rem 1rem', verticalAlign: 'top' }}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-                                <span style={{
-                                  fontSize: '0.72rem',
-                                  fontWeight: 800,
-                                  padding: '0.18rem 0.5rem',
-                                  borderRadius: '5px',
-                                  background: `${row.badge_color}18`,
-                                  color: row.badge_color,
-                                  border: `1px solid ${row.badge_color}35`,
-                                  whiteSpace: 'nowrap'
-                                }}>
+                            <td className="px-4 py-3 align-top">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span
+                                  className="text-[0.72rem] font-extrabold px-2 py-0.5 rounded-[5px] border border-solid whitespace-nowrap tabular-nums"
+                                  style={{
+                                    background: `${row.badge_color}18`,
+                                    color: row.badge_color,
+                                    borderColor: `${row.badge_color}35`
+                                  }}
+                                >
                                   {row.stage_id}
                                 </span>
                               </div>
-                              <div style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '0.25rem' }}>
+                              <div className="text-[0.84rem] font-bold text-ink mt-1">
                                 {row.stage_name}
                               </div>
                             </td>
 
                             {/* 2. Action By & Dept */}
-                            <td style={{ padding: '0.75rem 1rem', verticalAlign: 'top' }}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                                <User size={13} style={{ color: '#2563eb', flexShrink: 0 }} />
+                            <td className="px-4 py-3 align-top">
+                              <div className="flex items-center gap-1.5 text-[0.8rem] font-semibold text-ink">
+                                <User size={13} className="text-blue-500 shrink-0" />
                                 <span>{row.action_by}</span>
                               </div>
-                              <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+                              <div className="text-[0.72rem] text-muted mt-0.5">
                                 {row.department}
                               </div>
                             </td>
 
                             {/* 3. Planned Target (SLA) */}
-                            <td style={{ padding: '0.75rem 1rem', verticalAlign: 'top' }}>
-                              <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                            <td className="px-4 py-3 align-top">
+                              <div className="text-[0.8rem] font-semibold text-ink tabular-nums">
                                 {formatIST(row.planned_timestamp)}
                               </div>
-                              <div style={{ fontSize: '0.71rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+                              <div className="text-[0.71rem] text-muted mt-0.5 tabular-nums">
                                 {row.tat_hours > 0 ? `Target TAT: ${row.tat_hours} Hours` : 'Baseline Event'}
                               </div>
                             </td>
 
                             {/* 4. Actual Timestamp */}
-                            <td style={{ padding: '0.75rem 1rem', verticalAlign: 'top' }}>
-                              <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                            <td className="px-4 py-3 align-top">
+                              <div className="text-[0.8rem] font-bold text-ink tabular-nums">
                                 {formatIST(row.actual_timestamp)}
                               </div>
-                              <div style={{ fontSize: '0.71rem', color: '#10b981', marginTop: '0.2rem', fontWeight: 600 }}>
+                              <div className="text-[0.71rem] text-emerald-500 mt-0.5 font-semibold">
                                 📅 Recorded IST
                               </div>
                             </td>
 
                             {/* 5. SLA Duration / Status */}
-                            <td style={{ padding: '0.75rem 1rem', verticalAlign: 'top' }}>
-                              <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                            <td className="px-4 py-3 align-top">
+                              <div className="text-[0.78rem] font-bold text-ink tabular-nums">
                                 Taken: {row.time_taken_formatted}
                               </div>
 
-                              <div style={{ marginTop: '0.25rem' }}>
+                              <div className="mt-1">
                                 {row.badge_type === 'PUNCH' ? (
-                                  <span style={{
-                                    fontSize: '0.71rem',
-                                    fontWeight: 700,
-                                    padding: '0.15rem 0.5rem',
-                                    borderRadius: '12px',
-                                    background: 'rgba(37, 99, 235, 0.1)',
-                                    color: '#2563eb',
-                                    border: '1px solid rgba(37, 99, 235, 0.25)',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '0.25rem'
-                                  }}>
+                                  <span className="text-[0.71rem] font-bold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-500 border border-solid border-blue-500/25 inline-flex items-center gap-1">
                                     ⏱ Baseline
                                   </span>
                                 ) : row.tat_breached ? (
-                                  <span style={{
-                                    fontSize: '0.71rem',
-                                    fontWeight: 700,
-                                    padding: '0.15rem 0.5rem',
-                                    borderRadius: '12px',
-                                    background: 'rgba(239, 68, 68, 0.12)',
-                                    color: '#ef4444',
-                                    border: '1px solid rgba(239, 68, 68, 0.3)',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '0.25rem'
-                                  }}>
+                                  <span className="text-[0.71rem] font-bold px-2 py-0.5 rounded-full bg-red-500/15 text-red-500 border border-solid border-red-500/30 inline-flex items-center gap-1 tabular-nums">
                                     <AlertTriangle size={11} />
                                     Delayed (+{formatExactDuration(row.delay_diff_ms)})
                                   </span>
                                 ) : (
-                                  <span style={{
-                                    fontSize: '0.71rem',
-                                    fontWeight: 700,
-                                    padding: '0.15rem 0.5rem',
-                                    borderRadius: '12px',
-                                    background: 'rgba(16, 185, 129, 0.12)',
-                                    color: '#059669',
-                                    border: '1px solid rgba(16, 185, 129, 0.3)',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '0.25rem'
-                                  }}>
+                                  <span className="text-[0.71rem] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 border border-solid border-emerald-500/30 inline-flex items-center gap-1">
                                     <CheckCircle2 size={11} />
                                     ✓ On-Time
                                   </span>
@@ -765,24 +481,17 @@ export default function OrderStageHistoryModal({
                             </td>
 
                             {/* 6. Key Details & Remarks */}
-                            <td style={{ padding: '0.75rem 1rem', verticalAlign: 'top' }}>
+                            <td className="px-4 py-3 align-top">
                               {/* Order Revision Event Details */}
                               {row.badge_type === 'REVISION' && (
-                                <div style={{
-                                  padding: '0.4rem 0.6rem',
-                                  background: 'rgba(139, 92, 246, 0.08)',
-                                  borderRadius: '6px',
-                                  border: '1px solid rgba(139, 92, 246, 0.25)',
-                                  marginBottom: '0.35rem',
-                                  fontSize: '0.76rem'
-                                }}>
-                                  <div style={{ fontWeight: 800, color: '#7c3aed', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                                <div className="px-2.5 py-1.5 bg-violet-500/10 rounded-md border border-solid border-violet-500/25 mb-1.5 text-[0.76rem]">
+                                  <div className="font-extrabold text-violet-500 flex items-center gap-1">
                                     <Edit3 size={12} />
                                     Order Items / Value Revision:
                                   </div>
                                   {row.previous_amount && row.new_amount ? (
-                                    <div style={{ marginTop: '0.2rem', color: 'var(--text-primary)' }}>
-                                      Amount: <s>₹{Number(row.previous_amount).toLocaleString('en-IN')}</s> ➔ <strong style={{ color: '#059669' }}>₹{Number(row.new_amount).toLocaleString('en-IN')}</strong>
+                                    <div className="mt-0.5 text-ink tabular-nums">
+                                      Amount: <s>₹{Number(row.previous_amount).toLocaleString('en-IN')}</s> ➔ <strong className="text-emerald-500">₹{Number(row.new_amount).toLocaleString('en-IN')}</strong>
                                     </div>
                                   ) : null}
                                 </div>
@@ -790,25 +499,18 @@ export default function OrderStageHistoryModal({
 
                               {/* Split Lot Dispatch Details */}
                               {row.badge_type === 'PARTIAL_LOT' && (
-                                <div style={{
-                                  padding: '0.4rem 0.6rem',
-                                  background: 'rgba(217, 119, 6, 0.08)',
-                                  borderRadius: '6px',
-                                  border: '1px solid rgba(217, 119, 6, 0.25)',
-                                  marginBottom: '0.35rem',
-                                  fontSize: '0.76rem'
-                                }}>
-                                  <div style={{ fontWeight: 800, color: '#d97706', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                                <div className="px-2.5 py-1.5 bg-amber-500/10 rounded-md border border-solid border-amber-500/25 mb-1.5 text-[0.76rem]">
+                                  <div className="font-extrabold text-amber-500 flex items-center gap-1 tabular-nums">
                                     <Package size={12} />
                                     Split Lot Allocation: {row.dispatched_qty || 0} Units Ready
                                   </div>
                                   {row.remaining_qty > 0 && (
-                                    <div style={{ color: '#b45309', fontWeight: 600, marginTop: '0.15rem' }}>
+                                    <div className="text-amber-500 font-semibold mt-0.5 tabular-nums">
                                       • Retained in Assembly: {row.remaining_qty} Units
                                     </div>
                                   )}
                                   {row.transporter_name && (
-                                    <div style={{ marginTop: '0.2rem', color: 'var(--text-primary)' }}>
+                                    <div className="mt-0.5 text-ink tabular-nums">
                                       Transporter: <strong>{row.transporter_name}</strong> (LR: {row.lr_number || 'N/A'})
                                     </div>
                                   )}
@@ -817,22 +519,15 @@ export default function OrderStageHistoryModal({
 
                               {/* Product Allocations Breakdown */}
                               {Array.isArray(row.product_allocations) && row.product_allocations.length > 0 && (
-                                <div style={{
-                                  padding: '0.35rem 0.55rem',
-                                  background: 'rgba(37, 99, 235, 0.05)',
-                                  border: '1px solid rgba(37, 99, 235, 0.2)',
-                                  borderRadius: '6px',
-                                  fontSize: '0.74rem',
-                                  marginBottom: '0.35rem'
-                                }}>
-                                  <div style={{ fontWeight: 700, color: '#2563eb', marginBottom: '0.15rem' }}>
+                                <div className="px-2 py-1.5 bg-blue-500/10 border border-solid border-blue-500/20 rounded-md text-[0.74rem] mb-1.5">
+                                  <div className="font-bold text-blue-500 mb-0.5">
                                     📦 Product Allocation:
                                   </div>
                                   {row.product_allocations.map((alloc, aidx) => (
-                                    <div key={aidx} style={{ color: 'var(--text-primary)' }}>
+                                    <div key={aidx} className="text-ink tabular-nums">
                                       • <strong>{alloc.product}</strong>: {alloc.ready_qty} of {alloc.ordered_qty} Ready
                                       {alloc.remaining_qty > 0 && (
-                                        <span style={{ color: '#d97706', fontWeight: 600 }}> ({alloc.remaining_qty} in Assembly)</span>
+                                        <span className="text-amber-500 font-semibold"> ({alloc.remaining_qty} in Assembly)</span>
                                       )}
                                     </div>
                                   ))}
@@ -841,22 +536,15 @@ export default function OrderStageHistoryModal({
 
                               {/* Custom Fields (PI No., Bank, Vehicle, LR, etc.) */}
                               {row.custom_fields_data && Object.keys(row.custom_fields_data).length > 0 && (
-                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', marginBottom: '0.35rem' }}>
+                                <div className="flex flex-wrap gap-1 mb-1.5">
                                   {Object.entries(row.custom_fields_data).map(([k, v]) => {
                                     if (v === null || v === undefined || v === '') return null;
                                     return (
                                       <span
                                         key={k}
-                                        style={{
-                                          fontSize: '0.7rem',
-                                          padding: '1px 6px',
-                                          borderRadius: '4px',
-                                          background: 'rgba(148, 163, 184, 0.12)',
-                                          color: 'var(--text-secondary)',
-                                          border: '1px solid var(--border-light)'
-                                        }}
+                                        className="text-[0.7rem] px-1.5 py-0.5 rounded bg-raised text-muted border border-solid border-line tabular-nums"
                                       >
-                                        <strong style={{ textTransform: 'capitalize', color: 'var(--text-primary)' }}>
+                                        <strong className="capitalize text-ink">
                                           {k.replace(/_/g, ' ')}:
                                         </strong>{' '}
                                         {typeof v === 'boolean' ? (v ? 'Yes' : 'No') : String(v)}
@@ -868,12 +556,7 @@ export default function OrderStageHistoryModal({
 
                               {/* User Notes / Remarks */}
                               {row.notes && (
-                                <div style={{
-                                  fontSize: '0.76rem',
-                                  color: 'var(--text-secondary)',
-                                  fontStyle: 'italic',
-                                  lineHeight: 1.35
-                                }}>
+                                <div className="text-[0.76rem] text-muted italic leading-snug">
                                   &quot;{row.notes}&quot;
                                 </div>
                               )}
@@ -883,8 +566,7 @@ export default function OrderStageHistoryModal({
                       })
                     )}
                   </tbody>
-                </table>
-              </div>
+              </WorkspaceDataTable>
 
               {/* Standard Table Pagination Footer (CRM Unified Standard) */}
               <StandardTablePagination
@@ -901,29 +583,14 @@ export default function OrderStageHistoryModal({
           {/* VIEW MODE 2: STEPPER TIMELINE CARDS VIEW (Optional Alternate View) */}
           {activeView === 'TIMELINE' && (
             <div>
-              <h4 style={{
-                margin: '0 0 1rem 0',
-                fontSize: '0.88rem',
-                fontWeight: 800,
-                color: 'var(--text-primary)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.45rem'
-              }}>
-                <Clock size={16} style={{ color: '#2563eb' }} />
+              <h4 className="m-0 mb-4 text-[0.88rem] font-extrabold text-ink flex items-center gap-1.5">
+                <Clock size={16} className="text-blue-500" />
                 Chronological Audit Trail (Cards View):
               </h4>
 
-              <div style={{ position: 'relative', paddingLeft: '1.75rem' }}>
+              <div className="relative pl-7">
                 {/* Vertical connecting line */}
-                <div style={{
-                  position: 'absolute',
-                  top: '12px',
-                  bottom: '12px',
-                  left: '9px',
-                  width: '2px',
-                  background: 'var(--border-light)'
-                }} />
+                <div className="absolute top-3 bottom-3 left-[9px] w-0.5 bg-line" />
 
                 {allAuditRows.map((entry, idx) => {
                   const isDelayed = entry.tat_breached;
@@ -931,46 +598,30 @@ export default function OrderStageHistoryModal({
                   const formattedPlanned = formatIST(entry.planned_timestamp);
 
                   return (
-                    <div key={entry.id || idx} style={{ position: 'relative', marginBottom: '1.25rem' }}>
+                    <div key={entry.id || idx} className="relative mb-5">
                       {/* Node Icon */}
-                      <div style={{
-                        position: 'absolute',
-                        left: '-1.75rem',
-                        top: '2px',
-                        width: '20px',
-                        height: '20px',
-                        borderRadius: '50%',
-                        background: entry.badge_type === 'PUNCH' ? '#2563eb' : (isDelayed ? '#ef4444' : '#10b981'),
-                        color: '#ffffff',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        boxShadow: '0 0 0 3px var(--bg-surface)'
-                      }}>
+                      <div className={`absolute -left-7 top-0.5 w-5 h-5 rounded-full text-white flex items-center justify-center shadow-[0_0_0_3px_var(--bg-surface)] ${
+                        entry.badge_type === 'PUNCH' ? 'bg-blue-600' : (isDelayed ? 'bg-red-500' : 'bg-emerald-500')
+                      }`}>
                         <Check size={11} />
                       </div>
 
                       {/* Step Card */}
-                      <div style={{
-                        background: 'var(--bg-primary)',
-                        border: isDelayed ? '1px solid rgba(239, 68, 68, 0.4)' : '1px solid var(--border-light)',
-                        borderRadius: '10px',
-                        padding: '0.85rem 1rem',
-                        boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
-                      }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                            <span style={{
-                              fontSize: '0.72rem',
-                              fontWeight: 800,
-                              padding: '1px 6px',
-                              borderRadius: '4px',
-                              background: `${entry.badge_color}18`,
-                              color: entry.badge_color
-                            }}>
+                      <div className={`bg-raised rounded-[10px] px-4 py-3.5 shadow-xs border border-solid ${
+                        isDelayed ? 'border-red-500/40' : 'border-line'
+                      }`}>
+                        <div className="flex justify-between items-center flex-wrap gap-2">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className="text-[0.72rem] font-extrabold px-1.5 py-0.5 rounded tabular-nums"
+                              style={{
+                                background: `${entry.badge_color}18`,
+                                color: entry.badge_color
+                              }}
+                            >
                               {entry.stage_id}
                             </span>
-                            <strong style={{ fontSize: '0.9rem', color: 'var(--text-primary)' }}>
+                            <strong className="text-[0.9rem] text-ink">
                               {entry.stage_name}
                             </strong>
                           </div>
@@ -978,46 +629,16 @@ export default function OrderStageHistoryModal({
                           {/* SLA Badge */}
                           <div>
                             {entry.badge_type === 'PUNCH' ? (
-                              <span style={{
-                                fontSize: '0.72rem',
-                                fontWeight: 800,
-                                padding: '2px 8px',
-                                borderRadius: '12px',
-                                background: 'rgba(37, 99, 235, 0.1)',
-                                color: '#2563eb',
-                                border: '1px solid rgba(37, 99, 235, 0.25)'
-                              }}>
+                              <span className="text-[0.72rem] font-extrabold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-500 border border-solid border-blue-500/25">
                                 ⏱ Baseline Event
                               </span>
                             ) : isDelayed ? (
-                              <span style={{
-                                fontSize: '0.72rem',
-                                fontWeight: 800,
-                                padding: '2px 8px',
-                                borderRadius: '12px',
-                                background: 'rgba(239, 68, 68, 0.12)',
-                                color: '#ef4444',
-                                border: '1px solid rgba(239, 68, 68, 0.25)',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.25rem'
-                              }}>
+                              <span className="text-[0.72rem] font-extrabold px-2 py-0.5 rounded-full bg-red-500/15 text-red-500 border border-solid border-red-500/25 inline-flex items-center gap-1 tabular-nums">
                                 <AlertTriangle size={11} />
                                 Delayed (+{formatExactDuration(entry.delay_diff_ms)})
                               </span>
                             ) : (
-                              <span style={{
-                                fontSize: '0.72rem',
-                                fontWeight: 800,
-                                padding: '2px 8px',
-                                borderRadius: '12px',
-                                background: 'rgba(16, 185, 129, 0.12)',
-                                color: '#059669',
-                                border: '1px solid rgba(16, 185, 129, 0.25)',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.25rem'
-                              }}>
+                              <span className="text-[0.72rem] font-extrabold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 border border-solid border-emerald-500/25 inline-flex items-center gap-1">
                                 <CheckCircle2 size={11} />
                                 ✓ On Time (Within SLA)
                               </span>
@@ -1026,69 +647,45 @@ export default function OrderStageHistoryModal({
                         </div>
 
                         {/* Metadata Row: Action By + Date + Department */}
-                        <div style={{
-                          marginTop: '0.45rem',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '1rem',
-                          flexWrap: 'wrap',
-                          fontSize: '0.76rem',
-                          color: 'var(--text-secondary)'
-                        }}>
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                            <User size={13} style={{ color: '#2563eb' }} />
-                            Action By: <strong style={{ color: 'var(--text-primary)' }}>{entry.action_by}</strong>
+                        <div className="mt-2 flex items-center gap-4 flex-wrap text-[0.76rem] text-muted tabular-nums">
+                          <span className="inline-flex items-center gap-1">
+                            <User size={13} className="text-blue-500" />
+                            Action By: <strong className="text-ink">{entry.action_by}</strong>
                           </span>
 
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                          <span className="inline-flex items-center gap-1">
                             <Calendar size={13} />
                             Actual: {formattedActual}
                           </span>
 
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                          <span className="inline-flex items-center gap-1">
                             <Clock size={12} />
                             Planned Target: {formattedPlanned}
                           </span>
 
-                          <span style={{ color: '#2563eb', fontWeight: 600 }}>
+                          <span className="text-blue-500 font-semibold">
                             Duration: {entry.time_taken_formatted}
                           </span>
                         </div>
 
                         {/* Notes / Remarks */}
                         {entry.notes && (
-                          <div style={{
-                            marginTop: '0.5rem',
-                            padding: '0.45rem 0.65rem',
-                            background: 'var(--bg-surface)',
-                            borderRadius: '6px',
-                            border: '1px solid var(--border-light)',
-                            fontSize: '0.78rem',
-                            color: 'var(--text-primary)',
-                            fontStyle: 'italic'
-                          }}>
+                          <div className="mt-2 px-2.5 py-2 bg-surface rounded-md border border-solid border-line text-[0.78rem] text-ink italic">
                             &quot;{entry.notes}&quot;
                           </div>
                         )}
 
                         {/* Product Allocations (Split Lot) */}
                         {Array.isArray(entry.product_allocations) && entry.product_allocations.length > 0 && (
-                          <div style={{
-                            marginTop: '0.5rem',
-                            padding: '0.45rem 0.65rem',
-                            background: 'rgba(37,99,235,0.06)',
-                            border: '1px solid rgba(37,99,235,0.2)',
-                            borderRadius: '6px',
-                            fontSize: '0.74rem'
-                          }}>
-                            <div style={{ fontWeight: 700, color: '#2563eb', marginBottom: '0.2rem' }}>
+                          <div className="mt-2 px-2.5 py-2 bg-blue-500/10 border border-solid border-blue-500/20 rounded-md text-[0.74rem]">
+                            <div className="font-bold text-blue-500 mb-0.5">
                               📦 Product-Wise Split Lot Breakdown:
                             </div>
                             {entry.product_allocations.map((alloc, aidx) => (
-                              <div key={aidx} style={{ color: 'var(--text-primary)' }}>
+                              <div key={aidx} className="text-ink tabular-nums">
                                 • <strong>{alloc.product}</strong>: {alloc.ready_qty} of {alloc.ordered_qty} Ready to Dispatch
                                 {alloc.remaining_qty > 0 && (
-                                  <span style={{ color: '#d97706', fontWeight: 600 }}> ({alloc.remaining_qty} in Assembly)</span>
+                                  <span className="text-amber-500 font-semibold"> ({alloc.remaining_qty} in Assembly)</span>
                                 )}
                               </div>
                             ))}
@@ -1104,49 +701,25 @@ export default function OrderStageHistoryModal({
 
           {/* Upcoming Stages Preview in Pipeline */}
           {pendingStages.length > 0 && (
-            <div style={{ marginTop: '0.5rem' }}>
-              <div style={{
-                fontSize: '0.74rem',
-                fontWeight: 800,
-                color: 'var(--text-secondary)',
-                textTransform: 'uppercase',
-                letterSpacing: '0.04em',
-                marginBottom: '0.65rem'
-              }}>
+            <div className="mt-2">
+              <div className="text-[0.74rem] font-extrabold text-muted uppercase tracking-wide mb-2.5">
                 Upcoming Pending Stages in Pipeline:
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '0.5rem' }}>
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-2">
                 {pendingStages.map((stg) => (
                   <div
                     key={stg.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '0.45rem 0.75rem',
-                      borderRadius: '8px',
-                      border: '1px dashed var(--border-medium, #cbd5e1)',
-                      background: 'rgba(148, 163, 184, 0.04)',
-                      color: 'var(--text-secondary)',
-                      fontSize: '0.76rem'
-                    }}
+                    className="flex items-center justify-between px-3 py-2 rounded-lg border border-dashed border-line-strong bg-raised/50 text-muted text-[0.76rem]"
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                      <span style={{
-                        fontSize: '0.7rem',
-                        fontWeight: 700,
-                        padding: '1px 5px',
-                        borderRadius: '4px',
-                        background: 'rgba(148,163,184,0.15)',
-                        color: 'var(--text-secondary)'
-                      }}>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[0.7rem] font-bold px-1.5 py-0.5 rounded bg-surface-subtle text-muted tabular-nums">
                         {stg.id}
                       </span>
-                      <span style={{ fontWeight: 600 }}>{stg.name}</span>
+                      <span className="font-semibold text-ink">{stg.name}</span>
                     </div>
 
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                    <div className="text-[0.72rem] text-muted tabular-nums">
                       TAT: <strong>{stg.tat_hours || 4}h</strong> • {stg.department || 'Matrix'}
                     </div>
                   </div>
@@ -1157,32 +730,16 @@ export default function OrderStageHistoryModal({
         </div>
 
         {/* Footer */}
-        <div style={{
-          padding: '0.75rem 1.5rem',
-          borderTop: '1px solid var(--border-light)',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          background: 'var(--bg-surface)'
-        }}>
-          <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-            <Info size={13} style={{ color: '#2563eb' }} />
+        <div className="px-6 py-3 border-0 border-t border-solid border-line flex justify-between items-center bg-surface flex-wrap gap-2">
+          <div className="text-[0.74rem] text-muted flex items-center gap-1.5">
+            <Info size={13} className="text-blue-500 shrink-0" />
             <span>All timestamps and planned deadlines are strictly evaluated in Indian Standard Time (IST UTC+5:30).</span>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            style={{
-              padding: '0.45rem 1.25rem',
-              background: '#2563eb',
-              border: 'none',
-              borderRadius: '6px',
-              color: '#ffffff',
-              fontSize: '0.82rem',
-              fontWeight: 700,
-              cursor: 'pointer'
-            }}
+            className="crm-saas-btn-primary border-0 px-5 py-2 text-[0.82rem] cursor-pointer"
           >
             Close Audit View
           </button>

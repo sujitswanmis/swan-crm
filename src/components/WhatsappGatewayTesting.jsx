@@ -52,7 +52,7 @@ export default function WhatsappGatewayTesting({ office, provider, definition, m
       onChange={e => changeInput({ ...input, [key]:e.target.value })} />;
   }
   return <fieldset disabled={disabled} style={{ border:0, padding:0, minWidth:0, flex:'1 0 100%', fontSize:14 }}>
-    <p style={{ lineHeight:1.7, margin:'8px 0', overflowWrap:'anywhere' }}>
+    <p style={{ lineHeight:1.5, margin:'6px 0', overflowWrap:'anywhere' }}>
       <strong>{features.transport}</strong> · {features.media ? 'Chat and media' : 'Template tests only'} · {features.templateSync ? 'Template sync' : 'Template import'} · {features.wallet ? 'Balance lookup' : 'Balance unavailable'}
     </p>
     <div style={group} role="group" aria-label="Test type">

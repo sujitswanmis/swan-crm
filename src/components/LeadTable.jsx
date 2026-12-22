@@ -510,8 +510,7 @@ const LeadAssigneeCell = React.memo(({ info, assigneeName, teamMembers = info.ta
   const teamClaimButton = canClaimTeamLead ? (
     <button type="button" onClick={claimTeamLead} disabled={isClaiming}
       title="Claim this reporting team lead under your name"
-      style={{ padding: '0.25rem 0.5rem', background: '#3b82f6', color: 'white', borderRadius: '4px', border: 'none',
-        cursor: isClaiming ? 'wait' : 'pointer', fontSize: '0.75rem', fontWeight: 'bold', opacity: isClaiming ? 0.65 : 1 }}>
+      className={`border-0 rounded bg-blue-600 px-2 py-1 text-[0.75rem] font-bold text-white transition-colors hover:bg-blue-700 ${isClaiming ? 'cursor-wait opacity-65' : 'cursor-pointer opacity-100'}`}>
       {isClaiming ? 'Claiming...' : 'Claim Lead'}
     </button>
   ) : null;
@@ -611,19 +610,19 @@ const LeadAssigneeCell = React.memo(({ info, assigneeName, teamMembers = info.ta
   if (!isManager) {
     if (!assignedToId) {
       if (meta.canWrite === false) {
-        return <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Open Lead (Unassigned)</span>;
+        return <span className="text-[0.82rem] text-muted">Open Lead (Unassigned)</span>;
       }
       return (
         <button 
           onClick={() => updateAssignee(info.table.options.meta?.userId)}
-          style={{ padding: '0.25rem 0.5rem', background: '#3b82f6', color: 'white', borderRadius: '4px', border: 'none', cursor: 'pointer', fontSize: '0.75rem', fontWeight: 'bold' }}
+          className="cursor-pointer rounded border-0 bg-blue-600 px-2 py-1 text-[0.75rem] font-bold text-white transition-colors hover:bg-blue-700"
         >
           Claim Lead
         </button>
       );
     }
-    return <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.35rem' }}>
-      <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>{currentDisplayName}</span>
+    return <div className="flex flex-wrap items-center gap-1.5">
+      <span className="text-[0.85rem] font-semibold text-ink">{currentDisplayName}</span>
       {teamClaimButton}
     </div>;
   }
@@ -638,7 +637,7 @@ const LeadAssigneeCell = React.memo(({ info, assigneeName, teamMembers = info.ta
   const keepCurrentOption = assignedToId && !availableMembers.some(member => member.user_id === assignedToId);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+    <div className="flex flex-col gap-1.5">
     {teamClaimButton}
     <select 
       value={assignedToId || ''} 
@@ -646,19 +645,7 @@ const LeadAssigneeCell = React.memo(({ info, assigneeName, teamMembers = info.ta
       onMouseEnter={() => setIsInteracting(true)}
       onChange={(e) => updateAssignee(e.target.value)}
       title={currentDisplayName}
-      style={{ 
-        padding: '0.35rem 0.5rem', 
-        borderRadius: '4px', 
-        fontSize: '0.82rem', 
-        border: '1px solid var(--border-light)', 
-        outline: 'none', 
-        cursor: 'pointer', 
-        width: '100%',
-        minWidth: '165px',
-        maxWidth: '100%',
-        backgroundColor: 'var(--bg-surface)',
-        color: 'var(--text-primary)'
-      }}
+      className="w-full min-w-[165px] max-w-full cursor-pointer rounded-md border border-solid border-line bg-surface px-2 py-1.5 text-[0.82rem] text-ink outline-none transition-colors hover:border-line-strong focus:border-accent"
     >
       {!isInteracting ? (
         <option value={assignedToId || ''}>
@@ -700,15 +687,7 @@ const FieldPersonAssignCell = React.memo(({ info }) => {
       <button
         type="button"
         onClick={onOpenHistory}
-        style={{
-          background: 'none',
-          border: '1px dashed var(--border-light, #cbd5e1)',
-          borderRadius: '4px',
-          padding: '2px 8px',
-          fontSize: '0.74rem',
-          color: 'var(--text-secondary, #64748b)',
-          cursor: 'pointer'
-        }}
+        className="cursor-pointer rounded border border-dashed border-line-strong bg-transparent px-2 py-0.5 text-[0.74rem] text-muted transition-colors hover:border-accent hover:text-accent"
         title="Assign Field Person in Update History"
       >
         + Assign Field
@@ -716,34 +695,34 @@ const FieldPersonAssignCell = React.memo(({ info }) => {
     );
   }
 
-  let statusBadge = { bg: '#fef3c7', color: '#b45309', label: '⏳ Scheduled' };
+  let statusBadge = { badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300', label: '⏳ Scheduled' };
   if (isFlagged) {
-    statusBadge = { bg: '#fee2e2', color: '#dc2626', label: '🚨 Fake / Flagged' };
+    statusBadge = { badgeClass: 'bg-red-500/15 text-red-700 dark:text-red-300', label: '🚨 Fake / Flagged' };
   } else if (visitMode === 'PHYSICAL_VISIT' || visitMode === 'Physical') {
-    statusBadge = { bg: '#dcfce7', color: '#166534', label: '🟢 Physical Visit' };
+    statusBadge = { badgeClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300', label: '🟢 Physical Visit' };
   } else if (visitMode === 'TELEPHONIC_CALL' || visitMode === 'Telephonic') {
-    statusBadge = { bg: '#eff6ff', color: '#1d4ed8', label: '🔵 Telephonic' };
+    statusBadge = { badgeClass: 'bg-blue-500/15 text-blue-700 dark:text-blue-300', label: '🔵 Telephonic' };
   } else if (visitMode === 'WHATSAPP_CHAT' || visitMode === 'WhatsApp') {
-    statusBadge = { bg: '#ecfdf5', color: '#047857', label: '💬 WhatsApp' };
+    statusBadge = { badgeClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300', label: '💬 WhatsApp' };
   } else if (taskStatus === 'IN_PROGRESS') {
-    statusBadge = { bg: '#fef3c7', color: '#b45309', label: '🚗 In Progress' };
+    statusBadge = { badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300', label: '🚗 In Progress' };
   } else if (taskStatus === 'COMPLETED') {
-    statusBadge = { bg: '#dcfce7', color: '#166534', label: '✅ Completed' };
+    statusBadge = { badgeClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300', label: '✅ Completed' };
   } else if (taskStatus === 'CANCELLED') {
-    statusBadge = { bg: '#fee2e2', color: '#dc2626', label: '❌ Cancelled' };
+    statusBadge = { badgeClass: 'bg-red-500/15 text-red-700 dark:text-red-300', label: '❌ Cancelled' };
   }
 
   return (
     <div
       onClick={onOpenHistory}
       title={taskCode ? `Task ${taskCode} • Click to view or assign field visit` : 'Click to view or assign field visit'}
-      style={{ display: 'flex', flexDirection: 'column', gap: '3px', alignItems: 'flex-start', cursor: 'pointer' }}
+      className="flex cursor-pointer flex-col items-start gap-[3px]"
     >
-      <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+      <span className="text-[0.8rem] font-semibold text-ink">
         {fieldPerson || 'Field Person'}
       </span>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
-        <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '1px 5px', borderRadius: '4px', background: statusBadge.bg, color: statusBadge.color }}>
+      <div className="flex flex-wrap items-center gap-1">
+        <span className={`rounded px-1.5 py-0.5 text-[0.68rem] font-bold ${statusBadge.badgeClass}`}>
           {statusBadge.label}
         </span>
         {taskCode && (() => {
@@ -751,16 +730,11 @@ const FieldPersonAssignCell = React.memo(({ info }) => {
           return (
             <span
               title={isSelfChk ? 'Self Check-In Visit ID' : 'Assigned Field Task ID'}
-              style={{
-                fontSize: '0.67rem',
-                fontWeight: 700,
-                fontFamily: 'monospace',
-                padding: '1px 5px',
-                borderRadius: '4px',
-                background: isSelfChk ? '#ecfdf5' : '#eff6ff',
-                color: isSelfChk ? '#047857' : '#1d4ed8',
-                border: `1px solid ${isSelfChk ? '#a7f3d0' : '#bfdbfe'}`
-              }}
+              className={`rounded border border-solid px-1.5 py-0.5 font-mono text-[0.67rem] font-bold tabular-nums ${
+                isSelfChk
+                  ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                  : 'border-blue-500/30 bg-blue-500/15 text-blue-700 dark:text-blue-300'
+              }`}
             >
               {isSelfChk ? `🏃 ${taskCode}` : taskCode}
             </span>
@@ -769,7 +743,7 @@ const FieldPersonAssignCell = React.memo(({ info }) => {
         {totalTasksCount > 1 && (
           <span
             title={`${totalTasksCount} field tasks assigned (${activeTasksCount} active). Click to view all tasks in history.`}
-            style={{ fontSize: '0.66rem', fontWeight: 700, padding: '1px 5px', borderRadius: '9999px', background: '#f0f9ff', color: '#0369a1', border: '1px solid #bae6fd' }}
+            className="rounded-full border border-solid border-sky-500/30 bg-sky-500/15 px-1.5 py-0.5 text-[0.66rem] font-bold text-sky-700 tabular-nums dark:text-sky-300"
           >
             +{totalTasksCount - 1} ({totalTasksCount} tasks)
           </span>
@@ -939,20 +913,7 @@ const LeadStatusCell = React.memo(({ info }) => {
   if (isLeadFrozen) {
     return (
       <div
-        style={{
-          padding: '0.25rem 0.65rem',
-          borderRadius: '9999px',
-          fontSize: '0.78rem',
-          fontWeight: 700,
-          backgroundColor: 'rgba(16, 185, 129, 0.12)',
-          color: '#059669',
-          border: '1.5px solid rgba(16, 185, 129, 0.35)',
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '0.35rem',
-          cursor: 'not-allowed',
-          whiteSpace: 'nowrap'
-        }}
+        className="inline-flex cursor-not-allowed items-center gap-1.5 whitespace-nowrap rounded-full border border-solid border-emerald-500/35 bg-emerald-500/15 px-2.5 py-1 text-[0.78rem] font-bold text-emerald-700 dark:text-emerald-300"
         title="Sales stage is locked because this lead is transferred to Party Master. Profile details remain editable."
       >
         <span>🔒</span>
@@ -963,20 +924,10 @@ const LeadStatusCell = React.memo(({ info }) => {
 
   return (
     <div
+      className="inline-block max-w-full cursor-default truncate rounded-full border border-solid border-black/10 px-2.5 py-1 text-[0.8rem] font-semibold dark:border-white/15"
       style={{
-        padding: '0.25rem 0.65rem',
-        borderRadius: '9999px',
-        fontSize: '0.8rem',
-        fontWeight: 600,
         backgroundColor: `var(--status-${cleanClass}-bg, #e2e8f0)`,
-        color: `var(--status-${cleanClass}-text, #334155)`,
-        border: '1px solid rgba(0,0,0,0.1)',
-        display: 'inline-block',
-        maxWidth: '100%',
-        overflow: 'hidden',
-        textOverflow: 'ellipsis',
-        whiteSpace: 'nowrap',
-        cursor: 'default'
+        color: `var(--status-${cleanClass}-text, #334155)`
       }}
       title={status}
     >
@@ -1003,12 +954,12 @@ function LeadPhoneList({ entries, group }) {
   if (!entries.length) return null;
   const more = entries.length - 1;
   return (
-    <div role="group" aria-label={group} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '0.35rem', minWidth: 0, whiteSpace: 'normal' }}>
+    <div role="group" aria-label={group} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 whitespace-normal">
       {(expanded ? entries : entries.slice(0, 1)).map(({ phone, label, sharedWith }) => (
-        <div key={phone} role="group" aria-label={label} style={{ display: 'flex', flexWrap: 'wrap', gap: '0.2rem 0.5rem', alignItems: 'center', minWidth: 0 }}>
-          <span style={{ fontSize: '0.73rem', fontWeight: 600, overflowWrap: 'anywhere' }}>{label}</span>
+        <div key={phone} role="group" aria-label={label} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span className="break-words text-[0.73rem] font-semibold [overflow-wrap:anywhere]">{label}</span>
           {sharedWith
-            ? <span style={{ fontSize: '0.73rem', color: 'var(--text-secondary)' }}>xxxxxx{phone.slice(-4)} · Same as {sharedWith}</span>
+            ? <span className="text-[0.73rem] text-muted tabular-nums">xxxxxx{phone.slice(-4)} · Same as {sharedWith}</span>
             : <MaskedPhoneDisplay phone={phone} size="sm" onCall={triggerDirectCall}
                 style={{ maxWidth: '100%', flexWrap: 'wrap', whiteSpace: 'normal', overflowWrap: 'anywhere' }} />}
         </div>
@@ -1016,9 +967,9 @@ function LeadPhoneList({ entries, group }) {
       {more > 0 && (
         <button type="button" aria-expanded={expanded}
           onClick={event => { event.stopPropagation(); setExpanded(value => !value); }}
-          style={{ display: 'inline-flex', alignItems: 'center', justifySelf: 'start', gap: '0.2rem', background: 'transparent', color: 'var(--accent-color, #2563eb)', fontWeight: 600, fontSize: '0.72rem', cursor: 'pointer', padding: '0.1rem 0', border: 0 }}>
+          className="inline-flex cursor-pointer items-center justify-self-start gap-0.5 border-0 bg-transparent p-0 py-0.5 text-[0.72rem] font-semibold text-accent hover:underline">
           {expanded ? 'Show less' : '+' + more + (more === 1 ? ' More Number' : ' More Numbers')}
-          <ChevronDown size={13} aria-hidden="true" style={{ transform: expanded ? 'rotate(180deg)' : undefined }} />
+          <ChevronDown size={13} aria-hidden="true" className={expanded ? 'rotate-180 transition-transform' : 'transition-transform'} />
         </button>
       )}
     </div>
@@ -1032,17 +983,17 @@ function AioPhoneCell({ info }) {
   const entries = business ? phones.business : phones.people;
   return entries.length
     ? <LeadPhoneList key={lead.id} entries={entries} group={business ? 'Business numbers' : 'Contact numbers'} />
-    : <span style={{ color: 'var(--text-secondary)' }}>-</span>;
+    : <span className="text-muted">-</span>;
 }
 
 function TileContacts({ lead }) {
   const { business, people, namesOnly } = useMemo(() => leadPhones(lead), [lead]);
   if (!business.length && !people.length && !namesOnly.length) return null;
   return (
-    <div style={{ display: 'grid', gap: '0.45rem', minWidth: 0 }}>
+    <div className="grid min-w-0 gap-2">
       <LeadPhoneList group="Business numbers" entries={business} />
       <LeadPhoneList group="Contact numbers" entries={people} />
-      {namesOnly.map(label => <span key={label} style={{ fontSize: '0.78rem', overflowWrap: 'anywhere' }}>{label}</span>)}
+      {namesOnly.map(label => <span key={label} className="text-[0.78rem] [overflow-wrap:anywhere]">{label}</span>)}
     </div>
   );
 }
@@ -1050,21 +1001,12 @@ function TileContacts({ lead }) {
 // Reusable Cell for Our Company / Branch column with standardized UID and Branch Name
 const LeadCompanyCell = ({ info }) => {
   const rawValue = info.getValue();
-  if (!rawValue) return <span style={{ color: 'var(--text-secondary)' }}>-</span>;
+  if (!rawValue) return <span className="text-muted">-</span>;
   const formatted = formatBranchStandard(rawValue);
   return (
     <span 
       title={formatted} 
-      style={{ 
-        fontWeight: 600, 
-        fontSize: '0.8rem',
-        color: 'var(--text-primary)',
-        whiteSpace: 'normal',
-        overflowWrap: 'anywhere',
-        wordBreak: 'break-word',
-        lineHeight: 1.3,
-        display: 'block'
-      }}
+      className="block whitespace-normal break-words text-[0.8rem] leading-[1.3] font-semibold text-ink [overflow-wrap:anywhere]"
     >
       {formatted}
     </span>
@@ -1311,7 +1253,7 @@ const columns = [
       const lead = info.row.original;
       const canEdit = info.table.options.meta?.canWrite !== false;
       return (
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: '0.35rem', maxWidth: '100%' }}>
+        <div className="flex max-w-full flex-wrap items-center justify-center gap-1.5">
           {canEdit && (
             <button
               type="button"
@@ -1319,7 +1261,7 @@ const columns = [
                 e.stopPropagation();
                 info.table.options.meta?.onOpenProfile(lead, 'edit');
               }}
-              style={{ background: 'transparent', border: '1px solid var(--border-light)', borderRadius: '6px', padding: '0.28rem', cursor: 'pointer', color: 'var(--accent-color)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+              className="inline-flex cursor-pointer items-center justify-center rounded-md border border-solid border-line bg-transparent p-[0.28rem] text-accent transition-colors hover:border-accent hover:bg-accent/10"
               title="Open Lead Profile (Edit) — or Shift + Double-click row"
               aria-label="Open Lead Profile"
             >
@@ -1332,7 +1274,7 @@ const columns = [
               e.stopPropagation();
               info.table.options.meta?.onOpenProfile(lead, 'history');
             }}
-            style={{ background: 'transparent', border: '1px solid var(--border-light)', borderRadius: '6px', padding: '0.28rem', cursor: 'pointer', color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+            className="inline-flex cursor-pointer items-center justify-center rounded-md border border-solid border-line bg-transparent p-[0.28rem] text-muted transition-colors hover:border-line-strong hover:bg-raised hover:text-ink"
             title="Open Update History — or Double-click row"
             aria-label="Open Update History"
           >
@@ -1353,17 +1295,7 @@ const columns = [
       return (
         <span
           title={val ? String(val) : undefined}
-          style={{
-            color: 'var(--text-secondary)',
-            fontSize: '0.85rem',
-            fontWeight: 600,
-            fontFamily: 'monospace',
-            display: 'block',
-            whiteSpace: 'normal',
-            overflowWrap: 'anywhere',
-            wordBreak: 'break-all',
-            lineHeight: 1.25
-          }}
+          className="block whitespace-normal break-all font-mono text-[0.85rem] leading-[1.25] font-semibold text-muted tabular-nums [overflow-wrap:anywhere]"
         >
           {val}
         </span>
@@ -1413,7 +1345,7 @@ const columns = [
   },
   { accessorKey: 'business_type', header: 'Business Type', size: 140, minSize: 80, maxSize: 300 },
   { accessorKey: 'company', header: 'Business Name', size: 210, minSize: 100, maxSize: 500 },
-  { accessorKey: 'business_gst', header: 'Business GST', size: 155, minSize: 100, maxSize: 260, cell: info => <span style={{ fontFamily: 'monospace', fontSize: '0.8rem' }}>{info.getValue() || ''}</span> },
+  { accessorKey: 'business_gst', header: 'Business GST', size: 155, minSize: 100, maxSize: 260, cell: info => <span className="font-mono text-[0.8rem] tabular-nums">{info.getValue() || ''}</span> },
   { 
     id: 'business_contact_aio',
     header: 'Business Contact in AIO',
@@ -1484,19 +1416,19 @@ const columns = [
     accessorFn: row => row.client_status || row.clientStatus || '',
     cell: info => {
       const val = String(info.getValue() || '').trim();
-      if (!val || val === 'None') return <span style={{ color: 'var(--text-secondary)', fontSize: '0.78rem' }}>—</span>;
+      if (!val || val === 'None') return <span className="text-[0.78rem] text-muted">—</span>;
       const lower = val.toLowerCase();
-      const colors = lower === 'hot'
-        ? { bg: '#fee2e2', fg: '#b91c1c', br: '#fecaca' }
+      const badgeClass = lower === 'hot'
+        ? 'bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/30'
         : lower === 'warm'
-          ? { bg: '#fef3c7', fg: '#b45309', br: '#fde68a' }
+          ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30'
           : lower === 'cold'
-            ? { bg: '#e0f2fe', fg: '#0369a1', br: '#bae6fd' }
+            ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30'
             : lower === 'active'
-              ? { bg: '#dcfce7', fg: '#15803d', br: '#bbf7d0' }
-              : { bg: '#f1f5f9', fg: '#334155', br: '#e2e8f0' };
+              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+              : 'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/30';
       return (
-        <span style={{ fontSize: '0.76rem', fontWeight: 700, padding: '0.18rem 0.55rem', borderRadius: '9999px', backgroundColor: colors.bg, color: colors.fg, border: `1px solid ${colors.br}`, whiteSpace: 'nowrap' }}>
+        <span className={`whitespace-nowrap rounded-full border border-solid px-2 py-0.5 text-[0.76rem] font-bold ${badgeClass}`}>
           {val}
         </span>
       );
@@ -1521,22 +1453,19 @@ const columns = [
     accessorFn: row => getLeadStageDays(row) ?? -1,
     cell: info => {
       const days = info.getValue();
-      if (days < 0) return <span style={{ color: 'var(--text-secondary)', fontSize: '0.76rem' }}>—</span>;
+      if (days < 0) return <span className="text-[0.76rem] text-muted">—</span>;
       const closed = isLeadClosedForFollowUp(info.row.original?.status);
       const isStale = !closed && days >= 7;
       const isWarn = !closed && days >= 3 && days < 7;
       return (
         <span
-          style={{
-            fontSize: '0.74rem',
-            fontWeight: 700,
-            padding: '0.16rem 0.48rem',
-            borderRadius: '9999px',
-            whiteSpace: 'nowrap',
-            backgroundColor: isStale ? '#fee2e2' : isWarn ? '#fef3c7' : 'rgba(148, 163, 184, 0.14)',
-            color: isStale ? '#b91c1c' : isWarn ? '#b45309' : 'var(--text-secondary)',
-            border: `1px solid ${isStale ? '#fecaca' : isWarn ? '#fde68a' : 'transparent'}`
-          }}
+          className={`whitespace-nowrap rounded-full border border-solid px-2 py-0.5 text-[0.74rem] font-bold tabular-nums ${
+            isStale
+              ? 'border-red-500/30 bg-red-500/15 text-red-700 dark:text-red-300'
+              : isWarn
+                ? 'border-amber-500/30 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                : 'border-transparent bg-slate-500/15 text-muted'
+          }`}
           title={`${days} day(s) since last update`}
         >
           {days}d
@@ -1558,16 +1487,16 @@ const columns = [
       const phone = lead.phone || lead.business_contact_1;
       const waPhone = formatWhatsAppPhone(phone);
       return (
-        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+        <div className="flex items-center gap-2">
           {waPhone && (
-            <a href={`https://wa.me/${waPhone}`} target="_blank" rel="noreferrer" title={`Personal WhatsApp (+${waPhone})`} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '28px', height: '28px', backgroundColor: '#25D366', color: '#fff', borderRadius: '4px', textDecoration: 'none', fontWeight: 'bold', fontSize: '10px' }}>
+            <a href={`https://wa.me/${waPhone}`} target="_blank" rel="noreferrer" title={`Personal WhatsApp (+${waPhone})`} className="inline-flex h-7 w-7 items-center justify-center rounded bg-[#25D366] text-[10px] font-bold text-white no-underline transition-opacity hover:opacity-90">
               WA
             </a>
           )}
           <button 
             onClick={() => info.table.options.meta?.onOpenWhatsapp(lead)}
             title="Send Official Message"
-            style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '28px', height: '28px', backgroundColor: 'var(--accent-color)', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold', fontSize: '10px' }}
+            className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded border-0 bg-accent text-[10px] font-bold text-white transition-opacity hover:opacity-90"
           >
             API
           </button>
@@ -1575,7 +1504,7 @@ const columns = [
             type="button"
             onClick={() => info.table.options.meta?.onOpenEmail(lead)}
             title="Send Official Email"
-            style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '32px', height: '28px', backgroundColor: '#0284c7', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold', fontSize: '10px' }}
+            className="inline-flex h-7 w-8 cursor-pointer items-center justify-center rounded border-0 bg-sky-600 text-[10px] font-bold text-white transition-colors hover:bg-sky-700"
           >
             MAIL
           </button>
@@ -1600,13 +1529,13 @@ const columns = [
       const canEdit = info.table.options.meta?.canWrite !== false;
 
       return (
-        <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center', flexWrap: 'wrap' }}>
-          <button onClick={() => info.table.options.meta?.onOpenProfile(lead, 'history')} style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem', borderRadius: '4px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', cursor: 'pointer', color: 'var(--text-secondary)' }}>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button onClick={() => info.table.options.meta?.onOpenProfile(lead, 'history')} className="cursor-pointer rounded-md border border-solid border-line bg-surface px-2 py-1 text-[0.75rem] font-medium text-muted transition-colors hover:border-line-strong hover:bg-raised hover:text-ink">
             Update History
           </button>
           {isLeadFrozen ? (
             <span 
-              style={{ fontSize: '0.72rem', padding: '0.2rem 0.45rem', borderRadius: '4px', background: 'rgba(16,185,129,0.12)', color: '#059669', border: '1px solid rgba(16,185,129,0.3)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }} 
+              className="inline-flex items-center gap-1 rounded border border-solid border-emerald-500/30 bg-emerald-500/15 px-1.5 py-0.5 text-[0.72rem] font-bold text-emerald-700 dark:text-emerald-300"
               title="Transferred to Party Master (S00) - Locked"
             >
               🔒 S00 Transferred
@@ -1639,17 +1568,7 @@ const columns = [
                 }
               }}
               title="Transfer this won lead to Party Master (S00)"
-              style={{
-                padding: '0.25rem 0.5rem',
-                fontSize: '0.73rem',
-                fontWeight: 700,
-                borderRadius: '4px',
-                border: '1px solid rgba(16,185,129,0.4)',
-                background: 'rgba(16,185,129,0.12)',
-                color: '#10b981',
-                cursor: 'pointer',
-                whiteSpace: 'nowrap'
-              }}
+              className="cursor-pointer whitespace-nowrap rounded border border-solid border-emerald-500/40 bg-emerald-500/15 px-2 py-1 text-[0.73rem] font-bold text-emerald-700 transition-colors hover:bg-emerald-500/25 dark:text-emerald-300"
             >
               🚀 S00 Transfer
             </button>
@@ -1669,17 +1588,7 @@ const columns = [
       if (!val || val === 'Pending New') {
         return (
           <span 
-            style={{ 
-              fontSize: '0.78rem', 
-              fontWeight: 600, 
-              padding: '0.2rem 0.6rem', 
-              borderRadius: '9999px', 
-              backgroundColor: '#fef3c7', 
-              color: '#b45309', 
-              border: '1px solid #fde68a', 
-              display: 'inline-block',
-              whiteSpace: 'nowrap'
-            }}
+            className="inline-block whitespace-nowrap rounded-full border border-solid border-amber-500/30 bg-amber-500/15 px-2.5 py-0.5 text-[0.78rem] font-semibold text-amber-700 dark:text-amber-300"
           >
             Pending New
           </span>
@@ -1690,16 +1599,10 @@ const columns = [
 
       return (
         <span 
+          className="inline-block whitespace-nowrap rounded-full border border-solid border-black/10 px-2.5 py-1 text-[0.8rem] font-semibold dark:border-white/15"
           style={{ 
-            fontSize: '0.8rem', 
-            fontWeight: 600, 
-            padding: '0.25rem 0.65rem', 
-            borderRadius: '9999px', 
             backgroundColor: `var(--status-${cleanClass}-bg, #e2e8f0)`, 
-            color: `var(--status-${cleanClass}-text, #334155)`, 
-            border: '1px solid rgba(0,0,0,0.1)', 
-            display: 'inline-block',
-            whiteSpace: 'nowrap'
+            color: `var(--status-${cleanClass}-text, #334155)`
           }}
           title={val}
         >
@@ -1736,17 +1639,17 @@ const columns = [
       const isOverdue = !closed && Number.isFinite(ts) && ts < nowMs;
       const isToday = !closed && !isOverdue && rowIst && rowIst === todayIst;
       return (
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
-          <span style={{ color: isOverdue ? '#b91c1c' : isToday ? '#b45309' : undefined, fontWeight: (isOverdue || isToday) ? 700 : 400 }}>
+        <div className="inline-flex flex-wrap items-center gap-1.5">
+          <span className={`tabular-nums ${isOverdue ? 'font-bold text-red-700 dark:text-red-300' : isToday ? 'font-bold text-amber-700 dark:text-amber-300' : 'font-normal'}`}>
             {formatted}
           </span>
           {isOverdue && (
-            <span style={{ fontSize: '0.64rem', fontWeight: 800, padding: '1px 5px', borderRadius: '4px', backgroundColor: '#fee2e2', color: '#b91c1c', border: '1px solid #fecaca' }}>
+            <span className="rounded border border-solid border-red-500/30 bg-red-500/15 px-1.5 py-0.5 text-[0.64rem] font-extrabold text-red-700 dark:text-red-300">
               Overdue
             </span>
           )}
           {isToday && (
-            <span style={{ fontSize: '0.64rem', fontWeight: 800, padding: '1px 5px', borderRadius: '4px', backgroundColor: '#fef3c7', color: '#b45309', border: '1px solid #fde68a' }}>
+            <span className="rounded border border-solid border-amber-500/30 bg-amber-500/15 px-1.5 py-0.5 text-[0.64rem] font-extrabold text-amber-700 dark:text-amber-300">
               Today
             </span>
           )}
@@ -1764,7 +1667,7 @@ const columns = [
   },
   { accessorKey: 'latest_emp_name', header: 'Last Emp Name', size: 145, minSize: 80, maxSize: 300, cell: info => {
       const val = info.table.options.meta?.notesSummaryMap?.[info.row.original?.id]?.latest_emp_name ?? info.getValue();
-      if (!val) return <span style={{ color: 'var(--text-secondary)' }}>—</span>;
+      if (!val) return <span className="text-muted">—</span>;
       if (val === 'Agent' || val === 'System') return val;
       const teamMembers = info.table.options.meta?.teamMembers || [];
       const member = teamMembers.find(m => m.email?.split('@')[0] === val || m.user_id === val);
@@ -1788,12 +1691,12 @@ const columns = [
     cell: info => {
       const raw = Number(info.table.options.meta?.notesSummaryMap?.[info.row.original?.id]?.last_follow_up_duration ?? info.getValue());
       const formatted = formatFollowUpDuration(raw);
-      if (!formatted) return <span style={{ color: 'var(--text-secondary)' }}>—</span>;
+      if (!formatted) return <span className="text-muted">—</span>;
       const fullText = formatFollowUpDuration(raw, { full: true });
       return (
         <span
           title={`${fullText} (${Math.round(raw).toLocaleString('en-IN')} min)`}
-          style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'normal', lineHeight: 1.3 }}
+          className="whitespace-normal leading-[1.3] tabular-nums"
         >
           {formatted}
         </span>
@@ -1813,11 +1716,11 @@ const columns = [
       const lead = info.row.original;
       const summary = info.table.options.meta?.workSessionMap?.[lead.id];
       if (!summary?.lastCheckInAt) {
-        return <span style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}>—</span>;
+        return <span className="text-[0.8rem] text-muted">—</span>;
       }
       return (
         <span
-          style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}
+          className="whitespace-nowrap text-[0.78rem] font-semibold text-ink tabular-nums"
           title={formatWorkSessionIST(summary.lastCheckInAt)}
         >
           {formatWorkSessionIST(summary.lastCheckInAt)}
@@ -1838,45 +1741,29 @@ const columns = [
       const lead = info.row.original;
       const summary = info.table.options.meta?.workSessionMap?.[lead.id];
       if (!summary) {
-        return <span style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}>—</span>;
+        return <span className="text-[0.8rem] text-muted">—</span>;
       }
       if (summary.hasActiveSession || summary.lastStatus === 'active') {
         return (
-          <span style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '0.25rem',
-            fontSize: '0.73rem',
-            fontWeight: 700,
-            padding: '0.2rem 0.5rem',
-            borderRadius: '9999px',
-            backgroundColor: '#dcfce7',
-            color: '#166534',
-            border: '1px solid #86efac',
-            whiteSpace: 'nowrap'
-          }}>
+          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-solid border-emerald-500/35 bg-emerald-500/15 px-2 py-0.5 text-[0.73rem] font-bold text-emerald-700 dark:text-emerald-300">
             🟢 Live Working
           </span>
         );
       }
       if (!summary.lastCheckOutAt) {
-        return <span style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}>—</span>;
+        return <span className="text-[0.8rem] text-muted">—</span>;
       }
       const isManual = summary.lastCheckoutReason === 'manual' || summary.lastStatus === 'checked_out';
       return (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'nowrap' }}>
-          <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
+        <div className="flex flex-nowrap items-center gap-1.5">
+          <span className="whitespace-nowrap text-[0.78rem] font-semibold text-ink tabular-nums">
             {formatWorkSessionIST(summary.lastCheckOutAt)}
           </span>
-          <span style={{
-            fontSize: '0.64rem',
-            fontWeight: 700,
-            padding: '1px 5px',
-            borderRadius: '4px',
-            backgroundColor: isManual ? '#e0f2fe' : '#fef3c7',
-            color: isManual ? '#0369a1' : '#b45309',
-            whiteSpace: 'nowrap'
-          }}>
+          <span className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[0.64rem] font-bold ${
+            isManual
+              ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
+              : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+          }`}>
             {isManual ? 'Manual' : 'Auto'}
           </span>
         </div>
@@ -1897,17 +1784,17 @@ const columns = [
       const lead = info.row.original;
       const summary = info.table.options.meta?.workSessionMap?.[lead.id];
       if (!summary || !summary.sessionCount) {
-        return <span style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}>—</span>;
+        return <span className="text-[0.8rem] text-muted">—</span>;
       }
       return (
         <div
-          style={{ display: 'flex', flexDirection: 'column', gap: '1px', lineHeight: 1.25 }}
+          className="flex flex-col gap-px leading-[1.25] tabular-nums"
           title={`${summary.sessionCount} check-in session(s) · Active: ${formatWorkDurationShort(summary.activeSeconds)} · Full history: Update History → Work Time`}
         >
-          <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#0f766e', whiteSpace: 'nowrap' }}>
+          <span className="whitespace-nowrap text-[0.8rem] font-bold text-teal-700 dark:text-teal-300">
             ⏱️ {formatWorkDurationShort(summary.totalSeconds)}
           </span>
-          <span style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+          <span className="whitespace-nowrap text-[0.68rem] text-muted">
             Active: {formatWorkDurationShort(summary.activeSeconds)} · {summary.sessionCount}x
           </span>
         </div>
@@ -2014,30 +1901,22 @@ const LeadTableRow = React.memo(({ row, activeRowId, idx, onRowClick, onRowDoubl
       data-index={dataIndex}
       onClick={() => onRowClick(row.id)}
       onDoubleClick={(e) => onRowDoubleClick?.(e, row.original)}
-      className={`lead-table-row ${isActive ? 'active-row' : ''}`}
-      style={{ 
-        borderBottom: '1px solid var(--border-light)', 
-        backgroundColor: isActive 
-          ? 'var(--table-row-selected, var(--th-filtered-bg))' 
-          : (idx % 2 === 0 ? 'var(--table-row-odd, var(--bg-surface))' : 'var(--table-row-even, var(--bg-primary))'),
-        borderLeft: isActive ? '3px solid var(--accent-color)' : '3px solid transparent',
-        cursor: 'pointer'
-      }}
+      className={`lead-table-row cursor-pointer border-b border-solid border-line border-l-[3px] ${
+        isActive
+          ? 'active-row border-l-accent bg-[var(--table-row-selected,var(--th-filtered-bg))]'
+          : idx % 2 === 0
+            ? 'border-l-transparent bg-[var(--table-row-odd,var(--bg-surface))]'
+            : 'border-l-transparent bg-[var(--table-row-even,var(--bg-primary))]'
+      }`}
     >
-      {row.getVisibleCells().map(cell => (
+      {row.getVisibleCells().map((cell, cellIndex, cells) => (
         <td 
           key={cell.id} 
+          className={`box-border overflow-hidden text-ellipsis border-r border-solid border-line text-[0.86rem] text-ink ${cell.column.id === 'edit' ? 'p-1.5' : 'px-2 py-[7px]'}`}
           style={{ 
-            padding: cell.column.id === 'edit' ? '0.6rem 0.45rem' : '0.78rem 1rem', 
-            fontSize: '0.86rem',
-            width: cell.column.getSize(),
+            width: cellIndex === cells.length - 1 ? undefined : cell.column.getSize(),
             minWidth: `${cell.column.columnDef.minSize || 50}px`,
-            maxWidth: cell.column.columnDef.maxSize ? `${cell.column.columnDef.maxSize}px` : undefined,
-            boxSizing: 'border-box',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            borderRight: '1px solid var(--border-light)',
-            color: 'var(--text-primary)'
+            maxWidth: cellIndex < cells.length - 1 && cell.column.columnDef.maxSize ? `${cell.column.columnDef.maxSize}px` : undefined
           }}
         >
           {flexRender(cell.column.columnDef.cell, cell.getContext())}
@@ -2642,7 +2521,7 @@ export default function LeadTable({
   });
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && columnSizing && Object.keys(columnSizing).length > 0) {
+    if (typeof window !== 'undefined' && columnSizing) {
       try {
         localStorage.setItem('crm_lead_table_column_sizing', JSON.stringify(columnSizing));
       } catch (e) {}
@@ -4111,7 +3990,7 @@ export default function LeadTable({
 
   if (stageFilter === 'lead_dashboard' || stageFilter === 'dashboard' || stageFilter === 'hourly_work') {
     return (
-      <div className="card" style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', height: '100%', flex: 1, minHeight: 0 }}>
+      <div data-spc-module-theme className="lead-dashboard-workspace">
         <LeadDashboard
           leads={initialData}
           teamMembers={teamMembers}
@@ -4128,7 +4007,7 @@ export default function LeadTable({
 
         {leadProfileDock}
         {selectedLead && (
-          <LeadProfilePanel
+          <LeadProfilePanel leadWorkspace
             lead={selectedLead}
             isOpen={true}
             mode={profileMode}
@@ -4164,7 +4043,7 @@ export default function LeadTable({
 
   return (
     <LeadEmployeeNamesContext.Provider value={displayEmployeeNames}>
-    <div className="card lead-data">
+    <div data-spc-module-theme className="crm-saas-card lead-data">
       
       {/* Search, Filters, and Export Header */}
       <div className="lead-data-toolbar">
@@ -4217,7 +4096,7 @@ export default function LeadTable({
                   const cleanStageName = stageObj.name.replace(/^\d+\s*-\s*/, '');
                   return (
                     <React.Fragment key={`filter-stage-${stageNum}`}>
-                      <option value={`${stageNum};`} style={{ fontWeight: 'bold' }}>All {stageObj.name}</option>
+                      <option value={`${stageNum};`} className="font-bold">All {stageObj.name}</option>
                       {(stageObj.substages || []).map((sub, j) => {
                         const subNum = String(j + 1).padStart(2, '0');
                         const prefix = `${stageNum};${subNum}>${cleanStageName}>`;
@@ -4346,7 +4225,7 @@ export default function LeadTable({
               <input 
                 type="file" 
                 accept=".csv" 
-                style={{ display: 'none' }} 
+                className="hidden"
                 ref={fileInputRef} 
                 onChange={handleFileUpload} 
               />
@@ -4362,13 +4241,12 @@ export default function LeadTable({
             </button>
           )}
 
-          <TableViewToggle view={viewMode} onChange={setViewMode} />
-
           {canWrite !== false && (
             <button onClick={() => setIsModalOpen(true)} className="lead-data-control lead-data-primary">
               + Add Lead
             </button>
           )}
+          <TableViewToggle view={viewMode} onChange={setViewMode} />
         </div>
       </div>
 
@@ -4421,44 +4299,30 @@ export default function LeadTable({
           }
         };
         return (
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.4rem', padding: '0.45rem 0.75rem', borderBottom: '1px solid var(--border-light)' }}>
+          <div className="lead-data-chips flex flex-wrap items-center gap-1.5 border-b border-solid border-line bg-surface px-3 py-2">
             {chips.map(chip => {
               const active = quickFilter === chip.id;
               const chipCount = quickFilterCounts[chip.id] ?? 0;
               return (
                 <React.Fragment key={chip.id}>
                   {chip.dividerBefore && (
-                    <span aria-hidden="true" style={{ width: '1px', height: '18px', backgroundColor: 'var(--border-light)', margin: '0 0.1rem', flexShrink: 0 }} />
+                    <span aria-hidden="true" className="mx-0.5 h-[18px] w-px shrink-0 bg-line" />
                   )}
                   <button
                     type="button"
                     onClick={() => setQuickFilter(chip.id)}
+                    aria-pressed={active}
                     title={chip.title}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.35rem',
-                      padding: '0.24rem 0.62rem',
-                      borderRadius: '9999px',
-                      fontSize: '0.75rem',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      whiteSpace: 'nowrap',
-                      border: active ? '1px solid var(--accent-color, #2563eb)' : '1px solid var(--border-light)',
-                      backgroundColor: active ? 'var(--accent-color, #2563eb)' : 'var(--bg-surface)',
-                      color: active ? '#ffffff' : 'var(--text-secondary)'
-                    }}
+                    className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-solid px-2.5 py-1 text-[0.75rem] font-semibold transition-colors ${
+                      active
+                        ? 'border-accent bg-accent text-white'
+                        : 'border-line bg-surface text-muted hover:border-line-strong hover:bg-raised hover:text-ink'
+                    }`}
                   >
                     <span>{chip.label}</span>
-                    <span style={{
-                      fontSize: '0.68rem',
-                      fontWeight: 700,
-                      padding: '0 0.36rem',
-                      borderRadius: '9999px',
-                      fontVariantNumeric: 'tabular-nums',
-                      backgroundColor: active ? 'rgba(255, 255, 255, 0.24)' : 'rgba(148, 163, 184, 0.18)',
-                      color: active ? '#ffffff' : 'var(--text-primary)'
-                    }}>
+                    <span className={`rounded-full px-1.5 py-0 text-[0.68rem] font-bold tabular-nums ${
+                      active ? 'bg-white/25 text-white' : 'bg-slate-400/20 text-ink'
+                    }`}>
                       {chipCount.toLocaleString('en-IN')}
                     </span>
                   </button>
@@ -4469,21 +4333,7 @@ export default function LeadTable({
               <button
                 type="button"
                 onClick={handleResetAllFilters}
-                style={{
-                  marginLeft: 'auto',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.3rem',
-                  padding: '0.24rem 0.65rem',
-                  borderRadius: '9999px',
-                  fontSize: '0.74rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap',
-                  border: '1px solid rgba(239, 68, 68, 0.35)',
-                  backgroundColor: 'rgba(239, 68, 68, 0.08)',
-                  color: '#b91c1c'
-                }}
+                className="ml-auto inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-solid border-red-500/35 bg-red-500/10 px-2.5 py-1 text-[0.74rem] font-semibold text-red-700 transition-colors hover:bg-red-500/20 dark:text-red-300"
                 title="Reset search, dropdown, column filters, sort, and quick chip"
               >
                 <RotateCcw size={12} />
@@ -4542,8 +4392,8 @@ export default function LeadTable({
                       data-selected={activeRowId === row.id}
                     >
                       {/* Top Header: Business Name & Client Edit Button */}
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'nowrap' }}>
+                      <div className="flex flex-col gap-1.5">
+                        <div className="flex flex-nowrap items-center gap-2">
                           {canWrite !== false && (
                             <button 
                               type="button"
@@ -4551,26 +4401,13 @@ export default function LeadTable({
                                 e.stopPropagation();
                                 openLeadFromTable(lead, 'edit');
                               }}
-                              style={{
-                                padding: '0.2rem 0.5rem',
-                                borderRadius: '5px',
-                                backgroundColor: 'var(--bg-primary)',
-                                color: 'var(--accent-color, #2563eb)',
-                                border: '1px solid var(--border-light)',
-                                cursor: 'pointer',
-                                fontSize: '0.74rem',
-                                fontWeight: 600,
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.25rem',
-                                flexShrink: 0
-                              }}
+                              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-solid border-line bg-canvas px-2 py-0.5 text-[0.74rem] font-semibold text-accent transition-colors hover:border-accent hover:bg-accent/10"
                               title="Edit Lead Registration"
                             >
                               ✏️ Edit
                             </button>
                           )}
-                          <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }} title={lead.company || lead.name}>
+                          <h4 className="m-0 flex-1 truncate text-[1.05rem] font-bold text-ink" title={lead.company || lead.name}>
                             {lead.company || lead.name || 'Unnamed Business'}
                           </h4>
                         </div>
@@ -4578,29 +4415,33 @@ export default function LeadTable({
                     <TileContacts key={lead.id} lead={lead} />
 
                     {/* Meta Row: ID -> Date -> Business Type -> Priority */}
-                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.4rem', marginTop: '0.15rem' }}>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                       {lead.is_offline_pending && (
-                        <span style={{ fontSize: '0.72rem', fontWeight: 700, padding: '0.15rem 0.5rem', borderRadius: '4px', backgroundColor: '#fef3c7', color: '#b45309', border: '1px solid #fde68a', display: 'inline-flex', alignItems: 'center', gap: '3px' }} title="Saved on device, waiting for internet to sync">
+                        <span className="inline-flex items-center gap-1 rounded border border-solid border-amber-500/30 bg-amber-500/15 px-2 py-0.5 text-[0.72rem] font-bold text-amber-700 dark:text-amber-300" title="Saved on device, waiting for internet to sync">
                           ⏳ Pending Sync
                         </span>
                       )}
                       {lead.lead_ref_id && (
-                        <span style={{ fontSize: '0.72rem', fontFamily: 'monospace', fontWeight: 600, color: 'var(--text-primary)', backgroundColor: 'var(--bg-primary)', padding: '0.15rem 0.45rem', borderRadius: '4px', border: '1px solid var(--border-light)' }}>
+                        <span className="rounded border border-solid border-line bg-canvas px-1.5 py-0.5 font-mono text-[0.72rem] font-semibold text-ink tabular-nums">
                           ID: {lead.lead_ref_id}
                         </span>
                       )}
                       {lead.lead_date && (
-                        <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', backgroundColor: 'var(--bg-primary)', padding: '0.15rem 0.45rem', borderRadius: '4px', border: '1px solid var(--border-light)' }}>
+                        <span className="rounded border border-solid border-line bg-canvas px-1.5 py-0.5 text-[0.72rem] text-muted tabular-nums">
                           📅 {lead.lead_date}
                         </span>
                       )}
                       {lead.business_type && (
-                        <span style={{ fontSize: '0.72rem', fontWeight: 600, padding: '0.15rem 0.5rem', borderRadius: '4px', backgroundColor: 'var(--bg-primary)', color: 'var(--text-secondary)', border: '1px solid var(--border-light)' }}>
+                        <span className="rounded border border-solid border-line bg-canvas px-2 py-0.5 text-[0.72rem] font-semibold text-muted">
                           🏷️ {lead.business_type}
                         </span>
                       )}
                       {lead.priority && (
-                        <span style={{ fontSize: '0.72rem', fontWeight: 600, padding: '0.15rem 0.5rem', borderRadius: '4px', backgroundColor: (String(lead.priority).toLowerCase().includes('high')) ? 'rgba(239, 68, 68, 0.1)' : 'var(--bg-primary)', color: (String(lead.priority).toLowerCase().includes('high')) ? '#dc2626' : 'var(--text-secondary)', border: `1px solid ${(String(lead.priority).toLowerCase().includes('high')) ? '#fca5a5' : 'var(--border-light)'}` }}>
+                        <span className={`rounded border border-solid px-2 py-0.5 text-[0.72rem] font-semibold ${
+                          String(lead.priority).toLowerCase().includes('high')
+                            ? 'border-red-500/35 bg-red-500/10 text-red-700 dark:text-red-300'
+                            : 'border-line bg-canvas text-muted'
+                        }`}>
                           ⚡ Priority: {lead.priority}
                         </span>
                       )}
@@ -4608,23 +4449,11 @@ export default function LeadTable({
                   </div>
 
                   {messagePhone && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }} onClick={e => e.stopPropagation()}>
+                    <div className="flex flex-wrap items-center gap-2" onClick={e => e.stopPropagation()}>
                       <button
                         type="button"
                         onClick={() => setWhatsappModalLead({ ...lead, phone: messagePhone })}
-                        style={{
-                          background: 'rgba(37, 211, 102, 0.12)',
-                          border: '1px solid #25D366',
-                          color: '#25D366',
-                          borderRadius: '4px',
-                          cursor: 'pointer',
-                          padding: '0.15rem 0.4rem',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.2rem',
-                          fontSize: '0.72rem',
-                          fontWeight: 700
-                        }} 
+                        className="inline-flex cursor-pointer items-center gap-1 rounded border border-solid border-emerald-500/40 bg-emerald-500/10 px-1.5 py-0.5 text-[0.72rem] font-bold text-emerald-700 transition-colors hover:bg-emerald-500/20 dark:text-emerald-300"
                         title="WhatsApp"
                       >
                         💬 WA
@@ -4632,19 +4461,7 @@ export default function LeadTable({
                       <button
                         type="button"
                         onClick={() => setEmailModalLead(lead)}
-                        style={{
-                          background: 'rgba(2, 132, 199, 0.12)',
-                          border: '1px solid #0284c7',
-                          color: '#0284c7',
-                          borderRadius: '4px',
-                          cursor: 'pointer',
-                          padding: '0.15rem 0.4rem',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.2rem',
-                          fontSize: '0.72rem',
-                          fontWeight: 700
-                        }}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded border border-solid border-sky-500/40 bg-sky-500/10 px-1.5 py-0.5 text-[0.72rem] font-bold text-sky-700 transition-colors hover:bg-sky-500/20 dark:text-sky-300"
                         title="Send Official Email"
                       >
                         ✉️ Email
@@ -4653,30 +4470,24 @@ export default function LeadTable({
                   )}
 
                   {/* Grid details: Assigned To / Last Status, Lead Source / Source Name, Investment Size / Buying Timeline */}
-                  <div style={{ 
-                    display: 'grid', 
-                    gridTemplateColumns: '1fr 1fr', 
-                    gap: '0.55rem 0.75rem', 
-                    fontSize: '0.8rem', 
-                    color: 'var(--text-secondary)',
-                    borderTop: '1px solid var(--border-light)',
-                    borderBottom: '1px solid var(--border-light)',
-                    padding: '0.65rem 0',
-                    margin: '0.15rem 0'
-                  }}>
+                  <div className="my-0.5 grid grid-cols-2 gap-x-3 gap-y-2 border-y border-solid border-line py-2.5 text-[0.8rem] text-muted">
                     <div>
-                      <span style={{ color: 'var(--text-secondary)', fontSize: '0.74rem', display: 'block' }}>Assigned To</span>
+                      <span className="block text-[0.74rem] text-muted">Assigned To</span>
                       <LeadAssigneeDisplayCell info={{ getValue: () => lead.assigned_to, row: { original: lead }, table }} />
                     </div>
 
                     <div>
-                      <span style={{ color: 'var(--text-secondary)', fontSize: '0.74rem', display: 'block' }}>Last Status</span>
+                      <span className="block text-[0.74rem] text-muted">Last Status</span>
                       {lead.last_status === 'Pending New' ? (
-                        <span style={{ fontSize: '0.72rem', fontWeight: 600, padding: '0.15rem 0.45rem', borderRadius: '9999px', backgroundColor: '#fef3c7', color: '#b45309', border: '1px solid #fde68a', display: 'inline-block' }}>
+                        <span className="inline-block rounded-full border border-solid border-amber-500/30 bg-amber-500/15 px-2 py-0.5 text-[0.72rem] font-semibold text-amber-700 dark:text-amber-300">
                           Pending New
                         </span>
                       ) : (
-                        <span style={{ fontSize: '0.72rem', fontWeight: 600, padding: '0.15rem 0.45rem', borderRadius: '9999px', backgroundColor: `var(--status-${cleanLastClass}-bg, #e2e8f0)`, color: `var(--status-${cleanLastClass}-text, #334155)`, border: '1px solid rgba(0,0,0,0.1)', display: 'inline-block', maxWidth: '140px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={lead.last_status}>
+                        <span
+                          className="inline-block max-w-[140px] truncate rounded-full border border-solid border-black/10 px-2 py-0.5 text-[0.72rem] font-semibold dark:border-white/15"
+                          style={{ backgroundColor: `var(--status-${cleanLastClass}-bg, #e2e8f0)`, color: `var(--status-${cleanLastClass}-text, #334155)` }}
+                          title={lead.last_status}
+                        >
                           {lead.last_status?.includes('>') ? lead.last_status.split('>').pop() : (lead.last_status || '—')}
                         </span>
                       )}
@@ -4684,124 +4495,69 @@ export default function LeadTable({
 
                     {/* Lead Source & Source Name */}
                     <div>
-                      <span style={{ color: 'var(--text-secondary)', fontSize: '0.74rem', display: 'block' }}>Lead Source</span>
-                      <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{lead.source || '—'}</span>
+                      <span className="block text-[0.74rem] text-muted">Lead Source</span>
+                      <span className="font-semibold text-ink">{lead.source || '—'}</span>
                     </div>
 
                     <div>
-                      <span style={{ color: 'var(--text-secondary)', fontSize: '0.74rem', display: 'block' }}>Source Name</span>
-                      <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{lead.source_name || '—'}</span>
+                      <span className="block text-[0.74rem] text-muted">Source Name</span>
+                      <span className="font-semibold text-ink">{lead.source_name || '—'}</span>
                     </div>
 
                     {/* Investment Size & Buying Timeline */}
                     <div>
-                      <span style={{ color: 'var(--text-secondary)', fontSize: '0.74rem', display: 'block' }}>Investment Size</span>
-                      <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{lead.investment || '—'}</span>
+                      <span className="block text-[0.74rem] text-muted">Investment Size</span>
+                      <span className="font-semibold text-ink tabular-nums">{lead.investment || '—'}</span>
                     </div>
 
                     <div>
-                      <span style={{ color: 'var(--text-secondary)', fontSize: '0.74rem', display: 'block' }}>Buying Timeline</span>
-                      <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{lead.buying_timeline || '—'}</span>
+                      <span className="block text-[0.74rem] text-muted">Buying Timeline</span>
+                      <span className="font-semibold text-ink">{lead.buying_timeline || '—'}</span>
                     </div>
                   </div>
 
                   {/* Lead Status Dropdown or Frozen Badge */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }} onClick={e => e.stopPropagation()}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <span style={{ color: 'var(--text-secondary)', fontSize: '0.72rem', fontWeight: 600 }}>
+                  <div className="flex flex-col gap-1" onClick={e => e.stopPropagation()}>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[0.72rem] font-semibold text-muted">
                         Lead Status
                       </span>
                       {isLeadFrozen && (
-                        <span style={{ fontSize: '0.68rem', fontWeight: 800, color: '#059669', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}>
+                        <span className="inline-flex items-center gap-1 text-[0.68rem] font-extrabold text-emerald-700 dark:text-emerald-300">
                           🔒 Frozen in S08
                         </span>
                       )}
                     </div>
                     {isLeadFrozen ? (
                       <div
-                        style={{
-                          width: '100%',
-                          padding: '0.42rem 0.6rem',
-                          borderRadius: '6px',
-                          fontSize: '0.78rem',
-                          fontWeight: 700,
-                          backgroundColor: 'rgba(16, 185, 129, 0.1)',
-                          color: '#059669',
-                          border: '1.5px solid rgba(16, 185, 129, 0.35)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: '0.4rem',
-                          cursor: 'default'
-                        }}
+                        className="flex w-full cursor-default items-center justify-between gap-1.5 rounded-md border border-solid border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1.5 text-[0.78rem] font-bold text-emerald-700 dark:text-emerald-300"
                         title="Sales stage is frozen because this lead was transferred to Party Master. Click ✏️ Edit above to update profile."
                       >
-                        <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <span className="flex items-center gap-1.5 truncate">
                           🔒 {lead.status?.includes('>') ? lead.status.split('>').pop() : '08 - Transferred to Party Master'}
                         </span>
-                        <span style={{ 
-                          fontSize: '0.66rem', 
-                          padding: '0.1rem 0.4rem', 
-                          borderRadius: '4px', 
-                          backgroundColor: '#059669', 
-                          color: '#ffffff',
-                          fontWeight: 800,
-                          letterSpacing: '0.03em',
-                          flexShrink: 0
-                        }}>
+                        <span className="shrink-0 rounded bg-emerald-600 px-1.5 py-0.5 text-[0.66rem] font-extrabold tracking-wider text-white">
                           FROZEN
                         </span>
                       </div>
                     ) : isLeadPendingTransfer ? (
                       <div
-                        style={{
-                          width: '100%',
-                          padding: '0.42rem 0.6rem',
-                          borderRadius: '6px',
-                          fontSize: '0.78rem',
-                          fontWeight: 700,
-                          backgroundColor: 'rgba(245, 158, 11, 0.12)',
-                          color: '#d97706',
-                          border: '1.5px solid rgba(245, 158, 11, 0.35)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: '0.4rem',
-                          cursor: 'default'
-                        }}
+                        className="flex w-full cursor-default items-center justify-between gap-1.5 rounded-md border border-solid border-amber-500/35 bg-amber-500/15 px-2.5 py-1.5 text-[0.78rem] font-bold text-amber-700 dark:text-amber-300"
                         title="Lead Won. Waiting for Party Master confirmation below."
                       >
-                        <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <span className="flex items-center gap-1.5 truncate">
                           ⏳ {lead.status?.includes('>') ? lead.status.split('>').pop() : 'Pending Confirmation'}
                         </span>
-                        <span style={{ 
-                          fontSize: '0.66rem', 
-                          padding: '0.1rem 0.4rem', 
-                          borderRadius: '4px', 
-                          backgroundColor: '#f59e0b', 
-                          color: '#ffffff',
-                          fontWeight: 800,
-                          letterSpacing: '0.03em',
-                          flexShrink: 0
-                        }}>
+                        <span className="shrink-0 rounded bg-amber-500 px-1.5 py-0.5 text-[0.66rem] font-extrabold tracking-wider text-white">
                           S08 PENDING
                         </span>
                       </div>
                     ) : (
                       <div
+                        className="w-full cursor-default truncate rounded-md border border-solid border-black/15 px-2.5 py-1.5 text-[0.8rem] font-semibold dark:border-white/15"
                         style={{
-                          width: '100%',
-                          padding: '0.4rem 0.6rem',
-                          borderRadius: '6px',
-                          fontSize: '0.8rem',
-                          fontWeight: 600,
                           backgroundColor: `var(--status-${cleanClass}-bg, #e2e8f0)`,
-                          color: `var(--status-${cleanClass}-text, #334155)`,
-                          border: '1px solid rgba(0,0,0,0.15)',
-                          cursor: 'default',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap'
+                          color: `var(--status-${cleanClass}-text, #334155)`
                         }}
                         title={lead.status || 'New'}
                       >
@@ -4817,35 +4573,20 @@ export default function LeadTable({
                     const tileEmp = noteSum?.latest_emp_name ?? lead.latest_emp_name;
                     if (!tileRemark) return null;
                     return (
-                      <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', backgroundColor: 'var(--bg-primary)', padding: '0.4rem 0.6rem', borderRadius: '6px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={tileRemark}>
-                        💬 {tileEmp ? <strong style={{ color: 'var(--text-primary)' }}>{tileEmp}: </strong> : null}{tileRemark}
+                      <div className="truncate rounded-md bg-canvas px-2.5 py-1.5 text-[0.78rem] text-muted" title={tileRemark}>
+                        💬 {tileEmp ? <strong className="text-ink">{tileEmp}: </strong> : null}{tileRemark}
                       </div>
                     );
                   })()}
 
                   {/* Action Buttons */}
-                  <div style={{ display: 'flex', gap: '0.4rem', width: '100%', marginTop: '0.2rem' }}>
+                  <div className="mt-0.5 flex w-full gap-1.5">
                     <button 
                       onClick={(e) => {
                         e.stopPropagation();
                         setWhatsappModalLead(lead);
                       }}
-                      style={{
-                        flex: 1,
-                        padding: '0.45rem',
-                        borderRadius: '6px',
-                        backgroundColor: 'rgba(16, 185, 129, 0.1)',
-                        color: '#10b981',
-                        border: 'none',
-                        cursor: 'pointer',
-                        textAlign: 'center',
-                        fontSize: '0.78rem',
-                        fontWeight: 600,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '0.25rem'
-                      }}
+                      className="flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-md border-0 bg-emerald-500/15 p-2 text-center text-[0.78rem] font-semibold text-emerald-700 transition-colors hover:bg-emerald-500/25 dark:text-emerald-300"
                     >
                       💬 WhatsApp
                     </button>
@@ -4854,21 +4595,7 @@ export default function LeadTable({
                         e.stopPropagation();
                         openLeadProfile(lead, 'history');
                       }}
-                      style={{
-                        flex: 1,
-                        padding: '0.45rem',
-                        borderRadius: '6px',
-                        backgroundColor: 'var(--bg-surface)',
-                        color: 'var(--text-primary)',
-                        border: '1px solid var(--border-light)',
-                        cursor: 'pointer',
-                        fontSize: '0.78rem',
-                        fontWeight: 600,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '0.25rem'
-                      }}
+                      className="flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-md border border-solid border-line bg-surface p-2 text-[0.78rem] font-semibold text-ink transition-colors hover:border-line-strong hover:bg-raised"
                       title="Update History & Remarks"
                     >
                       📜 History
@@ -4878,21 +4605,7 @@ export default function LeadTable({
                   {/* Stage 07 & 08 Quick Transfer / Synced Status */}
                   {isLeadFrozen ? (
                     <div
-                      style={{
-                        width: '100%',
-                        marginTop: '0.35rem',
-                        padding: '0.38rem 0.5rem',
-                        borderRadius: '6px',
-                        backgroundColor: 'rgba(16, 185, 129, 0.08)',
-                        color: '#059669',
-                        border: '1px solid rgba(16, 185, 129, 0.25)',
-                        fontSize: '0.74rem',
-                        fontWeight: 700,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '0.35rem'
-                      }}
+                      className="mt-1.5 flex w-full items-center justify-center gap-1.5 rounded-md border border-solid border-emerald-500/30 bg-emerald-500/10 px-2 py-1.5 text-[0.74rem] font-bold text-emerald-700 dark:text-emerald-300"
                       title="This lead is synced with Party Master S00. Profile details can be updated via ✏️ Edit."
                     >
                       🏢 Synced with Party Master (S00)
@@ -4927,22 +4640,11 @@ export default function LeadTable({
                           alert(err?.message || 'Failed to transfer lead to Party Master');
                         }
                       }}
-                      style={{
-                        width: '100%',
-                        marginTop: '0.35rem',
-                        padding: '0.42rem',
-                        borderRadius: '6px',
-                        backgroundColor: (isLeadPendingTransfer || Boolean(lead.status && lead.status.startsWith('8;'))) ? 'rgba(16, 185, 129, 0.15)' : 'rgba(37,99,235,0.15)',
-                        color: (isLeadPendingTransfer || Boolean(lead.status && lead.status.startsWith('8;'))) ? '#10b981' : '#38bdf8',
-                        border: (isLeadPendingTransfer || Boolean(lead.status && lead.status.startsWith('8;'))) ? '1px solid rgba(16, 185, 129, 0.4)' : '1px solid rgba(56,189,248,0.4)',
-                        cursor: 'pointer',
-                        fontSize: '0.76rem',
-                        fontWeight: 700,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '0.3rem'
-                      }}
+                      className={`mt-1.5 flex w-full cursor-pointer items-center justify-center gap-1 rounded-md border border-solid p-1.5 text-[0.76rem] font-bold transition-colors ${
+                        (isLeadPendingTransfer || Boolean(lead.status && lead.status.startsWith('8;')))
+                          ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/25 dark:text-emerald-300'
+                          : 'border-sky-500/40 bg-sky-500/15 text-sky-700 hover:bg-sky-500/25 dark:text-sky-300'
+                      }`}
                     >
                       {(isLeadPendingTransfer || Boolean(lead.status && lead.status.startsWith('8;'))) 
                         ? '🚀 Confirm & Transfer to Party Master (S00)' 
@@ -4953,7 +4655,7 @@ export default function LeadTable({
               );
             })}
                 {isAllMode && pageRows.length > visibleTileRows.length && (
-                  <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '0.75rem' }}>
+                  <div className="col-span-full p-3 text-center">
                     <button
                       type="button"
                       className="lead-data-control"
@@ -4969,73 +4671,44 @@ export default function LeadTable({
         </div>
       ) : (
         <div ref={tableScrollRef} className="lead-data-scroll" onScroll={handleTableScroll}>
-          <table data-column-resize-managed="true" style={{ width: `${Math.max(1200, table.getTotalSize())}px`, tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'left' }}>
-            <thead style={{ backgroundColor: 'var(--th-bg)' }}>
+          <table data-column-resize-managed="true" className="w-full table-fixed border-collapse text-left" style={{ minWidth: table.getTotalSize() }}>
+            <thead className="bg-[var(--th-bg)]">
             {table.getHeaderGroups().map(headerGroup => (
               <tr key={headerGroup.id}>
-                {headerGroup.headers.map(header => (
+                {headerGroup.headers.map((header, index, headers) => (
                   <th 
                     key={header.id} 
-                    className={`table-header-cell ${activeFilterColumn === header.id ? 'active-dropdown' : ''} ${header.column.getIsFiltered() ? 'is-filtered' : ''}`} 
+                    className={`table-header-cell sticky top-0 box-border border-r border-b border-solid border-line p-2 align-middle text-[0.82rem] font-bold whitespace-normal text-muted ${activeFilterColumn === header.id ? 'active-dropdown z-[99999]' : 'z-10'} ${header.column.getIsFiltered() ? 'is-filtered' : ''} ${header.column.getIsResizing() ? 'select-none' : 'select-auto'}`}
                     style={{ 
-                      position: 'sticky', 
-                      top: 0, 
-                      zIndex: activeFilterColumn === header.id ? 99999 : 10, 
-                      padding: '0.65rem 0.65rem', 
-                      fontSize: '0.82rem', 
-                      color: 'var(--text-secondary)', 
-                      fontWeight: 700, 
-                      borderBottom: '1px solid var(--border-light)',
-                      borderRight: '1px solid var(--border-light)',
-                      width: header.getSize(),
+                      width: index === headers.length - 1 ? undefined : header.getSize(),
                       minWidth: `${header.column.columnDef.minSize || 50}px`,
-                      maxWidth: header.column.columnDef.maxSize ? `${header.column.columnDef.maxSize}px` : undefined,
-                      boxSizing: 'border-box',
-                      userSelect: header.column.getIsResizing() ? 'none' : 'auto',
-                      whiteSpace: 'normal',
-                      verticalAlign: 'middle'
+                      maxWidth: index < headers.length - 1 && header.column.columnDef.maxSize ? `${header.column.columnDef.maxSize}px` : undefined
                     }}
                   >
                     {header.isPlaceholder ? null : (
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.35rem', paddingRight: header.column.getCanResize() ? '8px' : '0' }}>
+                      <div className={`flex items-center justify-between gap-1.5 ${header.column.getCanResize() ? 'pr-2' : 'pr-0'}`}>
                         {header.column.getCanSort() ? (
                           <button
                             type="button"
                             onClick={header.column.getToggleSortingHandler()}
                             title="Click to sort"
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '0.25rem',
-                              background: 'none',
-                              border: 'none',
-                              padding: 0,
-                              cursor: 'pointer',
-                              color: 'inherit',
-                              font: 'inherit',
-                              textAlign: 'left',
-                              whiteSpace: 'normal',
-                              wordBreak: 'break-word',
-                              lineHeight: '1.25',
-                              flex: 1,
-                              minWidth: 0
-                            }}
+                            className="inline-flex min-w-0 flex-1 cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-left leading-[1.25] font-inherit text-inherit whitespace-normal break-words"
                           >
                             <span>{flexRender(header.column.columnDef.header, header.getContext())}</span>
                             {header.column.getIsSorted() === 'asc'
-                              ? <ArrowUp size={12} style={{ flexShrink: 0, color: 'var(--accent-color, #2563eb)' }} />
+                              ? <ArrowUp size={12} className="shrink-0 text-accent" />
                               : header.column.getIsSorted() === 'desc'
-                                ? <ArrowDown size={12} style={{ flexShrink: 0, color: 'var(--accent-color, #2563eb)' }} />
-                                : <ArrowUpDown size={11} style={{ flexShrink: 0, opacity: 0.4 }} />}
+                                ? <ArrowDown size={12} className="shrink-0 text-accent" />
+                                : <ArrowUpDown size={11} className="shrink-0 opacity-40" />}
                           </button>
                         ) : (
-                          <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: '1.25', flex: 1, minWidth: 0 }}>
+                          <span className="min-w-0 flex-1 leading-[1.25] whitespace-normal break-words">
                             {flexRender(header.column.columnDef.header, header.getContext())}
                           </span>
                         )}
                         
                         {header.column.getCanFilter() && (
-                          <div style={{ position: 'relative' }}>
+                          <div className="relative">
                             <button 
                               data-col-filter-trigger="true"
                               onClick={(e) => {
@@ -5047,7 +4720,7 @@ export default function LeadTable({
                                 setActiveFilterColumn(isClosing ? null : header.id);
                                 setFilterSearchText('');
                               }}
-                              style={{ background: 'none', border: 'none', cursor: 'pointer', color: header.column.getIsFiltered() ? 'var(--accent-color)' : 'var(--text-secondary)' }}
+                              className={`cursor-pointer border-0 bg-transparent p-0 transition-colors hover:text-accent ${header.column.getIsFiltered() ? 'text-accent' : 'text-muted'}`}
                             >
                               <Filter size={14} />
                             </button>
@@ -5056,33 +4729,28 @@ export default function LeadTable({
                               const isRightAlignedFilter = filterPopupAlignRight || ['last_work_check_in', 'last_work_check_out', 'total_work_time', 'last_follow_up_duration', 'completion_count'].includes(header.id);
                               const currentColFilter = header.column.getFilterValue();
                               return (
-                              <div className="column-filter-popup" style={{ position: 'absolute', top: '100%', left: isRightAlignedFilter ? 'auto' : 0, right: isRightAlignedFilter ? 0 : 'auto', marginTop: '6px', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '8px', boxShadow: '0 10px 30px rgba(0,0,0,0.22)', zIndex: 99999, minWidth: '320px', maxWidth: '480px', width: 'max-content', padding: '0.65rem', fontWeight: 'normal', color: 'var(--text-primary)' }}>
+                              <div className={`column-filter-popup absolute top-full z-[99999] mt-1.5 w-max min-w-[320px] max-w-[480px] rounded-xl border border-solid border-line bg-surface p-2.5 font-normal text-ink shadow-xl ${isRightAlignedFilter ? 'right-0 left-auto' : 'left-0 right-auto'}`}>
                                 {(header.id === 'last_work_check_in' || header.id === 'last_work_check_out') ? (
-                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-                                    <label style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                                  <div className="flex flex-col gap-2">
+                                    <label className="text-[0.8rem] font-semibold text-muted">
                                       {header.id === 'last_work_check_in' ? 'Filter by Check-In Date (IST):' : 'Filter by Check-Out Date (IST):'}
                                     </label>
                                     <input
                                       type="date"
                                       value={typeof currentColFilter === 'string' && currentColFilter.includes('-') ? currentColFilter : ''}
                                       onChange={e => header.column.setFilterValue(e.target.value ? e.target.value : undefined)}
-                                      style={{ width: '100%', padding: '0.4rem', border: '1px solid var(--border-light)', borderRadius: '4px', fontSize: '0.8rem' }}
+                                      className="crm-saas-input box-border w-full px-2 py-1.5 text-[0.8rem] tabular-nums"
                                     />
-                                    <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                                    <div className="flex flex-wrap gap-1.5">
                                       {header.id === 'last_work_check_in' ? (
                                         <button
                                           type="button"
                                           onClick={() => header.column.setFilterValue(currentColFilter === '__NOT_CHECKED_IN__' ? undefined : '__NOT_CHECKED_IN__')}
-                                          style={{
-                                            padding: '0.3rem 0.6rem',
-                                            borderRadius: '6px',
-                                            fontSize: '0.76rem',
-                                            fontWeight: 600,
-                                            cursor: 'pointer',
-                                            border: '1px solid var(--border-light)',
-                                            backgroundColor: currentColFilter === '__NOT_CHECKED_IN__' ? 'var(--accent-color)' : 'var(--bg-primary)',
-                                            color: currentColFilter === '__NOT_CHECKED_IN__' ? '#ffffff' : 'var(--text-primary)'
-                                          }}
+                                          className={`cursor-pointer rounded-md border border-solid border-line px-2.5 py-1 text-[0.76rem] font-semibold transition-colors ${
+                                            currentColFilter === '__NOT_CHECKED_IN__'
+                                              ? 'border-accent bg-accent text-white'
+                                              : 'bg-canvas text-ink hover:bg-raised'
+                                          }`}
                                         >
                                           Not Checked-In
                                         </button>
@@ -5091,55 +4759,45 @@ export default function LeadTable({
                                           <button
                                             type="button"
                                             onClick={() => header.column.setFilterValue(currentColFilter === '__LIVE_WORKING__' ? undefined : '__LIVE_WORKING__')}
-                                            style={{
-                                              padding: '0.3rem 0.6rem',
-                                              borderRadius: '6px',
-                                              fontSize: '0.76rem',
-                                              fontWeight: 600,
-                                              cursor: 'pointer',
-                                              border: '1px solid #86efac',
-                                              backgroundColor: currentColFilter === '__LIVE_WORKING__' ? '#16a34a' : '#dcfce7',
-                                              color: currentColFilter === '__LIVE_WORKING__' ? '#ffffff' : '#166534'
-                                            }}
+                                            className={`cursor-pointer rounded-md border border-solid px-2.5 py-1 text-[0.76rem] font-semibold transition-colors ${
+                                              currentColFilter === '__LIVE_WORKING__'
+                                                ? 'border-emerald-600 bg-emerald-600 text-white'
+                                                : 'border-emerald-500/35 bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/25 dark:text-emerald-300'
+                                            }`}
                                           >
                                             🟢 Live Working Only
                                           </button>
                                           <button
                                             type="button"
                                             onClick={() => header.column.setFilterValue(currentColFilter === '__NOT_CHECKED_OUT__' ? undefined : '__NOT_CHECKED_OUT__')}
-                                            style={{
-                                              padding: '0.3rem 0.6rem',
-                                              borderRadius: '6px',
-                                              fontSize: '0.76rem',
-                                              fontWeight: 600,
-                                              cursor: 'pointer',
-                                              border: '1px solid var(--border-light)',
-                                              backgroundColor: currentColFilter === '__NOT_CHECKED_OUT__' ? 'var(--accent-color)' : 'var(--bg-primary)',
-                                              color: currentColFilter === '__NOT_CHECKED_OUT__' ? '#ffffff' : 'var(--text-primary)'
-                                            }}
+                                            className={`cursor-pointer rounded-md border border-solid border-line px-2.5 py-1 text-[0.76rem] font-semibold transition-colors ${
+                                              currentColFilter === '__NOT_CHECKED_OUT__'
+                                                ? 'border-accent bg-accent text-white'
+                                                : 'bg-canvas text-ink hover:bg-raised'
+                                            }`}
                                           >
                                             Not Checked-Out
                                           </button>
                                         </>
                                       )}
                                     </div>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.3rem', borderTop: '1px solid var(--border-light)', paddingTop: '0.5rem' }}>
-                                      <button onClick={() => header.column.setFilterValue(undefined)} style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', fontSize: '0.75rem' }}>Clear</button>
-                                      <button onClick={() => setActiveFilterColumn(null)} style={{ background: 'var(--accent-color)', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '0.75rem', padding: '0.2rem 0.5rem' }}>OK</button>
+                                    <div className="mt-1 flex justify-between border-t border-solid border-line pt-2">
+                                      <button onClick={() => header.column.setFilterValue(undefined)} className="cursor-pointer border-0 bg-transparent text-[0.75rem] text-muted hover:text-ink">Clear</button>
+                                      <button onClick={() => setActiveFilterColumn(null)} className="cursor-pointer rounded border-0 bg-accent px-2.5 py-1 text-[0.75rem] font-semibold text-white hover:opacity-90">OK</button>
                                     </div>
                                   </div>
                                 ) : (header.id === 'last_timestamp' || header.id === 'next_follow_up_date' || header.id === 'lead_date') ? (
-                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                                    <label style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Select Date:</label>
+                                  <div className="flex flex-col gap-2">
+                                    <label className="text-[0.8rem] text-muted">Select Date:</label>
                                     <input 
                                       type="date"
                                       value={header.column.getFilterValue() || ''}
                                       onChange={e => header.column.setFilterValue(e.target.value ? e.target.value : undefined)}
-                                      style={{ width: '100%', padding: '0.4rem', border: '1px solid var(--border-light)', borderRadius: '4px', fontSize: '0.8rem' }}
+                                      className="crm-saas-input box-border w-full px-2 py-1.5 text-[0.8rem] tabular-nums"
                                     />
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.5rem', borderTop: '1px solid var(--border-light)', paddingTop: '0.5rem' }}>
-                                      <button onClick={() => header.column.setFilterValue(undefined)} style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', fontSize: '0.75rem' }}>Clear</button>
-                                      <button onClick={() => setActiveFilterColumn(null)} style={{ background: 'var(--accent-color)', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '0.75rem', padding: '0.2rem 0.5rem' }}>OK</button>
+                                    <div className="mt-2 flex justify-between border-t border-solid border-line pt-2">
+                                      <button onClick={() => header.column.setFilterValue(undefined)} className="cursor-pointer border-0 bg-transparent text-[0.75rem] text-muted hover:text-ink">Clear</button>
+                                      <button onClick={() => setActiveFilterColumn(null)} className="cursor-pointer rounded border-0 bg-accent px-2.5 py-1 text-[0.75rem] font-semibold text-white hover:opacity-90">OK</button>
                                     </div>
                                   </div>
                                 ) : (
@@ -5149,7 +4807,7 @@ export default function LeadTable({
                                       placeholder={`Search (${activeColumnUniqueValues.length} values)...`}
                                       value={filterSearchText}
                                       onChange={e => setFilterSearchText(e.target.value)}
-                                      style={{ width: '100%', padding: '0.4rem', border: '1px solid var(--border-light)', borderRadius: '4px', fontSize: '0.8rem', marginBottom: '0.4rem', boxSizing: 'border-box' }}
+                                      className="crm-saas-input mb-1.5 box-border w-full px-2 py-1.5 text-[0.8rem]"
                                     />
                                     {(() => {
                                       const visibleValues = filteredActiveColumnValues.slice(0, COLUMN_FILTER_RENDER_CAP);
@@ -5161,24 +4819,24 @@ export default function LeadTable({
                                       return (
                                         <>
                                           {isCapped && (
-                                            <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginBottom: '0.35rem', padding: '0.2rem 0.35rem', background: 'var(--bg-primary)', borderRadius: '4px' }}>
+                                            <div className="mb-1.5 rounded bg-canvas px-1.5 py-1 text-[0.7rem] text-muted tabular-nums">
                                               Showing first {COLUMN_FILTER_RENDER_CAP} of {filteredActiveColumnValues.length} values — type to narrow
                                             </div>
                                           )}
-                                          <div style={{ maxHeight: '240px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                                          <div className="flex max-h-[240px] flex-col gap-1 overflow-y-auto">
                                             {visibleValues.length === 0 ? (
-                                              <div style={{ padding: '0.75rem 0.35rem', fontSize: '0.78rem', color: 'var(--text-secondary)', textAlign: 'center' }}>
+                                              <div className="px-1.5 py-3 text-center text-[0.78rem] text-muted">
                                                 No matching values
                                               </div>
                                             ) : visibleValues.map(val => {
                                               const isChecked = selectedSet.has(String(val));
                                             const displayValue = isPhoneColumn(header.column.id) ? 'xxxxxx' + val.slice(-4) : val;
                                               return (
-                                                <label key={val} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', fontSize: '0.82rem', cursor: 'pointer', padding: '0.25rem 0.35rem', borderRadius: '4px', lineHeight: '1.35' }}>
+                                                <label key={val} className="flex cursor-pointer items-start gap-2 rounded px-1.5 py-1 text-[0.82rem] leading-[1.35] transition-colors hover:bg-raised">
                                                   <input 
                                                     type="checkbox"
                                                     checked={isChecked}
-                                                    style={{ marginTop: '0.15rem', flexShrink: 0 }}
+                                                    className="mt-0.5 shrink-0"
                                                     onChange={() => {
                                                       const newValue = isChecked 
                                                         ? currentFilterValue.filter(v => String(v) !== String(val))
@@ -5186,14 +4844,14 @@ export default function LeadTable({
                                                       header.column.setFilterValue(newValue.length ? newValue : undefined);
                                                     }}
                                                   />
-                                                  <span title={displayValue} style={{ wordBreak: 'break-word', whiteSpace: 'normal', flex: 1 }}>{displayValue || '(Blank)'}</span>
+                                                  <span title={displayValue} className="flex-1 whitespace-normal break-words">{displayValue || '(Blank)'}</span>
                                                 </label>
                                               );
                                             })}
                                           </div>
-                                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem', marginTop: '0.5rem', borderTop: '1px solid var(--border-light)', paddingTop: '0.5rem' }}>
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
-                                              <button onClick={() => header.column.setFilterValue(undefined)} style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', fontSize: '0.75rem', padding: 0 }}>Clear</button>
+                                          <div className="mt-2 flex items-center justify-between gap-1.5 border-t border-solid border-line pt-2">
+                                            <div className="flex items-center gap-2.5">
+                                              <button onClick={() => header.column.setFilterValue(undefined)} className="cursor-pointer border-0 bg-transparent p-0 text-[0.75rem] text-muted hover:text-ink">Clear</button>
                                               {visibleValues.length > 0 && visibleValues.length <= COLUMN_FILTER_RENDER_CAP && (
                                                 <button
                                                   type="button"
@@ -5201,13 +4859,13 @@ export default function LeadTable({
                                                     const merged = Array.from(new Set([...currentFilterValue.map(String), ...visibleValues.map(String)]));
                                                     header.column.setFilterValue(merged.length ? merged : undefined);
                                                   }}
-                                                  style={{ background: 'none', border: 'none', color: 'var(--accent-color)', cursor: 'pointer', fontSize: '0.75rem', fontWeight: 600, padding: 0 }}
+                                                  className="cursor-pointer border-0 bg-transparent p-0 text-[0.75rem] font-semibold text-accent hover:underline"
                                                 >
                                                   Select Shown ({visibleValues.length})
                                                 </button>
                                               )}
                                             </div>
-                                            <button onClick={() => setActiveFilterColumn(null)} style={{ background: 'var(--accent-color)', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '0.75rem', padding: '0.2rem 0.5rem' }}>OK</button>
+                                            <button onClick={() => setActiveFilterColumn(null)} className="cursor-pointer rounded border-0 bg-accent px-2.5 py-1 text-[0.75rem] font-semibold text-white hover:opacity-90">OK</button>
                                           </div>
                                         </>
                                       );
@@ -5223,38 +4881,21 @@ export default function LeadTable({
                     )}
 
                     {/* Draggable Resizer between column names */}
-                    {header.column.getCanResize() && (
+                    {index < headers.length - 1 && header.column.getCanResize() && (
                       <div
                         onMouseDown={header.getResizeHandler()}
                         onTouchStart={header.getResizeHandler()}
                         onClick={(e) => e.stopPropagation()}
                         onDoubleClick={() => header.column.resetSize()}
-                        className={`column-resizer ${header.column.getIsResizing() ? 'is-resizing' : ''}`}
+                        className={`column-resizer absolute top-0 -right-1.5 z-25 flex h-full w-3.5 cursor-col-resize touch-none items-center justify-center select-none ${header.column.getIsResizing() ? 'is-resizing' : ''}`}
                         title="Drag to resize column width | Double-click to reset"
-                        style={{
-                          position: 'absolute',
-                          right: '-6px',
-                          top: 0,
-                          height: '100%',
-                          width: '14px',
-                          cursor: 'col-resize',
-                          userSelect: 'none',
-                          touchAction: 'none',
-                          zIndex: 25,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center'
-                        }}
                       >
                         <div 
-                          className="resizer-bar"
-                          style={{
-                            width: header.column.getIsResizing() ? '4px' : '3px',
-                            height: '75%',
-                            backgroundColor: header.column.getIsResizing() ? 'var(--accent-color, #2563eb)' : '#64748b',
-                            borderRadius: '3px',
-                            boxShadow: header.column.getIsResizing() ? '0 0 6px var(--accent-color)' : '0 1px 2px rgba(0,0,0,0.15)'
-                          }}
+                          className={`resizer-bar h-3/4 rounded-[3px] ${
+                            header.column.getIsResizing()
+                              ? 'w-1 bg-accent shadow-[0_0_6px_var(--accent-color)]'
+                              : 'w-[3px] bg-slate-500 shadow-xs'
+                          }`}
                         />
                       </div>
                     )}
@@ -5277,7 +4918,7 @@ export default function LeadTable({
             ))}
             {currentTableRows.length > renderedTableRows.length && (
               <tr>
-                <td colSpan={Math.max(1, table.getVisibleLeafColumns().length)} style={{ textAlign: 'center', padding: '0.85rem', background: 'var(--bg-primary)' }}>
+                <td colSpan={Math.max(1, table.getVisibleLeafColumns().length)} className="bg-canvas p-3.5 text-center">
                   <button
                     type="button"
                     className="lead-data-control"
@@ -5385,7 +5026,7 @@ export default function LeadTable({
       </nav>
 
       {isModalOpen && (
-        <LeadFormModal 
+        <LeadFormModal leadWorkspace
           isOpen={true} 
           onClose={() => setIsModalOpen(false)}
           userName={userName}
@@ -5431,47 +5072,28 @@ export default function LeadTable({
 
       {/* Custom Centered Popup for Status Change Confirmation */}
       {pendingStatusChange && (
-        <div style={{
-          position: 'fixed',
-          top: 0, left: 0, right: 0, bottom: 0,
-          backgroundColor: 'rgba(0, 0, 0, 0.4)',
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
-          zIndex: 9999,
-          animation: 'fadeIn 0.2s ease-out'
-        }}>
-          <div style={{
-            backgroundColor: 'var(--bg-primary, #ffffff)',
-            color: 'var(--text-primary, #333333)',
-            padding: '1.5rem',
-            borderRadius: '12px',
-            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
-            maxWidth: '400px',
-            width: '90%',
-            textAlign: 'center',
-            animation: 'scaleUp 0.2s ease-out forwards'
-          }}>
+        <div className="crm-saas-modal-backdrop z-[9999] animate-[fadeIn_0.2s_ease-out]">
+          <div className="crm-saas-modal w-[90%] max-w-[400px] p-6 text-center animate-[scaleUp_0.2s_ease-out_forwards]">
             {pendingStatusChange.isWonAction ? (
               <>
-                <div style={{ fontWeight: 800, fontSize: '1.25rem', marginBottom: '0.4rem', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem' }}>
+                <div className="mb-1.5 flex items-center justify-center gap-1.5 text-[1.25rem] font-extrabold text-emerald-600 dark:text-emerald-400">
                   🎉 Deal Won!
                 </div>
-                <div style={{ fontSize: '0.92rem', color: 'var(--text-secondary)', marginBottom: '1.25rem', lineHeight: '1.5' }}>
+                <div className="mb-5 text-[0.92rem] leading-relaxed text-muted">
                   Lead <strong>{pendingStatusChange.leadName}</strong> ko Won mark kiya gaya hai.<br/><br/>
                   Yeh lead <strong>"08 - Transfer to Party"</strong> stage me move hogi jahan se ise Party Master (S00) me transfer aur lock kiya ja sakega.
                 </div>
                 
-                <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center' }}>
+                <div className="flex justify-center gap-3">
                   <button 
                     onClick={pendingStatusChange.cancel}
-                    style={{ flex: 1, padding: '0.6rem 1rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', color: 'var(--text-primary)', borderRadius: '6px', cursor: 'pointer', fontWeight: 600, fontSize: '0.82rem' }}
+                    className="crm-saas-btn-secondary flex-1 cursor-pointer px-4 py-2.5 text-[0.82rem]"
                   >
                     Cancel
                   </button>
                   <button 
                     onClick={pendingStatusChange.commit || pendingStatusChange.moveToS08}
-                    style={{ flex: 1.5, padding: '0.6rem 1rem', background: 'linear-gradient(135deg, #10b981, #059669)', border: 'none', color: 'white', borderRadius: '6px', cursor: 'pointer', fontWeight: 700, fontSize: '0.84rem', boxShadow: '0 4px 12px rgba(16,185,129,0.3)' }}
+                    className="flex-[1.5] cursor-pointer rounded-xl border-0 bg-gradient-to-br from-emerald-500 to-emerald-600 px-4 py-2.5 text-[0.84rem] font-bold text-white shadow-[0_4px_12px_rgba(16,185,129,0.3)] transition-opacity hover:opacity-95"
                   >
                     🚀 Confirm & Move to S08
                   </button>
@@ -5479,21 +5101,21 @@ export default function LeadTable({
               </>
             ) : (
               <>
-                <div style={{ fontWeight: 600, fontSize: '1.1rem', marginBottom: '0.75rem', color: 'var(--text-primary)' }}>Confirm Status Change</div>
-                <div style={{ fontSize: '0.95rem', color: 'var(--text-secondary)', marginBottom: '1.5rem', lineHeight: '1.5' }}>
-                  Are you sure you want to change the status of <strong>{pendingStatusChange.leadName}</strong> to <strong style={{color: 'var(--accent-color)'}}>{pendingStatusChange.shortName}</strong>?
+                <div className="mb-3 text-[1.1rem] font-semibold text-ink">Confirm Status Change</div>
+                <div className="mb-6 text-[0.95rem] leading-relaxed text-muted">
+                  Are you sure you want to change the status of <strong>{pendingStatusChange.leadName}</strong> to <strong className="text-accent">{pendingStatusChange.shortName}</strong>?
                 </div>
                 
-                <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center' }}>
+                <div className="flex justify-center gap-4">
                   <button 
                     onClick={pendingStatusChange.cancel}
-                    style={{ flex: 1, padding: '0.6rem 1rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', color: 'var(--text-primary)', borderRadius: '6px', cursor: 'pointer', fontWeight: 500 }}
+                    className="crm-saas-btn-secondary flex-1 cursor-pointer px-4 py-2.5 text-[0.85rem]"
                   >
                     Cancel
                   </button>
                   <button 
                     onClick={pendingStatusChange.commit}
-                    style={{ flex: 1, padding: '0.6rem 1rem', background: 'var(--accent-color)', border: 'none', color: 'white', borderRadius: '6px', cursor: 'pointer', fontWeight: 500 }}
+                    className="crm-saas-btn-primary flex-1 cursor-pointer px-4 py-2.5 text-[0.85rem]"
                   >
                     Confirm Change
                   </button>
@@ -5526,7 +5148,7 @@ export default function LeadTable({
       {leadProfileDock}
       {/* History Panel */}
       {selectedLead && profileMode === 'history' && (
-        <LeadProfilePanel 
+        <LeadProfilePanel leadWorkspace
           lead={selectedLead} 
           isOpen={true} 
           onClose={closeLeadProfile}

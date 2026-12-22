@@ -48,146 +48,64 @@ export default function SendResetEmailModal({
   };
 
   return (
-    <div style={{
-      position: 'fixed',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      backgroundColor: 'rgba(15, 23, 42, 0.6)',
-      backdropFilter: 'blur(8px)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 9999,
-      padding: '1rem',
-      animation: 'fadeIn 0.2s ease-out'
-    }}>
-      <div style={{
-        background: 'var(--bg-surface)',
-        border: '1px solid var(--border-light)',
-        borderRadius: '16px',
-        padding: '2rem',
-        width: '90%',
-        maxWidth: '440px',
-        boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
-        textAlign: 'center',
-        color: 'var(--text-primary)',
-        position: 'relative'
-      }}>
+    <div className="crm-saas-modal-backdrop z-[9999] animate-[fadeIn_0.2s_ease-out]">
+      <div className="crm-saas-modal relative w-[90%] max-w-[440px] p-8 text-center">
         {/* Close Button */}
         <button
           type="button"
           onClick={handleClose}
           disabled={sending}
-          style={{
-            position: 'absolute',
-            top: '1rem',
-            right: '1rem',
-            background: 'transparent',
-            border: 'none',
-            color: 'var(--text-secondary)',
-            cursor: 'pointer',
-            padding: '0.25rem',
-            borderRadius: '6px'
-          }}
+          className="absolute right-4 top-4 cursor-pointer rounded-md border-0 bg-transparent p-1 text-muted transition-colors hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-60"
         >
           <X size={18} />
         </button>
 
         {/* Icon Header */}
-        <div style={{
-          width: '52px',
-          height: '52px',
-          borderRadius: '50%',
-          backgroundColor: '#e0e7ff',
-          color: '#4338ca',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          margin: '0 auto 1.25rem auto'
-        }}>
+        <div className="mx-auto mb-5 flex h-[52px] w-[52px] items-center justify-center rounded-full border border-solid border-indigo-500/25 bg-indigo-500/10 text-indigo-600">
           <Send size={24} />
         </div>
 
-        <h3 style={{ fontSize: '1.25rem', fontWeight: 700, margin: '0 0 0.5rem 0' }}>
+        <h3 className="m-0 mb-2 text-[1.25rem] font-bold text-ink">
           Send Password Setup Link
         </h3>
 
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', lineHeight: '1.5', marginBottom: '1.25rem' }}>
+        <p className="m-0 mb-5 text-[0.88rem] leading-normal text-muted">
           Send an official password activation email to <strong>{user.emp_name || user.email}</strong>?
         </p>
 
         {/* Recipient Details Box */}
-        <div style={{
-          backgroundColor: 'var(--bg-primary, #f8fafc)',
-          border: '1px solid var(--border-light)',
-          borderRadius: '10px',
-          padding: '0.75rem 1rem',
-          marginBottom: '1.25rem',
-          textAlign: 'left',
-          fontSize: '0.84rem'
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.35rem', gap: '0.5rem' }}>
-            <span style={{ color: 'var(--text-secondary)' }}>Recipient:</span>
-            <strong style={{ color: 'var(--text-primary)', wordBreak: 'break-all' }}>{targetEmail || 'No email registered'}</strong>
+        <div className="mb-5 rounded-[10px] border border-solid border-line bg-raised px-4 py-3 text-left text-[0.84rem]">
+          <div className="mb-1.5 flex justify-between gap-2">
+            <span className="text-muted">Recipient:</span>
+            <strong className="break-all text-ink">{targetEmail || 'No email registered'}</strong>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
-            <span style={{ color: 'var(--text-secondary)' }}>Gateway:</span>
-            <span style={{ color: '#4338ca', fontWeight: 600 }}>SuPuja Creations Admin Mail</span>
+          <div className="flex justify-between gap-2">
+            <span className="text-muted">Gateway:</span>
+            <span className="font-semibold text-indigo-600">SuPuja Creations Admin Mail</span>
           </div>
         </div>
 
         {/* Feedback messages */}
         {successMsg && (
-          <div style={{
-            backgroundColor: '#dcfce7',
-            color: '#166534',
-            padding: '0.75rem',
-            borderRadius: '8px',
-            marginBottom: '1rem',
-            fontSize: '0.85rem',
-            border: '1px solid #bbf7d0',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '0.5rem'
-          }}>
-            <Check size={16} />
+          <div className="mb-4 flex items-center justify-center gap-2 rounded-lg border border-solid border-emerald-500/30 bg-emerald-500/10 p-3 text-[0.85rem] text-emerald-600">
+            <Check size={16} className="shrink-0" />
             <span>{successMsg}</span>
           </div>
         )}
 
         {errorMsg && (
-          <div style={{
-            backgroundColor: '#fee2e2',
-            color: '#991b1b',
-            padding: '0.75rem',
-            borderRadius: '8px',
-            marginBottom: '1rem',
-            fontSize: '0.85rem',
-            border: '1px solid #fecaca'
-          }}>
+          <div className="mb-4 rounded-lg border border-solid border-red-500/30 bg-red-500/10 p-3 text-[0.85rem] text-red-600">
             {errorMsg}
           </div>
         )}
 
         {/* Buttons */}
-        <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem' }}>
+        <div className="flex justify-center gap-4">
           <button
             type="button"
             onClick={handleClose}
             disabled={sending}
-            className="btn-secondary"
-            style={{
-              padding: '0.6rem 1.5rem',
-              borderRadius: '8px',
-              border: '1px solid var(--border-light)',
-              background: 'var(--bg-primary, #f1f5f9)',
-              color: 'var(--text-secondary)',
-              cursor: sending ? 'not-allowed' : 'pointer',
-              fontWeight: 600
-            }}
+            className="crm-saas-btn-secondary cursor-pointer border border-solid border-line px-6 py-2.5 text-[0.85rem] disabled:cursor-not-allowed disabled:opacity-60"
           >
             Cancel
           </button>
@@ -195,19 +113,7 @@ export default function SendResetEmailModal({
             type="button"
             onClick={handleSend}
             disabled={sending || !targetEmail}
-            className="btn-primary"
-            style={{
-              backgroundColor: '#4338ca',
-              borderColor: '#4338ca',
-              color: '#fff',
-              padding: '0.6rem 1.5rem',
-              borderRadius: '8px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-              fontWeight: 600,
-              cursor: (sending || !targetEmail) ? 'not-allowed' : 'pointer'
-            }}
+            className="flex cursor-pointer items-center gap-2 rounded-xl border-0 bg-indigo-600 px-6 py-2.5 text-[0.85rem] font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {sending ? <RefreshCw size={16} className="animate-spin" /> : <Send size={16} />}
             {sending ? 'Sending...' : 'Send Setup Link'}

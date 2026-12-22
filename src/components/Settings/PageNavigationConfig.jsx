@@ -125,98 +125,50 @@ export default function PageNavigationConfig() {
   };
 
   return (
-    <div style={{ width: '100%', boxSizing: 'border-box' }}>
-      <div style={{ marginBottom: '2rem' }}>
-        <h2 style={{ fontSize: '1.5rem', fontWeight: 'bold', color: 'var(--text-primary)', marginBottom: '0.5rem' }}>Page Navigation Settings</h2>
-        <p style={{ color: 'var(--text-secondary)' }}>Configure how table pagination behaves across the CRM permanently.</p>
+    <div className="w-full min-w-0">
+      <div className="mb-4">
+        <h2 className="text-lg font-bold m-0">Page navigation settings</h2>
+        <p className="mt-1 mb-0 text-sm text-muted">Choose how records and page numbers appear in CRM tables.</p>
+      </div>
+      <div className="crm-saas-card p-4 sm:p-6 mb-4 flex flex-col gap-5">
+        <div className="grid gap-2">
+          <label htmlFor="master-jump" className="text-sm font-semibold">Page numbering jump</label>
+          <p className="m-0 text-sm text-muted">A jump of 3 shows up to three page numbers on each side of the current page.</p>
+          <input id="master-jump" type="number" name="pageNumberingJump" min="1" max="15"
+            value={settings.pageNumberingJump} onChange={handleChange} className="crm-saas-input w-36 px-3 py-2" />
+        </div>
+        <div className="grid gap-2">
+          <label htmlFor="master-sizes" className="text-sm font-semibold">Available page sizes</label>
+          <p className="m-0 text-sm text-muted">Separate sizes with commas. The dropdown includes All automatically.</p>
+          <input id="master-sizes" type="text" name="availablePageSizes" value={settings.availablePageSizes}
+            onChange={handleChange} placeholder="3, 5, 10, 15, 20, 50, 100" className="crm-saas-input w-full max-w-md px-3 py-2" />
+        </div>
+        <div className="grid gap-2">
+          <label htmlFor="master-default-size" className="text-sm font-semibold">Default records per page</label>
+          <p className="m-0 text-sm text-muted">Enter a page size or All for the initial table view.</p>
+          <input id="master-default-size" type="text" name="defaultPageSize" value={settings.defaultPageSize}
+            onChange={handleChange} placeholder="15, 50, or All" className="crm-saas-input w-36 px-3 py-2" />
+        </div>
       </div>
 
-      <div className="card" style={{ padding: '1.5rem', border: '1px solid var(--border-light)', borderRadius: '8px', marginBottom: '1.5rem' }}>
-        
-        <div style={{ marginBottom: '1.5rem' }}>
-          <label style={{ display: 'block', fontWeight: '600', marginBottom: '0.5rem', color: 'var(--text-primary)' }}>
-            Page Numbering Jump (Pages to show)
-          </label>
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '0.5rem' }}>
-            Determines how many page numbers to show before and after the current page. For example, a jump of 3 shows [1 2 3 (4) 5 6 7].
-          </p>
-          <input 
-            type="number" 
-            name="pageNumberingJump"
-            min="1"
-            max="15"
-            value={settings.pageNumberingJump}
-            onChange={handleChange}
-            style={{ width: '150px', padding: '0.6rem 0.8rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)' }}
-          />
-        </div>
-
-        <div style={{ marginBottom: '1.5rem' }}>
-          <label style={{ display: 'block', fontWeight: '600', marginBottom: '0.5rem', color: 'var(--text-primary)' }}>
-            Available Page Sizes (Dropdown Options)
-          </label>
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '0.5rem' }}>
-            Enter comma-separated numbers (e.g. 3, 5, 10, 15, 20, 50, 100). These will appear in the table dropdowns. "All" is automatically added at the end.
-          </p>
-          <input 
-            type="text"
-            name="availablePageSizes"
-            value={settings.availablePageSizes}
-            onChange={handleChange}
-            placeholder="e.g. 3, 5, 10, 15, 20, 50, 100"
-            style={{ width: '100%', maxWidth: '400px', padding: '0.6rem 0.8rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)' }}
-          />
-        </div>
-
-        <div style={{ marginBottom: '1.5rem' }}>
-          <label style={{ display: 'block', fontWeight: '600', marginBottom: '0.5rem', color: 'var(--text-primary)' }}>
-            Default Records Per Page
-          </label>
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '0.5rem' }}>
-            The default number of rows shown per page when you first load the data tables.
-          </p>
-          <input 
-            type="text"
-            name="defaultPageSize"
-            value={settings.defaultPageSize}
-            onChange={handleChange}
-            placeholder="e.g. 15, 50, or All"
-            style={{ width: '150px', padding: '0.6rem 0.8rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)' }}
-          />
-        </div>
-
-      </div>
-
-      <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+      <div className="flex items-center gap-4 flex-wrap">
         <button 
           onClick={handleSave}
           disabled={isSaving}
-          style={{ 
-            display: 'flex', 
-            alignItems: 'center', 
-            gap: '0.5rem', 
-            background: 'var(--accent-color)', 
-            color: 'white', 
-            border: 'none', 
-            padding: '0.75rem 1.5rem', 
-            borderRadius: '6px', 
-            fontWeight: '600', 
-            cursor: isSaving ? 'not-allowed' : 'pointer',
-            opacity: isSaving ? 0.7 : 1
-          }}
+          className="crm-saas-btn-primary border-0 inline-flex items-center gap-2 px-4 py-2.5 text-sm cursor-pointer disabled:cursor-wait"
         >
           {isSaving ? <Loader2 size={18} className="spin" /> : <Save size={18} />} 
           {isSaving ? 'Saving to Database...' : 'Save Settings'}
         </button>
 
         {saveStatus === 'success' && (
-          <span style={{ color: '#10b981', display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.9rem', fontWeight: '600' }}>
+          <span className="text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-1.5 text-sm font-semibold">
             <CheckCircle2 size={18} /> {statusMessage}
           </span>
         )}
 
         {saveStatus === 'warning' && (
-          <span style={{ color: '#f59e0b', display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.9rem', fontWeight: '500' }}>
+          <span className="text-amber-600 dark:text-amber-400 inline-flex items-center gap-1.5 text-sm font-medium">
             <AlertCircle size={18} /> {statusMessage}
           </span>
         )}

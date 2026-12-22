@@ -489,114 +489,54 @@ export default function AppLiveUpdateBanner() {
         <div
           role="dialog"
           aria-modal="true"
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 100001,
-            backgroundColor: 'rgba(15, 23, 42, 0.95)',
-            backdropFilter: 'blur(10px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '1rem',
-            overflowY: 'auto'
-          }}
+          className="crm-saas-modal-backdrop z-[100001] overflow-y-auto bg-slate-950/92 backdrop-blur-md"
         >
-          <div
-            style={{
-              background: '#ffffff',
-              borderRadius: '20px',
-              maxWidth: '440px',
-              width: '100%',
-              padding: '1.75rem 1.4rem',
-              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
-              textAlign: 'center',
-              border: '2px solid #ef4444',
-              maxHeight: '94vh',
-              overflowY: 'auto'
-            }}
-          >
+          <div className="crm-saas-modal max-h-[94vh] w-full max-w-[440px] overflow-y-auto rounded-[20px] border-2 border-solid border-rose-500/80 px-5 py-7 text-center shadow-2xl">
             {/* Header Icon */}
-            <div
-              style={{
-                width: '56px',
-                height: '56px',
-                borderRadius: '50%',
-                background: '#fee2e2',
-                color: '#dc2626',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                margin: '0 auto 0.85rem'
-              }}
-            >
+            <div className="mx-auto mb-3.5 flex h-14 w-14 items-center justify-center rounded-full border border-solid border-rose-500/25 bg-rose-500/15 text-rose-500">
               <Smartphone size={30} />
             </div>
 
             {/* SECTION 1: Hindi / Hinglish (User-Requested) */}
-            <h2 style={{ fontSize: '1.2rem', fontWeight: 800, color: '#0f172a', marginBottom: '0.35rem' }}>
+            <h2 className="m-0 mb-1.5 text-[1.2rem] font-extrabold text-ink">
               🚀 Zaroori App Update Anivarya Hai
             </h2>
 
-            <div
-              style={{
-                display: 'inline-block',
-                background: '#fef2f2',
-                border: '1px solid #fca5a5',
-                color: '#991b1b',
-                padding: '3px 12px',
-                borderRadius: '999px',
-                fontSize: '0.78rem',
-                fontWeight: 700,
-                marginBottom: '0.75rem'
-              }}
-            >
+            <div className="mb-3 inline-block rounded-full border border-solid border-rose-500/35 bg-rose-500/12 px-3 py-0.5 text-[0.78rem] font-bold text-rose-500 tabular-nums">
               Installed: v{apkInfo.currentCode || '6'} → Required: v{apkInfo.latest_version_code || 9}
             </div>
 
-            <p style={{ fontSize: '0.84rem', color: '#334155', lineHeight: 1.5, marginBottom: '0.45rem', textAlign: 'left' }}>
-              SPC Workspace ka naya version <strong>v{apkInfo.latest_version_code || 9}</strong> release ho chuka hai. Is update mein <strong>kai naye features add kiye gaye hain aur existing features ko upgrade kiya gaya hai.</strong>
+            <p className="m-0 mb-2 text-left text-[0.84rem] leading-relaxed text-ink/90">
+              SPC Workspace ka naya version <strong className="tabular-nums">v{apkInfo.latest_version_code || 9}</strong> release ho chuka hai. Is update mein <strong>kai naye features add kiye gaye hain aur existing features ko upgrade kiya gaya hai.</strong>
             </p>
 
-            <p style={{ fontSize: '0.82rem', color: '#475569', lineHeight: 1.5, marginBottom: '0.85rem', textAlign: 'left' }}>
+            <p className="m-0 mb-3.5 text-left text-[0.82rem] leading-relaxed text-muted">
               Behtar performance, faster speed, improved security aur smooth user experience ke liye <strong>naya version install karna anivarya hai.</strong>
             </p>
 
             {/* DIVIDER / CHANGE LINE */}
-            <div style={{ height: '1px', background: 'linear-gradient(to right, transparent, #cbd5e1, transparent)', margin: '0.85rem 0' }} />
+            <div className="my-3.5 h-px bg-gradient-to-r from-transparent via-line-strong to-transparent" />
 
             {/* SECTION 2: English (User-Requested) */}
-            <h3 style={{ fontSize: '1.12rem', fontWeight: 800, color: '#1e3a8a', marginBottom: '0.35rem' }}>
+            <h3 className="m-0 mb-1.5 text-[1.12rem] font-extrabold text-accent">
               🚀 BIG UPDATE IS HERE!
             </h3>
 
-            <div
-              style={{
-                display: 'inline-block',
-                background: '#eff6ff',
-                border: '1px solid #bfdbfe',
-                color: '#1e40af',
-                padding: '3px 12px',
-                borderRadius: '999px',
-                fontSize: '0.76rem',
-                fontWeight: 700,
-                marginBottom: '0.65rem'
-              }}
-            >
+            <div className="mb-2.5 inline-block rounded-full border border-solid border-blue-500/35 bg-blue-500/12 px-3 py-0.5 text-[0.76rem] font-bold text-blue-500 tabular-nums">
               Installed: v{apkInfo.currentCode ?? '?'} → New Version: v{apkInfo.latest_version_code || 10}
             </div>
 
-            <div className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900 mb-1.5 text-left">
-              <Sparkles size={14} className="text-blue-600 shrink-0" />
+            <div className="mb-1.5 inline-flex items-center gap-1.5 text-left text-xs font-bold text-ink">
+              <Sparkles size={14} className="shrink-0 text-accent" />
               <span>New Features. Smarter Tools. Better Experience!</span>
             </div>
 
-            <p className="text-xs text-slate-600 leading-relaxed mb-1.5 text-left">
+            <p className="m-0 mb-1.5 text-left text-xs leading-relaxed text-muted">
               SPC Workspace is now upgraded with <strong>exciting new features, enhanced functionality, and smoother performance.</strong>
             </p>
 
-            <p className="flex items-center gap-1.5 text-xs text-slate-800 font-semibold leading-snug mb-4 text-left">
-              <Zap size={13} className="text-amber-500 shrink-0" />
+            <p className="m-0 mb-4 flex items-center gap-1.5 text-left text-xs font-semibold leading-snug text-ink">
+              <Zap size={13} className="shrink-0 text-amber-500" />
               <span>Update now to unlock the latest improvements and continue using the app.</span>
             </p>
 
@@ -606,8 +546,7 @@ export default function AppLiveUpdateBanner() {
               target="_blank"
               rel="noopener noreferrer"
               onClick={handleDownloadApk}
-              className="flex items-center justify-center gap-2 w-full py-3.5 px-4 rounded-xl text-sm font-extrabold text-white no-underline cursor-pointer mb-2.5 shadow-lg transition-transform active:scale-[0.98]"
-              style={{ background: 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)', boxShadow: '0 8px 20px rgba(220, 38, 38, 0.35)' }}
+              className="mb-2.5 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-rose-600 to-red-700 px-4 py-3.5 text-sm font-extrabold text-white no-underline shadow-lg shadow-rose-600/35 transition-all hover:from-rose-500 hover:to-red-600 active:scale-[0.98] cursor-pointer"
             >
               <Download size={18} />
               <span>DOWNLOAD &amp; UPDATE NOW</span>
@@ -617,25 +556,25 @@ export default function AppLiveUpdateBanner() {
             <button
               type="button"
               onClick={handleCopyLink}
-              className={`flex items-center justify-center gap-1.5 w-full py-2.5 px-3 rounded-xl text-xs font-bold cursor-pointer mb-3 border transition-colors ${
+              className={`mb-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-solid px-3 py-2.5 text-xs font-bold transition-colors cursor-pointer ${
                 copiedLink
-                  ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
-                  : 'bg-slate-50 border-slate-300 text-slate-600 hover:bg-slate-100'
+                  ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-500'
+                  : 'border-line-strong bg-raised text-muted hover:bg-surface hover:text-ink'
               }`}
             >
               {copiedLink ? <><Check size={14} /> Official Link Copied!</> : <><Copy size={14} /> Copy Direct Download Link</>}
             </button>
 
             {/* Direct Link Readout */}
-            <div style={{ fontSize: '0.70rem', color: '#64748b', wordBreak: 'break-all', marginBottom: '0.75rem' }}>
-              Official URL: <strong>https://app.supujacreations.com/api/public/android-apk</strong>
+            <div className="mb-3 break-all text-[0.7rem] text-muted">
+              Official URL: <strong className="text-ink">https://app.supujacreations.com/api/public/android-apk</strong>
             </div>
 
             {/* Footers (User-Requested) */}
-            <div style={{ fontSize: '0.74rem', color: '#475569', fontStyle: 'italic', marginBottom: '0.2rem' }}>
+            <div className="mb-1 text-[0.74rem] italic text-muted">
               Install hone ke baad app dobara kholein. Yeh screen automatically hat jayegi.
             </div>
-            <div style={{ fontSize: '0.72rem', color: '#64748b', fontStyle: 'italic' }}>
+            <div className="text-[0.72rem] italic text-muted/85">
               Reopen the app after installing the update.
             </div>
           </div>
@@ -645,16 +584,16 @@ export default function AppLiveUpdateBanner() {
       {/* Pull-to-refresh deliberate feedback indicator */}
       {(pullProgress > 0 || isPullRefreshing) && (
         <div
-          className={`fixed top-3 left-1/2 -translate-x-1/2 z-[99999] flex items-center gap-2 rounded-full border-[1.5px] px-4 py-1.5 text-xs font-bold pointer-events-none shadow-lg transition-all whitespace-nowrap ${
+          className={`fixed top-3 left-1/2 -translate-x-1/2 z-[99999] flex items-center gap-2 rounded-full border-[1.5px] border-solid px-4 py-1.5 text-xs font-bold pointer-events-none shadow-lg transition-all whitespace-nowrap tabular-nums ${
             isReadyToRefresh
-              ? 'bg-emerald-50 border-emerald-500 text-emerald-800'
-              : 'bg-white border-blue-500 text-blue-700'
+              ? 'bg-surface border-emerald-500 text-emerald-600'
+              : 'bg-surface border-blue-500 text-blue-600'
           }`}
         >
           {isPullRefreshing ? (
             <RefreshCw size={14} className="animate-spin" />
           ) : isReadyToRefresh ? (
-            <Check size={14} className="text-emerald-600" />
+            <Check size={14} className="text-emerald-500" />
           ) : (
             <ArrowDown size={14} />
           )}
@@ -670,17 +609,11 @@ export default function AppLiveUpdateBanner() {
 
       {/* Banner 1: Native APK Upgrade Available (Non-blocking for optional updates) */}
       {!dismissed && !isForceUpgrade && hasNewApk && apkInfo && (
-        <div
-          className="fixed inset-x-3 sm:inset-x-4 max-w-[480px] mx-auto z-[99998] flex items-center justify-between gap-3 rounded-xl border border-white/20 px-4 py-3 text-white shadow-xl"
-          style={{
-            bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))',
-            background: 'linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%)'
-          }}
-        >
+        <div className="fixed inset-x-3 sm:inset-x-4 bottom-[calc(16px_+_env(safe-area-inset-bottom,0px))] mx-auto max-w-[480px] z-[99998] flex items-center justify-between gap-3 rounded-xl border border-solid border-white/20 bg-gradient-to-br from-blue-900 to-blue-800 px-4 py-3 text-white shadow-xl">
           <div className="flex items-center gap-2.5 min-w-0">
             <Smartphone size={22} className="text-blue-300 shrink-0" />
             <div className="min-w-0">
-              <div className="text-xs font-bold truncate">
+              <div className="text-xs font-bold truncate tabular-nums">
                 Naya Android App Update (v{apkInfo.latest_version_code})
               </div>
               <div className="text-[11px] opacity-85">
@@ -694,7 +627,7 @@ export default function AppLiveUpdateBanner() {
               target="_blank"
               rel="noopener noreferrer"
               onClick={handleDownloadApk}
-              className="flex items-center gap-1.5 rounded-md bg-white px-3 py-1.5 text-xs font-bold text-blue-800 no-underline shadow-sm hover:bg-blue-50"
+              className="flex items-center gap-1.5 rounded-md bg-white px-3 py-1.5 text-xs font-bold text-blue-800 no-underline shadow-sm transition-colors hover:bg-blue-50"
             >
               <Download size={13} />
               Update
@@ -713,17 +646,11 @@ export default function AppLiveUpdateBanner() {
 
       {/* Banner: Windows Desktop Upgrade Available */}
       {!dismissed && hasNewDesktop && desktopInfo && (
-        <div
-          className="fixed inset-x-3 sm:inset-x-4 max-w-[520px] mx-auto z-[99998] flex items-center justify-between gap-3 rounded-xl border border-white/20 px-4 py-3 text-white shadow-xl"
-          style={{
-            bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))',
-            background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)'
-          }}
-        >
+        <div className="fixed inset-x-3 sm:inset-x-4 bottom-[calc(16px_+_env(safe-area-inset-bottom,0px))] mx-auto max-w-[520px] z-[99998] flex items-center justify-between gap-3 rounded-xl border border-solid border-white/20 bg-gradient-to-br from-sky-600 to-sky-700 px-4 py-3 text-white shadow-xl">
           <div className="flex items-center gap-2.5 min-w-0">
             <Monitor size={20} className="text-sky-200 shrink-0" />
             <div className="min-w-0">
-              <div className="text-xs font-bold truncate">
+              <div className="text-xs font-bold truncate tabular-nums">
                 Naya Windows Desktop Update ({desktopInfo.latest_version_name?.startsWith('v') ? desktopInfo.latest_version_name : `v${desktopInfo.latest_version_name}`})
               </div>
               <div className="text-[11px] opacity-85">
@@ -735,7 +662,7 @@ export default function AppLiveUpdateBanner() {
             <a
               href={desktopInfo.download_url || '/api/public/desktop-installer'}
               download="SPC-Workspace-Setup.exe"
-              className="flex items-center gap-1.5 rounded-md bg-white px-3 py-1.5 text-xs font-bold text-sky-800 no-underline shadow-sm hover:bg-sky-50"
+              className="flex items-center gap-1.5 rounded-md bg-white px-3 py-1.5 text-xs font-bold text-sky-800 no-underline shadow-sm transition-colors hover:bg-sky-50"
             >
               <Download size={13} />
               Setup (.exe)
@@ -754,17 +681,11 @@ export default function AppLiveUpdateBanner() {
 
       {/* Banner: iOS App Update Available */}
       {!dismissed && hasNewIos && iosInfo && (
-        <div
-          className="fixed inset-x-3 sm:inset-x-4 max-w-[480px] mx-auto z-[99998] flex items-center justify-between gap-3 rounded-xl border border-white/20 px-4 py-3 text-white shadow-xl"
-          style={{
-            bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))',
-            background: 'linear-gradient(135deg, #111827 0%, #1f2937 100%)'
-          }}
-        >
+        <div className="fixed inset-x-3 sm:inset-x-4 bottom-[calc(16px_+_env(safe-area-inset-bottom,0px))] mx-auto max-w-[480px] z-[99998] flex items-center justify-between gap-3 rounded-xl border border-solid border-white/20 bg-gradient-to-br from-slate-900 to-slate-800 px-4 py-3 text-white shadow-xl">
           <div className="flex items-center gap-2.5 min-w-0">
             <Smartphone size={20} className="text-slate-300 shrink-0" />
             <div className="min-w-0">
-              <div className="text-xs font-bold truncate">
+              <div className="text-xs font-bold truncate tabular-nums">
                 Naya iOS App Update (v{iosInfo.latest_version_name})
               </div>
               <div className="text-[11px] opacity-85">
@@ -777,7 +698,7 @@ export default function AppLiveUpdateBanner() {
               href={iosInfo.download_url || 'https://apps.apple.com'}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-1.5 rounded-md bg-white px-3 py-1.5 text-xs font-bold text-gray-900 no-underline shadow-sm hover:bg-gray-100"
+              className="flex items-center gap-1.5 rounded-md bg-white px-3 py-1.5 text-xs font-bold text-gray-900 no-underline shadow-sm transition-colors hover:bg-gray-100"
             >
               <Download size={13} />
               App Store
@@ -796,18 +717,15 @@ export default function AppLiveUpdateBanner() {
 
       {/* Banner 2: Live CRM Web & Policy Hot-Update */}
       {!dismissedWebUpdate && !isForceUpgrade && hasNewVersion && (
-        <div
-          className="fixed top-3 inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 max-w-[94vw] sm:max-w-fit z-[99998] flex items-center justify-between sm:justify-center gap-2.5 rounded-full border border-white/25 px-3.5 py-2 text-white shadow-lg"
-          style={{ background: 'linear-gradient(135deg, #047857 0%, #059669 100%)' }}
-        >
+        <div className="fixed top-3 inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 max-w-[94vw] sm:max-w-fit z-[99998] flex items-center justify-between sm:justify-center gap-2.5 rounded-full border border-solid border-white/25 bg-gradient-to-br from-emerald-700 to-emerald-600 px-3.5 py-2 text-white shadow-lg">
           <Sparkles size={15} className="text-emerald-200 shrink-0" />
-          <span className="text-xs font-semibold truncate">
+          <span className="text-xs font-semibold truncate tabular-nums">
             Naye Features &amp; Live Update Aaya Hai ({serverVersion || 'vLatest'})!
           </span>
           <button
             type="button"
             onClick={handleReload}
-            className="flex items-center gap-1 rounded-full border-0 bg-white px-2.5 py-1 text-[11px] font-bold text-emerald-900 cursor-pointer shrink-0 hover:bg-emerald-50"
+            className="flex items-center gap-1 rounded-full border-0 bg-white px-2.5 py-1 text-[11px] font-bold text-emerald-900 cursor-pointer shrink-0 transition-colors hover:bg-emerald-50"
           >
             <RefreshCw size={12} />
             Refresh Now

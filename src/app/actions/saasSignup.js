@@ -1,12 +1,19 @@
 'use server';
 
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import dns from 'node:dns/promises';
 import { headers } from 'next/headers';
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { requireSaasMaster, SAAS_UUID } from '@/lib/saasAccess';
 import { saasNumber, SAAS_INTERNAL_KEYS } from '@/lib/saasBilling';
 import { DEFAULT_PROCESS_CATALOG } from '@/utils/saasEntitlements';
 import { checkRateLimit } from '@/lib/serverAuthGuard';
+import {
+  checkOtpProgressiveCooldown,
+  formatOtpWaitDuration,
+  recordOtpAuditEvent,
+  resolveOtpClientIp,
+} from '@/lib/otpCooldown';
 import { createTenantWorkspace, getProcessCatalog } from '@/app/actions/saasSubscription';
 import { deterministicUuid, isValidIndianMobile, sanitizeIndianPhone } from '@/lib/cashfree';
 import { sendAdminAccountEmailOtp } from '@/lib/adminEmailOtpInternal';
@@ -129,28 +136,194 @@ function verifySignupToken(token, expectedPurpose) {
   }
 }
 
-export async function requestWorkspaceSignupEmailOtp(rawEmail, rawName = '') {
+const DISPOSABLE_EMAIL_DOMAINS = new Set([
+  'mailinator.com',
+  'tempmail.com',
+  'temp-mail.org',
+  '10minutemail.com',
+  'guerrillamail.com',
+  'yopmail.com',
+  'trashmail.com',
+  'sharklasers.com',
+  'dispostable.com',
+  'getnada.com',
+  'mohmal.com',
+  'maildrop.cc',
+]);
+
+const USED_SIGNUP_GATE_KEY = '__CRM_USED_SIGNUP_GATE_NONCES__';
+if (!global[USED_SIGNUP_GATE_KEY]) {
+  global[USED_SIGNUP_GATE_KEY] = new Map();
+}
+
+function markGateNonceUsed(nonce, exp) {
+  const store = global[USED_SIGNUP_GATE_KEY];
+  const now = Date.now();
+  if (store.size > 2000) {
+    for (const [k, expAt] of store.entries()) {
+      if (!expAt || expAt <= now) store.delete(k);
+    }
+  }
+  store.set(nonce, exp);
+}
+
+function createSignedHumanChallenge() {
+  const a = randomInt(2, 10);
+  const b = randomInt(1, 10);
+  const answer = String(a + b);
+  const nonce = randomBytes(12).toString('base64url');
+  const ansHash = createHash('sha256').update(`${nonce}:${answer}`).digest('hex');
+  const iat = Date.now();
+  const gateToken = signSignupToken({
+    purpose: 'signup_human_gate',
+    nonce,
+    ansHash,
+    iat,
+    exp: iat + 15 * 60 * 1000,
+  });
+  return { question: `${a} + ${b}`, gateToken };
+}
+
+export async function issueSignupHumanChallenge() {
+  return { success: true, ...createSignedHumanChallenge() };
+}
+
+async function verifyEmailDomainAcceptsMail(email) {
+  const domain = String(email.split('@')[1] || '').trim().toLowerCase();
+  if (!domain || !domain.includes('.')) {
+    return { ok: false, reason: 'Enter a valid official email domain.' };
+  }
+  if (DISPOSABLE_EMAIL_DOMAINS.has(domain)) {
+    return { ok: false, reason: 'Disposable or temporary email addresses are not allowed for workspace signup.' };
+  }
   try {
-    let clientIp = 'unknown';
-    try {
-      const hdrs = await headers();
-      clientIp = hdrs.get('x-forwarded-for')?.split(',')[0]?.trim() || hdrs.get('x-real-ip')?.trim() || 'unknown';
-    } catch {
-      /* ignore header lookup outside request */
+    const mxRecords = await Promise.race([
+      dns.resolveMx(domain),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('MX_TIMEOUT')), 2500)),
+    ]);
+    if (!Array.isArray(mxRecords) || mxRecords.length === 0) {
+      return { ok: false, reason: 'This email domain cannot receive mail. Please enter a valid official email.' };
     }
+    return { ok: true };
+  } catch (err) {
+    if (['ENOTFOUND', 'ENODATA', 'ENOTIMP', 'EREFUSED'].includes(err?.code)) {
+      return { ok: false, reason: 'Email domain does not exist or cannot receive email.' };
+    }
+    return { ok: true };
+  }
+}
 
+export async function requestWorkspaceSignupEmailOtp(rawEmail, rawName = '', options = {}) {
+  const admin = getAdminClient();
+  const clientIp = await resolveOtpClientIp();
+
+  try {
     const email = String(rawEmail || '').trim().toLowerCase().slice(0, 160);
+    const honeypot = String(options?.honeypot || '').trim();
+    const gateToken = String(options?.gateToken || '').trim();
+    const humanAnswer = String(options?.humanAnswer || '').trim();
+
+    if (honeypot.length > 0) {
+      await recordOtpAuditEvent(admin, {
+        action: 'Workspace Signup OTP Blocked',
+        email,
+        clientIp,
+        empName: 'Signup Bot Guard',
+        target: 'Honeypot field triggered on workspace signup OTP',
+        recordInLadder: false,
+      });
+      return {
+        success: false,
+        humanChallenge: createSignedHumanChallenge(),
+        error: 'Automated request blocked. Please refresh and try again.',
+      };
+    }
+
+    const gatePayload = verifySignupToken(gateToken, 'signup_human_gate');
+    if (!gatePayload || global[USED_SIGNUP_GATE_KEY].has(gatePayload.nonce)) {
+      return {
+        success: false,
+        humanChallenge: createSignedHumanChallenge(),
+        error: 'Security check expired or already used. Please solve the new human verification question.',
+      };
+    }
+
+    if (!Number.isFinite(gatePayload.iat) || Date.now() - gatePayload.iat < 2500) {
+      await recordOtpAuditEvent(admin, {
+        action: 'Workspace Signup OTP Blocked',
+        email,
+        clientIp,
+        empName: 'Signup Bot Guard',
+        target: 'Submitted signup OTP too quickly (<2.5s)',
+        recordInLadder: false,
+      });
+      return {
+        success: false,
+        humanChallenge: createSignedHumanChallenge(),
+        error: 'Please complete the human verification check and try again in a moment.',
+      };
+    }
+
+    const expectedAnsHash = createHash('sha256').update(`${gatePayload.nonce}:${humanAnswer}`).digest('hex');
+    const ansA = Buffer.from(expectedAnsHash, 'utf8');
+    const ansB = Buffer.from(String(gatePayload.ansHash || ''), 'utf8');
+    if (!humanAnswer || ansA.length !== ansB.length || !timingSafeEqual(ansA, ansB)) {
+      return {
+        success: false,
+        humanChallenge: createSignedHumanChallenge(),
+        error: 'Incorrect human verification answer. Please solve the new check to send OTP.',
+      };
+    }
+    markGateNonceUsed(gatePayload.nonce, gatePayload.exp);
+
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return { success: false, error: 'Enter a valid official email address first.' };
+      return {
+        success: false,
+        humanChallenge: createSignedHumanChallenge(),
+        error: 'Enter a valid official email address first.',
+      };
     }
 
-    const ipRate = checkRateLimit(`saas_signup_otp_ip:${clientIp}`, { maxRequests: 10, windowMs: 10 * 60_000 });
-    const emailRate = checkRateLimit(`saas_signup_otp_em:${email}`, { maxRequests: 5, windowMs: 10 * 60_000 });
-    if (!ipRate.allowed || !emailRate.allowed) {
-      return { success: false, error: 'Too many OTP requests. Please wait a few minutes and try again.' };
+    const cooldown = await checkOtpProgressiveCooldown(admin, {
+      action: 'Workspace Signup OTP',
+      email,
+      clientIp,
+      enforceIpLadder: true,
+    });
+    if (!cooldown.allowed) {
+      await recordOtpAuditEvent(admin, {
+        action: 'Workspace Signup OTP Blocked',
+        email,
+        clientIp,
+        empName: 'Signup Rate Guard',
+        target: `Rate limited (${cooldown.reason}, attempt #${cooldown.attemptCount}, wait ${cooldown.retryAfterSec}s)`,
+        recordInLadder: false,
+      });
+      return {
+        success: false,
+        retryAfterSeconds: cooldown.retryAfterSec,
+        humanChallenge: createSignedHumanChallenge(),
+        error: `Too many OTP requests. Please wait ${formatOtpWaitDuration(cooldown.retryAfterSec)} before trying again.`,
+      };
     }
 
-    const admin = getAdminClient();
+    const domainCheck = await verifyEmailDomainAcceptsMail(email);
+    if (!domainCheck.ok) {
+      await recordOtpAuditEvent(admin, {
+        action: 'Workspace Signup OTP Blocked',
+        email,
+        clientIp,
+        empName: 'Signup Domain Guard',
+        target: domainCheck.reason,
+        recordInLadder: false,
+      });
+      return {
+        success: false,
+        humanChallenge: createSignedHumanChallenge(),
+        error: domainCheck.reason,
+      };
+    }
+
     const emailPattern = email.replace(/[\\%_]/g, ch => `\\${ch}`);
     const emailFilter = JSON.stringify(emailPattern);
     const [{ data: existingTenant }, { data: existingRole }, { data: existingPending, error: pendingErr }] = await Promise.all([
@@ -160,28 +333,54 @@ export async function requestWorkspaceSignupEmailOtp(rawEmail, rawName = '') {
     ]);
 
     if (pendingErr && ['42P01', 'PGRST205'].includes(pendingErr.code)) {
-      return { success: false, error: 'Workspace signup table (migration 76) is not ready yet. Please contact support.' };
+      return {
+        success: false,
+        humanChallenge: createSignedHumanChallenge(),
+        error: 'Workspace signup table (migration 76) is not ready yet. Please contact support.',
+      };
     }
     if (existingPending) {
-      return { success: false, error: 'A registration request with this email is already pending Master Admin approval.' };
+      return {
+        success: false,
+        humanChallenge: createSignedHumanChallenge(),
+        error: 'A registration request with this email is already pending Master Admin approval.',
+      };
     }
     if (existingTenant || existingRole) {
-      return { success: false, error: 'This email is already registered with an existing workspace. Please sign in instead.' };
+      return {
+        success: false,
+        humanChallenge: createSignedHumanChallenge(),
+        error: 'This email is already registered with an existing workspace. Please sign in instead.',
+      };
     }
 
     const otp = String(randomInt(100000, 1000000));
     const nonce = randomBytes(16).toString('base64url');
     const otpHash = createHash('sha256').update(`${email}:${otp}:${nonce}`).digest('hex');
 
-    const sent = await sendAdminAccountEmailOtp(email, otp, 'login_otp', {
+    const sent = await sendAdminAccountEmailOtp(email, otp, 'signup_verification_otp', {
       name: String(rawName || '').trim() || 'Workspace Admin',
       email,
       company: 'SPC Workspace Signup Verification',
     });
 
     if (!sent?.success) {
-      return { success: false, error: sent?.error || 'Could not send verification OTP email. Please try again shortly.' };
+      return {
+        success: false,
+        humanChallenge: createSignedHumanChallenge(),
+        error: sent?.error || 'Could not send verification OTP email. Please try again shortly.',
+      };
     }
+
+    await recordOtpAuditEvent(admin, {
+      action: 'Workspace Signup OTP',
+      email,
+      clientIp,
+      empName: String(rawName || '').trim() || 'Workspace Signup',
+      target: `Workspace signup OTP sent (attempt #${cooldown.attemptCount + 1})`,
+      recordInLadder: true,
+      recordIpMirror: true,
+    });
 
     const otpToken = signSignupToken({
       purpose: 'signup_otp',
@@ -195,11 +394,14 @@ export async function requestWorkspaceSignupEmailOtp(rawEmail, rawName = '') {
       success: true,
       otpToken,
       expiresInSeconds: 600,
+      nextCooldownSeconds: cooldown.nextCooldownSeconds,
+      humanChallenge: createSignedHumanChallenge(),
       message: `6-digit verification OTP sent to ${email}. Valid for 10 minutes.`,
     };
   } catch (err) {
     return {
       success: false,
+      humanChallenge: createSignedHumanChallenge(),
       error: err?.message || 'Unable to send email OTP.',
     };
   }
@@ -263,6 +465,7 @@ export async function getPublicSignupCatalog() {
       }));
     return {
       success: true,
+      humanChallenge: createSignedHumanChallenge(),
       defaults: {
         trialDays: DEFAULT_TRIAL_DAYS,
         seats: DEFAULT_TRIAL_SEATS,
@@ -273,6 +476,7 @@ export async function getPublicSignupCatalog() {
   } catch (err) {
     return {
       success: false,
+      humanChallenge: createSignedHumanChallenge(),
       error: err?.message || 'Unable to load available CRM modules.',
       defaults: {
         trialDays: DEFAULT_TRIAL_DAYS,
@@ -359,9 +563,11 @@ export async function submitWorkspaceSignupRequest({
     const admin = getAdminClient();
 
     // Prevent duplicates against active tenants, existing users, and pending requests
+    const emailPattern = email.replace(/[\\%_]/g, ch => `\\${ch}`);
+    const emailFilter = JSON.stringify(emailPattern);
     const [{ data: existingTenant }, { data: existingRole }, { data: existingPending, error: pendingErr }] = await Promise.all([
       admin.from('tenants').select('id').ilike('primary_contact_email', email).limit(1).maybeSingle(),
-      admin.from('user_roles').select('user_id').or(`email.ilike.${email},emp_official_mail_id.ilike.${email}`).limit(1).maybeSingle(),
+      admin.from('user_roles').select('user_id').or(`email.ilike.${emailFilter},emp_official_mail_id.ilike.${emailFilter}`).limit(1).maybeSingle(),
       admin.from('saas_workspace_requests').select('id,status').ilike('admin_email', email).eq('status', 'PENDING_APPROVAL').maybeSingle(),
     ]);
 
@@ -529,6 +735,21 @@ export async function approveWorkspaceSignupRequest({
         updated_at: new Date().toISOString(),
       })
       .eq('id', reqRow.id);
+
+    // Non-blocking Welcome Tenant dispatch
+    try {
+      const siteUrl = String(process.env.NEXT_PUBLIC_SITE_URL || 'https://app.supujacreations.com').replace(/\/+$/, '');
+      await sendAdminAccountEmailOtp(reqRow.admin_email, '', 'welcome_tenant', {
+        name: reqRow.admin_name || 'Workspace Admin',
+        company: reqRow.company_name || 'Your Company',
+        tenant_code: created.tenantCode || '',
+        trial_days: String(cleanDays),
+        seats: String(cleanSeats),
+        login_url: `${siteUrl}/login`,
+      });
+    } catch {
+      /* do not block approval if email dispatch fails */
+    }
 
     return {
       success: true,

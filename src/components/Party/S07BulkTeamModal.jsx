@@ -1,5 +1,7 @@
 'use client';
 
+import styles from './PartyMaster.module.css';
+
 import React, { useState, useMemo } from 'react';
 import {
   X, Users, ArrowRightLeft, UserPlus, CheckCircle2,
@@ -77,49 +79,18 @@ function RoleEmployeePicker({
   };
 
   return (
-    <div style={{ position: 'relative', width: '100%' }}>
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          gap: '0.35rem',
-          padding: '0.4rem 0.55rem',
-          background: 'var(--bg-primary, #f8fafc)',
-          border: '1px solid var(--border-light, #cbd5e1)',
-          borderRadius: '8px',
-          minHeight: '38px',
-          alignItems: 'center'
-        }}
-      >
+    <div className="relative w-full">
+      <div className="flex flex-wrap items-center gap-1.5 min-h-[38px] px-2 py-1.5 bg-canvas border border-solid border-line-strong rounded-lg">
         {selectedNames.map((name, idx) => (
           <span
             key={`${name}-${idx}`}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.3rem',
-              padding: '0.18rem 0.5rem',
-              background: 'rgba(124, 58, 237, 0.14)',
-              color: '#7c3aed',
-              border: '1px solid rgba(124, 58, 237, 0.35)',
-              borderRadius: '6px',
-              fontSize: '0.76rem',
-              fontWeight: 700
-            }}
+            className="inline-flex items-center gap-1 px-2 py-0.5 bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-solid border-violet-500/35 rounded-md text-xs font-bold"
           >
             {name}
             <button
               type="button"
               onClick={() => removeIdx(idx)}
-              style={{
-                background: 'transparent',
-                border: 'none',
-                color: '#7c3aed',
-                cursor: 'pointer',
-                padding: 0,
-                display: 'inline-flex',
-                alignItems: 'center'
-              }}
+              className="inline-flex items-center p-0 bg-transparent border-0 text-violet-700 dark:text-violet-300 hover:text-red-500 cursor-pointer transition-colors"
               aria-label={`Remove ${name}`}
             >
               <X size={12} />
@@ -137,34 +108,12 @@ function RoleEmployeePicker({
           onBlur={() => setTimeout(() => setOpen(false), 180)}
           onKeyDown={handleKeyDown}
           placeholder={selectedNames.length === 0 ? placeholder : 'Add more...'}
-          style={{
-            flex: 1,
-            minWidth: '120px',
-            background: 'transparent',
-            border: 'none',
-            outline: 'none',
-            color: 'var(--text-primary, #0f172a)',
-            fontSize: '0.8rem'
-          }}
+          className="flex-1 min-w-[120px] bg-transparent border-0 outline-none text-ink text-xs"
         />
       </div>
 
       {open && filteredEmployees.length > 0 && (
-        <div
-          style={{
-            position: 'absolute',
-            top: 'calc(100% + 4px)',
-            left: 0,
-            right: 0,
-            zIndex: 1200,
-            background: 'var(--bg-surface, #ffffff)',
-            border: '1px solid var(--border-light, #cbd5e1)',
-            borderRadius: '8px',
-            maxHeight: '190px',
-            overflowY: 'auto',
-            boxShadow: '0 12px 24px rgba(15, 23, 42, 0.22)'
-          }}
-        >
+        <div className="absolute top-[calc(100%+4px)] left-0 right-0 z-[1200] bg-surface border border-solid border-line-strong rounded-lg max-h-[190px] overflow-y-auto shadow-xl">
           {filteredEmployees.map((emp, idx) => {
             const empName = emp.emp_name || emp.name;
             return (
@@ -175,25 +124,11 @@ function RoleEmployeePicker({
                   e.preventDefault();
                   addName(empName);
                 }}
-                style={{
-                  width: '100%',
-                  textAlign: 'left',
-                  padding: '0.45rem 0.7rem',
-                  background: 'transparent',
-                  border: 'none',
-                  borderBottom: '1px solid var(--border-light, rgba(148,163,184,0.2))',
-                  color: 'var(--text-primary, #0f172a)',
-                  fontSize: '0.8rem',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '0.5rem'
-                }}
+                className="w-full text-left px-3 py-2 bg-transparent hover:bg-raised border-0 border-b border-solid border-line text-ink text-xs cursor-pointer flex items-center justify-between gap-2 transition-colors last:border-b-0"
               >
-                <span style={{ fontWeight: 600 }}>+ {empName}</span>
+                <span className="font-semibold">+ {empName}</span>
                 {emp.designation && (
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary, #64748b)' }}>
+                  <span className="text-[11px] text-muted">
                     {emp.designation}
                   </span>
                 )}
@@ -464,68 +399,23 @@ export default function S07BulkTeamModal({
 
   return (
     <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 1100,
-        background: 'rgba(15, 23, 42, 0.7)',
-        backdropFilter: 'blur(6px)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '1rem'
-      }}
+      className={`${styles.dialog} crm-saas-modal-backdrop fixed inset-0 z-[1100] flex items-center justify-center p-2`}
       onClick={e => {
         if (e.target === e.currentTarget && !isSubmitting) onClose?.();
       }}
     >
-      <div
-        style={{
-          background: 'var(--bg-surface, #ffffff)',
-          color: 'var(--text-primary, #0f172a)',
-          border: '1px solid var(--border-light, #cbd5e1)',
-          borderRadius: '14px',
-          width: '100%',
-          maxWidth: '940px',
-          maxHeight: '92vh',
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-          boxShadow: '0 25px 50px -12px rgba(0,0,0,0.38)'
-        }}
-      >
+      <div className="crm-saas-modal w-full max-w-[940px] max-h-[calc(100dvh-16px)] flex flex-col overflow-hidden rounded-2xl border border-solid border-line-strong bg-surface text-ink shadow-2xl">
         {/* Modal Header */}
-        <div
-          style={{
-            padding: '1rem 1.25rem',
-            borderBottom: '1px solid var(--border-light, #e2e8f0)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '1rem',
-            background: 'linear-gradient(135deg, rgba(124, 58, 237, 0.12), rgba(59, 130, 246, 0.08))'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-            <div
-              style={{
-                width: '38px',
-                height: '38px',
-                borderRadius: '10px',
-                background: 'rgba(124, 58, 237, 0.16)',
-                color: '#7c3aed',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
-            >
+        <div className="px-4 py-3 border-0 border-b border-solid border-line flex items-center justify-between gap-2 bg-gradient-to-br from-violet-500/12 to-blue-500/8">
+          <div className="flex items-center gap-2.5">
+            <div className="w-[38px] h-[38px] shrink-0 rounded-xl bg-violet-500/15 text-violet-600 dark:text-violet-400 border border-solid border-violet-500/25 flex items-center justify-center">
               <Users size={20} />
             </div>
             <div>
-              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800 }}>
+              <h3 className="m-0 text-base font-extrabold text-ink tracking-tight">
                 S07 Bulk Sales &amp; Service Team Manager
               </h3>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)' }}>
+              <div className="text-xs text-muted">
                 Assign roles in bulk or transfer parties from one employee to another with IST audit logging.
               </div>
             </div>
@@ -534,18 +424,7 @@ export default function S07BulkTeamModal({
           <button
             type="button"
             onClick={() => !isSubmitting && onClose?.()}
-            style={{
-              width: '32px',
-              height: '32px',
-              borderRadius: '8px',
-              border: '1px solid var(--border-light, #cbd5e1)',
-              background: 'var(--bg-primary, #f8fafc)',
-              color: 'var(--text-primary, #0f172a)',
-              cursor: isSubmitting ? 'not-allowed' : 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}
+            className="w-8 h-8 rounded-lg border border-solid border-line-strong bg-canvas hover:bg-red-500/10 hover:text-red-500 hover:border-red-500/40 text-ink disabled:cursor-not-allowed cursor-pointer inline-flex items-center justify-center transition-colors"
             aria-label="Close bulk S07 modal"
           >
             <X size={16} />
@@ -553,82 +432,49 @@ export default function S07BulkTeamModal({
         </div>
 
         {/* Scrollable Body */}
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
-          <div style={{ padding: '1rem 1.25rem', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
+          <div className="p-3 overflow-y-auto flex-1 flex flex-col gap-2.5">
             {/* Mode Switcher + Target Scope Bar */}
-            <div
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: '0.75rem',
-                padding: '0.75rem',
-                borderRadius: '10px',
-                background: 'var(--bg-primary, #f8fafc)',
-                border: '1px solid var(--border-light, #e2e8f0)'
-              }}
-            >
-              <div style={{ display: 'inline-flex', gap: '0.35rem', background: 'var(--bg-surface, #fff)', padding: '0.25rem', borderRadius: '8px', border: '1px solid var(--border-light, #e2e8f0)' }}>
+            <div className="flex flex-wrap justify-between items-center gap-2 p-3 rounded-xl bg-canvas border border-solid border-line">
+              <div className="crm-saas-pill-track bg-surface border border-solid border-line rounded-xl p-1 inline-flex gap-1">
                 <button
                   type="button"
                   onClick={() => { setActiveMode('ASSIGN'); setSubmitError(''); }}
-                  style={{
-                    padding: '0.45rem 0.9rem',
-                    borderRadius: '6px',
-                    border: 'none',
-                    cursor: 'pointer',
-                    fontWeight: 700,
-                    fontSize: '0.82rem',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.4rem',
-                    background: activeMode === 'ASSIGN' ? '#7c3aed' : 'transparent',
-                    color: activeMode === 'ASSIGN' ? '#ffffff' : 'var(--text-secondary, #64748b)'
-                  }}
+                  className={`px-3.5 py-1.5 rounded-lg border-0 cursor-pointer font-bold text-xs inline-flex items-center gap-1.5 transition-colors ${
+                    activeMode === 'ASSIGN'
+                      ? 'bg-violet-600 text-white shadow-sm'
+                      : 'bg-transparent text-muted hover:text-ink hover:bg-raised'
+                  }`}
                 >
                   <UserPlus size={14} /> Bulk Assign (8 Roles)
                 </button>
                 <button
                   type="button"
                   onClick={() => { setActiveMode('TRANSFER'); setSubmitError(''); }}
-                  style={{
-                    padding: '0.45rem 0.9rem',
-                    borderRadius: '6px',
-                    border: 'none',
-                    cursor: 'pointer',
-                    fontWeight: 700,
-                    fontSize: '0.82rem',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.4rem',
-                    background: activeMode === 'TRANSFER' ? '#2563eb' : 'transparent',
-                    color: activeMode === 'TRANSFER' ? '#ffffff' : 'var(--text-secondary, #64748b)'
-                  }}
+                  className={`px-3.5 py-1.5 rounded-lg border-0 cursor-pointer font-bold text-xs inline-flex items-center gap-1.5 transition-colors ${
+                    activeMode === 'TRANSFER'
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'bg-transparent text-muted hover:text-ink hover:bg-raised'
+                  }`}
                 >
                   <ArrowRightLeft size={14} /> Bulk Transfer (Handover)
                 </button>
               </div>
 
               {/* Target Scope Selector */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-secondary, #64748b)' }}>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-xs font-bold text-muted">
                   Target Scope:
                 </span>
                 {selectedParties.length > 0 && (
                   <button
                     type="button"
                     onClick={() => setTargetScope('SELECTED')}
-                    style={{
-                      padding: '0.35rem 0.7rem',
-                      borderRadius: '6px',
-                      border: `1px solid ${targetScope === 'SELECTED' ? '#7c3aed' : 'var(--border-light, #cbd5e1)'}`,
-                      background: targetScope === 'SELECTED' ? 'rgba(124, 58, 237, 0.14)' : 'var(--bg-surface, #fff)',
-                      color: targetScope === 'SELECTED' ? '#7c3aed' : 'var(--text-primary, #0f172a)',
-                      fontWeight: 700,
-                      fontSize: '0.78rem',
-                      cursor: 'pointer'
-                    }}
+                    className={`px-2.5 py-1.5 rounded-lg border border-solid font-bold text-xs cursor-pointer tabular-nums transition-colors ${
+                      targetScope === 'SELECTED'
+                        ? 'border-violet-500 bg-violet-500/15 text-violet-700 dark:text-violet-300'
+                        : 'border-line-strong bg-surface text-ink hover:bg-raised'
+                    }`}
                   >
                     Selected ({selectedParties.length})
                   </button>
@@ -636,16 +482,11 @@ export default function S07BulkTeamModal({
                 <button
                   type="button"
                   onClick={() => setTargetScope('FILTERED')}
-                  style={{
-                    padding: '0.35rem 0.7rem',
-                    borderRadius: '6px',
-                    border: `1px solid ${targetScope === 'FILTERED' ? '#2563eb' : 'var(--border-light, #cbd5e1)'}`,
-                    background: targetScope === 'FILTERED' ? 'rgba(37, 99, 235, 0.14)' : 'var(--bg-surface, #fff)',
-                    color: targetScope === 'FILTERED' ? '#2563eb' : 'var(--text-primary, #0f172a)',
-                    fontWeight: 700,
-                    fontSize: '0.78rem',
-                    cursor: 'pointer'
-                  }}
+                  className={`px-2.5 py-1.5 rounded-lg border border-solid font-bold text-xs cursor-pointer tabular-nums transition-colors ${
+                    targetScope === 'FILTERED'
+                      ? 'border-blue-500 bg-blue-500/15 text-blue-700 dark:text-blue-300'
+                      : 'border-line-strong bg-surface text-ink hover:bg-raised'
+                  }`}
                 >
                   All Filtered ({filteredParties.length})
                 </button>
@@ -655,7 +496,7 @@ export default function S07BulkTeamModal({
             {/* MODE 1: BULK ASSIGN */}
             {activeMode === 'ASSIGN' && (
               <>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.6rem' }}>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-2.5">
                   {[
                     {
                       id: 'ADD_MERGE',
@@ -679,19 +520,16 @@ export default function S07BulkTeamModal({
                         type="button"
                         key={opt.id}
                         onClick={() => setAssignStrategy(opt.id)}
-                        style={{
-                          textAlign: 'left',
-                          padding: '0.65rem 0.8rem',
-                          borderRadius: '10px',
-                          border: `1.5px solid ${active ? '#7c3aed' : 'var(--border-light, #cbd5e1)'}`,
-                          background: active ? 'rgba(124, 58, 237, 0.09)' : 'var(--bg-primary, #f8fafc)',
-                          cursor: 'pointer'
-                        }}
+                        className={`text-left px-3 py-2.5 rounded-xl border-[1.5px] border-solid cursor-pointer transition-all ${
+                          active
+                            ? 'border-violet-600 bg-violet-500/10 shadow-sm'
+                            : 'border-line-strong bg-canvas hover:bg-raised'
+                        }`}
                       >
-                        <div style={{ fontSize: '0.8rem', fontWeight: 800, color: active ? '#7c3aed' : 'var(--text-primary, #0f172a)' }}>
+                        <div className={`text-xs font-extrabold ${active ? 'text-violet-700 dark:text-violet-300' : 'text-ink'}`}>
                           {opt.title}
                         </div>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary, #64748b)', marginTop: '0.2rem', lineHeight: 1.35 }}>
+                        <div className="text-[11px] text-muted mt-0.5 leading-snug">
                           {opt.desc}
                         </div>
                       </button>
@@ -700,25 +538,12 @@ export default function S07BulkTeamModal({
                 </div>
 
                 {assignStrategy === 'REPLACE_ALL_ROLES' && (
-                  <label
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.55rem',
-                      padding: '0.6rem 0.8rem',
-                      borderRadius: '8px',
-                      background: 'rgba(245, 158, 11, 0.14)',
-                      border: '1px solid rgba(245, 158, 11, 0.4)',
-                      fontSize: '0.8rem',
-                      fontWeight: 700,
-                      color: '#b45309',
-                      cursor: 'pointer'
-                    }}
-                  >
+                  <label className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-amber-500/15 border border-solid border-amber-500/40 text-xs font-bold text-amber-700 dark:text-amber-300 cursor-pointer tabular-nums">
                     <input
                       type="checkbox"
                       checked={confirmOverwriteAll}
                       onChange={e => setConfirmOverwriteAll(e.target.checked)}
+                      className="border border-solid border-amber-500/50"
                     />
                     <span>
                       I confirm overwriting existing 8-role team assignments across {targetParties.length} target parties.
@@ -726,30 +551,26 @@ export default function S07BulkTeamModal({
                   </label>
                 )}
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '0.75rem' }}>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-2.5">
                   {S07_ROLES.map(role => (
                     <div
                       key={role.id}
-                      style={{
-                        background: 'var(--bg-surface, #fff)',
-                        border: '1px solid var(--border-light, #cbd5e1)',
-                        borderRadius: '10px',
-                        padding: '0.75rem'
-                      }}
+                      className="crm-saas-card p-3 rounded-xl bg-surface border border-solid border-line"
                     >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem', gap: '0.5rem' }}>
-                        <span style={{ fontWeight: 700, fontSize: '0.82rem', color: '#7c3aed' }}>{role.label}</span>
+                      <div className="flex justify-between items-center mb-1.5 gap-2">
+                        <span className="font-bold text-xs text-violet-700 dark:text-violet-300">{role.label}</span>
                         {assignStrategy === 'REPLACE_SELECTED_ROLES' ? (
-                          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)', cursor: 'pointer' }}>
+                          <label className="inline-flex items-center gap-1 text-[11px] font-bold text-muted cursor-pointer">
                             <input
                               type="checkbox"
                               checked={Boolean(replaceCheckedRoles[role.id])}
                               onChange={e => setReplaceCheckedRoles(prev => ({ ...prev, [role.id]: e.target.checked }))}
+                              className="border border-solid border-line-strong"
                             />
                             Replace
                           </label>
                         ) : (
-                          <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary, #64748b)' }}>
+                          <span className="text-[11px] text-muted tabular-nums">
                             {(roleTeamMap[role.id] || []).length} selected
                           </span>
                         )}
@@ -768,15 +589,15 @@ export default function S07BulkTeamModal({
 
             {/* MODE 2: BULK TRANSFER */}
             {activeMode === 'TRANSFER' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '0.85rem' }}>
+              <div className="flex flex-col gap-2.5">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-2.5">
                   {/* From Employee Picker */}
-                  <div style={{ position: 'relative' }}>
-                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 800, marginBottom: '0.35rem', color: 'var(--text-primary)' }}>
+                  <div className="relative">
+                    <label className="block text-xs font-extrabold mb-1.5 text-ink">
                       1. From Employee (Currently Assigned) *
                     </label>
-                    <div style={{ position: 'relative' }}>
-                      <Search size={14} style={{ position: 'absolute', left: '0.65rem', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+                    <div className="relative">
+                      <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                       <input
                         type="text"
                         value={fromDropdownOpen ? fromSearch : (fromEmployeeName || fromSearch)}
@@ -791,30 +612,13 @@ export default function S07BulkTeamModal({
                         }}
                         onBlur={() => setTimeout(() => setFromDropdownOpen(false), 180)}
                         placeholder="Search employee to transfer from..."
-                        style={{
-                          width: '100%',
-                          padding: '0.5rem 2rem 0.5rem 2rem',
-                          borderRadius: '8px',
-                          border: '1px solid var(--border-light, #cbd5e1)',
-                          background: 'var(--bg-primary, #f8fafc)',
-                          color: 'var(--text-primary, #0f172a)',
-                          fontSize: '0.82rem'
-                        }}
+                        className="crm-saas-input w-full py-2 pl-8 pr-8 rounded-lg border border-solid border-line-strong bg-canvas text-ink text-xs"
                       />
                       {fromEmployeeName && (
                         <button
                           type="button"
                           onClick={() => { setFromEmployeeName(''); setFromSearch(''); }}
-                          style={{
-                            position: 'absolute',
-                            right: '0.5rem',
-                            top: '50%',
-                            transform: 'translateY(-50%)',
-                            background: 'transparent',
-                            border: 'none',
-                            cursor: 'pointer',
-                            color: '#64748b'
-                          }}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-0.5 transition-colors"
                         >
                           <X size={14} />
                         </button>
@@ -822,21 +626,7 @@ export default function S07BulkTeamModal({
                     </div>
 
                     {fromDropdownOpen && fromPickerOptions.length > 0 && (
-                      <div
-                        style={{
-                          position: 'absolute',
-                          top: 'calc(100% + 4px)',
-                          left: 0,
-                          right: 0,
-                          zIndex: 1200,
-                          background: 'var(--bg-surface, #ffffff)',
-                          border: '1px solid var(--border-light, #cbd5e1)',
-                          borderRadius: '8px',
-                          maxHeight: '210px',
-                          overflowY: 'auto',
-                          boxShadow: '0 12px 24px rgba(15, 23, 42, 0.22)'
-                        }}
-                      >
+                      <div className="absolute top-[calc(100%+4px)] left-0 right-0 z-[1200] bg-surface border border-solid border-line-strong rounded-lg max-h-[210px] overflow-y-auto shadow-xl">
                         {fromPickerOptions.map((opt, idx) => (
                           <button
                             type="button"
@@ -847,32 +637,15 @@ export default function S07BulkTeamModal({
                               setFromSearch(opt.name);
                               setFromDropdownOpen(false);
                             }}
-                            style={{
-                              width: '100%',
-                              textAlign: 'left',
-                              padding: '0.5rem 0.75rem',
-                              background: 'transparent',
-                              border: 'none',
-                              borderBottom: '1px solid var(--border-light, rgba(148,163,184,0.2))',
-                              color: 'var(--text-primary, #0f172a)',
-                              fontSize: '0.8rem',
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'space-between',
-                              gap: '0.5rem'
-                            }}
+                            className="w-full text-left px-3 py-2 bg-transparent hover:bg-raised border-0 border-b border-solid border-line text-ink text-xs cursor-pointer flex items-center justify-between gap-2 transition-colors last:border-b-0"
                           >
-                            <span style={{ fontWeight: 700 }}>{opt.name}</span>
+                            <span className="font-bold">{opt.name}</span>
                             <span
-                              style={{
-                                fontSize: '0.7rem',
-                                fontWeight: 700,
-                                padding: '0.1rem 0.45rem',
-                                borderRadius: '999px',
-                                background: opt.count > 0 ? 'rgba(37, 99, 235, 0.14)' : 'rgba(148, 163, 184, 0.15)',
-                                color: opt.count > 0 ? '#2563eb' : '#64748b'
-                              }}
+                              className={`text-[11px] font-bold px-2 py-0.5 rounded-full tabular-nums ${
+                                opt.count > 0
+                                  ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400'
+                                  : 'bg-slate-500/15 text-muted'
+                              }`}
                             >
                               {opt.count} {opt.count === 1 ? 'party' : 'parties'}
                             </span>
@@ -884,22 +657,13 @@ export default function S07BulkTeamModal({
 
                   {/* Role Scope */}
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 800, marginBottom: '0.35rem', color: 'var(--text-primary)' }}>
+                    <label className="block text-xs font-extrabold mb-1.5 text-ink">
                       2. Role Scope
                     </label>
                     <select
                       value={roleScope}
                       onChange={e => setRoleScope(e.target.value)}
-                      style={{
-                        width: '100%',
-                        padding: '0.52rem 0.7rem',
-                        borderRadius: '8px',
-                        border: '1px solid var(--border-light, #cbd5e1)',
-                        background: 'var(--bg-primary, #f8fafc)',
-                        color: 'var(--text-primary, #0f172a)',
-                        fontSize: '0.82rem',
-                        fontWeight: 600
-                      }}
+                      className="crm-saas-input w-full py-2 px-2.5 rounded-lg border border-solid border-line-strong bg-canvas text-ink text-xs font-semibold"
                     >
                       <option value="ALL">All 8 Roles (Wherever Assigned)</option>
                       {S07_ROLES.map(r => (
@@ -910,36 +674,26 @@ export default function S07BulkTeamModal({
                 </div>
 
                 {/* Transfer Action Toggle */}
-                <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+                <div className="flex gap-2.5 flex-wrap">
                   <button
                     type="button"
                     onClick={() => setTransferAction('TRANSFER_REPLACE')}
-                    style={{
-                      padding: '0.45rem 0.85rem',
-                      borderRadius: '8px',
-                      border: `1.5px solid ${transferAction === 'TRANSFER_REPLACE' ? '#2563eb' : 'var(--border-light, #cbd5e1)'}`,
-                      background: transferAction === 'TRANSFER_REPLACE' ? 'rgba(37, 99, 235, 0.1)' : 'var(--bg-primary, #f8fafc)',
-                      color: transferAction === 'TRANSFER_REPLACE' ? '#2563eb' : 'var(--text-primary)',
-                      fontWeight: 700,
-                      fontSize: '0.8rem',
-                      cursor: 'pointer'
-                    }}
+                    className={`px-3.5 py-2 rounded-lg border-[1.5px] border-solid font-bold text-xs cursor-pointer transition-colors ${
+                      transferAction === 'TRANSFER_REPLACE'
+                        ? 'border-blue-600 bg-blue-500/12 text-blue-600 dark:text-blue-400'
+                        : 'border-line-strong bg-canvas text-ink hover:bg-raised'
+                    }`}
                   >
                     Transfer / Replace With New Employee(s)
                   </button>
                   <button
                     type="button"
                     onClick={() => setTransferAction('REMOVE_ONLY')}
-                    style={{
-                      padding: '0.45rem 0.85rem',
-                      borderRadius: '8px',
-                      border: `1.5px solid ${transferAction === 'REMOVE_ONLY' ? '#ef4444' : 'var(--border-light, #cbd5e1)'}`,
-                      background: transferAction === 'REMOVE_ONLY' ? 'rgba(239, 68, 68, 0.1)' : 'var(--bg-primary, #f8fafc)',
-                      color: transferAction === 'REMOVE_ONLY' ? '#dc2626' : 'var(--text-primary)',
-                      fontWeight: 700,
-                      fontSize: '0.8rem',
-                      cursor: 'pointer'
-                    }}
+                    className={`px-3.5 py-2 rounded-lg border-[1.5px] border-solid font-bold text-xs cursor-pointer transition-colors ${
+                      transferAction === 'REMOVE_ONLY'
+                        ? 'border-red-500 bg-red-500/12 text-red-600 dark:text-red-400'
+                        : 'border-line-strong bg-canvas text-ink hover:bg-raised'
+                    }`}
                   >
                     Remove / Unassign Only
                   </button>
@@ -947,7 +701,7 @@ export default function S07BulkTeamModal({
 
                 {transferAction === 'TRANSFER_REPLACE' ? (
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 800, marginBottom: '0.35rem', color: 'var(--text-primary)' }}>
+                    <label className="block text-xs font-extrabold mb-1.5 text-ink">
                       3. To Employee(s) (Replacement Staff) *
                     </label>
                     <RoleEmployeePicker
@@ -958,25 +712,12 @@ export default function S07BulkTeamModal({
                     />
                   </div>
                 ) : (
-                  <label
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.55rem',
-                      padding: '0.6rem 0.8rem',
-                      borderRadius: '8px',
-                      background: 'rgba(239, 68, 68, 0.1)',
-                      border: '1px solid rgba(239, 68, 68, 0.35)',
-                      fontSize: '0.8rem',
-                      fontWeight: 700,
-                      color: '#dc2626',
-                      cursor: 'pointer'
-                    }}
-                  >
+                  <label className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-red-500/10 border border-solid border-red-500/35 text-xs font-bold text-red-600 dark:text-red-400 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={confirmRemoveOnly}
                       onChange={e => setConfirmRemoveOnly(e.target.checked)}
+                      className="border border-solid border-red-500/50"
                     />
                     <span>
                       Confirm removing &quot;{fromEmployeeName || 'selected employee'}&quot; from matching parties without assigning a replacement.
@@ -987,19 +728,9 @@ export default function S07BulkTeamModal({
             )}
 
             {/* Stage Status + Dry Run Impact Preview */}
-            <div
-              style={{
-                padding: '0.75rem 0.9rem',
-                borderRadius: '10px',
-                background: 'rgba(56, 189, 248, 0.08)',
-                border: '1px solid rgba(56, 189, 248, 0.3)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.45rem'
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', fontWeight: 800, color: '#0284c7' }}>
+            <div className="px-3.5 py-3 rounded-xl bg-sky-500/8 border border-solid border-sky-500/30 flex flex-col gap-2">
+              <div className="flex justify-between items-center flex-wrap gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-extrabold text-sky-700 dark:text-sky-300 tabular-nums">
                   <Info size={15} />
                   <span>
                     Impact Preview: {impactPreview.affected.length} of {targetParties.length} target parties will be updated
@@ -1007,20 +738,12 @@ export default function S07BulkTeamModal({
                   </span>
                 </div>
 
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.76rem' }}>
-                  <span style={{ fontWeight: 700, color: 'var(--text-secondary)' }}>S07 Stage Status:</span>
+                <div className="inline-flex items-center gap-1.5 text-xs">
+                  <span className="font-bold text-muted">S07 Stage Status:</span>
                   <select
                     value={stageActionType}
                     onChange={e => setStageActionType(e.target.value)}
-                    style={{
-                      padding: '0.25rem 0.5rem',
-                      borderRadius: '6px',
-                      border: '1px solid var(--border-light, #cbd5e1)',
-                      background: 'var(--bg-surface, #fff)',
-                      color: 'var(--text-primary)',
-                      fontWeight: 700,
-                      fontSize: '0.76rem'
-                    }}
+                    className="py-1 px-2 rounded-md border border-solid border-line-strong bg-surface text-ink font-bold text-xs cursor-pointer"
                   >
                     <option value="CONFIRM">✓ Confirm (Approved)</option>
                     <option value="PARTIAL">⚡ Partial</option>
@@ -1029,66 +752,37 @@ export default function S07BulkTeamModal({
               </div>
 
               {impactPreview.affected.length > 0 && (
-                <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary, #475569)', display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
+                <div className="text-[11px] text-muted flex flex-wrap gap-1.5 items-center tabular-nums">
                   <span>Sample targets:</span>
                   {impactPreview.affected.slice(0, 4).map(({ party, matchedRoles }) => (
                     <span
                       key={party.id}
-                      style={{
-                        padding: '0.1rem 0.45rem',
-                        borderRadius: '4px',
-                        background: 'var(--bg-surface, #ffffff)',
-                        border: '1px solid var(--border-light, #cbd5e1)',
-                        fontWeight: 600,
-                        color: 'var(--text-primary, #0f172a)'
-                      }}
+                      className="px-2 py-0.5 rounded bg-surface border border-solid border-line-strong font-semibold text-ink"
                     >
                       {party.firm_name}
                       {matchedRoles.length > 0 ? ` (${matchedRoles.join(', ')})` : ''}
                     </span>
                   ))}
                   {impactPreview.affected.length > 4 && (
-                    <span style={{ fontWeight: 700 }}>+{impactPreview.affected.length - 4} more</span>
+                    <span className="font-bold">+{impactPreview.affected.length - 4} more</span>
                   )}
                 </div>
               )}
             </div>
 
             {submitError && (
-              <div
-                style={{
-                  padding: '0.65rem 0.85rem',
-                  borderRadius: '8px',
-                  background: 'rgba(239, 68, 68, 0.12)',
-                  border: '1px solid rgba(239, 68, 68, 0.4)',
-                  color: '#dc2626',
-                  fontSize: '0.8rem',
-                  fontWeight: 700,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.45rem'
-                }}
-              >
-                <AlertTriangle size={15} />
+              <div className="px-3.5 py-2.5 rounded-lg bg-red-500/12 border border-solid border-red-500/40 text-red-600 dark:text-red-400 text-xs font-bold flex items-center gap-2">
+                <AlertTriangle size={15} className="shrink-0" />
                 <span>{submitError}</span>
               </div>
             )}
 
             {partialErrors.length > 0 && (
-              <div
-                style={{
-                  padding: '0.65rem 0.85rem',
-                  borderRadius: '8px',
-                  background: 'rgba(245, 158, 11, 0.14)',
-                  border: '1px solid rgba(245, 158, 11, 0.45)',
-                  color: '#b45309',
-                  fontSize: '0.78rem'
-                }}
-              >
-                <div style={{ fontWeight: 800, marginBottom: '0.25rem' }}>
+              <div className="px-3.5 py-2.5 rounded-lg bg-amber-500/15 border border-solid border-amber-500/45 text-amber-700 dark:text-amber-300 text-xs tabular-nums">
+                <div className="font-extrabold mb-1">
                   Completed with {partialErrors.length} item warning(s):
                 </div>
-                <ul style={{ margin: 0, paddingLeft: '1.15rem' }}>
+                <ul className="m-0 pl-5">
                   {partialErrors.slice(0, 6).map((err, i) => (
                     <li key={i}>{err}</li>
                   ))}
@@ -1098,56 +792,25 @@ export default function S07BulkTeamModal({
           </div>
 
           {/* Footer */}
-          <div
-            style={{
-              padding: '0.85rem 1.25rem',
-              borderTop: '1px solid var(--border-light, #e2e8f0)',
-              display: 'flex',
-              justifyContent: 'flex-end',
-              alignItems: 'center',
-              gap: '0.65rem',
-              background: 'var(--bg-primary, #f8fafc)'
-            }}
-          >
+          <div className="px-4 py-3 border-0 border-t border-solid border-line flex justify-end items-center gap-2.5 bg-canvas">
             <button
               type="button"
               onClick={() => !isSubmitting && onClose?.()}
               disabled={isSubmitting}
-              style={{
-                padding: '0.5rem 1rem',
-                borderRadius: '8px',
-                border: '1px solid var(--border-light, #cbd5e1)',
-                background: 'var(--bg-surface, #ffffff)',
-                color: 'var(--text-primary, #0f172a)',
-                fontWeight: 700,
-                fontSize: '0.82rem',
-                cursor: isSubmitting ? 'not-allowed' : 'pointer'
-              }}
+              className="crm-saas-btn-secondary px-4 py-2 rounded-lg border border-solid border-line-strong bg-surface text-ink font-bold text-xs cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting || impactPreview.affected.length === 0}
-              style={{
-                padding: '0.52rem 1.15rem',
-                borderRadius: '8px',
-                border: 'none',
-                background:
-                  isSubmitting || impactPreview.affected.length === 0
-                    ? '#94a3b8'
-                    : activeMode === 'TRANSFER'
-                    ? 'linear-gradient(135deg, #2563eb, #1d4ed8)'
-                    : 'linear-gradient(135deg, #7c3aed, #6d28d9)',
-                color: '#ffffff',
-                fontWeight: 800,
-                fontSize: '0.84rem',
-                cursor: isSubmitting || impactPreview.affected.length === 0 ? 'not-allowed' : 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.45rem',
-                boxShadow: '0 2px 8px rgba(124, 58, 237, 0.25)'
-              }}
+              className={`px-4 py-2 rounded-lg border-0 text-white font-extrabold text-xs inline-flex items-center gap-1.5 shadow-md tabular-nums transition-all ${
+                isSubmitting || impactPreview.affected.length === 0
+                  ? 'bg-slate-400 dark:bg-slate-600 cursor-not-allowed opacity-75'
+                  : activeMode === 'TRANSFER'
+                  ? 'bg-gradient-to-br from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 cursor-pointer'
+                  : 'bg-gradient-to-br from-violet-600 to-violet-700 hover:from-violet-500 hover:to-violet-600 cursor-pointer'
+              }`}
             >
               {isSubmitting ? (
                 <>

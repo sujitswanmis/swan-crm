@@ -11,7 +11,7 @@ import IncomingWebhooksPanel from './IncomingWebhooksPanel';
 import OutgoingWebhooksPanel from './OutgoingWebhooksPanel';
 import MetaLeadAdsPanel from './MetaLeadAdsPanel';
 import IntegrationLogsPanel from './IntegrationLogsPanel';
-import {Button,Notice,panelStyle} from './MappingEditor';
+import {Button,Notice} from './MappingEditor';
 
 // Independent HTTP requests avoid serializing Meta/network waits with calling Server Actions.
 async function consoleRequest(input) {
@@ -120,26 +120,71 @@ export default function IntegrationsContainer({moduleAccess,userRole}) {
   const enabledFeatures=INTEGRATION_FEATURES.filter(feature=>snapshot?.policy?.features?.[feature.id]).map(feature=>feature.label);
   const scopeKey=`${tenantCode || 'default'}:${branchCode || 'all'}`;
   const visibleSecret=secret?.page===activePage&&secret.tenantCode===tenantCode&&(secret.branchCode || null)===(branchCode || null)&&snapshot?.canManage?secret:null;
-  return <section style={{padding:'1.5rem',maxWidth:1600,width:'100%',margin:'0 auto',boxSizing:'border-box'}}>
-    <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,marginBottom:12}}><div><h2 style={{display:'flex',alignItems:'center',gap:10,margin:0}}><Plug size={23}/> Integrations & API</h2><p style={{color:'var(--text-secondary)',fontSize:'0.87rem'}}>Connect your company and branches to external systems and Meta Lead Ads.</p></div><Button secondary disabled={pending} onClick={()=>setRefreshKey(value=>value+1)}><RefreshCw size={16}/> Refresh</Button></div>
-    {snapshot&&<IntegrationScopeSelector data={{...snapshot,tenantCode,branchCode}} disabled={pending} onChange={value=>{if(value.tenantCode===tenantCode&&(value.branchCode || null)===(branchCode || null))return;setSecret(null);setSnapshot(null);setScope(value);}}/>}
-    <nav role="tablist" aria-label="Integration tabs" style={{display:'flex',flexWrap:'wrap',gap:6,marginBottom:20}}>{tabs.map((tab,index)=><Button key={tab.id} id={`integration-tab-${tab.id}`} role="tab" aria-selected={activePage===tab.id} aria-controls="integration-tab-panel" tabIndex={activePage===tab.id?0:-1} secondary={activePage!==tab.id} onClick={()=>changeTab(tab.id)} onKeyDown={event=>onTabKeyDown(event,index)}>{tab.label}</Button>)}</nav>
-    {!tabs.length&&<Notice>You do not have access to any integration tabs.</Notice>}
-    {notice?.error&&<Notice tone="error">{notice.error}</Notice>}
-    {currentSnapshot&&<>
-      {!snapshot.setup.databaseReady?<Notice><strong>Integration setup is incomplete.</strong> Your workspace administrator needs to finish the integration database setup. You can browse the tabs and check readiness; data actions will be available after setup. Refresh this page once setup is complete.</Notice>:<>
-        {!snapshot.policy?.enabled&&<Notice>Master Admin has not enabled integrations for this company and branch. Activation is controlled from Config Master → Tenant API & Integrations.</Notice>}
-        {snapshot.policy?.enabled&&<Notice tone="success"><strong>Access enabled · {tenantCode} / {branchCode || 'All Branches'}</strong><br/>Allowed features: {enabledFeatures.length?enabledFeatures.join(', '):'None in this scope. Select an enabled branch or ask Master Admin to enable a feature.'}</Notice>}
-        {snapshot.policy?.enabled&&!featureAvailable&&activePage!=='integrations'&&<Notice>This feature is restricted by Master Admin for the selected scope. Select an enabled branch or request activation.</Notice>}
-        {!snapshot.setup.enabled&&<Notice>Integrations are paused at the server. Configuration can be prepared; receiving and delivering data starts after activation.</Notice>}
-        {snapshot.policy?.enabled&&!snapshot.canManage&&<Notice>This account has view-only integration access. Ask your tenant admin to review your write permissions or the company&apos;s read-only status.</Notice>}
-        {visibleSecret&&visibleSecret.kind!=='api_key'&&<div style={{...panelStyle,borderColor:'#86efac'}}><div style={{display:'flex',justifyContent:'space-between',gap:12}}><strong>{visibleSecret.message}</strong><Button secondary aria-label="Dismiss secret" onClick={()=>setSecret(null)}><X size={16}/></Button></div><code style={{display:'block',overflowWrap:'anywhere',padding:'1rem 0',userSelect:'all'}}>{visibleSecret.value}</code><Button secondary onClick={async()=>{try{await navigator.clipboard.writeText(visibleSecret.value);setNotice({message:'Secret copied.'});}catch{setNotice({error:'Clipboard unavailable. Select and copy the secret manually.'});}}}><Copy size={15}/> Copy secret</Button></div>}
-        {notice?.message&&!visibleSecret&&<Notice tone="success">{notice.message}</Notice>}
-      </>}
-      <div id="integration-tab-panel" role="tabpanel" aria-labelledby={`integration-tab-${activePage}`} tabIndex={0}>
-        {activePage!=='integrations'&&(!snapshot.setup.databaseReady||!featureAvailable)?<div style={panelStyle}><h3 style={{marginTop:0}}>{activeTab.label}</h3><p style={{color:'var(--text-secondary)'}}>{activeTab.description}</p><Button disabled>{!snapshot.setup.databaseReady?'Available after setup':snapshot.policy?.enabled?'Feature not enabled for this scope':'Master Admin activation required'}</Button></div>:<Panel key={`${activePage}:${scopeKey}`} scope={{tenantCode,branchCode}} scopeKey={scopeKey} bootstrap={snapshot} canManage={snapshot.setup.databaseReady&&snapshot.canManage&&!pending} onAction={onAction} loadRows={loadRows} refreshKey={refreshKey} apiSecret={visibleSecret?.kind==='api_key'?visibleSecret:null} onDismissSecret={()=>{setSecret(null);setRefreshKey(value=>value+1);}}/>}
+  return (
+    <section data-integration-panel="" data-settings-page="" className="min-w-0 w-full max-w-[1600px] mx-auto p-0 box-border">
+      <div data-panel-toolbar="" className="flex flex-wrap justify-between items-center gap-3 mb-4">
+        <div className="min-w-0">
+          <h2 className="m-0 flex items-center gap-2.5 text-xl font-bold text-ink tracking-tight">
+            <Plug size={23} className="text-accent shrink-0"/> Integrations & API
+          </h2>
+          <p className="m-0 mt-1 text-muted text-[0.87rem]">Connect your company and branches to external systems and Meta Lead Ads.</p>
+        </div>
+        <Button secondary disabled={pending} onClick={()=>setRefreshKey(value=>value+1)}>
+          <RefreshCw size={16}/> Refresh
+        </Button>
       </div>
-    </>}
-    {activePage&&!currentSnapshot&&!notice?.error&&<p role="status">Loading authorized integration scope…</p>}
-  </section>;
+      {snapshot&&<IntegrationScopeSelector data={{...snapshot,tenantCode,branchCode}} disabled={pending} onChange={value=>{if(value.tenantCode===tenantCode&&(value.branchCode || null)===(branchCode || null))return;setSecret(null);setSnapshot(null);setScope(value);}}/>}
+      <nav className="crm-saas-pill-track flex flex-wrap gap-1.5 mb-5" role="tablist" aria-label="Integration tabs">
+        {tabs.map((tab,index)=>(
+          <Button
+            key={tab.id}
+            id={`integration-tab-${tab.id}`}
+            role="tab"
+            aria-selected={activePage===tab.id}
+            aria-controls="integration-tab-panel"
+            tabIndex={activePage===tab.id?0:-1}
+            secondary={activePage!==tab.id}
+            onClick={()=>changeTab(tab.id)}
+            onKeyDown={event=>onTabKeyDown(event,index)}
+          >
+            {tab.label}
+          </Button>
+        ))}
+      </nav>
+      {!tabs.length&&<Notice>You do not have access to any integration tabs.</Notice>}
+      {notice?.error&&<Notice tone="error">{notice.error}</Notice>}
+      {currentSnapshot&&<>
+        {!snapshot.setup.databaseReady?<Notice><strong>Integration setup is incomplete.</strong> Your workspace administrator needs to finish the integration database setup. You can browse the tabs and check readiness; data actions will be available after setup. Refresh this page once setup is complete.</Notice>:<>
+          {!snapshot.policy?.enabled&&<Notice>Master Admin has not enabled integrations for this company and branch. Activation is controlled from Config Master → Tenant API & Integrations.</Notice>}
+          {snapshot.policy?.enabled&&<Notice tone="success"><strong>Access enabled · {tenantCode} / {branchCode || 'All Branches'}</strong><br/>Allowed features: {enabledFeatures.length?enabledFeatures.join(', '):'None in this scope. Select an enabled branch or ask Master Admin to enable a feature.'}</Notice>}
+          {snapshot.policy?.enabled&&!featureAvailable&&activePage!=='integrations'&&<Notice>This feature is restricted by Master Admin for the selected scope. Select an enabled branch or request activation.</Notice>}
+          {!snapshot.setup.enabled&&<Notice>Integrations are paused at the server. Configuration can be prepared; receiving and delivering data starts after activation.</Notice>}
+          {snapshot.policy?.enabled&&!snapshot.canManage&&<Notice>This account has view-only integration access. Ask your tenant admin to review your write permissions or the company&apos;s read-only status.</Notice>}
+          {visibleSecret&&visibleSecret.kind!=='api_key'&&(
+            <div className="crm-saas-card p-5 rounded-2xl border-2 border-solid border-emerald-500/50 bg-emerald-500/5 mb-4">
+              <div className="flex justify-between items-center gap-3">
+                <strong className="text-ink text-sm">{visibleSecret.message}</strong>
+                <Button secondary aria-label="Dismiss secret" onClick={()=>setSecret(null)}><X size={16}/></Button>
+              </div>
+              <code className="block break-all py-4 text-sm text-ink select-all font-mono">{visibleSecret.value}</code>
+              <Button secondary onClick={async()=>{try{await navigator.clipboard.writeText(visibleSecret.value);setNotice({message:'Secret copied.'});}catch{setNotice({error:'Clipboard unavailable. Select and copy the secret manually.'});}}}>
+                <Copy size={15}/> Copy secret
+              </Button>
+            </div>
+          )}
+          {notice?.message&&!visibleSecret&&<Notice tone="success">{notice.message}</Notice>}
+        </>}
+        <div id="integration-tab-panel" role="tabpanel" aria-labelledby={`integration-tab-${activePage}`} tabIndex={0}>
+          {activePage!=='integrations'&&(!snapshot.setup.databaseReady||!featureAvailable)?(
+            <div className="crm-saas-card p-5 rounded-2xl border border-solid border-line bg-surface mb-4">
+              <h3 className="m-0 mb-2 text-base font-semibold text-ink">{activeTab.label}</h3>
+              <p className="m-0 mb-4 text-sm text-muted">{activeTab.description}</p>
+              <Button disabled>{!snapshot.setup.databaseReady?'Available after setup':snapshot.policy?.enabled?'Feature not enabled for this scope':'Master Admin activation required'}</Button>
+            </div>
+          ):<Panel key={`${activePage}:${scopeKey}`} scope={{tenantCode,branchCode}} scopeKey={scopeKey} bootstrap={snapshot} canManage={snapshot.setup.databaseReady&&snapshot.canManage&&!pending} onAction={onAction} loadRows={loadRows} refreshKey={refreshKey} apiSecret={visibleSecret?.kind==='api_key'?visibleSecret:null} onDismissSecret={()=>{setSecret(null);setRefreshKey(value=>value+1);}}/>}
+        </div>
+      </>}
+      {activePage&&!currentSnapshot&&!notice?.error&&<p role="status" className="m-0 text-sm text-muted">Loading authorized integration scope…</p>}
+    </section>
+  );
 }

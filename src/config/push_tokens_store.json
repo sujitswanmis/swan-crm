@@ -1,17 +1,16 @@
 {
-  "07fa35d3-f50a-4e41-ae15-b2692e393ea0": [
+  "07fa35d3-f50a-4e41-ae15-b2692e393ea0": [],
+  "15e6a4bb-ca0c-4743-bf79-494ae64074ee": [
     {
-      "user_id": "07fa35d3-f50a-4e41-ae15-b2692e393ea0",
-      "company": "New Swan Group",
+      "user_id": "15e6a4bb-ca0c-4743-bf79-494ae64074ee",
+      "company": "SuPuja Creations",
       "platform": "web",
       "fcm_token": "{\"kind\":\"webpush\",\"subscription\":{\"endpoint\":\"https://fcm.googleapis.com/fcm/send/cNbVL_LQL14:APA91bHOKbrWUbugnahaBfyGNLifZW5K25H-JRywXex661MuILJnKfTYn-IzybmL0gPkYS6eeh2p9Q_jK8UeUjzWlGDCFi7tFpo50yABCaNNpgv1C0EWGRF3RbJmtjHWXfBC87xPsL2K\",\"expirationTime\":null,\"keys\":{\"p256dh\":\"BKi-Dk3IIO_aSdnE8sGKosgoqV-ow_VRe0Ztl1C_YpYpRPcRFR-4m9TG7aRjNgLEp4zs6iTbENiI7IaDoXgB-Mo\",\"auth\":\"GHdCStAcf7F1uNurQ4sMXg\"}}}",
       "app_version_code": 0,
       "device_model": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
       "is_active": true,
-      "updated_at": "2026-12-18T08:39:01.873Z"
-    }
-  ],
-  "15e6a4bb-ca0c-4743-bf79-494ae64074ee": [
+      "updated_at": "2026-12-22T06:55:44.888Z"
+    },
     {
       "user_id": "15e6a4bb-ca0c-4743-bf79-494ae64074ee",
       "company": "SuPuja Creations",
@@ -23,5 +22,6 @@
       "updated_at": "2026-12-12T06:06:42.938Z"
     }
   ],
-  "f98074a8-18f9-416a-9d9c-d5bdcd5b5b72": []
+  "f98074a8-18f9-416a-9d9c-d5bdcd5b5b72": [],
+  "bc6c65b1-6370-4822-bb6f-254af67d0810": []
 }

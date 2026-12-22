@@ -1,0 +1,219 @@
+.workspace {
+  --master-accent: var(--spc-view-accent, var(--accent-color, #4f46e5));
+  --master-tint: color-mix(in srgb, var(--master-accent) 9%, var(--bg-surface));
+  --master-edge: var(--spc-line, var(--border-light));
+  --master-inset: var(--spc-raised, var(--th-bg, #f8fafc));
+  color: var(--spc-text, var(--text-primary));
+  --card-bg: var(--bg-surface);
+  --border-color: var(--border-light);
+  --text-muted: var(--text-secondary);
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  container: master / inline-size;
+}
+
+.heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 18px 20px 14px;
+}
+
+.symbol {
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  background: var(--master-tint);
+  color: var(--master-accent);
+  flex-shrink: 0;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--master-tint);
+  color: var(--master-accent);
+}
+
+.workspace .tabs {
+  display: flex;
+  gap: 4px;
+  padding: 5px 12px 10px;
+  margin: 0;
+  background: transparent;
+  border: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scroll-padding-inline: 12px;
+}
+
+.tabs > button[role="tab"] {
+  transition: box-shadow 150ms ease;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  padding: 10px 12px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 550;
+  flex: none;
+  min-height: 38px;
+  white-space: nowrap;
+}
+
+.workspace .tabs > button[role="tab"]:hover { background: var(--master-inset); color: var(--text-primary); }
+.workspace .tabs > button[role="tab"][aria-selected="true"] {
+  background: var(--master-tint);
+  color: var(--master-accent);
+  font-weight: 700;
+  box-shadow: none;
+}
+
+.workspace :is(button, a, input, textarea, select):focus-visible,
+.viewport:focus-visible {
+  outline: 2px solid var(--master-accent);
+  outline-offset: 2px;
+}
+
+.workspace :is(button, input, textarea, select):disabled { cursor: not-allowed; }
+.workspace :is(input, select, textarea) { max-width: 100%; box-sizing: border-box; }
+.workspace :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--master-accent); }
+.workspace :is(input, select, textarea):focus { scroll-margin-block: 56px; }
+
+.panel, .panel > * { min-width: 0; }
+.panel { overflow-wrap: anywhere; }
+.panel :global(.crm-saas-card) { min-width: 0; }
+.panel :global(.btn-action-success) { color: var(--spc-view-success); }
+.panel :global(.btn-action-danger) { color: var(--spc-view-danger); }
+.panel :global(.crm-saas-pill-track) { box-sizing: border-box; }
+.workspace .tabs > button[role="tab"] > span {
+  color: var(--text-secondary);
+  background: var(--master-inset);
+}
+.panel :global(.crm-saas-modal) { max-height: 92dvh; overflow-y: auto; }
+.panel :global(.crm-saas-btn-primary) {
+  background: var(--spc-view-action, var(--accent-color));
+  color: #fff;
+}
+.panel :global(.crm-saas-btn-primary):hover:not(:disabled) {
+  background: var(--spc-view-action-hover, var(--accent-hover));
+}
+.panel :global(.crm-saas-btn-primary):disabled { opacity: .6; }
+.panel :global(.crm-saas-input) { color: var(--text-primary); min-height: 36px; }
+.panel :global(.crm-saas-input)::placeholder { color: var(--text-secondary); }
+
+.statGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.stat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--master-edge);
+  border-radius: 14px;
+  background: var(--bg-surface);
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+}
+.stat dt { font-size: 12px; color: var(--text-secondary); line-height: 1.4; }
+.stat dd { margin: 0; font-weight: 700; font-size: 21px; letter-spacing: -.03em; }
+
+.viewport {
+  max-height: clamp(280px, calc(100dvh - 310px), 760px);
+  min-width: 0;
+  width: 100%;
+  overflow: auto;
+  border: 1px solid var(--master-edge);
+  border-radius: 12px;
+  background: var(--bg-surface);
+  isolation: isolate;
+  box-sizing: border-box;
+  scroll-padding-top: 48px;
+}
+.viewport table { margin: 0; }
+.viewport th, .viewport td {
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  vertical-align: middle;
+}
+.viewport th {
+  text-align: inherit;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.45;
+}
+.viewport tbody tr { border-bottom: 1px solid var(--master-edge); }
+.viewport tbody tr:last-child { border-bottom: 0; }
+.viewport tbody tr:hover { background-color: var(--master-inset); }
+.viewport td { font-variant-numeric: tabular-nums; }
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: 16px;
+}
+.fields > * { min-width: 0; }
+.policy {
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--master-edge);
+  background: var(--master-inset);
+  font-size: 14px;
+}
+.policy:has(input:checked) { border-color: var(--master-accent); background: var(--master-tint); }
+.policy:has(input:disabled) { opacity: .7; }
+
+@container master (min-width: 920px) {
+  .workspace .tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .tabs > button[role="tab"] {
+    white-space: normal;
+    padding-inline: 8px;
+    gap: 6px;
+  }
+}
+@container master (min-width: 1320px) {
+  .workspace .tabs {
+    display: flex;
+    justify-content: space-between;
+  }
+  .tabs > button[role="tab"] { flex: 1 1 auto; }
+}
+
+@container master (max-width: 850px) {
+  .statGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .split { grid-template-columns: minmax(0, 1fr) !important; }
+}
+
+@container master (max-width: 600px) {
+  .heading { padding: 14px; }
+  .workspace .tabs { padding-inline: 8px; }
+  .statGrid { gap: 8px; }
+  .stat { padding: 12px; align-items: flex-start; gap: 6px; flex-direction: column; }
+  .stat .symbol { height: 30px; width: 30px; border-radius: 9px; }
+  .stat dd { font-size: 18px; }
+  .panel :global(.crm-saas-modal) { max-height: 95dvh; }
+  .panel :global(.crm-saas-btn-primary), .panel :global(.crm-saas-btn-secondary) { min-height: 40px; }
+  .panel :global(.crm-saas-input) { min-height: 40px; font-size: 16px; }
+  .panel .compact { padding: 14px !important; }
+}

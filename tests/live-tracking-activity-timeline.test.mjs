@@ -181,7 +181,7 @@ test('address lookups deduplicate coordinates, stay bounded to two workers and t
   assert.equal(rows[0].fullAddress, 'Road, District, State, 742101, India');
 });
 
-function serverFixture({ taskError = false } = {}) {
+function serverFixture({ taskError = false, realGeometry = false } = {}) {
   const userId = '11111111-1111-4111-8111-111111111111';
   const taskId = '22222222-2222-4222-8222-222222222222';
   const requests = [];
@@ -202,12 +202,12 @@ function serverFixture({ taskError = false } = {}) {
   const server = load(serverCode, {
     '@supabase/supabase-js': { createClient: () => client }, '@/utils/supabase/server': {}, '@/utils/fieldTelemetryToken': {},
     '@/components/FieldForce/trackingActivityTimeline': activity,
-    '@/utils/routeGeometryMatcher': { ...geometry, snapRouteSegmentsToRoad: async () => ({ polyline, totalDistanceMeters: 200, trackedRoadMeters: 200, offlineGapMeters: 0, hasSnappedRoad: true, routeCleaned: true }) },
+    '@/utils/routeGeometryMatcher': realGeometry ? geometry : { ...geometry, snapRouteSegmentsToRoad: async () => ({ polyline, totalDistanceMeters: 200, trackedRoadMeters: 200, offlineGapMeters: 0, hasSnappedRoad: true, routeCleaned: true }) },
   }, { process: { env: {} }, fetch: async () => { geoCalls++; return { ok: true, json: async () => ({
     address: { road: 'NH12', city: 'Berhampore', state: 'West Bengal', postcode: '742101', country: 'India' },
     display_name: 'NH12, Berhampore, West Bengal, 742101, India',
   }) }; } });
-  return { server, requests, userId, taskId, geoCalls: () => geoCalls };
+  return { datasets, server, requests, userId, taskId, geoCalls: () => geoCalls };
 }
 
 test('server timeline enrichment is opt-in, read-only and scoped to linked tasks for the selected employee', async () => {
@@ -238,4 +238,80 @@ test('metadata failure keeps GPS route available and full-address geocoding pres
   const calls = f.geoCalls();
   assert.equal(await f.server.resolveLocationName(30, 75, { fullAddress: true }), visit.fullAddress);
   assert.equal(f.geoCalls(), calls, 'Full address must reuse the geocoder cache');
+});
+
+test('missing samples at a single position and duty boundaries are gaps, excluding off-duty time', () => {
+  const ms = clock => Date.parse(at(clock));
+  const polyline = [point('09:10:00', 0), { ...point('09:40:00', 0), isBlindGap: true },
+    { ...point('11:00:00', 5), isBlindGap: true, offDutyBreak: true }];
+  const rows = activity.buildTrackingActivityTimeline({ date, polyline, dutyWindows: [
+    { inMs: ms('09:00:00'), outMs: ms('09:40:00') }, { inMs: ms('11:00:00'), outMs: ms('11:20:00') }
+  ] });
+  assert.deepEqual(plain(rows.map(r => [r.type, r.durationMins, r.distanceKm])),
+    [10, 30, 20].map(minutes => ['signal_gap', minutes, null]));
+});
+
+test('a known shift without GPS never substitutes visit locations for tracked travel', () => {
+  const rows = activity.buildTrackingActivityTimeline({ date, dutyWindows: [
+    { inMs: Date.parse(at('09:00:00')), outMs: Date.parse(at('10:00:00')) }
+  ] });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].type, 'signal_gap');
+  assert.equal(rows[0].durationMins, 60);
+});
+
+test('Field Force action keeps two confirmed stops separate across GPS silence and excludes gaps from totals', async () => {
+  const f = serverFixture({ realGeometry: true });
+  const ping = (time, offset = 0) => ({ latitude: 30, longitude: 75 + offset, recorded_at: at(time), speed_kmh: 0, accuracy_meters: 4 });
+  f.datasets.field_form_submissions = [];
+  f.datasets.employee_live_locations = [ping('09:00:00'), ping('09:03:00'), ping('09:06:00'),
+    ping('10:00:00'), ping('10:03:00'), ping('10:06:00'), ping('10:30:00', 0.02)];
+  const options = { rejectUnsupportedDetours: true, includeActivityDetails: true };
+  const data = await f.server.getEmployee360Route(f.userId, date, options);
+  assert.deepEqual(plain(data.timeline.filter(e => e.type === 'stoppage').map(e => e.durationMins)), [6, 6]);
+  assert.deepEqual(plain(data.activityTimeline.filter(e => e.type === 'signal_gap').map(e => e.durationMins)), [54, 24]);
+  assert.equal(data.totalKm, 0);
+  assert.ok(data.offlineGapKm > 1.9);
+  assert.equal(data.totalPings, 7);
+  f.datasets.attendance_records = { in_time: at('09:00:00'), out_time: at('10:30:00'),
+    remarks: '[P1 IN: 09:00 am] [P1 OUT: 09:06 am] [P2 IN: 10:00 am] [P2 OUT: 10:30 am]' };
+  const split = await f.server.getEmployee360Route(f.userId, date, options);
+  assert.deepEqual(plain(split.activityTimeline.filter(e => e.type === 'signal_gap').map(e => e.durationMins)), [24]);
+  assert.ok(f.requests.some(request => request.table === 'attendance_records' &&
+    request.filters.some(([method, columns]) => method === 'select' && columns.includes('remarks'))));
+  assert.ok(!Object.hasOwn(split, 'remarks'));
+});
+
+test('punch and visit locations alone never produce a tracked path or a fake GPS ping', async () => {
+  const f = serverFixture({ realGeometry: true });
+  f.datasets.employee_live_locations = [];
+  f.datasets.attendance_records = { in_time: at('09:00:00'), out_time: at('10:00:00'),
+    in_location: 'GPS (30.01, 75.01)', out_location: 'GPS (30.03, 75.03)' };
+  const data = await f.server.getEmployee360Route(f.userId, date, { rejectUnsupportedDetours: true, includeActivityDetails: true });
+  assert.equal(data.totalPings, 0);
+  assert.equal(data.lastPing, null);
+  assert.equal(data.polyline.length, 0);
+  assert.equal(data.activityTimeline.filter(event => event.type === 'travel').length, 0);
+  assert.equal(data.activityTimeline.find(event => event.type === 'signal_gap').durationMins, 60);
+  assert.equal(data.activityVisitsCount, 1);
+});
+
+test('full punch window is accounted for exactly once even with repeated GPS points and missing edges', async () => {
+  const f = serverFixture({ realGeometry: true });
+  f.datasets.field_form_submissions = [];
+  f.datasets.attendance_records = { in_time: at('09:00:00'), out_time: at('09:05:00') };
+  f.datasets.employee_live_locations = [
+    ['09:00:05', 75], ['09:00:27', 75.001], ['09:04:03', 75.001], ['09:04:04', 75.00145]
+  ].map(([time, longitude]) => ({ latitude: 30, longitude, recorded_at: at(time), speed_kmh: 0, accuracy_meters: 4 }));
+  const data = await f.server.getEmployee360Route(f.userId, date, { rejectUnsupportedDetours: true, includeActivityDetails: true });
+  const events = data.activityTimeline.filter(e => !e.type.startsWith('punch_'));
+  assert.deepEqual(plain(events.map(e => [e.type, Math.round(e.durationMins * 60)])),
+    [['signal_gap', 5], ['travel', 22], ['low_movement', 216], ['gps_jump', 1], ['signal_gap', 56]]);
+  let cursor = Date.parse(at('09:00:00'));
+  for (const event of events) {
+    assert.equal(Date.parse(event.startTime), cursor);
+    cursor = Date.parse(event.endTime);
+  }
+  assert.equal(cursor, Date.parse(at('09:05:00')));
+  assert.equal(data.trackedRoadKm, 0.1);
 });

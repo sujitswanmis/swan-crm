@@ -105,23 +105,9 @@ export function getTaskStageInfo(task) {
 function TaskStageBadge({ info }) {
   if (!info || !info.displayValue) return null;
   return (
-    <div style={{
-      marginTop: 6,
-      display: 'inline-flex',
-      alignItems: 'center',
-      gap: 5,
-      padding: '3px 8px',
-      borderRadius: 6,
-      background: 'var(--spc-view-info-bg)',
-      border: '1px solid var(--spc-view-info-border)',
-      color: 'var(--spc-view-info)',
-      fontSize: 11.5,
-      fontWeight: 600,
-      maxWidth: '100%',
-      flexWrap: 'wrap',
-    }}>
+    <div className="mt-1.5 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-sky-500/10 border border-solid border-sky-500/25 text-sky-700 dark:text-sky-300 text-[11.5px] font-semibold max-w-full flex-wrap">
       <span>{info.label}:</span>
-      <strong style={{ color: 'var(--spc-view-info)' }}>{info.displayValue}</strong>
+      <strong className="text-sky-700 dark:text-sky-300">{info.displayValue}</strong>
     </div>
   );
 }
@@ -130,23 +116,12 @@ function TaskInstructionsBox({ text, compact = false }) {
   const clean = String(text || '').trim();
   if (!clean) return null;
   return (
-    <div style={{
-      marginTop: compact ? 6 : 8,
-      padding: compact ? '6px 8px' : '8px 10px',
-      borderRadius: 7,
-      background: 'var(--spc-view-warning-bg)',
-      border: '1px solid var(--spc-view-warning-border)',
-      color: 'var(--spc-view-warning)',
-      fontSize: compact ? 11.5 : 12,
-      lineHeight: 1.45,
-      whiteSpace: 'pre-wrap',
-      display: 'flex',
-      alignItems: 'flex-start',
-      gap: 6,
-    }}>
-      <FileText size={compact ? 12 : 13} color="#b45309" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
-      <div style={{ minWidth: 0 }}>
-        <strong style={{ color: 'var(--spc-view-warning)', fontWeight: 700 }}>Instructions: </strong>
+    <div
+      className={`${compact ? 'mt-1.5 px-2 py-1.5 text-[11.5px]' : 'mt-2 px-2.5 py-2 text-xs'} rounded-[7px] bg-amber-500/10 border border-solid border-amber-500/25 text-amber-800 dark:text-amber-300 leading-snug whitespace-pre-wrap flex items-start gap-1.5`}
+    >
+      <FileText size={compact ? 12 : 13} className="shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+      <div className="min-w-0">
+        <strong className="font-bold text-amber-800 dark:text-amber-300">Instructions: </strong>
         <span>{clean}</span>
       </div>
     </div>
@@ -336,16 +311,16 @@ const visitCurrency = new Intl.NumberFormat('en-IN', {
 
 function VisitSummaryCard({ title, metrics }) {
   return (
-    <section className={styles.sectionCard} aria-label={title}>
+    <section className={`${styles.sectionCard} crm-saas-card`} aria-label={title}>
       <div className={styles.sectionHeader}>
         <span className={styles.sectionTitle}>{title}</span>
-        <span style={{ fontSize: 11, color: 'var(--spc-view-muted)' }}>Today · IST</span>
+        <span className="text-[11px] text-muted">Today · IST</span>
       </div>
       <div className={styles.kpiGrid3}>
         {metrics.map(([label, value, color]) => (
-          <div key={label} className={styles.kpiTile} style={{ cursor: 'default' }}>
-            <div className={styles.kpiLabel} style={{ whiteSpace: 'normal' }}>{label}</div>
-            <div className={`${styles.kpiValue} ${color}`} style={{ overflowWrap: 'anywhere' }}>{value}</div>
+          <div key={label} className={`${styles.kpiTile} cursor-default!`}>
+            <div className={`${styles.kpiLabel} whitespace-normal!`}>{label}</div>
+            <div className={`${styles.kpiValue} ${color} tabular-nums break-words`}>{value}</div>
           </div>
         ))}
       </div>
@@ -454,12 +429,12 @@ export const ConsoleHomeCockpitView = memo(function ConsoleHomeCockpitView({
             ) : isPunchedIn ? (
               <>
                 <LogIn size={15} color="#16a34a" aria-hidden="true" />
-                <span>Punch In Time: <strong>{inTimeStr}</strong></span>
+                <span>In <strong>{inTimeStr}</strong></span>
               </>
             ) : isPunchedOut ? (
               <>
                 <LogOut size={15} color="#dc2626" aria-hidden="true" />
-                <span>Punch Out: <strong>{outTimeStr}</strong></span>
+                <span>Out <strong>{outTimeStr}</strong></span>
               </>
             ) : (
               <>
@@ -517,20 +492,11 @@ export const ConsoleHomeCockpitView = memo(function ConsoleHomeCockpitView({
         {punchFeedback?.message && (
           <div
             role="status"
-            style={{
-              marginTop: 10,
-              padding: '8px 12px',
-              borderRadius: 10,
-              fontSize: 12,
-              fontWeight: 600,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 8,
-              background: punchFeedback.type === 'error' ? 'rgba(254, 226, 226, 0.96)' : 'rgba(220, 252, 231, 0.96)',
-              color: punchFeedback.type === 'error' ? '#991b1b' : '#166534',
-              border: `1px solid ${punchFeedback.type === 'error' ? '#fca5a5' : '#86efac'}`
-            }}
+            className={`mt-2.5 px-3 py-2 rounded-[10px] text-xs font-semibold flex items-center justify-between gap-2 border border-solid ${
+              punchFeedback.type === 'error'
+                ? 'bg-rose-500/15 text-rose-700 dark:text-rose-200 border-rose-500/35'
+                : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-200 border-emerald-500/35'
+            }`}
           >
             <span>{punchFeedback.message}</span>
             {onDismissPunchFeedback && (
@@ -538,7 +504,7 @@ export const ConsoleHomeCockpitView = memo(function ConsoleHomeCockpitView({
                 type="button"
                 onClick={onDismissPunchFeedback}
                 aria-label="Dismiss notice"
-                style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'inherit', padding: 2, display: 'flex' }}
+                className="bg-transparent border-0 cursor-pointer text-inherit p-0.5 flex"
               >
                 <X size={14} />
               </button>
@@ -548,14 +514,14 @@ export const ConsoleHomeCockpitView = memo(function ConsoleHomeCockpitView({
       </section>
 
       {/* 2. Customer Check In Action Card */}
-      <section className={styles.customerCheckInCard} aria-label="Customer Check In Actions">
+      <section className={`${styles.customerCheckInCard} crm-saas-card`} aria-label="Customer Check In Actions">
         {activeFieldVisit ? (
-          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+          <div className="flex min-w-0 flex-1 items-center justify-between gap-2 flex-wrap">
             <div>
-              <span style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.5, color: 'var(--spc-view-info)', fontWeight: 700 }}>
+              <span className="text-[11px] uppercase tracking-[0.5px] text-sky-600 dark:text-sky-400 font-bold">
                 Active Visit in Progress
               </span>
-              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--spc-view-text)' }}>{activeFieldVisit.partyName}</div>
+              <div className="text-sm font-bold text-ink">{activeFieldVisit.partyName}</div>
             </div>
             <button type="button" className={styles.checkInGreenBtn} onClick={onResumeActiveVisit}>
               <Compass size={14} aria-hidden="true" />
@@ -574,48 +540,49 @@ export const ConsoleHomeCockpitView = memo(function ConsoleHomeCockpitView({
       </section>
 
       {/* 3. Overall Performance (Month To Date) */}
-      <section className={styles.sectionCard} aria-label="Monthly Performance">
+      <section className={`${styles.sectionCard} crm-saas-card`} aria-label="Monthly Performance">
         <div className={styles.sectionHeader}>
           <span className={styles.sectionTitle}>Overall Performance (Month To Date)</span>
         </div>
         <div className={styles.performanceProgressBox}>
           <div>
-            <div style={{ fontSize: 11.5, color: 'var(--spc-view-muted)' }}>Task Completed</div>
-            <div className={styles.performanceLabel}>
+            <div className="text-[11.5px] text-muted">Task Completed</div>
+            <div className={`${styles.performanceLabel} tabular-nums`}>
               <strong>{todayCompletedCount}</strong> of <strong>{totalTasks}</strong>
             </div>
           </div>
-          <div className={styles.performanceBadge} style={{ borderColor: completionPct > 0 ? 'var(--spc-view-success-border)' : 'var(--spc-view-border)' }}>
+          <div className={`${styles.performanceBadge} tabular-nums ${completionPct > 0 ? 'border-emerald-500/45!' : 'border-line!'}`}>
             {completionPct}%
           </div>
         </div>
+        <progress className={styles.progress} value={completionPct} max={100} aria-label="Task completion" />
       </section>
 
       {/* 4. Task Overview */}
-      <section className={styles.sectionCard} aria-label="Task Overview">
+      <section className={`${styles.sectionCard} crm-saas-card`} aria-label="Task Overview">
         <div className={styles.sectionHeader}>
           <span className={styles.sectionTitle}>Task Overview</span>
           <button
             type="button"
-            style={{ background: 'none', border: 'none', color: 'var(--spc-view-info)', fontSize: 11.5, fontWeight: 600, cursor: 'pointer' }}
+            className="bg-transparent border-0 text-sky-600 dark:text-sky-400 hover:underline text-[11.5px] font-semibold cursor-pointer p-0"
             onClick={() => onNavigateToView('ASSIGNED_TASKS')}
           >
             View All →
           </button>
         </div>
         <div className={styles.kpiGrid3}>
-          <div className={styles.kpiTile} onClick={() => onNavigateToView('ASSIGNED_TASKS')}>
-            <div className={styles.kpiLabel}>Pending (Today)</div>
-            <div className={`${styles.kpiValue} ${styles.kpiValueBlue}`}>{pendingTodayCount}</div>
-          </div>
-          <div className={styles.kpiTile} onClick={() => onNavigateToView('ASSIGNED_TASKS')}>
-            <div className={styles.kpiLabel}>In Progress (All)</div>
-            <div className={`${styles.kpiValue} ${styles.kpiValueBlue}`}>{inProgressCount}</div>
-          </div>
-          <div className={styles.kpiTile} onClick={() => onNavigateToView('ASSIGNED_TASKS')}>
-            <div className={styles.kpiLabel}>Overdue (All)</div>
-            <div className={`${styles.kpiValue} ${styles.kpiValueRed}`}>{overdueCount}</div>
-          </div>
+          <button type="button" className={styles.kpiTile} onClick={() => onNavigateToView('ASSIGNED_TASKS')}>
+            <span className={styles.kpiLabel}>Pending (Today)</span>
+            <span className={`${styles.kpiValue} ${styles.kpiValueBlue} tabular-nums`}>{pendingTodayCount}</span>
+          </button>
+          <button type="button" className={styles.kpiTile} onClick={() => onNavigateToView('ASSIGNED_TASKS')}>
+            <span className={styles.kpiLabel}>In Progress (All)</span>
+            <span className={`${styles.kpiValue} ${styles.kpiValueBlue} tabular-nums`}>{inProgressCount}</span>
+          </button>
+          <button type="button" className={styles.kpiTile} onClick={() => onNavigateToView('ASSIGNED_TASKS')}>
+            <span className={styles.kpiLabel}>Overdue (All)</span>
+            <span className={`${styles.kpiValue} ${styles.kpiValueRed} tabular-nums`}>{overdueCount}</span>
+          </button>
         </div>
       </section>
 
@@ -664,7 +631,7 @@ export const InstantCheckInModal = memo(function InstantCheckInModal({
 
   return (
     <div className={styles.modalOverlay} role="dialog" aria-modal="true" aria-labelledby="checkin-modal-title">
-      <div className={styles.modalBox} style={{ maxHeight: 'calc(100dvh - 32px)', overflowY: 'auto' }}>
+      <div className={`${styles.modalBox} max-h-[calc(100dvh-32px)] overflow-y-auto!`}>
         {/* Header */}
         <div className={styles.modalHeader}>
           <button type="button" className={styles.modalBackBtn} onClick={onClose} aria-label="Close modal">
@@ -678,10 +645,10 @@ export const InstantCheckInModal = memo(function InstantCheckInModal({
           {!isManualEntry ? (
             <>
               <div>
-                <label style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--spc-view-text)', display: 'block', marginBottom: 6 }}>
+                <label className="text-[12.5px] font-bold text-ink block mb-1.5">
                   Select Existing Customer
                 </label>
-                <div style={{ position: 'relative' }}>
+                <div className="relative">
                   <input
                     type="text"
                     className={styles.textInput}
@@ -691,23 +658,23 @@ export const InstantCheckInModal = memo(function InstantCheckInModal({
                     autoFocus
                   />
                   {loadingEntities && (
-                    <RefreshCw size={14} className={styles.spinning} style={{ position: 'absolute', right: 10, top: 11, color: 'var(--spc-view-muted)' }} />
+                    <RefreshCw size={14} className={`${styles.spinning} absolute right-2.5 top-[11px] text-muted`} />
                   )}
                 </div>
 
                 {/* Dropdown list of results */}
                 {searchQuery && moduleEntities.length > 0 && (
-                  <div style={{ maxHeight: 180, overflowY: 'auto', border: '1px solid var(--spc-view-border)', borderRadius: 8, marginTop: 4, background: 'var(--spc-view-surface)' }}>
+                  <div className="max-h-[180px] overflow-y-auto border border-solid border-line rounded-lg mt-1 bg-surface">
                     {moduleEntities.map((ent) => (
                       <div
                         key={ent.id}
                         onClick={() => {
                           onSelectEntity(ent);
                         }}
-                        style={{ padding: '8px 12px', borderBottom: '1px solid var(--spc-view-border)', cursor: 'pointer', fontSize: 12.5 }}
+                        className="px-3 py-2 border-b border-solid border-line cursor-pointer text-[12.5px] hover:bg-raised"
                       >
-                        <strong style={{ color: 'var(--spc-view-text)' }}>{ent.displayName || ent.party_name}</strong>
-                        {ent.phone && <span style={{ color: 'var(--spc-view-muted)', marginLeft: 6 }}>({ent.phone})</span>}
+                        <strong className="text-ink">{ent.displayName || ent.party_name}</strong>
+                        {ent.phone && <span className="text-muted ml-1.5 tabular-nums">({ent.phone})</span>}
                       </div>
                     ))}
                   </div>
@@ -715,9 +682,9 @@ export const InstantCheckInModal = memo(function InstantCheckInModal({
               </div>
 
               {partyName && (
-                <div style={{ padding: 10, borderRadius: 8, background: 'var(--spc-view-success-bg)', border: '1px solid var(--spc-view-success-border)', fontSize: 12.5 }}>
-                  <strong style={{ color: 'var(--spc-view-success)' }}>Selected: </strong>
-                  <span>{partyName}</span> {partyPhone && <span>· {partyPhone}</span>}
+                <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-solid border-emerald-500/25 text-[12.5px]">
+                  <strong className="text-emerald-700 dark:text-emerald-300">Selected: </strong>
+                  <span>{partyName}</span> {partyPhone && <span className="tabular-nums">· {partyPhone}</span>}
                 </div>
               )}
 
@@ -725,24 +692,24 @@ export const InstantCheckInModal = memo(function InstantCheckInModal({
 
               {/* 3 Registration Types Selector */}
               <div>
-                <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--spc-view-text)', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <div className="text-[12.5px] font-bold text-ink mb-2 flex items-center gap-1.5">
                   <UserPlus size={14} color="#0284c7" aria-hidden="true" />
                   <span>Register New Customer (Choose Type):</span>
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div className="flex flex-col gap-2">
                   {/* 1. Instant Lead Registration */}
                   <button
                     type="button"
                     className={styles.registrationOptionCard}
                     onClick={onOpenLeadRegistration}
                   >
-                    <div className={styles.registrationOptionIcon} style={{ background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)' }}>
+                    <div className={`${styles.registrationOptionIcon} bg-sky-500/15 text-sky-700 dark:text-sky-300`}>
                       <Zap size={16} aria-hidden="true" />
                     </div>
-                    <div style={{ textAlign: 'left', flex: 1 }}>
-                      <strong style={{ fontSize: 13, color: 'var(--spc-view-text)', display: 'block' }}>⚡ Instant Lead Registration</strong>
-                      <small style={{ fontSize: 11, color: 'var(--spc-view-muted)' }}>Register prospect in CRM Leads pipeline</small>
+                    <div className="text-left flex-1">
+                      <strong className="text-[13px] text-ink block">⚡ Instant Lead Registration</strong>
+                      <small className="text-[11px] text-muted">Register prospect in CRM Leads pipeline</small>
                     </div>
                     <ChevronRight size={15} color="#94a3b8" />
                   </button>
@@ -753,12 +720,12 @@ export const InstantCheckInModal = memo(function InstantCheckInModal({
                     className={styles.registrationOptionCard}
                     onClick={onOpenPartyRegistration}
                   >
-                    <div className={styles.registrationOptionIcon} style={{ background: 'var(--spc-view-success-bg)', color: 'var(--spc-view-success)' }}>
+                    <div className={`${styles.registrationOptionIcon} bg-emerald-500/15 text-emerald-700 dark:text-emerald-300`}>
                       <Building2 size={16} aria-hidden="true" />
                     </div>
-                    <div style={{ textAlign: 'left', flex: 1 }}>
-                      <strong style={{ fontSize: 13, color: 'var(--spc-view-text)', display: 'block' }}>🏢 Instant Party Registration</strong>
-                      <small style={{ fontSize: 11, color: 'var(--spc-view-muted)' }}>Onboard new Dealer / Distributor into Master</small>
+                    <div className="text-left flex-1">
+                      <strong className="text-[13px] text-ink block">🏢 Instant Party Registration</strong>
+                      <small className="text-[11px] text-muted">Onboard new Dealer / Distributor into Master</small>
                     </div>
                     <ChevronRight size={15} color="#94a3b8" />
                   </button>
@@ -769,21 +736,21 @@ export const InstantCheckInModal = memo(function InstantCheckInModal({
                     className={styles.registrationOptionCard}
                     onClick={onOpenEndCustomerRegistration}
                   >
-                    <div className={styles.registrationOptionIcon} style={{ background: 'var(--spc-view-warning-bg)', color: 'var(--spc-view-warning)' }}>
+                    <div className={`${styles.registrationOptionIcon} bg-amber-500/15 text-amber-700 dark:text-amber-300`}>
                       <User size={16} aria-hidden="true" />
                     </div>
-                    <div style={{ textAlign: 'left', flex: 1 }}>
-                      <strong style={{ fontSize: 13, color: 'var(--spc-view-text)', display: 'block' }}>🚜 Instant End Customer Registration</strong>
-                      <small style={{ fontSize: 11, color: 'var(--spc-view-muted)' }}>Register a farmer or machine owner</small>
+                    <div className="text-left flex-1">
+                      <strong className="text-[13px] text-ink block">🚜 Instant End Customer Registration</strong>
+                      <small className="text-[11px] text-muted">Register a farmer or machine owner</small>
                     </div>
                     <ChevronRight size={15} color="#94a3b8" />
                   </button>
                 </div>
 
-                <div style={{ textAlign: 'center', marginTop: 10 }}>
+                <div className="text-center mt-2.5">
                   <button
                     type="button"
-                    style={{ background: 'none', border: 'none', color: 'var(--spc-view-muted)', fontSize: 11.5, cursor: 'pointer', textDecoration: 'underline' }}
+                    className="bg-transparent border-0 text-muted hover:text-ink text-[11.5px] cursor-pointer underline"
                     onClick={() => onSetManualEntry(true)}
                   >
                     Or enter quick walk-in details manually
@@ -794,13 +761,13 @@ export const InstantCheckInModal = memo(function InstantCheckInModal({
           ) : (
             <>
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                  <label style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--spc-view-text)' }}>
+                <div className="flex justify-between items-center mb-2">
+                  <label className="text-[12.5px] font-bold text-ink">
                     Quick Spot Walk-In Details
                   </label>
                   <button
                     type="button"
-                    style={{ background: 'none', border: 'none', color: 'var(--spc-view-info)', fontSize: 11.5, fontWeight: 600, cursor: 'pointer' }}
+                    className="bg-transparent border-0 text-sky-600 dark:text-sky-400 hover:underline text-[11.5px] font-semibold cursor-pointer p-0"
                     onClick={() => onSetManualEntry(false)}
                   >
                     ← Select Existing / Choose Type
@@ -808,19 +775,17 @@ export const InstantCheckInModal = memo(function InstantCheckInModal({
                 </div>
                 <input
                   type="text"
-                  className={styles.textInput}
+                  className={`${styles.textInput} mb-2`}
                   placeholder="Customer / Business Name *"
                   value={partyName}
                   onChange={(e) => onPartyNameChange(e.target.value)}
-                  style={{ marginBottom: 8 }}
                 />
                 <input
                   type="tel"
-                  className={styles.textInput}
+                  className={`${styles.textInput} mb-2`}
                   placeholder="Contact Number (10 digits)"
                   value={partyPhone}
                   onChange={(e) => onPartyPhoneChange(e.target.value)}
-                  style={{ marginBottom: 8 }}
                 />
                 <input
                   type="text"
@@ -834,7 +799,7 @@ export const InstantCheckInModal = memo(function InstantCheckInModal({
           )}
 
           {/* GPS Info Stamp */}
-          <div style={{ fontSize: 11, color: 'var(--spc-view-muted)', display: 'flex', alignItems: 'center', gap: 5 }}>
+          <div className="text-[11px] text-muted flex items-center gap-1.5 tabular-nums">
             <MapPin size={12} color="#0284c7" aria-hidden="true" />
             <span>
               {gpsLoading ? 'Fetching GPS coordinates...' : userLat ? `GPS Stamped (${userLat.toFixed(4)}, ${userLng.toFixed(4)})` : 'GPS will be fetched on check-in'}
@@ -844,8 +809,7 @@ export const InstantCheckInModal = memo(function InstantCheckInModal({
           {/* Action Button */}
           <button
             type="button"
-            className={styles.checkInGreenBtn}
-            style={{ width: '100%', justifyContent: 'center', padding: '12px 16px', fontSize: 14 }}
+            className={`${styles.checkInGreenBtn} w-full! justify-center! px-4! py-3! text-sm!`}
             disabled={!partyName || gpsLoading}
             onClick={onStartCheckIn}
           >
@@ -858,31 +822,25 @@ export const InstantCheckInModal = memo(function InstantCheckInModal({
   );
 });
 
-const registrationBox = {
-  display: 'flex', flexDirection: 'column', maxHeight: 'calc(100dvh - 32px)', minWidth: 0,
-};
-const registrationLabel = {
-  display: 'grid', gap: 5, minWidth: 0, fontSize: 12.5, fontWeight: 600, color: 'var(--spc-view-text)',
-};
-const registrationGrid = {
-  display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(155px, 100%), 1fr))',
-};
-const registrationAction = { width: '100%', justifyContent: 'center', padding: '12px 16px', fontSize: 14 };
+const REGISTRATION_BOX_CLS = 'flex! flex-col max-h-[calc(100dvh-32px)] min-w-0';
+const REGISTRATION_LABEL_CLS = 'grid gap-[5px] min-w-0 text-[12.5px] font-semibold text-ink';
+const REGISTRATION_GRID_CLS = 'grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(155px,100%),1fr))]';
+const REGISTRATION_ACTION_CLS = 'w-full! justify-center! px-4! py-3! text-sm!';
 
 function RegistrationInput({ label, ...props }) {
   return (
-    <label style={registrationLabel}>
+    <label className={REGISTRATION_LABEL_CLS}>
       {label}{props.required ? ' *' : ''}
-      <input className={styles.textInput} style={{ minWidth: 0 }} {...props} />
+      <input className={`${styles.textInput} min-w-0`} {...props} />
     </label>
   );
 }
 
 function RegistrationDetails({ title, children, onToggle }) {
   return (
-    <details onToggle={onToggle} style={{ borderTop: '1px solid var(--spc-view-border)', paddingTop: 12 }}>
-      <summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: 13, color: 'var(--spc-view-action)' }}>{title}</summary>
-      <div style={{ display: 'grid', gap: 12, marginTop: 12, gridTemplateColumns: 'minmax(0, 1fr)' }}>
+    <details onToggle={onToggle} className="border-t border-solid border-line pt-3">
+      <summary className="cursor-pointer font-bold text-[13px] text-[var(--spc-view-action)]">{title}</summary>
+      <div className="grid gap-3 mt-3 grid-cols-[minmax(0,1fr)]">
         {children}
       </div>
     </details>
@@ -917,8 +875,8 @@ function RegistrationLocation({ party = false, tenantId, branchCode }) {
   const states = hierarchy?.states || [];
   const districts = hierarchy?.stateDistrictMap[state] || [];
   return (
-    <div style={registrationGrid}>
-      <label style={registrationLabel}>
+    <div className={REGISTRATION_GRID_CLS}>
+      <label className={REGISTRATION_LABEL_CLS}>
         State / UT
         <select className={styles.formSelect} name="state_name" disabled={!states.length}
           value={state} onChange={e => {
@@ -930,7 +888,7 @@ function RegistrationLocation({ party = false, tenantId, branchCode }) {
           {states.map(name => <option key={name} value={name}>{name}</option>)}
         </select>
       </label>
-      <label style={registrationLabel}>
+      <label className={REGISTRATION_LABEL_CLS}>
         District
         <select className={styles.formSelect} name="district_name" disabled={!districts.length}
           value={district} onChange={e => {
@@ -942,13 +900,13 @@ function RegistrationLocation({ party = false, tenantId, branchCode }) {
         </select>
       </label>
       {hierarchy && !states.length && (
-        <button type="button" style={{ gridColumn: '1 / -1' }} onClick={() => {
+        <button type="button" className="col-span-full crm-saas-btn-secondary px-3 py-2 text-xs cursor-pointer" onClick={() => {
           setHierarchy(null);
           setAttempt(value => value + 1);
         }}>Location Master unavailable. Retry</button>
       )}
       {party && (
-        <div style={{ ...registrationLabel, gridColumn: '1 / -1' }}>
+        <div className={`${REGISTRATION_LABEL_CLS} col-span-full`}>
           Location Name
           {branchCode ? (
             <LocationNameSelect
@@ -1051,18 +1009,18 @@ export const QuickPartyRegistrationModal = memo(function QuickPartyRegistrationM
 
   return (
     <div className={styles.modalOverlay} role="dialog" aria-modal="true" aria-labelledby="party-reg-title">
-      <div className={styles.modalBox} style={{ ...registrationBox, maxWidth: 460 }}>
-        <div className={styles.modalHeader} style={{ background: 'var(--spc-view-success-fill)', flexShrink: 0 }}>
+      <div className={`${styles.modalBox} ${REGISTRATION_BOX_CLS} max-w-[460px]!`}>
+        <div className={`${styles.modalHeader} bg-[var(--spc-view-success-fill)]! shrink-0`}>
           <button type="button" className={styles.modalBackBtn} onClick={onClose} disabled={isSubmitting} aria-label="Back to Check In">
             <ArrowLeft size={18} aria-hidden="true" />
           </button>
           <h2 id="party-reg-title" className={styles.modalTitle}>🏢 Instant Party Registration</h2>
         </div>
-        <form onSubmit={handleSubmit} className={styles.modalBody} style={{ overflowY: 'auto' }}>
+        <form onSubmit={handleSubmit} className={`${styles.modalBody} overflow-y-auto`}>
           <RegistrationBranch branch={branch} disabled={isSubmitting} />
           <RegistrationInput label="Firm / Dealership Name" name="firm_name" placeholder="e.g. Kisan Agro Agency" required />
-          <div style={registrationGrid}>
-            <label style={registrationLabel}>
+          <div className={REGISTRATION_GRID_CLS}>
+            <label className={REGISTRATION_LABEL_CLS}>
               Party Tier
               <select className={styles.formSelect} name="party_type" defaultValue="Dealer">
                 <option value="Distributor">Distributor</option>
@@ -1073,7 +1031,7 @@ export const QuickPartyRegistrationModal = memo(function QuickPartyRegistrationM
             <RegistrationInput label="Primary Mobile" name="primary_mobile" type="tel" inputMode="numeric"
               maxLength={10} pattern="[0-9]{10}" placeholder="10-digit mobile" required />
           </div>
-          <div style={registrationGrid}>
+          <div className={REGISTRATION_GRID_CLS}>
             <RegistrationInput label="Contact Person" name="contact_person_name_1" />
             <RegistrationInput label="Contact Person Mobile" name="contact_mobile_1_1" type="tel"
               inputMode="numeric" maxLength={10} pattern="[0-9]{10}" placeholder="10-digit mobile" />
@@ -1084,7 +1042,7 @@ export const QuickPartyRegistrationModal = memo(function QuickPartyRegistrationM
             <RegistrationInput label="Business Address" name="address" placeholder="Shop No, Market, Town" />
             <RegistrationInput label="GSTIN (optional)" name="gstin" placeholder="15-character GSTIN" maxLength={15} />
           </RegistrationDetails>
-          <button type="submit" className={styles.checkInGreenBtn} style={registrationAction} disabled={isSubmitting || !branch.selected}>
+          <button type="submit" className={`${styles.checkInGreenBtn} ${REGISTRATION_ACTION_CLS}`} disabled={isSubmitting || !branch.selected}>
             {isSubmitting ? 'Registering Party...' : 'Save Party & Proceed to Check-In'}
           </button>
         </form>
@@ -1193,14 +1151,14 @@ export function QuickEndCustomerRegistrationModal({
 
   return (
     <div className={styles.modalOverlay} role="dialog" aria-modal="true" aria-labelledby="end-customer-reg-title">
-      <div className={styles.modalBox} style={registrationBox}>
-        <div className={styles.modalHeader} style={{ flexShrink: 0 }}>
+      <div className={`${styles.modalBox} ${REGISTRATION_BOX_CLS}`}>
+        <div className={`${styles.modalHeader} shrink-0`}>
           <button type="button" className={styles.modalBackBtn} onClick={onClose} disabled={saving} aria-label="Back to Check In">
             <ArrowLeft size={18} aria-hidden="true" />
           </button>
           <h2 id="end-customer-reg-title" className={styles.modalTitle}>Instant End Customer Registration</h2>
         </div>
-        <form className={styles.modalBody} style={{ overflowY: 'auto' }} onSubmit={handleSubmit}>
+        <form className={`${styles.modalBody} overflow-y-auto`} onSubmit={handleSubmit}>
           <RegistrationBranch branch={branch} disabled={saving} onChange={code => {
             if (code === branch.selected) return;
             branch.setCompany(code);
@@ -1223,7 +1181,7 @@ export function QuickEndCustomerRegistrationModal({
             }
           }}>
             {loadingParties ? <span role="status">Loading Party Master…</span> : !parties ? (
-              <button type="button" onClick={loadParties}>Retry loading Party Master</button>
+              <button type="button" className="crm-saas-btn-secondary px-3 py-1.5 text-xs cursor-pointer" onClick={loadParties}>Retry loading Party Master</button>
             ) : (
               <SearchablePartySelect key={branch.selected} label="Party Search" parties={eligibleParties}
                 selectedId={partyId} disabled={saving}
@@ -1236,42 +1194,42 @@ export function QuickEndCustomerRegistrationModal({
                 emptyNotice="No matching party in the permitted branches"
                 placeholder="Search Party Master by name, code or mobile" />
             )}
-            <div style={registrationLabel}>
+            <div className={REGISTRATION_LABEL_CLS}>
               Product
               {loadingProducts ? <span role="status">Loading products…</span> : !catalog ? (
-                <button type="button" onClick={loadProducts}>Retry loading products</button>
+                <button type="button" className="crm-saas-btn-secondary px-3 py-1.5 text-xs cursor-pointer" onClick={loadProducts}>Retry loading products</button>
               ) : (
                 <SearchableProductSelect products={products} value={product?.id || ''}
                   onChange={item => { setProductId(item.id); setError(''); }}
                   disabled={saving || !branch.selected} showPrice={false}
                   placeholder={branch.selected ? 'Search Product Data' : 'Select a branch or party first'} />
               )}
-              {productId && <button type="button" disabled={saving} onClick={() => {
+              {productId && <button type="button" className="crm-saas-btn-secondary px-3 py-1.5 text-xs cursor-pointer" disabled={saving} onClick={() => {
                 setProductId('');
                 setError('');
               }}>Clear product</button>}
             </div>
             <RegistrationInput key={'chassis-' + productId} label="Chassis / Serial Number" name="chassis_serial_number" disabled={!product} />
-            <div key={productId} style={registrationGrid}>
+            <div key={productId} className={REGISTRATION_GRID_CLS}>
               <RegistrationInput label="Purchase Date" type="date" name="purchase_date" disabled={!product} />
               <RegistrationInput label="Invoice Number" name="purchase_invoice_no" disabled={!product} />
             </div>
             <RegistrationInput label="Warranty (months)" readOnly value={warranty ?? ''}
               placeholder={product ? 'Not available in months' : 'From Product Data'} />
             {product && (
-              <span role="status" style={{ fontSize: 12 }}>
+              <span role="status" className="text-xs text-muted">
                 {[product.coverage_type || 'Coverage not configured', product.coverage_period, product.coverage_period_unit].filter(v => v != null).join(' ')}
                 {!warranty && ' — Cannot save as a monthly warranty. Clear the product to register the customer only.'}
               </span>
             )}
           </RegistrationDetails>
-          {error && <span role="alert" style={{ color: 'var(--spc-view-danger)', fontSize: 13 }}>{error}</span>}
+          {error && <span role="alert" className="text-rose-600 dark:text-rose-400 text-[13px] font-medium">{error}</span>}
           {needsGPS && !saving ? (
-            <button type="button" className={styles.checkInGreenBtn} style={registrationAction} disabled={gpsLoading} onClick={onRetryGPS}>
+            <button type="button" className={`${styles.checkInGreenBtn} ${REGISTRATION_ACTION_CLS}`} disabled={gpsLoading} onClick={onRetryGPS}>
               {gpsLoading ? 'Fetching GPS coordinates…' : 'Retry GPS for Check-In'}
             </button>
           ) : (
-            <button type="submit" className={styles.checkInGreenBtn} style={registrationAction} disabled={saving || !branch.selected}>
+            <button type="submit" className={`${styles.checkInGreenBtn} ${REGISTRATION_ACTION_CLS}`} disabled={saving || !branch.selected}>
               {saving ? 'Saving…' : 'Save & Proceed to Check-In'}
             </button>
           )}
@@ -1320,7 +1278,7 @@ export const ConsoleAssignedTasksView = memo(function ConsoleAssignedTasksView({
           <Calendar size={28} color="#94a3b8" aria-hidden="true" />
           <strong>No pending assigned visits</strong>
           <p>You have no open scheduled visits assigned right now. Start a walk-in or lead check-in anytime.</p>
-          <button type="button" className={styles.primaryAction} style={{ width: 'auto' }} onClick={onStartCheckInView}>
+          <button type="button" className={`${styles.primaryAction} w-auto!`} onClick={onStartCheckInView}>
             <Navigation size={15} aria-hidden="true" />
             Open Walk-In / Check-In
           </button>
@@ -1348,7 +1306,7 @@ export const ConsoleAssignedTasksView = memo(function ConsoleAssignedTasksView({
                     </span>
                   </div>
 
-                  <strong style={{ fontSize: 15, display: 'block', marginBottom: 4 }}>{task.party_name}</strong>
+                  <strong className="text-[15px] block mb-1 text-ink">{task.party_name}</strong>
                   <div className={styles.entityMeta}>
                     <span>
                       <Layers size={13} aria-hidden="true" />
@@ -1356,7 +1314,7 @@ export const ConsoleAssignedTasksView = memo(function ConsoleAssignedTasksView({
                     </span>
                   </div>
 
-                  <div className={styles.scheduleRow} data-today={isToday ? 'true' : 'false'}>
+                  <div className={`${styles.scheduleRow} tabular-nums`} data-today={isToday ? 'true' : 'false'}>
                     <Clock size={14} aria-hidden="true" />
                     <span>
                       {isToday ? 'Today · ' : 'Scheduled · '}
@@ -1368,7 +1326,7 @@ export const ConsoleAssignedTasksView = memo(function ConsoleAssignedTasksView({
                     {task.party_phone && (
                       <span>
                         <Phone size={12} color="#2563eb" aria-hidden="true" />
-                        <a href={`tel:${task.party_phone}`} style={{ color: 'var(--spc-view-info)', fontWeight: 600, textDecoration: 'none' }}>
+                        <a href={`tel:${task.party_phone}`} className="text-sky-600 dark:text-sky-400 font-semibold no-underline hover:underline tabular-nums">
                           {task.party_phone}
                         </a>
                       </span>
@@ -1516,14 +1474,14 @@ export const ConsoleCheckInWorkspace = memo(function ConsoleCheckInWorkspace({
 
         <div className={styles.entityList}>
           {loadingEntities ? (
-            <div className={styles.emptyPanel} style={{ padding: '28px 16px' }}>
+            <div className={`${styles.emptyPanel} py-7! px-4!`}>
               <RefreshCw size={20} className={styles.spinning} aria-hidden="true" />
-              <p style={{ marginBottom: 0 }}>Loading CRM records...</p>
+              <p className="mb-0!">Loading CRM records...</p>
             </div>
           ) : moduleEntities.length === 0 ? (
-            <div className={styles.emptyPanel} style={{ padding: '28px 16px' }}>
+            <div className={`${styles.emptyPanel} py-7! px-4!`}>
               <strong>No matching records found</strong>
-              <p style={{ marginBottom: 0 }}>Try another keyword or switch source tab above.</p>
+              <p className="mb-0!">Try another keyword or switch source tab above.</p>
             </div>
           ) : (
             moduleEntities.map((item) => {
@@ -1579,7 +1537,7 @@ export const ConsoleCheckInWorkspace = memo(function ConsoleCheckInWorkspace({
 
                   <button type="button" className={styles.selectBtn} tabIndex={-1}>
                     {isSelected ? (
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      <span className="inline-flex items-center gap-1">
                         <Check size={12} aria-hidden="true" /> Selected
                       </span>
                     ) : 'Select'}
@@ -1603,8 +1561,8 @@ export const ConsoleCheckInWorkspace = memo(function ConsoleCheckInWorkspace({
                 Clear
               </button>
             </div>
-            <div className={styles.entityMeta} style={{ marginTop: 6 }}>
-              {partyPhone && <span><Phone size={11} aria-hidden="true" /> {partyPhone}</span>}
+            <div className={`${styles.entityMeta} mt-1.5!`}>
+              {partyPhone && <span className="tabular-nums"><Phone size={11} aria-hidden="true" /> {partyPhone}</span>}
               {partyAddress && <span><MapPin size={11} aria-hidden="true" /> {partyAddress}</span>}
             </div>
             <div className={styles.entityBadges}>
@@ -1643,8 +1601,7 @@ export const ConsoleCheckInWorkspace = memo(function ConsoleCheckInWorkspace({
             />
             <button
               type="button"
-              className={styles.clearBtn}
-              style={{ alignSelf: 'flex-start', color: 'var(--spc-view-info)' }}
+              className={`${styles.clearBtn} self-start text-sky-600! dark:text-sky-400!`}
               onClick={() => onSetManualEntry(false)}
             >
               Back to CRM client list
@@ -1703,13 +1660,13 @@ export const ConsoleCheckInWorkspace = memo(function ConsoleCheckInWorkspace({
           ) : gpsError ? (
             <div className={styles.gpsError}>{gpsError}</div>
           ) : (
-            <div className={styles.gpsCoords} style={{ color: 'var(--spc-view-muted)' }}>
+            <div className={`${styles.gpsCoords} text-muted!`}>
               Acquiring live GPS coordinates...
             </div>
           )}
 
           {connectivityMode === 'PHYSICAL_VISIT' && geofenceDistance !== null && (
-            <div className={styles.geofenceReadout} style={{ color: geofenceStatus === 'MISMATCH' ? 'var(--spc-view-danger)' : 'var(--spc-view-success)' }}>
+            <div className={`${styles.geofenceReadout} tabular-nums ${geofenceStatus === 'MISMATCH' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
               {geofenceStatus === 'MISMATCH'
                 ? `Flagged: ${geofenceDistance}m outside client geofence`
                 : `Verified on-site (${geofenceDistance}m)`}
@@ -1744,8 +1701,8 @@ export const ConsoleCompletedVisitsView = memo(function ConsoleCompletedVisitsVi
   onStartCheckInView,
 }) {
   return (
-    <section className={styles.card} aria-label="Today's completed visits">
-      <div className={styles.cardHeader} style={{ borderBottom: '1px solid var(--spc-view-border)', paddingBottom: 12 }}>
+    <section className={`${styles.card} crm-saas-card`} aria-label="Today's completed visits">
+      <div className={`${styles.cardHeader} border-b border-solid border-line pb-3`}>
         <div>
           <h2>
             <CheckCircle2 size={18} color="#16a34a" aria-hidden="true" />
@@ -1753,7 +1710,7 @@ export const ConsoleCompletedVisitsView = memo(function ConsoleCompletedVisitsVi
           </h2>
           <p>Client interactions submitted by you on {formatVisitDateIST()} (IST).</p>
         </div>
-        <span className={styles.pill} data-tone="accent">Total: {visits.length}</span>
+        <span className={`${styles.pill} tabular-nums`} data-tone="accent">Total: {visits.length}</span>
       </div>
 
       {loading ? (
@@ -1767,17 +1724,17 @@ export const ConsoleCompletedVisitsView = memo(function ConsoleCompletedVisitsVi
           <Calendar size={28} color="#94a3b8" aria-hidden="true" />
           <strong>No visits completed today</strong>
           <p>Switch to Walk-In / Check-In or Assigned Tasks to log your first client visit.</p>
-          <button type="button" className={styles.primaryAction} style={{ width: 'auto' }} onClick={onStartCheckInView}>
+          <button type="button" className={`${styles.primaryAction} w-auto!`} onClick={onStartCheckInView}>
             Go to Walk-In / Check-In
           </button>
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className="flex flex-col gap-3">
           {visits.map((visit, idx) => (
             <article key={visit.id || idx} className={styles.visitCard}>
-              <div className={styles.taskMetaRow} style={{ marginBottom: 4 }}>
+              <div className={`${styles.taskMetaRow} mb-1!`}>
                 <div className={styles.badgeGroup}>
-                  <strong style={{ fontSize: 14.5 }}>{visit.party_name || 'Walk-in Client'}</strong>
+                  <strong className="text-[14.5px] text-ink">{visit.party_name || 'Walk-in Client'}</strong>
                   <span className={styles.pill} data-tone={visit.connectivity_mode === 'PHYSICAL_VISIT' ? 'healthy' : 'accent'}>
                     {visit.connectivity_mode === 'PHYSICAL_VISIT'
                       ? 'Physical Visit'
@@ -1791,7 +1748,7 @@ export const ConsoleCompletedVisitsView = memo(function ConsoleCompletedVisitsVi
                 ) : null}
               </div>
 
-              <div className={styles.visitTimingStrip}>
+              <div className={`${styles.visitTimingStrip} tabular-nums`}>
                 <div className={styles.visitTimingCell}>
                   <span>Check-In</span>
                   <strong>{formatVisitTimeIST(visit.check_in_time)}</strong>
@@ -1811,7 +1768,7 @@ export const ConsoleCompletedVisitsView = memo(function ConsoleCompletedVisitsVi
               </div>
 
               {(visit.lead_stage_updated || visit.discussion_notes || visit.photo_watermark_urls?.length > 0 || visit.customer_signature_url) && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 }}>
+                <div className="flex flex-col gap-1.5 text-xs">
                   {visit.lead_stage_updated && (
                     <div>
                       <strong>Stage updated: </strong>
@@ -1819,19 +1776,19 @@ export const ConsoleCompletedVisitsView = memo(function ConsoleCompletedVisitsVi
                     </div>
                   )}
                   {visit.discussion_notes && (
-                    <div style={{ background: 'var(--spc-view-surface)', border: '1px solid var(--spc-view-border)', borderRadius: 7, padding: '8px 10px', color: 'var(--spc-view-muted)' }}>
-                      <strong style={{ color: 'var(--spc-view-text)' }}>Notes: </strong>{visit.discussion_notes}
+                    <div className="bg-surface border border-solid border-line rounded-[7px] px-2.5 py-2 text-muted">
+                      <strong className="text-ink">Notes: </strong>{visit.discussion_notes}
                     </div>
                   )}
                   <div className={styles.entityMeta}>
                     {visit.photo_watermark_urls?.length > 0 && (
-                      <span style={{ color: 'var(--spc-view-info)', fontWeight: 600 }}>
+                      <span className="text-sky-600 dark:text-sky-400 font-semibold tabular-nums">
                         <Camera size={12} aria-hidden="true" />
                         {visit.photo_watermark_urls.length} Watermarked Photo(s)
                       </span>
                     )}
                     {visit.customer_signature_url && (
-                      <span style={{ color: 'var(--spc-view-success)', fontWeight: 600 }}>
+                      <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
                         <PenTool size={12} aria-hidden="true" />
                         Customer E-Signature Verified
                       </span>
@@ -1962,7 +1919,7 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
   };
 
   return (
-    <div style={{ maxWidth: 540, margin: '0 auto' }}>
+    <div className="max-w-[540px] mx-auto">
       {/* 1. Header (Check Out) */}
       <div className={styles.checkoutHeroHeader}>
         {onBackToCockpit && (
@@ -1981,20 +1938,19 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
       {/* 2. Customer Sub-bar */}
       <div className={styles.checkoutCustomerBar}>
         <span>Customer : <strong>{partyName || 'Customer Visit'}</strong></span>
-        {taskCode && <span style={{ marginLeft: 8, fontSize: 11.5, color: 'var(--spc-view-muted)' }}>({taskCode})</span>}
+        {taskCode && <span className="ml-2 text-[11.5px] text-muted tabular-nums">({taskCode})</span>}
       </div>
 
-      <div className={styles.checkoutStack} id="checkout-output-section" style={{ background: '#ffffff', padding: '16px 14px' }}>
+        <div className={styles.checkoutStack} id="checkout-output-section">
         {/* 3. Visit Type Selector - Lead Pipeline 1st in list as requested */}
         <div>
-          <label style={{ fontSize: 12.5, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 6 }}>
+          <label className="text-[12.5px] font-bold text-ink block mb-1.5">
             Select Visit Type & Operational Pipeline *
           </label>
           <select
-            className={styles.formSelect}
+            className={`${styles.formSelect} text-sm! font-bold! py-2.5! px-3! border-[1.5px]! border-solid border-sky-500! bg-sky-500/10! text-sky-700! dark:text-sky-300!`}
             value={visitType}
             onChange={(e) => onVisitTypeChange && onVisitTypeChange(e.target.value)}
-            style={{ fontSize: 14, fontWeight: 700, padding: '10px 12px', border: '1.5px solid #0284c7', background: '#f0f9ff', color: '#0369a1' }}
           >
             <option value="Lead Pipeline">🎯 Lead Pipeline & Meeting (01 - 08)</option>
             <option value="Order Taking">📦 Order Taking & Daily Order Follow-up (S01 - S13)</option>
@@ -2021,28 +1977,28 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
           const isChanged = leadStage && leadStage !== baselineStageStr;
 
           return (
-            <div style={{ marginTop: 14 }}>
-              <div style={{ padding: '8px 12px', background: '#f0fdf4', borderRadius: 8, border: '1px solid #bbf7d0', marginBottom: 12, fontSize: 12, color: '#166534' }}>
+            <div className="mt-3.5">
+              <div className="px-3 py-2 bg-emerald-500/10 rounded-lg border border-solid border-emerald-500/25 mb-3 text-xs text-emerald-700 dark:text-emerald-300">
                 <strong>🎯 CRM Lead Pipeline: </strong> Advance prospect through 8 stages from initial contact to party transfer.
               </div>
 
               {/* Stage Guidance & Status Card */}
               <div className={styles.stageGuidanceCard}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                <div className="flex items-center justify-between flex-wrap gap-1.5 mb-2">
                   <div>
-                    <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
+                    <div className="text-[11px] font-bold text-muted uppercase tracking-[0.4px]">
                       📍 Preselected / Current Stage
                     </div>
-                    <div style={{ fontSize: 13, fontWeight: 800, color: '#0369a1', marginTop: 2 }}>
-                      0{currentStageNum} - {currentStageName} ➔ <span style={{ color: '#0284c7' }}>{currentSubstage}</span>
+                    <div className="text-[13px] font-extrabold text-sky-700 dark:text-sky-300 mt-0.5 tabular-nums">
+                      0{currentStageNum} - {currentStageName} ➔ <span className="text-sky-700 dark:text-sky-300">{currentSubstage}</span>
                     </div>
                   </div>
                   {isChanged ? (
-                    <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 6, background: '#fef3c7', color: '#b45309', border: '1px solid #fde68a' }}>
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-solid border-amber-500/30 tabular-nums">
                       ⚡ Changed: {matchSelected ? `0${matchSelected[1]} - ${matchSelected[4]}` : 'Updated'}
                     </span>
                   ) : (
-                    <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 6, background: '#e0f2fe', color: '#0369a1', border: '1px solid #bae6fd' }}>
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-solid border-sky-500/30">
                       ✓ Preselected Baseline
                     </span>
                   )}
@@ -2050,8 +2006,8 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
 
                 {/* Next Recommended Stage Quick Select Pills */}
                 {nextStageObj && nextStageNum !== currentStageNum && (
-                  <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: 8, marginTop: 6 }}>
-                    <div style={{ fontSize: 11, fontWeight: 700, color: '#166534', display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <div className="border-t border-solid border-line pt-2 mt-1.5">
+                    <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
                       <span>👉 Recommended Next:</span>
                       <strong>{nextStageObj.name}</strong>
                     </div>
@@ -2077,8 +2033,8 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
                 )}
               </div>
 
-              <div style={{ marginBottom: 12 }}>
-                <label style={{ fontSize: 12.5, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 6 }}>
+              <div className="mb-3">
+                <label className="text-[12.5px] font-bold text-ink block mb-1.5">
                   Update Lead Stage (01 - 08) *
                 </label>
                 <select className={styles.formSelect} value={leadStage} onChange={(e) => onLeadStageChange(e.target.value)}>
@@ -2121,13 +2077,12 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
                 </select>
               </div>
 
-              <div style={{ marginBottom: 12 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                  <label style={{ fontSize: 12.5, fontWeight: 700, color: '#334155' }}>Discussion & Meeting Notes</label>
+              <div className="mb-3">
+                <div className="flex justify-between items-center mb-1.5">
+                  <label className="text-[12.5px] font-bold text-ink">Discussion & Meeting Notes</label>
                   <button
                     type="button"
-                    className={styles.walkinBtn}
-                    style={isListening ? { background: '#fef2f2', borderColor: '#fecaca', color: '#dc2626' } : undefined}
+                    className={`${styles.walkinBtn} ${isListening ? 'bg-rose-500/15! border-rose-500/35! text-rose-700! dark:text-rose-300!' : ''}`}
                     onClick={onToggleVoice}
                   >
                     {isListening ? <MicOff size={13} aria-hidden="true" /> : <Mic size={13} aria-hidden="true" />}
@@ -2143,8 +2098,8 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
                 />
               </div>
 
-              <div style={{ marginBottom: 12 }}>
-                <label style={{ fontSize: 12.5, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 6 }}>
+              <div className="mb-3">
+                <label className="text-[12.5px] font-bold text-ink block mb-1.5">
                   Next Follow-Up (IST) *
                 </label>
                 <input
@@ -2153,20 +2108,20 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
                   value={nextFollowup}
                   onChange={(e) => onNextFollowupChange(e.target.value)}
                 />
-                <div className={styles.quickPresetRow} style={{ marginTop: 6 }}>
+                <div className={`${styles.quickPresetRow} mt-1.5!`}>
                   <button type="button" onClick={() => onNextFollowupChange(buildISTFollowupPreset(1))}>+1 Day (11 AM)</button>
                   <button type="button" onClick={() => onNextFollowupChange(buildISTFollowupPreset(3))}>+3 Days (11 AM)</button>
                   <button type="button" onClick={() => onNextFollowupChange(buildISTFollowupPreset(7))}>Next Week</button>
                 </div>
               </div>
 
-              <div style={{ marginBottom: 12 }}>
-                <label style={{ fontSize: 12.5, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 6 }}>
+              <div className="mb-3">
+                <label className="text-[12.5px] font-bold text-ink block mb-1.5">
                   Meeting Photo Proof
                 </label>
                 <label className={styles.photoProofBox}>
-                  <Camera size={26} color="#0284c7" aria-hidden="true" />
-                  <span style={{ fontSize: 13, fontWeight: 700, color: '#0284c7' }}>
+                  <Camera size={26} color="var(--spc-view-info)" aria-hidden="true" />
+                  <span className="text-[13px] font-bold text-sky-600 dark:text-sky-400">
                     {isWatermarking ? 'Stamping Watermark...' : 'Add Photo!'}
                   </span>
                   <input
@@ -2174,13 +2129,13 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
                     accept="image/*"
                     capture="environment"
                     onChange={onCapturePhoto}
-                    style={{ display: 'none' }}
+                    className="hidden"
                     disabled={isWatermarking}
                   />
                 </label>
 
                 {photos.length > 0 && (
-                  <div className={styles.photoStrip} style={{ marginTop: 10 }}>
+                  <div className={`${styles.photoStrip} mt-2.5`}>
                     {photos.map((p, idx) => (
                       <div key={idx} className={styles.photoThumb}>
                         <img src={p.url} alt={`Lead meeting proof ${idx + 1}`} />
@@ -2198,84 +2153,72 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
 
         {/* 4B. ORDER TAKING & DAILY ORDER FOLLOW-UP WORKFLOW */}
         {visitType === 'Order Taking' && (
-          <div style={{ marginTop: 14 }}>
-            <div style={{ padding: '8px 12px', background: '#eff6ff', borderRadius: 8, border: '1px solid #bfdbfe', marginBottom: 12, fontSize: 12, color: '#1e40af' }}>
+          <div className="mt-3.5">
+            <div className="px-3 py-2 bg-sky-500/10 rounded-lg border border-solid border-sky-500/25 mb-3 text-xs text-sky-700 dark:text-sky-300">
               <strong>⚡ Daily Order Follow-up & Booking: </strong> Record dealer meeting outcome, check stock, schedule next requirement, or punch sales orders.
             </div>
 
             {/* Follow-up Disposition Cards */}
-            <div style={{ marginBottom: 12 }}>
-              <label style={{ fontSize: 12.5, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 6 }}>
+            <div className="mb-3">
+              <label className="text-[12.5px] font-bold text-ink block mb-1.5">
                 Order Follow-up Outcome (Meeting Disposition) *
               </label>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => onOrderFollowupOutcomeChange && onOrderFollowupOutcomeChange('ORDER_PLACED')}
-                  style={{
-                    padding: '10px 8px',
-                    borderRadius: 8,
-                    border: orderFollowupOutcome === 'ORDER_PLACED' ? '2px solid #16a34a' : '1px solid #cbd5e1',
-                    background: orderFollowupOutcome === 'ORDER_PLACED' ? '#f0fdf4' : '#ffffff',
-                    textAlign: 'left',
-                    cursor: 'pointer'
-                  }}
+                  className={`px-2 py-2.5 rounded-lg border-solid text-left cursor-pointer transition-colors ${
+                    orderFollowupOutcome === 'ORDER_PLACED'
+                      ? 'border-2 border-emerald-600 bg-emerald-500/10'
+                      : 'border border-line bg-surface hover:bg-raised'
+                  }`}
                 >
-                  <div style={{ fontSize: 12.5, fontWeight: 700, color: orderFollowupOutcome === 'ORDER_PLACED' ? '#166534' : '#334155' }}>
+                  <div className={`text-[12.5px] font-bold ${orderFollowupOutcome === 'ORDER_PLACED' ? 'text-emerald-700 dark:text-emerald-300' : 'text-ink'}`}>
                     🛒 Order Confirmed
                   </div>
-                  <div style={{ fontSize: 10.5, color: '#64748b', marginTop: 2 }}>Booking sales order today</div>
+                  <div className="text-[10.5px] text-muted mt-0.5">Booking sales order today</div>
                 </button>
                 <button
                   type="button"
                   onClick={() => onOrderFollowupOutcomeChange && onOrderFollowupOutcomeChange('NO_ORDER')}
-                  style={{
-                    padding: '10px 8px',
-                    borderRadius: 8,
-                    border: orderFollowupOutcome === 'NO_ORDER' ? '2px solid #ea580c' : '1px solid #cbd5e1',
-                    background: orderFollowupOutcome === 'NO_ORDER' ? '#fff7ed' : '#ffffff',
-                    textAlign: 'left',
-                    cursor: 'pointer'
-                  }}
+                  className={`px-2 py-2.5 rounded-lg border-solid text-left cursor-pointer transition-colors ${
+                    orderFollowupOutcome === 'NO_ORDER'
+                      ? 'border-2 border-amber-600 bg-amber-500/10'
+                      : 'border border-line bg-surface hover:bg-raised'
+                  }`}
                 >
-                  <div style={{ fontSize: 12.5, fontWeight: 700, color: orderFollowupOutcome === 'NO_ORDER' ? '#9a3412' : '#334155' }}>
+                  <div className={`text-[12.5px] font-bold ${orderFollowupOutcome === 'NO_ORDER' ? 'text-amber-800 dark:text-amber-300' : 'text-ink'}`}>
                     📦 Stock Full / No Order
                   </div>
-                  <div style={{ fontSize: 10.5, color: '#64748b', marginTop: 2 }}>Sufficient stock in godown</div>
+                  <div className="text-[10.5px] text-muted mt-0.5">Sufficient stock in godown</div>
                 </button>
                 <button
                   type="button"
                   onClick={() => onOrderFollowupOutcomeChange && onOrderFollowupOutcomeChange('RESCHEDULED')}
-                  style={{
-                    padding: '10px 8px',
-                    borderRadius: 8,
-                    border: orderFollowupOutcome === 'RESCHEDULED' ? '2px solid #0284c7' : '1px solid #cbd5e1',
-                    background: orderFollowupOutcome === 'RESCHEDULED' ? '#f0f9ff' : '#ffffff',
-                    textAlign: 'left',
-                    cursor: 'pointer'
-                  }}
+                  className={`px-2 py-2.5 rounded-lg border-solid text-left cursor-pointer transition-colors ${
+                    orderFollowupOutcome === 'RESCHEDULED'
+                      ? 'border-2 border-sky-600 bg-sky-500/10'
+                      : 'border border-line bg-surface hover:bg-raised'
+                  }`}
                 >
-                  <div style={{ fontSize: 12.5, fontWeight: 700, color: orderFollowupOutcome === 'RESCHEDULED' ? '#0369a1' : '#334155' }}>
+                  <div className={`text-[12.5px] font-bold ${orderFollowupOutcome === 'RESCHEDULED' ? 'text-sky-700 dark:text-sky-300' : 'text-ink'}`}>
                     📅 Re-visit Scheduled
                   </div>
-                  <div style={{ fontSize: 10.5, color: '#64748b', marginTop: 2 }}>Discussion done / follow-up due</div>
+                  <div className="text-[10.5px] text-muted mt-0.5">Discussion done / follow-up due</div>
                 </button>
                 <button
                   type="button"
                   onClick={() => onOrderFollowupOutcomeChange && onOrderFollowupOutcomeChange('CLOSED')}
-                  style={{
-                    padding: '10px 8px',
-                    borderRadius: 8,
-                    border: orderFollowupOutcome === 'CLOSED' ? '2px solid #64748b' : '1px solid #cbd5e1',
-                    background: orderFollowupOutcome === 'CLOSED' ? '#f8fafc' : '#ffffff',
-                    textAlign: 'left',
-                    cursor: 'pointer'
-                  }}
+                  className={`px-2 py-2.5 rounded-lg border-solid text-left cursor-pointer transition-colors ${
+                    orderFollowupOutcome === 'CLOSED'
+                      ? 'border-2 border-slate-500 bg-raised'
+                      : 'border border-line bg-surface hover:bg-raised'
+                  }`}
                 >
-                  <div style={{ fontSize: 12.5, fontWeight: 700, color: orderFollowupOutcome === 'CLOSED' ? '#334155' : '#64748b' }}>
+                  <div className={`text-[12.5px] font-bold ${orderFollowupOutcome === 'CLOSED' ? 'text-ink' : 'text-muted'}`}>
                     ⏳ Closed / Busy
                   </div>
-                  <div style={{ fontSize: 10.5, color: '#64748b', marginTop: 2 }}>Counter closed or owner busy</div>
+                  <div className="text-[10.5px] text-muted mt-0.5">Counter closed or owner busy</div>
                 </button>
               </div>
             </div>
@@ -2284,8 +2227,8 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
             {orderFollowupOutcome === 'ORDER_PLACED' && (
               <>
                 {/* Order Pipeline Stage */}
-                <div style={{ marginBottom: 12 }}>
-                  <label style={{ fontSize: 12.5, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 6 }}>
+                <div className="mb-3">
+                  <label className="text-[12.5px] font-bold text-ink block mb-1.5">
                     Order to Delivery Stage (S01 - S13) *
                   </label>
                   <select
@@ -2299,8 +2242,8 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
                   </select>
                 </div>
 
-                <div style={{ marginBottom: 12 }}>
-                  <label style={{ fontSize: 12.5, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 6 }}>
+                <div className="mb-3">
+                  <label className="text-[12.5px] font-bold text-ink block mb-1.5">
                     Order Status *
                   </label>
                   <select
@@ -2316,9 +2259,9 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
                   </select>
                 </div>
 
-                <div style={{ marginTop: 14 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                    <label style={{ fontSize: 12.5, fontWeight: 700, color: '#334155' }}>
+                <div className="mt-3.5">
+                  <div className="flex justify-between items-center mb-2">
+                    <label className="text-[12.5px] font-bold text-ink">
                       Order Products & Pricing (Search & Select from Catalog) *
                     </label>
                     <button
@@ -2332,11 +2275,11 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
                     </button>
                   </div>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div className="flex flex-col gap-2">
                     {(orderItems || []).map((item, idx) => (
                       <div key={idx} className={styles.orderItemCard}>
                         <div className={styles.orderItemCardTop}>
-                          <div style={{ flex: 1, minWidth: 0 }}>
+                          <div className="flex-1 min-w-0">
                             <SearchableProductSelect
                               products={availableProducts}
                               value={item.productName}
@@ -2358,18 +2301,7 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
                             <button
                               type="button"
                               onClick={() => handleRemoveOrderItem(idx)}
-                              style={{
-                                background: 'none',
-                                border: 'none',
-                                color: '#dc2626',
-                                cursor: 'pointer',
-                                padding: '4px',
-                                borderRadius: 4,
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                flexShrink: 0
-                              }}
+                              className="bg-transparent border-0 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer p-1 rounded flex items-center justify-center shrink-0"
                               aria-label="Remove item"
                             >
                               <Trash2 size={15} aria-hidden="true" />
@@ -2400,7 +2332,7 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
                           </div>
                           <div>
                             <label className={styles.orderItemFieldLabel}>Item Total</label>
-                            <div className={styles.orderItemLineTotal}>
+                            <div className={`${styles.orderItemLineTotal} tabular-nums`}>
                               ₹{((Number(item.quantity) || 0) * (Number(item.price) || 0)).toLocaleString('en-IN')}
                             </div>
                           </div>
@@ -2410,16 +2342,16 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
                   </div>
 
                   {orderTotalAmount > 0 && (
-                    <div style={{ textAlign: 'right', marginTop: 10, fontSize: 13, fontWeight: 700, color: '#0f172a', padding: '6px 10px', background: '#f8fafc', borderRadius: 6, border: '1px solid #e2e8f0' }}>
-                      Estimated Order Total: <span style={{ color: '#16a34a', fontSize: 15 }}>₹{orderTotalAmount.toLocaleString('en-IN')}</span>
+                    <div className="text-right mt-2.5 text-[13px] font-bold text-ink px-2.5 py-1.5 bg-raised rounded-md border border-solid border-line tabular-nums">
+                      Estimated Order Total: <span className="text-emerald-600 dark:text-emerald-400 text-[15px]">₹{orderTotalAmount.toLocaleString('en-IN')}</span>
                     </div>
                   )}
                 </div>
 
                 {/* Advance Payment Details */}
-                <div style={{ marginTop: 14, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <div className="mt-3.5 grid grid-cols-2 gap-2.5">
                   <div>
-                    <label style={{ fontSize: 12, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 4 }}>
+                    <label className="text-xs font-bold text-ink block mb-1">
                       Advance Collected (₹)
                     </label>
                     <input
@@ -2432,7 +2364,7 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
                     />
                   </div>
                   <div>
-                    <label style={{ fontSize: 12, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 4 }}>
+                    <label className="text-xs font-bold text-ink block mb-1">
                       Payment Mode
                     </label>
                     <select
@@ -2452,9 +2384,9 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
 
             {/* When Stock is Full / No Order */}
             {orderFollowupOutcome === 'NO_ORDER' && (
-              <div style={{ marginTop: 12, padding: 12, background: '#fff7ed', borderRadius: 8, border: '1px solid #fed7aa' }}>
-                <div style={{ marginBottom: 10 }}>
-                  <label style={{ fontSize: 12, fontWeight: 700, color: '#9a3412', display: 'block', marginBottom: 4 }}>
+              <div className="mt-3 p-3 bg-amber-500/10 rounded-lg border border-solid border-amber-500/25">
+                <div className="mb-2.5">
+                  <label className="text-xs font-bold text-amber-800 dark:text-amber-300 block mb-1">
                     Reason for No Order *
                   </label>
                   <select
@@ -2470,7 +2402,7 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
                   </select>
                 </div>
                 <div>
-                  <label style={{ fontSize: 12, fontWeight: 700, color: '#9a3412', display: 'block', marginBottom: 4 }}>
+                  <label className="text-xs font-bold text-amber-800 dark:text-amber-300 block mb-1">
                     Next Expected Requirement Date
                   </label>
                   <input
@@ -2485,9 +2417,9 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
 
             {/* When Re-visit is Scheduled */}
             {orderFollowupOutcome === 'RESCHEDULED' && (
-              <div style={{ marginTop: 12, padding: 12, background: '#f0f9ff', borderRadius: 8, border: '1px solid #bae6fd' }}>
-                <div style={{ marginBottom: 10 }}>
-                  <label style={{ fontSize: 12, fontWeight: 700, color: '#0369a1', display: 'block', marginBottom: 4 }}>
+              <div className="mt-3 p-3 bg-sky-500/10 rounded-lg border border-solid border-sky-500/25">
+                <div className="mb-2.5">
+                  <label className="text-xs font-bold text-sky-700 dark:text-sky-300 block mb-1">
                     Re-visit Scheduled Reason *
                   </label>
                   <select
@@ -2502,7 +2434,7 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
                   </select>
                 </div>
                 <div>
-                  <label style={{ fontSize: 12, fontWeight: 700, color: '#0369a1', display: 'block', marginBottom: 4 }}>
+                  <label className="text-xs font-bold text-sky-700 dark:text-sky-300 block mb-1">
                     Re-visit Date & Time (IST) *
                   </label>
                   <input
@@ -2511,7 +2443,7 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
                     value={nextFollowup}
                     onChange={(e) => onNextFollowupChange(e.target.value)}
                   />
-                  <div className={styles.quickPresetRow} style={{ marginTop: 6 }}>
+                  <div className={`${styles.quickPresetRow} mt-1.5!`}>
                     <button type="button" onClick={() => onNextFollowupChange(buildISTFollowupPreset(1))}>+1 Day (11 AM)</button>
                     <button type="button" onClick={() => onNextFollowupChange(buildISTFollowupPreset(3))}>+3 Days (11 AM)</button>
                     <button type="button" onClick={() => onNextFollowupChange(buildISTFollowupPreset(7))}>Next Week</button>
@@ -2522,8 +2454,8 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
 
             {/* When Counter is Closed */}
             {orderFollowupOutcome === 'CLOSED' && (
-              <div style={{ marginTop: 12, padding: 12, background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
-                <label style={{ fontSize: 12, fontWeight: 700, color: '#475569', display: 'block', marginBottom: 4 }}>
+              <div className="mt-3 p-3 bg-raised rounded-lg border border-solid border-line">
+                <label className="text-xs font-bold text-muted block mb-1">
                   Counter / Shop Status *
                 </label>
                 <select
@@ -2539,13 +2471,12 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
               </div>
             )}
 
-            <div style={{ marginTop: 12 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                <label style={{ fontSize: 12.5, fontWeight: 700, color: '#334155' }}>Order Discussion & Notes</label>
+            <div className="mt-3">
+              <div className="flex justify-between items-center mb-1.5">
+                <label className="text-[12.5px] font-bold text-ink">Order Discussion & Notes</label>
                 <button
                   type="button"
-                  className={styles.walkinBtn}
-                  style={isListening ? { background: '#fef2f2', borderColor: '#fecaca', color: '#dc2626' } : undefined}
+                  className={`${styles.walkinBtn} ${isListening ? 'bg-rose-500/15! border-rose-500/35! text-rose-700! dark:text-rose-300!' : ''}`}
                   onClick={onToggleVoice}
                 >
                   {isListening ? <MicOff size={13} aria-hidden="true" /> : <Mic size={13} aria-hidden="true" />}
@@ -2565,18 +2496,18 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
 
         {/* 4C. SERVICE & COMPLAINT ISSUES (PARTY MASTER VS END CUSTOMER) */}
         {visitType === 'Service for NSMLR Product' && (
-          <div style={{ marginTop: 14 }}>
+          <div className="mt-3.5">
             <div className={styles.locationFetchNotice}>
               <span>GPS Location will be fetched automatically before submit</span>
-              <div style={{ display: 'flex', gap: 6, color: '#0284c7' }}>
+              <div className="flex gap-1.5 text-sky-600 dark:text-sky-400">
                 <Navigation size={15} aria-hidden="true" />
                 <MapPin size={15} aria-hidden="true" />
               </div>
             </div>
 
             {/* Target Scope Switcher (Party vs End Customer) */}
-            <div style={{ marginBottom: 12 }}>
-              <label style={{ fontSize: 12.5, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 6 }}>
+            <div className="mb-3">
+              <label className="text-[12.5px] font-bold text-ink block mb-1.5">
                 Whose Complaint / Service Issue is this? *
               </label>
               <div className={styles.complaintScopeSelector}>
@@ -2602,14 +2533,14 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
             </div>
 
             {/* Machine & Chassis Details */}
-            <div style={{ padding: 12, background: '#f8fafc', borderRadius: 10, border: '1px solid #e2e8f0', marginBottom: 14 }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: '#0284c7', marginBottom: 8 }}>
+            <div className="p-3 bg-raised rounded-[10px] border border-solid border-line mb-3.5">
+              <div className="text-xs font-bold text-sky-700 dark:text-sky-300 mb-2">
                 {complaintTargetType === 'END_CUSTOMER' ? '🚜 Machine & Owner Identification' : '🏢 Dealership Identification'}
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label style={{ fontSize: 11.5, fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}>
+                  <label className="text-[11.5px] font-semibold text-muted block mb-1">
                     Product / Machine Model *
                   </label>
                   <input
@@ -2621,7 +2552,7 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
                   />
                 </div>
                 <div>
-                  <label style={{ fontSize: 11.5, fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}>
+                  <label className="text-[11.5px] font-semibold text-muted block mb-1">
                     Chassis / Serial Number
                   </label>
                   <input
@@ -2636,8 +2567,8 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
             </div>
 
             {/* Complaint Ticket Stage */}
-            <div style={{ marginBottom: 12 }}>
-              <label style={{ fontSize: 12.5, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 6 }}>
+            <div className="mb-3">
+              <label className="text-[12.5px] font-bold text-ink block mb-1.5">
                 Complaint Ticket Stage (C01 - C06) *
               </label>
               <select
@@ -2655,8 +2586,8 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
             </div>
 
             {/* Work Resolution Outcome */}
-            <div style={{ marginBottom: 12 }}>
-              <label style={{ fontSize: 12.5, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 6 }}>
+            <div className="mb-3">
+              <label className="text-[12.5px] font-bold text-ink block mb-1.5">
                 Resolution Outcome *
               </label>
               <div className={styles.modeGrid}>
@@ -2683,8 +2614,8 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
               </div>
             </div>
 
-            <div style={{ marginBottom: 12 }}>
-              <label style={{ fontSize: 12.5, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 6 }}>
+            <div className="mb-3">
+              <label className="text-[12.5px] font-bold text-ink block mb-1.5">
                 Status Description *
               </label>
               <select
@@ -2701,8 +2632,8 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
               </select>
             </div>
 
-            <div style={{ marginBottom: 14 }}>
-              <label style={{ fontSize: 12.5, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 6 }}>
+            <div className="mb-3.5">
+              <label className="text-[12.5px] font-bold text-ink block mb-1.5">
                 Service Engineer Remarks *
               </label>
               <textarea
@@ -2714,13 +2645,13 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
               />
             </div>
 
-            <div style={{ marginBottom: 14 }}>
-              <label style={{ fontSize: 12.5, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 6 }}>
+            <div className="mb-3.5">
+              <label className="text-[12.5px] font-bold text-ink block mb-1.5">
                 Solved Proof / Job Card Photo *
               </label>
               <label className={styles.photoProofBox}>
-                <Camera size={26} color="#0284c7" aria-hidden="true" />
-                <span style={{ fontSize: 13, fontWeight: 700, color: '#0284c7' }}>
+                <Camera size={26} color="var(--spc-view-info)" aria-hidden="true" />
+                <span className="text-[13px] font-bold text-sky-600 dark:text-sky-400">
                   {isWatermarking ? 'Stamping Watermark...' : 'Add Photo!'}
                 </span>
                 <input
@@ -2728,13 +2659,13 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
                   accept="image/*"
                   capture="environment"
                   onChange={onCapturePhoto}
-                  style={{ display: 'none' }}
+                  className="hidden"
                   disabled={isWatermarking}
                 />
               </label>
 
               {photos.length > 0 && (
-                <div className={styles.photoStrip} style={{ marginTop: 10 }}>
+                <div className={`${styles.photoStrip} mt-2.5`}>
                   {photos.map((p, idx) => (
                     <div key={idx} className={styles.photoThumb}>
                       <img src={p.url} alt={`Service proof ${idx + 1}`} />
@@ -2748,7 +2679,7 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
             </div>
 
             <div className={styles.toggleContainer}>
-              <span style={{ fontSize: 13, fontWeight: 700, color: '#334155' }}>
+              <span className="text-[13px] font-bold text-ink">
                 Follow Up Required {isComplaintIncomplete ? '(Mandatory)' : ''}
               </span>
               <label className={styles.switchToggle}>
@@ -2762,8 +2693,8 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
             </div>
 
             {(hasFollowUp || isComplaintIncomplete) && (
-              <div style={{ marginTop: 10, padding: 10, background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
-                <label style={{ fontSize: 11.5, fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}>
+              <div className="mt-2.5 p-2.5 bg-raised rounded-lg border border-solid border-line">
+                <label className="text-[11.5px] font-semibold text-muted block mb-1">
                   Follow-up Date & Time (IST) *
                 </label>
                 <input
@@ -2779,14 +2710,14 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
 
         {/* 4D. MATERIAL CHECKING WORKFLOW */}
         {visitType === 'Material Checking and Receiving' && (
-          <div style={{ marginTop: 14 }}>
+          <div className="mt-3.5">
             <div className={styles.locationFetchNotice}>
               <span>Delivery location validation active</span>
-              <MapPin size={15} color="#0284c7" aria-hidden="true" />
+              <MapPin size={15} color="var(--spc-view-info)" aria-hidden="true" />
             </div>
 
-            <div style={{ marginBottom: 12 }}>
-              <label style={{ fontSize: 12.5, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 6 }}>
+            <div className="mb-3">
+              <label className="text-[12.5px] font-bold text-ink block mb-1.5">
                 Inspection Status *
               </label>
               <select
@@ -2801,8 +2732,8 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
               </select>
             </div>
 
-            <div style={{ marginBottom: 12 }}>
-              <label style={{ fontSize: 12.5, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 6 }}>
+            <div className="mb-3">
+              <label className="text-[12.5px] font-bold text-ink block mb-1.5">
                 Challan / Invoice Number
               </label>
               <input
@@ -2814,13 +2745,13 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
               />
             </div>
 
-            <div style={{ marginBottom: 14 }}>
-              <label style={{ fontSize: 12.5, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 6 }}>
+            <div className="mb-3.5">
+              <label className="text-[12.5px] font-bold text-ink block mb-1.5">
                 Challan / POD Photo Proof
               </label>
               <label className={styles.photoProofBox}>
-                <Camera size={26} color="#0284c7" aria-hidden="true" />
-                <span style={{ fontSize: 13, fontWeight: 700, color: '#0284c7' }}>
+                <Camera size={26} color="var(--spc-view-info)" aria-hidden="true" />
+                <span className="text-[13px] font-bold text-sky-600 dark:text-sky-400">
                   {isWatermarking ? 'Stamping Watermark...' : 'Upload POD / Challan Photo'}
                 </span>
                 <input
@@ -2828,13 +2759,13 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
                   accept="image/*"
                   capture="environment"
                   onChange={onCapturePhoto}
-                  style={{ display: 'none' }}
+                  className="hidden"
                   disabled={isWatermarking}
                 />
               </label>
 
               {photos.length > 0 && (
-                <div className={styles.photoStrip} style={{ marginTop: 10 }}>
+                <div className={`${styles.photoStrip} mt-2.5`}>
                   {photos.map((p, idx) => (
                     <div key={idx} className={styles.photoThumb}>
                       <img src={p.url} alt={`POD proof ${idx + 1}`} />
@@ -2847,8 +2778,8 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
               )}
             </div>
 
-            <div style={{ marginTop: 12 }}>
-              <label style={{ fontSize: 12.5, fontWeight: 700, color: '#334155', display: 'block', marginBottom: 6 }}>
+            <div className="mt-3">
+              <label className="text-[12.5px] font-bold text-ink block mb-1.5">
                 Inspection Notes / Observations
               </label>
               <textarea
@@ -2864,28 +2795,17 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
 
         {/* 5. Collapsible Advanced Settings (Custom Forms) */}
         {customForms?.length > 0 && (
-          <div style={{ marginTop: 16, borderTop: '1px dashed #cbd5e1', paddingTop: 10 }}>
+          <div className="mt-4 border-t border-dashed border-line pt-2.5">
             <button
               type="button"
               onClick={() => setShowAdvancedPipeline(prev => !prev)}
-              style={{
-                background: 'none',
-                border: 'none',
-                fontSize: 12,
-                fontWeight: 600,
-                color: '#0284c7',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 4,
-                padding: 0
-              }}
+              className="bg-transparent border-0 text-xs font-semibold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer flex items-center gap-1 p-0"
             >
               <span>{showAdvancedPipeline ? '▼ Hide Assigned Custom Form' : '▶ Attach Assigned Custom Form'}</span>
             </button>
 
             {showAdvancedPipeline && (
-              <div style={{ marginTop: 10, padding: 12, background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
+              <div className="mt-2.5 p-3 bg-raised rounded-lg border border-solid border-line">
                 <span className={styles.sectionLabel}>Select Custom Form</span>
                 <select className={styles.formSelect} value={selectedFormId} onChange={(e) => onSelectedFormChange(e.target.value)}>
                   {customForms.map((f) => (
@@ -2898,7 +2818,7 @@ export const ConsoleActiveVisitView = memo(function ConsoleActiveVisitView({
         )}
 
         {/* 6. Big Orange / Red Action Button (CHECK OUT) */}
-        <div style={{ marginTop: 20 }}>
+        <div className="mt-5">
           <button
             type="button"
             className={styles.orangeCheckOutBtn}

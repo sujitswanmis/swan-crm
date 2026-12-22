@@ -1,5 +1,7 @@
 'use client';
 
+import styles from '@/components/Sales/SalesWorkspace.module.css';
+import { initialPageSize } from '@/components/Sales/SalesDataTable';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -177,14 +179,7 @@ function resolveBillingRouteAndHub(party) {
 
 const normalizeFilterVal = (val) => String(val || '').trim().toLowerCase();
 
-const FILTER_SELECT_STYLE = {
-  padding: '0.5rem 0.75rem',
-  background: 'var(--bg-primary)',
-  border: '1px solid var(--border-light)',
-  borderRadius: '8px',
-  color: 'var(--text-primary)',
-  fontSize: '0.82rem',
-};
+const FILTER_SELECT_CLASS = 'px-3 py-2 bg-canvas border border-solid border-line rounded-lg text-ink text-[0.82rem] outline-none focus:border-accent transition';
 
 function uniqueNonEmpty(values) {
   const seen = new Set();
@@ -309,16 +304,16 @@ function MonthlySavePreview({ title, operation, data }) {
       ['Callback', formatMonthlyCallback(data)], ['Notes', data.notes]];
   }
   return (
-    <section style={{ padding: '0.85rem', border: '1px solid var(--border-light)', borderRadius: '8px', minWidth: 0, overflowWrap: 'anywhere' }}>
-      <h4 style={{ margin: '0 0 0.5rem' }}>{title}</h4>
-      {data ? <dl style={{ margin: 0, display: 'grid', gap: '0.45rem', fontSize: '0.8rem' }}>
+    <section className="p-3.5 border border-solid border-line rounded-lg min-w-0 break-words">
+      <h4 className="m-0 mb-2 text-sm font-bold text-ink">{title}</h4>
+      {data ? <dl className="m-0 grid gap-2 text-[0.8rem]">
         {fields.map(([label, value]) => (
           <div key={label}>
-            <dt style={{ color: 'var(--text-secondary)' }}>{label}</dt>
-            <dd style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{value || '—'}</dd>
+            <dt className="text-muted">{label}</dt>
+            <dd className="m-0 whitespace-pre-wrap text-ink">{value || '—'}</dd>
           </div>
         ))}
-      </dl> : <p style={{ margin: 0, fontSize: '0.8rem' }}>No saved record</p>}
+      </dl> : <p className="m-0 text-[0.8rem] text-muted">No saved record</p>}
     </section>
   );
 }
@@ -329,11 +324,7 @@ function sendMonthlyHealthSave(entry) {
   return save(entry.payload, entry.tenantId, entry.branchFilter, sync);
 }
 
-const outcomeFieldStyle = {
-  display: 'block', width: '100%', marginTop: '0.35rem', padding: '0.55rem',
-  color: 'var(--text-primary)', background: 'var(--bg-primary)',
-  border: '1px solid var(--border-light)', borderRadius: '6px', font: 'inherit',
-};
+const OUTCOME_FIELD_CLASS = 'block w-full mt-1.5 p-2 text-ink bg-canvas border border-solid border-line rounded-md text-[inherit] outline-none focus:border-accent transition';
 
 function StarRatingInput({
   label,
@@ -359,53 +350,35 @@ function StarRatingInput({
   };
 
   return (
-    <div style={{
-      background: 'var(--bg-primary)',
-      border: value === 0 ? '1.5px dashed rgba(245,158,11,0.35)' : `1px solid ${theme.border}`,
-      borderRadius: '10px',
-      padding: '0.7rem 0.85rem',
-      display: 'flex',
-      flexDirection: 'column',
-      gap: '0.35rem',
-      transition: 'border-color 0.2s ease, background 0.2s ease'
-    }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-          {Icon && <Icon size={15} style={{ color: value > 0 ? theme.color : 'var(--text-secondary)' }} />}
-          <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+    <div
+      style={value > 0 ? { borderColor: theme.border } : undefined}
+      className={`bg-canvas rounded-[10px] px-3.5 py-2.5 flex flex-col gap-1.5 transition-colors ${
+        value === 0 ? 'border-[1.5px] border-dashed border-amber-500/35' : 'border border-solid'
+      }`}
+    >
+      <div className="flex justify-between items-center gap-2">
+        <div className="flex items-center gap-1.5">
+          {Icon && <Icon size={15} style={value > 0 ? { color: theme.color } : undefined} className={value > 0 ? 'shrink-0' : 'text-muted shrink-0'} />}
+          <span className="text-[0.8rem] font-bold text-ink">
             {label}
           </span>
         </div>
         {activeValue === 0 ? (
-          <span style={{
-            fontSize: '0.7rem',
-            fontWeight: 700,
-            color: '#f59e0b',
-            background: 'rgba(245,158,11,0.12)',
-            border: '1px solid rgba(245,158,11,0.3)',
-            padding: '0.15rem 0.45rem',
-            borderRadius: '5px'
-          }}>
+          <span className="text-[0.7rem] font-bold text-amber-600 dark:text-amber-400 bg-amber-500/12 border border-solid border-amber-500/30 px-2 py-0.5 rounded-[5px]">
             ⏳ Not Rated
           </span>
         ) : (
-          <span style={{
-            fontSize: '0.72rem',
-            fontWeight: 700,
-            color: theme.color,
-            background: theme.bg,
-            border: `1px solid ${theme.border}`,
-            padding: '0.15rem 0.45rem',
-            borderRadius: '5px',
-            transition: 'all 0.2s ease'
-          }}>
+          <span
+            style={{ color: theme.color, background: theme.bg, borderColor: theme.border }}
+            className="text-[0.72rem] font-bold border border-solid px-2 py-0.5 rounded-[5px] transition-all tabular-nums"
+          >
             {theme.tag}
           </span>
         )}
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.4rem', marginTop: '0.15rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+      <div className="flex items-center justify-between flex-wrap gap-1.5 mt-0.5">
+        <div className="flex items-center gap-1">
           {[1, 2, 3, 4, 5].map(star => {
             const isFilled = value > 0 && star <= value;
             return (
@@ -414,18 +387,10 @@ function StarRatingInput({
                 type="button"
                 disabled={disabled}
                 onClick={() => onChange(star)}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  padding: '2px',
-                  cursor: disabled ? 'default' : 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  transform: value === star ? 'scale(1.2)' : 'scale(1)',
-                  transition: 'transform 0.15s ease, color 0.15s ease',
-                  color: isFilled ? theme.color : 'var(--border-light, #475569)'
-                }}
+                style={isFilled ? { color: theme.color } : undefined}
+                className={`bg-transparent border-0 p-0.5 flex items-center justify-center transition-transform ${
+                  disabled ? 'cursor-default' : 'cursor-pointer'
+                } ${value === star ? 'scale-120' : 'scale-100'} ${isFilled ? '' : 'text-line-strong'}`}
                 title={`Click to rate ${star} Star`}
               >
                 <Star
@@ -438,13 +403,12 @@ function StarRatingInput({
             );
           })}
         </div>
-        <div style={{
-          fontSize: '0.7rem',
-          color: activeValue === 0 ? '#94a3b8' : theme.color,
-          fontWeight: activeValue === 0 ? 400 : 600,
-          fontStyle: activeValue === 0 ? 'italic' : 'normal',
-          transition: 'color 0.2s ease'
-        }}>
+        <div
+          style={activeValue > 0 ? { color: theme.color } : undefined}
+          className={`text-[0.7rem] transition-colors ${
+            activeValue === 0 ? 'text-muted font-normal italic' : 'font-semibold not-italic'
+          }`}
+        >
           {activeValue === 0 ? 'Click star to rate (1-5)' : starLabels[activeValue]}
         </div>
       </div>
@@ -508,7 +472,7 @@ export default function MonthlyHealthCheckModule({
     savingRef.current = saving;
   }, [saving]);
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
+  const [pageSize, setPageSize] = useState(initialPageSize);
   const [isExporting, setIsExporting] = useState(false);
   const [showExportMenu, setShowExportMenu] = useState(false);
 
@@ -540,7 +504,11 @@ export default function MonthlyHealthCheckModule({
     updated_by: 164,
     actions: 140
   };
-  const { columnWidths, handleResizeStart, resetColWidth, isResizing } = useTableColumnResize('monthly_health_table_widths_v2', defaultCols);
+  const minimums = {
+    partner_tier: 120, firm_contacts: 180, billing_hub: 120, location: 100, call_status: 125,
+    health_stars: 155, demand_plan: 120, party_suggestions: 125, updated_by: 105, actions: 130
+  };
+  const { columnWidths, handleResizeStart, resetColWidth, isResizing } = useTableColumnResize('monthly_health_table_widths_v2', defaultCols, minimums);
   const columnHandle = key => ({ columnKey: key, onResizeStart: handleResizeStart, onReset: resetColWidth, isResizing: isResizing(key) });
   const tableMinWidth = useMemo(
     () => Object.values(columnWidths).reduce((sum, w) => sum + (Number(w) || 140), 0),
@@ -1406,10 +1374,10 @@ export default function MonthlyHealthCheckModule({
 
   const hasSyncStatus = lastSyncedAt || (syncInfo && syncInfo.status !== 'synced') || pendingCount > 0 || reviewCount > 0;
   const headerActions = (
-    <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', gap: '0.45rem 0.75rem' }}>
+    <div data-spc-module-theme className="flex min-w-0 flex-wrap justify-end items-center gap-x-3 gap-y-2">
       {hasSyncStatus && (
-        <div role="status" style={{ minWidth: 0, color: 'var(--text-secondary)', fontSize: '0.75rem', textAlign: 'end', overflowWrap: 'anywhere' }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '0.25rem 0.65rem' }}>
+        <div role="status" className="min-w-0 text-muted text-xs text-end break-words tabular-nums">
+          <div className="flex flex-wrap justify-end gap-x-2.5 gap-y-1">
             {lastSyncedAt && (
               <span>
                 Last synced <time dateTime={lastSyncedAt.toISOString()}>{new Intl.DateTimeFormat('en-IN', {
@@ -1430,12 +1398,7 @@ export default function MonthlyHealthCheckModule({
         type="button"
         onClick={() => void loadData()}
         disabled={loading}
-        style={{
-          display: 'flex', alignItems: 'center', gap: '0.45rem', flexShrink: 0,
-          padding: '0.55rem 1rem', borderRadius: '8px', border: '1px solid var(--border-light)',
-          background: 'var(--bg-surface)', color: 'var(--text-primary)', fontWeight: 600, fontSize: '0.84rem',
-          cursor: loading ? 'not-allowed' : 'pointer',
-        }}
+        className="flex items-center gap-1.5 shrink-0 px-4 py-2 rounded-lg border border-solid border-line bg-surface hover:bg-raised text-ink font-semibold text-[0.84rem] cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 transition"
       >
         <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
         {loading ? 'Refreshing...' : 'Refresh'}
@@ -1444,13 +1407,13 @@ export default function MonthlyHealthCheckModule({
   );
 
   return (
-    <div>
+    <div data-spc-module-theme className={styles.workspace}>
       {headerTarget && createPortal(headerActions, headerTarget)}
       {headerTarget === undefined && headerActions}
 
       {/* KPI Ribbon */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
-        <div className="bg-surface border border-line rounded-xl px-4 py-3.5 flex items-center gap-3 shadow-xs">
+      <div className={`${styles.metrics} ${styles.healthMetrics} grid gap-3 mb-4`}>
+        <div className="crm-saas-card min-w-0 px-4 py-3.5 flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-sky-500/15 text-sky-500 flex items-center justify-center shrink-0">
             <Calendar size={20} />
           </div>
@@ -1460,7 +1423,7 @@ export default function MonthlyHealthCheckModule({
           </div>
         </div>
 
-        <div className="bg-surface border border-line rounded-xl px-4 py-3.5 flex items-center gap-3 shadow-xs">
+        <div className="crm-saas-card min-w-0 px-4 py-3.5 flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0">
             <TrendingUp size={20} />
           </div>
@@ -1470,7 +1433,7 @@ export default function MonthlyHealthCheckModule({
           </div>
         </div>
 
-        <div className="bg-surface border border-line rounded-xl px-4 py-3.5 flex items-center gap-3 shadow-xs">
+        <div className="crm-saas-card min-w-0 px-4 py-3.5 flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-slate-500/15 text-slate-400 flex items-center justify-center shrink-0">
             <AlertTriangle size={20} />
           </div>
@@ -1482,36 +1445,37 @@ export default function MonthlyHealthCheckModule({
       </div>
 
       {/* Filter and Period Selection Bar */}
-      <div className="bg-surface px-4 py-3.5 rounded-xl mb-4 border border-line flex justify-between items-center flex-wrap gap-3">
+      <div className={`crm-saas-card ${styles.filters}`}>
         <div className="flex items-center gap-2.5 flex-1 min-w-[260px] max-w-[460px]">
           <div className="relative w-full">
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
             <input
               type="text"
+              aria-label="Search partners and contacts"
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
               placeholder="Search Partner Code, Firm, CP1/2/3, Hub, District..."
-              className="w-full py-2 pr-3 pl-9 bg-canvas border border-line rounded-lg text-ink text-[13px] outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"
+              className="w-full py-2 pr-3 pl-9 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"
             />
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className={styles.healthFilters}>
           {/* Period Selector */}
           <div className="flex items-center gap-1.5">
             <label className="text-xs text-muted font-semibold">Period:</label>
             <input
               type="month"
-              value={period}
+              aria-label="Audit month" value={period}
               onChange={e => setPeriod(e.target.value)}
-              className="px-2.5 py-1.5 bg-canvas border border-line rounded-lg text-ink text-[13px] font-semibold outline-none focus:border-accent transition"
+              className="px-2.5 py-1.5 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] font-semibold tabular-nums outline-none focus:border-accent transition"
             />
           </div>
 
           <select
-            value={riskFilter}
+            aria-label="Audit status" value={riskFilter}
             onChange={e => setRiskFilter(e.target.value)}
-            style={FILTER_SELECT_STYLE}
+            className={FILTER_SELECT_CLASS}
           >
             <option value="ALL">All Network Partners</option>
             <option value="AUDITED_ONLY">✓ Feedbacked / Audited</option>
@@ -1523,9 +1487,9 @@ export default function MonthlyHealthCheckModule({
           </select>
 
           <select
-            value={tierFilter}
+            aria-label="Channel tier" value={tierFilter}
             onChange={e => setTierFilter(e.target.value)}
-            style={FILTER_SELECT_STYLE}
+            className={FILTER_SELECT_CLASS}
             title="Filter by Channel Tier"
           >
             <option value="ALL">All Channel Tiers</option>
@@ -1535,9 +1499,9 @@ export default function MonthlyHealthCheckModule({
           </select>
 
           <select
-            value={stateFilter}
+            aria-label="State" value={stateFilter}
             onChange={e => handleStateFilterChange(e.target.value)}
-            style={FILTER_SELECT_STYLE}
+            className={FILTER_SELECT_CLASS}
             title="Filter by State"
           >
             <option value="ALL">All States ({availableStates.length})</option>
@@ -1547,15 +1511,11 @@ export default function MonthlyHealthCheckModule({
           </select>
 
           <select
+            aria-label="District"
             value={stateFilter === 'ALL' ? 'ALL' : districtFilter}
             onChange={e => setDistrictFilter(e.target.value)}
             disabled={stateFilter === 'ALL'}
-            style={{
-              ...FILTER_SELECT_STYLE,
-              color: stateFilter === 'ALL' ? 'var(--text-secondary)' : 'var(--text-primary)',
-              opacity: stateFilter === 'ALL' ? 0.65 : 1,
-              cursor: stateFilter === 'ALL' ? 'not-allowed' : 'pointer',
-            }}
+            className={`${FILTER_SELECT_CLASS} ${stateFilter === 'ALL' ? 'text-muted opacity-65 cursor-not-allowed' : 'text-ink cursor-pointer'}`}
             title={stateFilter === 'ALL' ? 'Select a State first to filter by District' : `Filter by District in ${stateFilter}`}
           >
             <option value="ALL">
@@ -1567,9 +1527,9 @@ export default function MonthlyHealthCheckModule({
           </select>
 
           <select
-            value={billingRouteFilter}
+            aria-label="Billing route" value={billingRouteFilter}
             onChange={e => handleBillingRouteFilterChange(e.target.value)}
-            style={FILTER_SELECT_STYLE}
+            className={FILTER_SELECT_CLASS}
             title="Filter by Billing Route"
           >
             <option value="ALL">All Billing Routes</option>
@@ -1579,9 +1539,9 @@ export default function MonthlyHealthCheckModule({
           </select>
 
           <select
-            value={hubFilter}
+            aria-label="Billing hub" value={hubFilter}
             onChange={e => setHubFilter(e.target.value)}
-            style={{ ...FILTER_SELECT_STYLE, maxWidth: '210px' }}
+            className={`${FILTER_SELECT_CLASS} max-w-[210px]`}
             title="Filter by Billing Hub"
           >
             <option value="ALL">All Hubs ({availableHubs.length})</option>
@@ -1594,19 +1554,7 @@ export default function MonthlyHealthCheckModule({
             <button
               type="button"
               onClick={clearAllFilters}
-              style={{
-                padding: '0.45rem 0.7rem',
-                background: 'rgba(239, 68, 68, 0.08)',
-                border: '1px solid rgba(239, 68, 68, 0.3)',
-                borderRadius: '8px',
-                color: '#ef4444',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                cursor: 'pointer',
-                fontSize: '0.8rem',
-                fontWeight: 600
-              }}
+              className="px-3 py-1.5 bg-red-500/10 hover:bg-red-500/15 border border-solid border-red-500/30 rounded-lg text-red-600 dark:text-red-400 flex items-center gap-1.5 cursor-pointer text-[0.8rem] font-semibold transition-colors"
               title="Clear all active filters"
             >
               <RotateCcw size={12} />
@@ -1615,24 +1563,12 @@ export default function MonthlyHealthCheckModule({
           )}
 
           {/* Export Dropdown Menu */}
-          <div style={{ position: 'relative' }} onClick={e => e.stopPropagation()}>
+          <div className="relative" onClick={e => e.stopPropagation()}>
             <button
               type="button"
               onClick={() => setShowExportMenu(prev => !prev)}
               disabled={isExporting || filteredQueue.length === 0}
-              style={{
-                padding: '0.5rem 0.85rem',
-                background: 'linear-gradient(135deg, rgba(16,185,129,0.15) 0%, rgba(5,150,105,0.2) 100%)',
-                border: '1px solid rgba(16,185,129,0.4)',
-                borderRadius: '8px',
-                color: '#10b981',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.45rem',
-                cursor: (isExporting || filteredQueue.length === 0) ? 'not-allowed' : 'pointer',
-                fontSize: '0.82rem',
-                fontWeight: 700
-              }}
+              className="px-3.5 py-2 bg-emerald-500/15 hover:bg-emerald-500/25 border border-solid border-emerald-500/40 rounded-lg text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 text-[0.82rem] font-bold transition-colors"
               title="Export partner health checks to Excel or CSV"
             >
               <Download size={13} />
@@ -1641,70 +1577,22 @@ export default function MonthlyHealthCheckModule({
             </button>
 
             {showExportMenu && (
-              <div
-                style={{
-                  position: 'absolute',
-                  right: 0,
-                  top: 'calc(100% + 5px)',
-                  zIndex: 50,
-                  background: 'var(--bg-surface)',
-                  border: '1px solid var(--border-light)',
-                  borderRadius: '8px',
-                  boxShadow: '0 8px 24px rgba(0,0,0,0.35)',
-                  padding: '0.35rem',
-                  minWidth: '160px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '0.2rem'
-                }}
-              >
+              <div className="absolute right-0 top-[calc(100%+5px)] z-50 bg-surface border border-solid border-line rounded-lg shadow-[0_8px_24px_rgba(0,0,0,0.35)] p-1.5 min-w-[160px] flex flex-col gap-0.5">
                 <button
                   type="button"
                   onClick={exportToExcel}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.5rem',
-                    padding: '0.5rem 0.75rem',
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.82rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    borderRadius: '6px',
-                    textAlign: 'left',
-                    width: '100%'
-                  }}
-                  onMouseEnter={e => e.currentTarget.style.background = 'rgba(16,185,129,0.12)'}
-                  onMouseLeave={e => e.currentTarget.style.background = 'none'}
+                  className="flex items-center gap-2 px-3 py-2 bg-transparent hover:bg-emerald-500/12 border-0 text-ink text-[0.82rem] font-semibold cursor-pointer rounded-md text-left w-full transition-colors"
                 >
-                  <FileSpreadsheet size={15} style={{ color: '#10b981' }} />
+                  <FileSpreadsheet size={15} className="text-emerald-500 shrink-0" />
                   <span>Excel (.xlsx)</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={exportToCSV}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.5rem',
-                    padding: '0.5rem 0.75rem',
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.82rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    borderRadius: '6px',
-                    textAlign: 'left',
-                    width: '100%'
-                  }}
-                  onMouseEnter={e => e.currentTarget.style.background = 'rgba(56,189,248,0.12)'}
-                  onMouseLeave={e => e.currentTarget.style.background = 'none'}
+                  className="flex items-center gap-2 px-3 py-2 bg-transparent hover:bg-sky-500/12 border-0 text-ink text-[0.82rem] font-semibold cursor-pointer rounded-md text-left w-full transition-colors"
                 >
-                  <FileText size={15} style={{ color: '#38bdf8' }} />
+                  <FileText size={15} className="text-sky-400 shrink-0" />
                   <span>CSV (.csv)</span>
                 </button>
               </div>
@@ -1714,64 +1602,60 @@ export default function MonthlyHealthCheckModule({
       </div>
 
       {/* Table with Resizable Columns and Sticky Header */}
-      <div style={{
-        background: 'var(--bg-surface)',
-        borderRadius: '12px',
-        border: '1px solid var(--border-light)',
-        overflow: 'hidden',
-        display: 'flex',
-        flexDirection: 'column'
-      }}>
-        <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 310px)', minHeight: '380px', width: '100%' }}>
-          <table style={{ width: '100%', minWidth: `${tableMinWidth}px`, tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.84rem' }}>
-            <thead style={{ position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)' }}>
-              <tr style={{ background: 'var(--bg-surface)', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)' }}>
-                <th style={{ width: `${columnWidths.partner_tier}px`, whiteSpace: 'nowrap', padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
+      <div className="crm-saas-card min-w-0 flex flex-col overflow-hidden">
+        <div className={`${styles.viewport} max-h-[max(16rem,calc(100dvh-310px))]`}>
+          <table
+            data-column-resize-managed="true"
+            style={{ minWidth: `${tableMinWidth}px` }}
+            className="w-full table-fixed border-collapse text-left text-[0.84rem]"
+          >
+            <thead className="sticky top-0 z-10 bg-surface">
+              <tr className="bg-surface border-0 border-b border-solid border-line text-muted">
+                <th style={{ width: columnWidths.partner_tier, minWidth: minimums.partner_tier }} className="whitespace-nowrap px-4 py-3.5 sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] font-semibold">
                   Party Code &amp; Tier
                   <ColumnResizer {...columnHandle('partner_tier')} />
                 </th>
-                <th style={{ width: `${columnWidths.firm_contacts}px`, whiteSpace: 'nowrap', padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
+                <th style={{ width: columnWidths.firm_contacts, minWidth: minimums.firm_contacts }} className="whitespace-nowrap px-4 py-3.5 sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] font-semibold">
                   Firm Name &amp; Contact Details
                   <ColumnResizer {...columnHandle('firm_contacts')} />
                 </th>
-                <th style={{ width: `${columnWidths.billing_hub}px`, whiteSpace: 'nowrap', padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
+                <th style={{ width: columnWidths.billing_hub, minWidth: minimums.billing_hub }} className="whitespace-nowrap px-4 py-3.5 sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] font-semibold">
                   Billing Route &amp; Hub
                   <ColumnResizer {...columnHandle('billing_hub')} />
                 </th>
-                <th style={{ width: `${columnWidths.location}px`, whiteSpace: 'nowrap', padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
+                <th style={{ width: columnWidths.location, minWidth: minimums.location }} className="whitespace-nowrap px-4 py-3.5 sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] font-semibold">
                   Location
                   <ColumnResizer {...columnHandle('location')} />
                 </th>
-                <th style={{ width: `${columnWidths.call_status}px`, whiteSpace: 'nowrap', padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
+                <th style={{ width: columnWidths.call_status, minWidth: minimums.call_status }} className="whitespace-nowrap px-4 py-3.5 sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] font-semibold">
                   Status &amp; Sub Status
                   <ColumnResizer {...columnHandle('call_status')} />
                 </th>
-                <th style={{ width: `${columnWidths.health_stars}px`, whiteSpace: 'nowrap', padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
+                <th style={{ width: columnWidths.health_stars, minWidth: minimums.health_stars }} className="whitespace-nowrap px-4 py-3.5 sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] font-semibold">
                   6-Dim Health Score
                   <ColumnResizer {...columnHandle('health_stars')} />
                 </th>
-                <th style={{ width: `${columnWidths.demand_plan}px`, whiteSpace: 'nowrap', padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
+                <th style={{ width: columnWidths.demand_plan, minWidth: minimums.demand_plan }} className="whitespace-nowrap px-4 py-3.5 sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] font-semibold">
                   Demand Plan
                   <ColumnResizer {...columnHandle('demand_plan')} />
                 </th>
-                <th style={{ width: `${columnWidths.party_suggestions}px`, whiteSpace: 'nowrap', padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
+                <th style={{ width: columnWidths.party_suggestions, minWidth: minimums.party_suggestions }} className="whitespace-nowrap px-4 py-3.5 sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] font-semibold">
                   Party Suggestions
                   <ColumnResizer {...columnHandle('party_suggestions')} />
                 </th>
-                <th style={{ width: `${columnWidths.updated_by}px`, whiteSpace: 'nowrap', padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
+                <th style={{ width: columnWidths.updated_by, minWidth: minimums.updated_by }} className="whitespace-nowrap px-4 py-3.5 sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] font-semibold">
                   Updated By
                   <ColumnResizer {...columnHandle('updated_by')} />
                 </th>
-                <th style={{ width: `${columnWidths.actions}px`, whiteSpace: 'nowrap', padding: '0.85rem 1rem', textAlign: 'center', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
+                <th style={{ minWidth: minimums.actions }} className="whitespace-nowrap px-4 py-3.5 text-center sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] font-semibold">
                   Audit Action
-                  <ColumnResizer {...columnHandle('actions')} />
                 </th>
               </tr>
             </thead>
             <tbody>
               {filteredQueue.length === 0 ? (
                 <tr>
-                  <td colSpan="10" style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                  <td colSpan="10" className="p-12 text-center text-muted">
                     {syncInfo?.status === 'denied' || syncInfo?.status === 'unavailable'
                       ? (syncInfo.message || 'Unable to load Monthly Health Checks for your current workspace scope.')
                       : 'No channel partners found for the selected month and filter.'}
@@ -1795,59 +1679,40 @@ export default function MonthlyHealthCheckModule({
                   const callStatus = resolveHealthCallStatus(item);
 
                   return (
-                    <tr key={item.party_id} style={{ borderBottom: '1px solid var(--border-light)' }}>
+                    <tr key={item.party_id} className="border-0 border-b border-solid border-line hover:bg-raised/50 transition-colors">
                       {/* 1. Party Code & Tier */}
-                      <td style={{ padding: '0.85rem 1rem', verticalAlign: 'top' }}>
-                        <div style={{ fontWeight: 800, color: isDist ? '#38bdf8' : isDealer ? '#34d399' : '#fbbf24', fontSize: '0.88rem', fontFamily: 'monospace' }}>
+                      <td className="px-4 py-3.5 align-top">
+                        <div className={`font-extrabold text-[0.88rem] font-mono tabular-nums ${
+                          isDist ? 'text-sky-600 dark:text-sky-400' : isDealer ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'
+                        }`}>
                           {partyCode}
                         </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.3rem', flexWrap: 'wrap' }}>
-                          <span style={{
-                            display: 'inline-block',
-                            fontSize: '0.68rem',
-                            fontWeight: 700,
-                            padding: '0.1rem 0.4rem',
-                            borderRadius: '4px',
-                            background: isDist ? 'rgba(56,189,248,0.2)' : isDealer ? 'rgba(16,185,129,0.2)' : 'rgba(245,158,11,0.2)',
-                            color: isDist ? '#38bdf8' : isDealer ? '#34d399' : '#fbbf24'
-                          }}>
+                        <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                          <span className={`inline-block text-[0.68rem] font-bold px-1.5 py-0.5 rounded ${
+                            isDist
+                              ? 'bg-sky-500/15 text-sky-600 dark:text-sky-400'
+                              : isDealer
+                              ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                              : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                          }`}>
                             {partyTier}
                           </span>
                           {branchTag && (
-                            <span style={{
-                              display: 'inline-block',
-                              fontSize: '0.66rem',
-                              fontWeight: 800,
-                              padding: '0.1rem 0.38rem',
-                              borderRadius: '4px',
-                              background: 'rgba(148,163,184,0.14)',
-                              color: 'var(--text-secondary)',
-                              border: '1px solid var(--border-light)'
-                            }}>
+                            <span className="inline-block text-[0.66rem] font-extrabold px-1.5 py-0.5 rounded bg-slate-500/12 text-muted border border-solid border-line">
                               {branchTag}
                             </span>
                           )}
                         </div>
-                        <div style={{ marginTop: '0.3rem' }}>
+                        <div className="mt-1">
                           <span
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '0.2rem',
-                              fontSize: '0.68rem',
-                              fontWeight: 800,
-                              padding: '0.12rem 0.45rem',
-                              borderRadius: '4px',
-                              background: opStatus.bg,
-                              color: opStatus.color,
-                              border: `1px solid ${opStatus.border}`
-                            }}
+                            style={{ background: opStatus.bg, color: opStatus.color, borderColor: opStatus.border }}
+                            className="inline-flex items-center gap-0.5 text-[0.68rem] font-extrabold px-2 py-0.5 rounded border border-solid"
                             title={`S08 Operational Status: ${opStatus.label}${opStatus.substage ? ' (' + opStatus.substage + ')' : ''}`}
                           >
                             {opStatus.label}
                           </span>
                           {opStatus.substage && (
-                            <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
+                            <div className="text-[0.68rem] text-muted mt-0.5">
                               {opStatus.substage}
                             </div>
                           )}
@@ -1855,34 +1720,28 @@ export default function MonthlyHealthCheckModule({
                       </td>
 
                       {/* 2. Firm Name & Contact Details (CP1 + CP2 + CP3 + Biz) */}
-                      <td style={{ padding: '0.85rem 1rem', verticalAlign: 'top' }}>
-                        <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.88rem', marginBottom: '0.35rem' }}>
+                      <td className="px-4 py-3.5 align-top">
+                        <div className="font-bold text-ink text-[0.88rem] mb-1.5">
                           {p?.firm_name || '—'}
                         </div>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.28rem' }}>
+                        <div className="flex flex-col gap-1">
                           {contacts.length === 0 ? (
-                            <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>No contact details</span>
+                            <span className="text-[0.75rem] text-muted">No contact details</span>
                           ) : (
                             contacts.map(entry => (
-                              <div key={entry.tag} style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap', lineHeight: 1.35 }}>
-                                <span style={{
-                                  fontSize: '0.64rem',
-                                  fontWeight: 800,
-                                  padding: '0.06rem 0.34rem',
-                                  borderRadius: '4px',
-                                  background: `${entry.color}20`,
-                                  color: entry.color,
-                                  border: `1px solid ${entry.color}40`,
-                                  flexShrink: 0
-                                }}>
+                              <div key={entry.tag} className="text-[0.74rem] text-muted flex items-center gap-1.5 flex-wrap leading-snug tabular-nums">
+                                <span
+                                  style={{ background: `${entry.color}20`, color: entry.color, borderColor: `${entry.color}40` }}
+                                  className="text-[0.64rem] font-extrabold px-1.5 py-0.5 rounded border border-solid shrink-0"
+                                >
                                   {entry.tag}
                                 </span>
-                                <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{entry.name}</span>
+                                <span className="font-semibold text-ink">{entry.name}</span>
                                 {entry.phones.map(num => (
                                   <MaskedPhoneDisplay key={`${entry.tag}-${num}`} phone={num} size="sm" />
                                 ))}
                                 {entry.emails.length > 0 && (
-                                  <span style={{ fontSize: '0.7rem', color: '#60a5fa', overflowWrap: 'anywhere' }}>
+                                  <span className="text-[0.7rem] text-blue-600 dark:text-blue-400 break-words">
                                     {entry.emails.join(', ')}
                                   </span>
                                 )}
@@ -1893,128 +1752,117 @@ export default function MonthlyHealthCheckModule({
                       </td>
 
                       {/* 3. Billing Route & Hub */}
-                      <td style={{ padding: '0.85rem 1rem', verticalAlign: 'top', fontSize: '0.8rem' }}>
-                        <span style={{
-                          display: 'inline-block',
-                          fontSize: '0.71rem',
-                          fontWeight: 700,
-                          padding: '0.15rem 0.48rem',
-                          borderRadius: '5px',
-                          background: routeInfo.bg,
-                          color: routeInfo.color,
-                          border: `1px solid ${routeInfo.border}`
-                        }}>
+                      <td className="px-4 py-3.5 align-top text-[0.8rem]">
+                        <span
+                          style={{ background: routeInfo.bg, color: routeInfo.color, borderColor: routeInfo.border }}
+                          className="inline-block text-[0.71rem] font-bold px-2 py-0.5 rounded-[5px] border border-solid"
+                        >
                           {routeInfo.label}
                         </span>
-                        <div style={{ fontWeight: 600, color: 'var(--text-primary)', marginTop: '0.35rem', fontSize: '0.78rem', overflowWrap: 'anywhere' }}>
+                        <div className="font-semibold text-ink mt-1.5 text-[0.78rem] break-words">
                           {routeInfo.primaryHub}
                         </div>
                         {routeInfo.secondaryHub && (
-                          <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginTop: '0.15rem', overflowWrap: 'anywhere' }}>
+                          <div className="text-[0.7rem] text-muted mt-0.5 break-words">
                             Dist: {routeInfo.secondaryHub}
                           </div>
                         )}
                       </td>
 
                       {/* 4. Location */}
-                      <td style={{ padding: '0.85rem 1rem', verticalAlign: 'top', fontSize: '0.82rem' }}>
-                        <div style={{ fontWeight: 600 }}>{p?.district_name || 'District'}</div>
-                        <div style={{ color: 'var(--text-secondary)' }}>{p?.state_name || 'State'}</div>
+                      <td className="px-4 py-3.5 align-top text-[0.82rem]">
+                        <div className="font-semibold text-ink">{p?.district_name || 'District'}</div>
+                        <div className="text-muted">{p?.state_name || 'State'}</div>
                       </td>
 
                       {/* 5. Status & Sub Status */}
-                      <td style={{ padding: '0.85rem 1rem', verticalAlign: 'top' }}>
-                        <span style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.28rem',
-                          fontSize: '0.72rem',
-                          fontWeight: 700,
-                          padding: '0.18rem 0.52rem',
-                          borderRadius: '5px',
-                          background: callStatus.theme.bg,
-                          color: callStatus.theme.color,
-                          border: `1px solid ${callStatus.theme.border}`
-                        }}>
+                      <td className="px-4 py-3.5 align-top">
+                        <span
+                          style={{ background: callStatus.theme.bg, color: callStatus.theme.color, borderColor: callStatus.theme.border }}
+                          className="inline-flex items-center gap-1 text-[0.72rem] font-bold px-2 py-0.5 rounded-[5px] border border-solid"
+                        >
                           <span>{callStatus.theme.icon}</span>
                           <span>{callStatus.statusLabel}</span>
                         </span>
-                        <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.3rem', overflowWrap: 'anywhere', lineHeight: 1.35 }}>
+                        <div className="text-[0.74rem] text-muted mt-1 break-words leading-snug tabular-nums">
                           {callStatus.subStatusLabel}
                         </div>
                         {callStatus.notes && (
-                          <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginTop: '0.2rem', fontStyle: 'italic', overflowWrap: 'anywhere' }}>
+                          <div className="text-[0.7rem] text-muted mt-0.5 italic break-words">
                             “{callStatus.notes}”
                           </div>
                         )}
                       </td>
 
                       {/* 6. 6-Dim Health Score */}
-                      <td style={{ padding: '0.85rem 1rem', verticalAlign: 'top' }}>
+                      <td className="px-4 py-3.5 align-top">
                         {a ? (
                           <div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.2rem', color: RATING_THEMES[a.rating_overall || 5]?.color || '#fbbf24' }}>
+                            <div
+                              style={{ color: RATING_THEMES[a.rating_overall || 5]?.color || '#fbbf24' }}
+                              className="flex items-center gap-0.5 tabular-nums"
+                            >
                               {'★'.repeat(a.rating_overall || 5)}
-                              <span style={{ color: 'var(--border-light, #475569)', opacity: 0.5 }}>{'☆'.repeat(5 - (a.rating_overall || 5))}</span>
-                              <span style={{ fontWeight: 800, color: 'var(--text-primary)', marginLeft: '0.3rem', fontSize: '0.85rem' }}>
+                              <span className="text-line-strong opacity-50">{'☆'.repeat(5 - (a.rating_overall || 5))}</span>
+                              <span className="font-extrabold text-ink ml-1.5 text-[0.85rem] tabular-nums">
                                 {a.rating_overall || 5}/5
                               </span>
                               {a.is_overall_manual && (
-                                <span style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', marginLeft: '0.25rem' }} title="Manual Override">
+                                <span className="text-[0.65rem] text-muted ml-1" title="Manual Override">
                                   ✏️
                                 </span>
                               )}
                             </div>
-                            <div style={{ fontSize: '0.71rem', color: 'var(--text-secondary)', marginTop: '0.25rem', lineHeight: '1.3' }}>
+                            <div className="text-[0.71rem] text-muted mt-1 leading-tight tabular-nums">
                               Ord: {a.rating_order || a.rating_order_delivery || 5}★ • Del: {a.rating_delivery || a.rating_order_delivery || 5}★ • QA: {a.rating_product_quality || 5}★
                               <br />
                               Bill: {a.rating_account_billing || 5}★ • Serv: {a.rating_services || a.rating_sales_support || 5}★ • Sales: {a.rating_sales_person || a.rating_sales_support || 5}★
                             </div>
                           </div>
                         ) : (
-                          <span style={{ color: 'var(--text-secondary)', fontStyle: 'italic', fontSize: '0.78rem' }}>
+                          <span className="text-muted italic text-[0.78rem]">
                             Audit Pending
                           </span>
                         )}
                       </td>
 
                       {/* 7. Demand Plan */}
-                      <td style={{ padding: '0.85rem 1rem', verticalAlign: 'top', fontSize: '0.8rem', overflowWrap: 'anywhere' }}>
+                      <td className="px-4 py-3.5 align-top text-[0.8rem] break-words">
                         {a?.next_month_demand_plan ? (
-                          <div style={{ fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'pre-wrap' }}>
+                          <div className="font-semibold text-ink whitespace-pre-wrap">
                             📦 {a.next_month_demand_plan}
                           </div>
                         ) : (
-                          <span style={{ color: 'var(--text-secondary)' }}>—</span>
+                          <span className="text-muted">—</span>
                         )}
                       </td>
 
                       {/* 8. Party Suggestions */}
-                      <td style={{ padding: '0.85rem 1rem', verticalAlign: 'top', fontSize: '0.78rem', overflowWrap: 'anywhere' }}>
+                      <td className="px-4 py-3.5 align-top text-[0.78rem] break-words">
                         {a?.dealer_suggestions ? (
-                          <div style={{ color: 'var(--text-primary)', whiteSpace: 'pre-wrap', lineHeight: 1.4 }}>
+                          <div className="text-ink whitespace-pre-wrap leading-relaxed">
                             💡 {a.dealer_suggestions}
                           </div>
                         ) : (
-                          <span style={{ color: 'var(--text-secondary)' }}>—</span>
+                          <span className="text-muted">—</span>
                         )}
                       </td>
 
                       {/* 9. Updated By */}
-                      <td style={{ padding: '0.85rem 1rem', verticalAlign: 'top', fontSize: '0.8rem' }}>
+                      <td className="px-4 py-3.5 align-top text-[0.8rem]">
                         {hasUpdateTime ? (
-                          <div style={{ overflowWrap: 'anywhere' }}>
-                            <strong>{item.updatedBy.name || 'Name unavailable'}</strong>
-                            <time dateTime={updateTime.toISOString()} style={{ display: 'block', marginTop: '0.2rem', color: 'var(--text-secondary)', fontSize: '0.73rem' }}>
+                          <div className="break-words">
+                            <strong className="text-ink">{item.updatedBy.name || 'Name unavailable'}</strong>
+                            <time dateTime={updateTime.toISOString()} className="block mt-0.5 text-muted text-[0.73rem] tabular-nums">
                               {auditDateTime.format(updateTime)} IST
                             </time>
                           </div>
-                        ) : <span style={{ color: 'var(--text-secondary)' }}>—</span>}
+                        ) : <span className="text-muted">—</span>}
                       </td>
 
                       {/* 10. Audit Action */}
-                      <td style={{ padding: '0.85rem 1rem', textAlign: 'center', verticalAlign: 'top' }}>
-                        {draft?.status === 'pending' && <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Pending Sync</span>}
+                      <td className="px-4 py-3.5 text-center align-top">
+                        {draft?.status === 'pending' && <span className="text-[0.75rem] text-muted">Pending Sync</span>}
                         {draft?.status === 'blocked' && (
                           <button
                             type="button"
@@ -2023,7 +1871,7 @@ export default function MonthlyHealthCheckModule({
                               setReviewError('');
                               setSelectedSaveForReview({ scopeKey, partyId: item.party_id, requestId: draft.requestId });
                             }}
-                            style={{ padding: '0.4rem 0.7rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer' }}
+                            className="px-3 py-1.5 rounded-md border border-solid border-line bg-canvas hover:bg-raised text-ink text-[0.78rem] font-bold cursor-pointer disabled:opacity-60 transition-colors"
                           >
                             Needs Review
                           </button>
@@ -2033,16 +1881,11 @@ export default function MonthlyHealthCheckModule({
                             type="button"
                             disabled={saving || item.period !== period}
                             onClick={() => openAuditModal(item)}
-                            style={{
-                              padding: '0.4rem 0.85rem',
-                              background: a ? 'rgba(59,130,246,0.15)' : 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
-                              border: a ? '1px solid #3b82f6' : 'none',
-                              color: a ? '#60a5fa' : '#fff',
-                              borderRadius: '6px',
-                              fontSize: '0.78rem',
-                              fontWeight: 700,
-                              cursor: 'pointer'
-                            }}
+                            className={`px-3.5 py-1.5 rounded-md text-[0.78rem] font-bold cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed transition ${
+                              a
+                                ? 'bg-sky-500/12 hover:bg-sky-500/20 border border-solid border-blue-500/50 text-sky-600 dark:text-sky-400'
+                                : 'border-0 bg-[var(--spc-view-action)] hover:opacity-95 text-white'
+                            }`}
                           >
                             {a ? 'Review Audit' : 'Conduct Audit'}
                           </button>
@@ -2067,34 +1910,54 @@ export default function MonthlyHealthCheckModule({
       </div>
 
       {reviewDraft && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'grid', placeItems: 'center', padding: '1rem', background: 'rgba(0,0,0,0.65)' }}>
-          <div role="dialog" aria-modal="true" aria-labelledby="monthly-save-review-title"
+        <div className={`${styles.backdrop} crm-saas-modal-backdrop z-[9999]`}>
+          <div
+            className={`crm-saas-modal ${styles.dialog} w-full max-w-[640px] max-h-[90vh] overflow-y-auto p-5 text-ink`}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="monthly-save-review-title"
             onKeyDown={event => { if (event.key === 'Escape' && !saving) setSelectedSaveForReview(null); }}
-            style={{ width: '100%', maxWidth: '640px', maxHeight: '90vh', overflowY: 'auto', padding: '1.1rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '12px', color: 'var(--text-primary)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' }}>
+          >
+            <div className="flex justify-between items-center gap-3">
               <div>
-                <h3 id="monthly-save-review-title" style={{ margin: 0 }}>Review pending save</h3>
-                <div style={{ marginTop: '0.25rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{reviewItem.party?.firm_name} · {period}</div>
+                <h3 id="monthly-save-review-title" className="m-0 text-base font-extrabold text-ink">Review pending save</h3>
+                <div className="mt-1 text-[0.8rem] text-muted tabular-nums">{reviewItem.party?.firm_name} · {period}</div>
               </div>
-              <button type="button" aria-label="Close pending save review" disabled={saving}
-                onClick={() => setSelectedSaveForReview(null)} style={{ border: 0, background: 'none', color: 'inherit', cursor: 'pointer', padding: '0.5rem' }}>✕</button>
+              <button
+                type="button"
+                aria-label="Close pending save review"
+                disabled={saving}
+                onClick={() => setSelectedSaveForReview(null)}
+                className="border-0 bg-transparent text-muted hover:text-ink cursor-pointer p-2 rounded-lg hover:bg-raised transition-colors"
+              >
+                ✕
+              </button>
             </div>
-            {reviewDraft.error && <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{reviewDraft.error}</p>}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '0.65rem', marginTop: '0.8rem' }}>
+            {reviewDraft.error && <p className="mt-2 mb-0 text-[0.8rem] text-muted">{reviewDraft.error}</p>}
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-2.5 mt-3">
               <MonthlySavePreview title="Saved on server" operation={reviewItem.audit ? 'audit' : 'outcome'} data={reviewItem.audit || reviewItem.pendingOutcome} />
               <MonthlySavePreview title="Pending draft" operation={reviewDraft.operation} data={reviewDraft.payload} />
             </div>
-            {reviewError && <p role="alert" style={{ fontSize: '0.8rem' }}>{reviewError}</p>}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.55rem', flexWrap: 'wrap', marginTop: '1rem' }}>
-              <button type="button" disabled={saving} onClick={keepSavedRecord}
-                style={{ padding: '0.5rem 0.85rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', color: 'var(--text-primary)', cursor: 'pointer' }}>
+            {reviewError && <p role="alert" className="mt-2 mb-0 text-[0.8rem] text-red-600 dark:text-red-400">{reviewError}</p>}
+            <div className="flex justify-end gap-2.5 flex-wrap mt-4">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={keepSavedRecord}
+                className="px-3.5 py-2 rounded-md border border-solid border-line bg-canvas hover:bg-raised text-ink text-[0.82rem] font-semibold cursor-pointer disabled:opacity-60 transition-colors"
+              >
                 Keep saved
               </button>
               {(!reviewItem.audit || reviewDraft.operation === 'audit') && (
-                <button type="button" disabled={saving || refreshing || syncInfo?.status !== 'synced'} onClick={() => {
-                  setSelectedSaveForReview(null);
-                  openAuditModal(reviewItem, reviewDraft);
-                }} style={{ padding: '0.5rem 0.85rem', borderRadius: '6px', border: 0, background: 'var(--accent-color, #2563eb)', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>
+                <button
+                  type="button"
+                  disabled={saving || refreshing || syncInfo?.status !== 'synced'}
+                  onClick={() => {
+                    setSelectedSaveForReview(null);
+                    openAuditModal(reviewItem, reviewDraft);
+                  }}
+                  className="px-3.5 py-2 rounded-md border-0 bg-accent hover:opacity-95 text-white text-[0.82rem] font-bold cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed transition"
+                >
                   Apply draft
                 </button>
               )}
@@ -2105,42 +1968,19 @@ export default function MonthlyHealthCheckModule({
 
       {/* Audit Modal */}
       {auditInScope && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'rgba(0,0,0,0.7)',
-          backdropFilter: 'blur(4px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 9999,
-          padding: '1rem'
-        }}>
-          <div role="dialog" aria-modal="true" aria-labelledby="monthly-audit-title" style={{
-            background: 'var(--bg-surface)',
-            border: '1px solid var(--border-light)',
-            borderRadius: '16px',
-            width: '100%',
-            maxWidth: '680px',
-            maxHeight: '92vh',
-            display: 'flex',
-            flexDirection: 'column',
-            boxShadow: '0 20px 40px rgba(0,0,0,0.5)',
-            overflow: 'hidden'
-          }}>
-            <div style={{
-              padding: '1.2rem 1.5rem',
-              borderBottom: '1px solid var(--border-light)',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              background: 'linear-gradient(135deg, rgba(37,99,235,0.1) 0%, transparent 100%)'
-            }}>
+        <div className={`${styles.backdrop} crm-saas-modal-backdrop z-[9999]`}>
+          <div
+            className={`crm-saas-modal ${styles.dialog} w-full max-w-[680px] max-h-[92vh] flex flex-col overflow-hidden`}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="monthly-audit-title"
+          >
+            <div className="px-6 py-5 border-0 border-b border-solid border-line flex justify-between items-center bg-gradient-to-br from-blue-600/10 to-transparent">
               <div>
-                <h3 id="monthly-audit-title" style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                <h3 id="monthly-audit-title" className="m-0 text-[1.15rem] font-extrabold text-ink tabular-nums">
                   Monthly Partner Health Audit ({period})
                 </h3>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+                <div className="text-[0.78rem] text-muted mt-0.5 tabular-nums">
                   {selectedPartyForAudit.party?.firm_name} ({selectedPartyForAudit.party?.party_universal_code})
                 </div>
               </div>
@@ -2149,39 +1989,45 @@ export default function MonthlyHealthCheckModule({
                 aria-label="Close monthly audit"
                 disabled={saving}
                 onClick={() => setSelectedPartyForAudit(null)}
-                style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', fontSize: '1.2rem' }}
+                className="bg-transparent border-0 text-muted hover:text-ink cursor-pointer text-[1.2rem] p-1 rounded-lg hover:bg-raised transition-colors"
               >
                 ✕
               </button>
             </div>
 
             {selectedPartyForAudit.draft && (
-              <p style={{ margin: '0.75rem 1.5rem 0', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+              <p className="mt-3 mb-0 mx-6 text-[0.82rem] text-muted">
                 You are reviewing a pending save. Saving again will submit these values against the latest verified record.
               </p>
             )}
             {!showRatings && (
-              <form onSubmit={handleSaveOutcome} style={{ padding: '1.25rem 1.5rem', overflowY: 'auto', fontSize: '0.84rem' }}>
+              <form onSubmit={handleSaveOutcome} className="px-6 py-5 overflow-y-auto text-[0.84rem]">
                 {selectedPartyForAudit.pendingOutcome?.notes && (
-                  <div style={{ marginBottom: '0.85rem', color: 'var(--text-secondary)' }}>
-                    <strong>Previous call note</strong>
-                    <div style={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{selectedPartyForAudit.pendingOutcome.notes}</div>
+                  <div className="mb-3.5 text-muted">
+                    <strong className="text-ink">Previous call note</strong>
+                    <div className="break-words whitespace-pre-wrap">{selectedPartyForAudit.pendingOutcome.notes}</div>
                   </div>
                 )}
-                <fieldset disabled={saving} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-                  <legend style={{ fontWeight: 700, marginBottom: '0.55rem' }}>Call Outcome</legend>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(125px, 1fr))', gap: '0.5rem' }}>
+                <fieldset disabled={saving} className="border-0 p-0 m-0 min-w-0">
+                  <legend className="font-bold text-ink mb-2">Call Outcome</legend>
+                  <div className="grid grid-cols-[repeat(auto-fit,minmax(125px,1fr))] gap-2">
                     {Object.entries(CALL_OUTCOMES).map(([value, label]) => {
                       const active = outcomeForm.outcome === value;
                       return (
-                        <button key={value} type="button" aria-pressed={active} onClick={() => {
-                          setOutcomeForm(current => current.outcome === value ? current : { ...current, outcome: value, sub_status: '' });
-                          setOutcomeError('');
-                        }} style={{
-                          ...outcomeFieldStyle, marginTop: 0, minHeight: '2.7rem', cursor: 'pointer', fontWeight: 700,
-                          borderColor: active ? 'var(--accent-color, #2563eb)' : 'var(--border-light)',
-                          background: active ? 'rgba(37,99,235,0.12)' : 'var(--bg-primary)',
-                        }}>
+                        <button
+                          key={value}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => {
+                            setOutcomeForm(current => current.outcome === value ? current : { ...current, outcome: value, sub_status: '' });
+                            setOutcomeError('');
+                          }}
+                          className={`block w-full p-2 min-h-[2.7rem] rounded-md border border-solid font-bold cursor-pointer text-[inherit] transition ${
+                            active
+                              ? 'border-accent bg-blue-600/12 text-ink'
+                              : 'border-line bg-canvas hover:bg-raised text-ink'
+                          }`}
+                        >
                           {label}
                         </button>
                       );
@@ -2189,12 +2035,17 @@ export default function MonthlyHealthCheckModule({
                   </div>
 
                   {subStatusOptions && (
-                    <label style={{ display: 'block', marginTop: '1rem' }}>
+                    <label className="block mt-4 text-ink">
                       Sub-status *
-                      <select required value={outcomeForm.sub_status} style={outcomeFieldStyle} onChange={e => {
-                        setOutcomeForm({ ...outcomeForm, sub_status: e.target.value });
-                        setOutcomeError('');
-                      }}>
+                      <select
+                        required
+                        value={outcomeForm.sub_status}
+                        className={OUTCOME_FIELD_CLASS}
+                        onChange={e => {
+                          setOutcomeForm({ ...outcomeForm, sub_status: e.target.value });
+                          setOutcomeError('');
+                        }}
+                      >
                         <option value="">Select a sub-status</option>
                         {Object.entries(subStatusOptions).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                       </select>
@@ -2202,16 +2053,26 @@ export default function MonthlyHealthCheckModule({
                   )}
 
                   {isCallback && (
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '0.8rem', marginTop: '1rem' }}>
-                      <label>
+                    <div className="grid grid-cols-[repeat(auto-fit,minmax(175px,1fr))] gap-3 mt-4">
+                      <label className="text-ink">
                         Callback Date (IST)
-                        <input type="date" required min={getISTDateString()} value={outcomeForm.callback_date}
-                          onChange={e => setOutcomeForm({ ...outcomeForm, callback_date: e.target.value })} style={outcomeFieldStyle} />
+                        <input
+                          type="date"
+                          required
+                          min={getISTDateString()}
+                          value={outcomeForm.callback_date}
+                          onChange={e => setOutcomeForm({ ...outcomeForm, callback_date: e.target.value })}
+                          className={`${OUTCOME_FIELD_CLASS} tabular-nums`}
+                        />
                       </label>
-                      <label>
+                      <label className="text-ink">
                         Target Time Slot (IST)
-                        <select required value={outcomeForm.callback_time_slot}
-                          onChange={e => setOutcomeForm({ ...outcomeForm, callback_time_slot: e.target.value })} style={outcomeFieldStyle}>
+                        <select
+                          required
+                          value={outcomeForm.callback_time_slot}
+                          onChange={e => setOutcomeForm({ ...outcomeForm, callback_time_slot: e.target.value })}
+                          className={OUTCOME_FIELD_CLASS}
+                        >
                           <option value="">Select a time slot</option>
                           {Object.entries(CALLBACK_SLOTS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                         </select>
@@ -2219,45 +2080,57 @@ export default function MonthlyHealthCheckModule({
                     </div>
                   )}
                   {outcomeForm.outcome && (
-                    <label style={{ display: 'block', marginTop: '1rem' }}>
+                    <label className="block mt-4 text-ink">
                       Notes (optional)
-                      <textarea rows={2} maxLength={2000} value={outcomeForm.notes}
-                        onChange={e => setOutcomeForm({ ...outcomeForm, notes: e.target.value })} style={outcomeFieldStyle} />
+                      <textarea
+                        rows={2}
+                        maxLength={2000}
+                        value={outcomeForm.notes}
+                        onChange={e => setOutcomeForm({ ...outcomeForm, notes: e.target.value })}
+                        className={`${OUTCOME_FIELD_CLASS} resize-y`}
+                      />
                     </label>
                   )}
                 </fieldset>
 
-                {outcomeError && <p role="alert" style={{ color: 'var(--text-primary)', marginBottom: 0 }}>{outcomeError}</p>}
+                {outcomeError && <p role="alert" className="mt-3 mb-0 text-red-600 dark:text-red-400">{outcomeError}</p>}
 
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1.25rem' }}>
-                  <button type="button" disabled={saving} onClick={() => setSelectedPartyForAudit(null)} style={{
-                    ...outcomeFieldStyle, width: 'auto', marginTop: 0, padding: '0.6rem 1.2rem', cursor: 'pointer',
-                  }}>Cancel</button>
-                  <button type="submit" disabled={!outcomeForm.outcome || saving} style={{
-                    padding: '0.6rem 1.2rem', border: 0, borderRadius: '8px', font: 'inherit', fontWeight: 700,
-                    background: '#2563eb', color: '#fff', opacity: !outcomeForm.outcome || saving ? 0.55 : 1,
-                    cursor: !outcomeForm.outcome || saving ? 'not-allowed' : 'pointer',
-                  }}>{saving ? 'Saving...' : 'Save Outcome'}</button>
+                <div className="flex justify-end gap-3 mt-5">
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => setSelectedPartyForAudit(null)}
+                    className="px-5 py-2.5 bg-canvas hover:bg-raised border border-solid border-line rounded-md text-ink font-semibold cursor-pointer transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={!outcomeForm.outcome || saving}
+                    className="px-5 py-2.5 border-0 rounded-lg font-bold bg-blue-600 hover:bg-blue-500 text-white cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed transition-colors"
+                  >
+                    {saving ? 'Saving...' : 'Save Outcome'}
+                  </button>
                 </div>
               </form>
             )}
 
-            {showRatings && <form onSubmit={handleSaveAudit} style={{ padding: '1.25rem 1.5rem', overflowY: 'auto' }}>
+            {showRatings && <form onSubmit={handleSaveAudit} className="px-6 py-5 overflow-y-auto">
               {!selectedPartyForAudit.audit && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.85rem', fontSize: '0.84rem' }}>
-                  <strong>{CALL_OUTCOMES.FEEDBACKED}</strong>
-                  <button type="button" disabled={saving} onClick={() => setOutcomeForm(EMPTY_OUTCOME)} style={{
-                    ...outcomeFieldStyle, width: 'auto', marginTop: 0, cursor: 'pointer',
-                  }}>Change outcome</button>
+                <div className="flex justify-between items-center gap-2 mb-3.5 text-[0.84rem]">
+                  <strong className="text-ink">{CALL_OUTCOMES.FEEDBACKED}</strong>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => setOutcomeForm(EMPTY_OUTCOME)}
+                    className="px-3 py-1.5 bg-canvas hover:bg-raised border border-solid border-line rounded-md text-ink text-[0.8rem] font-semibold cursor-pointer transition-colors"
+                  >
+                    Change outcome
+                  </button>
                 </div>
               )}
               {/* 6-Dimension Interactive Star Ratings Grid */}
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-                gap: '0.75rem',
-                marginBottom: '1rem'
-              }}>
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-3 mb-4">
                 <StarRatingInput
                   icon={Package}
                   label="1. Order Related Rating"
@@ -2305,69 +2178,62 @@ export default function MonthlyHealthCheckModule({
                 };
 
                 return (
-                  <div style={{
-                    background: auditForm.rating_overall > 0
-                      ? `linear-gradient(135deg, ${overallTheme.bg} 0%, var(--bg-primary) 100%)`
-                      : 'var(--bg-primary)',
-                    border: `1.5px solid ${auditForm.rating_overall > 0 ? overallTheme.border : 'var(--accent-color, #3b82f6)'}`,
-                    borderRadius: '12px',
-                    padding: '0.85rem 1.1rem',
-                    marginBottom: '1.25rem',
-                    transition: 'all 0.25s ease'
-                  }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.45rem', flexWrap: 'wrap', gap: '0.4rem' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                  <div
+                    style={auditForm.rating_overall > 0 ? {
+                      background: `linear-gradient(135deg, ${overallTheme.bg} 0%, var(--bg-primary) 100%)`,
+                      borderColor: overallTheme.border
+                    } : undefined}
+                    className={`rounded-xl px-4 py-3.5 mb-5 border-[1.5px] border-solid transition-all ${
+                      auditForm.rating_overall > 0 ? '' : 'bg-canvas border-accent'
+                    }`}
+                  >
+                    <div className="flex justify-between items-center mb-2 flex-wrap gap-1.5">
+                      <div className="flex items-center gap-1.5">
                         <Star size={18} fill={auditForm.rating_overall > 0 ? overallTheme.color : 'none'} stroke={auditForm.rating_overall > 0 ? overallTheme.color : 'var(--text-secondary)'} />
-                        <span style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                        <span className="text-[0.88rem] font-extrabold text-ink">
                           Overall Relationship Rating
                         </span>
                       </div>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <div className="flex items-center gap-2">
                         {auditForm.is_overall_manual ? (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                            <span style={{ fontSize: '0.72rem', fontWeight: 700, color: overallTheme.color, background: overallTheme.bg, border: `1px solid ${overallTheme.border}`, padding: '0.2rem 0.5rem', borderRadius: '4px' }}>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span
+                              style={{ color: overallTheme.color, background: overallTheme.bg, borderColor: overallTheme.border }}
+                              className="text-[0.72rem] font-bold border border-solid px-2 py-0.5 rounded tabular-nums"
+                            >
                               ✏️ Manual Override ({auditForm.rating_overall}★)
                             </span>
                             <button
                               type="button"
                               onClick={handleResetOverallToAuto}
-                              style={{
-                                background: 'rgba(56,189,248,0.15)',
-                                border: '1px solid #38bdf8',
-                                color: '#38bdf8',
-                                borderRadius: '4px',
-                                padding: '0.2rem 0.5rem',
-                                fontSize: '0.72rem',
-                                fontWeight: 700,
-                                cursor: 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '0.25rem'
-                              }}
+                              className="bg-sky-500/15 hover:bg-sky-500/25 border border-solid border-sky-400 text-sky-600 dark:text-sky-400 rounded px-2 py-0.5 text-[0.72rem] font-bold cursor-pointer flex items-center gap-1 tabular-nums transition-colors"
                               title="Reset to average of selected ratings"
                             >
                               <RotateCcw size={11} /> Reset to Auto ({exactAvg}★)
                             </button>
                           </div>
                         ) : ratedCount === 0 ? (
-                          <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#f59e0b', background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.3)', padding: '0.2rem 0.55rem', borderRadius: '4px' }}>
+                          <span className="text-[0.72rem] font-bold text-amber-600 dark:text-amber-400 bg-amber-500/12 border border-solid border-amber-500/30 px-2 py-0.5 rounded tabular-nums">
                             ⏳ Pending Selection (0/6 Rated)
                           </span>
                         ) : ratedCount < 6 ? (
-                          <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#38bdf8', background: 'rgba(56,189,248,0.15)', padding: '0.2rem 0.55rem', borderRadius: '4px', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                          <span className="text-[0.72rem] font-bold text-sky-600 dark:text-sky-400 bg-sky-500/15 px-2 py-0.5 rounded flex items-center gap-1 tabular-nums">
                             <Sparkles size={11} /> Live Avg: {exactAvg}★ ({ratedCount}/6 Rated)
                           </span>
                         ) : (
-                          <span style={{ fontSize: '0.72rem', fontWeight: 700, color: overallTheme.color, background: overallTheme.bg, border: `1px solid ${overallTheme.border}`, padding: '0.2rem 0.55rem', borderRadius: '4px', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                          <span
+                            style={{ color: overallTheme.color, background: overallTheme.bg, borderColor: overallTheme.border }}
+                            className="text-[0.72rem] font-bold border border-solid px-2 py-0.5 rounded flex items-center gap-1 tabular-nums"
+                          >
                             <Sparkles size={11} /> Auto-Calculated (Avg: {exactAvg}★ - 6/6 Complete)
                           </span>
                         )}
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <div className="flex items-center gap-1.5">
                         {[1, 2, 3, 4, 5].map(star => {
                           const isFilled = auditForm.rating_overall > 0 && star <= auditForm.rating_overall;
                           return (
@@ -2375,18 +2241,10 @@ export default function MonthlyHealthCheckModule({
                               key={star}
                               type="button"
                               onClick={() => handleOverallChange(star)}
-                              style={{
-                                background: 'none',
-                                border: 'none',
-                                padding: '3px',
-                                cursor: 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                transform: auditForm.rating_overall === star ? 'scale(1.2)' : 'scale(1)',
-                                transition: 'transform 0.15s ease, color 0.15s ease',
-                                color: isFilled ? overallTheme.color : 'var(--border-light, #475569)'
-                              }}
+                              style={isFilled ? { color: overallTheme.color } : undefined}
+                              className={`bg-transparent border-0 p-1 cursor-pointer flex items-center justify-center transition-transform ${
+                                auditForm.rating_overall === star ? 'scale-120' : 'scale-100'
+                              } ${isFilled ? '' : 'text-line-strong'}`}
                               title={`Click to set Overall Rating to ${star} Star manually`}
                             >
                               <Star
@@ -2400,13 +2258,12 @@ export default function MonthlyHealthCheckModule({
                         })}
                       </div>
 
-                      <div style={{
-                        fontSize: '0.82rem',
-                        fontWeight: 800,
-                        color: auditForm.rating_overall > 0 ? overallTheme.color : 'var(--text-secondary)'
-                      }}>
+                      <div
+                        style={auditForm.rating_overall > 0 ? { color: overallTheme.color } : undefined}
+                        className={`text-[0.82rem] font-extrabold tabular-nums ${auditForm.rating_overall > 0 ? '' : 'text-muted'}`}
+                      >
                         {auditForm.rating_overall === 0 ? (
-                          <span style={{ fontStyle: 'italic', color: 'var(--text-secondary)' }}>Select all ratings above</span>
+                          <span className="italic text-muted font-normal">Select all ratings above</span>
                         ) : (
                           <>
                             {auditForm.rating_overall} / 5 Stars
@@ -2424,8 +2281,8 @@ export default function MonthlyHealthCheckModule({
               })()}
 
               {/* Demand Forecasting Input */}
-              <div style={{ marginBottom: '1rem' }}>
-                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+              <div className="mb-4">
+                <label className="block text-[0.82rem] font-bold text-muted mb-1.5">
                   📦 Next Month Projected Demand Plan *
                 </label>
                 <input
@@ -2434,13 +2291,13 @@ export default function MonthlyHealthCheckModule({
                   value={auditForm.next_month_demand_plan}
                   onChange={e => setAuditForm({ ...auditForm, next_month_demand_plan: e.target.value })}
                   placeholder="e.g. Planning 5 Rotavator (Super) & 2 MB Ploughs in 1st week"
-                  style={{ width: '100%', padding: '0.6rem 0.8rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontSize: '0.88rem' }}
+                  className="w-full px-3 py-2.5 bg-canvas border border-solid border-line rounded-lg text-ink text-[0.88rem] outline-none focus:border-accent transition"
                 />
               </div>
 
               {/* Suggestions */}
-              <div style={{ marginBottom: '1.25rem' }}>
-                <label htmlFor="monthly-audit-party-suggestions" style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+              <div className="mb-5">
+                <label htmlFor="monthly-audit-party-suggestions" className="block text-[0.82rem] font-bold text-muted mb-1.5">
                   💡 Party Suggestions Feedback
                 </label>
                 <textarea
@@ -2449,32 +2306,23 @@ export default function MonthlyHealthCheckModule({
                   value={auditForm.dealer_suggestions}
                   onChange={e => setAuditForm({ ...auditForm, dealer_suggestions: e.target.value })}
                   placeholder="Suggestions on packaging, branding, spare parts availability..."
-                  style={{ width: '100%', padding: '0.6rem 0.8rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontSize: '0.88rem' }}
+                  className="w-full px-3 py-2.5 bg-canvas border border-solid border-line rounded-lg text-ink text-[0.88rem] outline-none focus:border-accent transition resize-y"
                 />
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+              <div className="flex justify-end gap-3">
                 <button
                   type="button"
                   disabled={saving}
                   onClick={() => setSelectedPartyForAudit(null)}
-                  style={{ padding: '0.6rem 1.2rem', background: 'transparent', border: '1px solid var(--border-light)', color: 'var(--text-secondary)', borderRadius: '8px', cursor: 'pointer', fontSize: '0.84rem' }}
+                  className="px-5 py-2.5 bg-transparent hover:bg-raised border border-solid border-line text-muted hover:text-ink rounded-lg cursor-pointer text-[0.84rem] font-semibold transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  style={{
-                    padding: '0.6rem 1.4rem',
-                    background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
-                    border: 'none',
-                    color: '#fff',
-                    fontWeight: 700,
-                    borderRadius: '8px',
-                    cursor: saving ? 'not-allowed' : 'pointer',
-                    fontSize: '0.84rem'
-                  }}
+                  className="px-6 py-2.5 bg-gradient-to-br from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 border-0 text-white font-bold rounded-lg text-[0.84rem] cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 transition"
                 >
                   {saving ? 'Saving...' : 'Record Health Audit'}
                 </button>

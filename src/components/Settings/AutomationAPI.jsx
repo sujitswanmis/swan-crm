@@ -1,3 +1,4 @@
+import MasterDataTable from '../MasterAdmin/MasterDataTable';
 import React, { useState, useEffect } from 'react';
 import { 
   Workflow, 
@@ -163,97 +164,55 @@ console.log(data);`;
   };
 
   return (
-    <div style={{ width: '100%', boxSizing: 'border-box' }}>
-      {/* Top Header */}
-      <div style={{ marginBottom: '1.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
-        <div>
-          <h2 style={{ color: 'var(--text-primary)', margin: '0 0 0.35rem 0', display: 'flex', alignItems: 'center', gap: '0.6rem', fontSize: '1.35rem' }}>
-            <Workflow size={24} style={{ color: 'var(--accent-color, #4f46e5)' }} />
-            Inbound Webhook & Developer API Hub
+    <div className="w-full min-w-0 box-border">
+      <div className="mb-5 flex justify-between items-start flex-wrap gap-3">
+        <div className="min-w-0">
+          <h2 className="m-0 flex items-center gap-2 text-lg font-bold text-ink">
+            <Workflow size={20} className="text-accent shrink-0" /> Inbound webhooks &amp; API
           </h2>
-          <p style={{ color: 'var(--text-secondary)', margin: 0, fontSize: '0.9rem' }}>
-            Ingest leads automatically from websites, landing pages, WordPress forms, Zapier, and marketing campaigns directly into CRM.
+          <p className="mt-1 mb-0 text-sm text-muted">
+            Send leads to CRM from websites, forms, WordPress or Zapier.
           </p>
         </div>
-        <div style={{ 
-          display: 'inline-flex', 
-          alignItems: 'center', 
-          gap: '0.5rem', 
-          background: 'rgba(16, 185, 129, 0.1)', 
-          color: '#059669', 
-          border: '1px solid rgba(16, 185, 129, 0.3)', 
-          padding: '0.4rem 0.85rem', 
-          borderRadius: '9999px',
-          fontSize: '0.82rem',
-          fontWeight: 600
-        }}>
-          <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#10b981', display: 'inline-block' }} />
-          Webhook Gateway: Active & Listening
+        <div className="inline-flex items-center gap-2 rounded-full border border-solid border-[var(--spc-view-success-border)] bg-emerald-500/10 px-3.5 py-1.5 text-[0.8rem] font-semibold text-[var(--spc-view-success)]">
+          <span className="inline-block h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
+          Webhook Gateway: Active &amp; Listening
         </div>
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+      <div className="flex flex-col gap-5">
         
         {/* Section 1: Inbound Webhook Endpoint & Secret Key */}
-        <div style={{ background: 'var(--bg-primary, #ffffff)', padding: '1.5rem', borderRadius: '12px', border: '1px solid var(--border-light, #e2e8f0)', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.5rem' }}>
-            <Webhook size={20} style={{ color: 'var(--accent-color, #4f46e5)' }} />
-            <h3 style={{ margin: 0, fontSize: '1.05rem', color: 'var(--text-primary)', fontWeight: 600 }}>
+        <div className="crm-saas-card p-4 sm:p-5 min-w-0">
+          <div className="flex items-center gap-2.5 mb-1.5">
+            <Webhook size={20} className="text-accent shrink-0" />
+            <h3 className="m-0 text-base font-semibold text-ink">
               Live Inbound Lead Webhook Endpoint
             </h3>
           </div>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', margin: '0 0 1.25rem 0' }}>
+          <p className="m-0 mb-5 text-[0.85rem] text-muted leading-relaxed">
             Configure this HTTPS endpoint in your forms, Zapier, or landing page webhooks. All incoming POST requests are parsed and saved straight to your Lead Pool.
           </p>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <div className="flex flex-col gap-4">
             {/* Endpoint Row */}
             <div>
-              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.35rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              <label className="block text-[0.75rem] font-semibold text-muted mb-1.5 uppercase tracking-wider">
                 Webhook URL (POST)
               </label>
-              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                <span style={{ 
-                  background: '#3b82f6', 
-                  color: 'white', 
-                  padding: '0.6rem 0.85rem', 
-                  borderRadius: '6px', 
-                  fontSize: '0.78rem', 
-                  fontWeight: 700, 
-                  letterSpacing: '0.05em' 
-                }}>
+              <div className="flex flex-wrap sm:flex-nowrap gap-2 items-center">
+                <span className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-3 py-2.5 text-[0.75rem] font-bold tracking-wider text-white shrink-0">
                   POST
                 </span>
-                <div style={{ 
-                  flex: 1, 
-                  padding: '0.65rem 1rem', 
-                  background: 'var(--bg-surface, #f8fafc)', 
-                  border: '1px solid var(--border-light, #cbd5e1)', 
-                  borderRadius: '6px', 
-                  fontFamily: 'monospace', 
-                  color: 'var(--text-primary)', 
-                  fontSize: '0.88rem',
-                  overflowX: 'auto',
-                  whiteSpace: 'nowrap'
-                }}>
+                <div className="flex-1 min-w-0 rounded-xl border border-solid border-line bg-raised px-3.5 py-2.5 font-mono text-[0.85rem] text-ink overflow-x-auto whitespace-nowrap">
                   {webhookEndpoint}
                 </div>
-                <button 
+                <button
+                  type="button"
                   onClick={handleCopyUrl}
-                  style={{ 
-                    padding: '0.65rem 1.2rem', 
-                    background: copiedUrl ? '#10b981' : 'var(--bg-surface, #f8fafc)', 
-                    border: `1px solid ${copiedUrl ? '#10b981' : 'var(--border-light, #cbd5e1)'}`, 
-                    borderRadius: '6px', 
-                    cursor: 'pointer', 
-                    display: 'flex', 
-                    alignItems: 'center', 
-                    gap: '0.45rem', 
-                    color: copiedUrl ? 'white' : 'var(--text-primary)', 
-                    fontWeight: 600, 
-                    fontSize: '0.85rem',
-                    transition: 'all 0.15s ease' 
-                  }}
+                  className={copiedUrl
+                    ? 'inline-flex items-center gap-1.5 rounded-xl border border-solid border-emerald-500 bg-emerald-500 px-4 py-2.5 text-[0.85rem] font-semibold text-white cursor-pointer transition-colors shrink-0'
+                    : 'crm-saas-btn-secondary inline-flex items-center gap-1.5 border border-solid px-4 py-2.5 text-[0.85rem] cursor-pointer shrink-0'}
                 >
                   {copiedUrl ? <CheckCircle size={16} /> : <Copy size={16} />}
                   {copiedUrl ? 'Copied' : 'Copy Endpoint'}
@@ -263,83 +222,53 @@ console.log(data);`;
 
             {/* Secret API Key Row */}
             <div>
-              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.35rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              <label className="block text-[0.75rem] font-semibold text-muted mb-1.5 uppercase tracking-wider">
                 Secret Bearer API Key
               </label>
-              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                <div style={{ 
-                  flex: 1, 
-                  padding: '0.65rem 1rem', 
-                  background: 'var(--bg-surface, #f8fafc)', 
-                  border: '1px solid var(--border-light, #cbd5e1)', 
-                  borderRadius: '6px', 
-                  fontFamily: 'monospace', 
-                  color: 'var(--text-primary)', 
-                  fontSize: '0.88rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between'
-                }}>
-                  <span>{showKey ? apiKey : '••••••••••••••••••••••••••••••••••••••••'}</span>
-                  <button 
-                    onClick={() => setShowKey(!showKey)} 
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', padding: '0 0.25rem', display: 'flex', alignItems: 'center' }}
+              <div className="flex flex-wrap sm:flex-nowrap gap-2 items-center">
+                <div className="flex-1 min-w-0 flex items-center justify-between gap-2 rounded-xl border border-solid border-line bg-raised px-3.5 py-2.5 font-mono text-[0.85rem] text-ink overflow-x-auto">
+                  <span className="tabular-nums truncate">{showKey ? apiKey : '••••••••••••••••••••••••••••••••••••••••'}</span>
+                  <button
+                    type="button"
+                    onClick={() => setShowKey(!showKey)}
+                    className="border-0 bg-transparent cursor-pointer text-muted hover:text-ink px-1 py-0 flex items-center shrink-0 transition-colors"
                     title={showKey ? 'Hide Secret Key' : 'Reveal Secret Key'}
                   >
                     {showKey ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 </div>
-                <button 
+                <button
+                  type="button"
                   onClick={handleCopyKey}
-                  style={{ 
-                    padding: '0.65rem 1.2rem', 
-                    background: copiedKey ? '#10b981' : 'var(--bg-surface, #f8fafc)', 
-                    border: `1px solid ${copiedKey ? '#10b981' : 'var(--border-light, #cbd5e1)'}`, 
-                    borderRadius: '6px', 
-                    cursor: 'pointer', 
-                    display: 'flex', 
-                    alignItems: 'center', 
-                    gap: '0.45rem', 
-                    color: copiedKey ? 'white' : 'var(--text-primary)', 
-                    fontWeight: 600, 
-                    fontSize: '0.85rem',
-                    transition: 'all 0.15s ease' 
-                  }}
+                  className={copiedKey
+                    ? 'inline-flex items-center gap-1.5 rounded-xl border border-solid border-emerald-500 bg-emerald-500 px-4 py-2.5 text-[0.85rem] font-semibold text-white cursor-pointer transition-colors shrink-0'
+                    : 'crm-saas-btn-secondary inline-flex items-center gap-1.5 border border-solid px-4 py-2.5 text-[0.85rem] cursor-pointer shrink-0'}
                 >
                   {copiedKey ? <CheckCircle size={16} /> : <Copy size={16} />}
                   {copiedKey ? 'Copied' : 'Copy Key'}
                 </button>
                 {!confirmRoll ? (
-                  <button 
+                  <button
+                    type="button"
                     onClick={() => setConfirmRoll(true)}
-                    style={{ 
-                      padding: '0.65rem 1rem', 
-                      background: 'transparent', 
-                      border: '1px solid #ef4444', 
-                      color: '#ef4444', 
-                      borderRadius: '6px', 
-                      cursor: 'pointer', 
-                      fontWeight: 600, 
-                      fontSize: '0.85rem',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.4rem'
-                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-solid border-[var(--spc-view-danger-border)] bg-transparent hover:bg-rose-500/10 px-4 py-2.5 text-[0.85rem] font-semibold text-[var(--spc-view-danger)] cursor-pointer transition-colors shrink-0"
                   >
                     <RefreshCw size={14} />
                     Roll Key
                   </button>
                 ) : (
-                  <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
-                    <button 
+                  <div className="flex gap-1.5 items-center shrink-0">
+                    <button
+                      type="button"
                       onClick={handleRollKey}
-                      style={{ padding: '0.65rem 0.9rem', background: '#ef4444', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600, fontSize: '0.82rem' }}
+                      className="rounded-xl border-0 bg-rose-600 hover:bg-rose-700 px-3.5 py-2.5 text-[0.82rem] font-semibold text-white cursor-pointer transition-colors"
                     >
                       Confirm Reset
                     </button>
-                    <button 
+                    <button
+                      type="button"
                       onClick={() => setConfirmRoll(false)}
-                      style={{ padding: '0.65rem 0.75rem', background: 'var(--bg-surface, #f1f5f9)', color: 'var(--text-secondary)', border: '1px solid var(--border-light, #cbd5e1)', borderRadius: '6px', cursor: 'pointer', fontSize: '0.82rem' }}
+                      className="crm-saas-btn-secondary border border-solid px-3 py-2.5 text-[0.82rem] text-muted cursor-pointer"
                     >
                       Cancel
                     </button>
@@ -349,37 +278,27 @@ console.log(data);`;
             </div>
 
             {/* Security Notice */}
-            <div style={{ 
-              display: 'flex', 
-              alignItems: 'center', 
-              gap: '0.5rem', 
-              fontSize: '0.8rem', 
-              color: 'var(--text-secondary)', 
-              background: 'var(--bg-surface, #f8fafc)', 
-              padding: '0.5rem 0.85rem', 
-              borderRadius: '6px', 
-              border: '1px dashed var(--border-light, #cbd5e1)' 
-            }}>
-              <ShieldCheck size={16} style={{ color: '#059669', flexShrink: 0 }} />
+            <div className="flex items-center gap-2 rounded-xl border border-dashed border-line-strong bg-raised px-3.5 py-2.5 text-[0.8rem] text-muted">
+              <ShieldCheck size={16} className="text-[var(--spc-view-success)] shrink-0" />
               <span>
-                <strong>Authorization Header:</strong> Include <code>Authorization: Bearer &lt;API_KEY&gt;</code> or <code>x-api-key: &lt;API_KEY&gt;</code> in all webhook requests.
+                <strong className="text-ink">Authorization Header:</strong> Include <code className="font-mono text-ink">Authorization: Bearer &lt;API_KEY&gt;</code> or <code className="font-mono text-ink">x-api-key: &lt;API_KEY&gt;</code> in all webhook requests.
               </span>
             </div>
           </div>
         </div>
 
         {/* Section 2: Developer Integration & Schema */}
-        <div style={{ background: 'var(--bg-primary, #ffffff)', padding: '1.5rem', borderRadius: '12px', border: '1px solid var(--border-light, #e2e8f0)', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-              <Code size={20} style={{ color: 'var(--accent-color, #4f46e5)' }} />
-              <h3 style={{ margin: 0, fontSize: '1.05rem', color: 'var(--text-primary)', fontWeight: 600 }}>
-                Developer Integration & Payload Spec
+        <div className="crm-saas-card p-4 sm:p-5 min-w-0">
+          <div className="flex justify-between items-center mb-4 flex-wrap gap-3">
+            <div className="flex items-center gap-2.5">
+              <Code size={20} className="text-accent shrink-0" />
+              <h3 className="m-0 text-base font-semibold text-ink">
+                Developer Integration &amp; Payload Spec
               </h3>
             </div>
             
             {/* Code Tabs */}
-            <div style={{ display: 'flex', background: 'var(--bg-surface, #f1f5f9)', padding: '0.25rem', borderRadius: '8px', gap: '0.25rem' }}>
+            <div className="crm-saas-pill-track flex-wrap">
               {[
                 { id: 'curl', label: 'cURL' },
                 { id: 'javascript', label: 'JavaScript' },
@@ -388,19 +307,11 @@ console.log(data);`;
               ].map(tab => (
                 <button
                   key={tab.id}
+                  type="button"
                   onClick={() => setActiveCodeTab(tab.id)}
-                  style={{
-                    padding: '0.35rem 0.75rem',
-                    border: 'none',
-                    borderRadius: '6px',
-                    fontSize: '0.8rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    background: activeCodeTab === tab.id ? 'var(--bg-primary, #ffffff)' : 'transparent',
-                    color: activeCodeTab === tab.id ? 'var(--accent-color, #4f46e5)' : 'var(--text-secondary)',
-                    boxShadow: activeCodeTab === tab.id ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
-                    transition: 'all 0.15s ease'
-                  }}
+                  className={activeCodeTab === tab.id
+                    ? 'border-0 rounded-lg px-3 py-1.5 text-[0.8rem] font-semibold cursor-pointer bg-surface text-accent shadow-xs transition-all tabular-nums'
+                    : 'border-0 rounded-lg px-3 py-1.5 text-[0.8rem] font-semibold cursor-pointer bg-transparent text-muted hover:text-ink transition-all tabular-nums'}
                 >
                   {tab.label}
                 </button>
@@ -409,40 +320,14 @@ console.log(data);`;
           </div>
 
           {/* Code Viewer Container */}
-          <div style={{ position: 'relative' }}>
-            <pre style={{ 
-              margin: 0, 
-              background: '#0f172a', 
-              color: '#e2e8f0', 
-              padding: '1.1rem', 
-              borderRadius: '8px', 
-              fontFamily: 'Consolas, Monaco, monospace', 
-              fontSize: '0.84rem', 
-              lineHeight: 1.55, 
-              overflowX: 'auto',
-              border: '1px solid #1e293b'
-            }}>
+          <div className="relative">
+            <pre className="m-0 rounded-xl border border-solid border-slate-800 bg-slate-950 p-4 pr-24 font-mono text-[0.84rem] leading-relaxed text-slate-200 overflow-x-auto tabular-nums">
               <code>{getActiveCode()}</code>
             </pre>
             <button
+              type="button"
               onClick={handleCopyCode}
-              style={{
-                position: 'absolute',
-                top: '0.75rem',
-                right: '0.75rem',
-                background: 'rgba(255, 255, 255, 0.1)',
-                border: '1px solid rgba(255, 255, 255, 0.2)',
-                color: 'white',
-                padding: '0.4rem 0.75rem',
-                borderRadius: '6px',
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                transition: 'all 0.15s ease'
-              }}
+              className="absolute top-3 right-3 inline-flex items-center gap-1.5 rounded-lg border border-solid border-white/20 bg-white/10 hover:bg-white/20 px-3 py-1.5 text-[0.75rem] font-semibold text-white cursor-pointer transition-colors"
             >
               {copiedCode ? <Check size={14} /> : <Copy size={14} />}
               {copiedCode ? 'Copied' : 'Copy'}
@@ -450,125 +335,125 @@ console.log(data);`;
           </div>
 
           {/* Schema Mapping Table */}
-          <div style={{ marginTop: '1.25rem' }}>
-            <h4 style={{ margin: '0 0 0.6rem 0', fontSize: '0.88rem', color: 'var(--text-primary)', fontWeight: 600 }}>
+          <div className="mt-5">
+            <h4 className="m-0 mb-2.5 text-[0.88rem] font-semibold text-ink">
               Supported Payload Fields
             </h4>
-            <div style={{ overflowX: 'auto', border: '1px solid var(--border-light, #e2e8f0)', borderRadius: '8px' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem', textAlign: 'left' }}>
+            <MasterDataTable id="ConfigMaster/payload" label="Webhook payload fields" widths={[150, 125, 155, 280]} tiles={false}>
+              <table className="w-full border-collapse text-left text-[0.82rem]">
                 <thead>
-                  <tr style={{ background: 'var(--bg-surface, #f8fafc)', borderBottom: '1px solid var(--border-light, #e2e8f0)' }}>
-                    <th style={{ padding: '0.65rem 0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Field Name</th>
-                    <th style={{ padding: '0.65rem 0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Type</th>
-                    <th style={{ padding: '0.65rem 0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Requirement</th>
-                    <th style={{ padding: '0.65rem 0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Description & Aliases</th>
+                  <tr className="bg-raised border-b border-solid border-line">
+                    <th className="px-3.5 py-2.5 font-semibold text-muted">Field Name</th>
+                    <th className="px-3.5 py-2.5 font-semibold text-muted">Type</th>
+                    <th className="px-3.5 py-2.5 font-semibold text-muted">Requirement</th>
+                    <th className="px-3.5 py-2.5 font-semibold text-muted">Description &amp; Aliases</th>
                   </tr>
                 </thead>
                 <tbody>
-                  <tr style={{ borderBottom: '1px solid var(--border-light, #e2e8f0)' }}>
-                    <td style={{ padding: '0.6rem 0.85rem', fontFamily: 'monospace', fontWeight: 600, color: 'var(--accent-color, #4f46e5)' }}>name</td>
-                    <td style={{ padding: '0.6rem 0.85rem', color: 'var(--text-secondary)' }}>string</td>
-                    <td style={{ padding: '0.6rem 0.85rem', color: '#10b981', fontWeight: 600 }}>Required*</td>
-                    <td style={{ padding: '0.6rem 0.85rem', color: 'var(--text-primary)' }}>Lead full name. Also accepts <code>full_name</code>, <code>contact_name</code>.</td>
+                  <tr className="border-b border-solid border-line hover:bg-raised/60 transition-colors">
+                    <td className="px-3.5 py-2.5 font-mono font-semibold text-accent">name</td>
+                    <td className="px-3.5 py-2.5 text-muted">string</td>
+                    <td className="px-3.5 py-2.5 font-semibold text-[var(--spc-view-success)]">Required*</td>
+                    <td className="px-3.5 py-2.5 text-ink">Lead full name. Also accepts <code className="font-mono">full_name</code>, <code className="font-mono">contact_name</code>.</td>
                   </tr>
-                  <tr style={{ borderBottom: '1px solid var(--border-light, #e2e8f0)' }}>
-                    <td style={{ padding: '0.6rem 0.85rem', fontFamily: 'monospace', fontWeight: 600, color: 'var(--accent-color, #4f46e5)' }}>phone</td>
-                    <td style={{ padding: '0.6rem 0.85rem', color: 'var(--text-secondary)' }}>string</td>
-                    <td style={{ padding: '0.6rem 0.85rem', color: '#10b981', fontWeight: 600 }}>Required*</td>
-                    <td style={{ padding: '0.6rem 0.85rem', color: 'var(--text-primary)' }}>10-digit mobile number. Also accepts <code>mobile</code>, <code>contact_number</code>.</td>
+                  <tr className="border-b border-solid border-line hover:bg-raised/60 transition-colors">
+                    <td className="px-3.5 py-2.5 font-mono font-semibold text-accent">phone</td>
+                    <td className="px-3.5 py-2.5 text-muted">string</td>
+                    <td className="px-3.5 py-2.5 font-semibold text-[var(--spc-view-success)]">Required*</td>
+                    <td className="px-3.5 py-2.5 text-ink">10-digit mobile number. Also accepts <code className="font-mono">mobile</code>, <code className="font-mono">contact_number</code>.</td>
                   </tr>
-                  <tr style={{ borderBottom: '1px solid var(--border-light, #e2e8f0)' }}>
-                    <td style={{ padding: '0.6rem 0.85rem', fontFamily: 'monospace', fontWeight: 600, color: 'var(--accent-color, #4f46e5)' }}>email</td>
-                    <td style={{ padding: '0.6rem 0.85rem', color: 'var(--text-secondary)' }}>string</td>
-                    <td style={{ padding: '0.6rem 0.85rem', color: 'var(--text-secondary)' }}>Optional</td>
-                    <td style={{ padding: '0.6rem 0.85rem', color: 'var(--text-primary)' }}>Valid email address. Also accepts <code>email_address</code>.</td>
+                  <tr className="border-b border-solid border-line hover:bg-raised/60 transition-colors">
+                    <td className="px-3.5 py-2.5 font-mono font-semibold text-accent">email</td>
+                    <td className="px-3.5 py-2.5 text-muted">string</td>
+                    <td className="px-3.5 py-2.5 text-muted">Optional</td>
+                    <td className="px-3.5 py-2.5 text-ink">Valid email address. Also accepts <code className="font-mono">email_address</code>.</td>
                   </tr>
-                  <tr style={{ borderBottom: '1px solid var(--border-light, #e2e8f0)' }}>
-                    <td style={{ padding: '0.6rem 0.85rem', fontFamily: 'monospace', fontWeight: 600, color: 'var(--accent-color, #4f46e5)' }}>company</td>
-                    <td style={{ padding: '0.6rem 0.85rem', color: 'var(--text-secondary)' }}>string</td>
-                    <td style={{ padding: '0.6rem 0.85rem', color: 'var(--text-secondary)' }}>Optional</td>
-                    <td style={{ padding: '0.6rem 0.85rem', color: 'var(--text-primary)' }}>Company, business, or firm name. Also accepts <code>firm_name</code>.</td>
+                  <tr className="border-b border-solid border-line hover:bg-raised/60 transition-colors">
+                    <td className="px-3.5 py-2.5 font-mono font-semibold text-accent">company</td>
+                    <td className="px-3.5 py-2.5 text-muted">string</td>
+                    <td className="px-3.5 py-2.5 text-muted">Optional</td>
+                    <td className="px-3.5 py-2.5 text-ink">Company, business, or firm name. Also accepts <code className="font-mono">firm_name</code>.</td>
                   </tr>
-                  <tr style={{ borderBottom: '1px solid var(--border-light, #e2e8f0)' }}>
-                    <td style={{ padding: '0.6rem 0.85rem', fontFamily: 'monospace', fontWeight: 600, color: 'var(--accent-color, #4f46e5)' }}>city</td>
-                    <td style={{ padding: '0.6rem 0.85rem', color: 'var(--text-secondary)' }}>string</td>
-                    <td style={{ padding: '0.6rem 0.85rem', color: 'var(--text-secondary)' }}>Optional</td>
-                    <td style={{ padding: '0.6rem 0.85rem', color: 'var(--text-primary)' }}>City, town, or district. Also accepts <code>city_name</code>, <code>district</code>.</td>
+                  <tr className="border-b border-solid border-line hover:bg-raised/60 transition-colors">
+                    <td className="px-3.5 py-2.5 font-mono font-semibold text-accent">city</td>
+                    <td className="px-3.5 py-2.5 text-muted">string</td>
+                    <td className="px-3.5 py-2.5 text-muted">Optional</td>
+                    <td className="px-3.5 py-2.5 text-ink">City, town, or district. Also accepts <code className="font-mono">city_name</code>, <code className="font-mono">district</code>.</td>
                   </tr>
-                  <tr style={{ borderBottom: '1px solid var(--border-light, #e2e8f0)' }}>
-                    <td style={{ padding: '0.6rem 0.85rem', fontFamily: 'monospace', fontWeight: 600, color: 'var(--accent-color, #4f46e5)' }}>source</td>
-                    <td style={{ padding: '0.6rem 0.85rem', color: 'var(--text-secondary)' }}>string</td>
-                    <td style={{ padding: '0.6rem 0.85rem', color: 'var(--text-secondary)' }}>Optional</td>
-                    <td style={{ padding: '0.6rem 0.85rem', color: 'var(--text-primary)' }}>Source label (e.g. Website Form, Google Ads, Zapier). Defaults to setting below.</td>
+                  <tr className="border-b border-solid border-line hover:bg-raised/60 transition-colors">
+                    <td className="px-3.5 py-2.5 font-mono font-semibold text-accent">source</td>
+                    <td className="px-3.5 py-2.5 text-muted">string</td>
+                    <td className="px-3.5 py-2.5 text-muted">Optional</td>
+                    <td className="px-3.5 py-2.5 text-ink">Source label (e.g. Website Form, Google Ads, Zapier). Defaults to setting below.</td>
                   </tr>
-                  <tr>
-                    <td style={{ padding: '0.6rem 0.85rem', fontFamily: 'monospace', fontWeight: 600, color: 'var(--accent-color, #4f46e5)' }}>notes</td>
-                    <td style={{ padding: '0.6rem 0.85rem', color: 'var(--text-secondary)' }}>string</td>
-                    <td style={{ padding: '0.6rem 0.85rem', color: 'var(--text-secondary)' }}>Optional</td>
-                    <td style={{ padding: '0.6rem 0.85rem', color: 'var(--text-primary)' }}>Inquiry requirement, message, or notes. Logged automatically as lead notes.</td>
+                  <tr className="hover:bg-raised/60 transition-colors">
+                    <td className="px-3.5 py-2.5 font-mono font-semibold text-accent">notes</td>
+                    <td className="px-3.5 py-2.5 text-muted">string</td>
+                    <td className="px-3.5 py-2.5 text-muted">Optional</td>
+                    <td className="px-3.5 py-2.5 text-ink">Inquiry requirement, message, or notes. Logged automatically as lead notes.</td>
                   </tr>
                 </tbody>
               </table>
-            </div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.4rem' }}>
-              * At least one contact identifier (<code>phone</code> or <code>email</code> or <code>name</code>) is required per payload.
+            </MasterDataTable>
+            <div className="mt-2 text-[0.75rem] text-muted">
+              * At least one contact identifier (<code className="font-mono">phone</code> or <code className="font-mono">email</code> or <code className="font-mono">name</code>) is required per payload.
             </div>
           </div>
         </div>
 
         {/* Section 3: Supported No-Code & Form Connectors */}
-        <div style={{ background: 'var(--bg-primary, #ffffff)', padding: '1.5rem', borderRadius: '12px', border: '1px solid var(--border-light, #e2e8f0)', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.5rem' }}>
-            <Layers size={20} style={{ color: 'var(--accent-color, #4f46e5)' }} />
-            <h3 style={{ margin: 0, fontSize: '1.05rem', color: 'var(--text-primary)', fontWeight: 600 }}>
+        <div className="crm-saas-card p-4 sm:p-5 min-w-0">
+          <div className="flex items-center gap-2.5 mb-1.5">
+            <Layers size={20} className="text-accent shrink-0" />
+            <h3 className="m-0 text-base font-semibold text-ink">
               Zero-Code Integration Guides
             </h3>
           </div>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', margin: '0 0 1.25rem 0' }}>
+          <p className="m-0 mb-5 text-[0.85rem] text-muted">
             Easily attach this webhook to your existing landing pages or CMS forms without custom programming.
           </p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem' }}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {/* WordPress / CF7 */}
-            <div style={{ padding: '1rem', background: 'var(--bg-surface, #f8fafc)', border: '1px solid var(--border-light, #e2e8f0)', borderRadius: '8px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
-                <Globe size={18} style={{ color: '#0284c7' }} />
-                <strong style={{ fontSize: '0.9rem', color: 'var(--text-primary)' }}>WordPress & Webflow</strong>
+            <div className="rounded-xl border border-solid border-line bg-raised p-4 min-w-0">
+              <div className="flex items-center gap-2 mb-2">
+                <Globe size={18} className="text-sky-600 shrink-0" />
+                <strong className="text-[0.9rem] text-ink">WordPress &amp; Webflow</strong>
               </div>
-              <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.45 }}>
+              <p className="m-0 text-[0.8rem] text-muted leading-relaxed">
                 Use WPForms Webhooks or CF7 Webhook plugin. Set Action URL to your Webhook endpoint and add Authorization header.
               </p>
             </div>
 
             {/* Elementor Forms */}
-            <div style={{ padding: '1rem', background: 'var(--bg-surface, #f8fafc)', border: '1px solid var(--border-light, #e2e8f0)', borderRadius: '8px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
-                <Workflow size={18} style={{ color: '#8b5cf6' }} />
-                <strong style={{ fontSize: '0.9rem', color: 'var(--text-primary)' }}>Elementor Pro Forms</strong>
+            <div className="rounded-xl border border-solid border-line bg-raised p-4 min-w-0">
+              <div className="flex items-center gap-2 mb-2">
+                <Workflow size={18} className="text-violet-500 shrink-0" />
+                <strong className="text-[0.9rem] text-ink">Elementor Pro Forms</strong>
               </div>
-              <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.45 }}>
+              <p className="m-0 text-[0.8rem] text-muted leading-relaxed">
                 In Elementor form settings, select <em>Actions After Submit &gt; Webhook</em>. Paste the Webhook URL and send form fields.
               </p>
             </div>
 
             {/* Zapier & Make */}
-            <div style={{ padding: '1rem', background: 'var(--bg-surface, #f8fafc)', border: '1px solid var(--border-light, #e2e8f0)', borderRadius: '8px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
-                <Terminal size={18} style={{ color: '#f97316' }} />
-                <strong style={{ fontSize: '0.9rem', color: 'var(--text-primary)' }}>Zapier & Make (Integromat)</strong>
+            <div className="rounded-xl border border-solid border-line bg-raised p-4 min-w-0">
+              <div className="flex items-center gap-2 mb-2">
+                <Terminal size={18} className="text-orange-500 shrink-0" />
+                <strong className="text-[0.9rem] text-ink">Zapier &amp; Make (Integromat)</strong>
               </div>
-              <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.45 }}>
+              <p className="m-0 text-[0.8rem] text-muted leading-relaxed">
                 Create a zap with <em>Webhooks by Zapier &gt; Custom Request (POST)</em>, paste the endpoint, and pass mapped JSON values.
               </p>
             </div>
 
             {/* Meta Lead Ads */}
-            <div style={{ padding: '1rem', background: 'var(--bg-surface, #f8fafc)', border: '1px solid var(--border-light, #e2e8f0)', borderRadius: '8px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
-                <ShieldCheck size={18} style={{ color: '#10b981' }} />
-                <strong style={{ fontSize: '0.9rem', color: 'var(--text-primary)' }}>Meta & Google Ads</strong>
+            <div className="rounded-xl border border-solid border-line bg-raised p-4 min-w-0">
+              <div className="flex items-center gap-2 mb-2">
+                <ShieldCheck size={18} className="text-emerald-500 shrink-0" />
+                <strong className="text-[0.9rem] text-ink">Meta &amp; Google Ads</strong>
               </div>
-              <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.45 }}>
+              <p className="m-0 text-[0.8rem] text-muted leading-relaxed">
                 Bridge your Facebook Instant Forms or Google Lead Extension directly into this webhook via Zapier or Make webhook listener.
               </p>
             </div>
@@ -576,90 +461,72 @@ console.log(data);`;
         </div>
 
         {/* Section 4: Webhook Ingestion Configuration & Defaults */}
-        <div style={{ background: 'var(--bg-primary, #ffffff)', padding: '1.5rem', borderRadius: '12px', border: '1px solid var(--border-light, #e2e8f0)', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.5rem' }}>
-            <Save size={20} style={{ color: 'var(--accent-color, #4f46e5)' }} />
-            <h3 style={{ margin: 0, fontSize: '1.05rem', color: 'var(--text-primary)', fontWeight: 600 }}>
-              Incoming Webhook Defaults & Lead Routing
+        <div className="crm-saas-card p-4 sm:p-5 min-w-0">
+          <div className="flex items-center gap-2.5 mb-1.5">
+            <Save size={20} className="text-accent shrink-0" />
+            <h3 className="m-0 text-base font-semibold text-ink">
+              Incoming Webhook Defaults &amp; Lead Routing
             </h3>
           </div>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', margin: '0 0 1.25rem 0' }}>
+          <p className="m-0 mb-5 text-[0.85rem] text-muted">
             Configure default attributes applied to all leads arriving via this webhook.
           </p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.25rem' }}>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div>
-              <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+              <label className="block text-[0.82rem] font-semibold text-muted mb-1.5">
                 Default Lead Source
               </label>
-              <input 
-                type="text" 
-                value={defaultSource} 
+              <input
+                type="text"
+                value={defaultSource}
                 onChange={(e) => setDefaultSource(e.target.value)}
                 placeholder="e.g. Website Webhook, Landing Page"
-                style={{ 
-                  width: '100%', 
-                  padding: '0.65rem 0.85rem', 
-                  border: '1px solid var(--border-light, #cbd5e1)', 
-                  borderRadius: '6px', 
-                  background: 'var(--bg-surface, #f8fafc)', 
-                  color: 'var(--text-primary)', 
-                  fontSize: '0.88rem',
-                  boxSizing: 'border-box'
-                }} 
+                className="crm-saas-input w-full box-border border border-solid bg-raised px-3.5 py-2.5 text-[0.88rem] text-ink"
               />
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.25rem', display: 'block' }}>
-                Used when the payload doesn't provide a specific <code>source</code>.
+              <span className="mt-1 block text-[0.75rem] text-muted">
+                Used when the payload doesn&apos;t provide a specific <code className="font-mono">source</code>.
               </span>
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+              <label className="block text-[0.82rem] font-semibold text-muted mb-1.5">
                 Default Pipeline Stage
               </label>
-              <select 
+              <select
                 value={defaultStage}
                 onChange={(e) => setDefaultStage(e.target.value)}
-                style={{ 
-                  width: '100%', 
-                  padding: '0.65rem 0.85rem', 
-                  border: '1px solid var(--border-light, #cbd5e1)', 
-                  borderRadius: '6px', 
-                  background: 'var(--bg-surface, #f8fafc)', 
-                  color: 'var(--text-primary)', 
-                  fontSize: '0.88rem',
-                  boxSizing: 'border-box'
-                }}
+                className="crm-saas-input w-full box-border border border-solid bg-raised px-3.5 py-2.5 text-[0.88rem] text-ink"
               >
                 <option value="1;01>New Stage>New Lead">1;01&gt;New Stage&gt;New Lead</option>
                 <option value="1;02>New Stage>In Review">1;02&gt;New Stage&gt;In Review</option>
                 <option value="2;01>Contacted>Attempted Contact">2;01&gt;Contacted&gt;Attempted Contact</option>
               </select>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.25rem', display: 'block' }}>
+              <span className="mt-1 block text-[0.75rem] text-muted">
                 Initial status assigned to ingested leads.
               </span>
             </div>
           </div>
 
-          <div style={{ marginTop: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', fontSize: '0.85rem', color: 'var(--text-primary)', cursor: 'pointer' }}>
-              <input 
-                type="checkbox" 
-                checked={dedupePhone} 
+          <div className="mt-5 flex flex-col gap-3">
+            <label className="flex items-start sm:items-center gap-2.5 text-[0.85rem] text-ink cursor-pointer">
+              <input
+                type="checkbox"
+                checked={dedupePhone}
                 onChange={(e) => setDedupePhone(e.target.checked)}
-                style={{ width: '16px', height: '16px', accentColor: 'var(--accent-color, #4f46e5)', cursor: 'pointer' }}
+                className="mt-0.5 sm:mt-0 h-4 w-4 shrink-0 cursor-pointer accent-accent border border-solid border-line-strong rounded"
               />
               <span>
                 <strong>Smart Deduplication:</strong> If an existing lead matches the phone number, log the new submission into lead notes instead of creating duplicate records.
               </span>
             </label>
 
-            <label style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', fontSize: '0.85rem', color: 'var(--text-primary)', cursor: 'pointer' }}>
-              <input 
-                type="checkbox" 
-                checked={notifyOnLead} 
+            <label className="flex items-start sm:items-center gap-2.5 text-[0.85rem] text-ink cursor-pointer">
+              <input
+                type="checkbox"
+                checked={notifyOnLead}
                 onChange={(e) => setNotifyOnLead(e.target.checked)}
-                style={{ width: '16px', height: '16px', accentColor: 'var(--accent-color, #4f46e5)', cursor: 'pointer' }}
+                className="mt-0.5 sm:mt-0 h-4 w-4 shrink-0 cursor-pointer accent-accent border border-solid border-line-strong rounded"
               />
               <span>
                 <strong>Instant Alert:</strong> Dispatch immediate dashboard notification to sales desk when an inbound lead is captured.
@@ -667,32 +534,18 @@ console.log(data);`;
             </label>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1.5rem', alignItems: 'center', gap: '1rem' }}>
+          <div className="mt-6 flex flex-wrap justify-end items-center gap-4">
             {saveSuccess && (
-              <span style={{ color: '#10b981', fontSize: '0.85rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+              <span className="inline-flex items-center gap-1.5 text-[0.85rem] font-semibold text-[var(--spc-view-success)]">
                 <CheckCircle size={16} />
                 Settings saved successfully!
               </span>
             )}
-            <button 
+            <button
+              type="button"
               onClick={handleSaveSettings}
               disabled={saving}
-              style={{ 
-                padding: '0.7rem 1.75rem', 
-                background: 'var(--accent-color, #4f46e5)', 
-                color: 'white', 
-                border: 'none', 
-                borderRadius: '8px', 
-                cursor: saving ? 'not-allowed' : 'pointer', 
-                fontWeight: 600, 
-                fontSize: '0.9rem', 
-                display: 'flex', 
-                alignItems: 'center', 
-                gap: '0.5rem',
-                boxShadow: '0 2px 6px rgba(79, 70, 229, 0.25)', 
-                opacity: saving ? 0.7 : 1,
-                transition: 'all 0.15s ease'
-              }}
+              className="crm-saas-btn-primary border-0 inline-flex items-center gap-2 px-6 py-2.5 text-[0.9rem] cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
             >
               <Save size={16} />
               {saving ? 'Saving...' : 'Save Configuration'}

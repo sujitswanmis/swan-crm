@@ -1,4 +1,6 @@
 'use client';
+import { PagedWorkspaceDataTable } from '@/components/common/WorkspaceDataTable';
+import { useCRMPageSize } from '@/components/common/CRMDesignSystem';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
@@ -96,8 +98,8 @@ const DEFAULT_TARGET_COLS = {
 
 function SalesTableViewport({ children }) {
   return (
-    <div style={{ minWidth: 0, overflow: 'auto', maxHeight: 'calc(100vh - 350px)', minHeight: '340px' }}>
-      <div style={{ containerType: 'inline-size' }}>{children}</div>
+    <div className="min-w-0 max-w-full overflow-auto max-h-[clamp(15rem,60dvh,46rem)]">
+      {children}
     </div>
   );
 }
@@ -140,17 +142,6 @@ function getDefaultPeriodValue(periodType) {
   return `${getISTToday()}..${getISTToday()}`;
 }
 
-function getInitialPageSize() {
-  if (typeof window !== 'undefined') {
-    try {
-      const s = JSON.parse(localStorage.getItem('crmPageNavSettings') || '{}');
-      if (s.defaultPageSize === 'All') return 100000;
-      if (Number(s.defaultPageSize) > 0) return Number(s.defaultPageSize);
-    } catch (_) {}
-  }
-  return 15;
-}
-
 function ProgressBarCell({ achieved = 0, target = 0, isCurrency = false }) {
   const pct = target > 0 ? Math.min(100, Math.round((achieved / target) * 100)) : (achieved > 0 ? 100 : 0);
   const gap = Math.max(0, target - achieved);
@@ -158,16 +149,16 @@ function ProgressBarCell({ achieved = 0, target = 0, isCurrency = false }) {
   const fmt = (n) => isCurrency ? `₹${Number(n || 0).toLocaleString('en-IN')}` : Number(n || 0).toLocaleString('en-IN');
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', fontWeight: 600 }}>
-        <span>{fmt(achieved)} / {fmt(target)}</span>
+    <div className="flex flex-col gap-[0.2rem]">
+      <div className="flex justify-between text-[0.76rem] font-semibold tabular-nums">
+        <span className="text-ink">{fmt(achieved)} / {fmt(target)}</span>
         <span style={{ color }}>{pct}%</span>
       </div>
-      <div style={{ width: '100%', height: '6px', background: 'var(--bg-secondary, #e2e8f0)', borderRadius: '999px', overflow: 'hidden' }}>
-        <div style={{ width: `${pct}%`, height: '100%', background: color, borderRadius: '999px', transition: 'width 0.3s ease' }} />
+      <div className="w-full h-[6px] bg-raised rounded-full overflow-hidden">
+        <div style={{ width: `${pct}%`, background: color }} className="h-full rounded-full transition-[width] duration-300 ease-out" />
       </div>
       {gap > 0 && (
-        <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary, #64748b)' }}>
+        <div className="text-[0.68rem] text-muted tabular-nums">
           Gap: {fmt(gap)}
         </div>
       )}
@@ -259,7 +250,7 @@ export default function SalesTargetLocationsModule({
   const [employeeFilter, setEmployeeFilter] = useState('ALL');
   const [locationFilter, setLocationFilter] = useState('ALL');
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(getInitialPageSize);
+  const [pageSize, setPageSize] = useCRMPageSize(setCurrentPage);
 
   // Resizable table hooks
   const dashResize = useTableColumnResize(DEFAULT_DASHBOARD_COLS, 'stl_dash_col_widths');
@@ -269,16 +260,7 @@ export default function SalesTargetLocationsModule({
   const activeResize = { dashboard: dashResize, locations: locResize, assignments: assignResize, targets: targetResize }[activeTab];
   const { columnWidths } = activeResize;
   const tableMinWidth = activeResize.getTableTotalWidth();
-  const flexibleColumns = Object.keys(columnWidths).filter(key => key !== 'actions' && key !== 'status');
-  // Use the scroll viewport width to share spare space without stretching controls.
-  const extraColumnWidth = `max(0px, calc((100cqw - ${tableMinWidth}px) / ${flexibleColumns.length}))`;
-  const getColumnWidth = key => flexibleColumns.includes(key)
-    ? `calc(${columnWidths[key]}px + ${extraColumnWidth})`
-    : columnWidths[key];
-  const tableStyle = {
-    width: '100%', minWidth: tableMinWidth, tableLayout: 'fixed', borderCollapse: 'collapse',
-    fontSize: '0.84rem', overflowWrap: 'anywhere'
-  };
+  const tableStyle = { minWidth: tableMinWidth };
 
   // Modals
   const [showLocModal, setShowLocModal] = useState(false);
@@ -771,7 +753,7 @@ export default function SalesTargetLocationsModule({
   const fyOptions = useMemo(() => getISTFYOptions(), []);
 
   return (
-    <div className="min-w-0 px-3 sm:px-4 py-3 flex flex-col gap-4 text-ink">
+    <div data-spc-module-theme className="min-w-0 pb-2 flex flex-col gap-2 text-ink">
       {/* Toast Notification */}
       {toast && (
         <div
@@ -785,8 +767,8 @@ export default function SalesTargetLocationsModule({
 
       {/* Migration Pending Banner */}
       {migrationPending && (
-        <div className="bg-amber-500/12 border border-amber-500 rounded-xl px-4 py-3.5 flex items-center gap-3 text-[13px] text-ink">
-          <AlertTriangle size={20} className="text-amber-600 dark:text-amber-400 shrink-0" />
+        <div className="bg-[var(--spc-view-warning-bg,rgba(245,158,11,0.12))] border border-solid border-[var(--spc-view-warning-border,#f59e0b)] rounded-xl px-4 py-3.5 flex items-center gap-3 text-[13px] text-ink">
+          <AlertTriangle size={20} className="text-[var(--spc-view-warning,#d97706)] shrink-0" />
           <div>
             <strong>Database Setup Pending:</strong> Please run <code>migrations/61_sales_target_locations_and_area_targets.sql</code> in Supabase SQL Editor, then click Refresh.
           </div>
@@ -794,7 +776,7 @@ export default function SalesTargetLocationsModule({
       )}
 
       {/* Top Header & Sub-Tabs */}
-      <div className="flex flex-wrap justify-between items-center gap-3 bg-surface border border-line rounded-xl px-4 py-3.5 shadow-xs">
+      <div className="crm-saas-card flex flex-wrap justify-between items-center gap-2 bg-surface border border-solid border-line rounded-xl px-3 py-2 shadow-xs">
         <div className="flex gap-1.5 flex-wrap">
           {visibleTabs.map(tab => {
             const isActive = activeTab === tab.id;
@@ -803,7 +785,7 @@ export default function SalesTargetLocationsModule({
                 key={tab.id}
                 type="button"
                 onClick={() => handleSelectTab(tab.id)}
-                className={`px-3.5 py-2 rounded-lg border font-semibold text-[13px] cursor-pointer transition ${
+                className={`px-3.5 py-2 rounded-lg border border-solid font-semibold text-[13px] cursor-pointer transition ${
                   isActive
                     ? 'border-teal-700 bg-teal-700 text-white shadow-xs'
                     : 'border-line bg-canvas text-ink hover:border-teal-600/40'
@@ -823,7 +805,7 @@ export default function SalesTargetLocationsModule({
             type="button"
             onClick={() => { syncAllData(true); if (activeTab === 'dashboard') loadDashboardMetrics(); }}
             disabled={syncing}
-            className="px-3.5 py-2 rounded-lg border border-line bg-canvas text-ink hover:border-accent/50 cursor-pointer inline-flex items-center gap-1.5 text-[13px] font-semibold transition disabled:opacity-60"
+            className="px-3.5 py-2 rounded-lg border border-solid border-line bg-canvas text-ink hover:border-accent/50 cursor-pointer inline-flex items-center gap-1.5 text-[13px] font-semibold transition disabled:opacity-60"
           >
             <RefreshCw size={14} className={syncing ? 'animate-spin' : ''} />
             <span>{syncing ? 'Syncing...' : 'Refresh'}</span>
@@ -846,7 +828,7 @@ export default function SalesTargetLocationsModule({
               <div
                 key={i}
                 style={{ borderTop: `3px solid ${card.color}` }}
-                className="bg-surface border border-line rounded-xl px-4 py-3.5 shadow-xs"
+                className="crm-saas-card bg-surface border border-solid border-line rounded-xl px-4 py-3.5 shadow-xs"
               >
                 <div className="text-xs text-muted font-semibold">{card.label}</div>
                 <div className="text-lg font-extrabold mt-1 text-ink tabular-nums">
@@ -860,7 +842,7 @@ export default function SalesTargetLocationsModule({
       )}
 
       {/* Filter & Action Toolbar */}
-      <div className="flex flex-wrap justify-between items-center gap-2.5 bg-surface border border-line rounded-xl px-4 py-3">
+      <div className="crm-saas-card flex flex-wrap justify-between items-center gap-2.5 bg-surface border border-solid border-line rounded-xl px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
@@ -869,7 +851,7 @@ export default function SalesTargetLocationsModule({
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search Location Name, Salesperson, District..."
-              className="py-1.5 pr-3 pl-8 rounded-lg border border-line text-[13px] min-w-[230px] bg-canvas text-ink outline-none focus:border-accent transition"
+              className="py-1.5 pr-3 pl-8 rounded-lg border border-solid border-line text-[13px] min-w-[230px] bg-canvas text-ink outline-none focus:border-accent transition box-border"
             />
           </div>
 
@@ -882,7 +864,7 @@ export default function SalesTargetLocationsModule({
                   setPeriodType(pt);
                   setPeriodValue(getDefaultPeriodValue(pt));
                 }}
-                style={{ padding: '0.45rem 0.65rem', borderRadius: '7px', border: '1px solid var(--border-light, #cbd5e1)', fontSize: '0.83rem' }}
+                className="px-[0.65rem] py-[0.45rem] rounded-[7px] border border-solid border-line bg-canvas text-ink text-[0.83rem] outline-none focus:border-accent transition box-border"
               >
                 <option value="MONTH">Monthly (IST)</option>
                 <option value="QUARTER">Quarterly (IST)</option>
@@ -894,14 +876,14 @@ export default function SalesTargetLocationsModule({
                   type="month"
                   value={periodValue}
                   onChange={(e) => setPeriodValue(e.target.value)}
-                  style={{ padding: '0.4rem 0.6rem', borderRadius: '7px', border: '1px solid var(--border-light, #cbd5e1)', fontSize: '0.83rem' }}
+                  className="px-[0.6rem] py-[0.4rem] rounded-[7px] border border-solid border-line bg-canvas text-ink text-[0.83rem] outline-none focus:border-accent transition box-border tabular-nums"
                 />
               )}
               {periodType === 'QUARTER' && (
                 <select
                   value={periodValue}
                   onChange={(e) => setPeriodValue(e.target.value)}
-                  style={{ padding: '0.45rem 0.65rem', borderRadius: '7px', border: '1px solid var(--border-light, #cbd5e1)', fontSize: '0.83rem' }}
+                  className="px-[0.65rem] py-[0.45rem] rounded-[7px] border border-solid border-line bg-canvas text-ink text-[0.83rem] outline-none focus:border-accent transition box-border"
                 >
                   {fyOptions.flatMap(fy => [1, 2, 3, 4].map(q => `${fy}-Q${q}`)).map(qv => (
                     <option key={qv} value={qv}>{qv}</option>
@@ -912,7 +894,7 @@ export default function SalesTargetLocationsModule({
                 <select
                   value={periodValue}
                   onChange={(e) => setPeriodValue(e.target.value)}
-                  style={{ padding: '0.45rem 0.65rem', borderRadius: '7px', border: '1px solid var(--border-light, #cbd5e1)', fontSize: '0.83rem' }}
+                  className="px-[0.65rem] py-[0.45rem] rounded-[7px] border border-solid border-line bg-canvas text-ink text-[0.83rem] outline-none focus:border-accent transition box-border"
                 >
                   {fyOptions.map(fy => <option key={fy} value={fy}>{fy}</option>)}
                 </select>
@@ -924,7 +906,7 @@ export default function SalesTargetLocationsModule({
             <select
               value={employeeFilter}
               onChange={(e) => setEmployeeFilter(e.target.value)}
-              style={{ padding: '0.45rem 0.65rem', borderRadius: '7px', border: '1px solid var(--border-light, #cbd5e1)', fontSize: '0.83rem' }}
+              className="px-[0.65rem] py-[0.45rem] rounded-[7px] border border-solid border-line bg-canvas text-ink text-[0.83rem] outline-none focus:border-accent transition box-border"
             >
               <option value="ALL">All Salespersons</option>
               {activeSalesMembers.map(m => (
@@ -937,7 +919,7 @@ export default function SalesTargetLocationsModule({
             <select
               value={locationFilter}
               onChange={(e) => setLocationFilter(e.target.value)}
-              style={{ padding: '0.45rem 0.65rem', borderRadius: '7px', border: '1px solid var(--border-light, #cbd5e1)', fontSize: '0.83rem' }}
+              className="px-[0.65rem] py-[0.45rem] rounded-[7px] border border-solid border-line bg-canvas text-ink text-[0.83rem] outline-none focus:border-accent transition box-border"
             >
               <option value="ALL">All Location Names</option>
               {locations.filter(l => l.status === 'ACTIVE').map(l => (
@@ -950,7 +932,7 @@ export default function SalesTargetLocationsModule({
             <select
               value={stateFilter}
               onChange={(e) => setStateFilter(e.target.value)}
-              style={{ padding: '0.45rem 0.65rem', borderRadius: '7px', border: '1px solid var(--border-light, #cbd5e1)', fontSize: '0.83rem' }}
+              className="px-[0.65rem] py-[0.45rem] rounded-[7px] border border-solid border-line bg-canvas text-ink text-[0.83rem] outline-none focus:border-accent transition box-border"
             >
               <option value="ALL">All States</option>
               {uniqueStates.map(s => <option key={s} value={s}>{s}</option>)}
@@ -961,7 +943,7 @@ export default function SalesTargetLocationsModule({
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              style={{ padding: '0.45rem 0.65rem', borderRadius: '7px', border: '1px solid var(--border-light, #cbd5e1)', fontSize: '0.83rem' }}
+              className="px-[0.65rem] py-[0.45rem] rounded-[7px] border border-solid border-line bg-canvas text-ink text-[0.83rem] outline-none focus:border-accent transition box-border"
             >
               <option value="ACTIVE">Active Only</option>
               <option value="INACTIVE">Inactive Only</option>
@@ -971,28 +953,20 @@ export default function SalesTargetLocationsModule({
         </div>
 
         {/* Action Buttons */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', marginInlineStart: 'auto', gap: '0.5rem' }}>
+        <div className="flex flex-wrap items-center justify-end ms-auto gap-2">
           {activeTab === 'locations' && tabPerms.add && (
             <>
               <button
                 type="button"
                 onClick={handleOpenBackfill}
-                style={{
-                  padding: '0.48rem 0.85rem', borderRadius: '8px', border: '1px solid #0284c7',
-                  background: 'rgba(2, 132, 199, 0.08)', color: '#0369a1', fontWeight: 600, fontSize: '0.82rem',
-                  cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.35rem'
-                }}
+                className="px-[0.85rem] py-[0.48rem] rounded-lg border border-solid border-[var(--spc-view-info-border,#0284c7)] bg-[var(--spc-view-info-bg,rgba(2,132,199,0.08))] text-[var(--spc-view-info,#0369a1)] font-semibold text-[0.82rem] cursor-pointer inline-flex items-center gap-[0.35rem] hover:opacity-90 transition"
               >
                 <Sparkles size={14} /> Sync Existing Cities
               </button>
               <button
                 type="button"
                 onClick={() => { setShowBulkModal('locations'); setBulkRows([]); setBulkFileName(''); }}
-                style={{
-                  padding: '0.48rem 0.85rem', borderRadius: '8px', border: '1px solid var(--border-light, #cbd5e1)',
-                  background: 'var(--bg-secondary, #f8fafc)', color: 'var(--text-primary)', fontWeight: 600, fontSize: '0.82rem',
-                  cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.35rem'
-                }}
+                className="px-[0.85rem] py-[0.48rem] rounded-lg border border-solid border-line bg-raised text-ink font-semibold text-[0.82rem] cursor-pointer inline-flex items-center gap-[0.35rem] hover:border-accent/50 transition"
               >
                 <Upload size={14} /> Bulk Upload
               </button>
@@ -1005,11 +979,7 @@ export default function SalesTargetLocationsModule({
                   });
                   setShowLocModal(true);
                 }}
-                style={{
-                  padding: '0.48rem 0.95rem', borderRadius: '8px', border: 'none',
-                  background: '#0f766e', color: '#ffffff', fontWeight: 600, fontSize: '0.82rem',
-                  cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.35rem'
-                }}
+                className="px-[0.95rem] py-[0.48rem] rounded-lg border-0 bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] font-semibold text-[0.82rem] cursor-pointer inline-flex items-center gap-[0.35rem] hover:opacity-95 transition"
               >
                 <Plus size={15} /> Add Location Name
               </button>
@@ -1026,11 +996,7 @@ export default function SalesTargetLocationsModule({
                 });
                 setShowAssignModal(true);
               }}
-              style={{
-                padding: '0.48rem 0.95rem', borderRadius: '8px', border: 'none',
-                background: '#0f766e', color: '#ffffff', fontWeight: 600, fontSize: '0.82rem',
-                cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.35rem'
-              }}
+              className="px-[0.95rem] py-[0.48rem] rounded-lg border-0 bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] font-semibold text-[0.82rem] cursor-pointer inline-flex items-center gap-[0.35rem] hover:opacity-95 transition"
             >
               <Plus size={15} /> Assign Salesperson Area
             </button>
@@ -1041,11 +1007,7 @@ export default function SalesTargetLocationsModule({
               <button
                 type="button"
                 onClick={() => { setShowBulkModal('targets'); setBulkRows([]); setBulkFileName(''); }}
-                style={{
-                  padding: '0.48rem 0.85rem', borderRadius: '8px', border: '1px solid var(--border-light, #cbd5e1)',
-                  background: 'var(--bg-secondary, #f8fafc)', color: 'var(--text-primary)', fontWeight: 600, fontSize: '0.82rem',
-                  cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.35rem'
-                }}
+                className="px-[0.85rem] py-[0.48rem] rounded-lg border border-solid border-line bg-raised text-ink font-semibold text-[0.82rem] cursor-pointer inline-flex items-center gap-[0.35rem] hover:border-accent/50 transition"
               >
                 <Upload size={14} /> Bulk Upload Targets
               </button>
@@ -1058,11 +1020,7 @@ export default function SalesTargetLocationsModule({
                   });
                   setShowTargetModal(true);
                 }}
-                style={{
-                  padding: '0.48rem 0.95rem', borderRadius: '8px', border: 'none',
-                  background: '#0f766e', color: '#ffffff', fontWeight: 600, fontSize: '0.82rem',
-                  cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.35rem'
-                }}
+                className="px-[0.95rem] py-[0.48rem] rounded-lg border-0 bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] font-semibold text-[0.82rem] cursor-pointer inline-flex items-center gap-[0.35rem] hover:opacity-95 transition"
               >
                 <Plus size={15} /> Set Area Target
               </button>
@@ -1073,20 +1031,17 @@ export default function SalesTargetLocationsModule({
       </div>
 
       {/* Unified Frozen-Header Resizable Table */}
-      <div style={{
-        background: 'var(--bg-surface, #fff)', border: '1px solid var(--border-light, #e2e8f0)',
-        borderRadius: '12px', overflow: 'hidden', display: 'flex', flexDirection: 'column'
-      }}>
+      <div className="crm-saas-card bg-surface border border-solid border-line rounded-xl overflow-hidden flex flex-col">
         {activeTab === 'dashboard' && periodRange.startDate && (
-          <div style={{ padding: '0.45rem 1rem', fontSize: '0.75rem', color: 'var(--text-secondary, #64748b)', borderBottom: '1px solid var(--border-light, #e2e8f0)', background: 'var(--bg-secondary, #f8fafc)' }}>
-            IST Evaluation Window: <strong>{periodRange.startDate}</strong> to <strong>{periodRange.endDate}</strong> (Asia/Kolkata)
+          <div className="px-4 py-[0.45rem] text-xs text-muted border-0 border-b border-solid border-line bg-raised tabular-nums">
+            IST Evaluation Window: <strong className="text-ink">{periodRange.startDate}</strong> to <strong className="text-ink">{periodRange.endDate}</strong> (Asia/Kolkata)
           </div>
         )}
 
         <SalesTableViewport>
           <MobileTableView id={tableViewId} view={tableView} hideToggle>
             {activeTab === 'dashboard' && (
-              <table data-column-resize-managed="true" style={tableStyle}>
+              <table data-column-resize-managed="true" style={tableStyle} className="w-full table-fixed border-collapse text-[0.84rem] [overflow-wrap:anywhere]">
                 <thead>
                   <tr>
                     {[
@@ -1099,35 +1054,35 @@ export default function SalesTargetLocationsModule({
                       { k: 'orders', label: 'Orders' },
                       { k: 'sales_amt', label: 'Sales Revenue (₹)' },
                       { k: 'overall', label: 'Period' }
-                    ].map(col => (
-                      <th key={col.k} style={{
-                        position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface, #ffffff)',
-                        boxShadow: 'inset 0 -1px 0 var(--border-light, #e2e8f0)', width: getColumnWidth(col.k),
-                        padding: '0.7rem 0.75rem', textAlign: 'left', fontWeight: 700, fontSize: '0.78rem', overflow: 'clip'
-                      }}>
-                        <div style={{ paddingRight: '8px' }}>{col.label}</div>
-                        <ColumnResizer columnKey={col.k} isResizing={dashResize.isResizing(col.k)} onMouseDown={(e) => dashResize.handleMouseDown(col.k, e)} onTouchStart={(e) => dashResize.handleTouchStart(col.k, e)} onDoubleClick={() => dashResize.handleDoubleClickReset(col.k)} />
+                    ].map((col, index, columns) => (
+                      <th
+                        key={col.k}
+                        style={index === columns.length - 1 ? undefined : { width: columnWidths[col.k] }}
+                        className="sticky top-0 z-10 bg-surface text-ink shadow-[inset_0_-1px_0_var(--border-light,#e2e8f0)] min-w-[70px] px-2.5 py-2 text-left font-bold text-[0.8125rem] border-0"
+                      >
+                        <div className="pr-2">{col.label}</div>
+                        {index < columns.length - 1 && <ColumnResizer columnKey={col.k} isResizing={dashResize.isResizing(col.k)} onMouseDown={(e) => dashResize.handleMouseDown(col.k, e)} onTouchStart={(e) => dashResize.handleTouchStart(col.k, e)} onDoubleClick={() => dashResize.handleDoubleClickReset(col.k)} />}
                       </th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {paginatedRows.length === 0 ? (
-                    <tr><td colSpan={9} style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>No Area Targets found for this period. Set targets in &quot;Area Target Planner&quot;.</td></tr>
+                    <tr><td colSpan={9} className="p-10 text-center text-muted">No Area Targets found for this period. Set targets in &quot;Area Target Planner&quot;.</td></tr>
                   ) : paginatedRows.map(r => (
-                    <tr key={r.id} style={{ borderBottom: '1px solid var(--border-light, #f1f5f9)' }}>
-                      <td style={{ padding: '0.65rem 0.75rem', fontWeight: 600 }}>{r.employee_name || r.employee_id}</td>
-                      <td style={{ padding: '0.65rem 0.75rem', fontWeight: 700, color: '#0f766e' }}>{r.location_name}</td>
-                      <td style={{ padding: '0.65rem 0.75rem', color: 'var(--text-secondary)' }}>{[r.district_name, r.state_name].filter(Boolean).join(', ') || '—'}</td>
-                      <td style={{ padding: '0.65rem 0.75rem' }}><ProgressBarCell achieved={r.achieved_leads} target={r.target_leads} /></td>
-                      <td style={{ padding: '0.65rem 0.75rem' }}><ProgressBarCell achieved={r.achieved_conversions} target={r.target_conversions} /></td>
-                      <td style={{ padding: '0.65rem 0.75rem' }}>
+                    <tr key={r.id} className="border-0 border-b border-solid border-line hover:bg-raised/40 transition-colors">
+                      <td className="px-3 py-[0.65rem] font-semibold text-ink">{r.employee_name || r.employee_id}</td>
+                      <td className="px-3 py-[0.65rem] font-bold text-[var(--spc-view-success,#0f766e)]">{r.location_name}</td>
+                      <td className="px-3 py-[0.65rem] text-muted">{[r.district_name, r.state_name].filter(Boolean).join(', ') || '—'}</td>
+                      <td className="px-3 py-[0.65rem]"><ProgressBarCell achieved={r.achieved_leads} target={r.target_leads} /></td>
+                      <td className="px-3 py-[0.65rem]"><ProgressBarCell achieved={r.achieved_conversions} target={r.target_conversions} /></td>
+                      <td className="px-3 py-[0.65rem]">
                         <ProgressBarCell achieved={r.achieved_new_parties} target={r.target_new_parties} />
-                        <div style={{ fontSize: '0.68rem', color: '#0369a1' }}>Total Active Parties: {r.total_active_parties || 0}</div>
+                        <div className="text-[0.68rem] text-[var(--spc-view-info,#0369a1)] tabular-nums">Total Active Parties: {r.total_active_parties || 0}</div>
                       </td>
-                      <td style={{ padding: '0.65rem 0.75rem' }}><ProgressBarCell achieved={r.achieved_orders} target={r.target_orders} /></td>
-                      <td style={{ padding: '0.65rem 0.75rem' }}><ProgressBarCell achieved={r.achieved_sales_amount} target={r.target_sales_amount} isCurrency /></td>
-                      <td style={{ padding: '0.65rem 0.75rem', fontSize: '0.78rem' }}>{r.period_value}</td>
+                      <td className="px-3 py-[0.65rem]"><ProgressBarCell achieved={r.achieved_orders} target={r.target_orders} /></td>
+                      <td className="px-3 py-[0.65rem]"><ProgressBarCell achieved={r.achieved_sales_amount} target={r.target_sales_amount} isCurrency /></td>
+                      <td className="px-3 py-[0.65rem] text-[0.78rem] text-ink tabular-nums">{r.period_value}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1135,7 +1090,7 @@ export default function SalesTargetLocationsModule({
             )}
 
             {activeTab === 'locations' && (
-              <table data-column-resize-managed="true" style={tableStyle}>
+              <table data-column-resize-managed="true" style={tableStyle} className="w-full table-fixed border-collapse text-[0.84rem] [overflow-wrap:anywhere]">
                 <thead>
                   <tr>
                     {[
@@ -1149,43 +1104,43 @@ export default function SalesTargetLocationsModule({
                       { k: 'branch', label: 'Operating Branch' },
                       { k: 'status', label: 'Status' },
                       { k: 'actions', label: 'Actions' }
-                    ].map(col => (
-                      <th key={col.k} style={{
-                        position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface, #ffffff)',
-                        boxShadow: 'inset 0 -1px 0 var(--border-light, #e2e8f0)', width: getColumnWidth(col.k),
-                        padding: '0.7rem 0.75rem', textAlign: 'left', fontWeight: 700, fontSize: '0.78rem', overflow: 'clip'
-                      }}>
-                        <div style={{ paddingRight: '8px' }}>{col.label}</div>
-                        <ColumnResizer columnKey={col.k} isResizing={locResize.isResizing(col.k)} onMouseDown={(e) => locResize.handleMouseDown(col.k, e)} onTouchStart={(e) => locResize.handleTouchStart(col.k, e)} onDoubleClick={() => locResize.handleDoubleClickReset(col.k)} />
+                    ].map((col, index, columns) => (
+                      <th
+                        key={col.k}
+                        style={index === columns.length - 1 ? undefined : { width: columnWidths[col.k] }}
+                        className="sticky top-0 z-10 bg-surface text-ink shadow-[inset_0_-1px_0_var(--border-light,#e2e8f0)] min-w-[70px] px-2.5 py-2 text-left font-bold text-[0.8125rem] border-0"
+                      >
+                        <div className="pr-2">{col.label}</div>
+                        {index < columns.length - 1 && <ColumnResizer columnKey={col.k} isResizing={locResize.isResizing(col.k)} onMouseDown={(e) => locResize.handleMouseDown(col.k, e)} onTouchStart={(e) => locResize.handleTouchStart(col.k, e)} onDoubleClick={() => locResize.handleDoubleClickReset(col.k)} />}
                       </th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {paginatedRows.length === 0 ? (
-                    <tr><td colSpan={10} style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>No Location Names found. Add manually, Bulk Upload Excel, or click &quot;Sync Existing Cities&quot;.</td></tr>
+                    <tr><td colSpan={10} className="p-10 text-center text-muted">No Location Names found. Add manually, Bulk Upload Excel, or click &quot;Sync Existing Cities&quot;.</td></tr>
                   ) : paginatedRows.map(loc => (
-                    <tr key={loc.id} style={{ borderBottom: '1px solid var(--border-light, #f1f5f9)' }}>
-                      <td style={{ padding: '0.65rem 0.75rem', fontWeight: 700, color: '#0369a1' }}>{loc.location_code}</td>
-                      <td style={{ padding: '0.65rem 0.75rem', fontWeight: 700 }}>{loc.location_name}</td>
-                      <td style={{ padding: '0.65rem 0.75rem' }}>{loc.state_name || '—'}</td>
-                      <td style={{ padding: '0.65rem 0.75rem' }}>{loc.district_name || '—'}</td>
-                      <td style={{ padding: '0.65rem 0.75rem', color: 'var(--text-secondary)' }}>{[loc.tehsil_name, loc.zone_name].filter(Boolean).join(' • ') || '—'}</td>
-                      <td style={{ padding: '0.65rem 0.75rem', fontSize: '0.78rem' }}>{Array.isArray(loc.pin_codes) && loc.pin_codes.length ? loc.pin_codes.join(', ') : '—'}</td>
-                      <td style={{ padding: '0.65rem 0.75rem', color: '#0f766e', fontWeight: 600 }}>{loc.primary_salesperson_name || 'Unassigned'}</td>
-                      <td style={{ padding: '0.65rem 0.75rem', fontSize: '0.76rem' }}>{loc.branch_code ? formatBranchStandard(loc.branch_code, availableBranches) : 'All Tenant Branches'}</td>
-                      <td style={{ padding: '0.65rem 0.75rem' }}>
-                        <span style={{
-                          padding: '0.18rem 0.5rem', borderRadius: '999px', fontSize: '0.72rem', fontWeight: 700,
-                          background: loc.status === 'ACTIVE' ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.12)',
-                          color: loc.status === 'ACTIVE' ? '#047857' : '#b91c1c'
-                        }}>
+                    <tr key={loc.id} className="border-0 border-b border-solid border-line hover:bg-raised/40 transition-colors">
+                      <td className="px-3 py-[0.65rem] font-bold text-[var(--spc-view-info,#0369a1)] tabular-nums">{loc.location_code}</td>
+                      <td className="px-3 py-[0.65rem] font-bold text-ink">{loc.location_name}</td>
+                      <td className="px-3 py-[0.65rem] text-ink">{loc.state_name || '—'}</td>
+                      <td className="px-3 py-[0.65rem] text-ink">{loc.district_name || '—'}</td>
+                      <td className="px-3 py-[0.65rem] text-muted">{[loc.tehsil_name, loc.zone_name].filter(Boolean).join(' • ') || '—'}</td>
+                      <td className="px-3 py-[0.65rem] text-[0.78rem] text-ink tabular-nums">{Array.isArray(loc.pin_codes) && loc.pin_codes.length ? loc.pin_codes.join(', ') : '—'}</td>
+                      <td className="px-3 py-[0.65rem] text-[var(--spc-view-success,#0f766e)] font-semibold">{loc.primary_salesperson_name || 'Unassigned'}</td>
+                      <td className="px-3 py-[0.65rem] text-[0.76rem] text-ink">{loc.branch_code ? formatBranchStandard(loc.branch_code, availableBranches) : 'All Tenant Branches'}</td>
+                      <td className="px-3 py-[0.65rem]">
+                        <span className={`px-2 py-[0.18rem] rounded-full text-[0.72rem] font-bold inline-block ${
+                          loc.status === 'ACTIVE'
+                            ? 'bg-[var(--spc-view-success-bg,rgba(16,185,129,0.12))] text-[var(--spc-view-success,#047857)]'
+                            : 'bg-[var(--spc-view-danger-bg,rgba(239,68,68,0.12))] text-[var(--spc-view-danger,#b91c1c)]'
+                        }`}>
                           {loc.status}
                         </span>
                       </td>
-                      <td style={{ padding: '0.65rem 0.75rem' }}>
+                      <td className="px-3 py-[0.65rem]">
                         {tabPerms.edit && (
-                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+                          <div className="flex flex-wrap gap-[0.4rem]">
                             <button
                               type="button"
                               onClick={() => {
@@ -1203,7 +1158,7 @@ export default function SalesTargetLocationsModule({
                                 setShowLocModal(true);
                               }}
                               title="Edit Location Name"
-                              style={{ padding: '0.3rem 0.5rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-secondary)', cursor: 'pointer' }}
+                              className="px-2 py-[0.3rem] rounded-md border border-solid border-line bg-raised text-ink cursor-pointer inline-flex items-center hover:border-accent/50 transition"
                             >
                               <Edit3 size={13} />
                             </button>
@@ -1211,7 +1166,7 @@ export default function SalesTargetLocationsModule({
                               type="button"
                               onClick={() => handleToggleLocation(loc)}
                               title={loc.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
-                              style={{ padding: '0.3rem 0.5rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-secondary)', cursor: 'pointer' }}
+                              className="px-2 py-[0.3rem] rounded-md border border-solid border-line bg-raised text-ink cursor-pointer inline-flex items-center hover:border-accent/50 transition"
                             >
                               <Power size={13} />
                             </button>
@@ -1225,7 +1180,7 @@ export default function SalesTargetLocationsModule({
             )}
 
             {activeTab === 'assignments' && (
-              <table data-column-resize-managed="true" style={tableStyle}>
+              <table data-column-resize-managed="true" style={tableStyle} className="w-full table-fixed border-collapse text-[0.84rem] [overflow-wrap:anywhere]">
                 <thead>
                   <tr>
                     {[
@@ -1237,44 +1192,52 @@ export default function SalesTargetLocationsModule({
                       { k: 'dates', label: 'Effective Window (IST)' },
                       { k: 'status', label: 'Status' },
                       { k: 'actions', label: 'Actions' }
-                    ].map(col => (
-                      <th key={col.k} style={{
-                        position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface, #ffffff)',
-                        boxShadow: 'inset 0 -1px 0 var(--border-light, #e2e8f0)', width: getColumnWidth(col.k),
-                        padding: '0.7rem 0.75rem', textAlign: 'left', fontWeight: 700, fontSize: '0.78rem', overflow: 'clip'
-                      }}>
-                        <div style={{ paddingRight: '8px' }}>{col.label}</div>
-                        <ColumnResizer columnKey={col.k} isResizing={assignResize.isResizing(col.k)} onMouseDown={(e) => assignResize.handleMouseDown(col.k, e)} onTouchStart={(e) => assignResize.handleTouchStart(col.k, e)} onDoubleClick={() => assignResize.handleDoubleClickReset(col.k)} />
+                    ].map((col, index, columns) => (
+                      <th
+                        key={col.k}
+                        style={index === columns.length - 1 ? undefined : { width: columnWidths[col.k] }}
+                        className="sticky top-0 z-10 bg-surface text-ink shadow-[inset_0_-1px_0_var(--border-light,#e2e8f0)] min-w-[70px] px-2.5 py-2 text-left font-bold text-[0.8125rem] border-0"
+                      >
+                        <div className="pr-2">{col.label}</div>
+                        {index < columns.length - 1 && <ColumnResizer columnKey={col.k} isResizing={assignResize.isResizing(col.k)} onMouseDown={(e) => assignResize.handleMouseDown(col.k, e)} onTouchStart={(e) => assignResize.handleTouchStart(col.k, e)} onDoubleClick={() => assignResize.handleDoubleClickReset(col.k)} />}
                       </th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {paginatedRows.length === 0 ? (
-                    <tr><td colSpan={8} style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>No Salesperson Area Mappings yet. Click &quot;Assign Salesperson Area&quot;.</td></tr>
+                    <tr><td colSpan={8} className="p-10 text-center text-muted">No Salesperson Area Mappings yet. Click &quot;Assign Salesperson Area&quot;.</td></tr>
                   ) : paginatedRows.map(a => (
-                    <tr key={a.id} style={{ borderBottom: '1px solid var(--border-light, #f1f5f9)' }}>
-                      <td style={{ padding: '0.65rem 0.75rem', fontWeight: 700 }}>{a.employee_name || a.employee_id}</td>
-                      <td style={{ padding: '0.65rem 0.75rem' }}>{a.role_in_area}</td>
-                      <td style={{ padding: '0.65rem 0.75rem', fontWeight: 700, color: '#0f766e' }}>{a.location?.location_name || '—'}</td>
-                      <td style={{ padding: '0.65rem 0.75rem', color: 'var(--text-secondary)' }}>{[a.location?.district_name, a.location?.state_name].filter(Boolean).join(', ') || '—'}</td>
-                      <td style={{ padding: '0.65rem 0.75rem' }}>
-                        <span style={{ padding: '0.15rem 0.5rem', borderRadius: '6px', fontSize: '0.72rem', fontWeight: 700, background: a.ownership_type === 'PRIMARY' ? 'rgba(37,99,235,0.12)' : 'rgba(100,116,139,0.12)', color: a.ownership_type === 'PRIMARY' ? '#1d4ed8' : '#475569' }}>
+                    <tr key={a.id} className="border-0 border-b border-solid border-line hover:bg-raised/40 transition-colors">
+                      <td className="px-3 py-[0.65rem] font-bold text-ink">{a.employee_name || a.employee_id}</td>
+                      <td className="px-3 py-[0.65rem] text-ink">{a.role_in_area}</td>
+                      <td className="px-3 py-[0.65rem] font-bold text-[var(--spc-view-success,#0f766e)]">{a.location?.location_name || '—'}</td>
+                      <td className="px-3 py-[0.65rem] text-muted">{[a.location?.district_name, a.location?.state_name].filter(Boolean).join(', ') || '—'}</td>
+                      <td className="px-3 py-[0.65rem]">
+                        <span className={`px-2 py-[0.15rem] rounded-md text-[0.72rem] font-bold inline-block ${
+                          a.ownership_type === 'PRIMARY'
+                            ? 'bg-[var(--spc-view-info-bg,rgba(37,99,235,0.12))] text-[var(--spc-view-info,#1d4ed8)]'
+                            : 'bg-raised text-muted'
+                        }`}>
                           {a.ownership_type}
                         </span>
                       </td>
-                      <td style={{ padding: '0.65rem 0.75rem', fontSize: '0.78rem' }}>{a.effective_from || '—'} ➔ {a.effective_to || 'Ongoing'}</td>
-                      <td style={{ padding: '0.65rem 0.75rem' }}>
-                        <span style={{ padding: '0.18rem 0.5rem', borderRadius: '999px', fontSize: '0.72rem', fontWeight: 700, background: a.status === 'ACTIVE' ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.12)', color: a.status === 'ACTIVE' ? '#047857' : '#b91c1c' }}>
+                      <td className="px-3 py-[0.65rem] text-[0.78rem] text-ink tabular-nums">{a.effective_from || '—'} ➔ {a.effective_to || 'Ongoing'}</td>
+                      <td className="px-3 py-[0.65rem]">
+                        <span className={`px-2 py-[0.18rem] rounded-full text-[0.72rem] font-bold inline-block ${
+                          a.status === 'ACTIVE'
+                            ? 'bg-[var(--spc-view-success-bg,rgba(16,185,129,0.12))] text-[var(--spc-view-success,#047857)]'
+                            : 'bg-[var(--spc-view-danger-bg,rgba(239,68,68,0.12))] text-[var(--spc-view-danger,#b91c1c)]'
+                        }`}>
                           {a.status}
                         </span>
                       </td>
-                      <td style={{ padding: '0.65rem 0.75rem' }}>
+                      <td className="px-3 py-[0.65rem]">
                         {tabPerms.edit && (
                           <button
                             type="button"
                             onClick={() => handleToggleAssignment(a)}
-                            style={{ padding: '0.3rem 0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-secondary)', cursor: 'pointer', fontSize: '0.76rem' }}
+                            className="px-[0.55rem] py-[0.3rem] rounded-md border border-solid border-line bg-raised text-ink cursor-pointer text-[0.76rem] hover:border-accent/50 transition"
                           >
                             {a.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
                           </button>
@@ -1287,7 +1250,7 @@ export default function SalesTargetLocationsModule({
             )}
 
             {activeTab === 'targets' && (
-              <table data-column-resize-managed="true" style={tableStyle}>
+              <table data-column-resize-managed="true" style={tableStyle} className="w-full table-fixed border-collapse text-[0.84rem] [overflow-wrap:anywhere]">
                 <thead>
                   <tr>
                     {[
@@ -1300,35 +1263,35 @@ export default function SalesTargetLocationsModule({
                       { k: 'orders', label: 'Order Target' },
                       { k: 'sales_amt', label: 'Sales Target (₹)' },
                       { k: 'actions', label: 'Actions' }
-                    ].map(col => (
-                      <th key={col.k} style={{
-                        position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface, #ffffff)',
-                        boxShadow: 'inset 0 -1px 0 var(--border-light, #e2e8f0)', width: getColumnWidth(col.k),
-                        padding: '0.7rem 0.75rem', textAlign: 'left', fontWeight: 700, fontSize: '0.78rem', overflow: 'clip'
-                      }}>
-                        <div style={{ paddingRight: '8px' }}>{col.label}</div>
-                        <ColumnResizer columnKey={col.k} isResizing={targetResize.isResizing(col.k)} onMouseDown={(e) => targetResize.handleMouseDown(col.k, e)} onTouchStart={(e) => targetResize.handleTouchStart(col.k, e)} onDoubleClick={() => targetResize.handleDoubleClickReset(col.k)} />
+                    ].map((col, index, columns) => (
+                      <th
+                        key={col.k}
+                        style={index === columns.length - 1 ? undefined : { width: columnWidths[col.k] }}
+                        className="sticky top-0 z-10 bg-surface text-ink shadow-[inset_0_-1px_0_var(--border-light,#e2e8f0)] min-w-[70px] px-2.5 py-2 text-left font-bold text-[0.8125rem] border-0"
+                      >
+                        <div className="pr-2">{col.label}</div>
+                        {index < columns.length - 1 && <ColumnResizer columnKey={col.k} isResizing={targetResize.isResizing(col.k)} onMouseDown={(e) => targetResize.handleMouseDown(col.k, e)} onTouchStart={(e) => targetResize.handleTouchStart(col.k, e)} onDoubleClick={() => targetResize.handleDoubleClickReset(col.k)} />}
                       </th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {paginatedRows.length === 0 ? (
-                    <tr><td colSpan={9} style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>No Area Targets set for {periodValue}. Click &quot;Set Area Target&quot; or &quot;Bulk Upload Targets&quot;.</td></tr>
+                    <tr><td colSpan={9} className="p-10 text-center text-muted">No Area Targets set for {periodValue}. Click &quot;Set Area Target&quot; or &quot;Bulk Upload Targets&quot;.</td></tr>
                   ) : paginatedRows.map(t => (
-                    <tr key={t.id} style={{ borderBottom: '1px solid var(--border-light, #f1f5f9)' }}>
-                      <td style={{ padding: '0.65rem 0.75rem', fontWeight: 700 }}>{t.employee_name || t.employee_id}</td>
-                      <td style={{ padding: '0.65rem 0.75rem', fontWeight: 700, color: '#0f766e' }}>
+                    <tr key={t.id} className="border-0 border-b border-solid border-line hover:bg-raised/40 transition-colors">
+                      <td className="px-3 py-[0.65rem] font-bold text-ink">{t.employee_name || t.employee_id}</td>
+                      <td className="px-3 py-[0.65rem] font-bold text-[var(--spc-view-success,#0f766e)]">
                         {t.location?.location_name || '—'}
-                        {t.location?.district_name && <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginLeft: '0.35rem' }}>({t.location.district_name})</span>}
+                        {t.location?.district_name && <span className="text-[0.72rem] text-muted ml-[0.35rem] font-normal">({t.location.district_name})</span>}
                       </td>
-                      <td style={{ padding: '0.65rem 0.75rem' }}>{t.period_type} • {t.period_value}</td>
-                      <td style={{ padding: '0.65rem 0.75rem', fontWeight: 600 }}>{t.target_leads}</td>
-                      <td style={{ padding: '0.65rem 0.75rem', fontWeight: 600 }}>{t.target_conversions}</td>
-                      <td style={{ padding: '0.65rem 0.75rem', fontWeight: 600 }}>{t.target_new_parties}</td>
-                      <td style={{ padding: '0.65rem 0.75rem', fontWeight: 600 }}>{t.target_orders}</td>
-                      <td style={{ padding: '0.65rem 0.75rem', fontWeight: 700 }}>₹{Number(t.target_sales_amount || 0).toLocaleString('en-IN')}</td>
-                      <td style={{ padding: '0.65rem 0.75rem' }}>
+                      <td className="px-3 py-[0.65rem] text-ink tabular-nums">{t.period_type} • {t.period_value}</td>
+                      <td className="px-3 py-[0.65rem] font-semibold text-ink tabular-nums">{t.target_leads}</td>
+                      <td className="px-3 py-[0.65rem] font-semibold text-ink tabular-nums">{t.target_conversions}</td>
+                      <td className="px-3 py-[0.65rem] font-semibold text-ink tabular-nums">{t.target_new_parties}</td>
+                      <td className="px-3 py-[0.65rem] font-semibold text-ink tabular-nums">{t.target_orders}</td>
+                      <td className="px-3 py-[0.65rem] font-bold text-ink tabular-nums">₹{Number(t.target_sales_amount || 0).toLocaleString('en-IN')}</td>
+                      <td className="px-3 py-[0.65rem]">
                         {tabPerms.edit && (
                           <button
                             type="button"
@@ -1347,7 +1310,7 @@ export default function SalesTargetLocationsModule({
                               });
                               setShowTargetModal(true);
                             }}
-                            style={{ padding: '0.3rem 0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-secondary)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.76rem' }}
+                            className="px-[0.55rem] py-[0.3rem] rounded-md border border-solid border-line bg-raised text-ink cursor-pointer inline-flex items-center gap-1 text-[0.76rem] hover:border-accent/50 transition"
                           >
                             <Edit3 size={12} /> Edit
                           </button>
@@ -1372,49 +1335,49 @@ export default function SalesTargetLocationsModule({
 
       {/* Modal 1: Add/Edit Location Name */}
       {showLocModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', zIndex: 99990, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-          <form onSubmit={handleSaveLocation} style={{ background: 'var(--bg-surface, #fff)', borderRadius: '12px', padding: '1.25rem', width: '100%', maxWidth: '540px', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700 }}>{locForm.id ? 'Edit Location Name' : 'Add Location Name'}</h3>
-              <button type="button" onClick={() => setShowLocModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
+        <div className="fixed inset-0 bg-slate-900/55 z-[99990] flex items-center justify-center p-4">
+          <form onSubmit={handleSaveLocation} className="crm-saas-card bg-surface border border-solid border-line rounded-xl p-5 w-full max-w-[540px] flex flex-col gap-[0.85rem] text-ink shadow-xl">
+            <div className="flex justify-between items-center">
+              <h3 className="m-0 text-[1.05rem] font-bold text-ink">{locForm.id ? 'Edit Location Name' : 'Add Location Name'}</h3>
+              <button type="button" onClick={() => setShowLocModal(false)} className="bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-1 inline-flex items-center rounded-md"><X size={18} /></button>
             </div>
             <div>
-              <label style={{ fontSize: '0.8rem', fontWeight: 600 }}>Location Name *</label>
-              <input required type="text" value={locForm.location_name} onChange={e => setLocForm(p => ({ ...p, location_name: e.target.value }))} placeholder="e.g. Khanna, Ludhiana East, Karnal City" style={{ width: '100%', padding: '0.55rem', borderRadius: '7px', border: '1px solid var(--border-light)', marginTop: '0.25rem', boxSizing: 'border-box' }} />
+              <label className="text-[0.8rem] font-semibold text-ink block">Location Name *</label>
+              <input required type="text" value={locForm.location_name} onChange={e => setLocForm(p => ({ ...p, location_name: e.target.value }))} placeholder="e.g. Khanna, Ludhiana East, Karnal City" className="w-full p-[0.55rem] rounded-[7px] border border-solid border-line bg-canvas text-ink mt-1 box-border outline-none focus:border-accent" />
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label style={{ fontSize: '0.8rem', fontWeight: 600 }}>State / UT</label>
-                <select value={locForm.state_name} onChange={e => setLocForm(p => ({ ...p, state_name: e.target.value, district_name: '' }))} style={{ width: '100%', padding: '0.55rem', borderRadius: '7px', border: '1px solid var(--border-light)', marginTop: '0.25rem' }}>
+                <label className="text-[0.8rem] font-semibold text-ink block">State / UT</label>
+                <select value={locForm.state_name} onChange={e => setLocForm(p => ({ ...p, state_name: e.target.value, district_name: '' }))} className="w-full p-[0.55rem] rounded-[7px] border border-solid border-line bg-canvas text-ink mt-1 box-border outline-none focus:border-accent">
                   <option value="">Select State</option>
                   {INDIAN_STATES.map(s => <option key={s} value={s}>{s}</option>)}
                 </select>
               </div>
               <div>
-                <label style={{ fontSize: '0.8rem', fontWeight: 600 }}>District</label>
-                <select value={locForm.district_name} onChange={e => setLocForm(p => ({ ...p, district_name: e.target.value }))} disabled={!locForm.state_name} style={{ width: '100%', padding: '0.55rem', borderRadius: '7px', border: '1px solid var(--border-light)', marginTop: '0.25rem' }}>
+                <label className="text-[0.8rem] font-semibold text-ink block">District</label>
+                <select value={locForm.district_name} onChange={e => setLocForm(p => ({ ...p, district_name: e.target.value }))} disabled={!locForm.state_name} className="w-full p-[0.55rem] rounded-[7px] border border-solid border-line bg-canvas text-ink mt-1 box-border outline-none focus:border-accent disabled:opacity-60">
                   <option value="">Select District</option>
                   {modalDistricts.map(d => <option key={d} value={d}>{d}</option>)}
                 </select>
               </div>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label style={{ fontSize: '0.8rem', fontWeight: 600 }}>Tehsil / Block</label>
-                <input type="text" value={locForm.tehsil_name} onChange={e => setLocForm(p => ({ ...p, tehsil_name: e.target.value }))} style={{ width: '100%', padding: '0.55rem', borderRadius: '7px', border: '1px solid var(--border-light)', marginTop: '0.25rem', boxSizing: 'border-box' }} />
+                <label className="text-[0.8rem] font-semibold text-ink block">Tehsil / Block</label>
+                <input type="text" value={locForm.tehsil_name} onChange={e => setLocForm(p => ({ ...p, tehsil_name: e.target.value }))} className="w-full p-[0.55rem] rounded-[7px] border border-solid border-line bg-canvas text-ink mt-1 box-border outline-none focus:border-accent" />
               </div>
               <div>
-                <label style={{ fontSize: '0.8rem', fontWeight: 600 }}>Zone / Belt</label>
-                <input type="text" value={locForm.zone_name} onChange={e => setLocForm(p => ({ ...p, zone_name: e.target.value }))} placeholder="e.g. North Zone" style={{ width: '100%', padding: '0.55rem', borderRadius: '7px', border: '1px solid var(--border-light)', marginTop: '0.25rem', boxSizing: 'border-box' }} />
+                <label className="text-[0.8rem] font-semibold text-ink block">Zone / Belt</label>
+                <input type="text" value={locForm.zone_name} onChange={e => setLocForm(p => ({ ...p, zone_name: e.target.value }))} placeholder="e.g. North Zone" className="w-full p-[0.55rem] rounded-[7px] border border-solid border-line bg-canvas text-ink mt-1 box-border outline-none focus:border-accent" />
               </div>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label style={{ fontSize: '0.8rem', fontWeight: 600 }}>PIN Codes (comma separated)</label>
-                <input type="text" value={locForm.pin_codes} onChange={e => setLocForm(p => ({ ...p, pin_codes: e.target.value }))} placeholder="141401, 141402" style={{ width: '100%', padding: '0.55rem', borderRadius: '7px', border: '1px solid var(--border-light)', marginTop: '0.25rem', boxSizing: 'border-box' }} />
+                <label className="text-[0.8rem] font-semibold text-ink block">PIN Codes (comma separated)</label>
+                <input type="text" value={locForm.pin_codes} onChange={e => setLocForm(p => ({ ...p, pin_codes: e.target.value }))} placeholder="141401, 141402" className="w-full p-[0.55rem] rounded-[7px] border border-solid border-line bg-canvas text-ink mt-1 box-border outline-none focus:border-accent tabular-nums" />
               </div>
               <div>
-                <label style={{ fontSize: '0.8rem', fontWeight: 600 }}>Operating Branch (Optional)</label>
+                <label className="text-[0.8rem] font-semibold text-ink block">Operating Branch (Optional)</label>
                 <UniversalBranchSelect
                   value={locForm.branch_code || 'All'}
                   onChange={(val) => setLocForm(p => ({ ...p, branch_code: val === 'All' ? '' : val }))}
@@ -1425,9 +1388,9 @@ export default function SalesTargetLocationsModule({
                 />
               </div>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem', marginTop: '0.4rem' }}>
-              <button type="button" onClick={() => setShowLocModal(false)} style={{ padding: '0.5rem 1rem', borderRadius: '7px', border: '1px solid var(--border-light)', background: 'transparent', cursor: 'pointer' }}>Cancel</button>
-              <button type="submit" style={{ padding: '0.5rem 1.2rem', borderRadius: '7px', border: 'none', background: '#0f766e', color: '#fff', fontWeight: 600, cursor: 'pointer' }}>Save Location Name</button>
+            <div className="flex justify-end gap-[0.6rem] mt-[0.4rem]">
+              <button type="button" onClick={() => setShowLocModal(false)} className="px-4 py-2 rounded-[7px] border border-solid border-line bg-transparent text-ink font-medium cursor-pointer hover:bg-raised transition">Cancel</button>
+              <button type="submit" className="px-[1.2rem] py-2 rounded-[7px] border-0 bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] font-semibold cursor-pointer hover:opacity-95 transition">Save Location Name</button>
             </div>
           </form>
         </div>
@@ -1435,15 +1398,15 @@ export default function SalesTargetLocationsModule({
 
       {/* Modal 2: Assign Salesperson Area */}
       {showAssignModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', zIndex: 99990, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-          <form onSubmit={handleSaveAssignment} style={{ background: 'var(--bg-surface, #fff)', borderRadius: '12px', padding: '1.25rem', width: '100%', maxWidth: '500px', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700 }}>Assign Salesperson Area</h3>
-              <button type="button" onClick={() => setShowAssignModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
+        <div className="fixed inset-0 bg-slate-900/55 z-[99990] flex items-center justify-center p-4">
+          <form onSubmit={handleSaveAssignment} className="crm-saas-card bg-surface border border-solid border-line rounded-xl p-5 w-full max-w-[500px] flex flex-col gap-[0.85rem] text-ink shadow-xl">
+            <div className="flex justify-between items-center">
+              <h3 className="m-0 text-[1.05rem] font-bold text-ink">Assign Salesperson Area</h3>
+              <button type="button" onClick={() => setShowAssignModal(false)} className="bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-1 inline-flex items-center rounded-md"><X size={18} /></button>
             </div>
             <div>
-              <label style={{ fontSize: '0.8rem', fontWeight: 600 }}>Location Name *</label>
-              <select required value={assignForm.location_id} onChange={e => setAssignForm(p => ({ ...p, location_id: e.target.value }))} style={{ width: '100%', padding: '0.55rem', borderRadius: '7px', border: '1px solid var(--border-light)', marginTop: '0.25rem' }}>
+              <label className="text-[0.8rem] font-semibold text-ink block">Location Name *</label>
+              <select required value={assignForm.location_id} onChange={e => setAssignForm(p => ({ ...p, location_id: e.target.value }))} className="w-full p-[0.55rem] rounded-[7px] border border-solid border-line bg-canvas text-ink mt-1 box-border outline-none focus:border-accent">
                 <option value="">Select Location Name</option>
                 {locations.filter(l => l.status === 'ACTIVE').map(l => (
                   <option key={l.id} value={l.id}>{l.location_name} {l.district_name ? `(${l.district_name}, ${l.state_name || ''})` : ''}</option>
@@ -1451,18 +1414,18 @@ export default function SalesTargetLocationsModule({
               </select>
             </div>
             <div>
-              <label style={{ fontSize: '0.8rem', fontWeight: 600 }}>Salesperson *</label>
-              <select required value={assignForm.employee_id} onChange={e => setAssignForm(p => ({ ...p, employee_id: e.target.value }))} style={{ width: '100%', padding: '0.55rem', borderRadius: '7px', border: '1px solid var(--border-light)', marginTop: '0.25rem' }}>
+              <label className="text-[0.8rem] font-semibold text-ink block">Salesperson *</label>
+              <select required value={assignForm.employee_id} onChange={e => setAssignForm(p => ({ ...p, employee_id: e.target.value }))} className="w-full p-[0.55rem] rounded-[7px] border border-solid border-line bg-canvas text-ink mt-1 box-border outline-none focus:border-accent">
                 <option value="">Select Salesperson</option>
                 {activeSalesMembers.map(m => (
                   <option key={m.user_id || m.id} value={m.user_id || m.id}>{m.emp_name} {m.emp_department ? `(${m.emp_department})` : ''}</option>
                 ))}
               </select>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label style={{ fontSize: '0.8rem', fontWeight: 600 }}>Role in Area</label>
-                <select value={assignForm.role_in_area} onChange={e => setAssignForm(p => ({ ...p, role_in_area: e.target.value }))} style={{ width: '100%', padding: '0.55rem', borderRadius: '7px', border: '1px solid var(--border-light)', marginTop: '0.25rem' }}>
+                <label className="text-[0.8rem] font-semibold text-ink block">Role in Area</label>
+                <select value={assignForm.role_in_area} onChange={e => setAssignForm(p => ({ ...p, role_in_area: e.target.value }))} className="w-full p-[0.55rem] rounded-[7px] border border-solid border-line bg-canvas text-ink mt-1 box-border outline-none focus:border-accent">
                   <option value="NSM">NSM</option>
                   <option value="RSM">RSM</option>
                   <option value="ASM">ASM</option>
@@ -1471,26 +1434,26 @@ export default function SalesTargetLocationsModule({
                 </select>
               </div>
               <div>
-                <label style={{ fontSize: '0.8rem', fontWeight: 600 }}>Ownership</label>
-                <select value={assignForm.ownership_type} onChange={e => setAssignForm(p => ({ ...p, ownership_type: e.target.value }))} style={{ width: '100%', padding: '0.55rem', borderRadius: '7px', border: '1px solid var(--border-light)', marginTop: '0.25rem' }}>
+                <label className="text-[0.8rem] font-semibold text-ink block">Ownership</label>
+                <select value={assignForm.ownership_type} onChange={e => setAssignForm(p => ({ ...p, ownership_type: e.target.value }))} className="w-full p-[0.55rem] rounded-[7px] border border-solid border-line bg-canvas text-ink mt-1 box-border outline-none focus:border-accent">
                   <option value="PRIMARY">PRIMARY</option>
                   <option value="SECONDARY">SECONDARY</option>
                 </select>
               </div>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label style={{ fontSize: '0.8rem', fontWeight: 600 }}>Effective From (IST)</label>
-                <input type="date" value={assignForm.effective_from} onChange={e => setAssignForm(p => ({ ...p, effective_from: e.target.value }))} style={{ width: '100%', padding: '0.55rem', borderRadius: '7px', border: '1px solid var(--border-light)', marginTop: '0.25rem', boxSizing: 'border-box' }} />
+                <label className="text-[0.8rem] font-semibold text-ink block">Effective From (IST)</label>
+                <input type="date" value={assignForm.effective_from} onChange={e => setAssignForm(p => ({ ...p, effective_from: e.target.value }))} className="w-full p-[0.55rem] rounded-[7px] border border-solid border-line bg-canvas text-ink mt-1 box-border outline-none focus:border-accent tabular-nums" />
               </div>
               <div>
-                <label style={{ fontSize: '0.8rem', fontWeight: 600 }}>Effective To (Optional)</label>
-                <input type="date" value={assignForm.effective_to} onChange={e => setAssignForm(p => ({ ...p, effective_to: e.target.value }))} style={{ width: '100%', padding: '0.55rem', borderRadius: '7px', border: '1px solid var(--border-light)', marginTop: '0.25rem', boxSizing: 'border-box' }} />
+                <label className="text-[0.8rem] font-semibold text-ink block">Effective To (Optional)</label>
+                <input type="date" value={assignForm.effective_to} onChange={e => setAssignForm(p => ({ ...p, effective_to: e.target.value }))} className="w-full p-[0.55rem] rounded-[7px] border border-solid border-line bg-canvas text-ink mt-1 box-border outline-none focus:border-accent tabular-nums" />
               </div>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem', marginTop: '0.4rem' }}>
-              <button type="button" onClick={() => setShowAssignModal(false)} style={{ padding: '0.5rem 1rem', borderRadius: '7px', border: '1px solid var(--border-light)', background: 'transparent', cursor: 'pointer' }}>Cancel</button>
-              <button type="submit" style={{ padding: '0.5rem 1.2rem', borderRadius: '7px', border: 'none', background: '#0f766e', color: '#fff', fontWeight: 600, cursor: 'pointer' }}>Save Mapping</button>
+            <div className="flex justify-end gap-[0.6rem] mt-[0.4rem]">
+              <button type="button" onClick={() => setShowAssignModal(false)} className="px-4 py-2 rounded-[7px] border border-solid border-line bg-transparent text-ink font-medium cursor-pointer hover:bg-raised transition">Cancel</button>
+              <button type="submit" className="px-[1.2rem] py-2 rounded-[7px] border-0 bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] font-semibold cursor-pointer hover:opacity-95 transition">Save Mapping</button>
             </div>
           </form>
         </div>
@@ -1498,23 +1461,23 @@ export default function SalesTargetLocationsModule({
 
       {/* Modal 3: Set/Edit Salesperson Area Target */}
       {showTargetModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', zIndex: 99990, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-          <form onSubmit={handleSaveTarget} style={{ background: 'var(--bg-surface, #fff)', borderRadius: '12px', padding: '1.25rem', width: '100%', maxWidth: '560px', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700 }}>Set Salesperson Area Target</h3>
-              <button type="button" onClick={() => setShowTargetModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
+        <div className="fixed inset-0 bg-slate-900/55 z-[99990] flex items-center justify-center p-4">
+          <form onSubmit={handleSaveTarget} className="crm-saas-card bg-surface border border-solid border-line rounded-xl p-5 w-full max-w-[560px] flex flex-col gap-[0.85rem] text-ink shadow-xl">
+            <div className="flex justify-between items-center">
+              <h3 className="m-0 text-[1.05rem] font-bold text-ink">Set Salesperson Area Target</h3>
+              <button type="button" onClick={() => setShowTargetModal(false)} className="bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-1 inline-flex items-center rounded-md"><X size={18} /></button>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label style={{ fontSize: '0.8rem', fontWeight: 600 }}>Salesperson *</label>
-                <select required value={targetForm.employee_id} onChange={e => setTargetForm(p => ({ ...p, employee_id: e.target.value }))} style={{ width: '100%', padding: '0.55rem', borderRadius: '7px', border: '1px solid var(--border-light)', marginTop: '0.25rem' }}>
+                <label className="text-[0.8rem] font-semibold text-ink block">Salesperson *</label>
+                <select required value={targetForm.employee_id} onChange={e => setTargetForm(p => ({ ...p, employee_id: e.target.value }))} className="w-full p-[0.55rem] rounded-[7px] border border-solid border-line bg-canvas text-ink mt-1 box-border outline-none focus:border-accent">
                   <option value="">Select Salesperson</option>
                   {activeSalesMembers.map(m => <option key={m.user_id || m.id} value={m.user_id || m.id}>{m.emp_name}</option>)}
                 </select>
               </div>
               <div>
-                <label style={{ fontSize: '0.8rem', fontWeight: 600 }}>Location Name *</label>
-                <select required value={targetForm.location_id} onChange={e => setTargetForm(p => ({ ...p, location_id: e.target.value }))} style={{ width: '100%', padding: '0.55rem', borderRadius: '7px', border: '1px solid var(--border-light)', marginTop: '0.25rem' }}>
+                <label className="text-[0.8rem] font-semibold text-ink block">Location Name *</label>
+                <select required value={targetForm.location_id} onChange={e => setTargetForm(p => ({ ...p, location_id: e.target.value }))} className="w-full p-[0.55rem] rounded-[7px] border border-solid border-line bg-canvas text-ink mt-1 box-border outline-none focus:border-accent">
                   <option value="">Select Location Name</option>
                   {locations.filter(l => l.status === 'ACTIVE').map(l => (
                     <option key={l.id} value={l.id}>{l.location_name} {l.district_name ? `(${l.district_name})` : ''}</option>
@@ -1522,51 +1485,51 @@ export default function SalesTargetLocationsModule({
                 </select>
               </div>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label style={{ fontSize: '0.8rem', fontWeight: 600 }}>Period Type</label>
-                <select value={targetForm.period_type} onChange={e => setTargetForm(p => ({ ...p, period_type: e.target.value, period_value: getDefaultPeriodValue(e.target.value) }))} style={{ width: '100%', padding: '0.55rem', borderRadius: '7px', border: '1px solid var(--border-light)', marginTop: '0.25rem' }}>
+                <label className="text-[0.8rem] font-semibold text-ink block">Period Type</label>
+                <select value={targetForm.period_type} onChange={e => setTargetForm(p => ({ ...p, period_type: e.target.value, period_value: getDefaultPeriodValue(e.target.value) }))} className="w-full p-[0.55rem] rounded-[7px] border border-solid border-line bg-canvas text-ink mt-1 box-border outline-none focus:border-accent">
                   <option value="MONTH">Monthly</option>
                   <option value="QUARTER">Quarterly</option>
                   <option value="FINANCIAL_YEAR">Financial Year</option>
                 </select>
               </div>
               <div>
-                <label style={{ fontSize: '0.8rem', fontWeight: 600 }}>Period Value *</label>
+                <label className="text-[0.8rem] font-semibold text-ink block">Period Value *</label>
                 {targetForm.period_type === 'MONTH' ? (
-                  <input required type="month" value={targetForm.period_value} onChange={e => setTargetForm(p => ({ ...p, period_value: e.target.value }))} style={{ width: '100%', padding: '0.5rem', borderRadius: '7px', border: '1px solid var(--border-light)', marginTop: '0.25rem', boxSizing: 'border-box' }} />
+                  <input required type="month" value={targetForm.period_value} onChange={e => setTargetForm(p => ({ ...p, period_value: e.target.value }))} className="w-full p-2 rounded-[7px] border border-solid border-line bg-canvas text-ink mt-1 box-border outline-none focus:border-accent tabular-nums" />
                 ) : (
-                  <input required type="text" value={targetForm.period_value} onChange={e => setTargetForm(p => ({ ...p, period_value: e.target.value }))} placeholder="FY26-27 or FY26-27-Q3" style={{ width: '100%', padding: '0.55rem', borderRadius: '7px', border: '1px solid var(--border-light)', marginTop: '0.25rem', boxSizing: 'border-box' }} />
+                  <input required type="text" value={targetForm.period_value} onChange={e => setTargetForm(p => ({ ...p, period_value: e.target.value }))} placeholder="FY26-27 or FY26-27-Q3" className="w-full p-[0.55rem] rounded-[7px] border border-solid border-line bg-canvas text-ink mt-1 box-border outline-none focus:border-accent tabular-nums" />
                 )}
               </div>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.65rem' }}>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-[0.65rem]">
               <div>
-                <label style={{ fontSize: '0.76rem', fontWeight: 600 }}>Lead Target</label>
-                <input type="number" min={0} value={targetForm.target_leads} onChange={e => setTargetForm(p => ({ ...p, target_leads: e.target.value }))} style={{ width: '100%', padding: '0.5rem', borderRadius: '7px', border: '1px solid var(--border-light)', marginTop: '0.2rem', boxSizing: 'border-box' }} />
+                <label className="text-[0.76rem] font-semibold text-ink block">Lead Target</label>
+                <input type="number" min={0} value={targetForm.target_leads} onChange={e => setTargetForm(p => ({ ...p, target_leads: e.target.value }))} className="w-full p-2 rounded-[7px] border border-solid border-line bg-canvas text-ink mt-[0.2rem] box-border outline-none focus:border-accent tabular-nums" />
               </div>
               <div>
-                <label style={{ fontSize: '0.76rem', fontWeight: 600 }}>Conversion Target</label>
-                <input type="number" min={0} value={targetForm.target_conversions} onChange={e => setTargetForm(p => ({ ...p, target_conversions: e.target.value }))} style={{ width: '100%', padding: '0.5rem', borderRadius: '7px', border: '1px solid var(--border-light)', marginTop: '0.2rem', boxSizing: 'border-box' }} />
+                <label className="text-[0.76rem] font-semibold text-ink block">Conversion Target</label>
+                <input type="number" min={0} value={targetForm.target_conversions} onChange={e => setTargetForm(p => ({ ...p, target_conversions: e.target.value }))} className="w-full p-2 rounded-[7px] border border-solid border-line bg-canvas text-ink mt-[0.2rem] box-border outline-none focus:border-accent tabular-nums" />
               </div>
               <div>
-                <label style={{ fontSize: '0.76rem', fontWeight: 600 }}>New Party Target</label>
-                <input type="number" min={0} value={targetForm.target_new_parties} onChange={e => setTargetForm(p => ({ ...p, target_new_parties: e.target.value }))} style={{ width: '100%', padding: '0.5rem', borderRadius: '7px', border: '1px solid var(--border-light)', marginTop: '0.2rem', boxSizing: 'border-box' }} />
-              </div>
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-              <div>
-                <label style={{ fontSize: '0.76rem', fontWeight: 600 }}>Order Qty Target</label>
-                <input type="number" min={0} value={targetForm.target_orders} onChange={e => setTargetForm(p => ({ ...p, target_orders: e.target.value }))} style={{ width: '100%', padding: '0.5rem', borderRadius: '7px', border: '1px solid var(--border-light)', marginTop: '0.2rem', boxSizing: 'border-box' }} />
-              </div>
-              <div>
-                <label style={{ fontSize: '0.76rem', fontWeight: 600 }}>Sales Amount Target (₹)</label>
-                <input type="number" min={0} step="100" value={targetForm.target_sales_amount} onChange={e => setTargetForm(p => ({ ...p, target_sales_amount: e.target.value }))} style={{ width: '100%', padding: '0.5rem', borderRadius: '7px', border: '1px solid var(--border-light)', marginTop: '0.2rem', boxSizing: 'border-box' }} />
+                <label className="text-[0.76rem] font-semibold text-ink block">New Party Target</label>
+                <input type="number" min={0} value={targetForm.target_new_parties} onChange={e => setTargetForm(p => ({ ...p, target_new_parties: e.target.value }))} className="w-full p-2 rounded-[7px] border border-solid border-line bg-canvas text-ink mt-[0.2rem] box-border outline-none focus:border-accent tabular-nums" />
               </div>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem', marginTop: '0.4rem' }}>
-              <button type="button" onClick={() => setShowTargetModal(false)} style={{ padding: '0.5rem 1rem', borderRadius: '7px', border: '1px solid var(--border-light)', background: 'transparent', cursor: 'pointer' }}>Cancel</button>
-              <button type="submit" style={{ padding: '0.5rem 1.2rem', borderRadius: '7px', border: 'none', background: '#0f766e', color: '#fff', fontWeight: 600, cursor: 'pointer' }}>Save Target</button>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-[0.76rem] font-semibold text-ink block">Order Qty Target</label>
+                <input type="number" min={0} value={targetForm.target_orders} onChange={e => setTargetForm(p => ({ ...p, target_orders: e.target.value }))} className="w-full p-2 rounded-[7px] border border-solid border-line bg-canvas text-ink mt-[0.2rem] box-border outline-none focus:border-accent tabular-nums" />
+              </div>
+              <div>
+                <label className="text-[0.76rem] font-semibold text-ink block">Sales Amount Target (₹)</label>
+                <input type="number" min={0} step="100" value={targetForm.target_sales_amount} onChange={e => setTargetForm(p => ({ ...p, target_sales_amount: e.target.value }))} className="w-full p-2 rounded-[7px] border border-solid border-line bg-canvas text-ink mt-[0.2rem] box-border outline-none focus:border-accent tabular-nums" />
+              </div>
+            </div>
+            <div className="flex justify-end gap-[0.6rem] mt-[0.4rem]">
+              <button type="button" onClick={() => setShowTargetModal(false)} className="px-4 py-2 rounded-[7px] border border-solid border-line bg-transparent text-ink font-medium cursor-pointer hover:bg-raised transition">Cancel</button>
+              <button type="submit" className="px-[1.2rem] py-2 rounded-[7px] border-0 bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] font-semibold cursor-pointer hover:opacity-95 transition">Save Target</button>
             </div>
           </form>
         </div>
@@ -1574,39 +1537,41 @@ export default function SalesTargetLocationsModule({
 
       {/* Modal 4: Bulk Upload (Locations or Area Targets) */}
       {showBulkModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', zIndex: 99990, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-          <div style={{ background: 'var(--bg-surface, #fff)', borderRadius: '12px', padding: '1.25rem', width: '100%', maxWidth: '620px', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700 }}>
+        <div className="fixed inset-0 bg-slate-900/55 z-[99990] flex items-center justify-center p-4">
+          <div className="crm-saas-card bg-surface border border-solid border-line rounded-xl p-5 w-full max-w-[620px] flex flex-col gap-[0.9rem] text-ink shadow-xl">
+            <div className="flex justify-between items-center">
+              <h3 className="m-0 text-[1.05rem] font-bold text-ink">
                 {showBulkModal === 'locations' ? 'Bulk Upload Location Names (.xlsx / .csv)' : 'Bulk Upload Salesperson Area Targets (.xlsx / .csv)'}
               </h3>
-              <button type="button" onClick={() => setShowBulkModal(null)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
+              <button type="button" onClick={() => setShowBulkModal(null)} className="bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-1 inline-flex items-center rounded-md"><X size={18} /></button>
             </div>
-            <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
+            <div className="flex gap-[0.65rem] flex-wrap">
               <button
                 type="button"
                 onClick={() => handleDownloadBulkTemplate(showBulkModal)}
-                style={{ padding: '0.5rem 0.9rem', borderRadius: '7px', border: '1px solid #0f766e', background: 'rgba(15,118,110,0.08)', color: '#0f766e', fontWeight: 600, fontSize: '0.82rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+                className="px-[0.9rem] py-2 rounded-[7px] border border-solid border-[var(--spc-view-success-border,#0f766e)] bg-[var(--spc-view-success-bg,rgba(15,118,110,0.08))] text-[var(--spc-view-success,#0f766e)] font-semibold text-[0.82rem] cursor-pointer inline-flex items-center gap-[0.35rem] hover:opacity-90 transition"
               >
                 <Download size={14} /> Download Excel Template (.xlsx)
               </button>
-              <label style={{ padding: '0.5rem 0.9rem', borderRadius: '7px', border: '1px solid var(--border-light)', background: 'var(--bg-secondary)', fontWeight: 600, fontSize: '0.82rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+              <label className="px-[0.9rem] py-2 rounded-[7px] border border-solid border-line bg-raised text-ink font-semibold text-[0.82rem] cursor-pointer inline-flex items-center gap-[0.35rem] hover:border-accent/50 transition">
                 <FileSpreadsheet size={14} /> Choose Excel / CSV File
-                <input type="file" accept=".xlsx,.xls,.csv" onChange={handleBulkFileChange} style={{ display: 'none' }} />
+                <input type="file" accept=".xlsx,.xls,.csv" onChange={handleBulkFileChange} className="hidden border-0" />
               </label>
             </div>
             {bulkFileName && (
-              <div style={{ fontSize: '0.82rem', padding: '0.6rem 0.85rem', borderRadius: '8px', background: 'var(--bg-secondary, #f8fafc)', border: '1px solid var(--border-light)' }}>
-                File: <strong>{bulkFileName}</strong> — Ready rows: <strong>{bulkRows.length}</strong>
+              <div className="text-[0.82rem] px-[0.85rem] py-[0.6rem] rounded-lg bg-raised border border-solid border-line text-ink">
+                File: <strong>{bulkFileName}</strong> — Ready rows: <strong className="tabular-nums">{bulkRows.length}</strong>
               </div>
             )}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem' }}>
-              <button type="button" onClick={() => setShowBulkModal(null)} style={{ padding: '0.5rem 1rem', borderRadius: '7px', border: '1px solid var(--border-light)', background: 'transparent', cursor: 'pointer' }}>Cancel</button>
+            <div className="flex justify-end gap-[0.6rem]">
+              <button type="button" onClick={() => setShowBulkModal(null)} className="px-4 py-2 rounded-[7px] border border-solid border-line bg-transparent text-ink font-medium cursor-pointer hover:bg-raised transition">Cancel</button>
               <button
                 type="button"
                 disabled={bulkRows.length === 0 || bulkImporting}
                 onClick={handleExecuteBulkUpload}
-                style={{ padding: '0.5rem 1.2rem', borderRadius: '7px', border: 'none', background: '#0f766e', color: '#fff', fontWeight: 600, cursor: bulkRows.length === 0 || bulkImporting ? 'not-allowed' : 'pointer', opacity: bulkRows.length === 0 ? 0.5 : 1 }}
+                className={`px-[1.2rem] py-2 rounded-[7px] border-0 bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] font-semibold transition ${
+                  bulkRows.length === 0 || bulkImporting ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:opacity-95'
+                }`}
               >
                 {bulkImporting ? 'Importing...' : `Import ${bulkRows.length} Rows`}
               </button>
@@ -1617,61 +1582,54 @@ export default function SalesTargetLocationsModule({
 
       {/* Modal 5: Sync Existing Cities from Leads & Party Master */}
       {showBackfillModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', zIndex: 99990, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-          <div style={{ background: 'var(--bg-surface, #fff)', borderRadius: '12px', padding: '1.25rem', width: '100%', maxWidth: '640px', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700 }}>Sync Existing Cities from Leads & Party Master</h3>
-              <button type="button" onClick={() => setShowBackfillModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
+        <div className="fixed inset-0 bg-slate-900/55 z-[99990] flex items-center justify-center p-4">
+          <div className="crm-saas-card bg-surface border border-solid border-line rounded-xl p-5 w-full max-w-[640px] flex flex-col gap-[0.9rem] text-ink shadow-xl">
+            <div className="flex justify-between items-center">
+              <h3 className="m-0 text-[1.05rem] font-bold text-ink">Sync Existing Cities from Leads & Party Master</h3>
+              <button type="button" onClick={() => setShowBackfillModal(false)} className="bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-1 inline-flex items-center rounded-md"><X size={18} /></button>
             </div>
             {!backfillPreview ? (
-              <div style={{ padding: '1.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>Scanning existing Leads & Parties (Dry Run)...</div>
+              <div className="p-6 text-center text-muted">Scanning existing Leads & Parties (Dry Run)...</div>
             ) : (
               <>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.65rem' }}>
-                  <div style={{ padding: '0.7rem', borderRadius: '8px', background: 'var(--bg-secondary)', textAlign: 'center' }}>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Unique Unlinked Cities</div>
-                    <div style={{ fontSize: '1.15rem', fontWeight: 800 }}>{backfillPreview.uniqueCities?.length || 0}</div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-[0.65rem]">
+                  <div className="p-[0.7rem] rounded-lg bg-raised border border-solid border-line text-center">
+                    <div className="text-[0.72rem] text-muted">Unique Unlinked Cities</div>
+                    <div className="text-[1.15rem] font-extrabold text-ink tabular-nums">{backfillPreview.uniqueCities?.length || 0}</div>
                   </div>
-                  <div style={{ padding: '0.7rem', borderRadius: '8px', background: 'var(--bg-secondary)', textAlign: 'center' }}>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Leads to Link</div>
-                    <div style={{ fontSize: '1.15rem', fontWeight: 800, color: '#2563eb' }}>{backfillPreview.totalLeadsToLink || 0}</div>
+                  <div className="p-[0.7rem] rounded-lg bg-raised border border-solid border-line text-center">
+                    <div className="text-[0.72rem] text-muted">Leads to Link</div>
+                    <div className="text-[1.15rem] font-extrabold text-[var(--spc-view-info,#2563eb)] tabular-nums">{backfillPreview.totalLeadsToLink || 0}</div>
                   </div>
-                  <div style={{ padding: '0.7rem', borderRadius: '8px', background: 'var(--bg-secondary)', textAlign: 'center' }}>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Parties to Link</div>
-                    <div style={{ fontSize: '1.15rem', fontWeight: 800, color: '#0f766e' }}>{backfillPreview.totalPartiesToLink || 0}</div>
+                  <div className="p-[0.7rem] rounded-lg bg-raised border border-solid border-line text-center">
+                    <div className="text-[0.72rem] text-muted">Parties to Link</div>
+                    <div className="text-[1.15rem] font-extrabold text-[var(--spc-view-success,#0f766e)] tabular-nums">{backfillPreview.totalPartiesToLink || 0}</div>
                   </div>
                 </div>
-                <div style={{ maxHeight: '220px', overflow: 'auto', border: '1px solid var(--border-light)', borderRadius: '8px' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem' }}>
-                    <thead>
-                      <tr style={{ background: 'var(--bg-secondary)' }}>
-                        <th style={{ padding: '0.45rem 0.65rem', textAlign: 'left' }}>Location Name</th>
-                        <th style={{ padding: '0.45rem 0.65rem', textAlign: 'left' }}>District / State</th>
-                        <th style={{ padding: '0.45rem 0.65rem', textAlign: 'right' }}>Leads</th>
-                        <th style={{ padding: '0.45rem 0.65rem', textAlign: 'right' }}>Parties</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {(backfillPreview.uniqueCities || []).slice(0, 100).map((c, idx) => (
-                        <tr key={idx} style={{ borderTop: '1px solid var(--border-light)' }}>
-                          <td style={{ padding: '0.4rem 0.65rem', fontWeight: 600 }}>{c.location_name}</td>
-                          <td style={{ padding: '0.4rem 0.65rem', color: 'var(--text-secondary)' }}>{[c.district_name, c.state_name].filter(Boolean).join(', ') || '—'}</td>
-                          <td style={{ padding: '0.4rem 0.65rem', textAlign: 'right' }}>{c.leads_count}</td>
-                          <td style={{ padding: '0.4rem 0.65rem', textAlign: 'right' }}>{c.parties_count}</td>
+              <PagedWorkspaceDataTable compact id="stl_backfill_preview" label="Location preview"
+                rows={backfillPreview.uniqueCities || []} empty="No locations to preview."
+                columns={[
+                  ['name', 'Location Name', 190], ['district', 'District / State', 205],
+                  ['leads', 'Leads', 95, 75, 'right'], ['parties', 'Parties', 100, 75, 'right']
+                ]}>
+                {(c, idx) => (
+                        <tr key={idx} className="border-0 border-t border-solid border-line hover:bg-raised/40 transition-colors">
+                          <td className="px-[0.65rem] py-[0.4rem] font-semibold text-ink">{c.location_name}</td>
+                          <td className="px-[0.65rem] py-[0.4rem] text-muted">{[c.district_name, c.state_name].filter(Boolean).join(', ') || '—'}</td>
+                          <td className="px-[0.65rem] py-[0.4rem] text-right text-ink tabular-nums">{c.leads_count}</td>
+                          <td className="px-[0.65rem] py-[0.4rem] text-right text-ink tabular-nums">{c.parties_count}</td>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                )}
+              </PagedWorkspaceDataTable>
               </>
             )}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem' }}>
-              <button type="button" onClick={() => setShowBackfillModal(false)} style={{ padding: '0.5rem 1rem', borderRadius: '7px', border: '1px solid var(--border-light)', background: 'transparent', cursor: 'pointer' }}>Close</button>
+            <div className="flex justify-end gap-[0.6rem]">
+              <button type="button" onClick={() => setShowBackfillModal(false)} className="px-4 py-2 rounded-[7px] border border-solid border-line bg-transparent text-ink font-medium cursor-pointer hover:bg-raised transition">Close</button>
               <button
                 type="button"
                 disabled={!backfillPreview || backfillRunning || ((backfillPreview?.totalLeadsToLink || 0) + (backfillPreview?.totalPartiesToLink || 0) === 0)}
                 onClick={handleExecuteBackfill}
-                style={{ padding: '0.5rem 1.2rem', borderRadius: '7px', border: 'none', background: '#0284c7', color: '#fff', fontWeight: 600, cursor: 'pointer' }}
+                className="px-[1.2rem] py-2 rounded-[7px] border-0 bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] font-semibold cursor-pointer hover:opacity-95 transition disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {backfillRunning ? 'Syncing...' : 'Confirm & Link All'}
               </button>

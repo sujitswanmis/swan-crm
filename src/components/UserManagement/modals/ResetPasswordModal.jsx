@@ -52,159 +52,71 @@ export default function ResetPasswordModal({
   };
 
   return (
-    <div style={{
-      position: 'fixed',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      backgroundColor: 'rgba(15, 23, 42, 0.65)',
-      backdropFilter: 'blur(5px)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 1060,
-      padding: '1rem'
-    }}>
-      <div className="card" style={{
-        width: '100%',
-        maxWidth: '480px',
-        backgroundColor: 'var(--bg-surface)',
-        borderRadius: '16px',
-        boxShadow: '0 25px 60px -15px rgba(0, 0, 0, 0.35)',
-        border: '1px solid var(--border-light)',
-        overflow: 'hidden',
-        padding: 0
-      }}>
+    <div className="crm-saas-modal-backdrop z-[1060]">
+      <div className="crm-saas-modal w-full max-w-[480px] overflow-hidden p-0">
         {/* Header */}
-        <div style={{
-          padding: '1.25rem 1.5rem',
-          borderBottom: '1px solid var(--border-light)',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center'
-        }}>
+        <div className="flex items-center justify-between border-0 border-b border-solid border-line bg-raised px-6 py-5">
           <div>
-            <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Key size={20} style={{ color: '#d97706' }} />
+            <h3 className="m-0 flex items-center gap-2 text-[1.1rem] font-bold text-ink">
+              <Key size={20} className="shrink-0 text-amber-600" />
               Reset Password
             </h3>
-            <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+            <p className="m-0 mt-1 text-[0.8rem] text-muted tabular-nums">
               {user.emp_name || user.email} ({user.emp_id || 'No ID'})
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              cursor: 'pointer',
-              color: 'var(--text-secondary)',
-              padding: '0.35rem',
-              borderRadius: '6px'
-            }}
+            className="cursor-pointer rounded-md border-0 bg-transparent p-1.5 text-muted transition-colors hover:bg-surface hover:text-ink"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} style={{ padding: '1.5rem' }}>
+        <form onSubmit={handleSubmit} className="p-6">
           {errorMsg && (
-            <div style={{
-              marginBottom: '1rem',
-              padding: '0.65rem 0.85rem',
-              borderRadius: '8px',
-              backgroundColor: '#fef2f2',
-              border: '1px solid #fecaca',
-              color: '#dc2626',
-              fontSize: '0.8rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem'
-            }}>
-              <AlertCircle size={16} />
+            <div className="mb-4 flex items-center gap-2 rounded-lg border border-solid border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-[0.8rem] text-red-600">
+              <AlertCircle size={16} className="shrink-0" />
               <span>{errorMsg}</span>
             </div>
           )}
 
           {linkSuccess && (
-            <div style={{
-              marginBottom: '1rem',
-              padding: '0.65rem 0.85rem',
-              borderRadius: '8px',
-              backgroundColor: '#ecfdf5',
-              border: '1px solid #a7f3d0',
-              color: '#059669',
-              fontSize: '0.8rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem'
-            }}>
-              <CheckCircle2 size={16} />
+            <div className="mb-4 flex items-center gap-2 rounded-lg border border-solid border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-[0.8rem] text-emerald-600">
+              <CheckCircle2 size={16} className="shrink-0" />
               <span>{linkSuccess}</span>
             </div>
           )}
 
-          <div style={{ marginBottom: '1.25rem' }}>
-            <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '0.4rem', color: 'var(--text-primary)' }}>
+          <div className="mb-5">
+            <label className="mb-1.5 block text-[0.8rem] font-semibold text-ink">
               Set New Password (Direct Admin Override)
             </label>
-            <div style={{ position: 'relative' }}>
+            <div className="relative">
               <input
                 type={showPassword ? 'text' : 'password'}
                 value={newPassword}
                 onChange={e => setNewPassword(e.target.value)}
                 placeholder="Enter at least 6 characters"
-                style={{
-                  width: '100%',
-                  padding: '0.55rem 2.5rem 0.55rem 0.75rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light)',
-                  backgroundColor: 'var(--bg-surface)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.85rem'
-                }}
+                className="crm-saas-input w-full border border-solid border-line py-2 pl-3 pr-10 text-[0.85rem] tabular-nums"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                style={{
-                  position: 'absolute',
-                  right: '10px',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  background: 'none',
-                  border: 'none',
-                  cursor: 'pointer',
-                  color: 'var(--text-secondary)'
-                }}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer border-0 bg-transparent p-0 text-muted hover:text-ink"
               >
                 {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1.25rem' }}>
+          <div className="mb-5 flex gap-3">
             <button
               type="submit"
               disabled={saving}
-              style={{
-                flex: 1,
-                padding: '0.6rem 1rem',
-                borderRadius: '8px',
-                border: 'none',
-                backgroundColor: 'var(--primary-color, #2563eb)',
-                color: '#ffffff',
-                fontWeight: 600,
-                fontSize: '0.82rem',
-                cursor: saving ? 'not-allowed' : 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '0.5rem'
-              }}
+              className="crm-saas-btn-primary flex flex-1 cursor-pointer items-center justify-center gap-2 border-0 px-4 py-2.5 text-[0.82rem] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {saving ? <Loader2 size={16} className="spin" /> : <Key size={16} />}
               Save New Password
@@ -212,10 +124,10 @@ export default function ResetPasswordModal({
           </div>
 
           {/* Divider */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', margin: '1rem 0' }}>
-            <div style={{ flex: 1, height: '1px', backgroundColor: 'var(--border-light)' }} />
-            <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>OR</span>
-            <div style={{ flex: 1, height: '1px', backgroundColor: 'var(--border-light)' }} />
+          <div className="my-4 flex items-center gap-2">
+            <div className="h-px flex-1 bg-line" />
+            <span className="text-[0.74rem] text-muted">OR</span>
+            <div className="h-px flex-1 bg-line" />
           </div>
 
           {/* Send Email Link */}
@@ -224,21 +136,7 @@ export default function ResetPasswordModal({
               type="button"
               disabled={sendingLink}
               onClick={handleSendEmailLink}
-              style={{
-                width: '100%',
-                padding: '0.6rem 1rem',
-                borderRadius: '8px',
-                border: '1px solid var(--border-light)',
-                backgroundColor: 'var(--bg-primary, #f8fafc)',
-                color: 'var(--text-primary)',
-                fontWeight: 600,
-                fontSize: '0.82rem',
-                cursor: sendingLink ? 'not-allowed' : 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '0.5rem'
-              }}
+              className="crm-saas-btn-secondary flex w-full cursor-pointer items-center justify-center gap-2 border border-solid border-line px-4 py-2.5 text-[0.82rem] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {sendingLink ? <Loader2 size={16} className="spin" /> : <Send size={16} />}
               Send Password Reset Link to Email

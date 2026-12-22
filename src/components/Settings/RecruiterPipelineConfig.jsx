@@ -1,5 +1,6 @@
 'use client';
 
+import { SettingsGrid } from './Integrations/IntegrationTable';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   Users, UserCheck, Settings2, Plus, Trash2, Save, RefreshCw, CheckCircle2,
@@ -392,88 +393,42 @@ export default function RecruiterPipelineConfig({
   const activeStagesCount = (config.stages || []).filter(s => s.is_enabled !== false).length;
 
   return (
-    <div style={{ padding: '1.5rem', width: '100%', boxSizing: 'border-box', background: 'var(--bg-primary)' }}>
+    <div data-settings-page="" className="min-w-0 w-full p-0 box-border bg-transparent">
       {/* Top Header Card */}
-      <div style={{
-        background: 'var(--bg-surface)',
-        border: '1px solid var(--border-light)',
-        borderRadius: '12px',
-        padding: '1.5rem',
-        marginBottom: '1.5rem',
-        display: 'flex',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: '1rem',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
-      }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.25rem' }}>
-            <div style={{
-              width: '38px',
-              height: '38px',
-              borderRadius: '10px',
-              backgroundColor: 'rgba(59, 130, 246, 0.1)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#2563eb'
-            }}>
-              <Users size={22} />
-            </div>
-            <div>
-              <h2 style={{ fontSize: '1.25rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                Recruiter Stages &amp; TAT SLA Configuration Studio
-              </h2>
-              <p style={{ fontSize: '0.82rem', margin: 0, color: 'var(--text-secondary)' }}>
-                Configure all recruitment pipeline stages (S00–S12), Planned vs Actual TAT SLA models, incharge assignments, candidate status options, and recruiter workload limits.
-              </p>
-            </div>
+      <div data-panel-toolbar="" className="crm-saas-card bg-view-surface px-5 py-4 mb-4 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-start gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-[var(--spc-view-info-bg)] text-[var(--spc-view-info)] flex items-center justify-center shrink-0">
+            <Users size={20} />
+          </div>
+          <div className="min-w-0">
+            <h2 className="m-0 text-xl font-bold text-view-text tracking-tight">
+              Recruiter Stages &amp; TAT SLA Configuration Studio
+            </h2>
+            <p className="m-0 mt-0.5 text-[13px] text-view-muted">
+              Configure all recruitment pipeline stages (S00–S12), Planned vs Actual TAT SLA models, incharge assignments, candidate status options, and recruiter workload limits.
+            </p>
           </div>
         </div>
 
         {/* Action Controls */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+        <div className="flex items-center gap-2.5 shrink-0">
           <button
+            type="button"
             onClick={loadConfig}
             disabled={loading}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-              padding: '0.6rem 1rem',
-              borderRadius: '8px',
-              border: '1px solid var(--border-light)',
-              background: 'var(--bg-surface)',
-              color: 'var(--text-primary)',
-              fontSize: '0.85rem',
-              fontWeight: 600,
-              cursor: loading ? 'not-allowed' : 'pointer'
-            }}
+            className="crm-saas-btn-secondary border border-solid px-4 py-2 text-[13px] cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 flex items-center gap-2"
           >
-            <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
+            <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
             Reload
           </button>
 
           <button
+            type="button"
+            className="crm-saas-btn-primary border-0 px-5 py-2 text-[13px] cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 flex items-center gap-2"
             onClick={handleSaveConfig}
             disabled={saving || loading}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-              padding: '0.6rem 1.25rem',
-              borderRadius: '8px',
-              border: 'none',
-              background: '#2563eb',
-              color: '#ffffff',
-              fontSize: '0.85rem',
-              fontWeight: 600,
-              cursor: (saving || loading) ? 'not-allowed' : 'pointer',
-              boxShadow: '0 2px 4px rgba(37,99,235,0.2)'
-            }}
           >
-            {saving ? <RefreshCw size={16} className="animate-spin" /> : <Save size={16} />}
+            {saving ? <RefreshCw size={15} className="animate-spin" /> : <Save size={15} />}
             {saving ? 'Saving...' : 'Save Pipeline Config'}
           </button>
         </div>
@@ -481,77 +436,34 @@ export default function RecruiterPipelineConfig({
 
       {/* Save Success Banner */}
       {saveSuccess && (
-        <div style={{
-          padding: '0.85rem 1.25rem',
-          borderRadius: '8px',
-          background: 'rgba(34, 197, 94, 0.12)',
-          border: '1px solid #22c55e',
-          color: '#16a34a',
-          fontSize: '0.85rem',
-          fontWeight: 600,
-          marginBottom: '1.25rem',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.5rem'
-        }}>
-          <CheckCircle2 size={18} />
+        <div className="px-4 py-3 rounded-xl bg-[var(--spc-view-success-bg)] border border-solid border-[var(--spc-view-success-border)] text-[var(--spc-view-success)] text-[13px] font-semibold mb-4 flex items-center gap-2">
+          <CheckCircle2 size={17} className="shrink-0" />
           <span>Recruiter Pipeline Configuration saved successfully in IST!</span>
         </div>
       )}
 
       {/* Error Banner */}
       {errorMsg && (
-        <div style={{
-          padding: '0.85rem 1.25rem',
-          borderRadius: '8px',
-          background: 'rgba(239, 68, 68, 0.1)',
-          border: '1px solid #ef4444',
-          color: '#ef4444',
-          fontSize: '0.85rem',
-          fontWeight: 600,
-          marginBottom: '1.25rem',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.5rem'
-        }}>
-          <AlertCircle size={18} />
+        <div className="px-4 py-3 rounded-xl bg-[var(--spc-view-danger-bg)] border border-solid border-[var(--spc-view-danger-border)] text-[var(--spc-view-danger)] text-[13px] font-semibold mb-4 flex items-center gap-2">
+          <AlertCircle size={17} className="shrink-0" />
           <span>{errorMsg}</span>
         </div>
       )}
 
       {/* Scope Selectors: Company & Branch */}
-      <div style={{
-        background: 'var(--bg-surface)',
-        border: '1px solid var(--border-light)',
-        borderRadius: '12px',
-        padding: '1.25rem',
-        marginBottom: '1.5rem',
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-        gap: '1rem'
-      }}>
+      <div className="crm-saas-card bg-view-surface p-4 sm:p-5 mb-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-4">
         {/* Company / Tenant Scope (Standardized Tenant Code) */}
-        <div style={{ minWidth: '220px' }}>
-          <label style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)', display: 'block', marginBottom: '0.4rem' }}>
+        <div className="min-w-[220px]">
+          <label className="text-xs font-bold text-view-muted block mb-1.5">
             🏢 Company / Tenant Scope
           </label>
           {isMaster ? (
             <select
+              className="crm-saas-input border border-solid border-[var(--spc-view-info-border)] bg-[var(--spc-view-info-bg)] text-[var(--spc-view-info)] w-full px-3.5 py-2 text-[13px] font-bold cursor-pointer"
               value={selectedCompany}
               onChange={(e) => {
                 setSelectedCompany(e.target.value);
                 setSelectedBranch('All Branches');
-              }}
-              style={{
-                width: '100%',
-                padding: '0.55rem 0.85rem',
-                borderRadius: '8px',
-                border: '1.5px solid #3b82f6',
-                background: '#eff6ff',
-                color: '#1d4ed8',
-                fontSize: '0.85rem',
-                fontWeight: 700,
-                cursor: 'pointer'
               }}
               title="Select Company / Tenant"
             >
@@ -562,27 +474,16 @@ export default function RecruiterPipelineConfig({
               ))}
             </select>
           ) : (
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              padding: '0.55rem 0.85rem',
-              borderRadius: '8px',
-              border: '1px solid var(--border-light)',
-              background: 'var(--bg-primary)',
-              fontSize: '0.85rem',
-              fontWeight: 700,
-              color: 'var(--text-primary)'
-            }}>
-              <Building2 size={16} style={{ color: '#2563eb' }} />
+            <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl border border-solid border-view-border bg-canvas text-[13px] font-bold text-view-text">
+              <Building2 size={15} className="text-accent shrink-0" />
               <span>{selectedCompany} ({currentTenantMeta.code})</span>
             </div>
           )}
         </div>
 
         {/* Branch Scope (Mandatory UniversalBranchSelect) */}
-        <div style={{ minWidth: '260px', maxWidth: '340px' }}>
-          <label style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)', display: 'block', marginBottom: '0.4rem' }}>
+        <div className="min-w-[260px] max-w-[340px]">
+          <label className="text-xs font-bold text-view-muted block mb-1.5">
             📍 Branch Scope
           </label>
           <UniversalBranchSelect
@@ -601,22 +502,14 @@ export default function RecruiterPipelineConfig({
         </div>
 
         {/* TAT SLA Calculation Mode */}
-        <div style={{ minWidth: '260px', flex: 1 }}>
-          <label style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)', display: 'block', marginBottom: '0.4rem' }}>
+        <div className="min-w-[260px] flex-1">
+          <label className="text-xs font-bold text-view-muted block mb-1.5">
             ⏱️ TAT SLA &amp; Planning Mode
           </label>
           <select
+            className="crm-saas-input border border-solid w-full px-3 py-2 text-[13px] font-medium cursor-pointer"
             value={config.tat_mode || 'DUAL'}
             onChange={(e) => setConfig(prev => ({ ...prev, tat_mode: e.target.value }))}
-            style={{
-              width: '100%',
-              padding: '0.55rem 0.75rem',
-              borderRadius: '8px',
-              border: '1px solid var(--border-light)',
-              backgroundColor: 'var(--bg-primary)',
-              color: 'var(--text-primary)',
-              fontSize: '0.85rem'
-            }}
           >
             <option value="DUAL">Dual Mode (Baseline Planned + Dynamic Cascading Actual to Planned)</option>
             <option value="DYNAMIC">Dynamic Cascading (Actual Done Date + Next Stage TAT = Next Planned)</option>
@@ -626,244 +519,185 @@ export default function RecruiterPipelineConfig({
       </div>
 
       {/* Configuration Studio Subtabs */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: '0.65rem',
-        borderBottom: '2px solid var(--border-light)',
-        paddingBottom: '0.75rem',
-        marginBottom: '1.5rem'
-      }}>
-        <button
-          type="button"
-          onClick={() => setActiveTab('stages')}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            padding: '0.65rem 1.25rem',
-            borderRadius: '10px',
-            border: activeTab === 'stages' ? '1.5px solid #2563eb' : '1px solid var(--border-light)',
-            backgroundColor: activeTab === 'stages' ? '#2563eb' : 'var(--bg-surface)',
-            color: activeTab === 'stages' ? '#ffffff' : 'var(--text-primary)',
-            fontSize: '0.88rem',
-            fontWeight: 700,
-            cursor: 'pointer',
-            boxShadow: activeTab === 'stages' ? '0 2px 6px rgba(37,99,235,0.25)' : 'none',
-            transition: 'all 0.15s ease'
-          }}
-        >
-          <Layers size={16} />
-          <span>Pipeline Stages &amp; TAT SLA</span>
-          <span style={{
-            fontSize: '0.72rem',
-            padding: '0.15rem 0.5rem',
-            borderRadius: '12px',
-            backgroundColor: activeTab === 'stages' ? 'rgba(255,255,255,0.25)' : 'var(--bg-primary)',
-            color: activeTab === 'stages' ? '#ffffff' : 'var(--text-secondary)',
-            fontWeight: 700
-          }}>
-            {activeStagesCount} Stages (S00–S12)
-          </span>
-        </button>
+      <div className="w-full overflow-x-auto pb-1 mb-4">
+        <div className="crm-saas-pill-track inline-flex flex-wrap gap-1 p-1">
+          <button
+            type="button"
+            onClick={() => setActiveTab('stages')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-[13px] cursor-pointer transition-all border border-solid ${
+              activeTab === 'stages'
+                ? 'bg-view-surface border-view-border text-view-text font-semibold shadow-xs'
+                : 'bg-transparent border-transparent text-view-muted font-medium hover:text-view-text hover:bg-view-surface/60'
+            }`}
+          >
+            <Layers size={15} />
+            <span>Pipeline Stages &amp; TAT SLA</span>
+            <span
+              className={`tabular-nums text-[11px] px-2 py-0.5 rounded-full font-bold ${
+                activeTab === 'stages'
+                  ? 'bg-accent text-white'
+                  : 'bg-view-surface text-view-muted border border-solid border-view-border'
+              }`}
+            >
+              {activeStagesCount} Stages (S00–S12)
+            </span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab('workload')}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            padding: '0.65rem 1.25rem',
-            borderRadius: '10px',
-            border: activeTab === 'workload' ? '1.5px solid #2563eb' : '1px solid var(--border-light)',
-            backgroundColor: activeTab === 'workload' ? '#2563eb' : 'var(--bg-surface)',
-            color: activeTab === 'workload' ? '#ffffff' : 'var(--text-primary)',
-            fontSize: '0.88rem',
-            fontWeight: 700,
-            cursor: 'pointer',
-            boxShadow: activeTab === 'workload' ? '0 2px 6px rgba(37,99,235,0.25)' : 'none',
-            transition: 'all 0.15s ease'
-          }}
-        >
-          <Users size={16} />
-          <span>Recruiter Workload Limits</span>
-          <span style={{
-            fontSize: '0.72rem',
-            padding: '0.15rem 0.5rem',
-            borderRadius: '12px',
-            backgroundColor: activeTab === 'workload' ? 'rgba(255,255,255,0.25)' : 'var(--bg-primary)',
-            color: activeTab === 'workload' ? '#ffffff' : 'var(--text-secondary)',
-            fontWeight: 700
-          }}>
-            {recruiterList.length} Recruiters
-          </span>
-        </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('workload')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-[13px] cursor-pointer transition-all border border-solid ${
+              activeTab === 'workload'
+                ? 'bg-view-surface border-view-border text-view-text font-semibold shadow-xs'
+                : 'bg-transparent border-transparent text-view-muted font-medium hover:text-view-text hover:bg-view-surface/60'
+            }`}
+          >
+            <Users size={15} />
+            <span>Recruiter Workload Limits</span>
+            <span
+              className={`tabular-nums text-[11px] px-2 py-0.5 rounded-full font-bold ${
+                activeTab === 'workload'
+                  ? 'bg-accent text-white'
+                  : 'bg-view-surface text-view-muted border border-solid border-view-border'
+              }`}
+            >
+              {recruiterList.length} Recruiters
+            </span>
+          </button>
+        </div>
       </div>
 
       {/* TAB 2: Recruiter Workload Limits */}
       {activeTab === 'workload' && (
-        <div style={{
-          background: 'var(--bg-surface)',
-          border: '1px solid var(--border-light)',
-          borderRadius: '12px',
-          padding: '1.25rem',
-          marginBottom: '1.5rem',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
-        }}>
-          <div style={{ marginBottom: '1rem' }}>
-            <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: '0 0 0.25rem 0', color: 'var(--text-primary)' }}>
+        <div className="crm-saas-card bg-view-surface p-5 mb-5">
+          <div className="mb-4">
+            <h3 className="m-0 mb-1 text-base font-bold text-view-text">
               Recruiter Workload Limits
             </h3>
-            <p style={{ fontSize: '0.8rem', margin: 0, color: 'var(--text-secondary)' }}>
+            <p className="m-0 text-[13px] text-view-muted">
               Set No Limit or Fixed Limit individually. Limit applies to all assigned positions; Admin/HOD override requires reason in S00.
             </p>
           </div>
 
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.82rem' }}>
-              <thead>
-                <tr style={{ borderBottom: '1.5px solid var(--border-light)', color: 'var(--text-secondary)' }}>
-                  <th style={{ padding: '0.65rem 0.85rem', fontWeight: 700 }}>Recruiter</th>
-                  <th style={{ padding: '0.65rem 0.85rem', fontWeight: 700 }}>Active Positions</th>
-                  <th style={{ padding: '0.65rem 0.85rem', fontWeight: 700 }}>Limit Mode</th>
-                  <th style={{ padding: '0.65rem 0.85rem', fontWeight: 700 }}>Fixed Limit</th>
-                  <th style={{ padding: '0.65rem 0.85rem', fontWeight: 700 }}>Override</th>
-                  <th style={{ padding: '0.65rem 0.85rem', fontWeight: 700 }}>Status</th>
-                  <th style={{ padding: '0.65rem 0.85rem', fontWeight: 700, textAlign: 'center' }}>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {recruiterList.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} style={{ padding: '1.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-                      No active recruiters found in {selectedCompany}.
-                    </td>
+          <SettingsGrid id="recruiter_workload" widths={{ name: 205, active: 138, mode: 165, fixed: 128, override: 130, status: 138, actions: 124 }}
+            rows={recruiterList}>
+            {(grid, mapRows) => (
+            <div className="overflow-x-auto rounded-xl border border-solid border-view-border">
+              <table
+                data-column-resize-managed="true"
+                style={{ minWidth: grid.minWidth }}
+                className="w-full table-fixed border-collapse text-left text-[13px]"
+              >
+                <thead>
+                  <tr className="bg-view-raised border-b border-solid border-view-border text-view-muted">
+                    <th style={grid.column('name')} className="px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider">Recruiter{grid.handle('name')}</th>
+                    <th style={grid.column('active')} className="px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider">Active Positions{grid.handle('active')}</th>
+                    <th style={grid.column('mode')} className="px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider">Limit Mode{grid.handle('mode')}</th>
+                    <th style={grid.column('fixed')} className="px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider">Fixed Limit{grid.handle('fixed')}</th>
+                    <th style={grid.column('override')} className="px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider">Override{grid.handle('override')}</th>
+                    <th style={grid.column('status')} className="px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider">Status{grid.handle('status')}</th>
+                    <th style={grid.column('actions')} className="px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider text-center">Action</th>
                   </tr>
-                ) : (
-                  recruiterList.map(m => {
-                    const mKey = String(m.user_id || m.id || m.email);
-                    const limitObj = getRecruiterLimit(m);
-                    const activeCount = getActivePositionsForMember(m);
-                    const isFixed = limitObj.limit_mode === 'Fixed Limit';
-                    const fixedVal = parseInt(limitObj.fixed_limit, 10) || 0;
-                    const isAtCapacity = isFixed && activeCount >= fixedVal && fixedVal > 0;
-                    const isRowSaving = savingRecruiterKey === mKey;
+                </thead>
+                <tbody>
+                  {recruiterList.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="p-8 text-center text-view-muted">
+                        No active recruiters found in {selectedCompany}.
+                      </td>
+                    </tr>
+                  ) : (
+                    mapRows(m => {
+                      const mKey = String(m.user_id || m.id || m.email);
+                      const limitObj = getRecruiterLimit(m);
+                      const activeCount = getActivePositionsForMember(m);
+                      const isFixed = limitObj.limit_mode === 'Fixed Limit';
+                      const fixedVal = parseInt(limitObj.fixed_limit, 10) || 0;
+                      const isAtCapacity = isFixed && activeCount >= fixedVal && fixedVal > 0;
+                      const isRowSaving = savingRecruiterKey === mKey;
 
-                    return (
-                      <tr key={mKey} style={{ borderBottom: '1px solid var(--border-light)' }}>
-                        <td style={{ padding: '0.75rem 0.85rem' }}>
-                          <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
-                            {(() => {
-                              const rawName = m.emp_name || m.name || m.email || '';
-                              const code = m.emp_id || m.emp_code || '';
-                              if (code && !rawName.includes(code)) {
-                                return `${rawName} - ${code}`;
-                              }
-                              return rawName;
-                            })()}
-                          </div>
-                          {m.email && <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{m.email}</div>}
-                        </td>
-                        <td style={{ padding: '0.75rem 0.85rem', fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.9rem' }}>
-                          {activeCount}
-                        </td>
-                        <td style={{ padding: '0.75rem 0.85rem' }}>
-                          <select
-                            value={limitObj.limit_mode || 'No Limit'}
-                            onChange={(e) => handleUpdateLimitField(m, 'limit_mode', e.target.value)}
-                            style={{
-                              padding: '0.45rem 0.75rem',
-                              borderRadius: '8px',
-                              border: '1px solid var(--border-light)',
-                              backgroundColor: 'var(--bg-primary)',
-                              color: 'var(--text-primary)',
-                              fontSize: '0.82rem',
-                              fontWeight: 600
-                            }}
-                          >
-                            <option value="No Limit">No Limit</option>
-                            <option value="Fixed Limit">Fixed Limit</option>
-                          </select>
-                        </td>
-                        <td style={{ padding: '0.75rem 0.85rem' }}>
-                          <input
-                            type="number"
-                            min="1"
-                            placeholder={isFixed ? "e.g. 10" : ""}
-                            disabled={!isFixed}
-                            value={limitObj.fixed_limit || ''}
-                            onChange={(e) => handleUpdateLimitField(m, 'fixed_limit', e.target.value)}
-                            style={{
-                              width: '100px',
-                              padding: '0.45rem 0.65rem',
-                              borderRadius: '8px',
-                              border: '1px solid var(--border-light)',
-                              backgroundColor: isFixed ? 'var(--bg-surface)' : 'var(--bg-primary)',
-                              color: 'var(--text-primary)',
-                              fontSize: '0.82rem',
-                              opacity: isFixed ? 1 : 0.5
-                            }}
-                          />
-                        </td>
-                        <td style={{ padding: '0.75rem 0.85rem' }}>
-                          <select
-                            value={limitObj.override || 'Admin/HOD Only'}
-                            onChange={(e) => handleUpdateLimitField(m, 'override', e.target.value)}
-                            style={{
-                              padding: '0.45rem 0.75rem',
-                              borderRadius: '8px',
-                              border: '1px solid var(--border-light)',
-                              backgroundColor: 'var(--bg-primary)',
-                              color: 'var(--text-primary)',
-                              fontSize: '0.82rem'
-                            }}
-                          >
-                            <option value="Admin/HOD Only">Admin/HOD Only</option>
-                            <option value="Admin Only">Admin Only</option>
-                            <option value="Strict (No Override)">Strict (No Override)</option>
-                          </select>
-                        </td>
-                        <td style={{ padding: '0.75rem 0.85rem' }}>
-                          <span style={{
-                            display: 'inline-block',
-                            padding: '0.25rem 0.75rem',
-                            borderRadius: '14px',
-                            fontSize: '0.75rem',
-                            fontWeight: 700,
-                            backgroundColor: isAtCapacity ? '#fee2e2' : '#e0f2fe',
-                            color: isAtCapacity ? '#991b1b' : '#0369a1'
-                          }}>
-                            {isAtCapacity ? 'At Capacity' : 'Available'}
-                          </span>
-                        </td>
-                        <td style={{ padding: '0.75rem 0.85rem', textAlign: 'center' }}>
-                          <button
-                            type="button"
-                            onClick={() => handleSaveIndividualWorkload(m)}
-                            disabled={isRowSaving}
-                            style={{
-                              padding: '0.4rem 1rem',
-                              borderRadius: '8px',
-                              border: '1px solid #2563eb',
-                              backgroundColor: '#2563eb',
-                              color: '#ffffff',
-                              fontSize: '0.8rem',
-                              fontWeight: 600,
-                              cursor: isRowSaving ? 'not-allowed' : 'pointer',
-                              boxShadow: '0 1px 3px rgba(37,99,235,0.2)'
-                            }}
-                          >
-                            {isRowSaving ? 'Saving...' : 'Save'}
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
+                      return (
+                        <tr key={mKey} className="border-b border-solid border-view-border last:border-b-0 hover:bg-view-raised/50 transition-colors">
+                          <td className="px-3.5 py-3">
+                            <div className="font-bold text-view-text">
+                              {(() => {
+                                const rawName = m.emp_name || m.name || m.email || '';
+                                const code = m.emp_id || m.emp_code || '';
+                                if (code && !rawName.includes(code)) {
+                                  return `${rawName} - ${code}`;
+                                }
+                                return rawName;
+                              })()}
+                            </div>
+                            {m.email && <div className="text-xs text-view-muted">{m.email}</div>}
+                          </td>
+                          <td className="px-3.5 py-3 font-bold text-view-text text-sm tabular-nums">
+                            {activeCount}
+                          </td>
+                          <td className="px-3.5 py-3">
+                            <select
+                              className="crm-saas-input border border-solid px-2.5 py-1.5 text-[13px] font-semibold cursor-pointer w-full max-w-[145px]"
+                              value={limitObj.limit_mode || 'No Limit'}
+                              onChange={(e) => handleUpdateLimitField(m, 'limit_mode', e.target.value)}
+                            >
+                              <option value="No Limit">No Limit</option>
+                              <option value="Fixed Limit">Fixed Limit</option>
+                            </select>
+                          </td>
+                          <td className="px-3.5 py-3">
+                            <input
+                              className={`crm-saas-input border border-solid w-[100px] px-2.5 py-1.5 text-[13px] tabular-nums ${
+                                isFixed ? 'opacity-100' : 'opacity-50 cursor-not-allowed bg-canvas'
+                              }`}
+                              type="number"
+                              min="1"
+                              placeholder={isFixed ? "e.g. 10" : ""}
+                              disabled={!isFixed}
+                              value={limitObj.fixed_limit || ''}
+                              onChange={(e) => handleUpdateLimitField(m, 'fixed_limit', e.target.value)}
+                            />
+                          </td>
+                          <td className="px-3.5 py-3">
+                            <select
+                              className="crm-saas-input border border-solid px-2.5 py-1.5 text-xs font-medium cursor-pointer w-full max-w-[125px]"
+                              value={limitObj.override || 'Admin/HOD Only'}
+                              onChange={(e) => handleUpdateLimitField(m, 'override', e.target.value)}
+                            >
+                              <option value="Admin/HOD Only">Admin/HOD Only</option>
+                              <option value="Admin Only">Admin Only</option>
+                              <option value="Strict (No Override)">Strict (No Override)</option>
+                            </select>
+                          </td>
+                          <td className="px-3.5 py-3">
+                            <span
+                              className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border border-solid ${
+                                isAtCapacity
+                                  ? 'bg-[var(--spc-view-danger-bg)] text-[var(--spc-view-danger)] border-[var(--spc-view-danger-border)]'
+                                  : 'bg-[var(--spc-view-info-bg)] text-[var(--spc-view-info)] border-[var(--spc-view-info-border)]'
+                              }`}
+                            >
+                              {isAtCapacity ? 'At Capacity' : 'Available'}
+                            </span>
+                          </td>
+                          <td className="px-3.5 py-3 text-center">
+                            <button
+                              className="crm-saas-btn-primary border-0 px-4 py-1.5 text-xs font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                              type="button"
+                              onClick={() => handleSaveIndividualWorkload(m)}
+                              disabled={isRowSaving}
+                            >
+                              {isRowSaving ? 'Saving...' : 'Save'}
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+            )}
+          </SettingsGrid>
         </div>
       )}
 
@@ -871,52 +705,31 @@ export default function RecruiterPipelineConfig({
       {activeTab === 'stages' && (
         <>
           {/* SLA Mode Explainer Card */}
-          <div style={{
-            background: 'rgba(59, 130, 246, 0.05)',
-            border: '1px solid rgba(59, 130, 246, 0.2)',
-            borderRadius: '10px',
-            padding: '1rem 1.25rem',
-            marginBottom: '1.5rem',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.85rem'
-          }}>
-            <Clock size={20} color="#2563eb" style={{ flexShrink: 0 }} />
-            <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-              <strong style={{ color: 'var(--text-primary)' }}>Planned &amp; Actual SLA Logic (IST): </strong>
-              <strong>Model 1: Planned ➔ TAT ➔ Planned</strong> builds the master baseline target date for each stage (S00 to S12).
+          <div className="bg-[var(--spc-view-info-bg)] border border-solid border-[var(--spc-view-info-border)] rounded-xl px-5 py-3.5 mb-5 flex items-start sm:items-center gap-3.5">
+            <Clock size={19} className="text-[var(--spc-view-info)] shrink-0 mt-0.5 sm:mt-0" />
+            <div className="text-[13px] text-view-muted leading-relaxed">
+              <strong className="text-view-text">Planned &amp; Actual SLA Logic (IST): </strong>
+              <strong className="text-view-text">Model 1: Planned ➔ TAT ➔ Planned</strong> builds the master baseline target date for each stage (S00 to S12).
               <br />
-              <strong>Model 2: Planned ➔ Actual ➔ TAT ➔ Planned</strong> captures the actual interview/test completion date and automatically cascades the next stage's target date: 
-              <code style={{ background: 'var(--bg-surface)', padding: '0.1rem 0.4rem', borderRadius: '4px', border: '1px solid var(--border-light)', marginLeft: '0.4rem' }}>
+              <strong className="text-view-text">Model 2: Planned ➔ Actual ➔ TAT ➔ Planned</strong> captures the actual interview/test completion date and automatically cascades the next stage&apos;s target date: 
+              <code className="bg-view-surface text-view-text px-2 py-0.5 rounded-md border border-solid border-view-border ml-1.5 text-xs font-mono">
                 Next Stage Planned = Actual Date + Next Stage TAT
               </code>
             </div>
           </div>
 
       {/* Stage Cards Header & Summary */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: '1rem'
-      }}>
-        <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+      <div data-panel-toolbar="" className="flex items-center justify-between mb-3.5">
+        <h3 className="m-0 text-base font-bold text-view-text flex items-center gap-2 flex-wrap">
           <span>Recruiter Pipeline Stages (S00 to S12)</span>
-          <span style={{
-            fontSize: '0.75rem',
-            padding: '0.2rem 0.55rem',
-            borderRadius: '12px',
-            background: 'rgba(37,99,235,0.1)',
-            color: '#2563eb',
-            fontWeight: 700
-          }}>
+          <span className="tabular-nums text-xs px-2.5 py-0.5 rounded-full bg-[var(--spc-view-info-bg)] text-[var(--spc-view-info)] border border-solid border-[var(--spc-view-info-border)] font-bold">
             {activeStagesCount} Active Stages
           </span>
         </h3>
       </div>
 
       {/* Stages Cards List */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+      <div className="flex flex-col gap-4">
         {(config.stages || []).map((stage) => {
           const isEnabled = stage.is_enabled !== false;
           const currentRoles = Array.isArray(stage.authorized_roles) ? stage.authorized_roles : [];
@@ -925,68 +738,45 @@ export default function RecruiterPipelineConfig({
           return (
             <div
               key={stage.id}
-              style={{
-                background: 'var(--bg-surface)',
-                border: isEnabled ? '1px solid var(--border-light)' : '1px dashed var(--border-light)',
-                borderRadius: '12px',
-                padding: '1.25rem',
-                opacity: isEnabled ? 1 : 0.6,
-                transition: 'all 0.2s ease',
-                boxShadow: isEnabled ? '0 1px 3px rgba(0,0,0,0.04)' : 'none'
-              }}
+              className={`crm-saas-card bg-view-surface p-5 transition-all ${
+                isEnabled
+                  ? 'border border-solid border-view-border'
+                  : 'border border-dashed border-view-border opacity-65 shadow-none'
+              }`}
             >
               {/* Card Top Row: ID, Enable Toggle, Name, Color */}
-              <div style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '1rem',
-                borderBottom: '1px solid var(--border-light)',
-                paddingBottom: '1rem',
-                marginBottom: '1rem'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+              <div data-panel-toolbar="" className="flex flex-wrap items-center justify-between gap-4 border-b border-solid border-view-border pb-4 mb-4">
+                <div className="flex items-center gap-3 flex-wrap min-w-0">
                   {/* Stage Code Pill */}
-                  <span style={{
-                    padding: '0.35rem 0.75rem',
-                    borderRadius: '8px',
-                    fontWeight: 800,
-                    fontSize: '0.85rem',
-                    backgroundColor: stage.color || '#cbd5e1',
-                    color: stage.textColor || '#334155'
-                  }}>
+                  <span
+                    style={{
+                      backgroundColor: stage.color || '#cbd5e1',
+                      color: stage.textColor || '#334155'
+                    }}
+                    className="px-3 py-1 rounded-lg font-extrabold text-[13px] tabular-nums shrink-0"
+                  >
                     {stage.id}
                   </span>
 
                   {/* Stage Name Input */}
                   <input
+                    className="crm-saas-input border border-solid text-sm font-bold px-3 py-1.5 min-w-[220px] sm:min-w-[260px]"
                     type="text"
                     value={stage.name || ''}
                     onChange={(e) => handleStageChange(stage.id, 'name', e.target.value)}
                     placeholder="Stage Display Name"
-                    style={{
-                      fontSize: '0.92rem',
-                      fontWeight: 700,
-                      color: 'var(--text-primary)',
-                      border: '1px solid var(--border-light)',
-                      borderRadius: '6px',
-                      padding: '0.4rem 0.65rem',
-                      backgroundColor: 'var(--bg-primary)',
-                      minWidth: '260px'
-                    }}
                   />
 
                   {/* Short Code */}
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontFamily: 'monospace' }}>
+                  <span className="text-xs text-view-muted font-mono bg-view-raised px-2 py-0.5 rounded border border-solid border-view-border">
                     {stage.short_code}
                   </span>
                 </div>
 
                 {/* Right controls: Color Presets & Enable Toggle */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                <div className="flex items-center gap-4 shrink-0">
                   {/* Color Preset Palette */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }} title="Change Stage Color">
+                  <div className="flex items-center gap-1.5" title="Change Stage Color">
                     {STAGE_COLOR_PRESETS.slice(0, 5).map(cp => (
                       <div
                         key={cp.color}
@@ -994,27 +784,25 @@ export default function RecruiterPipelineConfig({
                           handleStageChange(stage.id, 'color', cp.color);
                           handleStageChange(stage.id, 'textColor', cp.textColor);
                         }}
-                        style={{
-                          width: '18px',
-                          height: '18px',
-                          borderRadius: '50%',
-                          backgroundColor: cp.color,
-                          cursor: 'pointer',
-                          border: stage.color === cp.color ? '2px solid var(--text-primary)' : '1px solid rgba(0,0,0,0.1)'
-                        }}
+                        style={{ backgroundColor: cp.color }}
+                        className={`w-[18px] h-[18px] rounded-full cursor-pointer transition-transform hover:scale-110 ${
+                          stage.color === cp.color
+                            ? 'border-2 border-solid border-ink scale-110'
+                            : 'border border-solid border-black/15'
+                        }`}
                       />
                     ))}
                   </div>
 
                   {/* Enable / Disable Toggle */}
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.82rem', fontWeight: 600 }}>
+                  <label className="flex items-center gap-2 cursor-pointer text-[13px] font-semibold">
                     <input
                       type="checkbox"
                       checked={isEnabled}
                       onChange={() => handleToggleStage(stage.id)}
-                      style={{ cursor: 'pointer' }}
+                      className="cursor-pointer w-4 h-4 accent-emerald-600"
                     />
-                    <span style={{ color: isEnabled ? '#16a34a' : 'var(--text-secondary)' }}>
+                    <span className={isEnabled ? 'text-[var(--spc-view-success)]' : 'text-view-muted'}>
                       {isEnabled ? 'Active Stage' : 'Disabled'}
                     </span>
                   </label>
@@ -1022,44 +810,30 @@ export default function RecruiterPipelineConfig({
               </div>
 
               {/* Grid: TAT Hours, Incharge, Roles */}
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                gap: '1rem',
-                marginBottom: '1rem'
-              }}>
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-4 mb-4">
                 {/* TAT SLA Hours */}
                 <div>
-                  <label style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', display: 'block', marginBottom: '0.35rem' }}>
+                  <label className="text-xs font-bold text-view-muted block mb-1.5">
                     ⏱️ Target TAT SLA (Hours)
                   </label>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <div className="flex items-center gap-2">
                     <input
+                      className="crm-saas-input border border-solid w-[92px] px-2.5 py-1.5 text-sm font-bold tabular-nums"
                       type="number"
                       min="1"
                       max="720"
                       value={stage.tat_hours ?? 24}
                       onChange={(e) => handleStageChange(stage.id, 'tat_hours', parseInt(e.target.value, 10) || 1)}
-                      style={{
-                        width: '90px',
-                        padding: '0.45rem 0.6rem',
-                        borderRadius: '6px',
-                        border: '1px solid var(--border-light)',
-                        backgroundColor: 'var(--bg-primary)',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.85rem',
-                        fontWeight: 700
-                      }}
                     />
-                    <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                    <span className="text-xs text-view-muted tabular-nums">
                       hours ({Math.round(((stage.tat_hours ?? 24) / 24) * 10) / 10} days)
                     </span>
                   </div>
                 </div>
 
                 {/* Stage Incharge (Search & Selection) */}
-                <div style={{ position: 'relative' }}>
-                  <label style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', display: 'block', marginBottom: '0.35rem' }}>
+                <div className="relative">
+                  <label className="text-xs font-bold text-view-muted block mb-1.5">
                     👤 Stage Incharge (Lead Person)
                   </label>
                   <SearchableEmployeeSelect
@@ -1081,7 +855,7 @@ export default function RecruiterPipelineConfig({
                     allStaffLabel="👥 Anyone with Role / Open (No Specific Incharge)"
                   />
                   {stage.assigned_emp_name && (
-                    <span style={{ fontSize: '0.72rem', color: '#10b981', fontWeight: 600, marginTop: '0.25rem', display: 'block' }}>
+                    <span className="text-xs text-[var(--spc-view-success)] font-semibold mt-1 block">
                       ✓ Assigned: {stage.assigned_emp_name}
                     </span>
                   )}
@@ -1089,33 +863,25 @@ export default function RecruiterPipelineConfig({
 
                 {/* Default Note / Guidance */}
                 <div>
-                  <label style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', display: 'block', marginBottom: '0.35rem' }}>
+                  <label className="text-xs font-bold text-view-muted block mb-1.5">
                     📝 Stage Description / Guidance
                   </label>
                   <input
+                    className="crm-saas-input border border-solid w-full px-3 py-1.5 text-[13px]"
                     type="text"
                     value={stage.default_note || ''}
                     onChange={(e) => handleStageChange(stage.id, 'default_note', e.target.value)}
                     placeholder="Internal guidance note for recruiters..."
-                    style={{
-                      width: '100%',
-                      padding: '0.45rem 0.6rem',
-                      borderRadius: '6px',
-                      border: '1px solid var(--border-light)',
-                      backgroundColor: 'var(--bg-primary)',
-                      color: 'var(--text-primary)',
-                      fontSize: '0.85rem'
-                    }}
                   />
                 </div>
               </div>
 
               {/* Authorized Roles Multi-Select */}
-              <div style={{ marginBottom: '1rem' }}>
-                <label style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', display: 'block', marginBottom: '0.4rem' }}>
+              <div className="mb-4">
+                <label className="text-xs font-bold text-view-muted block mb-2">
                   🛡️ Authorized Roles (Who can advance candidate in this stage)
                 </label>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                <div className="flex flex-wrap gap-2">
                   {AVAILABLE_ROLES.map(role => {
                     const isAssigned = currentRoles.includes(role.key);
                     return (
@@ -1123,19 +889,20 @@ export default function RecruiterPipelineConfig({
                         key={role.key}
                         type="button"
                         onClick={() => handleToggleRole(stage.id, role.key)}
-                        style={{
-                          padding: '0.3rem 0.65rem',
-                          borderRadius: '16px',
-                          border: isAssigned ? `1px solid ${role.color}` : '1px solid var(--border-light)',
-                          backgroundColor: isAssigned ? `${role.color}15` : 'var(--bg-primary)',
-                          color: isAssigned ? role.color : 'var(--text-secondary)',
-                          fontSize: '0.75rem',
-                          fontWeight: isAssigned ? 700 : 500,
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.35rem'
-                        }}
+                        style={
+                          isAssigned
+                            ? {
+                                borderColor: role.color,
+                                backgroundColor: `${role.color}15`,
+                                color: role.color
+                              }
+                            : undefined
+                        }
+                        className={`px-3 py-1 rounded-full border border-solid text-xs cursor-pointer flex items-center gap-1.5 transition-colors ${
+                          isAssigned
+                            ? 'font-bold'
+                            : 'border-view-border bg-canvas text-view-muted font-medium hover:text-view-text hover:border-line-strong'
+                        }`}
                       >
                         {isAssigned && <CheckSquare size={12} />}
                         {role.label}
@@ -1146,63 +913,40 @@ export default function RecruiterPipelineConfig({
               </div>
 
               {/* Status Options Editor */}
-              <div style={{
-                background: 'var(--bg-primary)',
-                border: '1px solid var(--border-light)',
-                borderRadius: '8px',
-                padding: '0.85rem'
-              }}>
-                <label style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', display: 'block', marginBottom: '0.5rem' }}>
+              <div className="bg-canvas border border-solid border-view-border rounded-xl p-3.5">
+                <label className="text-xs font-bold text-view-muted block mb-2">
                   🏷️ Candidate Status Options for {stage.id} (Configurable Dropdown Options)
                 </label>
 
                 {/* Status Pills */}
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '0.75rem' }}>
+                <div className="flex flex-wrap gap-1.5 mb-3">
                   {statusOpts.map(opt => (
                     <span
                       key={opt}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '0.35rem',
-                        padding: '0.25rem 0.55rem',
-                        borderRadius: '6px',
-                        background: 'var(--bg-surface)',
-                        border: '1px solid var(--border-light)',
-                        fontSize: '0.78rem',
-                        fontWeight: 600,
-                        color: 'var(--text-primary)'
-                      }}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-view-surface border border-solid border-view-border text-xs font-semibold text-view-text"
                     >
                       {opt}
                       <button
                         type="button"
                         onClick={() => handleRemoveStatusOption(stage.id, opt)}
                         title="Remove status"
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          padding: 0,
-                          cursor: 'pointer',
-                          color: '#ef4444',
-                          display: 'flex',
-                          alignItems: 'center'
-                        }}
+                        className="bg-transparent border-0 p-0.5 rounded cursor-pointer text-[var(--spc-view-danger)] hover:bg-[var(--spc-view-danger-bg)] flex items-center justify-center transition-colors"
                       >
                         <X size={12} />
                       </button>
                     </span>
                   ))}
                   {statusOpts.length === 0 && (
-                    <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
+                    <span className="text-xs text-view-muted italic">
                       No status options configured. Add one below.
                     </span>
                   )}
                 </div>
 
                 {/* Add Status Option Input */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', maxWidth: '420px' }}>
+                <div className="flex items-center gap-2 max-w-[420px]">
                   <input
+                    className="crm-saas-input border border-solid flex-1 min-w-0 px-3 py-1.5 text-[13px]"
                     type="text"
                     value={newStatusInputs[stage.id] || ''}
                     onChange={(e) => setNewStatusInputs(prev => ({ ...prev, [stage.id]: e.target.value }))}
@@ -1213,32 +957,11 @@ export default function RecruiterPipelineConfig({
                       }
                     }}
                     placeholder={`e.g. Cleared, Rejected, Reschedule...`}
-                    style={{
-                      flex: 1,
-                      padding: '0.35rem 0.6rem',
-                      borderRadius: '6px',
-                      border: '1px solid var(--border-light)',
-                      backgroundColor: 'var(--bg-surface)',
-                      color: 'var(--text-primary)',
-                      fontSize: '0.8rem'
-                    }}
                   />
                   <button
+                    className="crm-saas-btn-primary border-0 flex items-center gap-1 px-3.5 py-1.5 text-xs font-semibold cursor-pointer shrink-0"
                     type="button"
                     onClick={() => handleAddStatusOption(stage.id)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.3rem',
-                      padding: '0.35rem 0.75rem',
-                      borderRadius: '6px',
-                      border: 'none',
-                      backgroundColor: '#2563eb',
-                      color: '#ffffff',
-                      fontSize: '0.8rem',
-                      fontWeight: 600,
-                      cursor: 'pointer'
-                    }}
                   >
                     <Plus size={14} /> Add Status
                   </button>
@@ -1250,32 +973,14 @@ export default function RecruiterPipelineConfig({
       </div>
 
       {/* Bottom Save Button */}
-      <div style={{
-        marginTop: '1.5rem',
-        display: 'flex',
-        justifyContent: 'flex-end',
-        alignItems: 'center',
-        gap: '1rem'
-      }}>
+      <div className="mt-6 flex justify-end items-center gap-4">
         <button
+          type="button"
+          className="crm-saas-btn-primary border-0 flex items-center gap-2 px-7 py-2.5 text-sm font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
           onClick={handleSaveConfig}
           disabled={saving || loading}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            padding: '0.75rem 1.75rem',
-            borderRadius: '8px',
-            border: 'none',
-            background: '#2563eb',
-            color: '#ffffff',
-            fontSize: '0.92rem',
-            fontWeight: 700,
-            cursor: (saving || loading) ? 'not-allowed' : 'pointer',
-            boxShadow: '0 2px 6px rgba(37,99,235,0.3)'
-          }}
         >
-          {saving ? <RefreshCw size={18} className="animate-spin" /> : <Save size={18} />}
+          {saving ? <RefreshCw size={16} className="animate-spin" /> : <Save size={16} />}
           {saving ? 'Saving...' : 'Save Pipeline Configuration'}
         </button>
       </div>

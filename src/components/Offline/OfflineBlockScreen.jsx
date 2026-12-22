@@ -15,125 +15,40 @@ export default function OfflineBlockScreen({ moduleName = 'This Module', onRetry
   };
 
   return (
-    <div style={{
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
-      justifyContent: 'center',
-      flex: 1,
-      minHeight: '480px',
-      padding: '2.5rem 1.5rem',
-      margin: '1.5rem',
-      backgroundColor: 'var(--card-bg, #1e293b)',
-      borderRadius: '16px',
-      border: '1px solid var(--border-color, #334155)',
-      boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.25)',
-      textAlign: 'center',
-      animation: 'fadeIn 0.25s ease-out'
-    }}>
+    <div className="crm-saas-card flex flex-col items-center justify-center flex-1 min-h-[480px] px-6 py-10 m-6 text-center">
       {/* Pulse Icon Container */}
-      <div style={{
-        position: 'relative',
-        width: '88px',
-        height: '88px',
-        borderRadius: '50%',
-        backgroundColor: 'rgba(239, 68, 68, 0.12)',
-        border: '2px solid rgba(239, 68, 68, 0.35)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginBottom: '1.5rem'
-      }}>
-        <WifiOff size={42} style={{ color: '#ef4444' }} />
-        <span style={{
-          position: 'absolute',
-          top: 0,
-          right: 0,
-          width: '16px',
-          height: '16px',
-          borderRadius: '50%',
-          backgroundColor: '#ef4444',
-          border: '3px solid var(--card-bg, #1e293b)'
-        }} />
+      <div className="relative w-22 h-22 rounded-full bg-red-500/12 border-2 border-solid border-red-500/35 flex items-center justify-center mb-6">
+        <WifiOff size={42} className="text-red-500" />
+        <span className="absolute top-0 right-0 w-4 h-4 rounded-full bg-red-500 border-[3px] border-solid border-surface" />
       </div>
 
       {/* Badge */}
-      <div style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: '6px',
-        padding: '4px 12px',
-        borderRadius: '20px',
-        backgroundColor: 'rgba(239, 68, 68, 0.15)',
-        border: '1px solid rgba(239, 68, 68, 0.3)',
-        fontSize: '0.75rem',
-        fontWeight: '700',
-        color: '#f87171',
-        marginBottom: '1rem',
-        textTransform: 'uppercase',
-        letterSpacing: '0.05em'
-      }}>
+      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-500/15 border border-solid border-red-500/30 text-xs font-bold text-red-600 dark:text-red-400 mb-4 uppercase tracking-wider">
         <ShieldAlert size={14} />
         <span>Strict Online-Only Policy</span>
       </div>
 
       {/* Headings */}
-      <h2 style={{
-        margin: '0 0 0.5rem 0',
-        fontSize: '1.6rem',
-        fontWeight: '800',
-        color: 'var(--text-color, #f8fafc)',
-        letterSpacing: '-0.02em'
-      }}>
+      <h2 className="m-0 mb-2 text-2xl font-extrabold text-ink tracking-tight">
         No Internet Connection
       </h2>
 
-      <p style={{
-        maxWidth: '480px',
-        margin: '0 0 1.5rem 0',
-        fontSize: '0.92rem',
-        lineHeight: 1.6,
-        color: 'var(--text-muted, #94a3b8)'
-      }}>
-        <strong>{moduleName}</strong> is configured by Admin to run in <strong>Online-Only</strong> mode.
+      <p className="m-0 mb-6 max-w-[480px] text-[0.92rem] leading-relaxed text-muted">
+        <strong className="text-ink">{moduleName}</strong> is configured by Admin to run in <strong className="text-ink">Online-Only</strong> mode.
         To protect data confidentiality and prevent sync conflicts, data viewing is locked while disconnected.
       </p>
 
       {/* Security Info Box */}
-      <div style={{
-        maxWidth: '440px',
-        padding: '12px 16px',
-        borderRadius: '10px',
-        backgroundColor: 'rgba(0, 0, 0, 0.2)',
-        border: '1px dashed var(--border-color, #334155)',
-        fontSize: '0.82rem',
-        color: 'var(--text-muted, #94a3b8)',
-        marginBottom: '2rem',
-        lineHeight: 1.5
-      }}>
-        🔒 <strong>Data Security Notice</strong>: Kripya active Internet connect karein. Connection aate hi live data turant screen par wapas dikh jayega.
+      <div className="max-w-[440px] px-4 py-3 rounded-xl bg-raised border border-dashed border-line-strong text-[0.82rem] text-muted mb-8 leading-relaxed">
+        🔒 <strong className="text-ink">Data Security Notice</strong>: Kripya active Internet connect karein. Connection aate hi live data turant screen par wapas dikh jayega.
       </div>
 
       {/* Action Buttons */}
-      <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', justifyContent: 'center' }}>
+      <div className="flex gap-3 flex-wrap justify-center">
         <button
           onClick={handleCheck}
           disabled={checking}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '10px 22px',
-            borderRadius: '10px',
-            backgroundColor: '#2563eb',
-            color: '#ffffff',
-            border: 'none',
-            fontSize: '0.9rem',
-            fontWeight: '600',
-            cursor: checking ? 'not-allowed' : 'pointer',
-            boxShadow: '0 4px 12px rgba(37, 99, 235, 0.3)',
-            transition: 'all 0.2s ease'
-          }}
+          className="crm-saas-btn-primary border-0 inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
         >
           <RefreshCw size={16} className={checking ? 'animate-spin' : ''} />
           <span>{checking ? 'Checking Connection...' : 'Check Connection'}</span>

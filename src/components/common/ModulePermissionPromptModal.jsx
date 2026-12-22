@@ -240,85 +240,35 @@ export default function ModulePermissionPromptModal({ activeModule = null, track
     <div
       role="dialog"
       aria-modal="true"
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 999995,
-        backgroundColor: 'rgba(15, 23, 42, 0.72)',
-        backdropFilter: 'blur(6px)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '1rem',
-        fontFamily: 'system-ui, -apple-system, sans-serif'
-      }}
+      className="crm-saas-modal-backdrop z-[999995] bg-slate-950/75 backdrop-blur-md font-sans"
     >
-      <div
-        style={{
-          background: '#ffffff',
-          borderRadius: '18px',
-          maxWidth: '420px',
-          width: '100%',
-          padding: '1.4rem',
-          boxShadow: '0 24px 48px rgba(15, 23, 42, 0.35)',
-          border: '1px solid #e2e8f0',
-          position: 'relative',
-          maxHeight: '90vh',
-          overflowY: 'auto'
-        }}
-      >
+      <div className="crm-saas-modal relative max-h-[90vh] w-full max-w-[420px] overflow-y-auto rounded-[18px] p-5 sm:p-6 shadow-2xl">
         {!promptConfig.mandatory && (
           <button
             type="button"
             onClick={handleDismiss}
             aria-label="Close permission modal"
-            style={{
-              position: 'absolute',
-              top: '12px',
-              right: '12px',
-              border: 'none',
-              background: '#f1f5f9',
-              color: '#475569',
-              width: '30px',
-              height: '30px',
-              borderRadius: '999px',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}
+            className="absolute top-3 right-3 flex h-[30px] w-[30px] items-center justify-center rounded-full border-0 bg-raised text-muted transition-colors hover:bg-line hover:text-ink cursor-pointer"
           >
             <X size={16} />
           </button>
         )}
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.75rem', paddingRight: '1.75rem' }}>
-          <div
-            style={{
-              width: '44px',
-              height: '44px',
-              borderRadius: '12px',
-              background: '#eff6ff',
-              color: '#2563eb',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0
-            }}
-          >
+        <div className="mb-3 flex items-center gap-3 pr-7">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-solid border-blue-500/25 bg-blue-500/15 text-blue-500">
             <ShieldCheck size={24} />
           </div>
-          <div>
-            <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}>
+          <div className="min-w-0">
+            <h3 className="m-0 text-[1.05rem] font-extrabold leading-snug text-ink">
               {promptConfig.title}
             </h3>
-            <p style={{ margin: '2px 0 0 0', fontSize: '0.78rem', color: '#475569', lineHeight: 1.4 }}>
+            <p className="m-0 mt-0.5 text-[0.78rem] leading-snug text-muted">
               {promptConfig.subtitle}
             </p>
           </div>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', margin: '0.9rem 0 1rem 0' }}>
+        <div className="my-4 flex flex-col gap-2">
           {promptConfig.permissions.map((key) => {
             const desc = PERMISSION_DESCRIPTORS[key] || { key, label: key, icon: '🔐', shortDesc: 'Module feature activation ke liye' };
             const st = statusResult.statuses?.[key];
@@ -326,37 +276,28 @@ export default function ModulePermissionPromptModal({ activeModule = null, track
             return (
               <div
                 key={key}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '10px',
-                  padding: '9px 11px',
-                  borderRadius: '10px',
-                  background: granted ? '#f0fdf4' : '#f8fafc',
-                  border: `1px solid ${granted ? '#bbf7d0' : '#e2e8f0'}`
-                }}
+                className={`flex items-center justify-between gap-2.5 rounded-[10px] border border-solid px-3 py-2.5 transition-colors ${
+                  granted
+                    ? 'border-emerald-500/30 bg-emerald-500/10'
+                    : 'border-line bg-raised'
+                }`}
               >
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '9px' }}>
-                  <span style={{ fontSize: '1.1rem', lineHeight: 1.2 }}>{desc.icon}</span>
-                  <div>
-                    <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#0f172a' }}>{desc.label}</div>
-                    <div style={{ fontSize: '0.73rem', color: '#64748b', lineHeight: 1.35 }}>{desc.shortDesc}</div>
+                <div className="flex min-w-0 items-start gap-2.5">
+                  <span className="shrink-0 text-[1.1rem] leading-tight">{desc.icon}</span>
+                  <div className="min-w-0">
+                    <div className="text-[0.84rem] font-bold text-ink">{desc.label}</div>
+                    <div className="text-[0.73rem] leading-snug text-muted">{desc.shortDesc}</div>
                   </div>
                 </div>
                 {granted ? (
-                  <CheckCircle2 size={18} color="#16a34a" style={{ flexShrink: 0 }} />
+                  <CheckCircle2 size={18} className="shrink-0 text-emerald-500" />
                 ) : (
                   <span
-                    style={{
-                      fontSize: '0.68rem',
-                      fontWeight: 700,
-                      color: st?.state === 'permanently_denied' ? '#b91c1c' : '#d97706',
-                      background: st?.state === 'permanently_denied' ? '#fee2e2' : '#fef3c7',
-                      padding: '2px 8px',
-                      borderRadius: '999px',
-                      flexShrink: 0
-                    }}
+                    className={`shrink-0 rounded-full border border-solid px-2 py-0.5 text-[0.68rem] font-bold ${
+                      st?.state === 'permanently_denied'
+                        ? 'border-rose-500/30 bg-rose-500/15 text-rose-500'
+                        : 'border-amber-500/30 bg-amber-500/15 text-amber-500'
+                    }`}
                   >
                     {st?.state === 'permanently_denied' ? 'Blocked' : 'Needed'}
                   </span>
@@ -367,48 +308,21 @@ export default function ModulePermissionPromptModal({ activeModule = null, track
         </div>
 
         {feedbackMsg && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              background: '#fffbeb',
-              border: '1px solid #fde68a',
-              color: '#92400e',
-              padding: '8px 10px',
-              borderRadius: '8px',
-              fontSize: '0.76rem',
-              fontWeight: 600,
-              marginBottom: '0.85rem'
-            }}
-          >
-            <AlertCircle size={15} style={{ flexShrink: 0 }} />
+          <div className="mb-3.5 flex items-center gap-1.5 rounded-lg border border-solid border-amber-500/35 bg-amber-500/12 px-2.5 py-2 text-[0.76rem] font-semibold text-amber-600">
+            <AlertCircle size={15} className="shrink-0" />
             <span>{feedbackMsg}</span>
           </div>
         )}
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <div className="flex flex-col gap-2">
           {!needsSettings ? (
             <button
               type="button"
               disabled={busy}
               onClick={handleAllowNow}
-              style={{
-                width: '100%',
-                padding: '11px 16px',
-                borderRadius: '10px',
-                border: 'none',
-                background: busy ? '#93c5fd' : '#2563eb',
-                color: '#ffffff',
-                fontSize: '0.9rem',
-                fontWeight: 700,
-                cursor: busy ? 'wait' : 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                boxShadow: '0 4px 12px rgba(37, 99, 235, 0.35)'
-              }}
+              className={`crm-saas-btn-primary border-0 flex w-full items-center justify-center gap-2 rounded-[10px] px-4 py-2.5 text-[0.9rem] font-bold ${
+                busy ? 'cursor-wait opacity-65' : 'cursor-pointer'
+              }`}
             >
               <ShieldCheck size={17} />
               {busy ? 'Requesting Permission...' : 'Allow Permission'}
@@ -419,21 +333,7 @@ export default function ModulePermissionPromptModal({ activeModule = null, track
                 <button
                   type="button"
                   onClick={handleOpenSettings}
-                  style={{
-                    width: '100%',
-                    padding: '11px 16px',
-                    borderRadius: '10px',
-                    border: 'none',
-                    background: '#2563eb',
-                    color: '#ffffff',
-                    fontSize: '0.9rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '8px'
-                  }}
+                  className="crm-saas-btn-primary border-0 flex w-full items-center justify-center gap-2 rounded-[10px] px-4 py-2.5 text-[0.9rem] font-bold cursor-pointer"
                 >
                   <Settings size={17} /> Open App Settings &amp; Allow
                 </button>
@@ -442,21 +342,7 @@ export default function ModulePermissionPromptModal({ activeModule = null, track
                 type="button"
                 disabled={busy}
                 onClick={handleVerify}
-                style={{
-                  width: '100%',
-                  padding: '10px 14px',
-                  borderRadius: '10px',
-                  border: '1px solid #cbd5e1',
-                  background: '#f8fafc',
-                  color: '#334155',
-                  fontSize: '0.84rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '6px'
-                }}
+                className="crm-saas-btn-secondary border border-solid flex w-full items-center justify-center gap-1.5 rounded-[10px] px-3.5 py-2.5 text-[0.84rem] font-bold cursor-pointer disabled:opacity-60"
               >
                 <RefreshCw size={14} /> Check Again
               </button>
@@ -467,17 +353,7 @@ export default function ModulePermissionPromptModal({ activeModule = null, track
             <button
               type="button"
               onClick={handleDismiss}
-              style={{
-                width: '100%',
-                padding: '8px 12px',
-                borderRadius: '10px',
-                border: 'none',
-                background: 'transparent',
-                color: '#64748b',
-                fontSize: '0.8rem',
-                fontWeight: 600,
-                cursor: 'pointer'
-              }}
+              className="w-full rounded-[10px] border-0 bg-transparent px-3 py-2 text-[0.8rem] font-semibold text-muted transition-colors hover:bg-raised hover:text-ink cursor-pointer"
             >
               Abhi Nahi (Skip for now)
             </button>

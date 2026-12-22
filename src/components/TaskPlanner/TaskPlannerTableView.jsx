@@ -32,10 +32,10 @@ const MIN_COL_WIDTHS = {
 };
 
 const PRIORITY_BADGES = {
-  URGENT_IMPORTANT: { label: '🔥 Urgent & Important', color: 'var(--task-danger)', bg: 'var(--task-danger-bg)' },
-  IMPORTANT_NOT_URGENT: { label: '⭐ Important', color: 'var(--task-info)', bg: 'var(--task-info-bg)' },
-  URGENT_NOT_IMPORTANT: { label: '⚡ Urgent (Delegate)', color: 'var(--task-warning)', bg: 'var(--task-warning-bg)' },
-  LOW: { label: '☕ Low Priority', color: 'var(--text-secondary)', bg: 'var(--bg-subtle)' }
+  URGENT_IMPORTANT: { label: '🔥 Urgent & Important', badgeClass: 'bg-[var(--task-danger-bg)] text-[var(--task-danger)]' },
+  IMPORTANT_NOT_URGENT: { label: '⭐ Important', badgeClass: 'bg-[var(--task-info-bg)] text-[var(--task-info)]' },
+  URGENT_NOT_IMPORTANT: { label: '⚡ Urgent (Delegate)', badgeClass: 'bg-[var(--task-warning-bg)] text-[var(--task-warning)]' },
+  LOW: { label: '☕ Low Priority', badgeClass: 'bg-raised text-muted' }
 };
 
 export default function TaskPlannerTableView({
@@ -49,9 +49,14 @@ export default function TaskPlannerTableView({
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [priorityFilter, setPriorityFilter] = useState('ALL');
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(15);
+  const [pageSize, setPageSize] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('crmPageNavSettings') || '{}').defaultPageSize;
+      return saved === 'All' ? 100000 : Math.max(1, parseInt(saved, 10) || 25);
+    } catch { return 25; }
+  });
 
-  const { colWidths, startResize, resetWidth } = useTableColumnResize(
+  const { colWidths, handleResizeStart, resetColWidth, resizingCol } = useTableColumnResize(
     'task_planner_table_col_widths_v1',
     DEFAULT_COL_WIDTHS,
     MIN_COL_WIDTHS
@@ -80,24 +85,25 @@ export default function TaskPlannerTableView({
 
   // Paginate tasks
   const totalRecords = filteredTasks.length;
+  const page = Math.min(currentPage, Math.max(1, Math.ceil(totalRecords / pageSize)));
   const paginatedTasks = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
+    const start = (page - 1) * pageSize;
     return filteredTasks.slice(start, start + pageSize);
-  }, [filteredTasks, currentPage, pageSize]);
+  }, [filteredTasks, page, pageSize]);
 
   return (
-    <div className="bg-surface rounded-xl border border-line overflow-hidden shadow-xs flex flex-col">
+    <div className="crm-saas-card overflow-hidden flex flex-col">
       {/* Top Filter Bar */}
-      <div className="px-4 sm:px-5 py-3.5 border-b border-line flex items-center justify-between flex-wrap gap-3 bg-canvas">
+      <div className="px-4 sm:px-5 py-3.5 border-0 border-b border-solid border-line flex items-center justify-between flex-wrap gap-3 bg-raised">
         {/* Search Input */}
-        <div className="relative flex-1 min-w-[220px] max-w-[360px]">
+        <div className="relative flex-1 min-w-[min(100%,220px)] max-w-[360px]">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
           <input
             type="text"
             placeholder="Search by task title, description..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full py-2 pr-3 pl-9 rounded-lg border border-line bg-surface text-ink text-[13px] outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"
+            className="crm-saas-input border border-solid w-full py-2 pr-3 pl-9 text-[13px]"
           />
         </div>
 
@@ -106,7 +112,7 @@ export default function TaskPlannerTableView({
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-2 rounded-lg border border-line bg-surface text-ink text-[13px] outline-none focus:border-accent transition"
+            className="crm-saas-input border border-solid px-3 py-2 text-[13px] cursor-pointer"
           >
             <option value="ALL">All Statuses</option>
             <option value="PLANNED">Planned</option>
@@ -118,7 +124,7 @@ export default function TaskPlannerTableView({
           <select
             value={priorityFilter}
             onChange={(e) => setPriorityFilter(e.target.value)}
-            className="px-3 py-2 rounded-lg border border-line bg-surface text-ink text-[13px] outline-none focus:border-accent transition"
+            className="crm-saas-input border border-solid px-3 py-2 text-[13px] cursor-pointer"
           >
             <option value="ALL">All Priorities</option>
             <option value="URGENT_IMPORTANT">Urgent &amp; Important</option>
@@ -130,148 +136,83 @@ export default function TaskPlannerTableView({
       </div>
 
       {/* Frozen Sticky Header Table Container */}
-      <div style={{
-        overflow: 'auto',
-        maxHeight: 'calc(100vh - 360px)',
-        minHeight: '380px'
-      }}>
-        <table className={styles.table} style={{
-          width: '100%',
-          borderCollapse: 'collapse',
-          textAlign: 'left',
-          fontSize: '0.85rem'
-        }}>
+      <div className={styles.viewport}>
+        <table
+          data-column-resize-managed="true"
+          className={`${styles.table} table-fixed w-full border-collapse text-left text-[13.5px]`}
+          style={{ minWidth: Object.keys(DEFAULT_COL_WIDTHS).reduce((sum, key) => sum + colWidths[key], 0) }}
+        >
           <thead>
-            <tr style={{
-              background: 'var(--bg-surface, #f8fafc)',
-              boxShadow: 'inset 0 -1px 0 var(--border-light, #e2e8f0)'
-            }}>
+            <tr className="bg-surface border-0 border-b border-solid border-line">
               {/* Status Col */}
-              <th style={{
-                position: 'sticky',
-                top: 0,
-                zIndex: 10,
-                backgroundColor: 'var(--bg-surface, #ffffff)',
-                boxShadow: 'inset 0 -1px 0 var(--border-light, #e2e8f0)',
-                width: `${colWidths.status}px`,
-                padding: '0.75rem 1rem',
-                fontWeight: 600,
-                color: 'var(--text-secondary, #64748b)'
-              }}>
+              <th
+                style={{ width: `${colWidths.status}px` }}
+                className="sticky top-0 z-10 bg-surface px-4 py-3 font-semibold text-muted"
+              >
                 Status
-                <ColumnResizer onMouseDown={(e) => startResize('status', e)} onDoubleClick={() => resetWidth('status')} />
+                <ColumnResizer colKey="status" isResizing={resizingCol === 'status'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
               </th>
 
               {/* Title Col */}
-              <th style={{
-                position: 'sticky',
-                top: 0,
-                zIndex: 10,
-                backgroundColor: 'var(--bg-surface, #ffffff)',
-                boxShadow: 'inset 0 -1px 0 var(--border-light, #e2e8f0)',
-                width: `${colWidths.title}px`,
-                padding: '0.75rem 1rem',
-                fontWeight: 600,
-                color: 'var(--text-secondary, #64748b)'
-              }}>
+              <th
+                style={{ width: `${colWidths.title}px` }}
+                className="sticky top-0 z-10 bg-surface px-4 py-3 font-semibold text-muted"
+              >
                 Task Details
-                <ColumnResizer onMouseDown={(e) => startResize('title', e)} onDoubleClick={() => resetWidth('title')} />
+                <ColumnResizer colKey="title" isResizing={resizingCol === 'title'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
               </th>
 
               {/* Date Col */}
-              <th style={{
-                position: 'sticky',
-                top: 0,
-                zIndex: 10,
-                backgroundColor: 'var(--bg-surface, #ffffff)',
-                boxShadow: 'inset 0 -1px 0 var(--border-light, #e2e8f0)',
-                width: `${colWidths.planned_date}px`,
-                padding: '0.75rem 1rem',
-                fontWeight: 600,
-                color: 'var(--text-secondary, #64748b)'
-              }}>
+              <th
+                style={{ width: `${colWidths.planned_date}px` }}
+                className="sticky top-0 z-10 bg-surface px-4 py-3 font-semibold text-muted"
+              >
                 Planned Date (IST)
-                <ColumnResizer onMouseDown={(e) => startResize('planned_date', e)} onDoubleClick={() => resetWidth('planned_date')} />
+                <ColumnResizer colKey="planned_date" isResizing={resizingCol === 'planned_date'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
               </th>
 
               {/* Time Slot Col */}
-              <th style={{
-                position: 'sticky',
-                top: 0,
-                zIndex: 10,
-                backgroundColor: 'var(--bg-surface, #ffffff)',
-                boxShadow: 'inset 0 -1px 0 var(--border-light, #e2e8f0)',
-                width: `${colWidths.time_slot}px`,
-                padding: '0.75rem 1rem',
-                fontWeight: 600,
-                color: 'var(--text-secondary, #64748b)'
-              }}>
+              <th
+                style={{ width: `${colWidths.time_slot}px` }}
+                className="sticky top-0 z-10 bg-surface px-4 py-3 font-semibold text-muted"
+              >
                 Time Slot
-                <ColumnResizer onMouseDown={(e) => startResize('time_slot', e)} onDoubleClick={() => resetWidth('time_slot')} />
+                <ColumnResizer colKey="time_slot" isResizing={resizingCol === 'time_slot'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
               </th>
 
               {/* Priority Col */}
-              <th style={{
-                position: 'sticky',
-                top: 0,
-                zIndex: 10,
-                backgroundColor: 'var(--bg-surface, #ffffff)',
-                boxShadow: 'inset 0 -1px 0 var(--border-light, #e2e8f0)',
-                width: `${colWidths.priority}px`,
-                padding: '0.75rem 1rem',
-                fontWeight: 600,
-                color: 'var(--text-secondary, #64748b)'
-              }}>
+              <th
+                style={{ width: `${colWidths.priority}px` }}
+                className="sticky top-0 z-10 bg-surface px-4 py-3 font-semibold text-muted"
+              >
                 Priority (Matrix)
-                <ColumnResizer onMouseDown={(e) => startResize('priority', e)} onDoubleClick={() => resetWidth('priority')} />
+                <ColumnResizer colKey="priority" isResizing={resizingCol === 'priority'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
               </th>
 
               {/* Source Col */}
-              <th style={{
-                position: 'sticky',
-                top: 0,
-                zIndex: 10,
-                backgroundColor: 'var(--bg-surface, #ffffff)',
-                boxShadow: 'inset 0 -1px 0 var(--border-light, #e2e8f0)',
-                width: `${colWidths.source}px`,
-                padding: '0.75rem 1rem',
-                fontWeight: 600,
-                color: 'var(--text-secondary, #64748b)'
-              }}>
+              <th
+                style={{ width: `${colWidths.source}px` }}
+                className="sticky top-0 z-10 bg-surface px-4 py-3 font-semibold text-muted"
+              >
                 Source
-                <ColumnResizer onMouseDown={(e) => startResize('source', e)} onDoubleClick={() => resetWidth('source')} />
+                <ColumnResizer colKey="source" isResizing={resizingCol === 'source'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
               </th>
 
               {/* Duration Col */}
-              <th style={{
-                position: 'sticky',
-                top: 0,
-                zIndex: 10,
-                backgroundColor: 'var(--bg-surface, #ffffff)',
-                boxShadow: 'inset 0 -1px 0 var(--border-light, #e2e8f0)',
-                width: `${colWidths.duration}px`,
-                padding: '0.75rem 1rem',
-                fontWeight: 600,
-                color: 'var(--text-secondary, #64748b)'
-              }}>
+              <th
+                style={{ width: `${colWidths.duration}px` }}
+                className="sticky top-0 z-10 bg-surface px-4 py-3 font-semibold text-muted"
+              >
                 Est / Actual
-                <ColumnResizer onMouseDown={(e) => startResize('duration', e)} onDoubleClick={() => resetWidth('duration')} />
+                <ColumnResizer colKey="duration" isResizing={resizingCol === 'duration'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
               </th>
 
               {/* Actions Col */}
-              <th style={{
-                position: 'sticky',
-                top: 0,
-                zIndex: 10,
-                backgroundColor: 'var(--bg-surface, #ffffff)',
-                boxShadow: 'inset 0 -1px 0 var(--border-light, #e2e8f0)',
-                width: `${colWidths.actions}px`,
-                padding: '0.75rem 1rem',
-                fontWeight: 600,
-                color: 'var(--text-secondary, #64748b)'
-              }}>
+              <th
+                style={{ minWidth: MIN_COL_WIDTHS.actions }}
+                className="sticky top-0 z-10 bg-surface px-4 py-3 font-semibold text-muted"
+              >
                 Actions
-                <ColumnResizer onMouseDown={(e) => startResize('actions', e)} onDoubleClick={() => resetWidth('actions')} />
               </th>
             </tr>
           </thead>
@@ -279,7 +220,7 @@ export default function TaskPlannerTableView({
           <tbody>
             {paginatedTasks.length === 0 ? (
               <tr>
-                <td colSpan={9} style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-secondary, #94a3b8)' }}>
+                <td colSpan={8} className="text-center py-12 px-4 text-muted text-sm">
                   No planned tasks found matching current filters.
                 </td>
               </tr>
@@ -292,66 +233,36 @@ export default function TaskPlannerTableView({
                   <tr
                     key={task.id}
                     data-completed={isCompleted ? true : undefined}
-                    style={{
-                      borderBottom: '1px solid var(--border-light, #f1f5f9)',
-                      transition: 'background 0.15s ease'
-                    }}
+                    className="border-0 border-b border-solid border-line transition-colors"
                   >
                     {/* Status */}
-                    <td style={{ padding: '0.75rem 1rem' }}>
+                    <td className="px-4 py-3">
                       <button
                         type="button"
                         onClick={() => onStatusChange(task.id, isCompleted ? 'PLANNED' : 'COMPLETED')}
-                        style={{
-                          background: 'transparent',
-                          border: 'none',
-                          cursor: 'pointer',
-                          padding: 0,
-                          color: isCompleted ? 'var(--task-success)' : 'var(--text-secondary)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.35rem'
-                        }}
+                        className={`bg-transparent border-0 cursor-pointer p-0 flex items-center gap-1.5 transition ${
+                          isCompleted ? 'text-[var(--task-success)]' : 'text-muted hover:text-ink'
+                        }`}
                       >
                         {isCompleted ? <CheckCircle2 size={16} /> : <Circle size={16} />}
-                        <span style={{ fontSize: '0.75rem', fontWeight: 600, color: isCompleted ? 'var(--task-success)' : 'var(--text-secondary)' }}>
+                        <span className={`text-xs font-semibold ${isCompleted ? 'text-[var(--task-success)]' : 'text-muted'}`}>
                           {task.status}
                         </span>
                       </button>
                     </td>
 
                     {/* Title */}
-                    <td style={{ padding: '0.75rem 1rem' }}>
-                      <div style={{
-                        fontWeight: 600,
-                        color: isCompleted ? 'var(--text-secondary)' : 'var(--text-primary, #1e293b)',
-                        textDecoration: isCompleted ? 'line-through' : 'none'
-                      }}>
+                    <td className="px-4 py-3">
+                      <div className={`font-semibold ${isCompleted ? 'text-muted line-through' : 'text-ink'}`}>
                         {task.title}
                       </div>
                       {task.description && (
-                        <div style={{
-                          fontSize: '0.75rem',
-                          color: 'var(--text-secondary, #64748b)',
-                          marginTop: '0.15rem'
-                        }}>
+                        <div className="text-xs text-muted mt-0.5">
                           {task.description}
                         </div>
                       )}
                       {task.requested_by_name && (
-                        <div style={{
-                          marginTop: '0.3rem',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.25rem',
-                          padding: '1px 6px',
-                          borderRadius: '4px',
-                          background: 'var(--task-success-bg)',
-                          color: 'var(--task-success)',
-                          border: '1px solid var(--task-success-border)',
-                          fontSize: '0.7rem',
-                          fontWeight: 600
-                        }}>
+                        <div className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[var(--task-success-bg)] text-[var(--task-success)] border border-solid border-[var(--task-success-border)] text-[11px] font-semibold">
                           <span>{getChannelIcon(task.requested_by_channel)}</span>
                           <span>Requested by: {task.requested_by_name}</span>
                         </div>
@@ -359,62 +270,49 @@ export default function TaskPlannerTableView({
                     </td>
 
                     {/* Planned Date */}
-                    <td style={{ padding: '0.75rem 1rem', fontSize: '0.8rem', color: 'var(--text-secondary, #475569)' }}>
+                    <td className="px-4 py-3 text-xs text-muted tabular-nums">
                       {task.planned_date}
                     </td>
 
                     {/* Time Slot */}
-                    <td style={{ padding: '0.75rem 1rem', fontSize: '0.8rem' }}>
+                    <td className="px-4 py-3 text-xs tabular-nums">
                       {task.time_slot_start ? (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', color: 'var(--task-accent)', background: 'var(--task-accent-bg)', padding: '2px 6px', borderRadius: '4px' }}>
+                        <span className="inline-flex items-center gap-1 text-[var(--task-accent)] bg-[var(--task-accent-bg)] px-1.5 py-0.5 rounded-md font-medium">
                           <Clock size={11} /> {task.time_slot_start}
                         </span>
                       ) : (
-                        <span style={{ color: 'var(--text-secondary)' }}>Anytime</span>
+                        <span className="text-muted">Anytime</span>
                       )}
                     </td>
 
                     {/* Priority */}
-                    <td style={{ padding: '0.75rem 1rem' }}>
-                      <span style={{
-                        fontSize: '0.72rem',
-                        padding: '2px 8px',
-                        borderRadius: '4px',
-                        background: badge.bg,
-                        color: badge.color,
-                        fontWeight: 600
-                      }}>
+                    <td className="px-4 py-3">
+                      <span className={`text-[11.5px] px-2 py-0.5 rounded-md font-semibold inline-block ${badge.badgeClass}`}>
                         {badge.label}
                       </span>
                     </td>
 
                     {/* Source */}
-                    <td style={{ padding: '0.75rem 1rem', fontSize: '0.78rem' }}>
-                      <span style={{
-                        padding: '2px 6px',
-                        borderRadius: '4px',
-                        background: 'var(--bg-subtle)',
-                        color: 'var(--text-secondary)',
-                        fontWeight: 500
-                      }}>
+                    <td className="px-4 py-3 text-xs">
+                      <span className="px-1.5 py-0.5 rounded-md bg-raised text-muted font-medium">
                         {task.source_type}
                       </span>
                     </td>
 
                     {/* Duration */}
-                    <td style={{ padding: '0.75rem 1rem', fontSize: '0.78rem', color: 'var(--text-secondary, #475569)' }}>
+                    <td className="px-4 py-3 text-xs text-muted tabular-nums">
                       {task.actual_minutes > 0 ? `${task.actual_minutes}m / ` : ''}{task.estimated_minutes}m
                     </td>
 
                     {/* Actions */}
-                    <td style={{ padding: '0.75rem 1rem' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-1">
                         {!isCompleted && (
                           <button
                             type="button"
                             onClick={() => onCarryForward(task.id)}
                             title="Carry forward to tomorrow"
-                            style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '3px', color: 'var(--task-accent)' }}
+                            className="bg-transparent border-0 cursor-pointer p-1 rounded-md text-[var(--task-accent)] hover:bg-[var(--task-accent-bg)] transition"
                           >
                             <ArrowRight size={14} />
                           </button>
@@ -423,7 +321,7 @@ export default function TaskPlannerTableView({
                           type="button"
                           onClick={() => onEditTask(task)}
                           title="Edit Task"
-                          style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '3px', color: 'var(--text-secondary)' }}
+                          className="bg-transparent border-0 cursor-pointer p-1 rounded-md text-muted hover:text-ink hover:bg-raised transition"
                         >
                           <Edit3 size={14} />
                         </button>
@@ -431,7 +329,7 @@ export default function TaskPlannerTableView({
                           type="button"
                           onClick={() => onDeleteTask(task.id)}
                           title="Delete Task"
-                          style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '3px', color: 'var(--task-danger)' }}
+                          className="bg-transparent border-0 cursor-pointer p-1 rounded-md text-[var(--task-danger)] hover:bg-[var(--task-danger-bg)] transition"
                         >
                           <Trash2 size={14} />
                         </button>
@@ -449,7 +347,7 @@ export default function TaskPlannerTableView({
       <StandardTablePagination
         className={styles.pagination}
         totalRecords={totalRecords}
-        currentPage={currentPage}
+        currentPage={page}
         pageSize={pageSize}
         onPageChange={(page) => setCurrentPage(page)}
         onPageSizeChange={(newSize) => setPageSize(newSize)}

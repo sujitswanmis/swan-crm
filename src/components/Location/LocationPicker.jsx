@@ -156,17 +156,17 @@ export default function LocationPicker({
   };
 
   return (
-    <div style={noStyle ? {} : { background: '#ffffff', border: '1px solid #e2e8f0', padding: '1.25rem', borderRadius: '12px', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+    <div className={noStyle ? undefined : 'crm-saas-card bg-surface border border-solid border-line p-5 rounded-xl shadow-[0_1px_3px_rgba(0,0,0,0.05)]'}>
       {!hideHeader && (
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-          <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-            <MapPin size={18} className="text-blue-600" /> Cascading Location Picker (Central Master)
+        <div className="flex justify-between items-center mb-4">
+          <h4 className="m-0 text-[0.95rem] font-bold text-ink flex items-center gap-1.5">
+            <MapPin size={18} className="text-[var(--spc-view-info,#2563eb)]" /> Cascading Location Picker (Central Master)
           </h4>
           {allowLocationRequest && (
             <button
               type="button"
               onClick={() => setShowRequestModal(true)}
-              style={{ fontSize: '0.78rem', background: '#eff6ff', border: '1px solid #bfdbfe', color: '#2563eb', fontWeight: 700, padding: '0.3rem 0.65rem', borderRadius: '6px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.2rem' }}
+              className="text-[0.78rem] bg-[var(--spc-view-info-bg,#eff6ff)] border border-solid border-[var(--spc-view-info-border,#bfdbfe)] text-[var(--spc-view-info,#2563eb)] font-bold px-2.5 py-1 rounded-md cursor-pointer flex items-center gap-1"
             >
               <Plus size={12} /> Location Not Found?
             </button>
@@ -175,29 +175,29 @@ export default function LocationPicker({
       )}
 
       {hierarchyMismatch && (
-        <div style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', padding: '0.6rem 0.8rem', borderRadius: '6px', fontSize: '0.82rem', marginBottom: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+        <div className="bg-[var(--spc-view-danger-bg,#fef2f2)] border border-solid border-[var(--spc-view-danger-border,#fecaca)] text-[var(--spc-view-danger,#b91c1c)] px-3 py-2.5 rounded-md text-[0.82rem] mb-3.5 flex items-center gap-1.5">
           <AlertTriangle size={14} /> {hierarchyMismatch}
         </div>
       )}
 
       {/* Cascading Picker Form */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4">
         {/* Country */}
         <div>
-          <label style={{ fontSize: '0.78rem', fontWeight: 600, color: '#475569', display: 'block', marginBottom: '0.25rem' }}>Country *</label>
-          <select disabled style={{ width: '100%', padding: '0.55rem', background: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '6px', color: '#0f172a', fontSize: '0.85rem' }}>
+          <label className="text-[0.78rem] font-semibold text-muted block mb-1">Country *</label>
+          <select disabled className="w-full p-2.5 bg-raised border border-solid border-line-strong rounded-md text-ink text-[0.85rem] box-border">
             <option>India (IN)</option>
           </select>
         </div>
 
         {/* State */}
         <div>
-          <label style={{ fontSize: '0.78rem', fontWeight: 600, color: '#475569', display: 'block', marginBottom: '0.25rem' }}>State / UT {stateRequired && '*'}</label>
+          <label className="text-[0.78rem] font-semibold text-muted block mb-1">State / UT {stateRequired && '*'}</label>
           <select
             value={selectedState}
             onChange={handleStateChange}
             disabled={disabled || readOnly}
-            style={{ width: '100%', padding: '0.55rem', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '6px', color: '#0f172a', fontSize: '0.85rem', outline: 'none' }}
+            className="w-full p-2.5 bg-surface border border-solid border-line-strong rounded-md text-ink text-[0.85rem] outline-none box-border"
           >
             <option value="">Select State / UT...</option>
             {states.map(s => (
@@ -208,12 +208,12 @@ export default function LocationPicker({
 
         {/* District */}
         <div>
-          <label style={{ fontSize: '0.78rem', fontWeight: 600, color: '#475569', display: 'block', marginBottom: '0.25rem' }}>District {districtRequired && '*'}</label>
+          <label className="text-[0.78rem] font-semibold text-muted block mb-1">District {districtRequired && '*'}</label>
           <select
             value={selectedDistrict}
             onChange={handleDistrictChange}
             disabled={disabled || readOnly || !selectedState}
-            style={{ width: '100%', padding: '0.55rem', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '6px', color: '#0f172a', fontSize: '0.85rem', outline: 'none' }}
+            className="w-full p-2.5 bg-surface border border-solid border-line-strong rounded-md text-ink text-[0.85rem] outline-none box-border"
           >
             <option value="">{selectedState ? 'Select District...' : 'Select State First'}</option>
             {districts.map(d => (
@@ -225,7 +225,7 @@ export default function LocationPicker({
         {/* Tehsil / Sub-District */}
         {subdistrictEnabled && (
           <div>
-            <label style={{ fontSize: '0.78rem', fontWeight: 600, color: '#475569', display: 'block', marginBottom: '0.25rem' }}>Tehsil / Sub-District</label>
+            <label className="text-[0.78rem] font-semibold text-muted block mb-1">Tehsil / Sub-District</label>
             <select
               value={selectedSubdistrict}
               onChange={e => {
@@ -233,7 +233,7 @@ export default function LocationPicker({
                 emitChange({ state_id: selectedState, district_id: selectedDistrict, subdistrict_id: e.target.value, block_id: selectedBlock, settlement_id: selectedSettlement, post_office_id: selectedPostOffice, pin_code: pinCodeInput });
               }}
               disabled={disabled || readOnly || !selectedDistrict}
-              style={{ width: '100%', padding: '0.55rem', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '6px', color: '#0f172a', fontSize: '0.85rem', outline: 'none' }}
+              className="w-full p-2.5 bg-surface border border-solid border-line-strong rounded-md text-ink text-[0.85rem] outline-none box-border"
             >
               <option value="">{selectedDistrict ? 'Select Tehsil / Mandal...' : 'Select District First'}</option>
               {subdistricts.map(sub => (
@@ -246,7 +246,7 @@ export default function LocationPicker({
         {/* Development Block */}
         {blockEnabled && (
           <div>
-            <label style={{ fontSize: '0.78rem', fontWeight: 600, color: '#475569', display: 'block', marginBottom: '0.25rem' }}>Development Block</label>
+            <label className="text-[0.78rem] font-semibold text-muted block mb-1">Development Block</label>
             <select
               value={selectedBlock}
               onChange={e => {
@@ -254,7 +254,7 @@ export default function LocationPicker({
                 emitChange({ state_id: selectedState, district_id: selectedDistrict, subdistrict_id: selectedSubdistrict, block_id: e.target.value, settlement_id: selectedSettlement, post_office_id: selectedPostOffice, pin_code: pinCodeInput });
               }}
               disabled={disabled || readOnly || !selectedDistrict}
-              style={{ width: '100%', padding: '0.55rem', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '6px', color: '#0f172a', fontSize: '0.85rem', outline: 'none' }}
+              className="w-full p-2.5 bg-surface border border-solid border-line-strong rounded-md text-ink text-[0.85rem] outline-none box-border"
             >
               <option value="">{selectedDistrict ? 'Select Block...' : 'Select District First'}</option>
               {blocks.map(b => (
@@ -267,7 +267,7 @@ export default function LocationPicker({
         {/* City / Village */}
         {settlementEnabled && (
           <div>
-            <label style={{ fontSize: '0.78rem', fontWeight: 600, color: '#475569', display: 'block', marginBottom: '0.25rem' }}>City / Town / Village</label>
+            <label className="text-[0.78rem] font-semibold text-muted block mb-1">City / Town / Village</label>
             <select
               value={selectedSettlement}
               onChange={e => {
@@ -275,7 +275,7 @@ export default function LocationPicker({
                 emitChange({ state_id: selectedState, district_id: selectedDistrict, subdistrict_id: selectedSubdistrict, block_id: selectedBlock, settlement_id: e.target.value, post_office_id: selectedPostOffice, pin_code: pinCodeInput });
               }}
               disabled={disabled || readOnly || !selectedDistrict}
-              style={{ width: '100%', padding: '0.55rem', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '6px', color: '#0f172a', fontSize: '0.85rem', outline: 'none' }}
+              className="w-full p-2.5 bg-surface border border-solid border-line-strong rounded-md text-ink text-[0.85rem] outline-none box-border"
             >
               <option value="">{selectedDistrict ? 'Select City / Village...' : 'Select District First'}</option>
               {settlements.map(st => (
@@ -288,7 +288,7 @@ export default function LocationPicker({
         {/* PIN Code Lookup */}
         {pinEnabled && (
           <div>
-            <label style={{ fontSize: '0.78rem', fontWeight: 600, color: '#475569', display: 'block', marginBottom: '0.25rem' }}>PIN Code</label>
+            <label className="text-[0.78rem] font-semibold text-muted block mb-1">PIN Code</label>
             <input
               type="text"
               maxLength={6}
@@ -296,7 +296,7 @@ export default function LocationPicker({
               onChange={e => handlePinLookup(e.target.value)}
               placeholder="e.g. 141001"
               disabled={disabled || readOnly}
-              style={{ width: '100%', padding: '0.55rem', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '6px', color: '#0f172a', fontSize: '0.85rem', outline: 'none' }}
+              className="w-full p-2.5 bg-surface border border-solid border-line-strong rounded-md text-ink text-[0.85rem] outline-none box-border tabular-nums"
             />
           </div>
         )}
@@ -304,16 +304,16 @@ export default function LocationPicker({
 
       {/* MODAL: LOCATION NOT FOUND REQUEST */}
       {showRequestModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-          <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '16px', padding: '1.5rem', width: '100%', maxWidth: '440px', color: '#0f172a' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0 }}>Request New Location Registration</h3>
-              <button onClick={() => setShowRequestModal(false)} style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer' }}><X size={18} /></button>
+        <div className="fixed inset-0 bg-[rgba(15,23,42,0.6)] backdrop-blur-[4px] flex items-center justify-center z-[1000] p-4">
+          <div className="crm-saas-modal bg-surface border border-solid border-line rounded-2xl p-6 w-full max-w-[440px] text-ink">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-[1.1rem] font-bold m-0 text-ink">Request New Location Registration</h3>
+              <button type="button" onClick={() => setShowRequestModal(false)} className="bg-transparent border-0 text-muted cursor-pointer inline-flex items-center justify-center p-1"><X size={18} /></button>
             </div>
             <form onSubmit={handleSubmitRequest}>
-              <div style={{ marginBottom: '0.85rem' }}>
-                <label style={{ fontSize: '0.8rem', color: '#475569', fontWeight: 600, display: 'block', marginBottom: '0.25rem' }}>Location Type</label>
-                <select value={requestForm.requested_location_type} onChange={e => setRequestForm({ ...requestForm, requested_location_type: e.target.value })} style={{ width: '100%', padding: '0.55rem', background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '6px' }}>
+              <div className="mb-3.5">
+                <label className="text-[0.8rem] text-muted font-semibold block mb-1">Location Type</label>
+                <select value={requestForm.requested_location_type} onChange={e => setRequestForm({ ...requestForm, requested_location_type: e.target.value })} className="w-full p-2.5 bg-raised border border-solid border-line-strong rounded-md text-ink box-border">
                   <option value="DISTRICT">District</option>
                   <option value="SUBDISTRICT">Tehsil / Sub-District</option>
                   <option value="BLOCK">Development Block</option>
@@ -321,21 +321,21 @@ export default function LocationPicker({
                   <option value="POST_OFFICE">Post Office / PIN</option>
                 </select>
               </div>
-              <div style={{ marginBottom: '0.85rem' }}>
-                <label style={{ fontSize: '0.8rem', color: '#475569', fontWeight: 600, display: 'block', marginBottom: '0.25rem' }}>Proposed Location Name *</label>
-                <input type="text" required value={requestForm.proposed_name} onChange={e => setRequestForm({ ...requestForm, proposed_name: e.target.value })} placeholder="e.g. New Industrial Focal Point" style={{ width: '100%', padding: '0.55rem', background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '6px' }} />
+              <div className="mb-3.5">
+                <label className="text-[0.8rem] text-muted font-semibold block mb-1">Proposed Location Name *</label>
+                <input type="text" required value={requestForm.proposed_name} onChange={e => setRequestForm({ ...requestForm, proposed_name: e.target.value })} placeholder="e.g. New Industrial Focal Point" className="w-full p-2.5 bg-raised border border-solid border-line-strong rounded-md text-ink box-border" />
               </div>
-              <div style={{ marginBottom: '0.85rem' }}>
-                <label style={{ fontSize: '0.8rem', color: '#475569', fontWeight: 600, display: 'block', marginBottom: '0.25rem' }}>PIN Code (Optional)</label>
-                <input type="text" value={requestForm.proposed_pin_code} onChange={e => setRequestForm({ ...requestForm, proposed_pin_code: e.target.value })} placeholder="6-digit PIN" style={{ width: '100%', padding: '0.55rem', background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '6px' }} />
+              <div className="mb-3.5">
+                <label className="text-[0.8rem] text-muted font-semibold block mb-1">PIN Code (Optional)</label>
+                <input type="text" value={requestForm.proposed_pin_code} onChange={e => setRequestForm({ ...requestForm, proposed_pin_code: e.target.value })} placeholder="6-digit PIN" className="w-full p-2.5 bg-raised border border-solid border-line-strong rounded-md text-ink box-border tabular-nums" />
               </div>
-              <div style={{ marginBottom: '1rem' }}>
-                <label style={{ fontSize: '0.8rem', color: '#475569', fontWeight: 600, display: 'block', marginBottom: '0.25rem' }}>Reason / Details *</label>
-                <textarea required rows={3} value={requestForm.reason} onChange={e => setRequestForm({ ...requestForm, reason: e.target.value })} placeholder="Why is this location required?" style={{ width: '100%', padding: '0.55rem', background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '6px' }} />
+              <div className="mb-4">
+                <label className="text-[0.8rem] text-muted font-semibold block mb-1">Reason / Details *</label>
+                <textarea required rows={3} value={requestForm.reason} onChange={e => setRequestForm({ ...requestForm, reason: e.target.value })} placeholder="Why is this location required?" className="w-full p-2.5 bg-raised border border-solid border-line-strong rounded-md text-ink box-border" />
               </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
-                <button type="button" onClick={() => setShowRequestModal(false)} style={{ padding: '0.5rem 1rem', background: 'transparent', border: '1px solid #cbd5e1', borderRadius: '6px' }}>Cancel</button>
-                <button type="submit" style={{ padding: '0.5rem 1rem', background: '#2563eb', color: '#fff', border: 'none', borderRadius: '6px', fontWeight: 700 }}>Submit to Admin</button>
+              <div className="flex justify-end gap-3">
+                <button type="button" onClick={() => setShowRequestModal(false)} className="px-4 py-2 bg-transparent border border-solid border-line-strong rounded-md text-ink cursor-pointer">Cancel</button>
+                <button type="submit" className="px-4 py-2 bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] border-0 rounded-md font-bold cursor-pointer">Submit to Admin</button>
               </div>
             </form>
           </div>

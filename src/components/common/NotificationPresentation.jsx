@@ -127,7 +127,7 @@ export default function NotificationPresentation({ notification, children, previ
     {blocking && <div className={styles.backdrop} data-preview-backdrop={preview ? '' : undefined} onClick={() => { if (dismissible) onClose?.(); }} />}
     <div ref={frameRef} className={styles.frame} role={blocking ? placement === 'full_screen' ? 'alertdialog' : 'dialog' : undefined} aria-modal={blocking && !preview ? true : undefined} aria-label={blocking ? notification.title || 'Workspace notification' : undefined} tabIndex={blocking ? -1 : undefined}>
       <div className={styles.content} data-preview-notification={preview ? '' : undefined}>{children}</div>
-      {banner && String(notification.message || '').length > 180 && <button className={styles.expandMessage} type="button" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}{expanded ? 'Collapse message' : 'Expand message'}</button>}
+      {banner && String(notification.message || '').length > 180 && <button className={`${styles.expandMessage} border-0 font-semibold transition-opacity hover:opacity-80`} type="button" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}{expanded ? 'Collapse message' : 'Expand message'}</button>}
     </div>
   </div>;
 }

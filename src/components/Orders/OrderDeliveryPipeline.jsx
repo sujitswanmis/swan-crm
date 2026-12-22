@@ -4,9 +4,11 @@ import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import {
   Package, Truck, CheckCircle2, Clock, AlertTriangle, Search, Filter,
   RefreshCw, ChevronRight, FileText, ExternalLink, Calendar, MapPin,
-  Edit3, Ban, ArrowRight, Sparkles, Building2, Layers, Lock, ShieldCheck, UserCheck, History
+  Edit3, Ban, ArrowRight, Sparkles, Building2, Layers, Lock, ShieldCheck, UserCheck, History, X
 } from 'lucide-react';
-import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
+import WorkspaceDataTable from '@/components/common/WorkspaceDataTable';
+import { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
+import { useCRMPageSize } from '@/components/common/CRMDesignSystem';
 import { getOrderPipelineConfig } from '@/app/actions/orderPipelineConfig';
 import { getSubItemPermissions, checkIsAdminRole } from '@/utils/permissionUtils';
 import StandardTablePagination from '../common/StandardTablePagination';
@@ -314,7 +316,7 @@ export default function OrderDeliveryPipeline({
     }
   }, [initialStageFilter]);
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
+  const [pageSize, setPageSize] = useCRMPageSize(setCurrentPage);
 
   // Quick Date Presets State (Strict IST)
   const [pipelineDatePreset, setPipelineDatePreset] = useState('all');
@@ -373,17 +375,7 @@ export default function OrderDeliveryPipeline({
     targetStage: null
   });
 
-  // Table Column Resizer
-  const defaultCols = {
-    order_no: 160,
-    partner: 220,
-    line_items: 220,
-    stage: 200,
-    sla_tat: 180,
-    logistics: 200,
-    actions: 180
-  };
-  const { columnWidths, startResize, resetWidths } = useTableColumnResize('order_pipeline_table_v2', defaultCols);
+  const [pipelineView, setPipelineView] = useTableViewPreference('order_pipeline_table_v2');
 
   // Load active pipeline configuration
   const loadConfig = useCallback(async () => {
@@ -532,24 +524,24 @@ export default function OrderDeliveryPipeline({
   }, [orders, stages, pipelineDatePreset, pipelineStartDate, pipelineEndDate]);
 
   return (
-    <div className="flex flex-col gap-3.5">
+    <div className="flex flex-col gap-2">
       {/* 13-Stage Visual Progress Bar Strip */}
-      <div className="bg-surface border border-line rounded-xl px-4 py-3 overflow-x-auto flex items-center gap-2">
+      <div className="crm-saas-card px-2.5 py-1.5 overflow-x-auto flex items-center gap-1.5">
         {/* All Orders Tab (Rendered if user has all_orders view or is Admin) */}
         {(checkIsAdminRole(userRole) || allOrdersPerm.view !== false) && (
           <div
             onClick={() => setStageFilter('ALL')}
             style={{
-              background: stageFilter === 'ALL' ? 'var(--channel-action-fill)' : 'var(--bg-primary)',
-              color: stageFilter === 'ALL' ? '#ffffff' : 'var(--text-primary)'
+              background: stageFilter === 'ALL' ? 'var(--spc-view-action,var(--accent-color))' : 'var(--bg-primary)',
+              color: stageFilter === 'ALL' ? 'var(--crm-theme-on-accent,#ffffff)' : 'var(--text-primary)'
             }}
-            className="px-3.5 py-2 rounded-lg border border-line cursor-pointer text-xs font-extrabold whitespace-nowrap flex items-center gap-1.5 transition"
+            className="px-2.5 py-1 rounded-lg border border-solid border-line cursor-pointer text-xs font-extrabold whitespace-nowrap flex items-center gap-1.5 transition"
           >
             <span>All Orders</span>
             <span
               style={{
-                background: stageFilter === 'ALL' ? 'rgba(255,255,255,0.16)' : 'var(--spc-view-raised)',
-                color: stageFilter === 'ALL' ? '#ffffff' : 'var(--text-primary)'
+                background: stageFilter === 'ALL' ? 'rgba(255,255,255,0.2)' : 'var(--spc-view-raised)',
+                color: stageFilter === 'ALL' ? 'var(--crm-theme-on-accent,#ffffff)' : 'var(--text-primary)'
               }}
               className="text-[11px] px-1.5 py-0.5 rounded-full tabular-nums"
             >
@@ -569,7 +561,7 @@ export default function OrderDeliveryPipeline({
                 background: isSelected ? `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 13%, var(--spc-view-surface))` : 'var(--bg-primary)',
                 border: isSelected ? `2px solid ${st.color}` : '1px solid var(--border-light)'
               }}
-              className="px-3 py-2 rounded-lg cursor-pointer whitespace-nowrap flex items-center gap-1.5 transition"
+              className="px-2 py-1 rounded-lg border-solid cursor-pointer whitespace-nowrap flex items-center gap-1.5 transition"
             >
               <span
                 style={{
@@ -609,7 +601,7 @@ export default function OrderDeliveryPipeline({
               border: stageFilter === 'CANCELLED' ? '2px solid var(--spc-view-danger-border)' : '1px solid var(--border-light)',
               color: 'var(--spc-view-danger)'
             }}
-            className="px-3 py-2 rounded-lg cursor-pointer whitespace-nowrap flex items-center gap-1.5 transition"
+            className="px-2 py-1 rounded-lg border-solid cursor-pointer whitespace-nowrap flex items-center gap-1.5 transition"
           >
             <span className="text-xs font-extrabold">
               Cancelled
@@ -627,22 +619,33 @@ export default function OrderDeliveryPipeline({
         )}
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="bg-surface px-4 py-3 rounded-xl border border-line flex justify-between items-center flex-wrap gap-3">
-        <div className="flex items-center gap-2.5 flex-1 min-w-[260px] max-w-[440px]">
+      {/* Compact Filter and Search Bar (Search FIRST) */}
+      <div className="crm-saas-card px-2.5 py-1.5 flex justify-between items-center flex-wrap gap-2">
+        <div className="flex items-center gap-2 flex-1 min-w-[200px] max-w-[380px]">
           <div className="relative w-full">
-            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
+            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
             <input
               type="text"
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
               placeholder="Search Order #, Partner, City, Transporter, LR/Bilty..."
-              className="w-full py-2 pr-3 pl-9 bg-canvas border border-line rounded-lg text-ink text-[13px] outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"
+              className="w-full py-1 pr-6 pl-7 bg-canvas border border-solid border-line rounded-lg text-ink text-xs outline-none focus:border-accent transition"
             />
+            {searchTerm && (
+              <button
+                type="button"
+                onClick={() => setSearchTerm('')}
+                className="bg-transparent border-0 absolute right-1.5 top-1/2 -translate-y-1/2 text-muted hover:text-ink cursor-pointer p-0.5 flex items-center justify-center"
+                title="Clear search"
+                aria-label="Clear search"
+              >
+                <X size={12} />
+              </button>
+            )}
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-1.5 flex-wrap">
           {/* Quick Date Presets Dropdown */}
           <DateRangePicker
             preset={pipelineDatePreset}
@@ -656,7 +659,7 @@ export default function OrderDeliveryPipeline({
           <select
             value={stageFilter}
             onChange={e => setStageFilter(e.target.value)}
-            className="px-3 py-2 bg-canvas border border-line rounded-lg text-ink text-[13px] outline-none focus:border-accent transition"
+            className="px-2 py-1 bg-canvas border border-solid border-line rounded-lg text-ink text-xs outline-none focus:border-accent transition"
           >
             <option value="ALL">All Stages ({stageCounts.ALL})</option>
             {stages.map(s => (
@@ -669,61 +672,32 @@ export default function OrderDeliveryPipeline({
             type="button"
             onClick={onRefresh}
             disabled={loading}
-            className="px-3.5 py-2 bg-canvas border border-line rounded-lg text-ink hover:border-accent/50 inline-flex items-center gap-1.5 text-[13px] font-semibold transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            className="px-2.5 py-1 bg-surface border border-solid border-line rounded-lg text-ink hover:border-accent/50 inline-flex items-center gap-1 text-xs font-semibold transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
           >
-            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
+            <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
             <span>Refresh</span>
           </button>
+
+          <TableViewToggle view={pipelineView} onChange={setPipelineView} style={{ marginLeft: 0 }} />
         </div>
       </div>
 
       {/* Orders Table with Resizable Columns and Sticky Header */}
-      <div style={{
-        background: 'var(--bg-surface)',
-        borderRadius: '12px',
-        border: '1px solid var(--border-light)',
-        overflow: 'hidden',
-        display: 'flex',
-        flexDirection: 'column'
-      }}>
-        <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 310px)', minHeight: '380px', width: '100%' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.84rem' }}>
-            <thead style={{ position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)' }}>
-              <tr style={{ background: 'var(--bg-surface)', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)' }}>
-                <th style={{ width: `${columnWidths.order_no}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                  Order # / Date
-                  <ColumnResizer onMouseDown={e => startResize('order_no', e)} onDoubleClick={() => resetWidths()} />
-                </th>
-                <th style={{ width: `${columnWidths.partner}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                  Channel Partner
-                  <ColumnResizer onMouseDown={e => startResize('partner', e)} onDoubleClick={() => resetWidths()} />
-                </th>
-                <th style={{ width: `${columnWidths.line_items}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                  Products &amp; Amount
-                  <ColumnResizer onMouseDown={e => startResize('line_items', e)} onDoubleClick={() => resetWidths()} />
-                </th>
-                <th style={{ width: `${columnWidths.stage}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                  Current Stage
-                  <ColumnResizer onMouseDown={e => startResize('stage', e)} onDoubleClick={() => resetWidths()} />
-                </th>
-                <th style={{ width: `${columnWidths.sla_tat}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                  SLA TAT &amp; Deadline
-                  <ColumnResizer onMouseDown={e => startResize('sla_tat', e)} onDoubleClick={() => resetWidths()} />
-                </th>
-                <th style={{ width: `${columnWidths.logistics}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                  Logistics &amp; Dispatch
-                  <ColumnResizer onMouseDown={e => startResize('logistics', e)} onDoubleClick={() => resetWidths()} />
-                </th>
-                <th style={{ width: `${columnWidths.actions}px`, padding: '0.85rem 1rem', textAlign: 'center', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                  Stage Actions
-                  <ColumnResizer onMouseDown={e => startResize('actions', e)} onDoubleClick={() => resetWidths()} />
-                </th>
-              </tr>
-            </thead>
+      <div className="crm-saas-card overflow-hidden flex flex-col">
+        <WorkspaceDataTable id="order_pipeline_table_v2" label="Order pipeline" view={pipelineView}
+          columns={[
+            ['order_no', 'Order # / Date', 160],
+            ['partner', 'Channel Partner', 220],
+            ['line_items', 'Products & Amount', 220],
+            ['stage', 'Current Stage', 200],
+            ['sla_tat', 'SLA TAT & Deadline', 180],
+            ['logistics', 'Logistics & Dispatch', 200],
+            ['actions', 'Stage Actions', 180]
+          ]}>
             <tbody>
               {filteredOrders.length === 0 ? (
                 <tr>
-                  <td colSpan="7" style={{ padding: '3.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                  <td colSpan="7" className="p-14 text-center text-muted">
                     No sales orders found in this view.
                   </td>
                 </tr>
@@ -740,52 +714,40 @@ export default function OrderDeliveryPipeline({
                     Boolean(order.order_number?.endsWith('-B') && orders.some(o => o.order_number === order.order_number.replace(/-B$/, '') && (o.order_status === 'FULL_PAID' || (Array.isArray(o.stage_history) && o.stage_history.some(h => (h.stage_id === 'S05' || h.delivery_status === 'S05_ADVANCE_RECEIVED') && h.custom_fields_data?.is_100_percent_paid)))));
 
                   return (
-                    <tr key={order.id} style={{ borderBottom: '1px solid var(--border-light)' }}>
+                    <tr key={order.id} className="border-0 border-b border-solid border-line hover:bg-raised/50 transition-colors">
                       {/* Order # */}
-                      <td style={{ padding: '0.85rem 1rem' }}>
-                        <div style={{ fontWeight: 800, color: 'var(--spc-view-info)', fontSize: '0.9rem' }}>
+                      <td className="px-3 py-2">
+                        <div className="font-extrabold text-[var(--spc-view-info)] text-[0.9rem] tabular-nums">
                           {order.order_number}
                         </div>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+                        <div className="text-[0.72rem] text-muted mt-0.5 tabular-nums">
                           📅 {formatIST(order.created_at)}
                         </div>
                         {order.order_number?.endsWith('-B') ? (
-                          <div style={{ marginTop: '0.2rem' }}>
-                            <span style={{ fontSize: '0.66rem', fontWeight: 800, padding: '1px 5px', borderRadius: '4px', background: 'var(--spc-view-warning-bg)', color: 'var(--spc-view-warning)', border: '1px solid var(--spc-view-warning-border)' }}>
+                          <div className="mt-1">
+                            <span className="text-[0.66rem] font-extrabold px-1.5 py-0.5 rounded bg-[var(--spc-view-warning-bg)] text-[var(--spc-view-warning)] border border-solid border-[var(--spc-view-warning-border)]">
                               LOT-B (IN ASSEMBLY)
                             </span>
                           </div>
                         ) : (Array.isArray(order.stage_history) && order.stage_history.some(h => h.stage_id === 'PARTIAL_LOT_DISPATCH')) ? (
-                          <div style={{ marginTop: '0.2rem' }}>
-                            <span style={{ fontSize: '0.66rem', fontWeight: 800, padding: '1px 5px', borderRadius: '4px', background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)', border: '1px solid var(--spc-view-info-border)' }}>
+                          <div className="mt-1">
+                            <span className="text-[0.66rem] font-extrabold px-1.5 py-0.5 rounded bg-[var(--spc-view-info-bg)] text-[var(--spc-view-info)] border border-solid border-[var(--spc-view-info-border)]">
                               LOT-A DISPATCH
                             </span>
                           </div>
                         ) : null}
                         {isFullPaidOrder && (
-                          <div style={{ marginTop: '0.25rem' }}>
-                            <span style={{ fontSize: '0.68rem', fontWeight: 800, padding: '0.15rem 0.4rem', borderRadius: '4px', background: 'var(--spc-view-success-bg)', color: 'var(--spc-view-success)' }}>
+                          <div className="mt-1">
+                            <span className="text-[0.68rem] font-extrabold px-1.5 py-0.5 rounded bg-[var(--spc-view-success-bg)] text-[var(--spc-view-success)] tabular-nums">
                               100% ADVANCE
                             </span>
                           </div>
                         )}
-                        <div style={{ marginTop: '0.35rem' }}>
+                        <div className="mt-1.5">
                           <button
                             type="button"
                             onClick={() => setHistoryOrder(order)}
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '0.3rem',
-                              padding: '2px 8px',
-                              borderRadius: '5px',
-                              background: 'var(--spc-view-info-bg)',
-                              border: '1px solid var(--spc-view-info-border)',
-                              color: 'var(--spc-view-info)',
-                              fontSize: '0.71rem',
-                              fontWeight: 700,
-                              cursor: 'pointer'
-                            }}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] bg-[var(--spc-view-info-bg)] border border-solid border-[var(--spc-view-info-border)] text-[var(--spc-view-info)] text-[0.71rem] font-bold cursor-pointer hover:opacity-85 transition-opacity"
                             title="View stage history, SLA performance and full audit timeline"
                           >
                             <History size={12} />
@@ -795,28 +757,25 @@ export default function OrderDeliveryPipeline({
                       </td>
 
                       {/* Partner */}
-                      <td style={{ padding: '0.85rem 1rem' }}>
+                      <td className="px-3 py-2">
                         {(() => {
                           const tierInfo = resolvePartyTier(p);
                           const mobiles = extractPartyMobiles(p);
                           return (
                             <>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.2rem' }}>
-                                <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
+                              <div className="flex items-center gap-1.5 flex-wrap mb-1">
+                                <span className="font-bold text-ink">
                                   {p?.firm_name || 'Channel Partner'}
                                 </span>
                                 {tierInfo?.label && (
-                                  <span style={{
-                                    fontSize: '0.67rem',
-                                    fontWeight: 800,
-                                    padding: '0.12rem 0.45rem',
-                                    borderRadius: '4px',
-                                    background: tierInfo.bg,
-                                    color: `color-mix(in srgb, ${tierInfo.text} 30%, var(--spc-view-text))`,
-                                    border: `1px solid ${tierInfo.border}`,
-                                    letterSpacing: '0.02em',
-                                    display: 'inline-block'
-                                  }}>
+                                  <span
+                                    className="text-[0.67rem] font-extrabold px-2 py-0.5 rounded border border-solid tracking-wide inline-block"
+                                    style={{
+                                      background: tierInfo.bg,
+                                      color: `color-mix(in srgb, ${tierInfo.text} 30%, var(--spc-view-text))`,
+                                      borderColor: tierInfo.border
+                                    }}
+                                  >
                                     {tierInfo.label}
                                   </span>
                                 )}
@@ -824,9 +783,9 @@ export default function OrderDeliveryPipeline({
 
                               {/* Multi-Mobile Numbers Display */}
                               {mobiles.length > 0 && (
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', marginTop: '0.25rem', marginBottom: '0.3rem' }}>
+                                <div className="flex flex-col gap-0.5 my-1 tabular-nums">
                                   {mobiles.map((mob, mIdx) => (
-                                    <div key={mIdx} style={{ display: 'flex', alignItems: 'center' }}>
+                                    <div key={mIdx} className="flex items-center">
                                       <MaskedPhoneDisplay phone={mob} size="sm" />
                                     </div>
                                   ))}
@@ -834,7 +793,7 @@ export default function OrderDeliveryPipeline({
                               )}
 
                               {/* Owner Name & Location */}
-                              <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                              <div className="text-[0.76rem] text-muted">
                                 {p?.owner_name ? <span>{p.owner_name} • </span> : null}
                                 {p?.district_name || p?.city || 'HQ'}, {p?.state_name || 'State'}
                               </div>
@@ -844,11 +803,11 @@ export default function OrderDeliveryPipeline({
                       </td>
 
                       {/* Products & Amount */}
-                      <td style={{ padding: '0.85rem 1rem' }}>
-                        <div style={{ fontWeight: 800, color: 'var(--spc-view-success)', fontSize: '0.88rem' }}>
+                      <td className="px-3 py-2">
+                        <div className="font-extrabold text-[var(--spc-view-success)] text-[0.88rem] tabular-nums">
                           ₹{Number(order.total_amount || 0).toLocaleString('en-IN')}
                         </div>
-                        <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
+                        <div className="text-[0.76rem] text-muted mt-0.5 tabular-nums">
                           {items.length === 0 ? (
                             <span>{order.total_ordered_qty || 1} Unit(s)</span>
                           ) : (
@@ -861,83 +820,78 @@ export default function OrderDeliveryPipeline({
                       </td>
 
                       {/* Current Stage */}
-                      <td style={{ padding: '0.85rem 1rem' }}>
-                        <span style={{
-                          display: 'inline-block',
-                          fontSize: '0.76rem',
-                          fontWeight: 800,
-                          padding: '0.25rem 0.6rem',
-                          borderRadius: '6px',
-                          background: `color-mix(in srgb, ${currentStage.color || 'var(--spc-view-info)'} 13%, var(--spc-view-surface))`,
-                          color: `color-mix(in srgb, ${currentStage.color || 'var(--spc-view-info)'} 30%, var(--spc-view-text))`,
-                          border: '1px solid var(--spc-view-border)'
-                        }}>
+                      <td className="px-3 py-2">
+                        <span
+                          className="inline-block text-[0.76rem] font-extrabold px-2.5 py-1 rounded-md border border-solid border-[var(--spc-view-border)] tabular-nums"
+                          style={{
+                            background: `color-mix(in srgb, ${currentStage.color || 'var(--spc-view-info)'} 13%, var(--spc-view-surface))`,
+                            color: `color-mix(in srgb, ${currentStage.color || 'var(--spc-view-info)'} 30%, var(--spc-view-text))`
+                          }}
+                        >
                           {currentStage.id} — {currentStage.name}
                         </span>
                         {currentStage.assigned_emp_name ? (
-                          <div style={{ fontSize: '0.71rem', color: 'var(--spc-view-success)', marginTop: '0.25rem', fontWeight: 600 }}>
+                          <div className="text-[0.71rem] text-[var(--spc-view-success)] mt-1 font-semibold">
                             👤 {currentStage.assigned_emp_name}
                           </div>
                         ) : (Array.isArray(currentStage.authorized_roles) && currentStage.authorized_roles.length > 0) ? (
-                          <div style={{ fontSize: '0.71rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
+                          <div className="text-[0.71rem] text-muted mt-1">
                             👥 {currentStage.authorized_roles.slice(0, 2).join(', ')}{currentStage.authorized_roles.length > 2 ? '...' : ''}
                           </div>
                         ) : (
-                          <div style={{ fontSize: '0.71rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
+                          <div className="text-[0.71rem] text-muted mt-1">
                             {currentStage.department || 'Open / Matrix'}
                           </div>
                         )}
                       </td>
 
                       {/* SLA TAT & Deadline */}
-                      <td style={{ padding: '0.85rem 1rem' }}>
-                        <span style={{
-                          display: 'inline-block',
-                          fontSize: '0.72rem',
-                          fontWeight: 800,
-                          padding: '0.2rem 0.5rem',
-                          borderRadius: '6px',
-                          background: sla.bg,
-                          color: `color-mix(in srgb, ${sla.color} 30%, var(--spc-view-text))`
-                        }}>
+                      <td className="px-3 py-2">
+                        <span
+                          className="inline-block text-[0.72rem] font-extrabold px-2 py-0.5 rounded-md tabular-nums"
+                          style={{
+                            background: sla.bg,
+                            color: `color-mix(in srgb, ${sla.color} 30%, var(--spc-view-text))`
+                          }}
+                        >
                           {sla.badge}
                         </span>
                         {sla.deadlineFormatted && (
-                          <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+                          <div className="text-[0.72rem] text-muted mt-1 tabular-nums">
                             Target: {sla.deadlineFormatted}
                           </div>
                         )}
                       </td>
 
                       {/* Logistics & Dispatch */}
-                      <td style={{ padding: '0.85rem 1rem', fontSize: '0.78rem' }}>
+                      <td className="px-3 py-2 text-[0.78rem]">
                         {order.transporter_name || order.lr_number ? (
                           <div>
-                            <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
+                            <div className="font-bold text-ink">
                               🚛 {order.transporter_name || 'Transporter'}
                             </div>
-                            <div style={{ color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
-                              LR: <span style={{ color: 'var(--spc-view-info)', fontWeight: 600 }}>{order.lr_number || '-'}</span>
+                            <div className="text-muted mt-0.5 tabular-nums">
+                              LR: <span className="text-[var(--spc-view-info)] font-semibold">{order.lr_number || '-'}</span>
                             </div>
                             {order.vehicle_number && (
-                              <div style={{ color: 'var(--text-secondary)' }}>
+                              <div className="text-muted tabular-nums">
                                 Veh: {order.vehicle_number}
                               </div>
                             )}
                           </div>
                         ) : (
-                          <span style={{ color: 'var(--text-secondary)', fontStyle: 'italic' }}>
+                          <span className="text-muted italic">
                             Not dispatched yet
                           </span>
                         )}
                       </td>
 
                       {/* Actions */}
-                      <td style={{ padding: '0.85rem 1rem', textAlign: 'center' }}>
+                      <td className="px-3 py-2 text-center">
                         {(() => {
                           if (currentStage.is_cancelled) {
                             return (
-                              <span style={{ fontSize: '0.76rem', color: 'var(--spc-view-danger)', fontWeight: 800 }}>
+                              <span className="text-[0.76rem] text-[var(--spc-view-danger)] font-extrabold">
                                 Cancelled
                               </span>
                             );
@@ -951,27 +905,18 @@ export default function OrderDeliveryPipeline({
 
                           if (currentStage.id === 'S01') {
                             return (
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', alignItems: 'center' }}>
-                                <div style={{ display: 'flex', gap: '0.35rem' }}>
+                              <div className="flex flex-col gap-1.5 items-center">
+                                <div className="flex gap-1.5">
                                   <button
                                     type="button"
                                     disabled={!currentAuth.allowed}
                                     onClick={() => currentAuth.allowed && handleOpenModify(order)}
                                     title={currentAuth.allowed ? 'Modify Line Items / Quantities / Rates' : `Locked: ${currentAuth.reason}`}
-                                    style={{
-                                      padding: '0.3rem 0.55rem',
-                                      background: currentAuth.allowed ? 'var(--spc-view-info-bg)' : 'var(--bg-primary)',
-                                      border: currentAuth.allowed ? '1px solid var(--spc-view-info-border)' : '1px solid var(--border-light)',
-                                      color: currentAuth.allowed ? 'var(--spc-view-info)' : 'var(--text-secondary)',
-                                      borderRadius: '6px',
-                                      fontSize: '0.72rem',
-                                      fontWeight: 700,
-                                      cursor: currentAuth.allowed ? 'pointer' : 'not-allowed',
-                                      opacity: currentAuth.allowed ? 1 : 0.6,
-                                      display: 'inline-flex',
-                                      alignItems: 'center',
-                                      gap: '0.25rem'
-                                    }}
+                                    className={`px-2 py-1 rounded-md border border-solid text-[0.72rem] font-bold inline-flex items-center gap-1 transition-opacity ${
+                                      currentAuth.allowed
+                                        ? 'bg-[var(--spc-view-info-bg)] border-[var(--spc-view-info-border)] text-[var(--spc-view-info)] cursor-pointer hover:opacity-85'
+                                        : 'bg-canvas border-line text-muted cursor-not-allowed opacity-60'
+                                    }`}
                                   >
                                     {!currentAuth.allowed ? <Lock size={11} /> : <Edit3 size={12} />}
                                     Modify
@@ -982,20 +927,11 @@ export default function OrderDeliveryPipeline({
                                     disabled={!currentAuth.allowed}
                                     onClick={() => currentAuth.allowed && handleOpenCancel(order)}
                                     title={currentAuth.allowed ? 'Cancel Sales Order' : `Locked: ${currentAuth.reason}`}
-                                    style={{
-                                      padding: '0.3rem 0.55rem',
-                                      background: currentAuth.allowed ? 'var(--spc-view-danger-bg)' : 'var(--bg-primary)',
-                                      border: currentAuth.allowed ? '1px solid var(--spc-view-danger-border)' : '1px solid var(--border-light)',
-                                      color: currentAuth.allowed ? 'var(--spc-view-danger)' : 'var(--text-secondary)',
-                                      borderRadius: '6px',
-                                      fontSize: '0.72rem',
-                                      fontWeight: 700,
-                                      cursor: currentAuth.allowed ? 'pointer' : 'not-allowed',
-                                      opacity: currentAuth.allowed ? 1 : 0.6,
-                                      display: 'inline-flex',
-                                      alignItems: 'center',
-                                      gap: '0.25rem'
-                                    }}
+                                    className={`px-2 py-1 rounded-md border border-solid text-[0.72rem] font-bold inline-flex items-center gap-1 transition-opacity ${
+                                      currentAuth.allowed
+                                        ? 'bg-[var(--spc-view-danger-bg)] border-[var(--spc-view-danger-border)] text-[var(--spc-view-danger)] cursor-pointer hover:opacity-85'
+                                        : 'bg-canvas border-line text-muted cursor-not-allowed opacity-60'
+                                    }`}
                                   >
                                     {!currentAuth.allowed ? <Lock size={11} /> : <Ban size={12} />}
                                     Cancel
@@ -1008,21 +944,11 @@ export default function OrderDeliveryPipeline({
                                     disabled={!canAdvance}
                                     onClick={() => canAdvance && handleOpenAdvance(order, nextStage)}
                                     title={canAdvance ? `Confirm & Advance to ${nextStage.name} (${nextStage.id})` : `Locked: ${nextAuth.reason || currentAuth.reason}`}
-                                    style={{
-                                      width: '100%',
-                                      padding: '0.35rem 0.65rem',
-                                      background: canAdvance ? 'var(--channel-action-fill)' : 'var(--spc-view-raised)',
-                                      border: 'none',
-                                      color: canAdvance ? '#ffffff' : 'var(--spc-view-muted)',
-                                      borderRadius: '6px',
-                                      fontSize: '0.75rem',
-                                      fontWeight: 700,
-                                      cursor: canAdvance ? 'pointer' : 'not-allowed',
-                                      display: 'inline-flex',
-                                      alignItems: 'center',
-                                      justifyContent: 'center',
-                                      gap: '0.3rem'
-                                    }}
+                                    className={`w-full px-2.5 py-1.5 border-0 rounded-md text-[0.75rem] font-bold inline-flex items-center justify-center gap-1 transition-opacity ${
+                                      canAdvance
+                                        ? 'bg-[var(--channel-action-fill)] text-white cursor-pointer hover:opacity-90'
+                                        : 'bg-[var(--spc-view-raised)] text-[var(--spc-view-muted)] cursor-not-allowed'
+                                    }`}
                                   >
                                     {!canAdvance && <Lock size={12} />}
                                     Confirm ➔ {nextStage.name} ({nextStage.id})
@@ -1039,20 +965,11 @@ export default function OrderDeliveryPipeline({
                                 disabled={!canAdvance}
                                 onClick={() => canAdvance && handleOpenAdvance(order, nextStage)}
                                 title={canAdvance ? `Confirm & Move to ${nextStage.name} (${nextStage.id})` : `Locked: ${nextAuth.reason || currentAuth.reason}`}
-                                style={{
-                                  padding: '0.4rem 0.75rem',
-                                  background: canAdvance ? 'var(--channel-action-fill)' : 'var(--spc-view-raised)',
-                                  border: 'none',
-                                  color: canAdvance ? '#ffffff' : 'var(--spc-view-muted)',
-                                  borderRadius: '6px',
-                                  fontSize: '0.76rem',
-                                  fontWeight: 700,
-                                  cursor: canAdvance ? 'pointer' : 'not-allowed',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '0.3rem',
-                                  boxShadow: canAdvance ? '0 1px 3px rgba(0,0,0,0.1)' : 'none'
-                                }}
+                                className={`px-3 py-1.5 border-0 rounded-md text-[0.76rem] font-bold inline-flex items-center gap-1 transition-opacity ${
+                                  canAdvance
+                                    ? 'bg-[var(--channel-action-fill)] text-white cursor-pointer shadow-xs hover:opacity-90'
+                                    : 'bg-[var(--spc-view-raised)] text-[var(--spc-view-muted)] cursor-not-allowed'
+                                }`}
                               >
                                 {!canAdvance && <Lock size={12} />}
                                 <span>Confirm ➔ {nextStage.name} ({nextStage.id})</span>
@@ -1062,7 +979,7 @@ export default function OrderDeliveryPipeline({
 
                           if (currentStage.id === 'S13') {
                             return (
-                              <span style={{ fontSize: '0.78rem', color: 'var(--spc-view-success)', fontWeight: 800 }}>
+                              <span className="text-[0.78rem] text-[var(--spc-view-success)] font-extrabold">
                                 ✓ Complete
                               </span>
                             );
@@ -1076,8 +993,7 @@ export default function OrderDeliveryPipeline({
                 })
               )}
             </tbody>
-          </table>
-        </div>
+        </WorkspaceDataTable>
 
         {/* Standard Table Pagination Footer */}
         <StandardTablePagination

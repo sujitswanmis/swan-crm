@@ -50,9 +50,9 @@
 }
 #wa-message-analytics *, .wa-log-popover *, .wa-log-filter-menu * { box-sizing: border-box; }
 #wa-message-analytics .wa-log-table-card, #wa-message-analytics .wa-log-table-scroll { width: 100%; min-width: 0; max-width: 100%; }
-#wa-message-analytics .wa-log-table { border-collapse: separate !important; border-spacing: 0 !important; }
+#wa-message-analytics .wa-log-table { border-collapse: collapse !important; }
 #wa-message-analytics .wa-log-table th { background: var(--spc-view-raised) !important; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: var(--spc-view-muted) !important; }
-#wa-message-analytics .wa-log-table td { height: 46px; padding: 0.625rem 0.875rem !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+#wa-message-analytics .wa-log-table td { height: 40px; padding: 0.45rem 0.625rem !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
 #wa-message-analytics .wa-log-table tbody tr { background: var(--spc-view-surface) !important; transition: background-color 0.15s ease; }
 #wa-message-analytics .wa-log-table tbody tr:hover { background: var(--spc-view-canvas) !important; }
 #wa-message-analytics .wa-pagination { background: var(--spc-view-surface) !important; color: var(--spc-view-muted) !important; border-color: var(--spc-view-border) !important; }

@@ -86,15 +86,9 @@ const CUSTODY_INNER_MIN_WIDTHS = {
 const TRAIL_DEFAULT_WIDTHS = { ts: 165, action: 110, asset: 200, emp: 180, cond: 90, acc: 145, actor: 160 };
 const TRAIL_MIN_WIDTHS = { ts: 125, action: 90, asset: 135, emp: 130, cond: 75, acc: 100, actor: 120 };
 
-const inputStyle = {
-  width: '100%',
-  padding: '7px 10px',
-  borderRadius: 8,
-  border: '1px solid var(--spc-view-border, #cbd5e1)',
-  fontSize: 13,
-  background: 'var(--spc-view-surface, #fff)',
-  color: 'var(--spc-view-ink, #0f172a)',
-};
+const inputClass =
+  'px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] text-[13px] bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 placeholder:text-[var(--spc-view-muted,#94a3b8)]';
+const fullInputClass = `w-full ${inputClass}`;
 
 export default function AssetCustodyTab({
   tenantId,
@@ -546,36 +540,50 @@ export default function AssetCustodyTab({
   const pendingMyCount = myAssets.filter((a) => !a.acknowledged_at).length;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <div className="flex flex-col gap-4">
       {/* View Switcher */}
-      <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 12, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        {!isSelfOnly && (
-          <>
-            <button
-              type="button"
-              onClick={() => setViewMode('by_user')}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 13px', borderRadius: 8, border: viewMode === 'by_user' ? '1px solid #0f766e' : '1px solid var(--spc-view-border, #cbd5e1)', background: viewMode === 'by_user' ? '#f0fdfa' : 'transparent', color: viewMode === 'by_user' ? '#0f766e' : 'var(--spc-view-ink, #334155)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
-            >
-              <Users size={14} /> By Employee ({holderGroups.length} Holders)
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('manage')}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 13px', borderRadius: 8, border: viewMode === 'manage' ? '1px solid #0f766e' : '1px solid var(--spc-view-border, #cbd5e1)', background: viewMode === 'manage' ? '#f0fdfa' : 'transparent', color: viewMode === 'manage' ? '#0f766e' : 'var(--spc-view-ink, #334155)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
-            >
-              <ArrowRightLeft size={14} /> Asset-Wise Desk ({assets.filter((a) => a.status !== 'RETIRED' && a.status !== 'DEREGISTERED').length})
-            </button>
-          </>
-        )}
-        <button
-          type="button"
-          onClick={() => setViewMode('mine')}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 13px', borderRadius: 8, border: viewMode === 'mine' ? '1px solid #0f766e' : '1px solid var(--spc-view-border, #cbd5e1)', background: viewMode === 'mine' ? '#f0fdfa' : 'transparent', color: viewMode === 'mine' ? '#0f766e' : 'var(--spc-view-ink, #334155)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
-        >
-          <UserCheck size={14} /> My Issued Assets ({myAssets.length})
-        </button>
+      <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex items-center gap-2.5 flex-wrap">
+        <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[var(--spc-view-raised,#f1f5f9)] border border-solid border-[var(--spc-view-border,#e2e8f0)] flex-wrap">
+          {!isSelfOnly && (
+            <>
+              <button
+                type="button"
+                onClick={() => setViewMode('by_user')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-solid text-xs cursor-pointer transition-all duration-150 ${
+                  viewMode === 'by_user'
+                    ? 'border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-surface,#fff)] text-teal-700 font-bold shadow-sm'
+                    : 'border-transparent bg-transparent text-[var(--spc-view-muted,#64748b)] hover:text-[var(--spc-view-text,#0f172a)] font-medium'
+                }`}
+              >
+                <Users size={14} /> By Employee ({holderGroups.length} Holders)
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('manage')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-solid text-xs cursor-pointer transition-all duration-150 ${
+                  viewMode === 'manage'
+                    ? 'border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-surface,#fff)] text-teal-700 font-bold shadow-sm'
+                    : 'border-transparent bg-transparent text-[var(--spc-view-muted,#64748b)] hover:text-[var(--spc-view-text,#0f172a)] font-medium'
+                }`}
+              >
+                <ArrowRightLeft size={14} /> Asset-Wise Desk ({assets.filter((a) => a.status !== 'RETIRED' && a.status !== 'DEREGISTERED').length})
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            onClick={() => setViewMode('mine')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-solid text-xs cursor-pointer transition-all duration-150 ${
+              viewMode === 'mine'
+                ? 'border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-surface,#fff)] text-teal-700 font-bold shadow-sm'
+                : 'border-transparent bg-transparent text-[var(--spc-view-muted,#64748b)] hover:text-[var(--spc-view-text,#0f172a)] font-medium'
+            }`}
+          >
+            <UserCheck size={14} /> My Issued Assets ({myAssets.length})
+          </button>
+        </div>
 
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginLeft: 'auto', alignItems: 'center' }}>
+        <div className="flex gap-2 flex-wrap ml-auto items-center">
           {canExport && (
             <button
               type="button"
@@ -589,7 +597,7 @@ export default function AssetCustodyTab({
                 });
                 onToast('Exported Custody Report to Excel.', 'success');
               }}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '7px 12px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', background: 'transparent', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] text-xs font-semibold cursor-pointer transition-colors"
             >
               <Download size={14} /> Export Excel
             </button>
@@ -598,7 +606,7 @@ export default function AssetCustodyTab({
             <button
               type="button"
               onClick={openBulkIssueModal}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '7px 12px', borderRadius: 8, border: 'none', background: '#0f766e', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-0 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors"
             >
               <Plus size={14} /> Issue Multiple Assets
             </button>
@@ -607,7 +615,7 @@ export default function AssetCustodyTab({
             <button
               type="button"
               onClick={onOpenImport}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '7px 12px', borderRadius: 8, border: '1px solid #0f766e', background: '#f0fdfa', color: '#0f766e', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold cursor-pointer transition-colors"
             >
               <Upload size={14} /> Bulk Issue / Return (Excel)
             </button>
@@ -616,29 +624,29 @@ export default function AssetCustodyTab({
       </div>
 
       {viewMode === 'mine' ? (
-        <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 16 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+          <div className="flex justify-between items-center flex-wrap gap-3 pb-4 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)]">
             <div>
-              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>Company Assets Currently Issued To You ({myAssets.length})</h3>
+              <h3 className="m-0 text-[15px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">Company Assets Currently Issued To You ({myAssets.length})</h3>
               {myAssets.length > 0 && (
-                <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
-                  Total Value: {formatINR(myAssets.reduce((s, a) => s + Number(a.current_value ?? a.purchase_cost ?? 0), 0))} · Pending Ack: {pendingMyCount}
+                <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-0.5 tabular-nums">
+                  Total Value: <strong>{formatINR(myAssets.reduce((s, a) => s + Number(a.current_value ?? a.purchase_cost ?? 0), 0))}</strong> · Pending Ack: <strong>{pendingMyCount}</strong>
                 </div>
               )}
             </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <div className="flex gap-2 flex-wrap items-center">
               <input
                 value={mySearch}
                 onChange={(e) => setMySearch(e.target.value)}
                 placeholder="Search my assets..."
-                style={{ ...inputStyle, width: 190 }}
+                className={`${inputClass} w-[205px]`}
               />
               {pendingMyCount > 1 && (
                 <button
                   type="button"
                   disabled={saving}
                   onClick={handleAcknowledgeAll}
-                  style={{ padding: '7px 13px', borderRadius: 8, border: 'none', background: '#0f766e', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                  className="px-3.5 py-2 rounded-xl border-0 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors"
                 >
                   {saving ? 'Acknowledging...' : `Acknowledge All Pending (${pendingMyCount})`}
                 </button>
@@ -646,34 +654,34 @@ export default function AssetCustodyTab({
             </div>
           </div>
           {filteredMyAssets.length === 0 ? (
-            <div style={{ padding: 24, textAlign: 'center', color: 'var(--spc-view-muted, #64748b)', fontSize: 13 }}>No company assets currently assigned to your Emp ID.</div>
+            <div className="p-10 text-center rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 text-[var(--spc-view-muted,#64748b)] text-[13px]">No company assets currently assigned to your Emp ID.</div>
           ) : (
             <>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: 12 }}>
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(285px,1fr))] gap-3.5">
                 {myPag.visibleRows.map((a) => (
-                <div key={a.id} style={{ border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10, padding: 14 }}>
-                  <div style={{ fontWeight: 800, color: '#2563eb', fontSize: 13 }}>{a.asset_tag}</div>
-                  <div style={{ fontWeight: 700, fontSize: 15, marginTop: 2 }}>{a.asset_name}</div>
-                  <div style={{ fontSize: 11, color: '#64748b', marginTop: 4 }}>
+                <div key={a.id} className="border border-solid border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-raised,#f8fafc)]/50 hover:bg-[var(--spc-view-surface,#fff)] hover:shadow-md transition-all duration-150 rounded-2xl p-4">
+                  <div className="font-bold text-indigo-600 font-mono text-xs">{a.asset_tag}</div>
+                  <div className="font-bold text-[15px] text-[var(--spc-view-text,#0f172a)] mt-0.5">{a.asset_name}</div>
+                  <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-1 tabular-nums">
                     {a.asset_category} · S/N: {a.serial_or_imei || a.registration_no || '—'} · Issued {formatISTDate(a.assigned_at)}
                   </div>
                   {Array.isArray(a.accessories_json) && a.accessories_json.length > 0 && (
-                    <div style={{ fontSize: 10, color: '#475569', marginTop: 4 }}>
+                    <div className="text-[11px] text-[var(--spc-view-muted,#475569)] mt-1.5">
                       Accessories: {a.accessories_json.join(', ')}
                     </div>
                   )}
-                  <div style={{ marginTop: 10, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <div className="mt-3.5 pt-3 border-0 border-t border-solid border-[var(--spc-view-border,#e2e8f0)] flex gap-2 flex-wrap items-center">
                     {a.acknowledged_at ? (
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 700, color: '#15803d', background: '#dcfce7', padding: '4px 10px', borderRadius: 99 }}>
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-solid border-emerald-200 px-2.5 py-1 rounded-full">
                         <CheckCircle2 size={12} /> Acknowledged ({formatISTDate(a.acknowledged_at)})
                       </span>
                     ) : (
-                      <button type="button" onClick={() => handleAcknowledge(a)} style={{ padding: '6px 12px', borderRadius: 8, border: 'none', background: '#0f766e', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+                      <button type="button" onClick={() => handleAcknowledge(a)} className="px-3 py-1.5 rounded-xl border-0 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors">
                         Acknowledge Receipt
                       </button>
                     )}
                     {onOpenQr && (
-                      <button type="button" onClick={() => onOpenQr(a)} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '5px 10px', borderRadius: 8, border: '1px solid #cbd5e1', background: 'transparent', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>
+                      <button type="button" onClick={() => onOpenQr(a)} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] text-[11px] font-semibold cursor-pointer transition-colors">
                         <QrCode size={12} /> Sign &amp; Receipt
                       </button>
                     )}
@@ -682,7 +690,7 @@ export default function AssetCustodyTab({
               ))}
               </div>
               {filteredMyAssets.length > 0 && (
-                <div style={{ marginTop: 12, border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10, overflow: 'hidden' }}>
+                <div className="mt-4 border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl overflow-hidden px-3 py-1">
                   <StandardTablePagination
                     currentPage={myPag.currentPage}
                     totalRecords={myPag.totalRecords}
@@ -696,34 +704,26 @@ export default function AssetCustodyTab({
           )}
         </div>
       ) : viewMode === 'by_user' ? (
-        <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 16 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
+        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+          <div className="flex justify-between items-center flex-wrap gap-3 pb-4 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)]">
             <div>
-              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>
+              <h3 className="m-0 text-[15px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">
                 Employee-Wise Asset Holdings ({holderGroups.length} Employees)
               </h3>
-              <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)', marginTop: 2 }}>
+              <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-0.5">
                 Grouped by Emp ID — ek employee ko issue kiye gaye saare items (2–15+) ek hi jagah dekhein, print karein, ya return karein.
               </div>
             </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <div className="flex gap-2 flex-wrap items-center">
               {(exitRecoveryHoldersCount > 0 || exitOnlyFilter) && (
                 <button
                   type="button"
                   onClick={() => setExitOnlyFilter((v) => !v)}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 5,
-                    padding: '6px 11px',
-                    borderRadius: 8,
-                    border: exitOnlyFilter ? '1.5px solid #dc2626' : '1px solid #fca5a5',
-                    background: exitOnlyFilter ? '#dc2626' : '#fef2f2',
-                    color: exitOnlyFilter ? '#fff' : '#b91c1c',
-                    fontSize: 11,
-                    fontWeight: 800,
-                    cursor: 'pointer',
-                  }}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border-solid text-xs font-semibold cursor-pointer transition-colors ${
+                    exitOnlyFilter
+                      ? 'border border-red-600 bg-red-600 text-white shadow-sm'
+                      : 'border border-red-200 bg-red-50 hover:bg-red-100 text-red-700'
+                  }`}
                 >
                   <AlertTriangle size={12} /> Exit Recovery Due ({exitRecoveryHoldersCount})
                 </button>
@@ -732,7 +732,7 @@ export default function AssetCustodyTab({
                 value={userSearch}
                 onChange={(e) => setUserSearch(e.target.value)}
                 placeholder="Search Emp ID, name, dept, or asset tag..."
-                style={{ ...inputStyle, width: 230 }}
+                className={`${inputClass} w-[240px]`}
               />
               {holderPag.visibleRows.length > 0 && (() => {
                 const defaultExp = holderPag.visibleRows.length <= 5;
@@ -750,7 +750,7 @@ export default function AssetCustodyTab({
                         return patch;
                       });
                     }}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '6px 10px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #334155)', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#334155)] text-xs font-semibold cursor-pointer transition-colors"
                   >
                     {allExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
                     {allExpanded ? 'Collapse All' : 'Expand All'}
@@ -762,21 +762,21 @@ export default function AssetCustodyTab({
           </div>
 
           {holderGroups.length === 0 ? (
-            <div style={{ padding: 28, textAlign: 'center', color: 'var(--spc-view-muted, #64748b)', fontSize: 13 }}>
+            <div className="p-10 text-center rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 text-[var(--spc-view-muted,#64748b)] text-[13px]">
               No assigned assets found.{' '}
               <button
                 type="button"
                 onClick={() => setViewMode('manage')}
-                style={{ color: '#0f766e', fontWeight: 700, background: 'none', border: 'none', cursor: 'pointer', textDecoration: 'underline' }}
+                className="text-teal-700 font-bold bg-transparent border-0 cursor-pointer underline"
               >
                 Open Asset-Wise Desk to Issue Assets
               </button>
             </div>
           ) : (
             <div
-              style={holdingsView.props.view === 'tiles'
-                ? { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(420px, 1fr))', gap: 12, alignItems: 'start' }
-                : { display: 'flex', flexDirection: 'column', gap: 12 }}
+              className={holdingsView.props.view === 'tiles'
+                ? 'grid grid-cols-[repeat(auto-fill,minmax(420px,1fr))] gap-3.5 items-start'
+                : 'flex flex-col gap-3.5'}
             >
               {holderPag.visibleRows.map((g) => {
                 const defaultExpanded = holderPag.visibleRows.length <= 5;
@@ -787,61 +787,55 @@ export default function AssetCustodyTab({
                 return (
                   <div
                     key={g.key}
-                    style={{
-                      border: g.hasExitAlert ? '1.5px solid #fca5a5' : '1px solid var(--spc-view-border, #e2e8f0)',
-                      borderRadius: 10,
-                      overflow: 'hidden',
-                      background: g.hasExitAlert ? '#fef2f2' : 'var(--spc-view-bg, #f8fafc)',
-                    }}
+                    className={`border-solid rounded-2xl overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.03)] ${
+                      g.hasExitAlert
+                        ? 'border-[1.5px] border-red-300 bg-red-50/50'
+                        : 'border border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-raised,#f8fafc)]'
+                    }`}
                   >
                     <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        flexWrap: 'wrap',
-                        gap: 10,
-                        padding: '11px 14px',
-                        background: g.hasExitAlert ? '#fee2e2' : 'var(--spc-view-surface, #fff)',
-                        borderBottom: isExpanded ? '1px solid var(--spc-view-border, #e2e8f0)' : 'none',
-                      }}
+                      className={`flex justify-between items-center flex-wrap gap-3 px-4 py-3.5 ${
+                        g.hasExitAlert ? 'bg-red-50' : 'bg-[var(--spc-view-surface,#fff)]'
+                      } ${isExpanded ? 'border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)]' : 'border-0'}`}
                     >
                       <button
                         type="button"
                         aria-expanded={isExpanded}
                         onClick={() => toggleGroupExpand(g.key, isExpanded)}
-                        style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'none', border: 'none', cursor: 'pointer', padding: 0, textAlign: 'left', color: 'inherit', flex: '1 1 280px', minWidth: 0 }}
+                        className="flex items-center gap-2.5 bg-transparent border-0 cursor-pointer p-0 text-left text-inherit flex-[1_1_280px] min-w-0"
                       >
-                        {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontWeight: 800, fontSize: 14, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <span className="w-6 h-6 rounded-lg bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#475569)] inline-flex items-center justify-center shrink-0">
+                          {isExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="font-bold text-sm text-[var(--spc-view-text,#0f172a)] flex items-center gap-2 flex-wrap">
                             <span>{holderIdentity.label}</span>
                             {holderIdentity.mismatchCode && (
                               <span
                                 title={`Saved name ends in ${holderIdentity.mismatchCode}. Verify employee ID ${g.emp_code} before issuing a receipt.`}
-                                style={{ padding: '1px 6px', borderRadius: 6, background: '#fffbeb', border: '1px solid #f59e0b', color: '#92400e', fontSize: 10, fontWeight: 700 }}
+                                className="px-2 py-0.5 rounded-md bg-amber-50 border border-solid border-amber-300 text-amber-800 text-[10px] font-bold"
                               >
                                 Name ID: {holderIdentity.mismatchCode}
                               </span>
                             )}
                             {g.hasExitAlert && (
-                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 7px', borderRadius: 99, background: '#dc2626', color: '#fff', fontSize: 10, fontWeight: 800 }}>
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-bold">
                                 <AlertTriangle size={11} /> Exit Clearance Due{g.exitStatus ? ` · ${g.exitStatus}` : ''}
                               </span>
                             )}
                           </div>
-                          <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
-                            {g.department} · {g.branch_name} · Total Value: <strong>{formatINR(g.totalValue)}</strong> · Ack: <strong style={{ color: g.pendingAckCount > 0 ? '#b45309' : '#15803d' }}>{g.ackedCount} ✓ / {g.pendingAckCount} Pending</strong>
+                          <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-0.5 tabular-nums">
+                            {g.department} · {g.branch_name} · Total Value: <strong className="text-[var(--spc-view-text,#0f172a)]">{formatINR(g.totalValue)}</strong> · Ack: <strong className={g.pendingAckCount > 0 ? 'text-amber-700' : 'text-emerald-700'}>{g.ackedCount} ✓ / {g.pendingAckCount} Pending</strong>
                           </div>
                           {!isExpanded && g.assets.length > 0 && (
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 5 }}>
+                            <div className="flex flex-wrap gap-1.5 mt-2">
                               {g.assets.slice(0, 3).map((a) => (
-                                <span key={a.id} style={{ fontSize: 10, padding: '1px 7px', borderRadius: 6, background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1e40af', fontWeight: 700 }}>
+                                <span key={a.id} className="text-[10px] px-2 py-0.5 rounded-md bg-indigo-50 border border-solid border-indigo-200/80 text-indigo-800 font-semibold">
                                   {a.asset_tag} · {a.asset_name}{(a.serial_or_imei || a.registration_no) ? ` (${a.serial_or_imei || a.registration_no})` : ''}
                                 </span>
                               ))}
                               {g.assets.length > 3 && (
-                                <span style={{ fontSize: 10, padding: '1px 6px', borderRadius: 6, background: '#f1f5f9', color: '#475569', fontWeight: 700 }}>
+                                <span className="text-[10px] px-2 py-0.5 rounded-md bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#475569)] font-semibold">
                                   +{g.assets.length - 3} more
                                 </span>
                               )}
@@ -850,15 +844,15 @@ export default function AssetCustodyTab({
                         </div>
                       </button>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                        <span style={{ padding: '4px 10px', borderRadius: 99, background: '#dbeafe', color: '#1d4ed8', fontSize: 11, fontWeight: 800 }}>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="px-2.5 py-1 rounded-full bg-indigo-50 border border-solid border-indigo-200 text-indigo-700 text-[11px] font-bold tabular-nums">
                           {g.assets.length} {g.assets.length === 1 ? 'Item' : 'Items'}
                         </span>
                         {typeof onOpenHolderReceipt === 'function' && (
                           <button
                             type="button"
                             onClick={() => onOpenHolderReceipt(g)}
-                            style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 10px', borderRadius: 7, border: '1px solid #0f766e', background: '#f0fdfa', color: '#0f766e', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-[11px] font-semibold cursor-pointer transition-colors"
                           >
                             <Printer size={12} /> {g.assets.length === 1 ? 'Sign / Receipt' : `Combined Receipt (${g.assets.length})`}
                           </button>
@@ -873,7 +867,7 @@ export default function AssetCustodyTab({
                               resetCustodySignDrafts();
                               setBulkReturnGroup(g);
                             }}
-                            style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '5px 10px', borderRadius: 7, border: '1px solid #dc2626', background: '#fef2f2', color: '#b91c1c', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-solid border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-[11px] font-semibold cursor-pointer transition-colors"
                           >
                             <RotateCcw size={11} /> {g.assets.length === 1 ? 'Return' : `Return All (${g.assets.length})`}
                           </button>
@@ -882,67 +876,67 @@ export default function AssetCustodyTab({
                     </div>
 
                     {isExpanded && (
-                      <div style={holdingsView.props.view === 'tiles' ? { overflow: 'visible', background: 'var(--spc-view-surface, #fff)' } : { overflow: 'auto', maxHeight: 360, background: 'var(--spc-view-surface, #fff)' }}>
+                      <div className={`bg-[var(--spc-view-surface,#fff)] ${holdingsView.props.view === 'tiles' ? 'overflow-visible' : 'overflow-auto max-h-[360px]'}`}>
                         <MobileTableView {...holdingsView.props}>
-                        <table data-column-resize-managed="true" style={{ tableLayout: 'fixed', width: '100%', minWidth: innerTotalMinWidth, borderCollapse: 'collapse', fontSize: 12 }}>
+                        <table data-column-resize-managed="true" className="table-fixed w-full border-collapse text-xs" style={{ minWidth: innerTotalMinWidth }}>
                           <thead>
-                            <tr style={{ textAlign: 'left', color: 'var(--spc-view-muted, #64748b)', fontSize: 11 }}>
-                              <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 12px', width: innerResize.colWidths.tag, minWidth: CUSTODY_INNER_MIN_WIDTHS.tag }}>
+                            <tr className="bg-[var(--spc-view-raised,#f8fafc)] text-left text-[11px] font-semibold uppercase tracking-wider text-[var(--spc-view-muted,#64748b)]">
+                              <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: innerResize.colWidths.tag, minWidth: CUSTODY_INNER_MIN_WIDTHS.tag }}>
                                 Asset Tag &amp; Name
                                 <ColumnResizer colKey="tag" isResizing={innerResize.resizingCol === 'tag'} onResizeStart={innerResize.handleResizeStart} onReset={innerResize.resetColWidth} />
                               </th>
-                              <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 12px', width: innerResize.colWidths.cat, minWidth: CUSTODY_INNER_MIN_WIDTHS.cat }}>
+                              <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: innerResize.colWidths.cat, minWidth: CUSTODY_INNER_MIN_WIDTHS.cat }}>
                                 Category / Serial / SIM
                                 <ColumnResizer colKey="cat" isResizing={innerResize.resizingCol === 'cat'} onResizeStart={innerResize.handleResizeStart} onReset={innerResize.resetColWidth} />
                               </th>
-                              <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 12px', width: innerResize.colWidths.acc, minWidth: CUSTODY_INNER_MIN_WIDTHS.acc }}>
+                              <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: innerResize.colWidths.acc, minWidth: CUSTODY_INNER_MIN_WIDTHS.acc }}>
                                 Accessories
                                 <ColumnResizer colKey="acc" isResizing={innerResize.resizingCol === 'acc'} onResizeStart={innerResize.handleResizeStart} onReset={innerResize.resetColWidth} />
                               </th>
-                              <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 12px', width: innerResize.colWidths.issued, minWidth: CUSTODY_INNER_MIN_WIDTHS.issued }}>
+                              <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: innerResize.colWidths.issued, minWidth: CUSTODY_INNER_MIN_WIDTHS.issued }}>
                                 Issued &amp; Ack (IST)
                                 <ColumnResizer colKey="issued" isResizing={innerResize.resizingCol === 'issued'} onResizeStart={innerResize.handleResizeStart} onReset={innerResize.resetColWidth} />
                               </th>
-                              <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 12px', textAlign: 'right', minWidth: CUSTODY_INNER_MIN_WIDTHS.actions }}>
+                              <th className="px-3 py-2.5 text-right" style={{ ...STICKY_TH_BASE_STYLE, minWidth: CUSTODY_INNER_MIN_WIDTHS.actions }}>
                                 Item Actions
                               </th>
                             </tr>
                           </thead>
                           <tbody>
                             {g.assets.map((a) => (
-                              <tr key={a.id} style={{ borderBottom: '1px dashed var(--spc-view-border, #e2e8f0)' }}>
-                                <td style={{ padding: '8px 12px' }}>
-                                  <div style={{ fontWeight: 700, color: '#2563eb' }}>{a.asset_tag} <span style={{ color: 'var(--spc-view-ink, #0f172a)' }}>· {a.asset_name}</span></div>
-                                  <div style={{ fontSize: 10, color: '#64748b' }}>{a.branch_name} · Val: {formatINR(a.current_value ?? a.purchase_cost)}</div>
+                              <tr key={a.id} className="border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)] hover:bg-[var(--spc-view-info-bg,#f8fafc)] transition-colors">
+                                <td className="px-3 py-2.5">
+                                  <div className="font-bold text-indigo-600 font-mono text-xs">{a.asset_tag} <span className="font-sans text-[var(--spc-view-text,#0f172a)] font-semibold">· {a.asset_name}</span></div>
+                                  <div className="text-[10px] text-[var(--spc-view-muted,#64748b)] mt-0.5 tabular-nums">{a.branch_name} · Val: {formatINR(a.current_value ?? a.purchase_cost)}</div>
                                 </td>
-                                <td style={{ padding: '8px 12px', fontSize: 11 }}>
-                                  <div>{a.asset_category}</div>
-                                  <div style={{ color: '#64748b' }}>{a.serial_or_imei || a.registration_no || '—'}</div>
+                                <td className="px-3 py-2.5 text-[11px]">
+                                  <div className="font-medium">{a.asset_category}</div>
+                                  <div className="text-[var(--spc-view-muted,#64748b)] font-mono">{a.serial_or_imei || a.registration_no || '—'}</div>
                                 </td>
-                                <td style={{ padding: '8px 12px', fontSize: 11 }}>
+                                <td className="px-3 py-2.5 text-[11px] text-[var(--spc-view-muted,#475569)]">
                                   {Array.isArray(a.accessories_json) && a.accessories_json.length > 0 ? a.accessories_json.join(', ') : '—'}
                                 </td>
-                                <td style={{ padding: '8px 12px', fontSize: 11 }}>
+                                <td className="px-3 py-2.5 text-[11px] tabular-nums">
                                   <div>{formatISTDateTime(a.assigned_at)}</div>
-                                  <div style={{ fontSize: 10, fontWeight: 700, color: a.acknowledged_at ? '#15803d' : '#b45309' }}>
+                                  <div className={`text-[10px] font-semibold mt-0.5 ${a.acknowledged_at ? 'text-emerald-700' : 'text-amber-700'}`}>
                                     {a.acknowledged_at ? `Ack ✓ (${formatISTDate(a.acknowledged_at)})` : 'Ack Pending'}
                                   </div>
                                 </td>
-                                <td style={{ padding: '8px 10px', textAlign: 'right', whiteSpace: 'nowrap' }}>
-                                  <button type="button" onClick={() => onOpenQr(a)} title="Print QR Sticker & Receipt" style={{ padding: '4px 6px', borderRadius: 6, border: '1px solid #cbd5e1', background: 'transparent', cursor: 'pointer', marginRight: 4 }}>
+                                <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                                  <button type="button" onClick={() => onOpenQr(a)} title="Print QR Sticker & Receipt" className="px-2 py-1 rounded-lg border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] cursor-pointer mr-1 transition-colors">
                                     <QrCode size={12} />
                                   </button>
                                   {onOpenHistory && (
-                                    <button type="button" onClick={() => onOpenHistory(a)} title="Assignment History" style={{ padding: '4px 6px', borderRadius: 6, border: '1px solid #c7d2fe', background: '#eef2ff', color: '#3730a3', cursor: 'pointer', marginRight: 4 }}>
+                                    <button type="button" onClick={() => onOpenHistory(a)} title="Assignment History" className="px-2 py-1 rounded-lg border border-solid border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 cursor-pointer mr-1 transition-colors">
                                       <History size={12} />
                                     </button>
                                   )}
                                   {canWrite && (
                                     <>
-                                      <button type="button" onClick={() => openCustodyModal(a, 'TRANSFER')} style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid #4f46e5', background: '#eef2ff', color: '#3730a3', fontSize: 11, fontWeight: 700, cursor: 'pointer', marginRight: 4 }}>
+                                      <button type="button" onClick={() => openCustodyModal(a, 'TRANSFER')} className="px-2.5 py-1 rounded-lg border border-solid border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold cursor-pointer mr-1 transition-colors">
                                         Transfer
                                       </button>
-                                      <button type="button" onClick={() => openCustodyModal(a, 'RETURN')} style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid #dc2626', background: '#fef2f2', color: '#b91c1c', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>
+                                      <button type="button" onClick={() => openCustodyModal(a, 'RETURN')} className="px-2.5 py-1 rounded-lg border border-solid border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-[11px] font-semibold cursor-pointer transition-colors">
                                         Return
                                       </button>
                                     </>
@@ -961,7 +955,7 @@ export default function AssetCustodyTab({
             </div>
           )}
           {holderGroups.length > 0 && (
-            <div style={{ marginTop: 12, border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10, overflow: 'hidden' }}>
+            <div className="mt-4 border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl overflow-hidden px-3 py-1">
               <StandardTablePagination
                 currentPage={holderPag.currentPage}
                 totalRecords={holderPag.totalRecords}
@@ -975,17 +969,17 @@ export default function AssetCustodyTab({
       ) : (
         <>
           {/* Issue / Return Operations Table */}
-          <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 16 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
-              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>Active Asset Allocation & Return Control ({filteredAllocationAssets.length})</h3>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+            <div className="flex justify-between items-center pb-4 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)] flex-wrap gap-3">
+              <h3 className="m-0 text-[15px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">Active Asset Allocation & Return Control ({filteredAllocationAssets.length})</h3>
+              <div className="flex gap-2 flex-wrap items-center">
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search asset tag, name, employee..."
-                  style={{ ...inputStyle, width: 210 }}
+                  className={`${inputClass} w-[220px]`}
                 />
-                <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ ...inputStyle, width: 150 }}>
+                <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={`${inputClass} w-[155px]`}>
                   <option value="ALL">All Statuses</option>
                   {ASSET_STATUS_OPTIONS.filter((opt) => !['RETIRED', 'DEREGISTERED'].includes(opt.value)).map((opt) => (
                     <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -994,85 +988,85 @@ export default function AssetCustodyTab({
                 {deskView.toggle}
               </div>
             </div>
-            <div style={{ border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10, overflow: 'hidden' }}>
-              <div style={deskView.props.view === 'tiles' ? { overflow: 'visible' } : { overflow: 'auto', maxHeight: 'calc(100vh - 330px)', minHeight: 200 }}>
+            <div className="border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl overflow-hidden">
+              <div className={deskView.props.view === 'tiles' ? 'overflow-visible' : 'overflow-auto max-h-[calc(100vh-330px)] min-h-[200px]'}>
                 <MobileTableView {...deskView.props}>
-                <table data-column-resize-managed="true" style={{ tableLayout: 'fixed', width: '100%', minWidth: manageTotalMinWidth, borderCollapse: 'collapse', fontSize: 12 }}>
+                <table data-column-resize-managed="true" className="table-fixed w-full border-collapse text-xs" style={{ minWidth: manageTotalMinWidth }}>
                   <thead>
-                    <tr style={{ textAlign: 'left', color: 'var(--spc-view-muted, #64748b)' }}>
-                      <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: manageResize.colWidths.asset, minWidth: CUSTODY_MANAGE_MIN_WIDTHS.asset }}>
+                    <tr className="bg-[var(--spc-view-raised,#f8fafc)] text-left text-[11px] font-semibold uppercase tracking-wider text-[var(--spc-view-muted,#64748b)]">
+                      <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: manageResize.colWidths.asset, minWidth: CUSTODY_MANAGE_MIN_WIDTHS.asset }}>
                         Asset
                         <ColumnResizer colKey="asset" isResizing={manageResize.resizingCol === 'asset'} onResizeStart={manageResize.handleResizeStart} onReset={manageResize.resetColWidth} />
                       </th>
-                      <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: manageResize.colWidths.status, minWidth: CUSTODY_MANAGE_MIN_WIDTHS.status }}>
+                      <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: manageResize.colWidths.status, minWidth: CUSTODY_MANAGE_MIN_WIDTHS.status }}>
                         Status
                         <ColumnResizer colKey="status" isResizing={manageResize.resizingCol === 'status'} onResizeStart={manageResize.handleResizeStart} onReset={manageResize.resetColWidth} />
                       </th>
-                      <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: manageResize.colWidths.emp, minWidth: CUSTODY_MANAGE_MIN_WIDTHS.emp }}>
+                      <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: manageResize.colWidths.emp, minWidth: CUSTODY_MANAGE_MIN_WIDTHS.emp }}>
                         Assigned Employee
                         <ColumnResizer colKey="emp" isResizing={manageResize.resizingCol === 'emp'} onResizeStart={manageResize.handleResizeStart} onReset={manageResize.resetColWidth} />
                       </th>
-                      <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: manageResize.colWidths.issued, minWidth: CUSTODY_MANAGE_MIN_WIDTHS.issued }}>
+                      <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: manageResize.colWidths.issued, minWidth: CUSTODY_MANAGE_MIN_WIDTHS.issued }}>
                         Issued Date / Ack
                         <ColumnResizer colKey="issued" isResizing={manageResize.resizingCol === 'issued'} onResizeStart={manageResize.handleResizeStart} onReset={manageResize.resetColWidth} />
                       </th>
-                      <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', textAlign: 'right', minWidth: CUSTODY_MANAGE_MIN_WIDTHS.actions }}>
+                      <th className="px-3 py-2.5 text-right" style={{ ...STICKY_TH_BASE_STYLE, minWidth: CUSTODY_MANAGE_MIN_WIDTHS.actions }}>
                         Custody Action
                       </th>
                     </tr>
                   </thead>
                   <tbody>
                     {managePag.visibleRows.map((a) => (
-                    <tr key={a.id} style={{ borderBottom: '1px solid var(--spc-view-border, #e2e8f0)' }}>
-                      <td style={{ padding: '9px 10px' }}>
-                        <div style={{ fontWeight: 700 }}>{a.asset_tag} · {a.asset_name}</div>
-                        <div style={{ fontSize: 11, color: '#64748b' }}>{a.asset_category} · {a.branch_name}</div>
+                    <tr key={a.id} className="border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)] hover:bg-[var(--spc-view-info-bg,#f8fafc)] transition-colors">
+                      <td className="px-3 py-2.5">
+                        <div className="font-semibold text-[var(--spc-view-text,#0f172a)]"><span className="font-mono text-indigo-600">{a.asset_tag}</span> · {a.asset_name}</div>
+                        <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-0.5">{a.asset_category} · {a.branch_name}</div>
                       </td>
-                      <td style={{ padding: '9px 10px', fontWeight: 700 }}>{getAssetStatusMeta(a.status).shortLabel}</td>
-                      <td style={{ padding: '9px 10px' }}>
-                        <div>{a.assigned_emp_name ? `${formatEmployeeDisplay(a.assigned_emp_name, a.assigned_emp_code, 'name_code')} (${a.assigned_department || 'Staff'})` : 'Available in Pool'}</div>
+                      <td className="px-3 py-2.5 font-semibold">{getAssetStatusMeta(a.status).shortLabel}</td>
+                      <td className="px-3 py-2.5">
+                        <div className="font-medium">{a.assigned_emp_name ? `${formatEmployeeDisplay(a.assigned_emp_name, a.assigned_emp_code, 'name_code')} (${a.assigned_department || 'Staff'})` : 'Available in Pool'}</div>
                         {Array.isArray(a.accessories_json) && a.accessories_json.length > 0 && (
-                          <div style={{ fontSize: 10, color: '#475569', marginTop: 2 }}>
+                          <div className="text-[10px] text-[var(--spc-view-muted,#475569)] mt-0.5">
                             Accessories: {a.accessories_json.join(', ')}
                           </div>
                         )}
                       </td>
-                      <td style={{ padding: '9px 10px', fontSize: 11 }}>
+                      <td className="px-3 py-2.5 text-[11px] tabular-nums">
                         {a.assigned_at ? (
                           <>
                             {formatISTDateTime(a.assigned_at)}{' '}
-                            <span style={{ color: a.acknowledged_at ? '#15803d' : '#b45309', fontWeight: 700 }}>
+                            <span className={`font-semibold ${a.acknowledged_at ? 'text-emerald-700' : 'text-amber-700'}`}>
                               · {a.acknowledged_at ? 'Ack ✓' : 'Ack Pending'}
                             </span>
                           </>
                         ) : '—'}
                       </td>
-                      <td style={{ padding: '9px 10px', textAlign: 'right', whiteSpace: 'nowrap' }}>
-                        <button type="button" onClick={() => onOpenQr(a)} title="Print Handover Receipt" style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid #cbd5e1', background: 'transparent', cursor: 'pointer', marginRight: 6 }}>
+                      <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                        <button type="button" onClick={() => onOpenQr(a)} title="Print Handover Receipt" className="px-2 py-1 rounded-lg border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] cursor-pointer mr-1.5 transition-colors">
                           <QrCode size={12} />
                         </button>
                         {onOpenHistory && (
-                          <button type="button" onClick={() => onOpenHistory(a)} title="Assignment History" style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid #c7d2fe', background: '#eef2ff', color: '#3730a3', cursor: 'pointer', marginRight: 6 }}>
+                          <button type="button" onClick={() => onOpenHistory(a)} title="Assignment History" className="px-2 py-1 rounded-lg border border-solid border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 cursor-pointer mr-1.5 transition-colors">
                             <History size={12} />
                           </button>
                         )}
                         {canWrite && ['AVAILABLE', 'ACTIVE', 'INACTIVE', 'HOLD', 'SAFE_CUSTODY'].includes(a.status) && (
-                          <button type="button" onClick={() => openCustodyModal(a, 'ISSUE')} style={{ padding: '5px 11px', borderRadius: 7, border: 'none', background: '#0f766e', color: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer', marginRight: 6 }}>
+                          <button type="button" onClick={() => openCustodyModal(a, 'ISSUE')} className="px-3 py-1 rounded-lg border-0 bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-semibold cursor-pointer mr-1.5 transition-colors">
                             Issue to Employee
                           </button>
                         )}
                         {canWrite && a.status === 'ASSIGNED' && (
                           <>
-                            <button type="button" onClick={() => openCustodyModal(a, 'TRANSFER')} style={{ padding: '5px 10px', borderRadius: 7, border: '1px solid #4f46e5', background: '#eef2ff', color: '#3730a3', fontSize: 11, fontWeight: 700, cursor: 'pointer', marginRight: 6 }}>
+                            <button type="button" onClick={() => openCustodyModal(a, 'TRANSFER')} className="px-2.5 py-1 rounded-lg border border-solid border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold cursor-pointer mr-1.5 transition-colors">
                               Transfer
                             </button>
-                            <button type="button" onClick={() => openCustodyModal(a, 'RETURN')} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '5px 11px', borderRadius: 7, border: '1px solid #dc2626', background: '#fef2f2', color: '#b91c1c', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>
+                            <button type="button" onClick={() => openCustodyModal(a, 'RETURN')} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-solid border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-[11px] font-semibold cursor-pointer transition-colors">
                               <RotateCcw size={11} /> Return Asset
                             </button>
                           </>
                         )}
                         {canWrite && ['AVAILABLE', 'ACTIVE', 'INACTIVE', 'HOLD', 'SAFE_CUSTODY', 'IN_REPAIR'].includes(a.status) && (
-                          <button type="button" onClick={() => openCustodyModal(a, 'RETIRE')} style={{ padding: '5px 10px', borderRadius: 7, border: '1px solid #64748b', background: '#f1f5f9', color: '#334155', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>
+                          <button type="button" onClick={() => openCustodyModal(a, 'RETIRE')} className="px-2.5 py-1 rounded-lg border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f1f5f9)] hover:bg-slate-200 text-[var(--spc-view-muted,#334155)] text-[11px] font-semibold cursor-pointer transition-colors">
                             Retire
                           </button>
                         )}
@@ -1083,28 +1077,30 @@ export default function AssetCustodyTab({
                 </table>
                 </MobileTableView>
               </div>
-              <StandardTablePagination
-                currentPage={managePag.currentPage}
-                totalRecords={managePag.totalRecords}
-                pageSize={managePag.pageSize}
-                onPageChange={managePag.onPageChange}
-                onPageSizeChange={managePag.onPageSizeChange}
-              />
+              <div className="border-0 border-t border-solid border-[var(--spc-view-border,#e2e8f0)] px-3 py-1">
+                <StandardTablePagination
+                  currentPage={managePag.currentPage}
+                  totalRecords={managePag.totalRecords}
+                  pageSize={managePag.pageSize}
+                  onPageChange={managePag.onPageChange}
+                  onPageSizeChange={managePag.onPageSizeChange}
+                />
+              </div>
             </div>
           </div>
 
           {/* Custody Timeline */}
-          <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 16 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-              <h3 style={{ margin: 0, fontSize: 14, fontWeight: 700 }}>Handover &amp; Return Trail ({filteredTrailLogs.length})</h3>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+            <div className="flex justify-between items-center flex-wrap gap-3 pb-4 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)]">
+              <h3 className="m-0 text-[15px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">Handover &amp; Return Trail ({filteredTrailLogs.length})</h3>
+              <div className="flex gap-2 flex-wrap items-center">
                 <input
                   value={trailSearch}
                   onChange={(e) => setTrailSearch(e.target.value)}
                   placeholder="Search asset, Emp ID, remarks..."
-                  style={{ ...inputStyle, width: 205 }}
+                  className={`${inputClass} w-[215px]`}
                 />
-                <select value={trailActionFilter} onChange={(e) => setTrailActionFilter(e.target.value)} style={{ ...inputStyle, width: 145 }}>
+                <select value={trailActionFilter} onChange={(e) => setTrailActionFilter(e.target.value)} className={`${inputClass} w-[150px]`}>
                   <option value="ALL">All Actions</option>
                   <option value="ISSUE">ISSUE</option>
                   <option value="TRANSFER">TRANSFER</option>
@@ -1116,39 +1112,39 @@ export default function AssetCustodyTab({
               </div>
             </div>
             {filteredTrailLogs.length === 0 ? (
-              <div style={{ fontSize: 12, color: '#64748b' }}>No handover history recorded yet.</div>
+              <div className="p-8 text-center rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 text-xs text-[var(--spc-view-muted,#64748b)]">No handover history recorded yet.</div>
             ) : (
-              <div style={{ border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10, overflow: 'hidden' }}>
-                <div style={trailView.props.view === 'tiles' ? { overflow: 'visible' } : { overflow: 'auto', maxHeight: 340, minHeight: 160 }}>
+              <div className="border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl overflow-hidden">
+                <div className={trailView.props.view === 'tiles' ? 'overflow-visible' : 'overflow-auto max-h-[340px] min-h-[160px]'}>
                   <MobileTableView {...trailView.props}>
-                  <table data-column-resize-managed="true" style={{ tableLayout: 'fixed', width: '100%', minWidth: trailTotalMinWidth, borderCollapse: 'collapse', fontSize: 12 }}>
+                  <table data-column-resize-managed="true" className="table-fixed w-full border-collapse text-xs" style={{ minWidth: trailTotalMinWidth }}>
                     <thead>
-                      <tr style={{ textAlign: 'left', color: 'var(--spc-view-muted, #64748b)', fontSize: 11 }}>
-                        <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', width: trailResize.colWidths.ts, minWidth: TRAIL_MIN_WIDTHS.ts }}>
+                      <tr className="bg-[var(--spc-view-raised,#f8fafc)] text-left text-[11px] font-semibold uppercase tracking-wider text-[var(--spc-view-muted,#64748b)]">
+                        <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: trailResize.colWidths.ts, minWidth: TRAIL_MIN_WIDTHS.ts }}>
                           Date &amp; Time (IST)
                           <ColumnResizer colKey="ts" isResizing={trailResize.resizingCol === 'ts'} onResizeStart={trailResize.handleResizeStart} onReset={trailResize.resetColWidth} />
                         </th>
-                        <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', width: trailResize.colWidths.action, minWidth: TRAIL_MIN_WIDTHS.action }}>
+                        <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: trailResize.colWidths.action, minWidth: TRAIL_MIN_WIDTHS.action }}>
                           Action
                           <ColumnResizer colKey="action" isResizing={trailResize.resizingCol === 'action'} onResizeStart={trailResize.handleResizeStart} onReset={trailResize.resetColWidth} />
                         </th>
-                        <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', width: trailResize.colWidths.asset, minWidth: TRAIL_MIN_WIDTHS.asset }}>
+                        <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: trailResize.colWidths.asset, minWidth: TRAIL_MIN_WIDTHS.asset }}>
                           Asset
                           <ColumnResizer colKey="asset" isResizing={trailResize.resizingCol === 'asset'} onResizeStart={trailResize.handleResizeStart} onReset={trailResize.resetColWidth} />
                         </th>
-                        <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', width: trailResize.colWidths.emp, minWidth: TRAIL_MIN_WIDTHS.emp }}>
+                        <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: trailResize.colWidths.emp, minWidth: TRAIL_MIN_WIDTHS.emp }}>
                           Employee
                           <ColumnResizer colKey="emp" isResizing={trailResize.resizingCol === 'emp'} onResizeStart={trailResize.handleResizeStart} onReset={trailResize.resetColWidth} />
                         </th>
-                        <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', width: trailResize.colWidths.cond, minWidth: TRAIL_MIN_WIDTHS.cond }}>
+                        <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: trailResize.colWidths.cond, minWidth: TRAIL_MIN_WIDTHS.cond }}>
                           Condition
                           <ColumnResizer colKey="cond" isResizing={trailResize.resizingCol === 'cond'} onResizeStart={trailResize.handleResizeStart} onReset={trailResize.resetColWidth} />
                         </th>
-                        <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', width: trailResize.colWidths.acc, minWidth: TRAIL_MIN_WIDTHS.acc }}>
+                        <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: trailResize.colWidths.acc, minWidth: TRAIL_MIN_WIDTHS.acc }}>
                           Accessories
                           <ColumnResizer colKey="acc" isResizing={trailResize.resizingCol === 'acc'} onResizeStart={trailResize.handleResizeStart} onReset={trailResize.resetColWidth} />
                         </th>
-                        <th style={{ ...STICKY_TH_BASE_STYLE, padding: '8px 10px', minWidth: TRAIL_MIN_WIDTHS.actor }}>
+                        <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, minWidth: TRAIL_MIN_WIDTHS.actor }}>
                           Processed By / Remarks
                         </th>
                       </tr>
@@ -1158,20 +1154,20 @@ export default function AssetCustodyTab({
                         const assetObj = assetById.get(log.asset_id);
                         const accList = Array.isArray(log.accessories_json) ? log.accessories_json : [];
                         return (
-                          <tr key={log.id} style={{ borderBottom: '1px solid var(--spc-view-border, #e2e8f0)' }}>
-                            <td style={{ padding: '8px 10px', fontSize: 11, whiteSpace: 'nowrap' }}>{formatISTDateTime(log.created_at)}</td>
-                            <td style={{ padding: '8px 10px', fontWeight: 700, fontSize: 11 }}>{log.action_type}</td>
-                            <td style={{ padding: '8px 10px', fontWeight: 700, color: '#2563eb' }}>
+                          <tr key={log.id} className="border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)] hover:bg-[var(--spc-view-info-bg,#f8fafc)] transition-colors">
+                            <td className="px-3 py-2.5 text-[11px] whitespace-nowrap tabular-nums text-[var(--spc-view-muted,#475569)]">{formatISTDateTime(log.created_at)}</td>
+                            <td className="px-3 py-2.5 font-bold text-[11px]">{log.action_type}</td>
+                            <td className="px-3 py-2.5 font-semibold text-indigo-600">
                               {assetObj ? `${assetObj.asset_tag} · ${assetObj.asset_name}` : 'Asset'}
                             </td>
-                            <td style={{ padding: '8px 10px' }}>
+                            <td className="px-3 py-2.5">
                               {formatEmployeeDisplay(log.emp_name || 'Employee', log.emp_code, 'code_name')}
                             </td>
-                            <td style={{ padding: '8px 10px', fontSize: 11 }}>{log.condition_grade || '—'}</td>
-                            <td style={{ padding: '8px 10px', fontSize: 11 }}>{accList.length > 0 ? accList.join(', ') : '—'}</td>
-                            <td style={{ padding: '8px 10px', fontSize: 11 }}>
-                              <div style={{ fontWeight: 600 }}>{log.actor_name || 'Admin'}</div>
-                              {log.remarks && <div style={{ fontSize: 10, color: '#64748b' }}>{log.remarks}</div>}
+                            <td className="px-3 py-2.5 text-[11px]">{log.condition_grade || '—'}</td>
+                            <td className="px-3 py-2.5 text-[11px] text-[var(--spc-view-muted,#475569)]">{accList.length > 0 ? accList.join(', ') : '—'}</td>
+                            <td className="px-3 py-2.5 text-[11px]">
+                              <div className="font-semibold text-[var(--spc-view-text,#0f172a)]">{log.actor_name || 'Admin'}</div>
+                              {log.remarks && <div className="text-[10px] text-[var(--spc-view-muted,#64748b)] mt-0.5">{log.remarks}</div>}
                               {log.action_type === 'RETURN' && assetObj && onOpenQr && (
                                 <button
                                   type="button"
@@ -1188,7 +1184,7 @@ export default function AssetCustodyTab({
                                       },
                                     })
                                   }
-                                  style={{ marginTop: 4, display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 7px', borderRadius: 6, border: '1px solid #f59e0b', background: '#fffbeb', color: '#92400e', fontSize: 10, fontWeight: 700, cursor: 'pointer' }}
+                                  className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-solid border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-[10px] font-semibold cursor-pointer transition-colors"
                                 >
                                   <QrCode size={10} /> Return Sign / Receipt
                                 </button>
@@ -1201,13 +1197,15 @@ export default function AssetCustodyTab({
                   </table>
                   </MobileTableView>
                 </div>
-                <StandardTablePagination
-                  currentPage={trailPag.currentPage}
-                  totalRecords={trailPag.totalRecords}
-                  pageSize={trailPag.pageSize}
-                  onPageChange={trailPag.onPageChange}
-                  onPageSizeChange={trailPag.onPageSizeChange}
-                />
+                <div className="border-0 border-t border-solid border-[var(--spc-view-border,#e2e8f0)] px-3 py-1">
+                  <StandardTablePagination
+                    currentPage={trailPag.currentPage}
+                    totalRecords={trailPag.totalRecords}
+                    pageSize={trailPag.pageSize}
+                    onPageChange={trailPag.onPageChange}
+                    onPageSizeChange={trailPag.onPageSizeChange}
+                  />
+                </div>
               </div>
             )}
           </div>
@@ -1216,10 +1214,10 @@ export default function AssetCustodyTab({
 
       {/* Issue / Transfer / Return Modal */}
       {actionModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <form onSubmit={handleCustodySubmit} style={{ background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)', borderRadius: 14, width: '100%', maxWidth: showCustodySign ? 660 : 490, maxHeight: '92vh', overflowY: 'auto', padding: 20 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800 }}>
+        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px] z-[1000] flex items-center justify-center p-4">
+          <form onSubmit={handleCustodySubmit} className={`bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl shadow-2xl w-full max-h-[92vh] overflow-y-auto p-6 ${showCustodySign ? 'max-w-[680px]' : 'max-w-[510px]'}`}>
+            <div className="flex justify-between items-center pb-3.5 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)]">
+              <h3 className="m-0 text-base font-extrabold tracking-tight">
                 {actionModal.actionType === 'RETURN'
                   ? 'Return Asset to Pool'
                   : actionModal.actionType === 'RETIRE'
@@ -1228,20 +1226,24 @@ export default function AssetCustodyTab({
                       ? 'Transfer Asset to Employee'
                       : 'Issue Asset to Employee'} — {actionModal.asset.asset_tag}
               </h3>
-              <button type="button" onClick={() => setActionModal(null)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
+              <button type="button" onClick={() => setActionModal(null)} className="w-8 h-8 rounded-lg inline-flex items-center justify-center bg-transparent hover:bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#64748b)] border-0 cursor-pointer"><X size={18} /></button>
             </div>
             {(actionModal.actionType === 'RETURN' || actionModal.actionType === 'TRANSFER') && actionModal.asset.assigned_emp_name && (
-              <div style={{ marginBottom: 10, padding: '8px 10px', borderRadius: 8, background: actionModal.actionType === 'TRANSFER' ? '#eef2ff' : '#fffbeb', border: actionModal.actionType === 'TRANSFER' ? '1px solid #c7d2fe' : '1px solid #fde68a', fontSize: 11, fontWeight: 700, color: actionModal.actionType === 'TRANSFER' ? '#3730a3' : '#92400e' }}>
+              <div className={`mb-3.5 px-3 py-2.5 rounded-xl border border-solid text-xs font-semibold ${
+                actionModal.actionType === 'TRANSFER'
+                  ? 'bg-indigo-50/80 border-indigo-200 text-indigo-800'
+                  : 'bg-amber-50/80 border-amber-200 text-amber-800'
+              }`}>
                 {actionModal.actionType === 'TRANSFER' ? 'Current Holder (Releasing Asset): ' : 'Returning Employee: '}
                 {formatEmployeeDisplay(actionModal.asset.assigned_emp_name, actionModal.asset.assigned_emp_code, 'name_code')}
                 {actionModal.asset.assigned_department ? ` · ${actionModal.asset.assigned_department}` : ''}
               </div>
             )}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div className="flex flex-col gap-3">
               {(actionModal.actionType === 'ISSUE' || actionModal.actionType === 'TRANSFER') ? (
                 <>
                   <div>
-                    <label style={{ fontSize: 11, fontWeight: 700 }}>Select Employee (Emp ID / Name) *</label>
+                    <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Select Employee (Emp ID / Name) *</label>
                     <EmployeeSearchPicker
                       required
                       employees={employees}
@@ -1255,17 +1257,17 @@ export default function AssetCustodyTab({
                     />
                   </div>
                   <div>
-                    <label style={{ fontSize: 11, fontWeight: 700 }}>Issue / Handover Date</label>
+                    <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Issue / Handover Date</label>
                     <input
                       type="date"
                       value={issuedDate}
                       onChange={(e) => setIssuedDate(e.target.value)}
-                      style={inputStyle}
+                      className={fullInputClass}
                     />
                   </div>
                   <div>
-                    <label style={{ fontSize: 11, fontWeight: 700, display: 'block', marginBottom: 4 }}>Accessories Handed Over</label>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    <label className="text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] block mb-1.5">Accessories Handed Over</label>
+                    <div className="flex flex-wrap gap-1.5">
                       {(() => {
                         const { ordered, recommended } = getPrioritizedAccessories(actionModal.asset.asset_category);
                         return ordered.map((acc) => {
@@ -1276,16 +1278,13 @@ export default function AssetCustodyTab({
                               key={acc}
                               type="button"
                               onClick={() => toggleAccessory(acc)}
-                              style={{
-                                padding: '4px 9px',
-                                borderRadius: 99,
-                                fontSize: 11,
-                                fontWeight: checked || isRec ? 700 : 500,
-                                border: checked ? '1px solid #0f766e' : isRec ? '1px dashed #4f46e5' : '1px solid #cbd5e1',
-                                background: checked ? '#f0fdfa' : isRec ? '#eef2ff' : 'transparent',
-                                color: checked ? '#0f766e' : isRec ? '#3730a3' : 'inherit',
-                                cursor: 'pointer',
-                              }}
+                              className={`px-2.5 py-1 rounded-full text-[11px] cursor-pointer transition-colors ${
+                                checked
+                                  ? 'font-bold border border-solid border-teal-500 bg-teal-50 text-teal-800'
+                                  : isRec
+                                    ? 'font-semibold border border-dashed border-indigo-400 bg-indigo-50 text-indigo-700'
+                                    : 'font-medium border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-transparent text-[var(--spc-view-text,#334155)] hover:bg-[var(--spc-view-raised,#f8fafc)]'
+                              }`}
                             >
                               {checked ? '✓ ' : '+ '}{acc}
                             </button>
@@ -1297,8 +1296,8 @@ export default function AssetCustodyTab({
                 </>
               ) : actionModal.actionType === 'RETURN' ? (
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 700 }}>Post-Return Status</label>
-                  <select value={returnStatus} onChange={(e) => setReturnStatus(e.target.value)} style={inputStyle}>
+                  <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Post-Return Status</label>
+                  <select value={returnStatus} onChange={(e) => setReturnStatus(e.target.value)} className={fullInputClass}>
                     <option value="AVAILABLE">Available (Ready for Re-Issue)</option>
                     <option value="SAFE_CUSTODY">Safe Custody (SIM / Vault Custody)</option>
                     <option value="HOLD">Hold</option>
@@ -1308,29 +1307,31 @@ export default function AssetCustodyTab({
                   </select>
                 </div>
               ) : (
-                <div style={{ padding: '8px 10px', borderRadius: 8, background: '#fef2f2', border: '1px solid #fecaca', fontSize: 12, color: '#991b1b' }}>
+                <div className="px-3 py-2.5 rounded-xl bg-red-50 border border-solid border-red-200 text-xs text-red-800">
                   Retiring this asset will mark it permanently inactive (`RETIRED`) and remove it from active issue/pool workflows.
                 </div>
               )}
 
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Condition Grade</label>
-                <select value={conditionGrade} onChange={(e) => setConditionGrade(e.target.value)} style={inputStyle}>
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Condition Grade</label>
+                <select value={conditionGrade} onChange={(e) => setConditionGrade(e.target.value)} className={fullInputClass}>
                   {['NEW', 'GOOD', 'FAIR', 'DAMAGED'].map((g) => <option key={g} value={g}>{g}</option>)}
                 </select>
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Remarks / Damage Notes</label>
-                <input value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="Handover / inspection notes..." style={inputStyle} />
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Remarks / Damage Notes</label>
+                <input value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="Handover / inspection notes..." className={fullInputClass} />
               </div>
 
               {(actionModal.actionType === 'RETURN' || actionModal.actionType === 'TRANSFER') && (
-                <div style={{ border: '1px dashed var(--spc-view-border, #cbd5e1)', borderRadius: 10, padding: 10, background: 'var(--spc-view-bg, #f8fafc)' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <div className="border border-dashed border-[var(--spc-view-border,#cbd5e1)] rounded-xl p-3 bg-[var(--spc-view-raised,#f8fafc)]/70">
+                  <div className="flex justify-between items-center gap-2 flex-wrap">
                     <button
                       type="button"
                       onClick={() => setShowCustodySign((s) => !s)}
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 10px', borderRadius: 7, border: '1px solid #0f766e', background: showCustodySign ? '#f0fdfa' : '#fff', color: '#0f766e', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-solid border-teal-200 text-teal-800 text-[11px] font-semibold cursor-pointer transition-colors ${
+                        showCustodySign ? 'bg-teal-50' : 'bg-[var(--spc-view-surface,#fff)] hover:bg-teal-50'
+                      }`}
                     >
                       <PenTool size={12} />
                       {showCustodySign
@@ -1339,7 +1340,7 @@ export default function AssetCustodyTab({
                           ? 'Capture Return Signatures & Photo (Optional)'
                           : 'Outgoing Holder Release Sign (Optional)'}
                     </button>
-                    <span style={{ fontSize: 10, color: '#64748b' }}>
+                    <span className="text-[10px] text-[var(--spc-view-muted,#64748b)]">
                       {actionModal.actionType === 'RETURN'
                         ? 'Remote ho to neeche "Return & Open QR Receipt" se link bhej sakte hain'
                         : 'Naye holder ka Ack/QR sign Transfer ke baad open hoga'}
@@ -1347,8 +1348,8 @@ export default function AssetCustodyTab({
                   </div>
 
                   {showCustodySign && (
-                    <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 10 }}>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+                    <div className="mt-3 flex flex-col gap-3">
+                      <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3">
                         <SignaturePadBox
                           key={`modal_emp:${actionModal.asset.id}:${actionModal.actionType}`}
                           label={actionModal.actionType === 'RETURN'
@@ -1362,13 +1363,13 @@ export default function AssetCustodyTab({
                           onChange={setCustodyReceiverSign}
                         />
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 10px', borderRadius: 7, border: '1px solid #cbd5e1', background: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>
+                      <div className="flex items-center gap-2.5 flex-wrap">
+                        <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f1f5f9)] text-xs font-semibold cursor-pointer transition-colors">
                           <Camera size={12} /> {custodyPhoto ? 'Retake Condition Photo' : 'Attach Condition Photo'}
-                          <input type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={(e) => handleCustodyPhotoSelect(e.target.files?.[0])} />
+                          <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => handleCustodyPhotoSelect(e.target.files?.[0])} />
                         </label>
                         {custodyPhoto && (
-                          <span style={{ fontSize: 11, fontWeight: 700, color: '#15803d' }}>Photo attached ✓</span>
+                          <span className="text-[11px] font-bold text-emerald-700">Photo attached ✓</span>
                         )}
                       </div>
                     </div>
@@ -1376,14 +1377,14 @@ export default function AssetCustodyTab({
                 </div>
               )}
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4, flexWrap: 'wrap' }}>
-                <button type="button" onClick={() => setActionModal(null)} style={{ padding: '7px 12px', borderRadius: 8, border: '1px solid #cbd5e1', background: 'transparent', cursor: 'pointer', fontSize: 12 }}>Cancel</button>
+              <div className="flex justify-end gap-2.5 pt-3.5 border-0 border-t border-solid border-[var(--spc-view-border,#e2e8f0)] flex-wrap">
+                <button type="button" onClick={() => setActionModal(null)} className="px-4 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] cursor-pointer text-xs font-semibold">Cancel</button>
                 {onOpenQr && actionModal.actionType !== 'RETIRE' && (
                   <button
                     type="button"
                     disabled={saving}
                     onClick={() => submitCustodyAction({ openQrAfter: true })}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '7px 13px', borderRadius: 8, border: '1px solid #0f766e', background: '#f0fdfa', color: '#0f766e', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold cursor-pointer transition-colors"
                   >
                     <QrCode size={13} />
                     {actionModal.actionType === 'RETURN'
@@ -1393,7 +1394,13 @@ export default function AssetCustodyTab({
                         : 'Issue & Open QR Receipt'}
                   </button>
                 )}
-                <button type="submit" disabled={saving} style={{ padding: '7px 14px', borderRadius: 8, border: 'none', background: (actionModal.actionType === 'RETURN' || actionModal.actionType === 'RETIRE') ? '#dc2626' : '#0f766e', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className={`px-4 py-2 rounded-xl border-0 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors ${
+                    actionModal.actionType === 'RETURN' || actionModal.actionType === 'RETIRE' ? 'bg-red-600 hover:bg-red-700' : 'bg-teal-700 hover:bg-teal-800'
+                  }`}
+                >
                   {saving
                     ? 'Updating...'
                     : actionModal.actionType === 'RETURN'
@@ -1411,22 +1418,22 @@ export default function AssetCustodyTab({
       )}
       {/* Bulk Return Modal */}
       {bulkReturnGroup && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <form onSubmit={handleBulkReturnSubmit} style={{ background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)', borderRadius: 14, width: '100%', maxWidth: showCustodySign ? 660 : 480, maxHeight: '92vh', overflowY: 'auto', padding: 20 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800 }}>
+        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px] z-[1000] flex items-center justify-center p-4">
+          <form onSubmit={handleBulkReturnSubmit} className={`bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl shadow-2xl w-full max-h-[92vh] overflow-y-auto p-6 ${showCustodySign ? 'max-w-[680px]' : 'max-w-[500px]'}`}>
+            <div className="flex justify-between items-center pb-3.5 mb-3.5 border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)]">
+              <h3 className="m-0 text-base font-extrabold tracking-tight">
                 Return All Assets ({bulkReturnGroup.assets.length}) — {bulkReturnGroup.emp_name}
               </h3>
-              <button type="button" onClick={() => setBulkReturnGroup(null)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
+              <button type="button" onClick={() => setBulkReturnGroup(null)} className="w-8 h-8 rounded-lg inline-flex items-center justify-center bg-transparent hover:bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#64748b)] border-0 cursor-pointer"><X size={18} /></button>
             </div>
-            <div style={{ fontSize: 12, color: '#475569', marginBottom: 10 }}>
-              Items: <strong>{bulkReturnGroup.assets.map((a) => a.asset_tag).join(', ')}</strong>
+            <div className="px-3 py-2 rounded-xl bg-[var(--spc-view-raised,#f8fafc)] border border-solid border-[var(--spc-view-border,#e2e8f0)] text-xs text-[var(--spc-view-muted,#475569)] mb-4">
+              Items: <strong className="text-[var(--spc-view-text,#0f172a)] font-mono">{bulkReturnGroup.assets.map((a) => a.asset_tag).join(', ')}</strong>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            <div className="flex flex-col gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 700 }}>Post-Return Status</label>
-                  <select value={returnStatus} onChange={(e) => setReturnStatus(e.target.value)} style={inputStyle}>
+                  <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Post-Return Status</label>
+                  <select value={returnStatus} onChange={(e) => setReturnStatus(e.target.value)} className={fullInputClass}>
                     <option value="AVAILABLE">Available (Ready for Re-Issue)</option>
                     <option value="SAFE_CUSTODY">Safe Custody (SIM / Vault Custody)</option>
                     <option value="HOLD">Hold</option>
@@ -1436,30 +1443,32 @@ export default function AssetCustodyTab({
                   </select>
                 </div>
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 700 }}>Condition Grade</label>
-                  <select value={conditionGrade} onChange={(e) => setConditionGrade(e.target.value)} style={inputStyle}>
+                  <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Condition Grade</label>
+                  <select value={conditionGrade} onChange={(e) => setConditionGrade(e.target.value)} className={fullInputClass}>
                     {['NEW', 'GOOD', 'FAIR', 'DAMAGED'].map((g) => <option key={g} value={g}>{g}</option>)}
                   </select>
                 </div>
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Remarks / Clearance Notes</label>
-                <input value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="e.g. Exit clearance / Role transfer" style={inputStyle} />
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Remarks / Clearance Notes</label>
+                <input value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="e.g. Exit clearance / Role transfer" className={fullInputClass} />
               </div>
-              <div style={{ border: '1px dashed var(--spc-view-border, #cbd5e1)', borderRadius: 10, padding: 10, background: 'var(--spc-view-bg, #f8fafc)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <div className="border border-dashed border-[var(--spc-view-border,#cbd5e1)] rounded-xl p-3 bg-[var(--spc-view-raised,#f8fafc)]/70">
+                <div className="flex justify-between items-center gap-2 flex-wrap">
                   <button
                     type="button"
                     onClick={() => setShowCustodySign((s) => !s)}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 10px', borderRadius: 7, border: '1px solid #0f766e', background: showCustodySign ? '#f0fdfa' : '#fff', color: '#0f766e', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-solid border-teal-200 text-teal-800 text-[11px] font-semibold cursor-pointer transition-colors ${
+                      showCustodySign ? 'bg-teal-50' : 'bg-[var(--spc-view-surface,#fff)] hover:bg-teal-50'
+                    }`}
                   >
                     <PenTool size={12} /> {showCustodySign ? 'Hide Signature Pads' : 'Capture Clearance Signatures & Photo (Optional)'}
                   </button>
-                  <span style={{ fontSize: 10, color: '#64748b' }}>Remote employee ke liye QR link bhi generate ho sakta hai</span>
+                  <span className="text-[10px] text-[var(--spc-view-muted,#64748b)]">Remote employee ke liye QR link bhi generate ho sakta hai</span>
                 </div>
                 {showCustodySign && (
-                  <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+                  <div className="mt-3 flex flex-col gap-3">
+                    <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3">
                       <SignaturePadBox
                         key={`bulk_ret_emp:${bulkReturnGroup.emp_code || bulkReturnGroup.emp_name}`}
                         label={`Returned By (${bulkReturnGroup.emp_name})`}
@@ -1471,31 +1480,31 @@ export default function AssetCustodyTab({
                         onChange={setCustodyReceiverSign}
                       />
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                      <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 10px', borderRadius: 7, border: '1px solid #cbd5e1', background: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f1f5f9)] text-xs font-semibold cursor-pointer transition-colors">
                         <Camera size={12} /> {custodyPhoto ? 'Retake Condition Photo' : 'Attach Condition Photo'}
-                        <input type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={(e) => handleCustodyPhotoSelect(e.target.files?.[0])} />
+                        <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => handleCustodyPhotoSelect(e.target.files?.[0])} />
                       </label>
                       {custodyPhoto && (
-                        <span style={{ fontSize: 11, fontWeight: 700, color: '#15803d' }}>Photo attached ✓</span>
+                        <span className="text-[11px] font-bold text-emerald-700">Photo attached ✓</span>
                       )}
                     </div>
                   </div>
                 )}
               </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4, flexWrap: 'wrap' }}>
-                <button type="button" onClick={() => setBulkReturnGroup(null)} style={{ padding: '7px 12px', borderRadius: 8, border: '1px solid #cbd5e1', background: 'transparent', cursor: 'pointer', fontSize: 12 }}>Cancel</button>
+              <div className="flex justify-end gap-2.5 pt-3.5 border-0 border-t border-solid border-[var(--spc-view-border,#e2e8f0)] flex-wrap">
+                <button type="button" onClick={() => setBulkReturnGroup(null)} className="px-4 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] cursor-pointer text-xs font-semibold">Cancel</button>
                 {onOpenHolderReceipt && (
                   <button
                     type="button"
                     disabled={saving}
                     onClick={() => submitBulkReturn({ openQrAfter: true })}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '7px 13px', borderRadius: 8, border: '1px solid #0f766e', background: '#f0fdfa', color: '#0f766e', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold cursor-pointer transition-colors"
                   >
                     <QrCode size={13} /> Return All &amp; Open Clearance QR
                   </button>
                 )}
-                <button type="submit" disabled={saving} style={{ padding: '7px 14px', borderRadius: 8, border: 'none', background: '#dc2626', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+                <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl border-0 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors">
                   {saving ? 'Returning...' : `Confirm Return All (${bulkReturnGroup.assets.length})`}
                 </button>
               </div>
@@ -1506,18 +1515,18 @@ export default function AssetCustodyTab({
 
       {/* Bulk Issue Multiple Assets Modal */}
       {bulkIssueModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.58)', zIndex: 1050, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <form onSubmit={handleBulkIssueSubmit} style={{ background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)', borderRadius: 14, width: '100%', maxWidth: 680, maxHeight: '90vh', overflowY: 'auto', padding: 20 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800 }}>
+        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px] z-[1050] flex items-center justify-center p-4">
+          <form onSubmit={handleBulkIssueSubmit} className="bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl shadow-2xl w-full max-w-[700px] max-h-[90vh] overflow-y-auto p-6">
+            <div className="flex justify-between items-center pb-3.5 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)]">
+              <h3 className="m-0 text-base font-extrabold tracking-tight">
                 Issue Multiple Assets to Employee ({bulkSelectedIds.length} Selected)
               </h3>
-              <button type="button" onClick={() => setBulkIssueModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
+              <button type="button" onClick={() => setBulkIssueModal(false)} className="w-8 h-8 rounded-lg inline-flex items-center justify-center bg-transparent hover:bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#64748b)] border-0 cursor-pointer"><X size={18} /></button>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10, marginBottom: 12 }}>
-              <div style={{ gridColumn: '1 / -1' }}>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Select Employee (Emp ID / Name) *</label>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3.5 mb-4">
+              <div className="col-span-full">
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Select Employee (Emp ID / Name) *</label>
                 <EmployeeSearchPicker
                   required
                   employees={employees}
@@ -1531,72 +1540,64 @@ export default function AssetCustodyTab({
                 />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Issue / Handover Date</label>
-                <input type="date" value={issuedDate} onChange={(e) => setIssuedDate(e.target.value)} style={inputStyle} />
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Issue / Handover Date</label>
+                <input type="date" value={issuedDate} onChange={(e) => setIssuedDate(e.target.value)} className={fullInputClass} />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Condition Grade</label>
-                <select value={bulkCondition} onChange={(e) => setBulkCondition(e.target.value)} style={inputStyle}>
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Condition Grade</label>
+                <select value={bulkCondition} onChange={(e) => setBulkCondition(e.target.value)} className={fullInputClass}>
                   <option value="">Keep Each Asset&apos;s Existing</option>
                   {['NEW', 'GOOD', 'FAIR', 'DAMAGED'].map((g) => <option key={g} value={g}>{g}</option>)}
                 </select>
               </div>
-              <div style={{ gridColumn: '1 / -1' }}>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Remarks</label>
-                <input value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="e.g. New joiner IT kit / Desk allocation" style={inputStyle} />
+              <div className="col-span-full">
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Remarks</label>
+                <input value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="e.g. New joiner IT kit / Desk allocation" className={fullInputClass} />
               </div>
             </div>
 
-            <div style={{ border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10, overflow: 'hidden', marginBottom: 14 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, padding: '8px 10px', background: 'var(--spc-view-bg, #f8fafc)', borderBottom: '1px solid var(--spc-view-border, #e2e8f0)' }}>
+            <div className="border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl overflow-hidden mb-5">
+              <div className="flex justify-between items-center flex-wrap gap-2 px-3 py-2.5 bg-[var(--spc-view-raised,#f8fafc)] border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)]">
                 <input
                   value={bulkAssetSearch}
                   onChange={(e) => setBulkAssetSearch(e.target.value)}
                   placeholder="Search available assets by tag, name, category, serial..."
-                  style={{ ...inputStyle, width: 280 }}
+                  className={`${inputClass} w-[290px]`}
                 />
-                <div style={{ display: 'flex', gap: 6 }}>
+                <div className="flex gap-1.5">
                   <button
                     type="button"
                     onClick={() => {
                       const availIds = bulkEligibleAssets.filter((a) => a.status === 'AVAILABLE').map((a) => a.id);
                       setBulkSelectedIds((prev) => Array.from(new Set([...prev, ...availIds])));
                     }}
-                    style={{ padding: '5px 10px', borderRadius: 7, border: '1px solid #0f766e', background: '#f0fdfa', color: '#0f766e', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                    className="px-3 py-1.5 rounded-lg border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-[11px] font-semibold cursor-pointer transition-colors"
                   >
                     Select Pool Available
                   </button>
                   <button
                     type="button"
                     onClick={() => setBulkSelectedIds([])}
-                    style={{ padding: '5px 10px', borderRadius: 7, border: '1px solid #cbd5e1', background: 'transparent', fontSize: 11, cursor: 'pointer' }}
+                    className="px-3 py-1.5 rounded-lg border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-text,#0f172a)] text-[11px] font-semibold cursor-pointer transition-colors"
                   >
                     Clear ({bulkSelectedIds.length})
                   </button>
                 </div>
               </div>
-              <div style={{ maxHeight: 240, overflowY: 'auto' }}>
+              <div className="max-h-[250px] overflow-y-auto">
                 {bulkEligibleAssets.length === 0 ? (
-                  <div style={{ padding: 18, textAlign: 'center', fontSize: 12, color: '#64748b' }}>No eligible assets match your search.</div>
+                  <div className="p-6 text-center text-xs text-[var(--spc-view-muted,#64748b)]">No eligible assets match your search.</div>
                 ) : (
                   bulkEligibleAssets.map((a) => {
                     const checked = bulkSelectedIds.includes(a.id);
                     return (
                       <label
                         key={a.id}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: 10,
-                          padding: '8px 12px',
-                          borderBottom: '1px solid rgba(226, 232, 240, 0.6)',
-                          background: checked ? '#f0fdfa' : 'transparent',
-                          cursor: 'pointer',
-                          fontSize: 12,
-                        }}
+                        className={`flex items-center justify-between gap-2.5 px-3.5 py-2.5 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)] cursor-pointer text-xs transition-colors ${
+                          checked ? 'bg-teal-50/70' : 'bg-transparent hover:bg-[var(--spc-view-raised,#f8fafc)]'
+                        }`}
                       >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+                        <div className="flex items-center gap-2.5">
                           <input
                             type="checkbox"
                             checked={checked}
@@ -1607,24 +1608,22 @@ export default function AssetCustodyTab({
                             }
                           />
                           <div>
-                            <div style={{ fontWeight: 700 }}>
-                              <span style={{ color: '#2563eb' }}>{a.asset_tag}</span> · {a.asset_name}
+                            <div className="font-semibold">
+                              <span className="font-mono text-indigo-600">{a.asset_tag}</span> · {a.asset_name}
                             </div>
-                            <div style={{ fontSize: 11, color: '#64748b' }}>
+                            <div className="text-[11px] text-[var(--spc-view-muted,#64748b)]">
                               {a.asset_category} {a.serial_or_imei ? `· ${a.serial_or_imei}` : ''} · {a.branch_name}
                             </div>
                           </div>
                         </div>
                         <span
-                          style={{
-                            padding: '2px 8px',
-                            borderRadius: 99,
-                            fontSize: 10,
-                            fontWeight: 700,
-                            background: a.status === 'AVAILABLE' ? '#dcfce7' : a.status === 'ASSIGNED' ? '#dbeafe' : '#fef3c7',
-                            color: a.status === 'AVAILABLE' ? '#15803d' : a.status === 'ASSIGNED' ? '#1d4ed8' : '#b45309',
-                            whiteSpace: 'nowrap',
-                          }}
+                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${
+                            a.status === 'AVAILABLE'
+                              ? 'bg-emerald-50 text-emerald-700'
+                              : a.status === 'ASSIGNED'
+                                ? 'bg-blue-50 text-blue-700'
+                                : 'bg-amber-50 text-amber-700'
+                          }`}
                         >
                           {a.status === 'ASSIGNED' ? `Reassign (${a.assigned_emp_code || a.assigned_emp_name || 'Staff'})` : a.status}
                         </span>
@@ -1635,9 +1634,15 @@ export default function AssetCustodyTab({
               </div>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-              <button type="button" onClick={() => setBulkIssueModal(false)} style={{ padding: '7px 14px', borderRadius: 8, border: '1px solid #cbd5e1', background: 'transparent', cursor: 'pointer', fontSize: 12 }}>Cancel</button>
-              <button type="submit" disabled={saving || bulkSelectedIds.length === 0} style={{ padding: '7px 16px', borderRadius: 8, border: 'none', background: '#0f766e', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer', opacity: saving || bulkSelectedIds.length === 0 ? 0.5 : 1 }}>
+            <div className="flex justify-end gap-2.5 pt-3.5 border-0 border-t border-solid border-[var(--spc-view-border,#e2e8f0)]">
+              <button type="button" onClick={() => setBulkIssueModal(false)} className="px-4 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] cursor-pointer text-xs font-semibold">Cancel</button>
+              <button
+                type="submit"
+                disabled={saving || bulkSelectedIds.length === 0}
+                className={`px-4 py-2 rounded-xl border-0 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors ${
+                  saving || bulkSelectedIds.length === 0 ? 'opacity-50' : 'opacity-100'
+                }`}
+              >
                 {saving ? 'Issuing...' : `Issue ${bulkSelectedIds.length} Selected Item(s)`}
               </button>
             </div>

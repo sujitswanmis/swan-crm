@@ -391,11 +391,11 @@ export default function EmailDragDropBuilder({
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', width: '100%' }}>
+    <div className="flex min-w-0 w-full flex-col gap-2">
       
       {/* TOP CONTROLS & PALETTE BAR */}
       <div style={{
-        padding: '0.85rem 1rem',
+        padding: '0.625rem 0.75rem',
         borderRadius: '10px',
         backgroundColor: 'var(--bg-primary)',
         border: '1.5px solid var(--border-light)',

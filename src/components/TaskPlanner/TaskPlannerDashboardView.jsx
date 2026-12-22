@@ -75,331 +75,235 @@ export default function TaskPlannerDashboardView({
 
   // Health Score Rating
   const healthLabel = useMemo(() => {
-    if (stats.completionRate >= 80) return { text: 'Outstanding Efficiency', color: 'var(--task-success, #10b981)', bg: 'var(--task-success-bg, #ecfdf5)' };
-    if (stats.completionRate >= 50) return { text: 'On Track', color: 'var(--task-info, #3b82f6)', bg: 'var(--task-info-bg, #eff6ff)' };
-    if (stats.total === 0) return { text: 'No Tasks Scheduled', color: 'var(--text-secondary, #94a3b8)', bg: 'var(--bg-subtle, #f1f5f9)' };
-    return { text: 'Needs Execution Focus', color: 'var(--task-warning, #f59e0b)', bg: 'var(--task-warning-bg, #fffbeb)' };
+    if (stats.completionRate >= 80) return { text: 'Outstanding Efficiency', badgeClass: 'bg-[var(--task-success-bg)] text-[var(--task-success)] border-[var(--task-success-border)]' };
+    if (stats.completionRate >= 50) return { text: 'On Track', badgeClass: 'bg-[var(--task-info-bg)] text-[var(--task-info)] border-[var(--task-info-border)]' };
+    if (stats.total === 0) return { text: 'No Tasks Scheduled', badgeClass: 'bg-raised text-muted border-line' };
+    return { text: 'Needs Execution Focus', badgeClass: 'bg-[var(--task-warning-bg)] text-[var(--task-warning)] border-[var(--task-warning-border)]' };
   }, [stats.completionRate, stats.total]);
 
   if (loading) {
     return (
-      <div style={{ textAlign: 'center', padding: '4rem', color: 'var(--text-secondary, #64748b)' }}>
-        <RefreshCw size={24} style={{ animation: 'spin 1s linear infinite', marginBottom: '0.5rem' }} />
+      <div className="text-center py-16 px-4 text-muted text-sm">
+        <RefreshCw size={24} className="animate-spin mx-auto mb-2" />
         <div>Compiling task planner analytics...</div>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-3 w-full">
-      {/* Top Banner / Filter Info */}
-      <div className="flex items-center justify-between flex-wrap gap-2.5 px-4 py-3 rounded-xl bg-surface border border-line shadow-xs">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div style={{ background: 'var(--task-accent-bg)', color: 'var(--task-accent)' }} className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0">
-            <BarChart3 size={18} />
-          </div>
-          <div className="min-w-0">
-            <div className="text-sm font-bold text-ink truncate">
-              Executive Task Analytics &amp; Performance MIS
-            </div>
-            <div className="text-xs text-muted truncate">
-              Live metrics across time-allocation, completion velocity, work sources &amp; channels
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <span style={{
-            background: healthLabel.bg,
-            color: healthLabel.color,
-            border: `1px solid ${healthLabel.color}30`
-          }} className="px-2.5 py-1 rounded-md text-xs font-semibold">
-            ● {healthLabel.text}
-          </span>
-          {onRefresh && (
-            <button
-              type="button"
-              onClick={onRefresh}
-              title="Refresh Analytics"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-line bg-canvas text-muted hover:text-ink text-xs font-semibold cursor-pointer transition"
-            >
-              <RefreshCw size={13} /> <span>Refresh</span>
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Row 1: High Level KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+    <div className="flex flex-col gap-2.5 w-full min-w-0">
+      {/* Row 1: 4 Crisp High-Density KPI Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
         {/* Total Tasks */}
-        <div className="bg-surface rounded-xl border border-line px-4 py-3.5 shadow-xs flex flex-col justify-between">
-          <div className="flex justify-between items-center">
-            <span className="text-xs font-semibold text-muted">Planned Workload</span>
-            <div className="p-1.5 rounded-md bg-canvas text-muted">
-              <CalendarCheck size={16} />
+        <div className="crm-saas-card px-3.5 py-2.5 flex flex-col justify-between">
+          <div className="flex justify-between items-center gap-2">
+            <span className="text-[11.5px] font-semibold text-muted">Planned Workload</span>
+            <div className="p-1 rounded-md bg-raised text-muted shrink-0">
+              <CalendarCheck size={14} />
             </div>
           </div>
-          <div className="mt-1.5">
-            <div className="text-2xl font-bold text-ink tabular-nums">
-              {stats.total}
-            </div>
-            <div className="text-xs text-muted mt-0.5 tabular-nums">
-              Est. Duration: <strong className="text-ink">{estHours} hrs</strong> ({stats.totalEstMinutes} mins)
-            </div>
+          <div className="mt-1 flex items-baseline justify-between gap-2 flex-wrap tabular-nums">
+            <span className="text-xl font-bold text-ink">{stats.total}</span>
+            <span className="text-[11px] text-muted">
+              <strong className="text-ink">{estHours}h</strong> ({stats.totalEstMinutes}m)
+            </span>
           </div>
         </div>
 
         {/* Completed Rate */}
-        <div className="bg-surface rounded-xl border border-line px-4 py-3.5 shadow-xs flex flex-col justify-between">
-          <div className="flex justify-between items-center">
-            <span style={{ color: 'var(--task-success)' }} className="text-xs font-semibold">Completed Tasks</span>
-            <div style={{ background: 'var(--task-success-bg)', color: 'var(--task-success)' }} className="p-1.5 rounded-md">
-              <CheckCircle2 size={16} />
-            </div>
+        <div className="crm-saas-card px-3.5 py-2.5 flex flex-col justify-between">
+          <div className="flex justify-between items-center gap-2">
+            <span className="text-[11.5px] font-semibold text-[var(--task-success)]">Completed Tasks</span>
+            <span className={`${healthLabel.badgeClass} border border-solid px-1.5 py-0.5 rounded text-[10px] font-semibold truncate max-w-[130px]`}>
+              ● {healthLabel.text}
+            </span>
           </div>
-          <div className="mt-1.5">
+          <div className="mt-1">
             <div className="flex items-baseline gap-1.5 tabular-nums">
-              <span style={{ color: 'var(--task-success)' }} className="text-2xl font-bold">
+              <span className="text-xl font-bold text-[var(--task-success)]">
                 {stats.completed}
               </span>
-              <span style={{ color: 'var(--task-success)' }} className="text-sm font-semibold">
+              <span className="text-xs font-semibold text-[var(--task-success)]">
                 ({stats.completionRate}%)
               </span>
             </div>
-            <div style={{ background: 'var(--task-success-bg)' }} className="h-1.5 rounded-full overflow-hidden mt-1.5">
-              <div style={{ width: `${stats.completionRate}%`, background: 'var(--task-success)' }} className="h-full rounded-full transition-all" />
+            <div className="h-1.5 rounded-full overflow-hidden mt-1 bg-[var(--task-success-bg)]">
+              <div style={{ width: `${stats.completionRate}%` }} className="h-full rounded-full bg-[var(--task-success)] transition-all duration-300" />
             </div>
           </div>
         </div>
 
         {/* In Progress */}
-        <div className="bg-surface rounded-xl border border-line px-4 py-3.5 shadow-xs flex flex-col justify-between">
-          <div className="flex justify-between items-center">
-            <span style={{ color: 'var(--task-warning)' }} className="text-xs font-semibold">In Progress</span>
-            <div style={{ background: 'var(--task-warning-bg)', color: 'var(--task-warning)' }} className="p-1.5 rounded-md">
-              <Clock size={16} />
+        <div className="crm-saas-card px-3.5 py-2.5 flex flex-col justify-between">
+          <div className="flex justify-between items-center gap-2">
+            <span className="text-[11.5px] font-semibold text-[var(--task-warning)]">In Progress</span>
+            <div className="p-1 rounded-md bg-[var(--task-warning-bg)] text-[var(--task-warning)] shrink-0">
+              <Clock size={14} />
             </div>
           </div>
-          <div className="mt-1.5">
-            <div style={{ color: 'var(--task-warning)' }} className="text-2xl font-bold tabular-nums">
+          <div className="mt-1 flex items-baseline justify-between gap-2 flex-wrap">
+            <span className="text-xl font-bold text-[var(--task-warning)] tabular-nums">
               {stats.inProgress}
-            </div>
-            <div className="text-xs text-muted mt-0.5">
-              Active execution in current period
-            </div>
+            </span>
+            <span className="text-[11px] text-muted">Active execution</span>
           </div>
         </div>
 
         {/* Carried Forward */}
-        <div className="bg-surface rounded-xl border border-line px-4 py-3.5 shadow-xs flex flex-col justify-between">
-          <div className="flex justify-between items-center">
-            <span style={{ color: 'var(--task-violet)' }} className="text-xs font-semibold">Carried Forward</span>
-            <div style={{ background: 'var(--task-violet-bg)', color: 'var(--task-violet)' }} className="p-1.5 rounded-md">
-              <ArrowUpRight size={16} />
+        <div className="crm-saas-card px-3.5 py-2.5 flex flex-col justify-between">
+          <div className="flex justify-between items-center gap-2">
+            <span className="text-[11.5px] font-semibold text-[var(--task-violet)]">Carried Forward</span>
+            <div className="p-1 rounded-md bg-[var(--task-violet-bg)] text-[var(--task-violet)] shrink-0">
+              <ArrowUpRight size={14} />
             </div>
           </div>
-          <div className="mt-1.5">
-            <div style={{ color: 'var(--task-violet)' }} className="text-2xl font-bold tabular-nums">
+          <div className="mt-1 flex items-baseline justify-between gap-2 flex-wrap">
+            <span className="text-xl font-bold text-[var(--task-violet)] tabular-nums">
               {stats.carriedForward}
-            </div>
-            <div className="text-xs text-muted mt-0.5">
-              Spillover tasks rescheduled
-            </div>
+            </span>
+            <span className="text-[11px] text-muted">Rescheduled spillover</span>
           </div>
         </div>
       </div>
 
-      {/* Row 2: Deep Dive Analytics Grid */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-        gap: '0.65rem'
-      }}>
+      {/* Row 2: Balanced 2x2 Bento Analytics Grid (zero orphan gap) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
         {/* Card 1: Time Estimation vs Actual Time Logged */}
-        <div style={{
-          background: 'var(--bg-surface, #ffffff)',
-          borderRadius: '10px',
-          border: '1px solid var(--border-light, #e2e8f0)',
-          padding: '1rem',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.02)'
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-              <Clock size={16} style={{ color: 'var(--task-accent, #6366f1)' }} />
-              <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                Time Estimation & Adherence
+        <div className="crm-saas-card p-3 flex flex-col justify-between">
+          <div className="flex justify-between items-center mb-2">
+            <div className="flex items-center gap-1.5">
+              <Clock size={15} className="text-[var(--task-accent)] shrink-0" />
+              <span className="text-[12.5px] font-bold text-ink">
+                Time Estimation &amp; Adherence
               </span>
             </div>
-            <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
+            <span className="text-[10.5px] text-muted">
               Actual vs Estimated
             </span>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', marginBottom: '0.75rem' }}>
-            <div style={{
-              padding: '0.65rem',
-              borderRadius: '8px',
-              background: 'var(--bg-subtle, #f8fafc)',
-              border: '1px solid var(--border-light, #e2e8f0)'
-            }}>
-              <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontWeight: 500 }}>Planned / Estimated</div>
-              <div style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '0.15rem' }}>
-                {estHours} <span style={{ fontSize: '0.72rem', fontWeight: 400 }}>hrs</span>
+          <div className="grid grid-cols-2 gap-2 mb-2">
+            <div className="p-2 rounded-lg bg-raised border border-solid border-line">
+              <div className="text-[10.5px] text-muted font-medium">Planned / Estimated</div>
+              <div className="text-lg font-bold text-ink mt-0.5 tabular-nums">
+                {estHours} <span className="text-[11px] font-normal text-muted">hrs</span>
               </div>
-              <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)' }}>{stats.totalEstMinutes} mins</div>
+              <div className="text-[10.5px] text-muted tabular-nums">{stats.totalEstMinutes} mins</div>
             </div>
 
-            <div style={{
-              padding: '0.65rem',
-              borderRadius: '8px',
-              background: 'var(--task-accent-bg, #eef2ff)',
-              border: '1px solid var(--task-accent-border, #c7d2fe)'
-            }}>
-              <div style={{ fontSize: '0.7rem', color: 'var(--task-accent, #6366f1)', fontWeight: 600 }}>Actual Logged Time</div>
-              <div style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--task-accent, #6366f1)', marginTop: '0.15rem' }}>
-                {actHours} <span style={{ fontSize: '0.72rem', fontWeight: 400 }}>hrs</span>
+            <div className="p-2 rounded-lg bg-[var(--task-accent-bg)] border border-solid border-[var(--task-accent-border)]">
+              <div className="text-[10.5px] text-[var(--task-accent)] font-semibold">Actual Logged Time</div>
+              <div className="text-lg font-bold text-[var(--task-accent)] mt-0.5 tabular-nums">
+                {actHours} <span className="text-[11px] font-normal">hrs</span>
               </div>
-              <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)' }}>{stats.totalActMinutes} mins</div>
+              <div className="text-[10.5px] text-muted tabular-nums">{stats.totalActMinutes} mins</div>
             </div>
           </div>
 
-          <div style={{
-            padding: '0.5rem 0.75rem',
-            borderRadius: '6px',
-            background: 'var(--bg-subtle, #f8fafc)',
-            fontSize: '0.74rem',
-            color: 'var(--text-secondary)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between'
-          }}>
+          <div className="px-2.5 py-1.5 rounded-lg bg-raised text-[11.5px] text-muted flex items-center justify-between gap-2 tabular-nums">
             <span>Time Variance Status:</span>
-            <strong style={{
-              color: timeDiff >= 0 ? 'var(--task-success, #047857)' : 'var(--task-danger, #b91c1c)'
-            }}>
+            <strong className={timeDiff >= 0 ? 'text-[var(--task-success)]' : 'text-[var(--task-danger)]'}>
               {timeDiff >= 0 ? `+${timeDiff.toFixed(1)} hrs saved or pending` : `${Math.abs(timeDiff).toFixed(1)} hrs overtime`}
             </strong>
           </div>
         </div>
 
         {/* Card 2: Work Source Breakdown (Self vs Inward Tasks) */}
-        <div style={{
-          background: 'var(--bg-surface, #ffffff)',
-          borderRadius: '10px',
-          border: '1px solid var(--border-light, #e2e8f0)',
-          padding: '1rem',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.02)'
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-              <Users size={16} style={{ color: 'var(--task-accent, #6366f1)' }} />
-              <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+        <div className="crm-saas-card p-3 flex flex-col justify-between">
+          <div className="flex justify-between items-center mb-2">
+            <div className="flex items-center gap-1.5">
+              <Users size={15} className="text-[var(--task-accent)] shrink-0" />
+              <span className="text-[12.5px] font-bold text-ink">
                 Work Source: Self vs Inward Tasks
               </span>
             </div>
-            <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
+            <span className="text-[10.5px] text-muted">
               Origin Breakdown
             </span>
           </div>
 
           {/* Stacked Ratio Bar */}
-          <div style={{ marginBottom: '0.85rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', fontWeight: 600, marginBottom: '0.35rem' }}>
-              <span style={{ color: 'var(--task-info, #1c4ea4)' }}>🙋 Self Created ({selfPercent}%)</span>
-              <span style={{ color: 'var(--task-success, #12643b)' }}>👥 Inward / Assigned ({inwardPercent}%)</span>
+          <div className="mb-2.5">
+            <div className="flex justify-between text-[11px] font-semibold mb-1 tabular-nums">
+              <span className="text-[var(--task-info)]">🙋 Self Created ({selfPercent}%)</span>
+              <span className="text-[var(--task-success)]">👥 Inward / Assigned ({inwardPercent}%)</span>
             </div>
-            <div style={{ height: '9px', display: 'flex', borderRadius: '4.5px', overflow: 'hidden', background: 'var(--bg-subtle, #e2e8f0)' }}>
-              <div style={{ width: `${selfPercent}%`, background: 'var(--task-info, #3b82f6)' }} title={`Self: ${stats.selfTasks}`} />
-              <div style={{ width: `${inwardPercent}%`, background: 'var(--task-success, #10b981)' }} title={`Inward: ${stats.inwardTasks}`} />
+            <div className="h-2 flex rounded-full overflow-hidden bg-[var(--task-track)]">
+              <div style={{ width: `${selfPercent}%` }} className="bg-[var(--task-info)] transition-all duration-300" title={`Self: ${stats.selfTasks}`} />
+              <div style={{ width: `${inwardPercent}%` }} className="bg-[var(--task-success)] transition-all duration-300" title={`Inward: ${stats.inwardTasks}`} />
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
-            <div style={{
-              padding: '0.5rem 0.75rem',
-              borderRadius: '8px',
-              background: 'var(--task-info-bg, #eff6ff)',
-              border: '1px solid var(--task-info-border, #bfdbfe)'
-            }}>
-              <div style={{ fontSize: '0.7rem', color: 'var(--task-info, #1d4ed8)', fontWeight: 600 }}>Self Planned</div>
-              <div style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--task-info, #1d4ed8)' }}>
-                {stats.selfTasks} <span style={{ fontSize: '0.7rem', fontWeight: 500 }}>tasks</span>
+          <div className="grid grid-cols-2 gap-2">
+            <div className="px-2.5 py-2 rounded-lg bg-[var(--task-info-bg)] border border-solid border-[var(--task-info-border)]">
+              <div className="text-[10.5px] text-[var(--task-info)] font-semibold">Self Planned</div>
+              <div className="text-lg font-bold text-[var(--task-info)] tabular-nums">
+                {stats.selfTasks} <span className="text-[10.5px] font-medium">tasks</span>
               </div>
             </div>
 
-            <div style={{
-              padding: '0.5rem 0.75rem',
-              borderRadius: '8px',
-              background: 'var(--task-success-bg, #ecfdf5)',
-              border: '1px solid var(--task-success-border, #a7f3d0)'
-            }}>
-              <div style={{ fontSize: '0.7rem', color: 'var(--task-success, #047857)', fontWeight: 600 }}>Given by Others</div>
-              <div style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--task-success, #047857)' }}>
-                {stats.inwardTasks} <span style={{ fontSize: '0.7rem', fontWeight: 500 }}>tasks</span>
+            <div className="px-2.5 py-2 rounded-lg bg-[var(--task-success-bg)] border border-solid border-[var(--task-success-border)]">
+              <div className="text-[10.5px] text-[var(--task-success)] font-semibold">Given by Others</div>
+              <div className="text-lg font-bold text-[var(--task-success)] tabular-nums">
+                {stats.inwardTasks} <span className="text-[10.5px] font-medium">tasks</span>
               </div>
             </div>
           </div>
         </div>
 
         {/* Card 3: Inward Request Channels */}
-        <div style={{
-          background: 'var(--bg-surface, #ffffff)',
-          borderRadius: '10px',
-          border: '1px solid var(--border-light, #e2e8f0)',
-          padding: '1rem',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.02)'
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-              <MessageSquare size={16} style={{ color: 'var(--task-accent, #6366f1)' }} />
-              <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+        <div className="crm-saas-card p-3">
+          <div className="flex justify-between items-center mb-2">
+            <div className="flex items-center gap-1.5">
+              <MessageSquare size={15} className="text-[var(--task-accent)] shrink-0" />
+              <span className="text-[12.5px] font-bold text-ink">
                 Inward Request Channels
               </span>
             </div>
-            <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
+            <span className="text-[10.5px] text-muted">
               How Work Arrives
             </span>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.45rem' }}>
-            <div style={{ padding: '0.45rem 0.5rem', borderRadius: '6px', background: 'var(--bg-subtle, #f8fafc)', border: '1px solid var(--border-light, #e2e8f0)', textAlign: 'center' }}>
-              <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)' }}>🗣️ Verbal</div>
-              <div style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '0.1rem' }}>
+          <div className="grid grid-cols-3 gap-1.5">
+            <div className="p-2 rounded-lg bg-raised border border-solid border-line text-center">
+              <div className="text-[10.5px] text-muted">🗣️ Verbal</div>
+              <div className="text-base font-bold text-ink mt-0.5 tabular-nums">
                 {stats.channels?.VERBAL || 0}
               </div>
             </div>
 
-            <div style={{ padding: '0.45rem 0.5rem', borderRadius: '6px', background: 'var(--task-success-bg, #ecfdf5)', border: '1px solid var(--task-success-border, #a7f3d0)', textAlign: 'center' }}>
-              <div style={{ fontSize: '0.68rem', color: 'var(--task-success, #047857)' }}>💬 WhatsApp</div>
-              <div style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--task-success, #047857)', marginTop: '0.1rem' }}>
+            <div className="p-2 rounded-lg bg-[var(--task-success-bg)] border border-solid border-[var(--task-success-border)] text-center">
+              <div className="text-[10.5px] text-[var(--task-success)]">💬 WhatsApp</div>
+              <div className="text-base font-bold text-[var(--task-success)] mt-0.5 tabular-nums">
                 {stats.channels?.WHATSAPP || 0}
               </div>
             </div>
 
-            <div style={{ padding: '0.45rem 0.5rem', borderRadius: '6px', background: 'var(--bg-subtle, #f8fafc)', border: '1px solid var(--border-light, #e2e8f0)', textAlign: 'center' }}>
-              <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)' }}>🤝 Meeting</div>
-              <div style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '0.1rem' }}>
+            <div className="p-2 rounded-lg bg-raised border border-solid border-line text-center">
+              <div className="text-[10.5px] text-muted">🤝 Meeting</div>
+              <div className="text-base font-bold text-ink mt-0.5 tabular-nums">
                 {stats.channels?.MEETING || 0}
               </div>
             </div>
 
-            <div style={{ padding: '0.45rem 0.5rem', borderRadius: '6px', background: 'var(--bg-subtle, #f8fafc)', border: '1px solid var(--border-light, #e2e8f0)', textAlign: 'center' }}>
-              <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)' }}>📞 Phone</div>
-              <div style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '0.1rem' }}>
+            <div className="p-2 rounded-lg bg-raised border border-solid border-line text-center">
+              <div className="text-[10.5px] text-muted">📞 Phone</div>
+              <div className="text-base font-bold text-ink mt-0.5 tabular-nums">
                 {stats.channels?.PHONE || 0}
               </div>
             </div>
 
-            <div style={{ padding: '0.45rem 0.5rem', borderRadius: '6px', background: 'var(--bg-subtle, #f8fafc)', border: '1px solid var(--border-light, #e2e8f0)', textAlign: 'center' }}>
-              <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)' }}>✉️ Email</div>
-              <div style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '0.1rem' }}>
+            <div className="p-2 rounded-lg bg-raised border border-solid border-line text-center">
+              <div className="text-[10.5px] text-muted">✉️ Email</div>
+              <div className="text-base font-bold text-ink mt-0.5 tabular-nums">
                 {stats.channels?.EMAIL || 0}
               </div>
             </div>
 
-            <div style={{ padding: '0.45rem 0.5rem', borderRadius: '6px', background: 'var(--bg-subtle, #f8fafc)', border: '1px solid var(--border-light, #e2e8f0)', textAlign: 'center' }}>
-              <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)' }}>📌 Other</div>
-              <div style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '0.1rem' }}>
+            <div className="p-2 rounded-lg bg-raised border border-solid border-line text-center">
+              <div className="text-[10.5px] text-muted">📌 Other</div>
+              <div className="text-base font-bold text-ink mt-0.5 tabular-nums">
                 {stats.channels?.OTHER || 0}
               </div>
             </div>
@@ -407,170 +311,64 @@ export default function TaskPlannerDashboardView({
         </div>
 
         {/* Card 4: Priority & Urgency Distribution */}
-        <div style={{
-          background: 'var(--bg-surface, #ffffff)',
-          borderRadius: '10px',
-          border: '1px solid var(--border-light, #e2e8f0)',
-          padding: '1rem',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.02)'
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-              <Flame size={16} style={{ color: 'var(--task-danger, #ef4444)' }} />
-              <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                Priority & Focus Matrix
+        <div className="crm-saas-card p-3">
+          <div className="flex justify-between items-center mb-2">
+            <div className="flex items-center gap-1.5">
+              <Flame size={15} className="text-[var(--task-danger)] shrink-0" />
+              <span className="text-[12.5px] font-bold text-ink">
+                Priority &amp; Focus Matrix
               </span>
             </div>
-            <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
+            <span className="text-[10.5px] text-muted">
               Eisenhower Quadrants
             </span>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.45rem' }}>
+          <div className="grid grid-cols-2 gap-1.5">
             {/* Urgent & Important */}
-            <div style={{
-              padding: '0.5rem 0.65rem',
-              borderRadius: '8px',
-              background: 'var(--task-danger-bg, #fef2f2)',
-              border: '1px solid var(--task-danger-border, #fecaca)'
-            }}>
-              <div style={{ fontSize: '0.68rem', color: 'var(--task-danger, #b91c1c)', fontWeight: 700 }}>
-                🔥 Urgent & Important
+            <div className="px-2.5 py-2 rounded-lg bg-[var(--task-danger-bg)] border border-solid border-[var(--task-danger-border)] flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[11px] text-[var(--task-danger)] font-bold truncate">🔥 Urgent &amp; Important</div>
+                <div className="text-[10px] text-muted">Do First</div>
               </div>
-              <div style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--task-danger, #b91c1c)', marginTop: '0.1rem' }}>
+              <div className="text-lg font-bold text-[var(--task-danger)] tabular-nums shrink-0">
                 {stats.priorities?.URGENT_IMPORTANT || 0}
               </div>
-              <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)' }}>Do First</div>
             </div>
 
             {/* Important Not Urgent */}
-            <div style={{
-              padding: '0.5rem 0.65rem',
-              borderRadius: '8px',
-              background: 'var(--task-info-bg, #eff6ff)',
-              border: '1px solid var(--task-info-border, #bfdbfe)'
-            }}>
-              <div style={{ fontSize: '0.68rem', color: 'var(--task-info, #1d4ed8)', fontWeight: 700 }}>
-                🎯 Important, Not Urgent
+            <div className="px-2.5 py-2 rounded-lg bg-[var(--task-info-bg)] border border-solid border-[var(--task-info-border)] flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[11px] text-[var(--task-info)] font-bold truncate">🎯 Important, Not Urgent</div>
+                <div className="text-[10px] text-muted">Schedule</div>
               </div>
-              <div style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--task-info, #1d4ed8)', marginTop: '0.1rem' }}>
+              <div className="text-lg font-bold text-[var(--task-info)] tabular-nums shrink-0">
                 {stats.priorities?.IMPORTANT_NOT_URGENT || 0}
               </div>
-              <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)' }}>Schedule</div>
             </div>
 
             {/* Urgent Not Important */}
-            <div style={{
-              padding: '0.5rem 0.65rem',
-              borderRadius: '8px',
-              background: 'var(--task-warning-bg, #fffbeb)',
-              border: '1px solid var(--task-warning-border, #fde68a)'
-            }}>
-              <div style={{ fontSize: '0.68rem', color: 'var(--task-warning, #b45309)', fontWeight: 700 }}>
-                ⚡ Urgent, Not Important
+            <div className="px-2.5 py-2 rounded-lg bg-[var(--task-warning-bg)] border border-solid border-[var(--task-warning-border)] flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[11px] text-[var(--task-warning)] font-bold truncate">⚡ Urgent, Not Important</div>
+                <div className="text-[10px] text-muted">Delegate</div>
               </div>
-              <div style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--task-warning, #b45309)', marginTop: '0.1rem' }}>
+              <div className="text-lg font-bold text-[var(--task-warning)] tabular-nums shrink-0">
                 {stats.priorities?.URGENT_NOT_IMPORTANT || 0}
               </div>
-              <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)' }}>Delegate</div>
             </div>
 
             {/* Neither */}
-            <div style={{
-              padding: '0.5rem 0.65rem',
-              borderRadius: '8px',
-              background: 'var(--bg-subtle, #f8fafc)',
-              border: '1px solid var(--border-light, #e2e8f0)'
-            }}>
-              <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary, #64748b)', fontWeight: 700 }}>
-                💤 Low Priority
+            <div className="px-2.5 py-2 rounded-lg bg-raised border border-solid border-line flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[11px] text-muted font-bold truncate">💤 Low Priority</div>
+                <div className="text-[10px] text-muted">Eliminate</div>
               </div>
-              <div style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '0.1rem' }}>
+              <div className="text-lg font-bold text-ink tabular-nums shrink-0">
                 {stats.priorities?.NOT_URGENT_NOT_IMPORTANT || 0}
               </div>
-              <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)' }}>Eliminate</div>
             </div>
           </div>
-        </div>
-      </div>
-
-      {/* Row 3: Quick Navigation Action Bar */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '0.5rem',
-        padding: '0.75rem 1rem',
-        borderRadius: '10px',
-        background: 'var(--bg-surface, #ffffff)',
-        border: '1px solid var(--border-light, #e2e8f0)',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.02)'
-      }}>
-        <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-          Quick Action Shortcuts:
-        </div>
-
-        <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            onClick={() => onTabChange && onTabChange('day')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.35rem',
-              padding: '0.38rem 0.75rem',
-              borderRadius: '6px',
-              border: '1px solid var(--border-light, #cbd5e1)',
-              background: 'var(--bg-subtle, #f8fafc)',
-              color: 'var(--text-primary)',
-              fontSize: '0.76rem',
-              fontWeight: 600,
-              cursor: 'pointer'
-            }}
-          >
-            <Clock size={13} /> Day Time-Block <ArrowRight size={12} />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onTabChange && onTabChange('kanban')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.35rem',
-              padding: '0.38rem 0.75rem',
-              borderRadius: '6px',
-              border: '1px solid var(--border-light, #cbd5e1)',
-              background: 'var(--bg-subtle, #f8fafc)',
-              color: 'var(--text-primary)',
-              fontSize: '0.76rem',
-              fontWeight: 600,
-              cursor: 'pointer'
-            }}
-          >
-            <Layers size={13} /> Kanban Board <ArrowRight size={12} />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onTabChange && onTabChange('table')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.35rem',
-              padding: '0.38rem 0.75rem',
-              borderRadius: '6px',
-              border: '1px solid var(--border-light, #cbd5e1)',
-              background: 'var(--bg-subtle, #f8fafc)',
-              color: 'var(--text-primary)',
-              fontSize: '0.76rem',
-              fontWeight: 600,
-              cursor: 'pointer'
-            }}
-          >
-            <CalendarCheck size={13} /> All Tasks (Table) <ArrowRight size={12} />
-          </button>
         </div>
       </div>
     </div>

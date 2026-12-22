@@ -1,11 +1,11 @@
 'use client';
 
-import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
+import { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import { CRMTabs } from '@/components/common/CRMDesignSystem';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import StandardTablePagination from '@/components/common/StandardTablePagination';
-import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
+import MasterDataTable from '../MasterAdmin/MasterDataTable';
+import styles from '../MasterAdmin/MasterSystem.module.css';
 import { saasDateKey, saasInvoiceTotals, calculateSaasPrice, computeRenewalPeriodDates, resolveSaasInvoicePeriodAndDiscount, SAAS_CYCLE_MONTHS, SAAS_INTERNAL_KEYS, DEFAULT_SAAS_SELLER_PROFILE, normalizeSaasSellerProfile } from '@/lib/saasBilling';
 import {
   ShieldCheck,
@@ -98,36 +98,16 @@ import {
 } from '@/app/actions/saasSignup';
 import PlanPricingCalculator from './PlanPricingCalculator';
 
-
-export function SaasDataTable({ id, children, paginate = true, view, hideToggle = false }) {
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(() => {
-    try { const size = JSON.parse(localStorage.getItem('crmPageNavSettings') || '{}').defaultPageSize; return size === 'All' ? 100000 : (Number(size) || 25); } catch { return 25; }
-  });
-  const table = React.Children.only(children);
-  const sections = React.Children.toArray(table.props.children);
-  const head = sections.find(section => section.type === 'thead');
-  const headerRow = React.Children.toArray(head?.props.children)[0];
-  const headers = React.Children.toArray(headerRow?.props.children);
-  const defaults = Object.fromEntries(headers.map((header, index) => [String(index), Number(header.props.style?.width) || (paginate ? 180 : 120)]));
-  const { colWidths, resizingCol, handleResizeStart, resetColWidth } = useTableColumnResize('saas-columns:' + id, defaults);
-  const body = sections.find(section => section.type === 'tbody');
-  const rows = React.Children.toArray(body?.props.children);
-  const empty = rows.length === 1 && React.Children.toArray(rows[0]?.props.children).some(cell => cell.props?.colSpan > 1);
-  const total = empty ? 0 : rows.length;
-  const currentPage = Math.min(page, Math.max(1, Math.ceil(total / pageSize)));
-  const changeSize = useCallback(size => { setPageSize(size); setPage(1); }, []);
-  const rendered = React.cloneElement(table, { style: { ...table.props.style, tableLayout: 'fixed', minWidth: paginate ? Object.values(colWidths).reduce((a,b) => a+b,0) : '100%' } }, sections.map(section => {
-    if (section.type === 'thead') return React.cloneElement(section, { style: { ...section.props.style, position:'sticky', top:0, zIndex:10 } }, React.cloneElement(headerRow, {}, headers.map((header,index) => React.cloneElement(header, { key:index, style:{...header.props.style, width:colWidths[String(index)], minWidth:70, position:'sticky', top:0, zIndex:10, backgroundColor:'var(--bg-surface)', boxShadow:'inset 0 -1px 0 var(--border-light)' } }, header.props.children, <ColumnResizer colKey={String(index)} isResizing={resizingCol===String(index)} onResizeStart={handleResizeStart} onReset={resetColWidth} />))));
-    if (section.type === 'tbody' && paginate && !empty) return React.cloneElement(section, {}, rows.slice((currentPage-1)*pageSize,currentPage*pageSize));
-    return section;
-  }));
-  return <div data-saas-table={id}>
-    <div style={{overflow:'auto',maxHeight:'calc(100vh - 310px)',minHeight:paginate?'380px':undefined}}>
-      <MobileTableView id={'SaaS/'+id} view={view} hideToggle={hideToggle}>{rendered}</MobileTableView>
+export function SaasDataTable({ id, children, paginate = true, ...options }) {
+  // The invoice sheet is a printable document. Always include every line item.
+  if (!paginate) return <div data-saas-table={id} className="overflow-x-auto">{children}</div>;
+  return (
+    <div data-saas-table={id}>
+      <MasterDataTable id={'SaaS/' + id} storageKey={'saas-columns:' + id} {...options}>
+        {children}
+      </MasterDataTable>
     </div>
-    {paginate && <StandardTablePagination currentPage={currentPage} totalRecords={total} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={changeSize} />}
-  </div>;
+  );
 }
 
 export default function SuperAdminSaasPanel({ initialTab = 'pricing', activeSubTab, onSubTabChange }) {
@@ -135,6 +115,18 @@ export default function SuperAdminSaasPanel({ initialTab = 'pricing', activeSubT
   const [localTab, setActiveTab] = useState(initialTab || 'pricing');
   const activeTab = activeSubTab || localTab;
   const effectiveTab = (activeTab === 'modules' || activeTab === 'telephony') ? 'tenants' : activeTab;
+  // Sidebar navigation can select a tab outside the visible part of the strip.
+  useEffect(() => {
+    const tab = document.getElementById(`saas-master-tab-${activeTab}`);
+    const strip = tab?.parentElement;
+    if (!strip || !strip.clientWidth) return;
+    const bounds = strip.getBoundingClientRect();
+    const item = tab.getBoundingClientRect();
+    if (item.left < bounds.left || item.right > bounds.right) {
+      strip.scrollLeft += item.left - bounds.left - (strip.clientWidth - item.width) / 2;
+    }
+  }, [activeTab]);
+
   const operationRequests = useRef(new Map());
   const operationBusy = useRef(new Set());
   const requestFor = (operation, details) => {
@@ -170,9 +162,10 @@ export default function SuperAdminSaasPanel({ initialTab = 'pricing', activeSubT
   const [statusMessage, setStatusMessage] = useState(null);
   const [pricingView, setPricingView] = useTableViewPreference('SaaS/pricing');
   const [billingView, setBillingView] = useTableViewPreference('SaaS/billing');
+  const [requestView, setRequestView] = useTableViewPreference('SaaS/requests');
 
   // Tenant 360° Cockpit State
-  const [workspaceMode, setWorkspaceMode] = useState('cockpit'); // 'cockpit' | 'directory'
+  const [workspaceView, setWorkspaceMode] = useState('cockpit'); // 'cockpit' | 'directory'
   const [selectedCockpitTenantId, setSelectedCockpitTenantId] = useState(null);
   const [cockpitSubTabState, setCockpitSubTab] = useState(
     initialTab === 'modules' ? 'modules' : initialTab === 'telephony' ? 'telephony' : 'overview'
@@ -198,6 +191,7 @@ export default function SuperAdminSaasPanel({ initialTab = 'pricing', activeSubT
     return () => document.removeEventListener('mousedown', handleOutsideClick);
   }, []);
 
+  const workspaceMode = activeTab === 'modules' || activeTab === 'telephony' ? 'cockpit' : workspaceView;
   const activeCockpitTab = activeTab === 'modules'
     ? 'modules'
     : activeTab === 'telephony'
@@ -1443,120 +1437,82 @@ Thank you for choosing ${sellerProfile.company_name}!`;
       ? deletedTenants
       : activeTenants;
 
+  const pendingCnt = masterInvoices.filter(i => String(i.status || '').toUpperCase() === 'PENDING').length;
+  const expiringCnt = tenants.filter(t => !t.is_master_hq && t.status !== 'DELETED' && t.status !== 'DRAFT' && (t.subscription?.is_expired || t.subscription?.is_expiring_soon || (t.subscription?.days_remaining != null && t.subscription.days_remaining <= 15))).length;
+  const views = [
+    { id: 'pricing', label: 'Pricing Catalog', icon: DollarSign },
+    { id: 'tenants', label: 'Workspaces 360°', icon: Building, count: tenants.length },
+    { id: 'modules', label: 'Modules & Quotas', icon: Sliders },
+    { id: 'telephony', label: 'Telephony & SMTP', icon: Phone },
+    { id: 'billing', label: 'Master Invoices', icon: Receipt, count: masterInvoices.length },
+    { id: 'requests', label: 'Pending Requests', icon: Bell, count: pendingCnt },
+    { id: 'trials', label: 'Trials & Expiry', icon: Clock, count: expiringCnt },
+    { id: 'analytics', label: 'Usage & Matrix', icon: BarChart3 },
+  ];
+
   return (
-    <div style={{ width: '100%', color: 'var(--text-primary)' }}>
-      {/* Top Segmented Tabs Bar */}
-      {(() => {
-        const pendingCnt = masterInvoices.filter(i => String(i.status || '').toUpperCase() === 'PENDING').length;
-        const expiringCnt = tenants.filter(t => !t.is_master_hq && t.status !== 'DELETED' && t.status !== 'DRAFT' && (t.subscription?.is_expired || t.subscription?.is_expiring_soon || (t.subscription?.days_remaining != null && t.subscription.days_remaining <= 15))).length;
-        return (
-          <div style={{ marginBottom: '1.25rem' }}>
-            <CRMTabs
-              id="saas-master"
-              label="SaaS Master views"
-              value={effectiveTab}
-              onChange={handleTabSwitch}
-              items={[
-                { id: 'pricing', label: 'Pricing', icon: DollarSign },
-                { id: 'tenants', label: 'Workspaces 360°', icon: Building, count: tenants.length },
-                { id: 'billing', label: 'All Invoices', icon: Receipt, count: masterInvoices.length },
-                { id: 'requests', label: 'Requests', icon: Bell, count: pendingCnt },
-                { id: 'trials', label: 'Trials & Expiry', icon: Clock, count: expiringCnt },
-                { id: 'analytics', label: 'Matrix', icon: BarChart3 }
-              ]}
-            />
-          </div>
-        );
-      })()}
-
-      {/* Header + Compact KPI Strip */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <h1 style={{ fontSize: '1.28rem', fontWeight: 700, margin: 0 }}>SaaS Master Studio</h1>
-              <span style={{ fontSize: '0.7rem', fontWeight: 700, padding: '0.15rem 0.5rem', borderRadius: '12px', background: '#dbeafe', color: '#1d4ed8' }}>
-                Master Admin
-              </span>
+    <div className={styles.workspace} data-spc-module-theme>
+      <header className="crm-saas-card mb-4">
+        <div className={styles.heading}>
+          <div className="flex items-center gap-3 min-w-0">
+            <span className={styles.symbol}><Building size={22} /></span>
+            <div>
+              <div className="flex items-center flex-wrap gap-2">
+                <h1 className="m-0 text-xl font-bold tracking-tight">SaaS Master</h1>
+                <span className={styles.badge}><ShieldCheck size={13} /> Master Admin</span>
+              </div>
+              <p className="m-0 mt-1 text-sm text-muted">Manage workspace subscriptions, pricing and billing.</p>
             </div>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', margin: '0.15rem 0 0 0' }}>
-              Pricing, client workspaces, module quotas, telephony &amp; GST billing
-            </p>
           </div>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-          <span style={{ fontSize: '0.75rem', fontWeight: 600, padding: '0.32rem 0.65rem', borderRadius: '8px', background: 'var(--bg-surface)', border: '1px solid var(--border-light)' }}>
-            🏢 <strong>{tenants.length}</strong> Workspaces
-          </span>
-          <span style={{ fontSize: '0.75rem', fontWeight: 600, padding: '0.32rem 0.65rem', borderRadius: '8px', background: 'var(--bg-surface)', border: '1px solid var(--border-light)' }}>
-            📦 <strong>{catalog.filter(p => p.is_active !== false).length || 16}</strong> Modules
-          </span>
-          {(() => {
-            const primaryClient = tenants.find(t => !t.is_master_hq && t.tenant_code === 'TNT00002') || tenants.find(t => !t.is_master_hq);
-            return (
-              <span style={{ fontSize: '0.75rem', fontWeight: 600, padding: '0.32rem 0.65rem', borderRadius: '8px', background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0' }}>
-                ★ {primaryClient?.name || 'New Swan Group'} ({primaryClient?.branches?.length || 8}B • {primaryClient?.user_seat_limit || 200}u)
-              </span>
-            );
-          })()}
-          <button
-            onClick={loadData}
-            disabled={loading}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.35rem',
-              padding: '0.38rem 0.8rem',
-              borderRadius: '8px',
-              border: '1px solid var(--border-light)',
-              background: 'var(--bg-surface)',
-              cursor: 'pointer',
-              fontSize: '0.8rem',
-              fontWeight: 600
-            }}
-          >
-            <RefreshCw size={14} className={loading ? 'spin' : ''} /> Refresh
+          <button type="button" onClick={loadData} disabled={loading}
+            className="crm-saas-btn-secondary inline-flex items-center gap-2 px-3 py-2 text-sm cursor-pointer">
+            <RefreshCw size={15} className={loading ? 'spin' : ''} /> Refresh
           </button>
         </div>
-      </div>
+        <CRMTabs id="saas-master" className={styles.tabs} label="SaaS Master views"
+          value={activeTab} onChange={handleTabSwitch} items={views} />
+      </header>
+      <div role="tabpanel" id={`saas-master-panel-${activeTab}`}
+        aria-labelledby={`saas-master-tab-${activeTab}`} className={styles.panel}>
 
       {/* Status Toast */}
       {statusMessage && (
-        <div style={{
-          backgroundColor: statusMessage.isError ? '#fee2e2' : '#ecfdf5',
-          color: statusMessage.isError ? '#991b1b' : '#065f46',
-          border: `1px solid ${statusMessage.isError ? '#fecaca' : '#a7f3d0'}`,
-          padding: '0.75rem 1.25rem',
-          borderRadius: '8px',
-          marginBottom: '1.25rem',
-          fontSize: '0.9rem',
-          fontWeight: 500,
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.5rem'
-        }}>
-          {statusMessage.isError ? <AlertTriangle size={18} /> : <CheckCircle2 size={18} />}
+        <div
+          role={statusMessage.isError ? 'alert' : 'status'}
+          className={`px-5 py-3 rounded-lg mb-5 text-sm font-medium flex items-center gap-2 border border-solid ${
+            statusMessage.isError
+              ? 'bg-red-500/12 text-red-700 dark:text-red-300 border-red-500/25'
+              : 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
+          }`}
+        >
+          {statusMessage.isError ? <AlertTriangle size={18} className="shrink-0" /> : <CheckCircle2 size={18} className="shrink-0" />}
           {statusMessage.text}
         </div>
       )}
 
       {/* TAB 1: PRICING & DISCOUNTS */}
       {activeTab === 'pricing' && (
-        <div>
-          {/* Process Catalog Table */}
-          <div className="card" style={{ padding: '1.5rem', marginBottom: '2rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '1rem' }}>
-              <div>
-                <h2 style={{ fontSize: '1.15rem', fontWeight: 600, margin: 0 }}>
-                  {catalog.length} Business Modules — Monthly Rate Editor (₹ / User / Mo)
-                </h2>
-                <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', margin: '0.2rem 0 0 0' }}>
-                  Any price adjustments made here will immediately reflect in the pricing calculator and client invoices.
-                </p>
+        <div className="flex flex-col min-w-0 gap-4">
+          <dl className={`${styles.statGrid} m-0`}>
+            {[
+              [Building, 'Workspaces', tenants.length],
+              [Sliders, 'Active modules', catalog.filter(item => item.is_active !== false).length],
+              [Calendar, 'Billing cycles', cycles.length],
+              [Clock, 'Expired or due in 15 days', expiringCnt],
+            ].map(([Icon, label, value]) => (
+              <div key={label} className={styles.stat}>
+                <dt className="flex items-center gap-2 min-w-0"><span className={styles.symbol}><Icon size={18} /></span>{label}</dt>
+                <dd className="shrink-0 tabular-nums">{loading ? '…' : value}</dd>
               </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+            ))}
+          </dl>
+          <div className="crm-saas-card p-4 sm:p-5">
+            <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
+              <div>
+                <h2 className="m-0 text-base font-bold">Monthly module rates</h2>
+                <p className="mt-1 mb-0 text-sm text-muted">Saved rates apply to the pricing calculator and client invoices.</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 ml-auto">
                 <button
                   type="button"
                   onClick={() => {
@@ -1568,146 +1524,100 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                     setNewModDesc('');
                     setNewModRate(99);
                   }}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.45rem',
-                    backgroundColor: '#4338ca',
-                    color: '#ffffff',
-                    padding: '0.55rem 1.15rem',
-                    borderRadius: '8px',
-                    border: 'none',
-                    fontWeight: 700,
-                    fontSize: '0.86rem',
-                    cursor: 'pointer',
-                    boxShadow: '0 2px 6px rgba(67, 56, 202, 0.25)'
-                  }}
+                  className="crm-saas-btn-primary inline-flex items-center gap-2 px-3 py-2 text-sm cursor-pointer"
                 >
-                  <PlusCircle size={16} /> + Add New Business Module
+                  <PlusCircle size={16} /> Add module
                 </button>
                 <TableViewToggle view={pricingView} onChange={setPricingView} style={{ marginLeft: 0 }} />
               </div>
             </div>
 
-            <div style={{ overflowX: 'auto' }}>
-              <SaasDataTable id="pricing" view={pricingView} hideToggle={true}><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.9rem' }}>
+            <SaasDataTable id="pricing" label="Monthly module rates" view={pricingView} hideToggle
+              widths={[150, 180, 145, 225, 172, 122]} minWidths={[90, 110, 95, 120, 145]}>
+              <table className="text-sm text-left">
                 <thead>
-                  <tr style={{ borderBottom: '1px solid var(--border-light)', textAlign: 'left', color: 'var(--text-secondary)' }}>
-                    <th style={{ padding: '0.75rem 1rem' }}>Code</th>
-                    <th style={{ padding: '0.75rem 1rem' }}>Module Name</th>
-                    <th style={{ padding: '0.75rem 1rem' }}>Category</th>
-                    <th style={{ padding: '0.75rem 1rem' }}>Description</th>
-                    <th style={{ padding: '0.75rem 1rem', width: '200px' }}>Rate (₹ / User / Mo)</th>
-                    <th style={{ padding: '0.75rem 1rem', width: '120px' }}>Action</th>
+                  <tr className="border-0 border-b border-solid border-line text-left text-muted">
+                    <th className="px-4 py-3">Code</th>
+                    <th className="px-4 py-3">Module Name</th>
+                    <th className="px-4 py-3">Category</th>
+                    <th className="px-4 py-3">Description</th>
+                    <th className="px-4 py-3 w-[200px]">Rate (₹ / User / Mo)</th>
+                    <th className="px-4 py-3 w-[120px]">Action</th>
                   </tr>
                 </thead>
                 <tbody>
                   {catalog.map(item => (
-                    <tr key={item.process_code} style={{ borderBottom: '1px solid var(--border-light)' }}>
-                      <td style={{ padding: '0.75rem 1rem', fontFamily: 'monospace', fontWeight: 600, fontSize: '0.82rem' }}>
+                    <tr key={item.process_code} className="border-0 border-b border-solid border-line">
+                      <td className="px-4 py-3 font-mono font-semibold text-[13px] text-ink">
                         {item.process_code}
                       </td>
-                      <td style={{ padding: '0.75rem 1rem', fontWeight: 600 }}>
+                      <td className="px-4 py-3 font-semibold text-ink">
                         {item.display_name}
                       </td>
-                      <td style={{ padding: '0.75rem 1rem' }}>
-                        <span style={{ fontSize: '0.75rem', padding: '0.2rem 0.5rem', borderRadius: '6px', background: 'var(--bg-muted)' }}>
+                      <td className="px-4 py-3">
+                        <span className="text-xs px-2 py-0.5 rounded-md bg-raised border border-solid border-line text-muted font-medium">
                           {item.category}
                         </span>
                       </td>
-                      <td style={{ padding: '0.75rem 1rem', color: 'var(--text-secondary)', fontSize: '0.82rem' }}>
+                      <td className="px-4 py-3 text-muted text-[13px]">
                         {item.description}
                       </td>
-                      <td style={{ padding: '0.75rem 1rem' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                          <span style={{ fontWeight: 600 }}>₹</span>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-semibold text-ink">₹</span>
                           <input
                             type="number"
                             value={customRates[item.process_code] ?? item.monthly_rate_per_user}
                             onChange={(e) => setCustomRates({ ...customRates, [item.process_code]: Number(e.target.value) })}
-                            style={{
-                              width: '100px',
-                              padding: '0.4rem 0.6rem',
-                              borderRadius: '6px',
-                              border: '1px solid var(--border-light)',
-                              background: 'var(--bg-surface)',
-                              fontSize: '0.9rem',
-                              fontWeight: 600
-                            }}
+                            aria-label={`Monthly rate for ${item.display_name}`}
+                            className="crm-saas-input w-full min-w-0 px-2 py-1.5 text-sm font-semibold tabular-nums border border-solid border-line-strong"
                           />
                         </div>
                       </td>
-                      <td style={{ padding: '0.75rem 1rem' }}>
+                      <td className="px-4 py-3">
                         <button
                           onClick={() => handleSavePrice(item.process_code)}
                           disabled={savingCode === item.process_code}
-                          style={{
-                            padding: '0.4rem 0.8rem',
-                            borderRadius: '6px',
-                            border: 'none',
-                            background: '#2563eb',
-                            color: '#fff',
-                            fontSize: '0.8rem',
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '0.3rem'
-                          }}
+                          aria-label={`Save rate for ${item.display_name}`}
+                          className="crm-saas-btn-primary inline-flex items-center gap-1 px-2.5 py-2 text-xs border-0 cursor-pointer"
                         >
                           <Save size={13} /> {savingCode === item.process_code ? 'Saving...' : 'Save'}
                         </button>
                       </td>
                     </tr>
                   ))}
+                  {!catalog.length && <tr><td colSpan={6} className="text-center text-muted py-8">
+                    {loading ? 'Loading module rates…' : 'No modules to display.'}
+                  </td></tr>}
                 </tbody>
-              </table></SaasDataTable>
-            </div>
+              </table>
+            </SaasDataTable>
           </div>
 
           {/* Billing Cycle Discounts */}
-          <div className="card" style={{ padding: '1.5rem' }}>
-            <h2 style={{ fontSize: '1.15rem', fontWeight: 600, marginBottom: '0.5rem' }}>
-              Billing Cycles & Discount Percentage (%)
-            </h2>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '1.25rem' }}>
-              Tenants selecting longer billing commitments automatically receive these cycle discounts.
-            </p>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem' }}>
+          <div className="crm-saas-card p-4 sm:p-5">
+            <h2 className="m-0 text-base font-bold">Billing cycle discounts</h2>
+            <p className="mt-1 mb-4 text-sm text-muted">Set the percentage discount for each billing period.</p>
+            <div className={styles.fields}>
               {cycles.map(cycle => (
-                <div key={cycle.cycle_code} style={{ padding: '1rem', borderRadius: '10px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)' }}>
-                  <div style={{ fontWeight: 600, marginBottom: '0.5rem' }}>{cycle.display_name}</div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <div style={{ position: 'relative', flex: 1 }}>
+                <div key={cycle.cycle_code} className="bg-raised rounded-xl border border-solid border-line p-4">
+                  <div className="font-semibold text-sm mb-2">{cycle.display_name}</div>
+                  <div className="flex items-center gap-2">
+                    <div className="relative flex-1 min-w-0">
                       <input
                         type="number"
                         value={discountInputs[cycle.cycle_code] ?? cycle.discount_percent}
                         onChange={(e) => setDiscountInputs({ ...discountInputs, [cycle.cycle_code]: Number(e.target.value) })}
-                        style={{
-                          width: '100%',
-                          padding: '0.45rem 2rem 0.45rem 0.65rem',
-                          borderRadius: '6px',
-                          border: '1px solid var(--border-light)',
-                          background: 'var(--bg-surface)',
-                          fontWeight: 600
-                        }}
+                        aria-label={`Discount for ${cycle.display_name}`}
+                        className="crm-saas-input w-full py-2 pl-3 pr-8 font-semibold text-sm tabular-nums"
                       />
-                      <Percent size={14} style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
+                      <Percent size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                     </div>
                     <button
                       onClick={() => handleSaveDiscount(cycle.cycle_code)}
                       disabled={savingCode === cycle.cycle_code}
-                      style={{
-                        padding: '0.45rem 0.85rem',
-                        borderRadius: '6px',
-                        border: 'none',
-                        background: '#10b981',
-                        color: '#fff',
-                        fontSize: '0.8rem',
-                        fontWeight: 600,
-                        cursor: 'pointer'
-                      }}
+                      aria-label={`Update discount for ${cycle.display_name}`}
+                      className="crm-saas-btn-secondary text-sm px-3 py-2 cursor-pointer"
                     >
                       {savingCode === cycle.cycle_code ? 'Saving...' : 'Update'}
                     </button>
@@ -1736,7 +1646,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
           const nextSub = targetSubTab || activeCockpitTab || 'overview';
           setCockpitSubTab(nextSub);
           if (activeTab === 'modules' || activeTab === 'telephony') {
-            setActiveTab('tenants');
+            handleTabSwitch('tenants');
           }
           if (nextSub === 'users') {
             loadCockpitUsers(t.id);
@@ -1744,7 +1654,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
         };
 
         return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <div className="flex flex-col gap-4">
           {/* Pending New Tenant Workspace Approvals Queue (3-Day / 3-Seat Trial) */}
           {(() => {
             const pendingSignups = signupRequests.filter(r => r.status === 'PENDING_APPROVAL');
@@ -1752,23 +1662,33 @@ Thank you for choosing ${sellerProfile.company_name}!`;
               ? `${window.location.origin}/workspace-signup`
               : 'https://app.supujacreations.com/workspace-signup';
             return (
-              <div className="card" style={{ padding: '0.9rem 1.1rem', border: pendingSignups.length > 0 ? '1px solid #f59e0b' : '1px solid var(--border-light)', background: pendingSignups.length > 0 ? '#fffbeb' : 'var(--bg-surface)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
-                    <span style={{ fontWeight: 800, fontSize: '0.9rem', color: '#0f172a', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                      <Users size={16} color={pendingSignups.length > 0 ? '#d97706' : '#2563eb'} />
+              <div
+                className={`crm-saas-card min-w-0 ${styles.compact} px-4 py-3.5 border border-solid ${
+                  pendingSignups.length > 0 ? 'border-amber-500/45 bg-amber-500/10' : 'border-line bg-surface'
+                }`}
+              >
+                <div className="flex justify-between items-center flex-wrap gap-2.5">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-extrabold text-sm text-ink inline-flex items-center gap-1.5">
+                      <Users size={16} className={pendingSignups.length > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-blue-600 dark:text-blue-400'} />
                       New Tenant Trial Requests (Manual Approval)
                     </span>
-                    <span style={{ fontSize: '0.72rem', fontWeight: 800, padding: '0.15rem 0.55rem', borderRadius: '999px', background: pendingSignups.length > 0 ? '#f59e0b' : '#e2e8f0', color: pendingSignups.length > 0 ? '#ffffff' : '#334155' }}>
+                    <span
+                      className={`text-[11.5px] font-extrabold px-2 py-0.5 rounded-full tabular-nums ${
+                        pendingSignups.length > 0
+                          ? 'bg-amber-500 text-white'
+                          : 'bg-slate-500/15 text-slate-700 dark:text-slate-300'
+                      }`}
+                    >
                       {pendingSignups.length} Pending
                     </span>
                     {signupMigrationPending && (
-                      <span style={{ fontSize: '0.72rem', color: '#b45309', fontWeight: 700 }}>
+                      <span className="text-[11.5px] text-amber-700 dark:text-amber-300 font-bold">
                         (Apply migration 76 in Supabase)
                       </span>
                     )}
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                  <div className="flex items-center gap-2 flex-wrap">
                     <button
                       type="button"
                       onClick={() => {
@@ -1778,17 +1698,17 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                           setTimeout(() => setCopiedSignupLink(false), 2000);
                         } catch { /* ignore */ }
                       }}
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.35rem 0.65rem', borderRadius: '7px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#1e3a8a', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer' }}
+                      className="crm-saas-btn-secondary inline-flex items-center gap-1.5 px-2.5 py-1.5 text-blue-700 dark:text-blue-300 text-xs font-bold border border-solid border-line-strong cursor-pointer"
                       title={publicSignupUrl}
                     >
-                      {copiedSignupLink ? <CheckCircle2 size={13} color="#059669" /> : <Copy size={13} />}
+                      {copiedSignupLink ? <CheckCircle2 size={13} className="text-emerald-600 dark:text-emerald-400" /> : <Copy size={13} />}
                       {copiedSignupLink ? 'Signup Link Copied' : 'Copy /workspace-signup Link'}
                     </button>
                     <button
                       type="button"
                       onClick={loadSignupRequests}
                       disabled={loadingSignups}
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.35rem 0.65rem', borderRadius: '7px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', fontSize: '0.74rem', fontWeight: 600, cursor: 'pointer' }}
+                      className="crm-saas-btn-secondary inline-flex items-center gap-1.5 px-2.5 py-1.5 text-ink text-xs font-semibold border border-solid border-line-strong cursor-pointer"
                     >
                       <RefreshCw size={12} className={loadingSignups ? 'animate-spin' : ''} /> Refresh
                     </button>
@@ -1796,28 +1716,28 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                 </div>
 
                 {pendingSignups.length > 0 && (
-                  <div style={{ marginTop: '0.75rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: '0.6rem' }}>
+                  <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(min(100%,290px),1fr))] gap-2.5">
                     {pendingSignups.map(req => (
-                      <div key={req.id} style={{ background: '#ffffff', border: '1px solid #fcd34d', borderRadius: '9px', padding: '0.75rem 0.85rem', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
-                          <div>
-                            <div style={{ fontWeight: 800, fontSize: '0.88rem', color: '#0f172a' }}>{req.company_name}</div>
-                            <div style={{ fontSize: '0.74rem', color: '#475569' }}>{req.admin_name} • {req.admin_mobile}</div>
-                            <div style={{ fontSize: '0.73rem', color: '#3730a3' }}>{req.admin_email}</div>
+                      <div key={req.id} className="bg-surface border border-solid border-amber-500/35 rounded-lg px-3.5 py-3 flex flex-col gap-1.5">
+                        <div className="flex justify-between items-start gap-2">
+                          <div className="min-w-0">
+                            <div className="font-extrabold text-sm text-ink">{req.company_name}</div>
+                            <div className="text-xs text-muted tabular-nums">{req.admin_name} • {req.admin_mobile}</div>
+                            <div className="text-xs text-indigo-700 dark:text-indigo-300 truncate">{req.admin_email}</div>
                           </div>
-                          <span style={{ fontSize: '0.68rem', fontWeight: 800, padding: '0.14rem 0.45rem', borderRadius: '6px', background: '#fef3c7', color: '#92400e', whiteSpace: 'nowrap' }}>
+                          <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-solid border-amber-500/25 whitespace-nowrap tabular-nums">
                             {req.trial_days || 3}d / {req.requested_seats || 3}u
                           </span>
                         </div>
-                        <div style={{ fontSize: '0.7rem', color: '#64748b' }}>
+                        <div className="text-[11px] text-muted">
                           Modules: {(Array.isArray(req.requested_modules) ? req.requested_modules : []).join(', ') || 'None'}
                         </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.25rem', gap: '0.4rem' }}>
-                          <span style={{ fontSize: '0.68rem', color: '#64748b' }}>{formatIstTimeShort(req.created_at)} IST</span>
+                        <div className="flex justify-between items-center mt-1 gap-1.5">
+                          <span className="text-[11px] text-muted tabular-nums">{formatIstTimeShort(req.created_at)} IST</span>
                           <button
                             type="button"
                             onClick={() => handleOpenSignupReview(req)}
-                            style={{ padding: '0.32rem 0.7rem', borderRadius: '6px', border: 'none', background: '#059669', color: '#ffffff', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer' }}
+                            className="px-3 py-1.5 rounded-md border-0 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer transition-colors"
                           >
                             Review &amp; Approve
                           </button>
@@ -1831,83 +1751,69 @@ Thank you for choosing ${sellerProfile.company_name}!`;
           })()}
 
           {/* Top Scalable Workspace Selector Bar (Searchable Combobox + Directory Switcher) */}
-          <div className="card" style={{ padding: '0.85rem 1.1rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.65rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap', flex: '1 1 420px' }}>
+          <div className={`crm-saas-card min-w-0 ${styles.compact} px-4 py-3.5`}>
+            <div className="flex justify-between items-center flex-wrap gap-2.5">
+              <div className="flex items-center gap-2 flex-wrap flex-[1_1_420px]">
                 <button
                   type="button"
                   onClick={() => {
                     setTenantPickerOpen(false);
+                    if (activeTab === 'modules' || activeTab === 'telephony') handleTabSwitch('tenants');
                     setWorkspaceMode('directory');
                   }}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.35rem',
-                    padding: '0.46rem 0.85rem',
-                    borderRadius: '8px',
-                    border: workspaceMode === 'directory' ? '1px solid #1e1b4b' : '1px solid #cbd5e1',
-                    background: workspaceMode === 'directory' ? '#1e1b4b' : '#ffffff',
-                    color: workspaceMode === 'directory' ? '#ffffff' : '#334155',
-                    fontSize: '0.8rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    whiteSpace: 'nowrap'
-                  }}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-solid text-xs font-bold cursor-pointer whitespace-nowrap tabular-nums transition-colors ${
+                    workspaceMode === 'directory'
+                      ? 'border-indigo-950 bg-indigo-950 text-white'
+                      : 'border-line-strong bg-surface text-ink hover:bg-raised'
+                  }`}
                 >
                   📋 All Workspaces ({tenants.length})
                 </button>
 
                 {/* Scalable Searchable Workspace Dropdown (Supports 1 to 1,000+ Tenants) */}
-                <div ref={tenantPickerRef} style={{ position: 'relative', flex: '1 1 280px', maxWidth: '460px' }}>
+                <div ref={tenantPickerRef} className="relative flex-[1_1_280px] max-w-[460px]">
                   <button
                     type="button"
                     onClick={() => {
                       setTenantPickerOpen(prev => !prev);
                       setTenantPickerQuery('');
                     }}
-                    style={{
-                      width: '100%',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '0.5rem',
-                      padding: '0.46rem 0.85rem',
-                      borderRadius: '9px',
-                      border: workspaceMode === 'cockpit' ? '2px solid #4338ca' : '1px solid #cbd5e1',
-                      background: workspaceMode === 'cockpit' ? '#eef2ff' : '#ffffff',
-                      color: '#0f172a',
-                      fontSize: '0.82rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      textAlign: 'left'
-                    }}
+                    className={`w-full flex items-center justify-between gap-2 px-3.5 py-2 rounded-lg border-solid text-ink text-[13px] font-bold cursor-pointer text-left transition-colors ${
+                      workspaceMode === 'cockpit'
+                        ? 'border-2 border-accent bg-indigo-500/10'
+                        : 'border border-line-strong bg-surface hover:bg-raised'
+                    }`}
                   >
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', minWidth: 0, overflow: 'hidden' }}>
-                      <Search size={14} color="#4338ca" style={{ flexShrink: 0 }} />
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <span className="inline-flex items-center gap-2 min-w-0 overflow-hidden">
+                      <Search size={14} className="text-accent shrink-0" />
+                      <span className="overflow-hidden text-ellipsis whitespace-nowrap">
                         {selectedTenant ? `${selectedTenant.is_master_hq ? '👑 ' : '🏢 '}${selectedTenant.name}` : 'Select Workspace...'}
                       </span>
                       {selectedTenant?.tenant_code && (
-                        <span style={{ fontSize: '0.68rem', fontFamily: 'monospace', padding: '1px 5px', borderRadius: '4px', background: '#c7d2fe', color: '#1e1b4b', flexShrink: 0 }}>
+                        <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 shrink-0 tabular-nums">
                           {selectedTenant.tenant_code}
                         </span>
                       )}
                       {selectedTenant?.status && (
-                        <span style={{
-                          fontSize: '0.64rem',
-                          fontWeight: 800,
-                          padding: '1px 6px',
-                          borderRadius: '999px',
-                          flexShrink: 0,
-                          background: selectedTenant.is_master_hq ? '#dcfce7' : (selectedTenant.status === 'EXPIRED' || selectedTenant.subscription?.is_expired) ? '#fee2e2' : selectedTenant.status === 'TRIAL' ? '#fef3c7' : '#dcfce7',
-                          color: selectedTenant.is_master_hq ? '#15803d' : (selectedTenant.status === 'EXPIRED' || selectedTenant.subscription?.is_expired) ? '#b91c1c' : selectedTenant.status === 'TRIAL' ? '#b45309' : '#15803d'
-                        }}>
+                        <span
+                          className={`text-[10.5px] font-extrabold px-1.5 py-0.5 rounded-full shrink-0 ${
+                            selectedTenant.is_master_hq
+                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                              : (selectedTenant.status === 'EXPIRED' || selectedTenant.subscription?.is_expired)
+                                ? 'bg-red-500/15 text-red-700 dark:text-red-300'
+                                : selectedTenant.status === 'TRIAL'
+                                  ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                  : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                          }`}
+                        >
                           {selectedTenant.is_master_hq ? 'HQ' : selectedTenant.status}
                         </span>
                       )}
                     </span>
-                    <ChevronDown size={15} color="#4338ca" style={{ flexShrink: 0, transform: tenantPickerOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s ease' }} />
+                    <ChevronDown
+                      size={15}
+                      className={`text-accent shrink-0 transition-transform duration-150 ${tenantPickerOpen ? 'rotate-180' : ''}`}
+                    />
                   </button>
 
                   {tenantPickerOpen && (() => {
@@ -1928,39 +1834,20 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                     });
 
                     return (
-                      <div style={{
-                        position: 'absolute',
-                        top: 'calc(100% + 6px)',
-                        left: 0,
-                        width: 'min(480px, 92vw)',
-                        background: '#ffffff',
-                        border: '1px solid #cbd5e1',
-                        borderRadius: '12px',
-                        boxShadow: '0 20px 40px -12px rgba(15, 23, 42, 0.22)',
-                        zIndex: 120,
-                        overflow: 'hidden'
-                      }}>
-                        <div style={{ padding: '0.65rem', borderBottom: '1px solid #e2e8f0', background: '#f8fafc', display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-                          <div style={{ position: 'relative' }}>
-                            <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#64748b' }} />
+                      <div className="absolute top-[calc(100%+6px)] left-0 w-[min(480px,92vw)] bg-surface border border-solid border-line-strong rounded-xl shadow-[0_20px_40px_-12px_rgba(15,23,42,0.22)] z-[120] overflow-hidden">
+                        <div className="p-2.5 border-0 border-b border-solid border-line bg-raised flex flex-col gap-2">
+                          <div className="relative">
+                            <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                             <input
                               type="text"
                               autoFocus
                               value={tenantPickerQuery}
                               onChange={(e) => setTenantPickerQuery(e.target.value)}
                               placeholder="Search company name, TNT code, admin email..."
-                              style={{
-                                width: '100%',
-                                padding: '0.45rem 0.7rem 0.45rem 2rem',
-                                borderRadius: '8px',
-                                border: '1px solid #cbd5e1',
-                                fontSize: '0.82rem',
-                                background: '#ffffff',
-                                color: '#0f172a'
-                              }}
+                              className="crm-saas-input w-full py-2 pr-3 pl-8 text-[13px] text-ink border border-solid border-line-strong"
                             />
                           </div>
-                          <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap' }}>
+                          <div className="flex gap-1.5 flex-wrap">
                             {[
                               { id: 'ALL', label: 'All' },
                               { id: 'ACTIVE', label: 'Active' },
@@ -1972,16 +1859,11 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                                 key={f.id}
                                 type="button"
                                 onClick={() => setTenantPickerStatus(f.id)}
-                                style={{
-                                  padding: '0.2rem 0.55rem',
-                                  borderRadius: '999px',
-                                  border: tenantPickerStatus === f.id ? '1px solid #4338ca' : '1px solid #cbd5e1',
-                                  background: tenantPickerStatus === f.id ? '#4338ca' : '#ffffff',
-                                  color: tenantPickerStatus === f.id ? '#ffffff' : '#475569',
-                                  fontSize: '0.7rem',
-                                  fontWeight: 700,
-                                  cursor: 'pointer'
-                                }}
+                                className={`px-2.5 py-0.5 rounded-full border border-solid text-[11px] font-bold cursor-pointer transition-colors ${
+                                  tenantPickerStatus === f.id
+                                    ? 'border-accent bg-accent text-white'
+                                    : 'border-line-strong bg-surface text-muted hover:text-ink'
+                                }`}
                               >
                                 {f.label}
                               </button>
@@ -1989,9 +1871,9 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                           </div>
                         </div>
 
-                        <div style={{ maxHeight: '320px', overflowY: 'auto' }}>
+                        <div className="max-h-[320px] overflow-y-auto">
                           {pickerList.length === 0 ? (
-                            <div style={{ padding: '1.25rem', textAlign: 'center', fontSize: '0.8rem', color: '#64748b' }}>
+                            <div className="p-5 text-center text-xs text-muted">
                               No workspace matches &quot;{tenantPickerQuery}&quot;.
                             </div>
                           ) : pickerList.map(item => {
@@ -2005,42 +1887,34 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                                   openTenantKundli(item);
                                   setTenantPickerOpen(false);
                                 }}
-                                style={{
-                                  width: '100%',
-                                  textAlign: 'left',
-                                  padding: '0.58rem 0.85rem',
-                                  border: 'none',
-                                  borderBottom: '1px solid #f1f5f9',
-                                  background: isCurrent ? '#eef2ff' : '#ffffff',
-                                  cursor: 'pointer',
-                                  display: 'flex',
-                                  justifyContent: 'space-between',
-                                  alignItems: 'center',
-                                  gap: '0.5rem'
-                                }}
+                                className={`w-full text-left px-3.5 py-2.5 border-0 border-b border-solid border-line cursor-pointer flex justify-between items-center gap-2 transition-colors ${
+                                  isCurrent ? 'bg-indigo-500/12' : 'bg-surface hover:bg-raised'
+                                }`}
                               >
-                                <div style={{ minWidth: 0 }}>
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-                                    <span style={{ fontWeight: 700, fontSize: '0.82rem', color: '#0f172a' }}>
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className="font-bold text-[13px] text-ink">
                                       {item.is_master_hq ? '👑' : '🏢'} {item.name}
                                     </span>
-                                    <span style={{ fontSize: '0.67rem', fontFamily: 'monospace', padding: '1px 5px', borderRadius: '4px', background: '#e0e7ff', color: '#3730a3', fontWeight: 700 }}>
+                                    <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-bold tabular-nums">
                                       {item.tenant_code}
                                     </span>
                                   </div>
-                                  <div style={{ fontSize: '0.71rem', color: '#64748b', marginTop: '2px' }}>
+                                  <div className="text-[11.5px] text-muted mt-0.5 tabular-nums">
                                     {item.primary_contact_email || '—'} • {item.active_users_count}/{item.user_seat_limit} Users
                                   </div>
                                 </div>
-                                <span style={{
-                                  fontSize: '0.65rem',
-                                  fontWeight: 800,
-                                  padding: '2px 7px',
-                                  borderRadius: '999px',
-                                  flexShrink: 0,
-                                  background: item.is_master_hq ? '#dcfce7' : isExp ? '#fee2e2' : item.status === 'TRIAL' ? '#fef3c7' : '#dcfce7',
-                                  color: item.is_master_hq ? '#15803d' : isExp ? '#b91c1c' : item.status === 'TRIAL' ? '#b45309' : '#15803d'
-                                }}>
+                                <span
+                                  className={`text-[10.5px] font-extrabold px-2 py-0.5 rounded-full shrink-0 ${
+                                    item.is_master_hq
+                                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                      : isExp
+                                        ? 'bg-red-500/15 text-red-700 dark:text-red-300'
+                                        : item.status === 'TRIAL'
+                                          ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                          : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                  }`}
+                                >
                                   {item.is_master_hq ? 'HQ' : item.status}
                                 </span>
                               </button>
@@ -2053,16 +1927,17 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+              <div className="flex items-center gap-2 flex-wrap">
                 {(draftTenants.length > 0 || deletedTenants.length > 0) && (
                   <button
                     type="button"
                     onClick={() => {
                       setTenantPickerOpen(false);
+                      if (activeTab === 'modules' || activeTab === 'telephony') handleTabSwitch('tenants');
                       setWorkspaceMode('directory');
                       setWorkspaceSubTab(draftTenants.length > 0 ? 'draft' : 'deleted');
                     }}
-                    style={{ padding: '0.44rem 0.72rem', borderRadius: '8px', border: '1px dashed #cbd5e1', background: '#fff', color: '#64748b', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}
+                    className="crm-saas-btn-secondary px-3 py-2 text-muted text-xs font-semibold border border-solid border-line-strong cursor-pointer whitespace-nowrap tabular-nums"
                   >
                     📝 Drafts ({draftTenants.length}) • 🗑️ ({deletedTenants.length})
                   </button>
@@ -2075,20 +1950,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                     setCreateError(null);
                     setCreateSuccess(null);
                   }}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.4rem',
-                    backgroundColor: '#4338ca',
-                    color: '#ffffff',
-                    padding: '0.46rem 0.95rem',
-                    borderRadius: '8px',
-                    border: 'none',
-                    fontWeight: 700,
-                    fontSize: '0.82rem',
-                    cursor: 'pointer',
-                    whiteSpace: 'nowrap'
-                  }}
+                  className="crm-saas-btn-primary inline-flex items-center gap-1.5 px-4 py-2 font-bold text-[13px] border-0 cursor-pointer whitespace-nowrap"
                 >
                   <PlusCircle size={15} /> + Create Client Workspace
                 </button>
@@ -2120,46 +1982,47 @@ Thank you for choosing ${sellerProfile.company_name}!`;
             const cachedUsers = cockpitUsersMap[t.id] || { active: [], held: [] };
 
             return (
-              <div className="card" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div className={`crm-saas-card min-w-0 ${styles.compact} p-5 flex flex-col gap-4`}>
                 {/* Selected Tenant Top Banner */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.85rem', paddingBottom: '0.9rem', borderBottom: '1px solid var(--border-light)' }}>
+                <div className="flex justify-between items-start flex-wrap gap-3.5 pb-3.5 border-0 border-b border-solid border-line">
                   <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                      <h2 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, color: '#0f172a' }}>{t.name}</h2>
-                      <span style={{ fontSize: '0.74rem', fontFamily: 'monospace', fontWeight: 700, padding: '2px 7px', borderRadius: '6px', background: '#e0e7ff', color: '#3730a3', border: '1px solid #c7d2fe' }}>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h2 className="m-0 text-xl font-extrabold text-ink">{t.name}</h2>
+                      <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-solid border-indigo-500/25 tabular-nums">
                         {t.tenant_code}
                       </span>
-                      <span style={{
-                        fontSize: '0.72rem',
-                        fontWeight: 800,
-                        padding: '2px 9px',
-                        borderRadius: '999px',
-                        background: (t.status === 'EXPIRED' || sub?.is_expired) ? '#fee2e2' : t.status === 'TRIAL' ? '#fef3c7' : '#dcfce7',
-                        color: (t.status === 'EXPIRED' || sub?.is_expired) ? '#b91c1c' : t.status === 'TRIAL' ? '#b45309' : '#15803d'
-                      }}>
+                      <span
+                        className={`text-[11.5px] font-extrabold px-2.5 py-0.5 rounded-full ${
+                          (t.status === 'EXPIRED' || sub?.is_expired)
+                            ? 'bg-red-500/15 text-red-700 dark:text-red-300'
+                            : t.status === 'TRIAL'
+                              ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                              : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                        }`}
+                      >
                         {t.status}
                       </span>
                     </div>
-                    <div style={{ fontSize: '0.8rem', color: '#475569', marginTop: '0.28rem', display: 'flex', gap: '0.9rem', flexWrap: 'wrap' }}>
-                      {t.primary_contact_email && <span>✉️ <strong>{t.primary_contact_email}</strong></span>}
-                      {t.primary_contact_mobile && <span>📱 {t.primary_contact_mobile}</span>}
-                      <span>🏢 {(t.branches || []).length} Branch{(t.branches || []).length === 1 ? '' : 'es'}</span>
+                    <div className="text-[13px] text-muted mt-1 flex gap-3.5 flex-wrap">
+                      {t.primary_contact_email && <span>✉️ <strong className="text-ink">{t.primary_contact_email}</strong></span>}
+                      {t.primary_contact_mobile && <span className="tabular-nums">📱 {t.primary_contact_mobile}</span>}
+                      <span className="tabular-nums">🏢 {(t.branches || []).length} Branch{(t.branches || []).length === 1 ? '' : 'es'}</span>
                     </div>
                   </div>
 
                   {/* Quick Primary Actions */}
-                  <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                  <div className="flex gap-1.5 flex-wrap items-center">
                     <button
                       type="button"
                       onClick={() => handleOpenImpersonateWorkspace(t)}
-                      style={{ padding: '0.38rem 0.72rem', borderRadius: '7px', border: '1px solid #10b981', background: '#ecfdf5', color: '#047857', fontSize: '0.77rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                      className="px-3 py-1.5 rounded-lg border border-solid border-emerald-500/40 bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-bold cursor-pointer inline-flex items-center gap-1 transition-colors"
                     >
                       <LogIn size={13} /> Login as User
                     </button>
                     <button
                       type="button"
                       onClick={() => handleOpenInvoice(t, sub?.status === 'ACTIVE' ? 'tax_invoice' : 'proforma')}
-                      style={{ padding: '0.38rem 0.72rem', borderRadius: '7px', border: '1px solid #8b5cf6', background: '#f5f3ff', color: '#6d28d9', fontSize: '0.77rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                      className="px-3 py-1.5 rounded-lg border border-solid border-purple-500/40 bg-purple-500/12 hover:bg-purple-500/20 text-purple-700 dark:text-purple-300 text-xs font-bold cursor-pointer inline-flex items-center gap-1 transition-colors"
                     >
                       <FileText size={13} /> New Invoice / PI
                     </button>
@@ -2168,20 +2031,20 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                         <button
                           type="button"
                           onClick={() => { setTrialModalTenant(t); setTrialDaysInput(7); setCustomTrialInput(''); }}
-                          style={{ padding: '0.38rem 0.65rem', borderRadius: '7px', border: '1px solid #f59e0b', background: '#fffbeb', color: '#b45309', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer' }}
+                          className="px-2.5 py-1.5 rounded-lg border border-solid border-amber-500/40 bg-amber-500/12 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-bold cursor-pointer transition-colors"
                         >
                           🎁 Trial
                         </button>
-                        <button type="button" onClick={() => handleExtend(t.id, 1)} disabled={extendingId === t.id} style={{ padding: '0.38rem 0.55rem', borderRadius: '7px', border: '1px solid #cbd5e1', background: '#fff', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer' }}>+1M</button>
-                        <button type="button" onClick={() => handleExtend(t.id, 6)} disabled={extendingId === t.id} style={{ padding: '0.38rem 0.55rem', borderRadius: '7px', border: '1px solid #2563eb', background: '#eff6ff', color: '#1d4ed8', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer' }}>+6M</button>
-                        <button type="button" onClick={() => handleExtend(t.id, 12)} disabled={extendingId === t.id} style={{ padding: '0.38rem 0.55rem', borderRadius: '7px', border: 'none', background: '#10b981', color: '#fff', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer' }}>+1Y</button>
+                        <button type="button" onClick={() => handleExtend(t.id, 1)} disabled={extendingId === t.id} className="crm-saas-btn-secondary px-2.5 py-1.5 text-xs font-bold border border-solid border-line-strong cursor-pointer">+1M</button>
+                        <button type="button" onClick={() => handleExtend(t.id, 6)} disabled={extendingId === t.id} className="px-2.5 py-1.5 rounded-lg border border-solid border-blue-500/40 bg-blue-500/12 hover:bg-blue-500/20 text-blue-700 dark:text-blue-300 text-xs font-bold cursor-pointer transition-colors">+6M</button>
+                        <button type="button" onClick={() => handleExtend(t.id, 12)} disabled={extendingId === t.id} className="px-2.5 py-1.5 rounded-lg border-0 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer transition-colors">+1Y</button>
                       </>
                     )}
                     {!isDefault && !t.is_master_hq && (
                       <button
                         type="button"
                         onClick={() => setDeleteConfirmTenant(t)}
-                        style={{ padding: '0.38rem 0.55rem', borderRadius: '7px', border: '1px solid #fecaca', background: '#fef2f2', color: '#dc2626', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+                        className="px-2.5 py-1.5 rounded-lg border border-solid border-red-500/35 bg-red-500/12 hover:bg-red-500/20 text-red-700 dark:text-red-300 text-xs font-bold cursor-pointer inline-flex items-center transition-colors"
                         title="Move to Deleted Archive"
                       >
                         <Trash2 size={13} />
@@ -2191,49 +2054,49 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                 </div>
 
                 {/* 4 Quick Summary Tiles for Selected Tenant */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem' }}>
-                  <div style={{ padding: '0.75rem 0.9rem', borderRadius: '9px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
-                    <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>User Seats (Active / Limit)</div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.25rem' }}>
-                      <span style={{ fontSize: '1.15rem', fontWeight: 800, color: '#0f172a' }}>{t.active_users_count} / {t.user_seat_limit}</span>
-                      <button type="button" onClick={() => handleOpenEditSeats(t)} style={{ border: 'none', background: 'none', color: '#2563eb', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}>Edit Seats</button>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-3">
+                  <div className="px-3.5 py-3 rounded-lg bg-raised border border-solid border-line">
+                    <div className="text-[11px] font-bold text-muted uppercase tracking-wide">User Seats (Active / Limit)</div>
+                    <div className="flex justify-between items-center mt-1">
+                      <span className="text-lg font-extrabold text-ink tabular-nums">{t.active_users_count} / {t.user_seat_limit}</span>
+                      <button type="button" onClick={() => handleOpenEditSeats(t)} className="border-0 bg-transparent text-blue-600 dark:text-blue-400 text-xs font-bold cursor-pointer underline p-0">Edit Seats</button>
                     </div>
                   </div>
 
-                  <div style={{ padding: '0.75rem 0.9rem', borderRadius: '9px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
-                    <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Validity &amp; Expiry (IST)</div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.25rem' }}>
-                      <span style={{ fontSize: '1rem', fontWeight: 800, color: t.is_master_hq ? '#059669' : sub?.is_expired ? '#dc2626' : '#0f172a' }}>
+                  <div className="px-3.5 py-3 rounded-lg bg-raised border border-solid border-line">
+                    <div className="text-[11px] font-bold text-muted uppercase tracking-wide">Validity &amp; Expiry (IST)</div>
+                    <div className="flex justify-between items-center mt-1">
+                      <span className={`text-base font-extrabold tabular-nums ${t.is_master_hq ? 'text-emerald-600 dark:text-emerald-400' : sub?.is_expired ? 'text-red-600 dark:text-red-400' : 'text-ink'}`}>
                         {t.is_master_hq || sub?.never_expires ? 'Lifetime HQ' : expiryFormatted}
                       </span>
                       {!t.is_master_hq && (
-                        <button type="button" onClick={() => handleOpenEditValidity(t)} style={{ border: 'none', background: 'none', color: '#4338ca', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}>Edit Date</button>
+                        <button type="button" onClick={() => handleOpenEditValidity(t)} className="border-0 bg-transparent text-accent text-xs font-bold cursor-pointer underline p-0">Edit Date</button>
                       )}
                     </div>
                     {!t.is_master_hq && sub?.billing_cycle && (
-                      <div style={{ fontSize: '0.71rem', color: '#64748b', marginTop: '2px' }}>
+                      <div className="text-[11.5px] text-muted mt-0.5 tabular-nums">
                         {sub.days_remaining > 0 ? `${sub.days_remaining} days left` : 'Expired'} • {sub.billing_cycle}
                       </div>
                     )}
                   </div>
 
-                  <div style={{ padding: '0.75rem 0.9rem', borderRadius: '9px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
-                    <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Calling &amp; SMTP Quotas</div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.25rem' }}>
-                      <span style={{ fontSize: '0.92rem', fontWeight: 800, color: '#0369a1' }}>
+                  <div className="px-3.5 py-3 rounded-lg bg-raised border border-solid border-line">
+                    <div className="text-[11px] font-bold text-muted uppercase tracking-wide">Calling &amp; SMTP Quotas</div>
+                    <div className="flex justify-between items-center mt-1 gap-2">
+                      <span className="text-sm font-extrabold text-sky-700 dark:text-sky-300 tabular-nums">
                         📞 {t.calling_seats_limit || 5} ({isByoc ? 'BYOC' : 'Managed'})
                       </span>
-                      <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#92400e', background: '#fef3c7', padding: '1px 6px', borderRadius: '5px' }}>
+                      <span className="text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-500/15 px-1.5 py-0.5 rounded tabular-nums">
                         📧 {t.is_master_hq ? '999' : (t.smtp_accounts_limit || 1)}
                       </span>
                     </div>
                   </div>
 
-                  <div style={{ padding: '0.75rem 0.9rem', borderRadius: '9px', background: overLimitMods.length > 0 ? '#fef2f2' : '#f8fafc', border: `1px solid ${overLimitMods.length > 0 ? '#fecaca' : '#e2e8f0'}` }}>
-                    <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Modules &amp; Pending PI</div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.25rem' }}>
-                      <span style={{ fontSize: '1rem', fontWeight: 800, color: '#3730a3' }}>{billableDetails.length || (t.entitlements || []).length} Modules</span>
-                      <span style={{ fontSize: '0.74rem', fontWeight: 700, color: overLimitMods.length > 0 ? '#dc2626' : '#d97706' }}>
+                  <div className={`px-3.5 py-3 rounded-lg border border-solid ${overLimitMods.length > 0 ? 'bg-red-500/10 border-red-500/30' : 'bg-raised border-line'}`}>
+                    <div className="text-[11px] font-bold text-muted uppercase tracking-wide">Modules &amp; Pending PI</div>
+                    <div className="flex justify-between items-center mt-1 gap-2">
+                      <span className="text-base font-extrabold text-indigo-700 dark:text-indigo-300 tabular-nums">{billableDetails.length || (t.entitlements || []).length} Modules</span>
+                      <span className={`text-xs font-bold tabular-nums ${overLimitMods.length > 0 ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-400'}`}>
                         {overLimitMods.length > 0 ? `⚠️ ${overLimitMods.length} Over` : `${(t.pending_requests || []).length} Pending`}
                       </span>
                     </div>
@@ -2241,7 +2104,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                 </div>
 
                 {/* Inside-Tenant 5 Clean Sub-Tabs */}
-                <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.65rem' }}>
+                <div className="flex gap-1.5 flex-wrap border-0 border-b border-solid border-line pb-2.5">
                   {[
                     { id: 'overview', label: '📊 Overview & Branches' },
                     { id: 'modules', label: `📦 Modules & Usage (${billableDetails.length || (t.entitlements || []).length})` },
@@ -2256,19 +2119,14 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                         type="button"
                         onClick={() => {
                           setCockpitSubTab(st.id);
-                          if (activeTab === 'modules' || activeTab === 'telephony') setActiveTab('tenants');
+                          if (activeTab === 'modules' || activeTab === 'telephony') handleTabSwitch('tenants');
                           if (st.id === 'users') loadCockpitUsers(t.id);
                         }}
-                        style={{
-                          padding: '0.45rem 0.9rem',
-                          borderRadius: '8px',
-                          border: isAct ? '1px solid #4338ca' : '1px solid #cbd5e1',
-                          background: isAct ? '#4338ca' : '#ffffff',
-                          color: isAct ? '#ffffff' : '#334155',
-                          fontSize: '0.8rem',
-                          fontWeight: 700,
-                          cursor: 'pointer'
-                        }}
+                        className={`px-3.5 py-2 rounded-lg border border-solid text-xs font-bold cursor-pointer transition-colors ${
+                          isAct
+                            ? 'border-accent bg-accent text-white'
+                            : 'border-line-strong bg-surface text-ink hover:bg-raised'
+                        }`}
                       >
                         {st.label}
                       </button>
@@ -2278,17 +2136,17 @@ Thank you for choosing ${sellerProfile.company_name}!`;
 
                 {/* SUB-TAB 1: OVERVIEW & BRANCHES */}
                 {activeCockpitTab === 'overview' && (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1rem' }}>
-                    <div style={{ padding: '1rem', borderRadius: '10px', border: '1px solid #e2e8f0', background: '#ffffff' }}>
-                      <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', marginBottom: '0.6rem' }}>
+                  <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-4">
+                    <div className="p-4 rounded-xl border border-solid border-line bg-surface">
+                      <div className="text-[13px] font-extrabold text-ink mb-2.5 tabular-nums">
                         🏢 Registered Branches ({(t.branches || []).length})
                       </div>
                       {(t.branches || []).length === 0 ? (
-                        <div style={{ fontSize: '0.8rem', color: '#64748b' }}>No separate branches configured.</div>
+                        <div className="text-[13px] text-muted">No separate branches configured.</div>
                       ) : (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', maxHeight: '240px', overflowY: 'auto' }}>
+                        <div className="flex flex-col gap-1.5 max-h-[240px] overflow-y-auto">
                           {t.branches.map((b, i) => (
-                            <div key={b} style={{ fontSize: '0.78rem', padding: '0.4rem 0.65rem', borderRadius: '6px', background: '#f8fafc', border: '1px solid #e2e8f0', fontWeight: 600 }}>
+                            <div key={b} className="text-xs px-2.5 py-1.5 rounded-md bg-raised border border-solid border-line font-semibold text-ink tabular-nums">
                               {i + 1}. {b}
                             </div>
                           ))}
@@ -2296,29 +2154,29 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                       )}
                     </div>
 
-                    <div style={{ padding: '1rem', borderRadius: '10px', border: '1px solid #e2e8f0', background: '#ffffff' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem' }}>
-                        <span style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a' }}>
+                    <div className="p-4 rounded-xl border border-solid border-line bg-surface">
+                      <div className="flex justify-between items-center mb-2.5 gap-2 flex-wrap">
+                        <span className="text-[13px] font-extrabold text-ink tabular-nums">
                           ⏳ Pending Requests &amp; Proforma Bills ({(t.pending_requests || []).length})
                         </span>
-                        <button type="button" onClick={() => setCockpitSubTab('invoices')} style={{ border: 'none', background: 'none', color: '#4338ca', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}>
+                        <button type="button" onClick={() => setCockpitSubTab('invoices')} className="border-0 bg-transparent text-accent text-xs font-bold cursor-pointer underline p-0">
                           Open All Invoices →
                         </button>
                       </div>
                       {(t.pending_requests || []).length === 0 ? (
-                        <div style={{ fontSize: '0.8rem', color: '#64748b', padding: '1rem', textAlign: 'center', background: '#f8fafc', borderRadius: '8px' }}>
+                        <div className="text-[13px] text-muted p-4 text-center bg-raised rounded-lg">
                           No pending proforma requests for {t.name}.
                         </div>
                       ) : (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                        <div className="flex flex-col gap-2">
                           {t.pending_requests.map(req => {
                             const matchedInv = tenantInvoices.find(i => i.invoice_number === req.invoice_number);
                             return (
-                              <div key={req.invoice_number} style={{ padding: '0.65rem', borderRadius: '8px', background: '#fffbeb', border: '1px solid #fde68a', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                              <div key={req.invoice_number} className="p-2.5 rounded-lg bg-amber-500/10 border border-solid border-amber-500/25 flex justify-between items-center gap-2 flex-wrap">
                                 <div>
-                                  <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#92400e', fontFamily: 'monospace' }}>{req.invoice_number}</div>
-                                  <div style={{ fontSize: '0.75rem', color: '#78350f' }}>{req.description || req.category}</div>
-                                  <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#b45309' }}>₹{Number(req.total_payable || req.amount || 0).toLocaleString('en-IN')}</div>
+                                  <div className="text-xs font-extrabold text-amber-800 dark:text-amber-300 font-mono tabular-nums">{req.invoice_number}</div>
+                                  <div className="text-xs text-amber-700 dark:text-amber-200">{req.description || req.category}</div>
+                                  <div className="text-xs font-extrabold text-amber-700 dark:text-amber-300 tabular-nums">₹{Number(req.total_payable || req.amount || 0).toLocaleString('en-IN')}</div>
                                 </div>
                                 {matchedInv && (
                                   <button
@@ -2332,7 +2190,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                                       setPayMonths(matchedInv.months_added || 12);
                                       setPayUtr('');
                                     }}
-                                    style={{ padding: '0.35rem 0.7rem', borderRadius: '6px', border: 'none', background: '#d97706', color: '#fff', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer' }}
+                                    className="px-3 py-1.5 rounded-md border-0 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer transition-colors"
                                   >
                                     Record Payment
                                   </button>
@@ -2349,19 +2207,19 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                 {/* SUB-TAB 2: MODULES & PER-MODULE USAGE */}
                 {activeCockpitTab === 'modules' && (
                   <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.85rem' }}>
-                      <span style={{ fontSize: '0.82rem', color: '#475569' }}>
-                        Showing all licensed business modules, monthly rate/user, and live Staff + Admin usage for <strong>{t.name}</strong>.
+                    <div className="flex justify-between items-center flex-wrap gap-2 mb-3.5">
+                      <span className="text-[13px] text-muted">
+                        Showing all licensed business modules, monthly rate/user, and live Staff + Admin usage for <strong className="text-ink">{t.name}</strong>.
                       </span>
                       <button
                         type="button"
                         onClick={() => handleOpenModulesModal(t)}
-                        style={{ padding: '0.45rem 0.9rem', borderRadius: '8px', border: 'none', background: '#4338ca', color: '#fff', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer' }}
+                        className="crm-saas-btn-primary px-3.5 py-2 text-xs font-bold border-0 cursor-pointer"
                       >
                         ⚙️ Manage Modules &amp; Custom Seats
                       </button>
                     </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: '0.65rem' }}>
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,250px),1fr))] gap-2.5">
                       {allDetails.length > 0 ? allDetails.map(det => {
                         const usedSeats = Number(det.used_seats ?? 0);
                         const licensedSeats = Number(det.licensed_seats || 0);
@@ -2370,43 +2228,41 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                         return (
                           <div
                             key={det.module_key}
-                            style={{
-                              padding: '0.7rem 0.85rem',
-                              borderRadius: '9px',
-                              background: det.included_in_combo ? '#f8fafc' : isOver ? '#fef2f2' : '#ffffff',
-                              border: `1px solid ${det.included_in_combo ? '#e2e8f0' : isOver ? '#fecaca' : '#cbd5e1'}`,
-                              display: 'flex',
-                              flexDirection: 'column',
-                              gap: '0.35rem'
-                            }}
+                            className={`px-3.5 py-3 rounded-lg border border-solid flex flex-col gap-1.5 ${
+                              det.included_in_combo
+                                ? 'bg-raised border-line'
+                                : isOver
+                                  ? 'bg-red-500/10 border-red-500/30'
+                                  : 'bg-surface border-line-strong'
+                            }`}
                           >
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.4rem' }}>
-                              <span style={{ fontWeight: 700, fontSize: '0.8rem', color: '#0f172a' }}>{det.display_name}</span>
-                              <span style={{
-                                fontSize: '0.7rem',
-                                fontWeight: 800,
-                                padding: '2px 7px',
-                                borderRadius: '999px',
-                                background: det.included_in_combo ? '#e2e8f0' : isOver ? '#fee2e2' : '#eef2ff',
-                                color: det.included_in_combo ? '#475569' : isOver ? '#b91c1c' : '#3730a3',
-                                whiteSpace: 'nowrap'
-                              }}>
+                            <div className="flex justify-between items-start gap-1.5">
+                              <span className="font-bold text-xs text-ink">{det.display_name}</span>
+                              <span
+                                className={`text-[11px] font-extrabold px-2 py-0.5 rounded-full whitespace-nowrap tabular-nums ${
+                                  det.included_in_combo
+                                    ? 'bg-slate-500/15 text-slate-700 dark:text-slate-300'
+                                    : isOver
+                                      ? 'bg-red-500/15 text-red-700 dark:text-red-300'
+                                      : 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
+                                }`}
+                              >
                                 {det.included_in_combo ? `Combo (${usedSeats}u)` : `${usedSeats}/${licensedSeats}u`}
                               </span>
                             </div>
                             {!det.included_in_combo && (
-                              <div style={{ height: '5px', width: '100%', background: '#e2e8f0', borderRadius: '999px', overflow: 'hidden' }}>
-                                <div style={{ height: '100%', width: `${pct}%`, background: isOver ? '#dc2626' : '#4338ca' }} />
+                              <div className="h-[5px] w-full bg-raised rounded-full overflow-hidden">
+                                <div className={`h-full ${isOver ? 'bg-red-600' : 'bg-accent'}`} style={{ width: `${pct}%` }} />
                               </div>
                             )}
-                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.71rem', color: '#64748b' }}>
+                            <div className="flex justify-between text-[11.5px] text-muted tabular-nums">
                               <span>{det.staff_used_seats ?? 0} Staff • {det.admin_used_seats ?? 0} Admin</span>
-                              <span style={{ fontWeight: 700, color: '#0f172a' }}>₹{det.monthly_rate_per_user}/u/mo</span>
+                              <span className="font-bold text-ink">₹{det.monthly_rate_per_user}/u/mo</span>
                             </div>
                           </div>
                         );
                       }) : (
-                        <div style={{ fontSize: '0.82rem', color: '#64748b' }}>No modules enabled yet. Click &quot;Manage Modules&quot; above.</div>
+                        <div className="text-[13px] text-muted">No modules enabled yet. Click &quot;Manage Modules&quot; above.</div>
                       )}
                     </div>
                   </div>
@@ -2414,34 +2270,34 @@ Thank you for choosing ${sellerProfile.company_name}!`;
 
                 {/* SUB-TAB 3: TELEPHONY & SMTP */}
                 {activeCockpitTab === 'telephony' && (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem' }}>
-                    <div style={{ padding: '1rem', borderRadius: '10px', border: '1px solid #bae6fd', background: '#f0f9ff' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.7rem' }}>
-                        <span style={{ fontWeight: 800, color: '#0369a1', fontSize: '0.9rem' }}>📞 Cloud Calling &amp; Plivo Config</span>
-                        <button type="button" onClick={() => handleOpenTelephonyModal(t)} style={{ padding: '0.35rem 0.75rem', borderRadius: '7px', border: 'none', background: '#0284c7', color: '#fff', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer' }}>
+                  <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-4">
+                    <div className="p-4 rounded-xl border border-solid border-sky-500/30 bg-sky-500/10">
+                      <div className="flex justify-between items-center mb-3 gap-2 flex-wrap">
+                        <span className="font-extrabold text-sky-700 dark:text-sky-300 text-sm">📞 Cloud Calling &amp; Plivo Config</span>
+                        <button type="button" onClick={() => handleOpenTelephonyModal(t)} className="px-3 py-1.5 rounded-lg border-0 bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer transition-colors">
                           Configure Telephony
                         </button>
                       </div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.82rem', color: '#0f172a' }}>
+                      <div className="flex flex-col gap-1.5 text-[13px] text-ink">
                         <div>Mode: <strong>{isByoc ? 'BYOC (Client Own Plivo)' : 'Managed Pool'}</strong></div>
-                        <div>Calling Seat Limit: <strong>{t.calling_seats_limit || 5} Seats</strong></div>
-                        <div>Caller ID / From Number: <strong style={{ fontFamily: 'monospace' }}>{tel.from_number || '—'}</strong></div>
-                        <div>Default Forward: <strong style={{ fontFamily: 'monospace' }}>{tel.default_forward || '—'}</strong></div>
+                        <div className="tabular-nums">Calling Seat Limit: <strong>{t.calling_seats_limit || 5} Seats</strong></div>
+                        <div>Caller ID / From Number: <strong className="font-mono tabular-nums">{tel.from_number || '—'}</strong></div>
+                        <div>Default Forward: <strong className="font-mono tabular-nums">{tel.default_forward || '—'}</strong></div>
                         <div>Custom Auth Credentials: <strong>{tel.has_custom_token ? 'Configured' : 'Using Platform Default'}</strong></div>
                       </div>
                     </div>
 
-                    <div style={{ padding: '1rem', borderRadius: '10px', border: '1px solid #fde68a', background: '#fffbeb' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.7rem' }}>
-                        <span style={{ fontWeight: 800, color: '#92400e', fontSize: '0.9rem' }}>📧 Email &amp; SMTP Server Quota</span>
-                        <button type="button" onClick={() => handleOpenModulesModal(t)} style={{ padding: '0.35rem 0.75rem', borderRadius: '7px', border: 'none', background: '#d97706', color: '#fff', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer' }}>
+                    <div className="p-4 rounded-xl border border-solid border-amber-500/30 bg-amber-500/10">
+                      <div className="flex justify-between items-center mb-3 gap-2 flex-wrap">
+                        <span className="font-extrabold text-amber-800 dark:text-amber-300 text-sm">📧 Email &amp; SMTP Server Quota</span>
+                        <button type="button" onClick={() => handleOpenModulesModal(t)} className="px-3 py-1.5 rounded-lg border-0 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer transition-colors">
                           Edit SMTP Limit
                         </button>
                       </div>
-                      <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#b45309' }}>
+                      <div className="text-2xl font-extrabold text-amber-700 dark:text-amber-300 tabular-nums">
                         {t.is_master_hq ? '999 (Unlimited)' : `${t.smtp_accounts_limit || 1} Account(s)`}
                       </div>
-                      <div style={{ fontSize: '0.78rem', color: '#78350f', marginTop: '0.35rem' }}>
+                      <div className="text-xs text-amber-800/80 dark:text-amber-200/80 mt-1.5">
                         Maximum outgoing SMTP profiles allowed inside {t.name}&apos;s Email Settings.
                       </div>
                     </div>
@@ -2451,23 +2307,18 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                 {/* SUB-TAB 4: TENANT INVOICES & LEDGER */}
                 {activeCockpitTab === 'invoices' && (
                   <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
-                      <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                    <div className="flex justify-between items-center flex-wrap gap-2 mb-3">
+                      <div className="flex gap-1.5 flex-wrap">
                         {['ALL', 'PAID', 'PENDING', 'VOID'].map(st => (
                           <button
                             key={st}
                             type="button"
                             onClick={() => setCockpitInvoiceFilter(st)}
-                            style={{
-                              padding: '0.32rem 0.7rem',
-                              borderRadius: '7px',
-                              border: cockpitInvoiceFilter === st ? '1px solid #4338ca' : '1px solid #cbd5e1',
-                              background: cockpitInvoiceFilter === st ? '#eef2ff' : '#fff',
-                              color: cockpitInvoiceFilter === st ? '#3730a3' : '#475569',
-                              fontSize: '0.75rem',
-                              fontWeight: 700,
-                              cursor: 'pointer'
-                            }}
+                            className={`px-3 py-1.5 rounded-lg border border-solid text-xs font-bold cursor-pointer transition-colors ${
+                              cockpitInvoiceFilter === st
+                                ? 'border-accent bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
+                                : 'border-line-strong bg-surface text-muted hover:text-ink'
+                            }`}
                           >
                             {st}
                           </button>
@@ -2476,55 +2327,58 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                       <button
                         type="button"
                         onClick={() => handleOpenInvoice(t, sub?.status === 'ACTIVE' ? 'tax_invoice' : 'proforma')}
-                        style={{ padding: '0.4rem 0.85rem', borderRadius: '7px', border: 'none', background: '#6d28d9', color: '#fff', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer' }}
+                        className="px-3.5 py-1.5 rounded-lg border-0 bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold cursor-pointer transition-colors"
                       >
                         + Create Proforma / Tax Invoice
                       </button>
                     </div>
 
-                    <SaasDataTable id={`cockpit-inv-${t.id}`} hideToggle={true}>
-                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
+                    <SaasDataTable id={`cockpit-inv-${t.id}`} key={t.id + cockpitInvoiceFilter} label="Workspace invoices">
+                      <table className="w-full border-collapse text-[13px]">
                         <thead>
-                          <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: '#475569' }}>
-                            <th style={{ padding: '0.6rem', width: 165 }}>Invoice #</th>
-                            <th style={{ padding: '0.6rem', width: 260 }}>Description</th>
-                            <th style={{ padding: '0.6rem', width: 110, textAlign: 'right' }}>Total</th>
-                            <th style={{ padding: '0.6rem', width: 100, textAlign: 'center' }}>Status</th>
-                            <th style={{ padding: '0.6rem', width: 195, textAlign: 'center' }}>Actions</th>
+                          <tr className="bg-raised border-0 border-b border-solid border-line text-left text-muted">
+                            <th className="p-2.5 w-[165px]">Invoice #</th>
+                            <th className="p-2.5 w-[260px]">Description</th>
+                            <th className="p-2.5 w-[110px] text-right">Total</th>
+                            <th className="p-2.5 w-[100px] text-center">Status</th>
+                            <th className="p-2.5 w-[195px] text-center">Actions</th>
                           </tr>
                         </thead>
                         <tbody>
                           {filteredTenantInvoices.length === 0 ? (
-                            <tr><td colSpan={5} style={{ padding: '1.5rem', textAlign: 'center', color: '#64748b' }}>No invoices match this filter for {t.name}.</td></tr>
+                            <tr><td colSpan={5} className="p-6 text-center text-muted">No invoices match this filter for {t.name}.</td></tr>
                           ) : filteredTenantInvoices.map((inv, idx) => {
                             const statusUpper = String(inv.status || '').toUpperCase();
                             const isPaid = statusUpper === 'PAID';
                             const isVoid = statusUpper === 'VOID' || statusUpper === 'CANCELLED';
                             const isLog = ['TRIAL_LOG', 'LOGGED', 'COMPLETED'].includes(statusUpper) || inv.category === 'SEAT_REDUCTION';
                             return (
-                              <tr key={inv.invoice_number || idx} style={{ borderBottom: '1px solid #f1f5f9', opacity: isVoid ? 0.65 : 1 }}>
-                                <td style={{ padding: '0.6rem' }}>
-                                  <div style={{ fontWeight: 700, fontFamily: 'monospace', color: '#1e1b4b' }}>{inv.invoice_number}</div>
-                                  <div style={{ fontSize: '0.7rem', color: '#64748b' }}>
+                              <tr key={inv.invoice_number || idx} className={`border-0 border-b border-solid border-line ${isVoid ? 'opacity-65' : ''}`}>
+                                <td className="p-2.5">
+                                  <div className="font-bold font-mono text-ink tabular-nums">{inv.invoice_number}</div>
+                                  <div className="text-[11px] text-muted tabular-nums">
                                     {inv.created_at ? new Date(inv.created_at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
                                   </div>
                                 </td>
-                                <td style={{ padding: '0.6rem' }}>{inv.description || inv.category}</td>
-                                <td style={{ padding: '0.6rem', textAlign: 'right', fontWeight: 800 }}>₹{Number(inv.total_payable || inv.amount || 0).toLocaleString('en-IN')}</td>
-                                <td style={{ padding: '0.6rem', textAlign: 'center' }}>
-                                  <span style={{
-                                    padding: '2px 8px',
-                                    borderRadius: '999px',
-                                    fontSize: '0.7rem',
-                                    fontWeight: 800,
-                                    background: isVoid ? '#fef2f2' : isPaid ? '#dcfce7' : isLog ? '#f1f5f9' : '#fef3c7',
-                                    color: isVoid ? '#dc2626' : isPaid ? '#15803d' : isLog ? '#475569' : '#b45309'
-                                  }}>
+                                <td className="p-2.5 text-ink">{inv.description || inv.category}</td>
+                                <td className="p-2.5 text-right font-extrabold text-ink tabular-nums">₹{Number(inv.total_payable || inv.amount || 0).toLocaleString('en-IN')}</td>
+                                <td className="p-2.5 text-center">
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
+                                      isVoid
+                                        ? 'bg-red-500/15 text-red-700 dark:text-red-300'
+                                        : isPaid
+                                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                          : isLog
+                                            ? 'bg-slate-500/15 text-slate-700 dark:text-slate-300'
+                                            : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                    }`}
+                                  >
                                     {statusUpper}
                                   </span>
                                 </td>
-                                <td style={{ padding: '0.6rem', textAlign: 'center' }}>
-                                  <div style={{ display: 'inline-flex', gap: '0.35rem', flexWrap: 'wrap', justifyContent: 'center' }}>
+                                <td className="p-2.5 text-center">
+                                  <div className="inline-flex gap-1.5 flex-wrap justify-center">
                                     {!isLog && (
                                       <button
                                         type="button"
@@ -2537,7 +2391,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                                           setPayMonths(inv.months_added || 12);
                                           setPayUtr('');
                                         }}
-                                        style={{ padding: '0.25rem 0.55rem', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#fff', color: '#4338ca', fontSize: '0.73rem', fontWeight: 700, cursor: 'pointer' }}
+                                        className="crm-saas-btn-secondary px-2 py-1 text-accent text-xs font-bold border border-solid border-line-strong cursor-pointer"
                                       >
                                         View / Print
                                       </button>
@@ -2546,7 +2400,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                                       <button
                                         type="button"
                                         onClick={() => handleShareWhatsApp(inv, t)}
-                                        style={{ padding: '0.25rem 0.5rem', borderRadius: '6px', border: '1px solid #86efac', background: '#f0fdf4', color: '#16a34a', fontSize: '0.73rem', fontWeight: 700, cursor: 'pointer' }}
+                                        className="px-2 py-1 rounded-md border border-solid border-emerald-500/35 bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-bold cursor-pointer transition-colors"
                                         title="Share on WhatsApp"
                                       >
                                         WA
@@ -2556,7 +2410,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                                       <button
                                         type="button"
                                         onClick={() => handleCancelMasterProforma(inv.tenant_id, inv.invoice_number)}
-                                        style={{ padding: '0.25rem 0.5rem', borderRadius: '6px', border: '1px solid #fecaca', background: '#fef2f2', color: '#dc2626', fontSize: '0.73rem', fontWeight: 700, cursor: 'pointer' }}
+                                        className="px-2 py-1 rounded-md border border-solid border-red-500/35 bg-red-500/12 hover:bg-red-500/20 text-red-700 dark:text-red-300 text-xs font-bold cursor-pointer transition-colors"
                                       >
                                         Cancel
                                       </button>
@@ -2575,29 +2429,29 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                 {/* SUB-TAB 5: USERS & IMPERSONATION */}
                 {activeCockpitTab === 'users' && (
                   <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
-                      <div style={{ position: 'relative', flex: '1 1 240px', maxWidth: '340px' }}>
-                        <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+                    <div className="flex justify-between items-center flex-wrap gap-2 mb-3">
+                      <div className="relative flex-[1_1_240px] max-w-[340px]">
+                        <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                         <input
                           type="text"
                           value={cockpitUserSearch}
                           onChange={(e) => setCockpitUserSearch(e.target.value)}
                           placeholder={`Search users in ${t.name}...`}
-                          style={{ width: '100%', padding: '0.42rem 0.7rem 0.42rem 2rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.8rem' }}
+                          className="crm-saas-input w-full py-1.5 pr-3 pl-8 text-xs border border-solid border-line-strong"
                         />
                       </div>
                       <button
                         type="button"
                         onClick={() => loadCockpitUsers(t.id, true)}
                         disabled={cockpitUsersLoading}
-                        style={{ padding: '0.4rem 0.85rem', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#fff', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+                        className="crm-saas-btn-secondary px-3.5 py-1.5 text-xs font-bold border border-solid border-line-strong cursor-pointer inline-flex items-center gap-1.5"
                       >
                         <RefreshCw size={13} className={cockpitUsersLoading ? 'spin' : ''} /> Refresh Users
                       </button>
                     </div>
 
                     {cockpitUsersLoading && !cockpitUsersMap[t.id] ? (
-                      <div style={{ padding: '2rem', textAlign: 'center', color: '#64748b', fontSize: '0.85rem' }}>Loading workspace users...</div>
+                      <div className="p-8 text-center text-muted text-sm">Loading workspace users...</div>
                     ) : (() => {
                       const combined = [
                         ...(cachedUsers.active || []).map(u => ({ ...u, _held: false })),
@@ -2614,45 +2468,44 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                         : combined;
 
                       return (
-                        <SaasDataTable id={`cockpit-users-${t.id}`} hideToggle={true}>
-                          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
+                        <SaasDataTable id={`cockpit-users-${t.id}`} key={t.id + cockpitUserSearch} label="Workspace users">
+                          <table className="w-full border-collapse text-[13px]">
                             <thead>
-                              <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: '#475569' }}>
-                                <th style={{ padding: '0.6rem', width: 200 }}>Employee</th>
-                                <th style={{ padding: '0.6rem', width: 220 }}>Email / ID</th>
-                                <th style={{ padding: '0.6rem', width: 110 }}>Role</th>
-                                <th style={{ padding: '0.6rem', width: 100 }}>Status</th>
-                                <th style={{ padding: '0.6rem', width: 150, textAlign: 'right' }}>Impersonate</th>
+                              <tr className="bg-raised border-0 border-b border-solid border-line text-left text-muted">
+                                <th className="p-2.5 w-[200px]">Employee</th>
+                                <th className="p-2.5 w-[220px]">Email / ID</th>
+                                <th className="p-2.5 w-[110px]">Role</th>
+                                <th className="p-2.5 w-[100px]">Status</th>
+                                <th className="p-2.5 w-[150px] text-right">Impersonate</th>
                               </tr>
                             </thead>
                             <tbody>
                               {filteredU.length === 0 ? (
-                                <tr><td colSpan={5} style={{ padding: '1.5rem', textAlign: 'center', color: '#64748b' }}>No users found for this workspace.</td></tr>
+                                <tr><td colSpan={5} className="p-6 text-center text-muted">No users found for this workspace.</td></tr>
                               ) : filteredU.map(u => (
-                                <tr key={u.user_id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                                  <td style={{ padding: '0.6rem', fontWeight: 700 }}>{u.emp_name || 'Staff Member'}</td>
-                                  <td style={{ padding: '0.6rem', color: '#475569' }}>
+                                <tr key={u.user_id} className="border-0 border-b border-solid border-line">
+                                  <td className="p-2.5 font-bold text-ink">{u.emp_name || 'Staff Member'}</td>
+                                  <td className="p-2.5 text-muted">
                                     {u.emp_official_mail_id || u.email || '—'}{u.emp_id ? ` (${u.emp_id})` : ''}
                                   </td>
-                                  <td style={{ padding: '0.6rem', textTransform: 'capitalize' }}>{u.role || 'staff'}</td>
-                                  <td style={{ padding: '0.6rem' }}>
-                                    <span style={{
-                                      padding: '2px 8px',
-                                      borderRadius: '999px',
-                                      fontSize: '0.7rem',
-                                      fontWeight: 700,
-                                      background: u._held ? '#fee2e2' : '#dcfce7',
-                                      color: u._held ? '#b91c1c' : '#15803d'
-                                    }}>
+                                  <td className="p-2.5 capitalize text-ink">{u.role || 'staff'}</td>
+                                  <td className="p-2.5">
+                                    <span
+                                      className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                                        u._held
+                                          ? 'bg-red-500/15 text-red-700 dark:text-red-300'
+                                          : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                      }`}
+                                    >
                                       {u._held ? (u.emp_status || 'On Hold') : 'Active'}
                                     </span>
                                   </td>
-                                  <td style={{ padding: '0.6rem', textAlign: 'right' }}>
+                                  <td className="p-2.5 text-right">
                                     <button
                                       type="button"
                                       onClick={() => handleLaunchImpersonation(u)}
                                       disabled={launchingUserId === u.user_id}
-                                      style={{ padding: '0.28rem 0.65rem', borderRadius: '6px', border: 'none', background: '#2563eb', color: '#fff', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer' }}
+                                      className="crm-saas-btn-primary px-2.5 py-1 text-xs font-bold border-0 cursor-pointer"
                                     >
                                       {launchingUserId === u.user_id ? 'Opening...' : 'Login in New Tab'}
                                     </button>
@@ -2689,30 +2542,30 @@ Thank you for choosing ${sellerProfile.company_name}!`;
               );
             });
             return (
-        <div className="card" style={{ padding: '1.25rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+        <div className="crm-saas-card min-w-0 p-4 sm:p-5">
+          <div className="flex justify-between items-center mb-3.5 flex-wrap gap-3">
             <div>
-              <h2 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0 }}>All Client Workspaces Directory</h2>
-              <p style={{ color: 'var(--text-secondary)', fontSize: '0.82rem', margin: '0.18rem 0 0 0' }}>
+              <h2 className="m-0 text-lg font-bold text-ink">All Client Workspaces Directory</h2>
+              <p className="m-0 mt-0.5 text-muted text-[13px]">
                 Click &quot;Open 360°&quot; on any workspace to inspect its complete Modules, Telephony, Users &amp; Invoices.
               </p>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-              <div style={{ position: 'relative', minWidth: '240px' }}>
-                <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#64748b' }} />
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="relative min-w-[240px]">
+                <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                 <input
                   type="text"
                   value={directorySearch}
                   onChange={(e) => setDirectorySearch(e.target.value)}
                   placeholder="Search workspace, code, email..."
-                  style={{ width: '100%', padding: '0.42rem 0.7rem 0.42rem 2rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.8rem' }}
+                  className="crm-saas-input w-full py-1.5 pr-3 pl-8 text-xs border border-solid border-line-strong"
                 />
               </div>
               {workspaceSubTab === 'active' && (
                 <select
                   value={directoryStatusFilter}
                   onChange={(e) => setDirectoryStatusFilter(e.target.value)}
-                  style={{ padding: '0.42rem 0.65rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.8rem', fontWeight: 600 }}
+                  className="crm-saas-input px-2.5 py-1.5 text-xs font-semibold border border-solid border-line-strong"
                 >
                   <option value="ALL">All Status</option>
                   <option value="ACTIVE">Active</option>
@@ -2725,23 +2578,15 @@ Thank you for choosing ${sellerProfile.company_name}!`;
           </div>
 
           {/* Sub-tab switcher */}
-          <div style={{ display: 'flex', gap: '0.6rem', marginBottom: '1rem', borderBottom: '1px solid var(--border-light)', paddingBottom: '0.7rem', flexWrap: 'wrap', alignItems: 'center' }}>
+          <div className="flex gap-2 mb-4 border-0 border-b border-solid border-line pb-3 flex-wrap items-center">
             <button
               type="button"
               onClick={() => setWorkspaceSubTab('active')}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                padding: '0.45rem 0.9rem',
-                borderRadius: '8px',
-                border: 'none',
-                cursor: 'pointer',
-                fontWeight: 600,
-                fontSize: '0.85rem',
-                backgroundColor: workspaceSubTab === 'active' ? '#2563eb' : 'var(--bg-muted)',
-                color: workspaceSubTab === 'active' ? '#ffffff' : 'var(--text-secondary)'
-              }}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border-0 cursor-pointer font-semibold text-[13.5px] tabular-nums transition-colors ${
+                workspaceSubTab === 'active'
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-raised text-muted hover:text-ink'
+              }`}
             >
               <Building size={15} /> Active Workspaces ({activeTenants.length})
             </button>
@@ -2749,19 +2594,11 @@ Thank you for choosing ${sellerProfile.company_name}!`;
             <button
               type="button"
               onClick={() => setWorkspaceSubTab('draft')}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                padding: '0.45rem 0.9rem',
-                borderRadius: '8px',
-                border: 'none',
-                cursor: 'pointer',
-                fontWeight: 600,
-                fontSize: '0.85rem',
-                backgroundColor: workspaceSubTab === 'draft' ? '#4b5563' : 'var(--bg-muted)',
-                color: workspaceSubTab === 'draft' ? '#ffffff' : 'var(--text-secondary)'
-              }}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border-0 cursor-pointer font-semibold text-[13.5px] tabular-nums transition-colors ${
+                workspaceSubTab === 'draft'
+                  ? 'bg-slate-600 text-white'
+                  : 'bg-raised text-muted hover:text-ink'
+              }`}
             >
               <FolderClock size={15} /> 📝 Drafts ({draftTenants.length})
             </button>
@@ -2769,33 +2606,25 @@ Thank you for choosing ${sellerProfile.company_name}!`;
             <button
               type="button"
               onClick={() => setWorkspaceSubTab('deleted')}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                padding: '0.45rem 0.9rem',
-                borderRadius: '8px',
-                border: 'none',
-                cursor: 'pointer',
-                fontWeight: 600,
-                fontSize: '0.85rem',
-                backgroundColor: workspaceSubTab === 'deleted' ? '#b91c1c' : 'var(--bg-muted)',
-                color: workspaceSubTab === 'deleted' ? '#ffffff' : 'var(--text-secondary)'
-              }}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border-0 cursor-pointer font-semibold text-[13.5px] tabular-nums transition-colors ${
+                workspaceSubTab === 'deleted'
+                  ? 'bg-red-700 text-white'
+                  : 'bg-raised text-muted hover:text-ink'
+              }`}
             >
               <Trash2 size={15} /> 🗑️ Deleted Archive (90-Day Retention) ({deletedTenants.length})
             </button>
           </div>
 
-          <div style={{ overflowX: 'auto' }}>
-            <SaasDataTable id="tenants-v3" key={`${workspaceSubTab}:${directorySearch}:${directoryStatusFilter}`} hideToggle={true}><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' }}>
+          <div className="overflow-x-auto">
+            <SaasDataTable id="tenants-v3" label="Client workspaces" key={`${workspaceSubTab}:${directorySearch}:${directoryStatusFilter}`}><table className="w-full border-collapse text-sm">
               <thead>
-                <tr style={{ borderBottom: '1px solid var(--border-light)', textAlign: 'left', color: 'var(--text-secondary)' }}>
-                  <th style={{ padding: '0.7rem 0.85rem', width: 280 }}>Company / Workspace</th>
-                  <th style={{ padding: '0.7rem 0.85rem', width: 115 }}>Status</th>
-                  <th style={{ padding: '0.7rem 0.85rem', width: 120 }}>User Seats</th>
-                  <th style={{ padding: '0.7rem 0.85rem', width: 190 }}>Expiry Date (IST)</th>
-                  <th style={{ padding: '0.7rem 0.85rem', width: 325 }}>
+                <tr className="border-0 border-b border-solid border-line text-left text-muted">
+                  <th className="px-3.5 py-3 w-[280px]">Company / Workspace</th>
+                  <th className="px-3.5 py-3 w-[115px]">Status</th>
+                  <th className="px-3.5 py-3 w-[120px]">User Seats</th>
+                  <th className="px-3.5 py-3 w-[190px]">Expiry Date (IST)</th>
+                  <th className="px-3.5 py-3 w-[325px]">
                     {workspaceSubTab === 'deleted' ? 'Archive Management' : 'Workspace Actions'}
                   </th>
                 </tr>
@@ -2814,30 +2643,30 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                     : 'N/A';
 
                   return (
-                    <tr key={t.id} style={{ borderBottom: '1px solid var(--border-light)' }}>
-                      <td style={{ padding: '0.7rem 0.85rem', verticalAlign: 'middle' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-                          <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>{t.name}</span>
-                          <span style={{ fontSize: '0.69rem', background: '#e0e7ff', color: '#3730a3', padding: '1px 6px', borderRadius: '4px', fontWeight: 700, fontFamily: 'monospace', border: '1px solid #c7d2fe' }}>
+                    <tr key={t.id} className="border-0 border-b border-solid border-line hover:bg-raised transition-colors">
+                      <td className="px-3.5 py-3 align-middle">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-bold text-sm text-ink">{t.name}</span>
+                          <span className="text-[11px] bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 px-1.5 py-0.5 rounded font-bold font-mono border border-solid border-indigo-500/25 tabular-nums">
                             {t.tenant_code || 'TNT00001'}
                           </span>
                         </div>
                         {t.primary_contact_email && (
-                          <div style={{ fontSize: '0.74rem', color: '#4f46e5', marginTop: '0.18rem', fontWeight: 500 }}>
+                          <div className="text-xs text-accent mt-0.5 font-medium">
                             {t.primary_contact_email}
                           </div>
                         )}
                         {t.branches && t.branches.length > 0 && (
-                          <div style={{ display: 'flex', gap: '0.3rem', marginTop: '0.3rem', flexWrap: 'wrap' }}>
+                          <div className="flex gap-1 mt-1 flex-wrap">
                             {t.branches.slice(0, 2).map(b => (
-                              <span key={b} style={{ fontSize: '0.67rem', background: '#f8fafc', color: '#1e293b', padding: '1px 6px', borderRadius: '4px', fontWeight: 600, border: '1px solid #cbd5e1', maxWidth: 210, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={b}>
+                              <span key={b} className="text-[11px] bg-raised text-ink px-1.5 py-0.5 rounded font-semibold border border-solid border-line-strong max-w-[210px] overflow-hidden text-ellipsis whitespace-nowrap" title={b}>
                                 🏢 {b}
                               </span>
                             ))}
                             {t.branches.length > 2 && (
                               <span
                                 title={t.branches.join('\n')}
-                                style={{ fontSize: '0.67rem', background: '#eef2ff', color: '#3730a3', padding: '1px 6px', borderRadius: '4px', fontWeight: 700, border: '1px solid #c7d2fe' }}
+                                className="text-[11px] bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 px-1.5 py-0.5 rounded font-bold border border-solid border-indigo-500/25 tabular-nums"
                               >
                                 +{t.branches.length - 2} branches
                               </span>
@@ -2846,112 +2675,73 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                         )}
                       </td>
 
-                      <td style={{ padding: '0.7rem 0.85rem', verticalAlign: 'middle' }}>
+                      <td className="px-3.5 py-3 align-middle">
                         {(() => {
                           const status = t.status || (sub?.is_expired ? 'EXPIRED' : (sub?.is_expiring_soon ? 'EXPIRING SOON' : 'ACTIVE'));
-                          let bg = '#dbeafe';
-                          let color = '#1e40af';
+                          let badgeCls = 'bg-blue-500/15 text-blue-700 dark:text-blue-300';
                           let label = status;
 
                           if (status === 'TRIAL') {
-                            bg = '#fef3c7';
-                            color = '#b45309';
+                            badgeCls = 'bg-amber-500/15 text-amber-700 dark:text-amber-300';
                             label = '🎁 TRIAL';
                           } else if (status === 'DRAFT') {
-                            bg = '#f3f4f6';
-                            color = '#4b5563';
+                            badgeCls = 'bg-slate-500/15 text-slate-700 dark:text-slate-300';
                             label = '📝 DRAFT';
                           } else if (status === 'DELETED') {
-                            bg = '#fee2e2';
-                            color = '#991b1b';
+                            badgeCls = 'bg-red-500/15 text-red-700 dark:text-red-300';
                             label = '🗑️ DELETED';
                           } else if (status === 'EXPIRED' || sub?.is_expired) {
-                            bg = '#fee2e2';
-                            color = '#991b1b';
+                            badgeCls = 'bg-red-500/15 text-red-700 dark:text-red-300';
                             label = 'EXPIRED';
                           } else if (status === 'EXPIRING SOON' || sub?.is_expiring_soon) {
-                            bg = '#fef3c7';
-                            color = '#92400e';
+                            badgeCls = 'bg-amber-500/15 text-amber-700 dark:text-amber-300';
                             label = 'EXPIRING';
                           } else {
-                            bg = '#dcfce7';
-                            color = '#15803d';
+                            badgeCls = 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300';
                             label = 'ACTIVE';
                           }
 
                           return (
-                            <span style={{
-                              fontSize: '0.73rem',
-                              fontWeight: 700,
-                              padding: '0.22rem 0.6rem',
-                              borderRadius: '12px',
-                              background: bg,
-                              color: color,
-                              display: 'inline-block',
-                              whiteSpace: 'nowrap'
-                            }}>
+                            <span className={`text-[11.5px] font-bold px-2.5 py-1 rounded-xl inline-block whitespace-nowrap ${badgeCls}`}>
                               {label}
                             </span>
                           );
                         })()}
                       </td>
 
-                      <td style={{ padding: '0.7rem 0.85rem', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
-                        <div style={{ fontSize: '0.86rem' }}>
+                      <td className="px-3.5 py-3 align-middle whitespace-nowrap">
+                        <div className="text-[13.5px] text-ink tabular-nums">
                           <strong>{t.active_users_count}</strong> / {t.user_seat_limit}
                         </div>
                         <button
                           onClick={() => handleOpenEditSeats(t)}
-                          style={{
-                            marginTop: '0.15rem',
-                            padding: 0,
-                            border: 'none',
-                            background: 'none',
-                            color: '#2563eb',
-                            cursor: 'pointer',
-                            fontSize: '0.75rem',
-                            fontWeight: 600,
-                            textDecoration: 'underline'
-                          }}
+                          className="mt-0.5 p-0 border-0 bg-transparent text-blue-600 dark:text-blue-400 cursor-pointer text-xs font-semibold underline"
                         >
                           Edit Seats
                         </button>
                       </td>
 
-                      <td style={{ padding: '0.7rem 0.85rem', fontSize: '0.84rem', verticalAlign: 'middle' }}>
+                      <td className="px-3.5 py-3 text-[13px] align-middle">
                         {t.is_master_hq || sub?.never_expires ? (
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-                            <span style={{ fontWeight: 700, color: '#059669' }}>Lifetime (Master HQ)</span>
-                            <span style={{ fontSize: '0.72rem', color: '#047857', fontWeight: 600 }}>Never Expires</span>
+                          <div className="flex flex-col gap-0.5">
+                            <span className="font-bold text-emerald-600 dark:text-emerald-400">Lifetime (Master HQ)</span>
+                            <span className="text-[11.5px] text-emerald-700 dark:text-emerald-300 font-semibold">Never Expires</span>
                           </div>
                         ) : (
                           <>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-                              <span style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{expiryFormatted}</span>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-bold whitespace-nowrap text-ink tabular-nums">{expiryFormatted}</span>
                               <button
                                 type="button"
                                 onClick={() => handleOpenEditValidity(t)}
-                                style={{
-                                  padding: '2px 6px',
-                                  borderRadius: '4px',
-                                  border: '1px solid #c7d2fe',
-                                  background: '#eff6ff',
-                                  color: '#3730a3',
-                                  cursor: 'pointer',
-                                  fontSize: '0.7rem',
-                                  fontWeight: 600,
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '2px',
-                                  whiteSpace: 'nowrap'
-                                }}
+                                className="px-1.5 py-0.5 rounded border border-solid border-indigo-500/30 bg-indigo-500/12 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 cursor-pointer text-[11px] font-semibold inline-flex items-center gap-0.5 whitespace-nowrap transition-colors"
                                 title="Edit exact validity date"
                               >
                                 <Edit3 size={10} /> Edit
                               </button>
                             </div>
                             {sub && sub.days_remaining != null && (
-                              <div style={{ fontSize: '0.74rem', color: sub.days_remaining <= 7 ? '#dc2626' : 'var(--text-secondary)', marginTop: '2px' }}>
+                              <div className={`text-[11.5px] mt-0.5 tabular-nums ${sub.days_remaining <= 7 ? 'text-red-600 dark:text-red-400 font-semibold' : 'text-muted'}`}>
                                 {sub.days_remaining > 0 ? `${sub.days_remaining} days left` : 'Expired'}
                                 {sub?.billing_cycle ? ` • ${sub.billing_cycle}` : ''}
                               </div>
@@ -2960,27 +2750,14 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                         )}
                       </td>
 
-                      <td style={{ padding: '0.7rem 0.85rem', verticalAlign: 'middle' }}>
-                        <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                      <td className="px-3.5 py-3 align-middle">
+                        <div className="flex gap-1.5 flex-wrap items-center">
                           {workspaceSubTab === 'deleted' ? (
                             <>
                               <button
                                 type="button"
                                 onClick={() => handleRestore(t)}
-                                style={{
-                                  padding: '0.32rem 0.65rem',
-                                  borderRadius: '6px',
-                                  border: '1px solid #10b981',
-                                  background: '#ecfdf5',
-                                  color: '#047857',
-                                  fontSize: '0.76rem',
-                                  cursor: 'pointer',
-                                  fontWeight: 600,
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '4px',
-                                  whiteSpace: 'nowrap'
-                                }}
+                                className="px-2.5 py-1.5 rounded-md border border-solid border-emerald-500/40 bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs cursor-pointer font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors"
                               >
                                 <RotateCcw size={12} /> Restore
                               </button>
@@ -2988,20 +2765,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                               <button
                                 type="button"
                                 onClick={() => setPermanentDeleteConfirmTenant(t)}
-                                style={{
-                                  padding: '0.32rem 0.65rem',
-                                  borderRadius: '6px',
-                                  border: '1px solid #dc2626',
-                                  background: '#fef2f2',
-                                  color: '#b91c1c',
-                                  fontSize: '0.76rem',
-                                  cursor: 'pointer',
-                                  fontWeight: 600,
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '4px',
-                                  whiteSpace: 'nowrap'
-                                }}
+                                className="px-2.5 py-1.5 rounded-md border border-solid border-red-500/50 bg-red-500/12 hover:bg-red-500/20 text-red-700 dark:text-red-300 text-xs cursor-pointer font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors"
                               >
                                 <Trash2 size={12} /> Permanent Delete
                               </button>
@@ -3011,17 +2775,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                               <button
                                 type="button"
                                 onClick={() => openTenantKundli(t, 'overview')}
-                                style={{
-                                  padding: '0.32rem 0.7rem',
-                                  borderRadius: '6px',
-                                  border: '1px solid #4338ca',
-                                  background: '#eef2ff',
-                                  color: '#3730a3',
-                                  fontSize: '0.76rem',
-                                  cursor: 'pointer',
-                                  fontWeight: 800,
-                                  whiteSpace: 'nowrap'
-                                }}
+                                className="px-3 py-1.5 rounded-md border border-solid border-accent/50 bg-indigo-500/12 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-xs cursor-pointer font-extrabold whitespace-nowrap transition-colors"
                               >
                                 Open 360° →
                               </button>
@@ -3029,40 +2783,14 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                               <button
                                 type="button"
                                 onClick={() => handleOpenImpersonateWorkspace(t)}
-                                style={{
-                                  padding: '0.32rem 0.65rem',
-                                  borderRadius: '6px',
-                                  border: '1px solid #10b981',
-                                  background: '#ecfdf5',
-                                  color: '#047857',
-                                  fontSize: '0.76rem',
-                                  cursor: 'pointer',
-                                  fontWeight: 700,
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '4px',
-                                  whiteSpace: 'nowrap'
-                                }}
+                                className="px-2.5 py-1.5 rounded-md border border-solid border-emerald-500/40 bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs cursor-pointer font-bold inline-flex items-center gap-1 whitespace-nowrap transition-colors"
                               >
                                 <LogIn size={12} /> Login
                               </button>
 
                               <button
                                 onClick={() => handleOpenInvoice(t, sub?.status === 'ACTIVE' ? 'tax_invoice' : 'proforma')}
-                                style={{
-                                  padding: '0.32rem 0.65rem',
-                                  borderRadius: '6px',
-                                  border: '1px solid #8b5cf6',
-                                  background: '#f5f3ff',
-                                  color: '#6d28d9',
-                                  fontSize: '0.76rem',
-                                  cursor: 'pointer',
-                                  fontWeight: 600,
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '4px',
-                                  whiteSpace: 'nowrap'
-                                }}
+                                className="px-2.5 py-1.5 rounded-md border border-solid border-purple-500/40 bg-purple-500/12 hover:bg-purple-500/20 text-purple-700 dark:text-purple-300 text-xs cursor-pointer font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors"
                               >
                                 <FileText size={12} /> Invoice
                               </button>
@@ -3071,20 +2799,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                                 <button
                                   type="button"
                                   onClick={() => setDeleteConfirmTenant(t)}
-                                  style={{
-                                    padding: '0.32rem 0.55rem',
-                                    borderRadius: '6px',
-                                    border: '1px solid #fecaca',
-                                    background: '#fef2f2',
-                                    color: '#dc2626',
-                                    fontSize: '0.76rem',
-                                    cursor: 'pointer',
-                                    fontWeight: 600,
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '3px',
-                                    whiteSpace: 'nowrap'
-                                  }}
+                                  className="px-2 py-1.5 rounded-md border border-solid border-red-500/35 bg-red-500/12 hover:bg-red-500/20 text-red-700 dark:text-red-300 text-xs cursor-pointer font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors"
                                   title="Move to Deleted Archive (90-Day Safe Retention)"
                                 >
                                   <Trash2 size={12} />
@@ -3100,7 +2815,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
 
                 {filteredDirectoryTenants.length === 0 && (
                   <tr>
-                    <td colSpan={5} style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                    <td colSpan={5} className="p-10 text-center text-muted">
                       {workspaceSubTab === 'deleted'
                         ? 'No workspaces in Deleted Archive.'
                         : workspaceSubTab === 'draft'
@@ -3131,29 +2846,29 @@ Thank you for choosing ${sellerProfile.company_name}!`;
             const reviewCount = cfDashboard.orders.filter(o => o.status === 'NEEDS_MANUAL_REVIEW').length;
             const paidCount = cfDashboard.orders.filter(o => o.status === 'PAID').length;
             return (
-              <div className="card" style={{ padding: '1rem 1.15rem', marginBottom: '1.15rem', border: reviewCount > 0 ? '1px solid #f59e0b' : '1px solid #c7d2fe', background: '#f8fafc' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+              <div className={`crm-saas-card min-w-0 ${styles.compact} px-4 py-4 mb-5 border border-solid bg-raised ${reviewCount > 0 ? 'border-amber-500/50' : 'border-indigo-500/25'}`}>
+                <div className="flex justify-between items-center flex-wrap gap-3">
                   <div>
-                    <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#1e1b4b', display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-                      <CreditCard size={17} color="#2563eb" />
+                    <div className="text-[15px] font-extrabold text-ink flex items-center gap-2 flex-wrap">
+                      <CreditCard size={17} className="text-blue-600 dark:text-blue-400 shrink-0" />
                       Cashfree Payment Gateway (PG API {cfg?.apiVersion || '2026-01-01'})
-                      <span style={{ fontSize: '0.7rem', fontWeight: 800, padding: '0.15rem 0.5rem', borderRadius: '999px', background: cfg?.env === 'PRODUCTION' ? '#dcfce7' : '#fef3c7', color: cfg?.env === 'PRODUCTION' ? '#166534' : '#92400e' }}>
+                      <span className={`text-[11px] font-extrabold px-2 py-0.5 rounded-full ${cfg?.env === 'PRODUCTION' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'}`}>
                         {cfg?.env || 'SANDBOX'}
                       </span>
-                      <span style={{ fontSize: '0.7rem', fontWeight: 700, padding: '0.15rem 0.5rem', borderRadius: '999px', background: cfg?.configured ? '#dcfce7' : '#fee2e2', color: cfg?.configured ? '#166534' : '#991b1b' }}>
+                      <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${cfg?.configured ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-red-500/15 text-red-700 dark:text-red-300'}`}>
                         {cfg?.configured ? 'Keys Ready' : 'Env Keys Missing'}
                       </span>
                       {reviewCount > 0 && (
-                        <span style={{ fontSize: '0.7rem', fontWeight: 800, padding: '0.15rem 0.5rem', borderRadius: '999px', background: '#f59e0b', color: '#ffffff' }}>
+                        <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500 text-white tabular-nums">
                           {reviewCount} Needs Review
                         </span>
                       )}
                     </div>
-                    <div style={{ fontSize: '0.75rem', color: '#475569', marginTop: '0.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                    <div className="text-xs text-muted mt-1 flex items-center gap-2 flex-wrap">
+                      <span className="inline-flex items-center gap-1">
                         <Link2 size={12} /> Webhook URL:
                       </span>
-                      <code style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '5px', padding: '0.12rem 0.45rem', fontSize: '0.73rem', color: '#1e3a8a' }}>
+                      <code className="bg-surface border border-solid border-line-strong rounded-md px-2 py-0.5 text-[11.5px] text-blue-700 dark:text-blue-300">
                         {webhookUrl}
                       </code>
                       <button
@@ -3165,23 +2880,25 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                             setTimeout(() => setCopiedWebhookUrl(false), 2000);
                           } catch { /* ignore */ }
                         }}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.2rem 0.5rem', borderRadius: '5px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer' }}
+                        className="crm-saas-btn-secondary inline-flex items-center gap-1 px-2 py-0.5 text-ink text-[11.5px] font-bold border border-solid border-line-strong cursor-pointer"
                       >
-                        {copiedWebhookUrl ? <CheckCircle2 size={12} color="#059669" /> : <Copy size={12} />}
+                        {copiedWebhookUrl ? <CheckCircle2 size={12} className="text-emerald-600 dark:text-emerald-400" /> : <Copy size={12} />}
                         {copiedWebhookUrl ? 'Copied' : 'Copy'}
                       </button>
                     </div>
-                    <div style={{ fontSize: '0.71rem', color: '#64748b', marginTop: '0.25rem' }}>
+                    <div className="text-[11.5px] text-muted mt-1">
                       Events: <code>PAYMENT_SUCCESS_WEBHOOK</code>, <code>PAYMENT_FAILED_WEBHOOK</code>, <code>PAYMENT_USER_DROPPED_WEBHOOK</code>
                       {' • '}APP_ID: {cfg?.hasAppId ? '✅' : '❌'} {' • '}SECRET_KEY: {cfg?.hasSecretKey ? '✅' : '❌'}
-                      {cfDashboard.migrationPending && <span style={{ color: '#b45309', fontWeight: 700 }}> • Apply migration 76 in Supabase</span>}
+                      {cfDashboard.migrationPending && <span className="text-amber-700 dark:text-amber-300 font-bold"> • Apply migration 76 in Supabase</span>}
                     </div>
                   </div>
-                  <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                  <div className="flex gap-2 flex-wrap">
                     <button
                       type="button"
                       onClick={() => setShowCfOrders(p => !p)}
-                      style={{ padding: '0.42rem 0.78rem', borderRadius: '7px', border: '1px solid #2563eb', background: showCfOrders ? '#2563eb' : '#ffffff', color: showCfOrders ? '#ffffff' : '#1d4ed8', fontSize: '0.77rem', fontWeight: 700, cursor: 'pointer' }}
+                      className={`px-3 py-1.5 rounded-lg border border-solid border-blue-600 text-xs font-bold cursor-pointer tabular-nums transition-colors ${
+                        showCfOrders ? 'bg-blue-600 text-white' : 'bg-surface text-blue-700 dark:text-blue-300 hover:bg-blue-500/10'
+                      }`}
                     >
                       {showCfOrders ? 'Hide' : 'View'} Gateway Logs ({cfDashboard.orders.length} • {paidCount} Paid)
                     </button>
@@ -3189,7 +2906,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                       type="button"
                       onClick={loadCashfreeDashboard}
                       disabled={loadingCf}
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.42rem 0.72rem', borderRadius: '7px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', fontSize: '0.77rem', fontWeight: 600, cursor: 'pointer' }}
+                      className="crm-saas-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-ink text-xs font-semibold border border-solid border-line-strong cursor-pointer"
                     >
                       <RefreshCw size={13} className={loadingCf ? 'animate-spin' : ''} /> Refresh
                     </button>
@@ -3197,66 +2914,69 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                 </div>
 
                 {showCfOrders && (
-                  <div style={{ marginTop: '0.85rem', overflowX: 'auto', border: '1px solid #e2e8f0', borderRadius: '8px', background: '#ffffff' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.75rem', minWidth: '860px' }}>
+                  <SaasDataTable id="cashfree-orders" label="Cashfree orders" tiles={false}>
+                    <table className="w-full border-collapse text-xs min-w-[860px]">
                       <thead>
-                        <tr style={{ background: '#f1f5f9', borderBottom: '1px solid #cbd5e1', textAlign: 'left', color: '#334155' }}>
-                          <th style={{ padding: '0.5rem 0.65rem' }}>Order ID</th>
-                          <th style={{ padding: '0.5rem 0.65rem' }}>Workspace</th>
-                          <th style={{ padding: '0.5rem 0.65rem' }}>Proforma / Inv</th>
-                          <th style={{ padding: '0.5rem 0.65rem', textAlign: 'right' }}>Amount</th>
-                          <th style={{ padding: '0.5rem 0.65rem' }}>UTR / CF Ref</th>
-                          <th style={{ padding: '0.5rem 0.65rem' }}>Status</th>
-                          <th style={{ padding: '0.5rem 0.65rem' }}>Webhook</th>
-                          <th style={{ padding: '0.5rem 0.65rem' }}>Created (IST)</th>
-                          <th style={{ padding: '0.5rem 0.65rem' }}>Action</th>
+                        <tr className="bg-raised border-0 border-b border-solid border-line-strong text-left text-ink">
+                          <th className="px-2.5 py-2">Order ID</th>
+                          <th className="px-2.5 py-2">Workspace</th>
+                          <th className="px-2.5 py-2">Proforma / Inv</th>
+                          <th className="px-2.5 py-2 text-right">Amount</th>
+                          <th className="px-2.5 py-2">UTR / CF Ref</th>
+                          <th className="px-2.5 py-2">Status</th>
+                          <th className="px-2.5 py-2">Webhook</th>
+                          <th className="px-2.5 py-2">Created (IST)</th>
+                          <th className="px-2.5 py-2">Action</th>
                         </tr>
                       </thead>
                       <tbody>
                         {cfDashboard.orders.length === 0 ? (
                           <tr>
-                            <td colSpan={9} style={{ padding: '1.2rem', textAlign: 'center', color: '#64748b' }}>
+                            <td colSpan={9} className="p-5 text-center text-muted">
                               No Cashfree gateway orders recorded yet.
                             </td>
                           </tr>
                         ) : (
                           cfDashboard.orders.map(o => (
-                            <tr key={o.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                              <td style={{ padding: '0.48rem 0.65rem', fontFamily: 'monospace', fontWeight: 700 }}>{o.merchant_order_id}</td>
-                              <td style={{ padding: '0.48rem 0.65rem' }}>{o.tenant_name} <span style={{ color: '#64748b' }}>({o.tenant_code})</span></td>
-                              <td style={{ padding: '0.48rem 0.65rem', fontFamily: 'monospace' }}>
-                                <div>{o.source_invoice_number}</div>
-                                {o.paid_invoice_number && <div style={{ color: '#059669', fontWeight: 700 }}>→ {o.paid_invoice_number}</div>}
+                            <tr key={o.id} className="border-0 border-b border-solid border-line">
+                              <td className="px-2.5 py-2 font-mono font-bold text-ink tabular-nums">{o.merchant_order_id}</td>
+                              <td className="px-2.5 py-2 text-ink">{o.tenant_name} <span className="text-muted">({o.tenant_code})</span></td>
+                              <td className="px-2.5 py-2 font-mono tabular-nums">
+                                <div className="text-ink">{o.source_invoice_number}</div>
+                                {o.paid_invoice_number && <div className="text-emerald-600 dark:text-emerald-400 font-bold">→ {o.paid_invoice_number}</div>}
                               </td>
-                              <td style={{ padding: '0.48rem 0.65rem', textAlign: 'right', fontWeight: 700 }}>₹{Number(o.amount || 0).toLocaleString('en-IN')}</td>
-                              <td style={{ padding: '0.48rem 0.65rem', fontFamily: 'monospace' }}>
+                              <td className="px-2.5 py-2 text-right font-bold text-ink tabular-nums">₹{Number(o.amount || 0).toLocaleString('en-IN')}</td>
+                              <td className="px-2.5 py-2 font-mono tabular-nums text-ink">
                                 {o.bank_reference || o.cf_payment_id || '—'}
-                                {o.payment_method && <div style={{ fontSize: '0.68rem', color: '#64748b' }}>{o.payment_method}</div>}
+                                {o.payment_method && <div className="text-[11px] text-muted font-sans">{o.payment_method}</div>}
                               </td>
-                              <td style={{ padding: '0.48rem 0.65rem' }}>
-                                <span style={{
-                                  padding: '0.12rem 0.45rem',
-                                  borderRadius: '999px',
-                                  fontWeight: 700,
-                                  fontSize: '0.68rem',
-                                  background: o.status === 'PAID' ? '#dcfce7' : o.status === 'NEEDS_MANUAL_REVIEW' ? '#fef3c7' : o.status === 'FAILED' ? '#fee2e2' : '#eef2ff',
-                                  color: o.status === 'PAID' ? '#166534' : o.status === 'NEEDS_MANUAL_REVIEW' ? '#92400e' : o.status === 'FAILED' ? '#991b1b' : '#3730a3'
-                                }}>
+                              <td className="px-2.5 py-2">
+                                <span
+                                  className={`px-2 py-0.5 rounded-full font-bold text-[11px] ${
+                                    o.status === 'PAID'
+                                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                      : o.status === 'NEEDS_MANUAL_REVIEW'
+                                        ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                        : o.status === 'FAILED'
+                                          ? 'bg-red-500/15 text-red-700 dark:text-red-300'
+                                          : 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
+                                  }`}
+                                >
                                   {o.status}
                                 </span>
-                                {o.settlement_error && <div style={{ fontSize: '0.68rem', color: '#dc2626', maxWidth: '210px' }}>{o.settlement_error}</div>}
+                                {o.settlement_error && <div className="text-[11px] text-red-600 dark:text-red-400 max-w-[210px]">{o.settlement_error}</div>}
                               </td>
-                              <td style={{ padding: '0.48rem 0.65rem' }}>
-                                {o.webhook_verified ? <span style={{ color: '#059669', fontWeight: 700 }}>✅ Verified</span> : <span style={{ color: '#64748b' }}>Pending</span>}
+                              <td className="px-2.5 py-2">
+                                {o.webhook_verified ? <span className="text-emerald-600 dark:text-emerald-400 font-bold">✅ Verified</span> : <span className="text-muted">Pending</span>}
                               </td>
-                              <td style={{ padding: '0.48rem 0.65rem', color: '#475569' }}>{formatIstTimeShort(o.created_at)}</td>
-                              <td style={{ padding: '0.48rem 0.65rem' }}>
+                              <td className="px-2.5 py-2 text-muted tabular-nums">{formatIstTimeShort(o.created_at)}</td>
+                              <td className="px-2.5 py-2">
                                 {o.status !== 'PAID' && (
                                   <button
                                     type="button"
                                     disabled={cfBusyOrderId === o.merchant_order_id}
                                     onClick={() => handleReverifyCashfree(o.merchant_order_id)}
-                                    style={{ padding: '0.25rem 0.55rem', borderRadius: '5px', border: '1px solid #2563eb', background: '#eff6ff', color: '#1d4ed8', fontSize: '0.7rem', fontWeight: 700, cursor: 'pointer' }}
+                                    className="px-2 py-1 rounded border border-solid border-blue-500/40 bg-blue-500/12 hover:bg-blue-500/20 text-blue-700 dark:text-blue-300 text-[11px] font-bold cursor-pointer transition-colors"
                                   >
                                     {cfBusyOrderId === o.merchant_order_id ? '...' : 'Re-verify'}
                                   </button>
@@ -3267,25 +2987,25 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                         )}
                       </tbody>
                     </table>
-                  </div>
+                  </SaasDataTable>
                 )}
               </div>
             );
           })()}
 
           {/* Header & Refresh */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '1rem' }}>
+          <div className="flex justify-between items-center mb-5 flex-wrap gap-4">
             <div>
-              <h2 style={{ fontSize: '1.2rem', fontWeight: 700, margin: 0, color: '#1e1b4b', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <Receipt size={22} color="#4338ca" />
-                Master Invoices & Centralized Billing Ledger
+              <h2 className="m-0 text-lg font-bold text-ink flex items-center gap-2">
+                <Receipt size={22} className="text-accent shrink-0" />
+                Master Invoices &amp; Centralized Billing Ledger
               </h2>
-              <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', margin: '0.25rem 0 0 0' }}>
+              <p className="m-0 mt-1 text-muted text-[13.5px] tabular-nums">
                 All generated Tax Invoices, Proforma Invoices, Seat Expansions, and Downgrades across all {tenants.length} client workspaces in real-time.
               </p>
             </div>
 
-            <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap', alignItems: 'center' }}>
+            <div className="flex gap-2 flex-wrap items-center">
               <button
                 type="button"
                 onClick={() => {
@@ -3293,19 +3013,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                   setSellerError(null);
                   setShowSellerModal(true);
                 }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  padding: '0.5rem 0.95rem',
-                  borderRadius: '8px',
-                  border: '1px solid #c7d2fe',
-                  background: '#eef2ff',
-                  cursor: 'pointer',
-                  fontSize: '0.84rem',
-                  fontWeight: 700,
-                  color: '#3730a3'
-                }}
+                className="flex items-center gap-1.5 px-4 py-2 rounded-lg border border-solid border-indigo-500/30 bg-indigo-500/12 hover:bg-indigo-500/20 cursor-pointer text-[13.5px] font-bold text-indigo-700 dark:text-indigo-300 transition-colors"
                 title="Configure Master Seller Company, GSTIN & Receiving Bank/UPI Details shown on all SaaS Invoices"
               >
                 <CreditCard size={15} />
@@ -3315,19 +3023,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
               <button
                 onClick={loadMasterInvoices}
                 disabled={loadingMasterInvoices}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  padding: '0.5rem 1rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light)',
-                  background: '#fff',
-                  cursor: 'pointer',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  color: '#4338ca'
-                }}
+                className="crm-saas-btn-secondary flex items-center gap-1.5 px-4 py-2 border border-solid border-line-strong cursor-pointer text-[13.5px] font-semibold text-accent"
               >
                 <RefreshCw size={15} className={loadingMasterInvoices ? 'spin' : ''} />
                 {loadingMasterInvoices ? 'Refreshing...' : 'Refresh Invoices'}
@@ -3344,43 +3040,43 @@ Thank you for choosing ${sellerProfile.company_name}!`;
             const totalPendingValue = pendingInvoices.reduce((acc, i) => acc + (Number(i.total_payable) || Number(i.amount) || 0), 0);
 
             return (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
-                <div className="card" style={{ padding: '1.1rem', borderLeft: '4px solid #16a34a' }}>
-                  <div style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>Total Paid Revenue</div>
-                  <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#16a34a', marginTop: '0.25rem' }}>
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-4 mb-6">
+                <div className={`crm-saas-card min-w-0 ${styles.compact} p-4 border-l-4 border-l-emerald-600`}>
+                  <div className="text-xs text-muted font-semibold uppercase tracking-wide">Total Paid Revenue</div>
+                  <div className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
                     ₹{totalPaidRevenue.toLocaleString('en-IN')}
                   </div>
-                  <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.2rem' }}>
+                  <div className="text-[11.5px] text-muted mt-0.5 tabular-nums">
                     {paidInvoices.length} Paid Invoices
                   </div>
                 </div>
 
-                <div className="card" style={{ padding: '1.1rem', borderLeft: '4px solid #2563eb' }}>
-                  <div style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>Total GST Collected</div>
-                  <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#2563eb', marginTop: '0.25rem' }}>
+                <div className={`crm-saas-card min-w-0 ${styles.compact} p-4 border-l-4 border-l-blue-600`}>
+                  <div className="text-xs text-muted font-semibold uppercase tracking-wide">Total GST Collected</div>
+                  <div className="text-2xl font-extrabold text-blue-600 dark:text-blue-400 mt-1 tabular-nums">
                     ₹{totalGstCollected.toLocaleString('en-IN')}
                   </div>
-                  <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.2rem' }}>
+                  <div className="text-[11.5px] text-muted mt-0.5">
                     18% IGST / CGST+SGST
                   </div>
                 </div>
 
-                <div className="card" style={{ padding: '1.1rem', borderLeft: '4px solid #d97706' }}>
-                  <div style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>Pending Proforma Pipeline</div>
-                  <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#d97706', marginTop: '0.25rem' }}>
+                <div className={`crm-saas-card min-w-0 ${styles.compact} p-4 border-l-4 border-l-amber-600`}>
+                  <div className="text-xs text-muted font-semibold uppercase tracking-wide">Pending Proforma Pipeline</div>
+                  <div className="text-2xl font-extrabold text-amber-600 dark:text-amber-400 mt-1 tabular-nums">
                     ₹{totalPendingValue.toLocaleString('en-IN')}
                   </div>
-                  <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.2rem' }}>
+                  <div className="text-[11.5px] text-muted mt-0.5 tabular-nums">
                     {pendingInvoices.length} Unpaid Estimates
                   </div>
                 </div>
 
-                <div className="card" style={{ padding: '1.1rem', borderLeft: '4px solid #7c3aed' }}>
-                  <div style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>Total Ledger Records</div>
-                  <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#7c3aed', marginTop: '0.25rem' }}>
+                <div className={`crm-saas-card min-w-0 ${styles.compact} p-4 border-l-4 border-l-purple-600`}>
+                  <div className="text-xs text-muted font-semibold uppercase tracking-wide">Total Ledger Records</div>
+                  <div className="text-2xl font-extrabold text-purple-600 dark:text-purple-400 mt-1 tabular-nums">
                     {masterInvoices.length}
                   </div>
-                  <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.2rem' }}>
+                  <div className="text-[11.5px] text-muted mt-0.5 tabular-nums">
                     Across {tenants.length} Workspaces
                   </div>
                 </div>
@@ -3389,27 +3085,21 @@ Thank you for choosing ${sellerProfile.company_name}!`;
           })()}
 
           {/* Search & Filter Bar */}
-          <div className="card" style={{ padding: '1.25rem', marginBottom: '1.5rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
-              <div style={{ position: 'relative', flex: 1, minWidth: '260px' }}>
-                <Search size={16} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+          <div className={`crm-saas-card min-w-0 ${styles.compact} p-5 mb-6`}>
+            <div className="flex justify-between items-center flex-wrap gap-3 mb-4">
+              <div className="relative flex-1 min-w-[260px]">
+                <Search size={16} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                 <input
                   type="text"
                   placeholder="Search by Client Name, Invoice #, or Reference..."
                   value={invoiceSearchQuery}
                   onChange={(e) => setInvoiceSearchQuery(e.target.value)}
-                  style={{
-                    width: '100%',
-                    padding: '0.5rem 0.75rem 0.5rem 2.25rem',
-                    borderRadius: '8px',
-                    border: '1px solid #cbd5e1',
-                    fontSize: '0.85rem'
-                  }}
+                  className="crm-saas-input w-full py-2 pr-3 pl-9 text-[13.5px] border border-solid border-line-strong"
                 />
               </div>
 
               {/* Status Filter Pills & View Toggle */}
-              <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', alignItems: 'center' }}>
+              <div className="flex gap-1.5 flex-wrap items-center">
                 {[
                   { id: 'ALL', label: 'All Invoices' },
                   { id: 'PAID', label: 'Paid Tax Invoices' },
@@ -3424,17 +3114,11 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                     key={f.id}
                     type="button"
                     onClick={() => setInvoiceStatusFilter(f.id)}
-                    style={{
-                      padding: '0.35rem 0.75rem',
-                      borderRadius: '20px',
-                      border: '1px solid',
-                      borderColor: invoiceStatusFilter === f.id ? '#4338ca' : '#cbd5e1',
-                      background: invoiceStatusFilter === f.id ? '#eef2ff' : '#fff',
-                      color: invoiceStatusFilter === f.id ? '#4338ca' : '#475569',
-                      fontSize: '0.78rem',
-                      fontWeight: invoiceStatusFilter === f.id ? 700 : 500,
-                      cursor: 'pointer'
-                    }}
+                    className={`px-3 py-1.5 rounded-full border border-solid text-xs cursor-pointer transition-colors ${
+                      invoiceStatusFilter === f.id
+                        ? 'border-accent bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-bold'
+                        : 'border-line-strong bg-surface text-muted hover:text-ink font-medium'
+                    }`}
                   >
                     {f.label}
                   </button>
@@ -3465,24 +3149,24 @@ Thank you for choosing ${sellerProfile.company_name}!`;
               });
 
               return (
-                <div style={{ overflowX: 'auto' }}>
-                  <SaasDataTable id="billing" key={invoiceSearchQuery+":"+invoiceStatusFilter} view={billingView} hideToggle={true}><table className="data-table" style={{ width: '100%', fontSize: '0.85rem' }}>
+                <div className="overflow-x-auto">
+                  <SaasDataTable id="billing" label="Master invoices" key={invoiceSearchQuery+":"+invoiceStatusFilter} view={billingView} hideToggle={true}><table className="data-table w-full text-[13.5px]">
                     <thead>
-                      <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0' }}>
-                        <th style={{ padding: '0.75rem', textAlign: 'left' }}>Invoice # & Date</th>
-                        <th style={{ padding: '0.75rem', textAlign: 'left' }}>Client Workspace</th>
-                        <th style={{ padding: '0.75rem', textAlign: 'left' }}>Category & Details</th>
-                        <th style={{ padding: '0.75rem', textAlign: 'right' }}>Taxable Amount</th>
-                        <th style={{ padding: '0.75rem', textAlign: 'right' }}>GST Tax</th>
-                        <th style={{ padding: '0.75rem', textAlign: 'right' }}>Total Payable</th>
-                        <th style={{ padding: '0.75rem', textAlign: 'center' }}>Status</th>
-                        <th style={{ padding: '0.75rem', textAlign: 'center' }}>Actions</th>
+                      <tr className="bg-raised border-0 border-b-2 border-solid border-line">
+                        <th className="p-3 text-left">Invoice # &amp; Date</th>
+                        <th className="p-3 text-left">Client Workspace</th>
+                        <th className="p-3 text-left">Category &amp; Details</th>
+                        <th className="p-3 text-right">Taxable Amount</th>
+                        <th className="p-3 text-right">GST Tax</th>
+                        <th className="p-3 text-right">Total Payable</th>
+                        <th className="p-3 text-center">Status</th>
+                        <th className="p-3 text-center">Actions</th>
                       </tr>
                     </thead>
                     <tbody>
                       {filteredInvoices.length === 0 ? (
                         <tr>
-                          <td colSpan={8} style={{ textAlign: 'center', padding: '2.5rem', color: '#64748b' }}>
+                          <td colSpan={8} className="text-center p-10 text-muted">
                             {loadingMasterInvoices ? 'Loading master invoices...' : 'No invoices match the selected filter or search.'}
                           </td>
                         </tr>
@@ -3496,24 +3180,24 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                           const tenantObj = tenants.find(t => t.id === inv.tenant_id) || { id: inv.tenant_id, name: inv.tenant_name, tenant_code: inv.tenant_code };
 
                           return (
-                            <tr key={inv.id || idx} style={{ borderBottom: '1px solid #f1f5f9', opacity: isVoid ? 0.65 : 1 }}>
-                              <td style={{ padding: '0.75rem' }}>
-                                <div style={{ fontWeight: 700, color: '#1e1b4b', fontFamily: 'monospace' }}>
+                            <tr key={inv.id || idx} className={`border-0 border-b border-solid border-line ${isVoid ? 'opacity-65' : ''}`}>
+                              <td className="p-3">
+                                <div className="font-bold text-ink font-mono tabular-nums">
                                   {inv.invoice_number}
                                 </div>
-                                <div style={{ fontSize: '0.73rem', color: '#64748b' }}>
+                                <div className="text-[11.5px] text-muted tabular-nums">
                                   {inv.created_at ? new Date(inv.created_at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' }) : 'N/A'}
                                 </div>
                               </td>
 
-                              <td style={{ padding: '0.75rem' }}>
-                                <div style={{ fontWeight: 600, color: '#0f172a' }}>{inv.tenant_name}</div>
-                                <div style={{ fontSize: '0.73rem', color: '#64748b' }}>
+                              <td className="p-3">
+                                <div className="font-semibold text-ink">{inv.tenant_name}</div>
+                                <div className="text-[11.5px] text-muted tabular-nums">
                                   <code>{inv.tenant_code}</code>
                                 </div>
                               </td>
 
-                              <td style={{ padding: '0.75rem' }}>
+                              <td className="p-3">
                                 {(() => {
                                   const rawDesc = String(inv.description || '');
                                   const modCode = inv.module_key || (rawDesc.startsWith('Module add-on request:') ? rawDesc.replace('Module add-on request:', '').trim() : '');
@@ -3523,47 +3207,50 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                                     : (rawDesc || inv.category);
                                   return (
                                     <>
-                                      <div style={{ fontWeight: 600, color: isReduction ? '#dc2626' : '#334155', fontSize: '0.82rem' }}>
+                                      <div className={`font-semibold text-[13px] ${isReduction ? 'text-red-600 dark:text-red-400' : 'text-ink'}`}>
                                         {displayDesc}
                                       </div>
-                                      <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
+                                      <div className="text-[11.5px] text-muted">
                                         {inv.gst_type === 'NON_GST' ? '🏷️ Non-GST Commercial Bill' : (inv.gst_type || 'IGST 18%')}
                                       </div>
                                       {isVoid && inv.void_reason && (
-                                        <div style={{ fontSize: '0.7rem', color: '#dc2626', marginTop: '2px' }}>{inv.void_reason}</div>
+                                        <div className="text-[11px] text-red-600 dark:text-red-400 mt-0.5">{inv.void_reason}</div>
                                       )}
                                     </>
                                   );
                                 })()}
                               </td>
 
-                              <td style={{ padding: '0.75rem', textAlign: 'right', fontWeight: 600 }}>
+                              <td className="p-3 text-right font-semibold text-ink tabular-nums">
                                 {isReduction ? '₹0' : `₹${Number(inv.amount || 0).toLocaleString('en-IN')}`}
                               </td>
 
-                              <td style={{ padding: '0.75rem', textAlign: 'right', color: '#64748b' }}>
+                              <td className="p-3 text-right text-muted tabular-nums">
                                 {inv.gst_type === 'NON_GST' || isReduction ? '₹0' : `₹${Number(inv.tax_amount || 0).toLocaleString('en-IN')}`}
                               </td>
 
-                              <td style={{ padding: '0.75rem', textAlign: 'right', fontWeight: 800, color: isPaid ? '#15803d' : '#0f172a' }}>
+                              <td className={`p-3 text-right font-extrabold tabular-nums ${isPaid ? 'text-emerald-600 dark:text-emerald-400' : 'text-ink'}`}>
                                 {isReduction ? '₹0' : `₹${Number(inv.total_payable || inv.amount || 0).toLocaleString('en-IN')}`}
                               </td>
 
-                              <td style={{ padding: '0.75rem', textAlign: 'center' }}>
-                                <span style={{
-                                  padding: '0.25rem 0.6rem',
-                                  borderRadius: '12px',
-                                  fontSize: '0.72rem',
-                                  fontWeight: 800,
-                                  background: isVoid ? '#fef2f2' : isPaid ? '#dcfce7' : (isReduction || isTrialOrLog) ? '#f1f5f9' : '#fef3c7',
-                                  color: isVoid ? '#dc2626' : isPaid ? '#15803d' : (isReduction || isTrialOrLog) ? '#475569' : '#b45309'
-                                }}>
+                              <td className="p-3 text-center">
+                                <span
+                                  className={`px-2.5 py-1 rounded-xl text-[11.5px] font-extrabold ${
+                                    isVoid
+                                      ? 'bg-red-500/15 text-red-700 dark:text-red-300'
+                                      : isPaid
+                                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                        : (isReduction || isTrialOrLog)
+                                          ? 'bg-slate-500/15 text-slate-700 dark:text-slate-300'
+                                          : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                  }`}
+                                >
                                   {statusUpper === 'CANCELLED' ? 'CANCELLED' : isVoid ? 'VOID / REVERSED' : isPaid ? 'PAID' : isReduction ? 'ADJUSTMENT' : statusUpper === 'TRIAL_LOG' ? 'TRIAL LOG' : isTrialOrLog ? 'LOGGED' : 'PENDING'}
                                 </span>
                               </td>
 
-                              <td style={{ padding: '0.75rem', textAlign: 'center' }}>
-                                <div style={{ display: 'flex', gap: '0.4rem', justifyContent: 'center' }}>
+                              <td className="p-3 text-center">
+                                <div className="flex gap-1.5 justify-center">
                                   {!isReduction && !isTrialOrLog && (
                                     <>
                                       <button
@@ -3577,19 +3264,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                                           setPayMonths(inv.months_added || 12);
                                           setPayUtr('');
                                         }}
-                                        style={{
-                                          padding: '0.3rem 0.6rem',
-                                          borderRadius: '6px',
-                                          border: '1px solid #cbd5e1',
-                                          background: '#fff',
-                                          fontSize: '0.75rem',
-                                          fontWeight: 600,
-                                          cursor: 'pointer',
-                                          color: '#4338ca',
-                                          display: 'inline-flex',
-                                          alignItems: 'center',
-                                          gap: '3px'
-                                        }}
+                                        className="crm-saas-btn-secondary px-2.5 py-1 text-xs font-semibold border border-solid border-line-strong cursor-pointer text-accent inline-flex items-center gap-1"
                                         title="View, Print or Download Invoice"
                                       >
                                         <Eye size={13} /> View
@@ -3599,19 +3274,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                                         <button
                                           type="button"
                                           onClick={() => handleShareWhatsApp(inv, tenantObj)}
-                                          style={{
-                                            padding: '0.3rem 0.55rem',
-                                            borderRadius: '6px',
-                                            border: '1px solid #86efac',
-                                            background: '#f0fdf4',
-                                            fontSize: '0.75rem',
-                                            fontWeight: 600,
-                                            cursor: 'pointer',
-                                            color: '#16a34a',
-                                            display: 'inline-flex',
-                                            alignItems: 'center',
-                                            gap: '3px'
-                                          }}
+                                          className="px-2 py-1 rounded-md border border-solid border-emerald-500/35 bg-emerald-500/12 hover:bg-emerald-500/20 text-xs font-semibold cursor-pointer text-emerald-700 dark:text-emerald-300 inline-flex items-center gap-1 transition-colors"
                                           title="Share on WhatsApp"
                                         >
                                           <MessageCircle size={13} />
@@ -3622,19 +3285,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                                         <button
                                           type="button"
                                           onClick={() => handleCancelMasterProforma(inv.tenant_id, inv.invoice_number)}
-                                          style={{
-                                            padding: '0.3rem 0.55rem',
-                                            borderRadius: '6px',
-                                            border: '1px solid #fecaca',
-                                            background: '#fef2f2',
-                                            fontSize: '0.73rem',
-                                            fontWeight: 600,
-                                            cursor: 'pointer',
-                                            color: '#dc2626',
-                                            display: 'inline-flex',
-                                            alignItems: 'center',
-                                            gap: '2px'
-                                          }}
+                                          className="px-2 py-1 rounded-md border border-solid border-red-500/35 bg-red-500/12 hover:bg-red-500/20 text-[11.5px] font-semibold cursor-pointer text-red-700 dark:text-red-300 inline-flex items-center gap-0.5 transition-colors"
                                           title="Cancel pending proforma request"
                                         >
                                           <X size={12} /> Cancel
@@ -3660,12 +3311,12 @@ Thank you for choosing ${sellerProfile.company_name}!`;
       {/* TAB 4: PENDING APPROVALS & REQUESTS QUEUE */}
       {activeTab === 'requests' && (
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+          <div className="flex justify-between items-center mb-5 flex-wrap gap-3">
             <div>
-              <h2 style={{ fontSize: '1.25rem', fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <Bell size={20} style={{ color: '#d97706' }} /> Pending Approvals &amp; Client Requests
+              <h2 className="text-xl font-bold m-0 text-ink flex items-center gap-2">
+                <Bell size={20} className="text-amber-600 dark:text-amber-400 shrink-0" /> Pending Approvals &amp; Client Requests
               </h2>
-              <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', margin: '0.2rem 0 0 0' }}>
+              <p className="text-[13.5px] text-muted m-0 mt-1">
                 Actionable queue of unpaid Add-on Module requests, Extra Seat expansions, and Renewal Proformas awaiting payment confirmation.
               </p>
             </div>
@@ -3673,18 +3324,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
               type="button"
               onClick={() => Promise.all([loadData(), loadMasterInvoices()])}
               disabled={loadingMasterInvoices}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                padding: '0.5rem 1rem',
-                borderRadius: '8px',
-                border: '1px solid #cbd5e1',
-                background: '#fff',
-                fontSize: '0.84rem',
-                fontWeight: 600,
-                cursor: 'pointer'
-              }}
+              className="crm-saas-btn-secondary inline-flex items-center gap-1.5 px-4 py-2 text-[13.5px] font-semibold border border-solid border-line-strong cursor-pointer"
             >
               <RefreshCw size={15} className={loadingMasterInvoices ? 'spin' : ''} /> Refresh Queue
             </button>
@@ -3711,42 +3351,42 @@ Thank you for choosing ${sellerProfile.company_name}!`;
 
             return (
               <>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
-                  <div className="card" style={{ padding: '1rem', borderLeft: '4px solid #d97706' }}>
-                    <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Total Pending Queue</div>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#d97706', marginTop: '0.2rem' }}>{allPending.length}</div>
-                    <div style={{ fontSize: '0.74rem', color: '#64748b' }}>Pipeline: ₹{totalPendingSum.toLocaleString('en-IN')}</div>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-4 mb-5">
+                  <div className={`crm-saas-card min-w-0 ${styles.compact} p-4 border-l-4 border-l-amber-600`}>
+                    <div className="text-xs font-bold text-muted uppercase">Total Pending Queue</div>
+                    <div className="text-2xl font-extrabold text-amber-600 dark:text-amber-400 mt-1 tabular-nums">{allPending.length}</div>
+                    <div className="text-xs text-muted tabular-nums">Pipeline: ₹{totalPendingSum.toLocaleString('en-IN')}</div>
                   </div>
-                  <div className="card" style={{ padding: '1rem', borderLeft: '4px solid #4f46e5' }}>
-                    <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Module Add-on Requests</div>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#4f46e5', marginTop: '0.2rem' }}>{moduleReqs.length}</div>
-                    <div style={{ fontSize: '0.74rem', color: '#64748b' }}>Per-user module activations</div>
+                  <div className={`crm-saas-card min-w-0 ${styles.compact} p-4 border-l-4 border-l-indigo-600`}>
+                    <div className="text-xs font-bold text-muted uppercase">Module Add-on Requests</div>
+                    <div className="text-2xl font-extrabold text-indigo-600 dark:text-indigo-400 mt-1 tabular-nums">{moduleReqs.length}</div>
+                    <div className="text-xs text-muted">Per-user module activations</div>
                   </div>
-                  <div className="card" style={{ padding: '1rem', borderLeft: '4px solid #0284c7' }}>
-                    <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Extra Seat Requests</div>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#0284c7', marginTop: '0.2rem' }}>{seatReqs.length}</div>
-                    <div style={{ fontSize: '0.74rem', color: '#64748b' }}>Workspace capacity expansions</div>
+                  <div className={`crm-saas-card min-w-0 ${styles.compact} p-4 border-l-4 border-l-sky-600`}>
+                    <div className="text-xs font-bold text-muted uppercase">Extra Seat Requests</div>
+                    <div className="text-2xl font-extrabold text-sky-600 dark:text-sky-400 mt-1 tabular-nums">{seatReqs.length}</div>
+                    <div className="text-xs text-muted">Workspace capacity expansions</div>
                   </div>
-                  <div className="card" style={{ padding: '1rem', borderLeft: '4px solid #059669' }}>
-                    <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Renewal Proformas</div>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#059669', marginTop: '0.2rem' }}>{renewalReqs.length}</div>
-                    <div style={{ fontSize: '0.74rem', color: '#64748b' }}>Auto &amp; manual renewal PIs</div>
+                  <div className={`crm-saas-card min-w-0 ${styles.compact} p-4 border-l-4 border-l-emerald-600`}>
+                    <div className="text-xs font-bold text-muted uppercase">Renewal Proformas</div>
+                    <div className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">{renewalReqs.length}</div>
+                    <div className="text-xs text-muted">Auto &amp; manual renewal PIs</div>
                   </div>
                 </div>
 
-                <div className="card" style={{ padding: '1.25rem' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
-                    <div style={{ position: 'relative', flex: 1, minWidth: '240px' }}>
-                      <Search size={15} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+                <div className={`crm-saas-card min-w-0 ${styles.compact} p-5`}>
+                  <div className="flex justify-between items-center flex-wrap gap-3 mb-4">
+                    <div className="relative flex-1 min-w-[240px]">
+                      <Search size={15} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                       <input
                         type="text"
                         placeholder="Search pending PI #, tenant name, module..."
                         value={invoiceSearchQuery}
                         onChange={(e) => setInvoiceSearchQuery(e.target.value)}
-                        style={{ width: '100%', padding: '0.45rem 0.75rem 0.45rem 2.1rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.84rem' }}
+                        className="crm-saas-input w-full py-1.5 pr-3 pl-8 text-[13.5px] border border-solid border-line-strong"
                       />
                     </div>
-                    <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                    <div className="flex gap-1.5 flex-wrap items-center">
                       {[
                         { id: 'ALL', label: `All Pending (${allPending.length})` },
                         { id: 'ADDON_MODULE', label: `Modules (${moduleReqs.length})` },
@@ -3757,41 +3397,35 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                           key={f.id}
                           type="button"
                           onClick={() => setPendingReqFilter(f.id)}
-                          style={{
-                            padding: '0.35rem 0.75rem',
-                            borderRadius: '20px',
-                            border: '1px solid',
-                            borderColor: pendingReqFilter === f.id ? '#4338ca' : '#cbd5e1',
-                            background: pendingReqFilter === f.id ? '#eef2ff' : '#fff',
-                            color: pendingReqFilter === f.id ? '#4338ca' : '#475569',
-                            fontSize: '0.76rem',
-                            fontWeight: pendingReqFilter === f.id ? 700 : 500,
-                            cursor: 'pointer'
-                          }}
+                          className={`px-3 py-1.5 rounded-full border border-solid text-xs cursor-pointer tabular-nums transition-colors ${
+                            pendingReqFilter === f.id
+                              ? 'border-indigo-600 dark:border-indigo-400 bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-bold'
+                              : 'border-line-strong bg-surface text-muted font-medium hover:bg-raised'
+                          }`}
                         >
                           {f.label}
                         </button>
                       ))}
-                      <TableViewToggle view={billingView} onChange={setBillingView} />
+                      <TableViewToggle view={requestView} onChange={setRequestView} />
                     </div>
                   </div>
 
-                  <SaasDataTable id="requests" key={`req:${pendingReqFilter}:${invoiceSearchQuery}`} view={billingView} hideToggle={true}>
-                    <table className="data-table" style={{ width: '100%', fontSize: '0.84rem' }}>
+                  <SaasDataTable id="requests" label="Pending requests" key={`req:${pendingReqFilter}:${invoiceSearchQuery}`} view={requestView} hideToggle={true}>
+                    <table className="data-table w-full text-[13.5px]">
                       <thead>
-                        <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0' }}>
-                          <th style={{ padding: '0.75rem', textAlign: 'left', width: 185 }}>Proforma # &amp; Date (IST)</th>
-                          <th style={{ padding: '0.75rem', textAlign: 'left', width: 175 }}>Client Workspace</th>
-                          <th style={{ padding: '0.75rem', textAlign: 'left', width: 120 }}>Request Type</th>
-                          <th style={{ padding: '0.75rem', textAlign: 'left', width: 250 }}>Details &amp; Calculation Basis</th>
-                          <th style={{ padding: '0.75rem', textAlign: 'right', width: 125 }}>Total Payable</th>
-                          <th style={{ padding: '0.75rem', textAlign: 'center', width: 220 }}>Quick Approval</th>
+                        <tr className="bg-raised border-0 border-b-2 border-solid border-line">
+                          <th className="p-3 text-left w-[185px]">Proforma # &amp; Date (IST)</th>
+                          <th className="p-3 text-left w-[175px]">Client Workspace</th>
+                          <th className="p-3 text-left w-[120px]">Request Type</th>
+                          <th className="p-3 text-left w-[250px]">Details &amp; Calculation Basis</th>
+                          <th className="p-3 text-right w-[125px]">Total Payable</th>
+                          <th className="p-3 text-center w-[220px]">Quick Approval</th>
                         </tr>
                       </thead>
                       <tbody>
                         {filteredReqs.length === 0 ? (
                           <tr>
-                            <td colSpan={6} style={{ textAlign: 'center', padding: '2.5rem', color: '#64748b' }}>
+                            <td colSpan={6} className="text-center p-10 text-muted">
                               🎉 No pending approval requests in this queue!
                             </td>
                           </tr>
@@ -3799,41 +3433,40 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                           filteredReqs.map(inv => {
                             const tenantObj = tenants.find(t => t.id === inv.tenant_id) || { id: inv.tenant_id, name: inv.tenant_name, tenant_code: inv.tenant_code };
                             return (
-                              <tr key={inv.invoice_number} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                                <td style={{ padding: '0.75rem' }}>
-                                  <div style={{ fontWeight: 700, fontFamily: 'monospace', color: '#3730a3' }}>{inv.invoice_number}</div>
-                                  <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
+                              <tr key={inv.invoice_number} className="border-0 border-b border-solid border-line">
+                                <td className="p-3">
+                                  <div className="font-bold font-mono text-indigo-700 dark:text-indigo-300 tabular-nums">{inv.invoice_number}</div>
+                                  <div className="text-[11.5px] text-muted tabular-nums">
                                     {inv.created_at ? new Date(inv.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true }) : '—'}
                                   </div>
                                 </td>
-                                <td style={{ padding: '0.75rem' }}>
-                                  <div style={{ fontWeight: 700, color: '#0f172a' }}>{inv.tenant_name}</div>
-                                  <div style={{ fontSize: '0.72rem', color: '#64748b' }}><code>{inv.tenant_code}</code></div>
+                                <td className="p-3">
+                                  <div className="font-bold text-ink">{inv.tenant_name}</div>
+                                  <div className="text-[11.5px] text-muted tabular-nums"><code>{inv.tenant_code}</code></div>
                                 </td>
-                                <td style={{ padding: '0.75rem' }}>
-                                  <span style={{
-                                    padding: '2px 8px',
-                                    borderRadius: '999px',
-                                    fontSize: '0.72rem',
-                                    fontWeight: 700,
-                                    background: inv.category === 'ADDON_MODULE' ? '#eef2ff' : inv.category === 'ADDON_SEATS' ? '#e0f2fe' : '#ecfdf5',
-                                    color: inv.category === 'ADDON_MODULE' ? '#4338ca' : inv.category === 'ADDON_SEATS' ? '#0369a1' : '#047857'
-                                  }}>
+                                <td className="p-3">
+                                  <span className={`px-2 py-0.5 rounded-full text-[11.5px] font-bold ${
+                                    inv.category === 'ADDON_MODULE'
+                                      ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
+                                      : inv.category === 'ADDON_SEATS'
+                                        ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
+                                        : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                  }`}>
                                     {inv.category === 'ADDON_MODULE' ? 'Module Add-on' : inv.category === 'ADDON_SEATS' ? 'Extra Seats' : 'Renewal PI'}
                                   </span>
                                 </td>
-                                <td style={{ padding: '0.75rem' }}>
-                                  <div style={{ fontWeight: 600, color: '#1e293b' }}>{inv.description}</div>
+                                <td className="p-3">
+                                  <div className="font-semibold text-ink">{inv.description}</div>
                                   {inv.pricing_basis && (
-                                    <div style={{ fontSize: '0.71rem', color: '#4338ca', marginTop: '2px' }}>{inv.pricing_basis}</div>
+                                    <div className="text-[11.5px] text-indigo-700 dark:text-indigo-300 mt-0.5">{inv.pricing_basis}</div>
                                   )}
                                 </td>
-                                <td style={{ padding: '0.75rem', textAlign: 'right' }}>
-                                  <div style={{ fontWeight: 800, color: '#0f172a' }}>₹{Number(inv.total_payable || inv.amount || 0).toLocaleString('en-IN')}</div>
-                                  <div style={{ fontSize: '0.7rem', color: '#64748b' }}>Base: ₹{Number(inv.amount || 0).toLocaleString('en-IN')}</div>
+                                <td className="p-3 text-right tabular-nums">
+                                  <div className="font-extrabold text-ink">₹{Number(inv.total_payable || inv.amount || 0).toLocaleString('en-IN')}</div>
+                                  <div className="text-[11px] text-muted">Base: ₹{Number(inv.amount || 0).toLocaleString('en-IN')}</div>
                                 </td>
-                                <td style={{ padding: '0.75rem', textAlign: 'center' }}>
-                                  <div style={{ display: 'inline-flex', gap: '0.35rem', flexWrap: 'wrap', justifyContent: 'center' }}>
+                                <td className="p-3 text-center">
+                                  <div className="inline-flex gap-1.5 flex-wrap justify-center">
                                     <button
                                       type="button"
                                       onClick={() => {
@@ -3845,19 +3478,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                                         setPayMonths(inv.months_added || 12);
                                         setPayUtr('');
                                       }}
-                                      style={{
-                                        padding: '0.35rem 0.65rem',
-                                        borderRadius: '6px',
-                                        border: 'none',
-                                        background: '#059669',
-                                        color: '#fff',
-                                        fontSize: '0.74rem',
-                                        fontWeight: 700,
-                                        cursor: 'pointer',
-                                        display: 'inline-flex',
-                                        alignItems: 'center',
-                                        gap: '3px'
-                                      }}
+                                      className="px-2.5 py-1.5 rounded-md border-0 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1 transition-colors"
                                       title="Open Invoice & Record UTR Payment to Activate"
                                     >
                                       <CheckCircle2 size={13} /> Confirm Paid
@@ -3865,16 +3486,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                                     <button
                                       type="button"
                                       onClick={() => handleCancelMasterProforma(inv.tenant_id, inv.invoice_number)}
-                                      style={{
-                                        padding: '0.35rem 0.6rem',
-                                        borderRadius: '6px',
-                                        border: '1px solid #fecaca',
-                                        background: '#fef2f2',
-                                        color: '#dc2626',
-                                        fontSize: '0.74rem',
-                                        fontWeight: 600,
-                                        cursor: 'pointer'
-                                      }}
+                                      className="px-2.5 py-1.5 rounded-md border border-solid border-red-500/35 bg-red-500/12 hover:bg-red-500/20 text-red-700 dark:text-red-300 text-xs font-semibold cursor-pointer transition-colors"
                                     >
                                       Cancel
                                     </button>
@@ -3897,19 +3509,19 @@ Thank you for choosing ${sellerProfile.company_name}!`;
       {/* TAB 5: TRIALS, RENEWALS & EXPIRY AUDIT */}
       {activeTab === 'trials' && (
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+          <div className="flex justify-between items-center mb-5 flex-wrap gap-3">
             <div>
-              <h2 style={{ fontSize: '1.25rem', fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <Clock size={20} style={{ color: '#b45309' }} /> Trials, Renewals &amp; Expiry Audit
+              <h2 className="text-xl font-bold m-0 text-ink flex items-center gap-2">
+                <Clock size={20} className="text-amber-600 dark:text-amber-400 shrink-0" /> Trials, Renewals &amp; Expiry Audit
               </h2>
-              <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', margin: '0.2rem 0 0 0' }}>
+              <p className="text-[13.5px] text-muted m-0 mt-1">
                 Track expiring/expired workspaces and inspect the complete platform history of Free Trials, Manual Extensions, and Validity Edits (IST).
               </p>
             </div>
             <button
               type="button"
               onClick={() => Promise.all([loadData(), loadMasterInvoices()])}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.5rem 1rem', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#fff', fontSize: '0.84rem', fontWeight: 600, cursor: 'pointer' }}
+              className="crm-saas-btn-secondary inline-flex items-center gap-1.5 px-4 py-2 text-[13.5px] font-semibold border border-solid border-line-strong cursor-pointer"
             >
               <RefreshCw size={15} /> Refresh Audit
             </button>
@@ -3930,49 +3542,49 @@ Thank you for choosing ${sellerProfile.company_name}!`;
             );
 
             return (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
-                  <div className="card" style={{ padding: '1rem', borderLeft: '4px solid #d97706' }}>
-                    <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Expiring Within 15 Days</div>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#d97706', marginTop: '0.2rem' }}>{expiringSoon.length}</div>
-                    <div style={{ fontSize: '0.74rem', color: '#64748b' }}>Workspaces needing renewal</div>
+              <div className="flex flex-col gap-6">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-4">
+                  <div className={`crm-saas-card min-w-0 ${styles.compact} p-4 border-l-4 border-l-amber-600`}>
+                    <div className="text-xs font-bold text-muted uppercase">Expiring Within 15 Days</div>
+                    <div className="text-2xl font-extrabold text-amber-600 dark:text-amber-400 mt-1 tabular-nums">{expiringSoon.length}</div>
+                    <div className="text-xs text-muted">Workspaces needing renewal</div>
                   </div>
-                  <div className="card" style={{ padding: '1rem', borderLeft: '4px solid #dc2626' }}>
-                    <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Expired Workspaces</div>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#dc2626', marginTop: '0.2rem' }}>{expired.length}</div>
-                    <div style={{ fontSize: '0.74rem', color: '#64748b' }}>Locked pending payment/trial</div>
+                  <div className={`crm-saas-card min-w-0 ${styles.compact} p-4 border-l-4 border-l-red-600`}>
+                    <div className="text-xs font-bold text-muted uppercase">Expired Workspaces</div>
+                    <div className="text-2xl font-extrabold text-red-600 dark:text-red-400 mt-1 tabular-nums">{expired.length}</div>
+                    <div className="text-xs text-muted">Locked pending payment/trial</div>
                   </div>
-                  <div className="card" style={{ padding: '1rem', borderLeft: '4px solid #2563eb' }}>
-                    <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Active Trial Accounts</div>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#2563eb', marginTop: '0.2rem' }}>{onTrial.length}</div>
-                    <div style={{ fontSize: '0.74rem', color: '#64748b' }}>Currently evaluating CRM</div>
+                  <div className={`crm-saas-card min-w-0 ${styles.compact} p-4 border-l-4 border-l-blue-600`}>
+                    <div className="text-xs font-bold text-muted uppercase">Active Trial Accounts</div>
+                    <div className="text-2xl font-extrabold text-blue-600 dark:text-blue-400 mt-1 tabular-nums">{onTrial.length}</div>
+                    <div className="text-xs text-muted">Currently evaluating CRM</div>
                   </div>
-                  <div className="card" style={{ padding: '1rem', borderLeft: '4px solid #7c3aed' }}>
-                    <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Trial &amp; Extension Logs</div>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#7c3aed', marginTop: '0.2rem' }}>{auditEvents.length}</div>
-                    <div style={{ fontSize: '0.74rem', color: '#64748b' }}>Recorded non-payment grants</div>
+                  <div className={`crm-saas-card min-w-0 ${styles.compact} p-4 border-l-4 border-l-violet-600`}>
+                    <div className="text-xs font-bold text-muted uppercase">Trial &amp; Extension Logs</div>
+                    <div className="text-2xl font-extrabold text-violet-600 dark:text-violet-400 mt-1 tabular-nums">{auditEvents.length}</div>
+                    <div className="text-xs text-muted">Recorded non-payment grants</div>
                   </div>
                 </div>
 
                 {/* Expiry & Renewal Radar */}
-                <div className="card" style={{ padding: '1.25rem' }}>
-                  <h3 style={{ margin: '0 0 0.85rem 0', fontSize: '1rem', fontWeight: 700 }}>
+                <div className={`crm-saas-card min-w-0 ${styles.compact} p-5`}>
+                  <h3 className="m-0 mb-3.5 text-base font-bold text-ink tabular-nums">
                     Client Expiry &amp; Renewal Radar ({clientTenants.length})
                   </h3>
-                  <SaasDataTable id="trials-radar" hideToggle={true}>
-                    <table className="data-table" style={{ width: '100%', fontSize: '0.84rem' }}>
+                  <SaasDataTable id="trials-radar" label="Renewals">
+                    <table className="data-table w-full text-[13.5px]">
                       <thead>
-                        <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0' }}>
-                          <th style={{ padding: '0.7rem', textAlign: 'left', width: 200 }}>Client Workspace</th>
-                          <th style={{ padding: '0.7rem', textAlign: 'left', width: 120 }}>Status</th>
-                          <th style={{ padding: '0.7rem', textAlign: 'left', width: 150 }}>Expiry Date (IST)</th>
-                          <th style={{ padding: '0.7rem', textAlign: 'right', width: 145 }}>Est. Renewal Base</th>
-                          <th style={{ padding: '0.7rem', textAlign: 'center', width: 345 }}>Quick Lifecycle Actions</th>
+                        <tr className="bg-raised border-0 border-b-2 border-solid border-line">
+                          <th className="p-2.5 text-left w-[200px]">Client Workspace</th>
+                          <th className="p-2.5 text-left w-[120px]">Status</th>
+                          <th className="p-2.5 text-left w-[150px]">Expiry Date (IST)</th>
+                          <th className="p-2.5 text-right w-[145px]">Est. Renewal Base</th>
+                          <th className="p-2.5 text-center w-[345px]">Quick Lifecycle Actions</th>
                         </tr>
                       </thead>
                       <tbody>
                         {clientTenants.length === 0 ? (
-                          <tr><td colSpan={5} style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>No client workspaces found.</td></tr>
+                          <tr><td colSpan={5} className="text-center p-8 text-muted">No client workspaces found.</td></tr>
                         ) : (
                           clientTenants.map(t => {
                             const sub = t.subscription;
@@ -3980,39 +3592,40 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                             const estRenewal = estimateTenantRenewalAmount(t, SAAS_CYCLE_MONTHS[sub?.billing_cycle] || 12);
                             const expiryText = sub?.valid_until ? new Date(sub.valid_until).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' }) : 'N/A';
                             return (
-                              <tr key={t.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                                <td style={{ padding: '0.7rem' }}>
-                                  <div style={{ fontWeight: 700 }}>{t.name}</div>
-                                  <div style={{ fontSize: '0.72rem', color: '#64748b' }}><code>{t.tenant_code}</code> • {t.user_seat_limit} Seats</div>
+                              <tr key={t.id} className="border-0 border-b border-solid border-line">
+                                <td className="p-2.5">
+                                  <div className="font-bold text-ink">{t.name}</div>
+                                  <div className="text-[11.5px] text-muted tabular-nums"><code>{t.tenant_code}</code> • {t.user_seat_limit} Seats</div>
                                 </td>
-                                <td style={{ padding: '0.7rem' }}>
-                                  <span style={{
-                                    padding: '2px 8px',
-                                    borderRadius: '12px',
-                                    fontSize: '0.72rem',
-                                    fontWeight: 700,
-                                    background: sub?.is_expired ? '#fee2e2' : sub?.is_expiring_soon ? '#fef3c7' : t.status === 'TRIAL' ? '#eff6ff' : '#dcfce7',
-                                    color: sub?.is_expired ? '#dc2626' : sub?.is_expiring_soon ? '#b45309' : t.status === 'TRIAL' ? '#1d4ed8' : '#15803d'
-                                  }}>
+                                <td className="p-2.5">
+                                  <span className={`px-2 py-0.5 rounded-xl text-[11.5px] font-bold ${
+                                    sub?.is_expired
+                                      ? 'bg-red-500/15 text-red-700 dark:text-red-300'
+                                      : sub?.is_expiring_soon
+                                        ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                        : t.status === 'TRIAL'
+                                          ? 'bg-blue-500/15 text-blue-700 dark:text-blue-300'
+                                          : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                  }`}>
                                     {sub?.is_expired ? 'EXPIRED' : sub?.is_expiring_soon ? 'EXPIRING SOON' : t.status}
                                   </span>
                                 </td>
-                                <td style={{ padding: '0.7rem' }}>
-                                  <div style={{ fontWeight: 600 }}>{expiryText}</div>
-                                  <div style={{ fontSize: '0.72rem', color: dLeft != null && dLeft <= 7 ? '#dc2626' : '#64748b', fontWeight: 600 }}>
+                                <td className="p-2.5 tabular-nums">
+                                  <div className="font-semibold text-ink">{expiryText}</div>
+                                  <div className={`text-[11.5px] font-semibold ${dLeft != null && dLeft <= 7 ? 'text-red-600 dark:text-red-400' : 'text-muted'}`}>
                                     {dLeft == null ? '—' : dLeft <= 0 ? 'Expired' : `${dLeft} Day${dLeft === 1 ? '' : 's'} Left`}
                                   </div>
                                 </td>
-                                <td style={{ padding: '0.7rem', textAlign: 'right', fontWeight: 700 }}>
+                                <td className="p-2.5 text-right font-bold text-ink tabular-nums">
                                   ₹{estRenewal.toLocaleString('en-IN')}
-                                  <div style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 400 }}>{sub?.billing_cycle || 'YEARLY'}</div>
+                                  <div className="text-[11px] text-muted font-normal">{sub?.billing_cycle || 'YEARLY'}</div>
                                 </td>
-                                <td style={{ padding: '0.7rem', textAlign: 'center' }}>
-                                  <div style={{ display: 'inline-flex', gap: '0.35rem', flexWrap: 'wrap', justifyContent: 'center' }}>
+                                <td className="p-2.5 text-center">
+                                  <div className="inline-flex gap-1.5 flex-wrap justify-center">
                                     <button
                                       type="button"
                                       onClick={() => { setTrialModalTenant(t); setTrialDaysInput(7); setCustomTrialInput(''); }}
-                                      style={{ padding: '0.28rem 0.55rem', borderRadius: '6px', border: '1px solid #f59e0b', background: '#fffbeb', color: '#b45309', fontSize: '0.73rem', fontWeight: 600, cursor: 'pointer' }}
+                                      className="px-2 py-1 rounded-md border border-solid border-amber-500/45 bg-amber-500/12 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-semibold cursor-pointer transition-colors"
                                     >
                                       🎁 Trial
                                     </button>
@@ -4020,7 +3633,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                                       type="button"
                                       onClick={() => handleExtend(t.id, 1)}
                                       disabled={extendingId === t.id}
-                                      style={{ padding: '0.28rem 0.55rem', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#f8fafc', fontSize: '0.73rem', fontWeight: 600, cursor: 'pointer' }}
+                                      className="px-2 py-1 rounded-md border border-solid border-line-strong bg-raised hover:bg-surface text-ink text-xs font-semibold cursor-pointer transition-colors"
                                       title="Add 1 Month"
                                     >
                                       +1M
@@ -4029,7 +3642,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                                       type="button"
                                       onClick={() => handleExtend(t.id, 6)}
                                       disabled={extendingId === t.id}
-                                      style={{ padding: '0.28rem 0.55rem', borderRadius: '6px', border: '1px solid #2563eb', background: '#eff6ff', color: '#1d4ed8', fontSize: '0.73rem', fontWeight: 600, cursor: 'pointer' }}
+                                      className="px-2 py-1 rounded-md border border-solid border-blue-500/45 bg-blue-500/12 hover:bg-blue-500/20 text-blue-700 dark:text-blue-300 text-xs font-semibold cursor-pointer transition-colors"
                                       title="Add 6 Months"
                                     >
                                       +6M
@@ -4038,7 +3651,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                                       type="button"
                                       onClick={() => handleExtend(t.id, 12)}
                                       disabled={extendingId === t.id}
-                                      style={{ padding: '0.28rem 0.55rem', borderRadius: '6px', border: 'none', background: '#10b981', color: '#fff', fontSize: '0.73rem', fontWeight: 600, cursor: 'pointer' }}
+                                      className="px-2 py-1 rounded-md border-0 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer transition-colors"
                                       title="Add 1 Year"
                                     >
                                       +1Y
@@ -4046,21 +3659,21 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                                     <button
                                       type="button"
                                       onClick={() => handleOpenEditValidity(t)}
-                                      style={{ padding: '0.28rem 0.55rem', borderRadius: '6px', border: '1px solid #c7d2fe', background: '#eef2ff', color: '#3730a3', fontSize: '0.73rem', fontWeight: 600, cursor: 'pointer' }}
+                                      className="px-2 py-1 rounded-md border border-solid border-indigo-500/40 bg-indigo-500/12 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-xs font-semibold cursor-pointer transition-colors"
                                     >
                                       Edit Date
                                     </button>
                                     <button
                                       type="button"
                                       onClick={() => handleOpenInvoice(t, 'proforma')}
-                                      style={{ padding: '0.28rem 0.55rem', borderRadius: '6px', border: '1px solid #8b5cf6', background: '#f5f3ff', color: '#6d28d9', fontSize: '0.73rem', fontWeight: 600, cursor: 'pointer' }}
+                                      className="px-2 py-1 rounded-md border border-solid border-violet-500/45 bg-violet-500/12 hover:bg-violet-500/20 text-violet-700 dark:text-violet-300 text-xs font-semibold cursor-pointer transition-colors"
                                     >
                                       Invoice / PI
                                     </button>
                                     <button
                                       type="button"
                                       onClick={() => handleOpenBillingHistory(t)}
-                                      style={{ padding: '0.28rem 0.55rem', borderRadius: '6px', border: '1px solid #0284c7', background: '#f0f9ff', color: '#0369a1', fontSize: '0.73rem', fontWeight: 600, cursor: 'pointer' }}
+                                      className="px-2 py-1 rounded-md border border-solid border-sky-500/45 bg-sky-500/12 hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 text-xs font-semibold cursor-pointer transition-colors"
                                     >
                                       Ledger
                                     </button>
@@ -4076,62 +3689,59 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                 </div>
 
                 {/* Full Platform Trial & Manual Extension Log */}
-                <div className="card" style={{ padding: '1.25rem' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.85rem' }}>
-                    <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700 }}>
+                <div className={`crm-saas-card min-w-0 ${styles.compact} p-5`}>
+                  <div className="flex justify-between items-center flex-wrap gap-3 mb-3.5">
+                    <h3 className="m-0 text-base font-bold text-ink tabular-nums">
                       Trial Grants &amp; Manual Validity Audit Log ({auditEvents.length})
                     </h3>
-                    <div style={{ position: 'relative', width: '260px' }}>
-                      <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+                    <div className="relative w-[260px]">
+                      <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                       <input
                         type="text"
                         value={trialAuditSearch}
                         onChange={(e) => setTrialAuditSearch(e.target.value)}
                         placeholder="Search workspace, TRL #..."
-                        style={{ width: '100%', padding: '0.4rem 0.75rem 0.4rem 2rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.8rem' }}
+                        className="crm-saas-input w-full py-1.5 pr-3 pl-8 text-[13px] border border-solid border-line-strong"
                       />
                     </div>
                   </div>
-                  <SaasDataTable id="trials-audit" key={`audit:${trialAuditSearch}`} hideToggle={true}>
-                    <table className="data-table" style={{ width: '100%', fontSize: '0.83rem' }}>
+                  <SaasDataTable id="trials-audit" key={`audit:${trialAuditSearch}`} label="Trial history">
+                    <table className="data-table w-full text-[13.5px]">
                       <thead>
-                        <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0' }}>
-                          <th style={{ padding: '0.7rem', textAlign: 'left', width: 170 }}>Ref # &amp; Date (IST)</th>
-                          <th style={{ padding: '0.7rem', textAlign: 'left', width: 170 }}>Workspace</th>
-                          <th style={{ padding: '0.7rem', textAlign: 'left', width: 250 }}>Action Description</th>
-                          <th style={{ padding: '0.7rem', textAlign: 'left', width: 140 }}>New Expiry (IST)</th>
-                          <th style={{ padding: '0.7rem', textAlign: 'center', width: 110 }}>Type</th>
+                        <tr className="bg-raised border-0 border-b-2 border-solid border-line">
+                          <th className="p-2.5 text-left w-[170px]">Ref # &amp; Date (IST)</th>
+                          <th className="p-2.5 text-left w-[170px]">Workspace</th>
+                          <th className="p-2.5 text-left w-[250px]">Action Description</th>
+                          <th className="p-2.5 text-left w-[140px]">New Expiry (IST)</th>
+                          <th className="p-2.5 text-center w-[110px]">Type</th>
                         </tr>
                       </thead>
                       <tbody>
                         {auditEvents.length === 0 ? (
-                          <tr><td colSpan={5} style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>No trial grant or manual validity adjustment logs recorded yet. Grants made going forward appear here automatically.</td></tr>
+                          <tr><td colSpan={5} className="text-center p-8 text-muted">No trial grant or manual validity adjustment logs recorded yet. Grants made going forward appear here automatically.</td></tr>
                         ) : (
                           auditEvents.map(ev => (
-                            <tr key={ev.invoice_number} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                              <td style={{ padding: '0.65rem 0.7rem' }}>
-                                <div style={{ fontWeight: 700, fontFamily: 'monospace', color: '#334155' }}>{ev.invoice_number}</div>
-                                <div style={{ fontSize: '0.71rem', color: '#64748b' }}>
+                            <tr key={ev.invoice_number} className="border-0 border-b border-solid border-line">
+                              <td className="px-2.5 py-2.5">
+                                <div className="font-bold font-mono text-ink tabular-nums">{ev.invoice_number}</div>
+                                <div className="text-[11.5px] text-muted tabular-nums">
                                   {ev.created_at ? new Date(ev.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }) : '—'}
                                 </div>
                               </td>
-                              <td style={{ padding: '0.65rem 0.7rem' }}>
-                                <div style={{ fontWeight: 600 }}>{ev.tenant_name}</div>
-                                <div style={{ fontSize: '0.71rem', color: '#64748b' }}><code>{ev.tenant_code}</code></div>
+                              <td className="px-2.5 py-2.5">
+                                <div className="font-semibold text-ink">{ev.tenant_name}</div>
+                                <div className="text-[11.5px] text-muted tabular-nums"><code>{ev.tenant_code}</code></div>
                               </td>
-                              <td style={{ padding: '0.65rem 0.7rem', color: '#1e293b', fontWeight: 500 }}>{ev.description}</td>
-                              <td style={{ padding: '0.65rem 0.7rem', fontWeight: 600 }}>
+                              <td className="px-2.5 py-2.5 text-ink font-medium">{ev.description}</td>
+                              <td className="px-2.5 py-2.5 font-semibold text-ink tabular-nums">
                                 {ev.valid_until ? new Date(ev.valid_until).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
                               </td>
-                              <td style={{ padding: '0.65rem 0.7rem', textAlign: 'center' }}>
-                                <span style={{
-                                  padding: '2px 8px',
-                                  borderRadius: '12px',
-                                  fontSize: '0.71rem',
-                                  fontWeight: 700,
-                                  background: ev.category === 'TRIAL_GRANT' ? '#fef3c7' : '#f1f5f9',
-                                  color: ev.category === 'TRIAL_GRANT' ? '#b45309' : '#475569'
-                                }}>
+                              <td className="px-2.5 py-2.5 text-center">
+                                <span className={`px-2 py-0.5 rounded-xl text-[11px] font-bold ${
+                                  ev.category === 'TRIAL_GRANT'
+                                    ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                    : 'bg-slate-500/15 text-slate-700 dark:text-slate-300'
+                                }`}>
                                   {ev.category === 'TRIAL_GRANT' ? 'TRIAL GRANT' : ev.category === 'MANUAL_EXTENSION' ? 'MANUAL EXT' : 'VALIDITY EDIT'}
                                 </span>
                               </td>
@@ -4151,19 +3761,19 @@ Thank you for choosing ${sellerProfile.company_name}!`;
       {/* TAB 6: USAGE QUOTAS & CLIENT MODULE MATRIX */}
       {activeTab === 'analytics' && (
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+          <div className="flex justify-between items-center mb-5 flex-wrap gap-3">
             <div>
-              <h2 style={{ fontSize: '1.25rem', fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <BarChart3 size={20} style={{ color: '#4338ca' }} /> Usage Quotas &amp; Client Module Matrix
+              <h2 className="text-xl font-bold m-0 text-ink flex items-center gap-2">
+                <BarChart3 size={20} className="text-indigo-600 dark:text-indigo-400 shrink-0" /> Usage Quotas &amp; Client Module Matrix
               </h2>
-              <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', margin: '0.2rem 0 0 0' }}>
+              <p className="text-[13.5px] text-muted m-0 mt-1">
                 Compare active seats, calling quotas, SMTP accounts, estimated recurring revenue, and per-module licensed user counts across all workspaces.
               </p>
             </div>
             <button
               type="button"
               onClick={loadData}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.5rem 1rem', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#fff', fontSize: '0.84rem', fontWeight: 600, cursor: 'pointer' }}
+              className="crm-saas-btn-secondary inline-flex items-center gap-1.5 px-4 py-2 text-[13.5px] font-semibold border border-solid border-line-strong cursor-pointer"
             >
               <RefreshCw size={15} /> Refresh Matrix
             </button>
@@ -4184,43 +3794,43 @@ Thank you for choosing ${sellerProfile.company_name}!`;
             const matrixMods = (catalog || []).filter(p => p.is_active !== false && !SAAS_INTERNAL_KEYS.has(p.process_code));
 
             return (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '1rem' }}>
-                  <div className="card" style={{ padding: '1rem', borderLeft: '4px solid #16a34a' }}>
-                    <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Est. Monthly Run Rate (MRR)</div>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#16a34a', marginTop: '0.2rem' }}>₹{estMrr.toLocaleString('en-IN')}</div>
-                    <div style={{ fontSize: '0.74rem', color: '#64748b' }}>Est. ARR: ₹{estArr.toLocaleString('en-IN')} / yr</div>
+              <div className="flex flex-col gap-6">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,210px),1fr))] gap-4">
+                  <div className={`crm-saas-card min-w-0 ${styles.compact} p-4 border-l-4 border-l-emerald-600`}>
+                    <div className="text-xs font-bold text-muted uppercase">Est. Monthly Run Rate (MRR)</div>
+                    <div className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">₹{estMrr.toLocaleString('en-IN')}</div>
+                    <div className="text-xs text-muted tabular-nums">Est. ARR: ₹{estArr.toLocaleString('en-IN')} / yr</div>
                   </div>
-                  <div className="card" style={{ padding: '1rem', borderLeft: '4px solid #2563eb' }}>
-                    <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>User Seat Utilization</div>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#2563eb', marginTop: '0.2rem' }}>{totalActiveUsers} / {totalSeatLimit}</div>
-                    <div style={{ fontSize: '0.74rem', color: '#64748b' }}>{totalSeatLimit > 0 ? Math.round((totalActiveUsers / totalSeatLimit) * 100) : 0}% active across {clientTenants.length} clients</div>
+                  <div className={`crm-saas-card min-w-0 ${styles.compact} p-4 border-l-4 border-l-blue-600`}>
+                    <div className="text-xs font-bold text-muted uppercase">User Seat Utilization</div>
+                    <div className="text-2xl font-extrabold text-blue-600 dark:text-blue-400 mt-1 tabular-nums">{totalActiveUsers} / {totalSeatLimit}</div>
+                    <div className="text-xs text-muted tabular-nums">{totalSeatLimit > 0 ? Math.round((totalActiveUsers / totalSeatLimit) * 100) : 0}% active across {clientTenants.length} clients</div>
                   </div>
-                  <div className="card" style={{ padding: '1rem', borderLeft: '4px solid #0284c7' }}>
-                    <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Total Calling Quotas</div>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#0284c7', marginTop: '0.2rem' }}>{totalCallingSeats} Seats</div>
-                    <div style={{ fontSize: '0.74rem', color: '#64748b' }}>Managed + BYOC client agents</div>
+                  <div className={`crm-saas-card min-w-0 ${styles.compact} p-4 border-l-4 border-l-sky-600`}>
+                    <div className="text-xs font-bold text-muted uppercase">Total Calling Quotas</div>
+                    <div className="text-2xl font-extrabold text-sky-600 dark:text-sky-400 mt-1 tabular-nums">{totalCallingSeats} Seats</div>
+                    <div className="text-xs text-muted">Managed + BYOC client agents</div>
                   </div>
-                  <div className="card" style={{ padding: '1rem', borderLeft: '4px solid #7c3aed' }}>
-                    <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>SMTP Server Quotas</div>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#7c3aed', marginTop: '0.2rem' }}>{totalSmtpAccounts}</div>
-                    <div style={{ fontSize: '0.74rem', color: '#64748b' }}>Outbound client email limits</div>
+                  <div className={`crm-saas-card min-w-0 ${styles.compact} p-4 border-l-4 border-l-violet-600`}>
+                    <div className="text-xs font-bold text-muted uppercase">SMTP Server Quotas</div>
+                    <div className="text-2xl font-extrabold text-violet-600 dark:text-violet-400 mt-1 tabular-nums">{totalSmtpAccounts}</div>
+                    <div className="text-xs text-muted">Outbound client email limits</div>
                   </div>
                 </div>
 
                 {/* Workspace Quotas & Utilization */}
-                <div className="card" style={{ padding: '1.25rem' }}>
-                  <h3 style={{ margin: '0 0 0.85rem 0', fontSize: '1rem', fontWeight: 700 }}>Workspace Seat, Calling &amp; Revenue Summary</h3>
-                  <SaasDataTable id="usage-quotas" hideToggle={true}>
-                    <table className="data-table" style={{ width: '100%', fontSize: '0.84rem' }}>
+                <div className={`crm-saas-card min-w-0 ${styles.compact} p-5`}>
+                  <h3 className="m-0 mb-3.5 text-base font-bold text-ink">Workspace Seat, Calling &amp; Revenue Summary</h3>
+                  <SaasDataTable id="usage-quotas" label="Seat and revenue summary">
+                    <table className="data-table w-full text-[13.5px]">
                       <thead>
-                        <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0' }}>
-                          <th style={{ padding: '0.7rem', textAlign: 'left', width: 200 }}>Client Workspace</th>
-                          <th style={{ padding: '0.7rem', textAlign: 'center', width: 150 }}>Active / Limit Seats</th>
-                          <th style={{ padding: '0.7rem', textAlign: 'center', width: 160 }}>Calling Quota</th>
-                          <th style={{ padding: '0.7rem', textAlign: 'center', width: 95 }}>SMTP Limit</th>
-                          <th style={{ padding: '0.7rem', textAlign: 'center', width: 115 }}>Active Modules</th>
-                          <th style={{ padding: '0.7rem', textAlign: 'right', width: 150 }}>Est. Yearly Value</th>
+                        <tr className="bg-raised border-0 border-b-2 border-solid border-line">
+                          <th className="p-2.5 text-left w-[200px]">Client Workspace</th>
+                          <th className="p-2.5 text-center w-[150px]">Active / Limit Seats</th>
+                          <th className="p-2.5 text-center w-[160px]">Calling Quota</th>
+                          <th className="p-2.5 text-center w-[95px]">SMTP Limit</th>
+                          <th className="p-2.5 text-center w-[115px]">Active Modules</th>
+                          <th className="p-2.5 text-right w-[150px]">Est. Yearly Value</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -4229,31 +3839,31 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                           const nonRedundantCount = (t.entitlement_details || []).filter(d => !d.included_in_combo).length;
                           const yearlyVal = estimateTenantRenewalAmount(t, 12);
                           return (
-                            <tr key={t.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                              <td style={{ padding: '0.7rem' }}>
-                                <div style={{ fontWeight: 700 }}>{t.name}</div>
-                                <div style={{ fontSize: '0.72rem', color: '#64748b' }}><code>{t.tenant_code}</code> • {t.branches?.length || 1} Branches</div>
+                            <tr key={t.id} className="border-0 border-b border-solid border-line">
+                              <td className="p-2.5">
+                                <div className="font-bold text-ink">{t.name}</div>
+                                <div className="text-[11.5px] text-muted tabular-nums"><code>{t.tenant_code}</code> • {t.branches?.length || 1} Branches</div>
                               </td>
-                              <td style={{ padding: '0.7rem', textAlign: 'center' }}>
-                                <div style={{ fontWeight: 700 }}>{t.active_users_count} / {t.user_seat_limit} ({pct}%)</div>
-                                <div style={{ height: '5px', background: '#e2e8f0', borderRadius: '99px', overflow: 'hidden', marginTop: '4px' }}>
-                                  <div style={{ width: `${pct}%`, height: '100%', background: pct > 90 ? '#dc2626' : '#2563eb' }} />
+                              <td className="p-2.5 text-center tabular-nums">
+                                <div className="font-bold text-ink">{t.active_users_count} / {t.user_seat_limit} ({pct}%)</div>
+                                <div className="h-[5px] bg-raised rounded-full overflow-hidden mt-1">
+                                  <div className={`h-full ${pct > 90 ? 'bg-red-600' : 'bg-blue-600'}`} style={{ width: `${pct}%` }} />
                                 </div>
                               </td>
-                              <td style={{ padding: '0.7rem', textAlign: 'center' }}>
-                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontWeight: 600, color: '#0369a1' }}>
+                              <td className="p-2.5 text-center tabular-nums">
+                                <span className="inline-flex items-center gap-1 font-semibold text-sky-700 dark:text-sky-300">
                                   <Phone size={12} /> {t.calling_seats_limit || 5} ({t.calling_mode === 'byoc' ? 'BYOC' : 'Managed'})
                                 </span>
                               </td>
-                              <td style={{ padding: '0.7rem', textAlign: 'center', fontWeight: 700 }}>
-                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#92400e' }}>
+                              <td className="p-2.5 text-center font-bold tabular-nums">
+                                <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300">
                                   <Mail size={12} /> {t.smtp_accounts_limit || 1}
                                 </span>
                               </td>
-                              <td style={{ padding: '0.7rem', textAlign: 'center', fontWeight: 700, color: '#4338ca' }}>
+                              <td className="p-2.5 text-center font-bold text-indigo-700 dark:text-indigo-300 tabular-nums">
                                 {nonRedundantCount || (t.entitlements || []).length}
                               </td>
-                              <td style={{ padding: '0.7rem', textAlign: 'right', fontWeight: 800, color: '#15803d' }}>
+                              <td className="p-2.5 text-right font-extrabold text-emerald-700 dark:text-emerald-400 tabular-nums">
                                 ₹{yearlyVal.toLocaleString('en-IN')}
                               </td>
                             </tr>
@@ -4265,17 +3875,17 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                 </div>
 
                 {/* Module Licensing Matrix */}
-                <div className="card" style={{ padding: '1.25rem' }}>
-                  <h3 style={{ margin: '0 0 0.85rem 0', fontSize: '1rem', fontWeight: 700 }}>Client × Business Module Licensing Matrix</h3>
-                  <SaasDataTable id="module-matrix" hideToggle={true}>
-                    <table className="data-table" style={{ width: '100%', fontSize: '0.78rem' }}>
+                <div className={`crm-saas-card min-w-0 ${styles.compact} p-5`}>
+                  <h3 className="m-0 mb-3.5 text-base font-bold text-ink">Client × Business Module Licensing Matrix</h3>
+                  <SaasDataTable id="module-matrix" label="Module matrix">
+                    <table className="data-table w-full text-xs">
                       <thead>
-                        <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0' }}>
-                          <th style={{ padding: '0.65rem', textAlign: 'left', width: 185 }}>Client Workspace</th>
+                        <tr className="bg-raised border-0 border-b-2 border-solid border-line">
+                          <th className="p-2.5 text-left w-[185px]">Client Workspace</th>
                           {matrixMods.map(m => (
-                            <th key={m.process_code} style={{ padding: '0.55rem', textAlign: 'center', width: 115 }} title={m.display_name}>
-                              <div style={{ fontWeight: 700, lineHeight: 1.2 }}>{m.display_name}</div>
-                              <div style={{ fontSize: '0.66rem', color: '#64748b', fontWeight: 500 }}>₹{m.monthly_rate_per_user}/u</div>
+                            <th key={m.process_code} className="p-2 text-center w-[115px]" title={m.display_name}>
+                              <div className="font-bold leading-tight text-ink">{m.display_name}</div>
+                              <div className="text-[10.5px] text-muted font-medium tabular-nums">₹{m.monthly_rate_per_user}/u</div>
                             </th>
                           ))}
                         </tr>
@@ -4285,16 +3895,16 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                           const detailMap = new Map((t.entitlement_details || []).map(d => [d.module_key, d]));
                           const pendMap = new Map((t.pending_requests || []).filter(r => r.category === 'ADDON_MODULE' && r.module_key).map(r => [r.module_key, r]));
                           return (
-                            <tr key={t.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                              <td style={{ padding: '0.65rem' }}>
-                                <div style={{ fontWeight: 700 }}>{t.name}</div>
-                                <div style={{ fontSize: '0.68rem', color: '#64748b' }}><code>{t.tenant_code}</code></div>
+                            <tr key={t.id} className="border-0 border-b border-solid border-line">
+                              <td className="p-2.5">
+                                <div className="font-bold text-ink">{t.name}</div>
+                                <div className="text-[11px] text-muted tabular-nums"><code>{t.tenant_code}</code></div>
                               </td>
                               {matrixMods.map(m => {
                                 const det = detailMap.get(m.process_code);
                                 const pend = pendMap.get(m.process_code);
                                 return (
-                                  <td key={m.process_code} style={{ padding: '0.55rem', textAlign: 'center' }}>
+                                  <td key={m.process_code} className="p-2 text-center tabular-nums">
                                     {det ? (() => {
                                       const used = Number(det.used_seats ?? 0);
                                       const licensed = Number(det.licensed_seats || 0);
@@ -4304,34 +3914,28 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                                           title={det.included_in_combo
                                             ? `Included in Combo (${used} active users)`
                                             : `${det.display_name}: ${used} / ${licensed} users used (${det.staff_used_seats ?? 0} staff + ${det.admin_used_seats ?? 0} admin)`}
-                                          style={{
-                                            display: 'inline-block',
-                                            padding: '2px 7px',
-                                            borderRadius: '6px',
-                                            fontSize: '0.71rem',
-                                            fontWeight: 700,
-                                            background: det.included_in_combo ? '#f1f5f9' : isOver ? '#fef2f2' : det.has_custom_seats ? '#eef2ff' : '#dcfce7',
-                                            color: det.included_in_combo ? '#64748b' : isOver ? '#b91c1c' : det.has_custom_seats ? '#3730a3' : '#15803d',
-                                            border: isOver ? '1px solid #fecaca' : 'none'
-                                          }}
+                                          className={`inline-block px-1.5 py-0.5 rounded-md text-[11px] font-bold ${
+                                            det.included_in_combo
+                                              ? 'bg-slate-500/15 text-slate-600 dark:text-slate-300'
+                                              : isOver
+                                                ? 'bg-red-500/15 text-red-700 dark:text-red-300 border border-solid border-red-500/35'
+                                                : det.has_custom_seats
+                                                  ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
+                                                  : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                          }`}
                                         >
                                           {det.included_in_combo ? `Combo (${used}u)` : `${used}/${det.licensed_seats}u`}
                                         </span>
                                       );
                                     })() : pend ? (
-                                      <span style={{
-                                        display: 'inline-block',
-                                        padding: '2px 7px',
-                                        borderRadius: '6px',
-                                        fontSize: '0.7rem',
-                                        fontWeight: 700,
-                                        background: '#fef3c7',
-                                        color: '#b45309'
-                                      }} title={`Pending ${pend.invoice_number}`}>
+                                      <span
+                                        className="inline-block px-1.5 py-0.5 rounded-md text-[11px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                                        title={`Pending ${pend.invoice_number}`}
+                                      >
                                         ⏳ {pend.requested_users || t.user_seat_limit}u
                                       </span>
                                     ) : (
-                                      <span style={{ color: '#cbd5e1', fontWeight: 700 }}>—</span>
+                                      <span className="text-muted/60 font-bold">—</span>
                                     )}
                                   </td>
                                 );
@@ -4351,90 +3955,72 @@ Thank you for choosing ${sellerProfile.company_name}!`;
 
       {/* Telephony & Calling Seats Configuration Modal */}
       {telephonyModalTenant && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(0,0,0,0.65)',
-          backdropFilter: 'blur(3px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 100000,
-          padding: '1rem'
-        }}>
-          <div className="card" style={{ padding: '1.75rem', width: '100%', maxWidth: '620px', maxHeight: '92vh', overflowY: 'auto', background: '#fff', borderRadius: '12px' }}>
+        <div className="crm-saas-modal-backdrop z-[100000]">
+          <div className={`crm-saas-modal min-w-0 ${styles.compact} p-7 w-full max-w-[620px] max-h-[92vh] overflow-y-auto`}>
             {/* Modal Header */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid var(--border-light)', paddingBottom: '0.85rem', marginBottom: '1.25rem' }}>
+            <div className="flex justify-between items-start border-0 border-b border-solid border-line pb-3.5 mb-5">
               <div>
-                <h3 style={{ fontSize: '1.2rem', fontWeight: 800, margin: 0, color: '#0369a1', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <Phone size={22} color="#0284c7" />
-                  Telephony & Calling Seats Configuration
+                <h3 className="text-lg font-extrabold m-0 text-sky-700 dark:text-sky-300 flex items-center gap-2">
+                  <Phone size={22} className="text-sky-600 dark:text-sky-400 shrink-0" />
+                  Telephony &amp; Calling Seats Configuration
                 </h3>
-                <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                  Workspace: <strong>{telephonyModalTenant.name}</strong> ({telephonyModalTenant.tenant_code})
+                <p className="m-0 mt-1 text-[13px] text-muted">
+                  Workspace: <strong className="text-ink">{telephonyModalTenant.name}</strong> ({telephonyModalTenant.tenant_code})
                 </p>
               </div>
               <button
+                type="button"
                 onClick={() => setTelephonyModalTenant(null)}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '0.2rem', color: '#64748b' }}
+                className="bg-transparent border-0 cursor-pointer p-1 text-muted hover:text-ink transition-colors"
               >
                 <X size={20} />
               </button>
             </div>
 
             {telephonyLoading ? (
-              <div style={{ padding: '3rem', textAlign: 'center', color: '#64748b' }}>
-                <RefreshCw size={24} className="spin" style={{ margin: '0 auto 0.75rem auto' }} />
-                <div>Loading telephony credentials & seat settings...</div>
+              <div className="p-12 text-center text-muted">
+                <RefreshCw size={24} className="spin mx-auto mb-3" />
+                <div>Loading telephony credentials &amp; seat settings...</div>
               </div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+              <div className="flex flex-col gap-5">
                 {/* Section 1: Calling Mode Selector */}
                 <div>
-                  <label style={{ fontSize: '0.85rem', fontWeight: 700, color: '#1e293b', display: 'block', marginBottom: '0.5rem' }}>
-                    Telephony Infrastructure & Calling Mode
+                  <label className="text-[13.5px] font-bold text-ink block mb-2">
+                    Telephony Infrastructure &amp; Calling Mode
                   </label>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                  <div className={`${styles.split} grid grid-cols-2 gap-3`}>
                     <div
                       onClick={() => setTelephonyMode('managed')}
-                      style={{
-                        padding: '0.85rem',
-                        borderRadius: '8px',
-                        border: `2px solid ${telephonyMode === 'managed' ? '#0284c7' : '#e2e8f0'}`,
-                        background: telephonyMode === 'managed' ? '#f0f9ff' : '#f8fafc',
-                        cursor: 'pointer',
-                        transition: 'all 0.15s ease'
-                      }}
+                      className={`p-3.5 rounded-lg border-2 border-solid cursor-pointer transition-all ${
+                        telephonyMode === 'managed'
+                          ? 'border-sky-600 dark:border-sky-400 bg-sky-500/12'
+                          : 'border-line bg-raised hover:border-line-strong'
+                      }`}
                     >
-                      <div style={{ fontWeight: 700, fontSize: '0.88rem', color: telephonyMode === 'managed' ? '#0369a1' : '#334155', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                        <ShieldCheck size={16} color={telephonyMode === 'managed' ? '#0284c7' : '#64748b'} />
+                      <div className={`font-bold text-sm flex items-center gap-1.5 ${telephonyMode === 'managed' ? 'text-sky-700 dark:text-sky-300' : 'text-ink'}`}>
+                        <ShieldCheck size={16} className={telephonyMode === 'managed' ? 'text-sky-600 dark:text-sky-400' : 'text-muted'} />
                         Managed by Platform
                       </div>
-                      <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.35rem', lineHeight: 1.35 }}>
+                      <div className="text-xs text-muted mt-1.5 leading-snug">
                         Platform SuperAdmin Plivo account trunk. No client Plivo credentials needed.
                       </div>
                     </div>
 
                     <div
                       onClick={() => setTelephonyMode('byoc')}
-                      style={{
-                        padding: '0.85rem',
-                        borderRadius: '8px',
-                        border: `2px solid ${telephonyMode === 'byoc' ? '#7c3aed' : '#e2e8f0'}`,
-                        background: telephonyMode === 'byoc' ? '#faf5ff' : '#f8fafc',
-                        cursor: 'pointer',
-                        transition: 'all 0.15s ease'
-                      }}
+                      className={`p-3.5 rounded-lg border-2 border-solid cursor-pointer transition-all ${
+                        telephonyMode === 'byoc'
+                          ? 'border-violet-600 dark:border-violet-400 bg-violet-500/12'
+                          : 'border-line bg-raised hover:border-line-strong'
+                      }`}
                     >
-                      <div style={{ fontWeight: 700, fontSize: '0.88rem', color: telephonyMode === 'byoc' ? '#6d28d9' : '#334155', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                        <Key size={16} color={telephonyMode === 'byoc' ? '#7c3aed' : '#64748b'} />
+                      <div className={`font-bold text-sm flex items-center gap-1.5 ${telephonyMode === 'byoc' ? 'text-violet-700 dark:text-violet-300' : 'text-ink'}`}>
+                        <Key size={16} className={telephonyMode === 'byoc' ? 'text-violet-600 dark:text-violet-400' : 'text-muted'} />
                         BYOC (Client Plivo)
                       </div>
-                      <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.35rem', lineHeight: 1.35 }}>
-                        Bring Your Own Carrier. Client connects their own Plivo Auth ID & Auth Token.
+                      <div className="text-xs text-muted mt-1.5 leading-snug">
+                        Bring Your Own Carrier. Client connects their own Plivo Auth ID &amp; Auth Token.
                       </div>
                     </div>
                   </div>
@@ -4442,13 +4028,13 @@ Thank you for choosing ${sellerProfile.company_name}!`;
 
                 {/* Section 2: BYOC Credentials (If BYOC or override) */}
                 {telephonyMode === 'byoc' ? (
-                  <div style={{ padding: '1rem', background: '#faf5ff', borderRadius: '8px', border: '1px solid #e9d5ff', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-                    <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#6d28d9' }}>
+                  <div className="p-4 bg-violet-500/10 rounded-lg border border-solid border-violet-500/30 flex flex-col gap-3.5">
+                    <div className="text-[13px] font-bold text-violet-700 dark:text-violet-300">
                       🔑 Client Plivo Carrier Credentials
                     </div>
 
                     <div>
-                      <label style={{ fontSize: '0.78rem', fontWeight: 600, color: '#4b5563', display: 'block', marginBottom: '0.25rem' }}>
+                      <label className="text-xs font-semibold text-ink block mb-1">
                         Plivo Auth ID (API ID)
                       </label>
                       <input
@@ -4456,26 +4042,26 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                         value={telephonyAuthId}
                         onChange={e => setTelephonyAuthId(e.target.value)}
                         placeholder="e.g. MAMZXXXXXXXXXXXXXXXX"
-                        style={{ width: '100%', padding: '0.55rem 0.75rem', borderRadius: '6px', border: '1px solid #d8b4fe', fontSize: '0.85rem', fontFamily: 'monospace' }}
+                        className="crm-saas-input w-full py-2 px-3 border border-solid border-violet-400/60 text-[13.5px] font-mono"
                       />
                     </div>
 
                     <div>
-                      <label style={{ fontSize: '0.78rem', fontWeight: 600, color: '#4b5563', display: 'block', marginBottom: '0.25rem' }}>
+                      <label className="text-xs font-semibold text-ink block mb-1">
                         Plivo Auth Token (API Secret)
                       </label>
-                      <div style={{ position: 'relative' }}>
+                      <div className="relative">
                         <input
                           type={telephonyShowToken ? 'text' : 'password'}
                           value={telephonyAuthToken}
                           onChange={e => setTelephonyAuthToken(e.target.value)}
                           placeholder="Enter Plivo Auth Token..."
-                          style={{ width: '100%', padding: '0.55rem 2.25rem 0.55rem 0.75rem', borderRadius: '6px', border: '1px solid #d8b4fe', fontSize: '0.85rem', fontFamily: 'monospace' }}
+                          className="crm-saas-input w-full py-2 pr-9 pl-3 border border-solid border-violet-400/60 text-[13.5px] font-mono"
                         />
                         <button
                           type="button"
                           onClick={() => setTelephonyShowToken(!telephonyShowToken)}
-                          style={{ position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: '#7c3aed' }}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 bg-transparent border-0 cursor-pointer text-violet-600 dark:text-violet-400"
                         >
                           {telephonyShowToken ? <EyeOff size={16} /> : <Eye size={16} />}
                         </button>
@@ -4483,15 +4069,15 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                     </div>
                   </div>
                 ) : (
-                  <div style={{ padding: '0.75rem 1rem', background: '#f0fdf4', borderRadius: '8px', border: '1px solid #bbf7d0', fontSize: '0.8rem', color: '#166534', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <CheckCircle2 size={16} color="#16a34a" />
+                  <div className="py-3 px-4 bg-emerald-500/12 rounded-lg border border-solid border-emerald-500/30 text-[13px] text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
+                    <CheckCircle2 size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
                     <span>Platform Plivo credentials are automatically assigned and safely encrypted.</span>
                   </div>
                 )}
 
                 {/* Section 3: Outbound Caller ID */}
                 <div>
-                  <label style={{ fontSize: '0.85rem', fontWeight: 700, color: '#1e293b', display: 'block', marginBottom: '0.35rem' }}>
+                  <label className="text-[13.5px] font-bold text-ink block mb-1.5">
                     Outbound Caller ID (Virtual Number)
                   </label>
                   <input
@@ -4499,70 +4085,56 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                     value={telephonyFromNumber}
                     onChange={e => setTelephonyFromNumber(e.target.value)}
                     placeholder="+918035340622"
-                    style={{ width: '100%', padding: '0.55rem 0.75rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
+                    className="crm-saas-input w-full py-2 px-3 text-[13.5px] border border-solid border-line-strong tabular-nums"
                   />
-                  <span style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.2rem', display: 'block' }}>
+                  <span className="text-[11.5px] text-muted mt-1 block">
                     Customers see this number when agents call them from this workspace.
                   </span>
                 </div>
 
                 {/* Section 4: Calling Seat Quota Limit */}
                 <div>
-                  <label style={{ fontSize: '0.85rem', fontWeight: 700, color: '#1e293b', display: 'block', marginBottom: '0.35rem' }}>
+                  <label className="text-[13.5px] font-bold text-ink block mb-1.5">
                     Calling Seat Quota (HQ + Branches Total)
                   </label>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem', flexWrap: 'wrap' }}>
+                  <div className="flex items-center gap-2 mb-2 flex-wrap">
                     {[5, 10, 20, 50, 100].map(s => (
                       <button
                         key={s}
                         type="button"
                         onClick={() => setTelephonySeatLimit(s)}
-                        style={{
-                          padding: '0.35rem 0.75rem',
-                          borderRadius: '6px',
-                          border: `1px solid ${telephonySeatLimit === s ? '#0284c7' : '#cbd5e1'}`,
-                          background: telephonySeatLimit === s ? '#0284c7' : '#fff',
-                          color: telephonySeatLimit === s ? '#fff' : '#334155',
-                          fontSize: '0.8rem',
-                          fontWeight: 600,
-                          cursor: 'pointer'
-                        }}
+                        className={`px-3 py-1.5 rounded-md border border-solid text-[13px] font-semibold cursor-pointer tabular-nums transition-colors ${
+                          telephonySeatLimit === s
+                            ? 'border-sky-600 bg-sky-600 text-white'
+                            : 'border-line-strong bg-surface text-ink hover:bg-raised'
+                        }`}
                       >
                         {s} Seats
                       </button>
                     ))}
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                  <div className="flex items-center gap-3">
                     <input
                       type="number"
                       min="1"
                       max="500"
                       value={telephonySeatLimit}
                       onChange={e => setTelephonySeatLimit(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                      style={{ width: '120px', padding: '0.55rem 0.75rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.9rem', fontWeight: 700 }}
+                      className="crm-saas-input w-[120px] py-2 px-3 text-sm font-bold border border-solid border-line-strong tabular-nums"
                     />
-                    <span style={{ fontSize: '0.8rem', color: '#64748b' }}>
-                      Maximum active calling agents allowed across Headquarter & all Branches.
+                    <span className="text-[13px] text-muted">
+                      Maximum active calling agents allowed across Headquarter &amp; all Branches.
                     </span>
                   </div>
                 </div>
 
                 {/* Footer Actions */}
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.75rem', borderTop: '1px solid var(--border-light)', paddingTop: '1rem' }}>
+                <div className="flex justify-end gap-3 mt-3 border-0 border-t border-solid border-line pt-4">
                   <button
                     type="button"
                     onClick={() => setTelephonyModalTenant(null)}
                     disabled={telephonySaving}
-                    style={{
-                      padding: '0.6rem 1.25rem',
-                      borderRadius: '8px',
-                      border: '1px solid #cbd5e1',
-                      background: '#fff',
-                      fontSize: '0.85rem',
-                      cursor: 'pointer',
-                      fontWeight: 600,
-                      color: '#475569'
-                    }}
+                    className="crm-saas-btn-secondary py-2.5 px-5 text-[13.5px] cursor-pointer font-semibold text-muted border border-solid border-line-strong"
                   >
                     Cancel
                   </button>
@@ -4570,20 +4142,9 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                     type="button"
                     onClick={handleSaveTelephonyConfig}
                     disabled={telephonySaving}
-                    style={{
-                      padding: '0.6rem 1.5rem',
-                      borderRadius: '8px',
-                      border: 'none',
-                      background: '#0284c7',
-                      color: '#fff',
-                      fontSize: '0.85rem',
-                      cursor: telephonySaving ? 'not-allowed' : 'pointer',
-                      fontWeight: 700,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.4rem',
-                      boxShadow: '0 2px 4px rgba(2, 132, 199, 0.25)'
-                    }}
+                    className={`py-2.5 px-6 rounded-lg border-0 bg-sky-600 hover:bg-sky-700 text-white text-[13.5px] font-bold inline-flex items-center gap-1.5 shadow-sm transition-colors ${
+                      telephonySaving ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
+                    }`}
                   >
                     {telephonySaving ? <RefreshCw size={15} className="spin" /> : <Save size={15} />}
                     {telephonySaving ? 'Saving...' : 'Save Telephony Configuration'}
@@ -4603,93 +4164,66 @@ Thank you for choosing ${sellerProfile.company_name}!`;
         const excessUsers = Math.max(0, tenantActiveUsers.length - targetSeats);
 
         return (
-          <div style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: 'rgba(0,0,0,0.65)',
-            backdropFilter: 'blur(3px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 100000,
-            padding: '1rem'
-          }}>
-            <div className="card" style={{ padding: '1.75rem', width: '100%', maxWidth: '640px', maxHeight: '92vh', overflowY: 'auto', background: '#fff', borderRadius: '12px' }}>
+          <div className="crm-saas-modal-backdrop z-[100000]">
+            <div className={`crm-saas-modal min-w-0 ${styles.compact} p-7 w-full max-w-[640px] max-h-[92vh] overflow-y-auto`}>
               {/* Header */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid var(--border-light)', paddingBottom: '0.85rem', marginBottom: '1.25rem' }}>
+              <div className="flex justify-between items-start border-0 border-b border-solid border-line pb-3.5 mb-5">
                 <div>
-                  <h3 style={{
-                    fontSize: '1.25rem',
-                    fontWeight: 800,
-                    margin: 0,
-                    color: isDowngrade ? '#991b1b' : '#1e1b4b',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.5rem'
-                  }}>
+                  <h3 className={`text-xl font-extrabold m-0 flex items-center gap-2 ${isDowngrade ? 'text-red-700 dark:text-red-400' : 'text-ink'}`}>
                     {isDowngrade ? (
                       <>
-                        <ArrowDownCircle size={22} color="#dc2626" />
-                        User Seats Downgrade & License Hold Workflow
+                        <ArrowDownCircle size={22} className="text-red-600 dark:text-red-400 shrink-0" />
+                        User Seats Downgrade &amp; License Hold Workflow
                       </>
                     ) : (
                       <>
-                        <Users size={22} color="#2563eb" />
-                        User Seats Expansion & Add-on Invoice
+                        <Users size={22} className="text-blue-600 dark:text-blue-400 shrink-0" />
+                        User Seats Expansion &amp; Add-on Invoice
                       </>
                     )}
                   </h3>
-                  <p style={{ color: 'var(--text-secondary)', fontSize: '0.82rem', margin: '0.25rem 0 0 0' }}>
-                    Workspace: <strong>{seatModalTenant.name}</strong> (<code>{seatModalTenant.tenant_code}</code>) | Current: <strong>{currSeats} Users</strong>
+                  <p className="text-muted text-[13px] m-0 mt-1 tabular-nums">
+                    Workspace: <strong className="text-ink">{seatModalTenant.name}</strong> (<code>{seatModalTenant.tenant_code}</code>) | Current: <strong className="text-ink">{currSeats} Users</strong>
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSeatModalTenant(null)}
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280' }}
+                  className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink transition-colors"
                 >
                   <X size={20} />
                 </button>
               </div>
 
               {/* Step 1: Seat Counter / Limit Selector */}
-              <div style={{ background: '#f8fafc', padding: '1rem', borderRadius: '8px', border: '1px solid #e2e8f0', marginBottom: '1.25rem' }}>
-                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#334155', marginBottom: '0.5rem' }}>
+              <div className="bg-raised p-4 rounded-lg border border-solid border-line mb-5">
+                <label className="block text-[13px] font-bold text-ink mb-2">
                   1. SELECT NEW TOTAL SEAT LIMIT:
                 </label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap' }}>
-                  <div style={{ background: '#fff', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '0.45rem 0.85rem', fontSize: '0.88rem', color: '#64748b' }}>
-                    Current: <strong>{currSeats}</strong> Seats
+                <div className="flex items-center gap-3.5 flex-wrap">
+                  <div className="bg-surface border border-solid border-line-strong rounded-md py-1.5 px-3.5 text-sm text-muted tabular-nums">
+                    Current: <strong className="text-ink">{currSeats}</strong> Seats
                   </div>
-                  <span style={{ fontSize: '1.1rem', fontWeight: 700, color: '#94a3b8' }}>➜</span>
+                  <span className="text-lg font-bold text-muted">➜</span>
                   <input
                     type="number"
                     min="1"
                     max="10000"
                     value={newSeatValue}
                     onChange={(e) => handleSeatSeatsChange(e.target.value)}
-                    style={{
-                      width: '120px',
-                      padding: '0.5rem 0.75rem',
-                      borderRadius: '6px',
-                      border: `2px solid ${isDowngrade ? '#dc2626' : '#2563eb'}`,
-                      fontSize: '1.05rem',
-                      fontWeight: 700,
-                      color: isDowngrade ? '#991b1b' : '#1e3a8a',
-                      outline: 'none'
-                    }}
+                    className={`crm-saas-input w-[120px] py-2 px-3 border-2 border-solid text-[17px] font-bold tabular-nums ${
+                      isDowngrade
+                        ? 'border-red-600 text-red-700 dark:text-red-300'
+                        : 'border-blue-600 text-blue-700 dark:text-blue-300'
+                    }`}
                   />
-                  <span style={{
-                    padding: '0.35rem 0.75rem',
-                    borderRadius: '16px',
-                    background: isDowngrade ? '#fee2e2' : targetSeats > currSeats ? '#dcfce7' : '#f1f5f9',
-                    color: isDowngrade ? '#b91c1c' : targetSeats > currSeats ? '#15803d' : '#64748b',
-                    fontSize: '0.82rem',
-                    fontWeight: 800
-                  }}>
+                  <span className={`py-1.5 px-3 rounded-2xl text-[13px] font-extrabold tabular-nums ${
+                    isDowngrade
+                      ? 'bg-red-500/15 text-red-700 dark:text-red-300'
+                      : targetSeats > currSeats
+                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-slate-500/15 text-slate-700 dark:text-slate-300'
+                  }`}>
                     {isDowngrade
                       ? `-${currSeats - targetSeats} Seats (Downgrade)`
                       : targetSeats > currSeats
@@ -4701,31 +4235,32 @@ Thank you for choosing ${sellerProfile.company_name}!`;
 
               {/* DOWNSCALE / DOWNGRADE BRANCH */}
               {isDowngrade ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginBottom: '1.25rem' }}>
+                <div className="flex flex-col gap-4 mb-5">
                   {/* Quota Audit Box */}
-                  <div style={{
-                    padding: '1rem',
-                    borderRadius: '8px',
-                    background: excessUsers > 0 ? '#fffbeb' : '#f0fdf4',
-                    border: `1px solid ${excessUsers > 0 ? '#fde68a' : '#bbf7d0'}`
-                  }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.4rem', flexWrap: 'wrap', gap: '6px' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, fontSize: '0.88rem', color: excessUsers > 0 ? '#b45309' : '#15803d' }}>
+                  <div className={`p-4 rounded-lg border border-solid ${
+                    excessUsers > 0
+                      ? 'bg-amber-500/12 border-amber-500/35'
+                      : 'bg-emerald-500/12 border-emerald-500/35'
+                  }`}>
+                    <div className="flex items-center justify-between mb-1.5 flex-wrap gap-1.5">
+                      <div className={`flex items-center gap-1.5 font-bold text-sm ${
+                        excessUsers > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-300'
+                      }`}>
                         {excessUsers > 0 ? <AlertTriangle size={18} /> : <CheckCircle2 size={18} />}
                         {excessUsers > 0 ? 'Excess Active Employees Detected' : 'Quota Clean: Ready to Downgrade'}
                       </div>
-                      <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#475569' }}>
-                        Active: <strong>{tenantActiveUsers.length}</strong> | Target Limit: <strong>{targetSeats}</strong>
+                      <span className="text-xs font-bold text-muted tabular-nums">
+                        Active: <strong className="text-ink">{tenantActiveUsers.length}</strong> | Target Limit: <strong className="text-ink">{targetSeats}</strong>
                       </span>
                     </div>
 
                     {excessUsers > 0 ? (
-                      <p style={{ margin: 0, fontSize: '0.8rem', color: '#92400e', lineHeight: 1.45 }}>
+                      <p className="m-0 text-[13px] text-amber-800 dark:text-amber-200 leading-relaxed">
                         Workspace currently has <strong>{tenantActiveUsers.length} active users</strong>, which exceeds the new limit of <strong>{targetSeats} seats</strong>.
                         Please select at least <strong>{excessUsers} user(s) to put on HOLD</strong> (deactivated) to fulfill the new seat quota.
                       </p>
                     ) : (
-                      <p style={{ margin: 0, fontSize: '0.8rem', color: '#166534', lineHeight: 1.45 }}>
+                      <p className="m-0 text-[13px] text-emerald-800 dark:text-emerald-200 leading-relaxed">
                         Workspace has only <strong>{tenantActiveUsers.length} active users</strong>, which is already within the target limit of <strong>{targetSeats} seats</strong>.
                         No employees need to be held. You can proceed with the downgrade immediately!
                       </p>
@@ -4734,27 +4269,24 @@ Thank you for choosing ${sellerProfile.company_name}!`;
 
                   {/* Employee Hold Selection Checklist */}
                   {excessUsers > 0 && (
-                    <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '1rem' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
-                        <label style={{ fontSize: '0.82rem', fontWeight: 700, color: '#1e293b', margin: 0, display: 'flex', alignItems: 'center', gap: '5px' }}>
-                          <UserX size={15} color="#dc2626" />
+                    <div className="bg-surface border border-solid border-line rounded-lg p-4">
+                      <div className="flex justify-between items-center mb-2.5 gap-2 flex-wrap">
+                        <label className="text-[13px] font-bold text-ink m-0 flex items-center gap-1.5 tabular-nums">
+                          <UserX size={15} className="text-red-600 dark:text-red-400" />
                           SELECT EMPLOYEES TO PUT ON HOLD ({selectedHoldUserIds.length} / {excessUsers} selected):
                         </label>
-                        <span style={{
-                          fontSize: '0.75rem',
-                          fontWeight: 800,
-                          padding: '2px 8px',
-                          borderRadius: '12px',
-                          background: selectedHoldUserIds.length >= excessUsers ? '#dcfce7' : '#fee2e2',
-                          color: selectedHoldUserIds.length >= excessUsers ? '#15803d' : '#b91c1c'
-                        }}>
+                        <span className={`text-xs font-extrabold py-0.5 px-2 rounded-xl tabular-nums ${
+                          selectedHoldUserIds.length >= excessUsers
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-red-500/15 text-red-700 dark:text-red-300'
+                        }`}>
                           {selectedHoldUserIds.length >= excessUsers ? '✓ Quota Met' : `Need ${excessUsers - selectedHoldUserIds.length} more`}
                         </span>
                       </div>
 
-                      <div style={{ maxHeight: '220px', overflowY: 'auto', border: '1px solid #e2e8f0', borderRadius: '6px' }}>
+                      <div className="max-h-[220px] overflow-y-auto border border-solid border-line rounded-md">
                         {tenantActiveUsers.length === 0 ? (
-                          <div style={{ padding: '1rem', textAlign: 'center', color: '#94a3b8', fontSize: '0.82rem' }}>
+                          <div className="p-4 text-center text-muted text-[13px]">
                             No active users found.
                           </div>
                         ) : (
@@ -4771,42 +4303,32 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                                     setSelectedHoldUserIds([...selectedHoldUserIds, u.user_id]);
                                   }
                                 }}
-                                style={{
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'space-between',
-                                  padding: '0.65rem 0.85rem',
-                                  borderBottom: '1px solid #f1f5f9',
-                                  cursor: 'pointer',
-                                  background: isSelected ? '#fef2f2' : 'transparent',
-                                  transition: 'background 0.15s ease'
-                                }}
+                                className={`flex items-center justify-between py-2.5 px-3.5 border-0 border-b border-solid border-line cursor-pointer transition-colors ${
+                                  isSelected ? 'bg-red-500/12' : 'bg-transparent hover:bg-raised'
+                                }`}
                               >
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                                <div className="flex items-center gap-2.5">
                                   <input
                                     type="checkbox"
                                     checked={isSelected}
                                     disabled={!u.can_hold}
                                     onChange={() => {}}
-                                    style={{ cursor: 'pointer', width: '16px', height: '16px' }}
+                                    className="cursor-pointer w-4 h-4 border border-solid border-line-strong"
                                   />
                                   <div>
-                                    <div style={{ fontSize: '0.84rem', fontWeight: 700, color: isSelected ? '#991b1b' : '#1e293b' }}>
+                                    <div className={`text-[13.5px] font-bold ${isSelected ? 'text-red-700 dark:text-red-300' : 'text-ink'}`}>
                                       {u.emp_name || u.emp_id || 'Employee'}
                                     </div>
-                                    <div style={{ fontSize: '0.74rem', color: '#64748b' }}>
+                                    <div className="text-xs text-muted">
                                       {u.email || u.emp_official_mail_id} {!u.can_hold ? '• Protected administrator' : ''}
                                     </div>
                                   </div>
                                 </div>
-                                <span style={{
-                                  fontSize: '0.72rem',
-                                  fontWeight: 600,
-                                  padding: '2px 8px',
-                                  borderRadius: '4px',
-                                  background: isSelected ? '#fee2e2' : '#f1f5f9',
-                                  color: isSelected ? '#b91c1c' : '#475569'
-                                }}>
+                                <span className={`text-[11.5px] font-semibold py-0.5 px-2 rounded ${
+                                  isSelected
+                                    ? 'bg-red-500/15 text-red-700 dark:text-red-300'
+                                    : 'bg-slate-500/15 text-slate-700 dark:text-slate-300'
+                                }`}>
                                   {isSelected ? 'PUT ON HOLD' : (u.role || 'USER')}
                                 </span>
                               </div>
@@ -4818,8 +4340,8 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                   )}
 
                   {/* Downgrade Reason */}
-                  <div style={{ background: '#f8fafc', padding: '0.85rem 1rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>
+                  <div className="bg-raised py-3.5 px-4 rounded-lg border border-solid border-line">
+                    <label className="block text-[13px] font-bold text-ink mb-1.5">
                       DOWNGRADE REASON / AUDIT NOTE (OPTIONAL):
                     </label>
                     <input
@@ -4827,92 +4349,77 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                       value={downgradeReason}
                       onChange={(e) => setDowngradeReason(e.target.value)}
                       placeholder="e.g. Client requested downsizing team / Cost optimization"
-                      style={{
-                        width: '100%',
-                        padding: '0.5rem 0.75rem',
-                        borderRadius: '6px',
-                        border: '1px solid #cbd5e1',
-                        fontSize: '0.82rem'
-                      }}
+                      className="crm-saas-input w-full py-2 px-3 text-[13px] border border-solid border-line-strong"
                     />
                   </div>
                 </div>
               ) : (
                 <>
                   {/* Step 2: Dual Billing Modes */}
-                  <div style={{ background: '#fff', padding: '1rem', borderRadius: '8px', border: '1px solid #e2e8f0', marginBottom: '1.25rem' }}>
-                    <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#334155', marginBottom: '0.6rem' }}>
-                      2. BILLING & EXPANSION CONTRACT MODE:
+                  <div className="bg-surface p-4 rounded-lg border border-solid border-line mb-5">
+                    <label className="block text-[13px] font-bold text-ink mb-2.5">
+                      2. BILLING &amp; EXPANSION CONTRACT MODE:
                     </label>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                    <div className={`${styles.split} grid grid-cols-2 gap-3`}>
                       {/* Mode A */}
                       <div
                         onClick={() => handleSeatModeChange('SAME_EXPIRY')}
-                        style={{
-                          border: `2px solid ${seatBillingMode === 'SAME_EXPIRY' ? '#2563eb' : '#e2e8f0'}`,
-                          background: seatBillingMode === 'SAME_EXPIRY' ? '#eff6ff' : '#fff',
-                          borderRadius: '8px',
-                          padding: '0.85rem',
-                          cursor: 'pointer',
-                          transition: 'all 0.15s ease'
-                        }}
+                        className={`border-2 border-solid rounded-lg p-3.5 cursor-pointer transition-all ${
+                          seatBillingMode === 'SAME_EXPIRY'
+                            ? 'border-blue-600 dark:border-blue-400 bg-blue-500/12'
+                            : 'border-line bg-surface hover:border-line-strong'
+                        }`}
                       >
-                        <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, fontSize: '0.85rem', color: '#1e3a8a', cursor: 'pointer' }}>
+                        <label className="flex items-center gap-1.5 font-bold text-[13.5px] text-blue-700 dark:text-blue-300 cursor-pointer">
                           <input
                             type="radio"
                             name="seat_billing_mode"
                             checked={seatBillingMode === 'SAME_EXPIRY'}
                             onChange={() => handleSeatModeChange('SAME_EXPIRY')}
+                            className="border border-solid border-line-strong"
                           />
                           Mode A: Coterminous (Same Expiry)
                         </label>
-                        <p style={{ margin: '0.35rem 0 0 0', fontSize: '0.74rem', color: '#475569', lineHeight: 1.4 }}>
-                          New seats expire on current contract validity date (<strong>{seatModalTenant.subscription?.valid_until ? new Date(seatModalTenant.subscription.valid_until).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : 'Existing Expiry'}</strong>). Prorated for remaining days.
+                        <p className="m-0 mt-1.5 text-xs text-muted leading-snug">
+                          New seats expire on current contract validity date (<strong className="text-ink tabular-nums">{seatModalTenant.subscription?.valid_until ? new Date(seatModalTenant.subscription.valid_until).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : 'Existing Expiry'}</strong>). Prorated for remaining days.
                         </p>
                       </div>
 
                       {/* Mode B */}
                       <div
                         onClick={() => handleSeatModeChange('EXTEND_VALIDITY')}
-                        style={{
-                          border: `2px solid ${seatBillingMode === 'EXTEND_VALIDITY' ? '#2563eb' : '#e2e8f0'}`,
-                          background: seatBillingMode === 'EXTEND_VALIDITY' ? '#eff6ff' : '#fff',
-                          borderRadius: '8px',
-                          padding: '0.85rem',
-                          cursor: 'pointer',
-                          transition: 'all 0.15s ease'
-                        }}
+                        className={`border-2 border-solid rounded-lg p-3.5 cursor-pointer transition-all ${
+                          seatBillingMode === 'EXTEND_VALIDITY'
+                            ? 'border-blue-600 dark:border-blue-400 bg-blue-500/12'
+                            : 'border-line bg-surface hover:border-line-strong'
+                        }`}
                       >
-                        <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, fontSize: '0.85rem', color: '#1e3a8a', cursor: 'pointer' }}>
+                        <label className="flex items-center gap-1.5 font-bold text-[13.5px] text-blue-700 dark:text-blue-300 cursor-pointer">
                           <input
                             type="radio"
                             name="seat_billing_mode"
                             checked={seatBillingMode === 'EXTEND_VALIDITY'}
                             onChange={() => handleSeatModeChange('EXTEND_VALIDITY')}
+                            className="border border-solid border-line-strong"
                           />
                           Mode B: Add Seats + Extend Validity
                         </label>
-                        <p style={{ margin: '0.35rem 0 0 0', fontSize: '0.74rem', color: '#475569', lineHeight: 1.4 }}>
+                        <p className="m-0 mt-1.5 text-xs text-muted leading-snug">
                           Increase seats AND extend the workspace subscription contract validity for another billing cycle.
                         </p>
                         {seatBillingMode === 'EXTEND_VALIDITY' && (
-                          <div style={{ marginTop: '0.5rem', display: 'flex', gap: '0.4rem' }}>
+                          <div className="mt-2 flex gap-1.5">
                             {[1, 3, 6, 12].map(m => (
                               <button
                                 key={m}
                                 type="button"
                                 onClick={(e) => { e.stopPropagation(); handleSeatMonthsChange(m); }}
-                                style={{
-                                  padding: '2px 8px',
-                                  borderRadius: '4px',
-                                  border: `1px solid ${seatExtendMonths === m ? '#2563eb' : '#cbd5e1'}`,
-                                  background: seatExtendMonths === m ? '#2563eb' : '#fff',
-                                  color: seatExtendMonths === m ? '#fff' : '#334155',
-                                  fontSize: '0.72rem',
-                                  fontWeight: 700,
-                                  cursor: 'pointer'
-                                }}
+                                className={`py-0.5 px-2 rounded border border-solid text-[11.5px] font-bold cursor-pointer tabular-nums transition-colors ${
+                                  seatExtendMonths === m
+                                    ? 'border-blue-600 bg-blue-600 text-white'
+                                    : 'border-line-strong bg-surface text-ink hover:bg-raised'
+                                }`}
                               >
                                 +{m}M
                               </button>
@@ -4924,61 +4431,46 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                   </div>
 
                   {/* Step 3: Agreed Deal Price (Kitna me deal hua tha) & GST Mode */}
-                  <div style={{ background: '#f8fafc', padding: '1rem', borderRadius: '8px', border: '1px solid #e2e8f0', marginBottom: '1.25rem' }}>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: '1rem', alignItems: 'flex-start' }}>
+                  <div className="bg-raised p-4 rounded-lg border border-solid border-line mb-5">
+                    <div className={`${styles.split} grid grid-cols-[1.3fr_1fr] gap-4 items-start`}>
                       <div>
-                        <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>
+                        <label className="block text-[13px] font-bold text-ink mb-1.5">
                           3. AGREED DEAL PRICE (₹):
                         </label>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                        <div className="flex items-center gap-2">
                           <input
                             type="number"
                             value={seatDealPrice}
                             onChange={(e) => setSeatDealPrice(e.target.value)}
                             placeholder="Agreed Base Price (₹)"
-                            style={{
-                              width: '100%',
-                              padding: '0.55rem 0.75rem',
-                              borderRadius: '6px',
-                              border: '1px solid #cbd5e1',
-                              fontSize: '1rem',
-                              fontWeight: 700,
-                              color: '#0f172a'
-                            }}
+                            className="crm-saas-input w-full py-2 px-3 text-base font-bold text-ink border border-solid border-line-strong tabular-nums"
                           />
                         </div>
-                        <div style={{ fontSize: '0.73rem', color: '#64748b', marginTop: '0.35rem' }}>
+                        <div className="text-xs text-muted mt-1.5">
                           Negotiated amount. Automatically computed, but fully editable to match your custom deal.
                         </div>
                       </div>
 
                       <div>
-                        <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>
+                        <label className="block text-[13px] font-bold text-ink mb-1.5">
                           GST INVOICE BILLING:
                         </label>
                         <select
                           value={seatGstType}
                           onChange={(e) => setSeatGstType(e.target.value)}
-                          style={{
-                            width: '100%',
-                            padding: '0.55rem 0.65rem',
-                            borderRadius: '6px',
-                            border: '1px solid #cbd5e1',
-                            fontSize: '0.82rem',
-                            fontWeight: 600
-                          }}
+                          className="crm-saas-input w-full py-2 px-2.5 text-[13px] font-semibold border border-solid border-line-strong"
                         >
                           <option value="IGST">18% IGST (Inter-state / Default)</option>
                           <option value="CGST_SGST">9% CGST + 9% SGST (Intra-state)</option>
                           <option value="NON_GST">NON-GST (0% Tax / Commercial Bill)</option>
                         </select>
 
-                        <div style={{ marginTop: '0.5rem', fontSize: '0.76rem', color: '#334155', background: '#fff', padding: '0.4rem 0.6rem', borderRadius: '4px', border: '1px solid #e2e8f0' }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <div className="mt-2 text-xs text-ink bg-surface py-1.5 px-2.5 rounded border border-solid border-line tabular-nums">
+                          <div className="flex justify-between">
                             <span>Subtotal:</span>
                             <strong>₹{Number(seatDealPrice || 0).toLocaleString('en-IN')}</strong>
                           </div>
-                          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <div className="flex justify-between">
                             <span>GST:</span>
                             <strong>
                               {seatGstType === 'NON_GST'
@@ -4986,7 +4478,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                                 : `₹${Math.round(Number(seatDealPrice || 0) * 0.18).toLocaleString('en-IN')} (18%)`}
                             </strong>
                           </div>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #e2e8f0', marginTop: '3px', paddingTop: '3px', color: '#1e3a8a', fontWeight: 800 }}>
+                          <div className="flex justify-between border-0 border-t border-solid border-line mt-1 pt-1 text-blue-700 dark:text-blue-300 font-extrabold">
                             <span>Total Payable:</span>
                             <span>
                               ₹{(seatGstType === 'NON_GST'
@@ -5001,15 +4493,15 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                   </div>
 
                   {/* Step 4: Payment Details (For Paid Tax Invoice) */}
-                  <div style={{ background: '#f0fdf4', padding: '0.85rem 1rem', borderRadius: '8px', border: '1px solid #bbf7d0', marginBottom: '1.25rem' }}>
-                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#166534', marginBottom: '0.4rem' }}>
-                      4. PAYMENT MODE & TRANSACTION ID (IF RECORDING PAYMENT):
+                  <div className="bg-emerald-500/12 py-3.5 px-4 rounded-lg border border-solid border-emerald-500/30 mb-5">
+                    <label className="block text-[13px] font-bold text-emerald-700 dark:text-emerald-300 mb-1.5">
+                      4. PAYMENT MODE &amp; TRANSACTION ID (IF RECORDING PAYMENT):
                     </label>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '0.5rem' }}>
+                    <div className={`${styles.split} grid grid-cols-[1fr_2fr] gap-2`}>
                       <select
                         value={seatPaymentMode}
                         onChange={(e) => setSeatPaymentMode(e.target.value)}
-                        style={{ padding: '0.45rem 0.6rem', borderRadius: '6px', border: '1px solid #86efac', fontSize: '0.82rem', fontWeight: 600 }}
+                        className="crm-saas-input py-2 px-2.5 border border-solid border-emerald-500/45 text-[13px] font-semibold"
                       >
                         <option value="UPI">UPI Transfer</option>
                         <option value="NEFT">Bank NEFT / RTGS</option>
@@ -5021,7 +4513,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                         value={seatTransactionId}
                         onChange={(e) => setSeatTransactionId(e.target.value)}
                         placeholder="UTR / Transaction Ref (e.g. UPI/62019482)"
-                        style={{ padding: '0.45rem 0.6rem', borderRadius: '6px', border: '1px solid #86efac', fontSize: '0.82rem' }}
+                        className="crm-saas-input py-2 px-2.5 border border-solid border-emerald-500/45 text-[13px]"
                       />
                     </div>
                   </div>
@@ -5029,34 +4521,26 @@ Thank you for choosing ${sellerProfile.company_name}!`;
               )}
 
               {/* Action Buttons */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', borderTop: '1px solid var(--border-light)', paddingTop: '1rem' }}>
+              <div className="flex justify-between items-center gap-3 flex-wrap border-0 border-t border-solid border-line pt-4">
                 <button
                   type="button"
                   onClick={() => setSeatModalTenant(null)}
-                  style={{ padding: '0.5rem 1rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'none', cursor: 'pointer', fontSize: '0.82rem' }}
+                  className="py-2 px-4 rounded-md border border-solid border-line-strong bg-transparent hover:bg-raised text-ink cursor-pointer text-[13px] font-semibold transition-colors"
                 >
                   Cancel
                 </button>
 
                 {isDowngrade ? (
-                  <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  <div className="flex gap-2">
                     <button
                       type="button"
                       onClick={handleProcessDowngradeSeats}
                       disabled={processingDowngrade || (excessUsers > 0 && selectedHoldUserIds.length < excessUsers)}
-                      style={{
-                        padding: '0.55rem 1.25rem',
-                        borderRadius: '6px',
-                        border: 'none',
-                        background: (excessUsers > 0 && selectedHoldUserIds.length < excessUsers) ? '#cbd5e1' : '#dc2626',
-                        color: '#fff',
-                        fontWeight: 700,
-                        fontSize: '0.85rem',
-                        cursor: (excessUsers > 0 && selectedHoldUserIds.length < excessUsers) ? 'not-allowed' : 'pointer',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '6px'
-                      }}
+                      className={`py-2 px-5 rounded-md border-0 text-white font-bold text-[13.5px] inline-flex items-center gap-1.5 transition-colors ${
+                        (excessUsers > 0 && selectedHoldUserIds.length < excessUsers)
+                          ? 'bg-slate-400 cursor-not-allowed'
+                          : 'bg-red-600 hover:bg-red-700 cursor-pointer'
+                      }`}
                     >
                       <ArrowDownCircle size={15} />
                       {processingDowngrade
@@ -5065,22 +4549,13 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                     </button>
                   </div>
                 ) : (
-                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <div className="flex gap-2 flex-wrap">
                     {/* Quick Save */}
                     <button
                       type="button"
                       onClick={handleUpdateSeats}
                       disabled={processingSeats || processingDowngrade}
-                      style={{
-                        padding: '0.5rem 0.85rem',
-                        borderRadius: '6px',
-                        border: '1px solid #cbd5e1',
-                        background: '#f8fafc',
-                        color: '#334155',
-                        fontWeight: 600,
-                        fontSize: '0.82rem',
-                        cursor: 'pointer'
-                      }}
+                      className="py-2 px-3.5 rounded-md border border-solid border-line-strong bg-raised hover:bg-surface text-ink font-semibold text-[13px] cursor-pointer transition-colors"
                       title="Update seat count only without generating an invoice"
                     >
                       ⚡ Quick Seats Only
@@ -5091,19 +4566,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                       type="button"
                       onClick={() => handleProcessAddonSeats('proforma')}
                       disabled={processingSeats}
-                      style={{
-                        padding: '0.5rem 1rem',
-                        borderRadius: '6px',
-                        border: 'none',
-                        background: '#4338ca',
-                        color: '#fff',
-                        fontWeight: 700,
-                        fontSize: '0.82rem',
-                        cursor: 'pointer',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '4px'
-                      }}
+                      className="crm-saas-btn-primary py-2 px-4 font-bold text-[13px] border-0 cursor-pointer inline-flex items-center gap-1"
                     >
                       <FileText size={14} />
                       {processingSeats ? 'Processing...' : 'Generate Add-on Proforma (PI)'}
@@ -5114,19 +4577,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                       type="button"
                       onClick={() => handleProcessAddonSeats('tax_invoice')}
                       disabled={processingSeats}
-                      style={{
-                        padding: '0.5rem 1.15rem',
-                        borderRadius: '6px',
-                        border: 'none',
-                        background: '#059669',
-                        color: '#fff',
-                        fontWeight: 700,
-                        fontSize: '0.82rem',
-                        cursor: 'pointer',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '4px'
-                      }}
+                      className="py-2 px-4 rounded-md border-0 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[13px] cursor-pointer inline-flex items-center gap-1 transition-colors"
                     >
                       <CreditCard size={14} />
                       {processingSeats ? 'Processing...' : 'Record Payment & Paid Tax Invoice'}
@@ -5142,47 +4593,26 @@ Thank you for choosing ${sellerProfile.company_name}!`;
       {/* MODAL: CREATE NEW CLIENT TENANT WORKSPACE (MASTER ADMIN EXCLUSIVE) */}
       {showCreateTenantModal && (
         <div
-          style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            background: 'rgba(15, 23, 42, 0.75)',
-            backdropFilter: 'blur(5px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 9999,
-            padding: '1rem'
-          }}
+          className="crm-saas-modal-backdrop z-[9999]"
           onClick={(e) => {
             if (e.target === e.currentTarget && !createLoading) setShowCreateTenantModal(false);
           }}
         >
           <div
-            className="card"
-            style={{
-              padding: '2rem',
-              width: '100%',
-              maxWidth: createStep === 2 ? '900px' : '520px',
-              maxHeight: '90vh',
-              overflowY: 'auto',
-              borderRadius: '16px',
-              transition: 'max-width 0.25s ease',
-              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.3)'
-            }}
+            className={`crm-saas-modal min-w-0 ${styles.compact} p-8 w-full max-h-[90vh] overflow-y-auto transition-[max-width] duration-250 ease-out ${
+              createStep === 2 ? 'max-w-[900px]' : 'max-w-[520px]'
+            }`}
           >
             {/* Modal Header */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.25rem', borderBottom: '1px solid var(--border-light)', paddingBottom: '1rem' }}>
+            <div className="flex justify-between items-start mb-5 border-0 border-b border-solid border-line pb-4">
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <Building size={22} style={{ color: '#4338ca' }} />
-                  <h3 style={{ fontSize: '1.25rem', fontWeight: 700, margin: 0, color: '#0f172a' }}>
+                <div className="flex items-center gap-2">
+                  <Building size={22} className="text-indigo-600 dark:text-indigo-400 shrink-0" />
+                  <h3 className="text-xl font-bold m-0 text-ink">
                     Client Workspace Onboarding
                   </h3>
                 </div>
-                <p style={{ color: 'var(--text-secondary)', fontSize: '0.82rem', margin: '0.25rem 0 0 0' }}>
+                <p className="text-muted text-[13px] m-0 mt-1">
                   {createStep === 1
                     ? 'Step 1 of 2: Company & Primary Administrator Details'
                     : 'Step 2 of 2: Configure Modules, Seats & Billing Terms'}
@@ -5194,13 +4624,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                 onClick={() => {
                   if (!createLoading) setShowCreateTenantModal(false);
                 }}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--text-secondary)',
-                  cursor: 'pointer',
-                  padding: '4px'
-                }}
+                className="bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-1 transition-colors"
               >
                 <X size={20} />
               </button>
@@ -5208,22 +4632,22 @@ Thank you for choosing ${sellerProfile.company_name}!`;
 
             {/* Error / Success Notifications */}
             {createError && (
-              <div style={{ backgroundColor: '#fee2e2', color: '#991b1b', padding: '0.75rem 1rem', borderRadius: '8px', marginBottom: '1rem', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <AlertTriangle size={16} />
+              <div className="bg-red-500/15 text-red-700 dark:text-red-300 border border-solid border-red-500/30 py-3 px-4 rounded-lg mb-4 text-[13.5px] flex items-center gap-2">
+                <AlertTriangle size={16} className="shrink-0" />
                 <span>{createError}</span>
               </div>
             )}
             {createSuccess && (
-              <div style={{ backgroundColor: '#dcfce7', color: '#166534', padding: '0.75rem 1rem', borderRadius: '8px', marginBottom: '1rem', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <CheckCircle2 size={16} />
+              <div className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-solid border-emerald-500/30 py-3 px-4 rounded-lg mb-4 text-[13.5px] flex items-center gap-2">
+                <CheckCircle2 size={16} className="shrink-0" />
                 <span>{createSuccess}</span>
               </div>
             )}
 
             {createStep === 1 ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div className="flex flex-col gap-4">
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.3rem' }}>
+                  <label className="block text-[13.5px] font-semibold text-ink mb-1">
                     Client Company / Organization Name *
                   </label>
                   <input
@@ -5231,13 +4655,13 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                     value={newCompanyName}
                     onChange={(e) => setNewCompanyName(e.target.value)}
                     placeholder="e.g. Acme Corporation Pvt Ltd"
-                    style={{ width: '100%', padding: '0.65rem 1rem', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.9rem' }}
+                    className="crm-saas-input w-full py-2.5 px-4 text-sm border border-solid border-line-strong"
                   />
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div className={`${styles.split} grid grid-cols-2 gap-3`}>
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.3rem' }}>
+                    <label className="block text-[13.5px] font-semibold text-ink mb-1">
                       Primary Administrator Full Name *
                     </label>
                     <input
@@ -5245,12 +4669,12 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                       value={newAdminName}
                       onChange={(e) => setNewAdminName(e.target.value)}
                       placeholder="e.g. John Doe"
-                      style={{ width: '100%', padding: '0.65rem 1rem', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.9rem' }}
+                      className="crm-saas-input w-full py-2.5 px-4 text-sm border border-solid border-line-strong"
                     />
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.3rem' }}>
+                    <label className="block text-[13.5px] font-semibold text-ink mb-1">
                       Admin Mobile Number (Optional)
                     </label>
                     <input
@@ -5258,13 +4682,13 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                       value={newAdminMobile}
                       onChange={(e) => setNewAdminMobile(e.target.value)}
                       placeholder="9876543210"
-                      style={{ width: '100%', padding: '0.65rem 1rem', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.9rem' }}
+                      className="crm-saas-input w-full py-2.5 px-4 text-sm border border-solid border-line-strong tabular-nums"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.3rem' }}>
+                  <label className="block text-[13.5px] font-semibold text-ink mb-1">
                     Work Email (Login Username) *
                   </label>
                   <input
@@ -5272,38 +4696,38 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                     value={newAdminEmail}
                     onChange={(e) => setNewAdminEmail(e.target.value)}
                     placeholder="admin@acmecorp.com"
-                    style={{ width: '100%', padding: '0.65rem 1rem', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.9rem' }}
+                    className="crm-saas-input w-full py-2.5 px-4 text-sm border border-solid border-line-strong"
                   />
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.3rem' }}>
+                  <label className="block text-[13.5px] font-semibold text-ink mb-1">
                     Initial Password *
                   </label>
-                  <div style={{ position: 'relative' }}>
+                  <div className="relative">
                     <input
                       type={showNewPassword ? "text" : "password"}
                       value={newAdminPassword}
                       onChange={(e) => setNewAdminPassword(e.target.value)}
                       placeholder="Minimum 6 characters"
-                      style={{ width: '100%', padding: '0.65rem 2.5rem 0.65rem 1rem', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.9rem' }}
+                      className="crm-saas-input w-full py-2.5 pr-10 pl-4 text-sm border border-solid border-line-strong"
                     />
                     <button
                       type="button"
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => setShowNewPassword(prev => !prev)}
-                      style={{ position: 'absolute', right: '0.6rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 bg-transparent border-0 cursor-pointer text-muted hover:text-ink transition-colors"
                     >
                       {showNewPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                     </button>
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.5rem' }}>
+                <div className="flex justify-end gap-3 mt-2">
                   <button
                     type="button"
                     onClick={() => setShowCreateTenantModal(false)}
-                    style={{ padding: '0.65rem 1.25rem', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'none', cursor: 'pointer', fontWeight: 600 }}
+                    className="py-2.5 px-5 rounded-lg border border-solid border-line-strong bg-transparent hover:bg-raised text-ink cursor-pointer font-semibold transition-colors"
                   >
                     Cancel
                   </button>
@@ -5322,20 +4746,9 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                       setCreateError(null);
                       setCreateStep(2);
                     }}
-                    style={{
-                      padding: '0.65rem 1.5rem',
-                      borderRadius: '8px',
-                      border: 'none',
-                      backgroundColor: '#4338ca',
-                      color: '#ffffff',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.4rem'
-                    }}
+                    className="crm-saas-btn-primary py-2.5 px-6 font-bold border-0 cursor-pointer inline-flex items-center gap-1.5"
                   >
-                    Next: Select Plan & Modules <ArrowRight size={16} />
+                    Next: Select Plan &amp; Modules <ArrowRight size={16} />
                   </button>
                 </div>
               </div>
@@ -5352,23 +4765,12 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                   draftButtonText={createLoading ? "Saving Draft..." : "Save as Draft 📝"}
                 />
 
-                <div style={{ display: 'flex', justifyContent: 'flex-start', marginTop: '1rem' }}>
+                <div className="flex justify-start mt-4">
                   <button
                     type="button"
                     onClick={() => setCreateStep(1)}
                     disabled={createLoading}
-                    style={{
-                      padding: '0.55rem 1rem',
-                      borderRadius: '8px',
-                      border: '1px solid var(--border-light)',
-                      background: 'none',
-                      cursor: 'pointer',
-                      fontSize: '0.85rem',
-                      fontWeight: 600,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.4rem'
-                    }}
+                    className="py-2 px-4 rounded-lg border border-solid border-line-strong bg-transparent hover:bg-raised text-ink cursor-pointer text-[13.5px] font-semibold inline-flex items-center gap-1.5 transition-colors"
                   >
                     <ArrowLeft size={16} /> ← Edit Company Details
                   </button>
@@ -5380,53 +4782,40 @@ Thank you for choosing ${sellerProfile.company_name}!`;
       )}
       {/* Manage Modules Modal */}
       {modulesModalTenant && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(0,0,0,0.6)',
-          backdropFilter: 'blur(3px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 100000,
-          padding: '1rem'
-        }}>
-          <div className="card" style={{ padding: 0, width: '100%', maxWidth: '600px', maxHeight: '90vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <div className="crm-saas-modal-backdrop z-[100000]">
+          <div className="crm-saas-modal min-w-0 p-0 w-full max-w-[600px] max-h-[90vh] flex flex-col overflow-hidden">
             {/* ── Sticky Header ── */}
-            <div style={{ flexShrink: 0, padding: '1.25rem 1.75rem 1rem', borderBottom: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem' }}>
+            <div className="shrink-0 pt-5 px-7 pb-4 border-0 border-b border-solid border-line bg-surface">
+              <div className="flex justify-between items-center mb-2.5">
                 <div>
-                  <h3 style={{ fontSize: '1.25rem', fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                    <Sliders size={20} color="#4338ca" /> Manage Active Modules
+                  <h3 className="text-xl font-bold m-0 text-ink flex items-center gap-1.5">
+                    <Sliders size={20} className="text-indigo-600 dark:text-indigo-400 shrink-0" /> Manage Active Modules
                   </h3>
-                  <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', margin: '0.2rem 0 0 0' }}>
-                    Company: <strong>{modulesModalTenant.name}</strong> ({modulesModalTenant.tenant_code})
+                  <p className="text-muted text-[13.5px] m-0 mt-1">
+                    Company: <strong className="text-ink">{modulesModalTenant.name}</strong> ({modulesModalTenant.tenant_code})
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setModulesModalTenant(null)}
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}
+                  className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink transition-colors"
                 >
                   <X size={20} />
                 </button>
               </div>
-              <p style={{ fontSize: '0.82rem', color: '#6366f1', background: '#eef2ff', padding: '0.5rem 0.75rem', borderRadius: '6px', margin: 0, lineHeight: 1.4 }}>
+              <p className="text-[13px] text-indigo-700 dark:text-indigo-300 bg-indigo-500/12 border border-solid border-indigo-500/25 py-2 px-3 rounded-md m-0 leading-snug">
                 💡 <strong>Instant Access Control:</strong> Uncheck any module that this company does not require. The tab will immediately vanish from their navigation bar, and it will be excluded from their invoices.
               </p>
               {modulesModalError && (
-                <div style={{ marginTop: '0.6rem', padding: '0.55rem 0.75rem', borderRadius: '6px', backgroundColor: '#fee2e2', border: '1px solid #fecaca', color: '#991b1b', fontSize: '0.8rem', fontWeight: 600 }}>
+                <div className="mt-2.5 py-2 px-3 rounded-md bg-red-500/15 border border-solid border-red-500/35 text-red-700 dark:text-red-300 text-[13px] font-semibold">
                   ⚠️ {modulesModalError}
                 </div>
               )}
             </div>
 
             {/* ── Scrollable Body ── */}
-            <div style={{ flex: 1, overflowY: 'auto', padding: '1.25rem 1.75rem' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', marginBottom: '1.5rem' }}>
+            <div className="flex-1 overflow-y-auto py-5 px-7">
+            <div className="flex flex-col gap-2.5 mb-6">
               {catalog.map(mod => {
                 const isChecked = selectedModuleKeys.has(mod.process_code);
                 const maxSeats = Math.max(1, Number(modulesModalTenant?.user_seat_limit) || 5);
@@ -5434,51 +4823,39 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                 return (
                   <div
                     key={mod.process_code}
-                    style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '0.5rem',
-                      padding: '0.75rem 1rem',
-                      borderRadius: '8px',
-                      border: `1.5px solid ${isChecked ? '#4338ca' : 'var(--border-light)'}`,
-                      backgroundColor: isChecked ? '#f5f3ff' : 'var(--bg-surface)',
-                      transition: 'all 0.15s ease'
-                    }}
+                    className={`flex flex-col gap-2 py-3 px-4 rounded-lg border border-solid transition-all ${
+                      isChecked
+                        ? 'border-indigo-600 dark:border-indigo-400 bg-indigo-500/10'
+                        : 'border-line bg-surface hover:border-line-strong'
+                    }`}
                   >
-                    <label
-                      style={{
-                        display: 'flex',
-                        alignItems: 'flex-start',
-                        gap: '0.75rem',
-                        cursor: 'pointer'
-                      }}
-                    >
+                    <label className="flex items-start gap-3 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={isChecked}
                         onChange={() => handleToggleModuleKey(mod.process_code)}
-                        style={{ marginTop: '0.2rem', width: '16px', height: '16px', accentColor: '#4338ca', cursor: 'pointer' }}
+                        className="mt-1 w-4 h-4 accent-indigo-600 cursor-pointer border border-solid border-line-strong"
                       />
-                      <div style={{ flex: 1 }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                          <span style={{ fontWeight: 600, fontSize: '0.9rem', color: isChecked ? '#312e81' : 'var(--text-primary)' }}>
+                      <div className="flex-1">
+                        <div className="flex justify-between items-center gap-2">
+                          <span className={`font-semibold text-sm ${isChecked ? 'text-indigo-700 dark:text-indigo-300' : 'text-ink'}`}>
                             {mod.display_name}
                           </span>
-                          <span style={{ fontSize: '0.72rem', padding: '0.15rem 0.5rem', borderRadius: '4px', background: 'var(--bg-muted)', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                          <span className="text-[11.5px] py-0.5 px-2 rounded bg-raised text-ink font-semibold whitespace-nowrap tabular-nums">
                             ₹{mod.monthly_rate_per_user}/user/mo
                           </span>
                         </div>
-                        <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', margin: '0.2rem 0 0 0', lineHeight: 1.3 }}>
+                        <p className="text-xs text-muted m-0 mt-1 leading-snug">
                           {mod.description}
                         </p>
                       </div>
                     </label>
                     {isChecked && (
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', paddingLeft: '1.75rem', fontSize: '0.76rem', flexWrap: 'wrap' }}>
-                        <span style={{ color: '#4338ca', fontWeight: 600 }}>
+                      <div className="flex items-center justify-between gap-2 pl-7 text-xs flex-wrap">
+                        <span className="text-indigo-700 dark:text-indigo-300 font-semibold tabular-nums">
                           Licensed Users (leave blank = All {maxSeats} workspace users):
                         </span>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                        <div className="flex items-center gap-1.5">
                           <input
                             type="number"
                             min={1}
@@ -5489,13 +4866,13 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                               const raw = e.target.value;
                               setModuleSeatOverrides(prev => ({ ...prev, [mod.process_code]: raw }));
                             }}
-                            style={{ width: '96px', padding: '0.25rem 0.45rem', borderRadius: '6px', border: '1px solid #a5b4fc', fontSize: '0.78rem', fontWeight: 700, textAlign: 'center', background: '#fff' }}
+                            className="crm-saas-input w-24 py-1 px-2 border border-solid border-indigo-400/60 text-xs font-bold text-center tabular-nums"
                           />
                           {customSeatsVal !== '' && (
                             <button
                               type="button"
                               onClick={() => setModuleSeatOverrides(prev => ({ ...prev, [mod.process_code]: '' }))}
-                              style={{ padding: '0.2rem 0.45rem', borderRadius: '4px', border: '1px solid #cbd5e1', background: '#fff', fontSize: '0.7rem', cursor: 'pointer', color: '#475569' }}
+                              className="crm-saas-btn-secondary py-1 px-2 text-[11px] cursor-pointer text-muted border border-solid border-line-strong"
                             >
                               Reset All
                             </button>
@@ -5509,42 +4886,24 @@ Thank you for choosing ${sellerProfile.company_name}!`;
             </div>
 
             {/* Outbound SMTP Server Addon Quota */}
-            <div style={{
-              marginTop: '0.5rem',
-              marginBottom: '1.5rem',
-              padding: '0.9rem 1rem',
-              borderRadius: '8px',
-              background: '#f8fafc',
-              border: '1.5px solid #e2e8f0',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '0.6rem'
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+            <div className="mt-2 mb-6 py-3.5 px-4 rounded-lg bg-raised border border-solid border-line flex flex-col gap-2.5">
+              <div className="flex justify-between items-center flex-wrap gap-2">
                 <div>
-                  <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#1e293b', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                  <div className="font-bold text-sm text-ink flex items-center gap-1.5">
                     <span>📧 Outbound SMTP Server Addon Quota</span>
                     {modulesModalTenant?.id === 'e7d483b2-3fcb-4eb2-9d39-e932b7bb5ff4' && (
-                      <span style={{ fontSize: '0.7rem', background: '#dcfce7', color: '#15803d', padding: '0.1rem 0.4rem', borderRadius: '4px' }}>HQ Unlimited</span>
+                      <span className="text-[11px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 py-0.5 px-1.5 rounded">HQ Unlimited</span>
                     )}
                   </div>
-                  <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                    Total simultaneous outbound SMTP server connections purchased & allowed for this company
+                  <div className="text-xs text-muted">
+                    Total simultaneous outbound SMTP server connections purchased &amp; allowed for this company
                   </div>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => setSmtpLimitInput(prev => Math.max(1, prev - 1))}
-                    style={{
-                      width: '28px',
-                      height: '28px',
-                      borderRadius: '6px',
-                      border: '1px solid #cbd5e1',
-                      background: '#fff',
-                      fontWeight: 700,
-                      cursor: 'pointer'
-                    }}
+                    className="w-7 h-7 rounded-md border border-solid border-line-strong bg-surface hover:bg-raised text-ink font-bold cursor-pointer transition-colors"
                   >
                     -
                   </button>
@@ -5554,50 +4913,29 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                     max="100"
                     value={smtpLimitInput}
                     onChange={(e) => setSmtpLimitInput(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                    style={{
-                      width: '54px',
-                      textAlign: 'center',
-                      padding: '0.3rem',
-                      borderRadius: '6px',
-                      border: '1.5px solid #6366f1',
-                      fontWeight: 700,
-                      fontSize: '0.92rem'
-                    }}
+                    className="crm-saas-input w-[54px] text-center p-1 border border-solid border-indigo-500 font-bold text-[15px] tabular-nums"
                   />
                   <button
                     type="button"
                     onClick={() => setSmtpLimitInput(prev => prev + 1)}
-                    style={{
-                      width: '28px',
-                      height: '28px',
-                      borderRadius: '6px',
-                      border: '1px solid #cbd5e1',
-                      background: '#fff',
-                      fontWeight: 700,
-                      cursor: 'pointer'
-                    }}
+                    className="w-7 h-7 rounded-md border border-solid border-line-strong bg-surface hover:bg-raised text-ink font-bold cursor-pointer transition-colors"
                   >
                     +
                   </button>
                 </div>
               </div>
-              <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 600 }}>Quick Presets:</span>
+              <div className="flex gap-1.5 items-center flex-wrap">
+                <span className="text-[11.5px] text-muted font-semibold">Quick Presets:</span>
                 {[1, 2, 3, 5, 10].map(cnt => (
                   <button
                     key={cnt}
                     type="button"
                     onClick={() => setSmtpLimitInput(cnt)}
-                    style={{
-                      padding: '2px 8px',
-                      borderRadius: '4px',
-                      fontSize: '0.72rem',
-                      fontWeight: smtpLimitInput === cnt ? 700 : 500,
-                      background: smtpLimitInput === cnt ? '#4338ca' : '#fff',
-                      color: smtpLimitInput === cnt ? '#fff' : '#475569',
-                      border: `1px solid ${smtpLimitInput === cnt ? '#4338ca' : '#cbd5e1'}`,
-                      cursor: 'pointer'
-                    }}
+                    className={`py-0.5 px-2 rounded text-[11.5px] border border-solid cursor-pointer tabular-nums transition-colors ${
+                      smtpLimitInput === cnt
+                        ? 'font-bold bg-indigo-600 text-white border-indigo-600'
+                        : 'font-medium bg-surface text-muted border-line-strong hover:bg-raised'
+                    }`}
                   >
                     {cnt} {cnt === 1 ? 'Server (Default)' : 'Servers'}
                   </button>
@@ -5608,15 +4946,15 @@ Thank you for choosing ${sellerProfile.company_name}!`;
             </div>{/* ── End Scrollable Body ── */}
 
             {/* ── Sticky Footer ── */}
-            <div style={{ flexShrink: 0, padding: '1rem 1.75rem', borderTop: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+            <div className="shrink-0 py-4 px-7 border-0 border-t border-solid border-line bg-surface flex justify-between items-center">
+              <span className="text-[13.5px] font-semibold text-muted tabular-nums">
                 {selectedModuleKeys.size} of {catalog.length} Modules Active
               </span>
-              <div style={{ display: 'flex', gap: '0.75rem' }}>
+              <div className="flex gap-3">
                 <button
                   type="button"
                   onClick={() => setModulesModalTenant(null)}
-                  style={{ padding: '0.55rem 1rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'none', cursor: 'pointer', fontWeight: 600, fontSize: '0.85rem' }}
+                  className="py-2 px-4 rounded-md border border-solid border-line-strong bg-transparent hover:bg-raised text-ink cursor-pointer font-semibold text-[13.5px] transition-colors"
                 >
                   Cancel
                 </button>
@@ -5624,16 +4962,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                   type="button"
                   onClick={handleSaveModules}
                   disabled={savingModules}
-                  style={{
-                    padding: '0.55rem 1.4rem',
-                    borderRadius: '6px',
-                    border: 'none',
-                    backgroundColor: '#4338ca',
-                    color: '#fff',
-                    fontWeight: 700,
-                    fontSize: '0.85rem',
-                    cursor: 'pointer'
-                  }}
+                  className="crm-saas-btn-primary py-2 px-5 font-bold text-[13.5px] border-0 cursor-pointer"
                 >
                   {savingModules ? 'Saving...' : 'Save Module Access'}
                 </button>
@@ -5645,65 +4974,47 @@ Thank you for choosing ${sellerProfile.company_name}!`;
 
       {/* Free Trial Modal */}
       {trialModalTenant && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(0,0,0,0.6)',
-          backdropFilter: 'blur(3px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 100000,
-          padding: '1rem'
-        }}>
-          <div className="card" style={{ padding: '1.75rem', width: '100%', maxWidth: '420px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-              <h3 style={{ fontSize: '1.2rem', fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+        <div className="crm-saas-modal-backdrop z-[100000]">
+          <div className={`crm-saas-modal min-w-0 ${styles.compact} p-7 w-full max-w-[420px]`}>
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-lg font-bold m-0 text-ink flex items-center gap-1.5">
                 🎁 Assign Free Trial
               </h3>
               <button
                 type="button"
                 onClick={() => setTrialModalTenant(null)}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}
+                className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink transition-colors"
               >
                 <X size={20} />
               </button>
             </div>
 
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '1rem' }}>
-              Company: <strong>{trialModalTenant.name}</strong>
+            <p className="text-muted text-[13.5px] m-0 mb-4">
+              Company: <strong className="text-ink">{trialModalTenant.name}</strong>
             </p>
 
-            <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.4rem' }}>
+            <label className="block text-[13.5px] font-semibold text-ink mb-1.5">
               Select Trial Duration:
             </label>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.4rem', marginBottom: '0.75rem' }}>
+            <div className="grid grid-cols-4 gap-1.5 mb-3">
               {[1, 3, 7, 10].map(days => (
                 <button
                   key={days}
                   type="button"
                   onClick={() => setTrialDaysInput(days)}
-                  style={{
-                    padding: '0.5rem',
-                    borderRadius: '6px',
-                    border: trialDaysInput === days ? '2px solid #f59e0b' : '1px solid var(--border-light)',
-                    background: trialDaysInput === days ? '#fef3c7' : 'var(--bg-surface)',
-                    color: trialDaysInput === days ? '#92400e' : 'var(--text-primary)',
-                    fontWeight: 700,
-                    fontSize: '0.85rem',
-                    cursor: 'pointer'
-                  }}
+                  className={`p-2 rounded-md border-solid font-bold text-[13.5px] cursor-pointer tabular-nums transition-colors ${
+                    trialDaysInput === days
+                      ? 'border-2 border-amber-500 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                      : 'border border-line bg-surface text-ink hover:bg-raised'
+                  }`}
                 >
                   {days} {days === 1 ? 'Day' : 'Days'}
                 </button>
               ))}
             </div>
 
-            <div style={{ marginBottom: '1.25rem' }}>
-              <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '0.3rem', color: 'var(--text-secondary)' }}>
+            <div className="mb-5">
+              <label className="block text-[13px] font-semibold mb-1 text-muted">
                 Or enter custom days:
               </label>
               <input
@@ -5715,21 +5026,17 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                   setCustomTrialInput(e.target.value);
                   setTrialDaysInput('custom');
                 }}
-                style={{
-                  width: '100%',
-                  padding: '0.5rem 0.8rem',
-                  borderRadius: '6px',
-                  border: trialDaysInput === 'custom' ? '2px solid #f59e0b' : '1px solid var(--border-light)',
-                  fontSize: '0.9rem'
-                }}
+                className={`crm-saas-input w-full py-2 px-3 text-sm border-solid tabular-nums ${
+                  trialDaysInput === 'custom' ? 'border-2 border-amber-500' : 'border border-line-strong'
+                }`}
               />
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+            <div className="flex justify-end gap-3">
               <button
                 type="button"
                 onClick={() => setTrialModalTenant(null)}
-                style={{ padding: '0.55rem 1rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'none', cursor: 'pointer', fontWeight: 600 }}
+                className="py-2 px-4 rounded-md border border-solid border-line-strong bg-transparent hover:bg-raised text-ink cursor-pointer font-semibold transition-colors"
               >
                 Cancel
               </button>
@@ -5737,15 +5044,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                 type="button"
                 onClick={handleGrantTrial}
                 disabled={grantingTrial}
-                style={{
-                  padding: '0.55rem 1.4rem',
-                  borderRadius: '6px',
-                  border: 'none',
-                  backgroundColor: '#f59e0b',
-                  color: '#fff',
-                  fontWeight: 700,
-                  cursor: 'pointer'
-                }}
+                className="py-2 px-5 rounded-md border-0 bg-amber-500 hover:bg-amber-600 text-white font-bold cursor-pointer transition-colors"
               >
                 {grantingTrial ? 'Activating...' : 'Activate Free Trial 🚀'}
               </button>
@@ -5756,37 +5055,19 @@ Thank you for choosing ${sellerProfile.company_name}!`;
 
       {/* Invoice / Proforma Modal */}
       {invoiceTenant && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(0,0,0,0.65)',
-          backdropFilter: 'blur(3px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 100000,
-          padding: '1rem'
-        }}>
-          <div className="card" style={{ padding: '2rem', width: '100%', maxWidth: '750px', maxHeight: '92vh', overflowY: 'auto', background: '#fff' }}>
+        <div className="crm-saas-modal-backdrop z-[100000]">
+          <div className={`crm-saas-modal min-w-0 ${styles.compact} p-8 w-full max-w-[750px] max-h-[92vh] overflow-y-auto`}>
             {/* Top Toolbar */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', borderBottom: '1px solid var(--border-light)', paddingBottom: '0.75rem' }}>
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
+            <div className="flex justify-between items-center mb-5 border-0 border-b border-solid border-line pb-3 flex-wrap gap-2">
+              <div className="flex gap-2">
                 <button
                   type="button"
                   onClick={() => setInvoiceType('proforma')}
-                  style={{
-                    padding: '0.4rem 0.9rem',
-                    borderRadius: '6px',
-                    border: 'none',
-                    fontWeight: 700,
-                    fontSize: '0.85rem',
-                    cursor: 'pointer',
-                    background: invoiceType === 'proforma' ? '#4338ca' : '#f3f4f6',
-                    color: invoiceType === 'proforma' ? '#fff' : '#4b5563'
-                  }}
+                  className={`py-1.5 px-3.5 rounded-md border-0 font-bold text-[13.5px] cursor-pointer transition-colors ${
+                    invoiceType === 'proforma'
+                      ? 'bg-indigo-600 text-white'
+                      : 'bg-raised text-muted hover:text-ink'
+                  }`}
                 >
                   Proforma Invoice (PI)
                 </button>
@@ -5794,38 +5075,21 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                   type="button"
                   onClick={() => setInvoiceType('tax_invoice')}
                   disabled={!activeInvoiceData || activeInvoiceData.status !== 'PAID'}
-                  style={{
-                    padding: '0.4rem 0.9rem',
-                    borderRadius: '6px',
-                    border: 'none',
-                    fontWeight: 700,
-                    fontSize: '0.85rem',
-                    cursor: 'pointer',
-                    background: invoiceType === 'tax_invoice' ? '#059669' : '#f3f4f6',
-                    color: invoiceType === 'tax_invoice' ? '#fff' : '#4b5563'
-                  }}
+                  className={`py-1.5 px-3.5 rounded-md border-0 font-bold text-[13.5px] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors ${
+                    invoiceType === 'tax_invoice'
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-raised text-muted hover:text-ink'
+                  }`}
                 >
                   Tax Invoice (Paid)
                 </button>
               </div>
 
-              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+              <div className="flex gap-2 items-center flex-wrap">
                 <button
                   type="button"
                   onClick={() => handleShareWhatsApp(activeInvoiceData, invoiceTenant)}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    padding: '0.4rem 0.8rem',
-                    borderRadius: '6px',
-                    border: '1px solid #16a34a',
-                    background: '#f0fdf4',
-                    color: '#15803d',
-                    fontSize: '0.82rem',
-                    fontWeight: 700,
-                    cursor: 'pointer'
-                  }}
+                  className="inline-flex items-center gap-1 py-1.5 px-3 rounded-md border border-solid border-emerald-600/50 bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-[13px] font-bold cursor-pointer transition-colors"
                   title="Share this invoice directly to Client on WhatsApp"
                 >
                   <MessageCircle size={14} /> WhatsApp Share
@@ -5845,8 +5109,9 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                         sel.replaceWith(span);
                       });
                       const invTitle = activeInvoiceData?.invoice_number || `${invoiceTenant?.tenant_code || 'WS'}-Invoice`;
+                      const headStyles = Array.from(document.querySelectorAll('link[rel="stylesheet"],style')).map(n => n.outerHTML).join('');
                       printWin.document.open();
-                      printWin.document.write(`<!doctype html><html><head><meta charset="utf-8" /><title>${String(invTitle).replace(/</g, '&lt;')}</title><style>@page{size:A4 portrait;margin:12mm;}*{box-sizing:border-box;max-height:none !important;}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#111827;background:#fff;}table{width:100% !important;border-collapse:collapse;}thead{display:table-header-group;}tr{page-break-inside:avoid;break-inside:avoid;}div{overflow:visible !important;}</style></head><body>${clone.outerHTML}</body></html>`);
+                      printWin.document.write(`<!doctype html><html><head><meta charset="utf-8" /><base href="${window.location.origin}/" /><title>${String(invTitle).replace(/</g, '&lt;')}</title>${headStyles}<style>@page{size:A4 portrait;margin:12mm;}*{box-sizing:border-box;max-height:none !important;}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#111827;background:#fff;}table{width:100% !important;border-collapse:collapse;}thead{display:table-header-group;}tr{page-break-inside:avoid;break-inside:avoid;}div{overflow:visible !important;}</style></head><body>${clone.outerHTML}</body></html>`);
                       printWin.document.close();
                       printWin.focus();
                       setTimeout(() => { try { printWin.print(); } catch { /* ignore */ } }, 250);
@@ -5854,19 +5119,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                       window.print();
                     }
                   }}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    padding: '0.4rem 0.8rem',
-                    borderRadius: '6px',
-                    border: '1px solid #d1d5db',
-                    background: '#fff',
-                    color: '#374151',
-                    fontSize: '0.82rem',
-                    fontWeight: 600,
-                    cursor: 'pointer'
-                  }}
+                  className="crm-saas-btn-secondary inline-flex items-center gap-1 py-1.5 px-3 border border-solid border-line-strong text-ink text-[13px] font-semibold cursor-pointer"
                 >
                   <Printer size={14} /> Print / Save PDF
                 </button>
@@ -5877,7 +5130,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                     setActiveInvoiceData(null);
 
                   }}
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280' }}
+                  className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink transition-colors"
                 >
                   <X size={20} />
                 </button>
@@ -5885,80 +5138,54 @@ Thank you for choosing ${sellerProfile.company_name}!`;
             </div>
 
             {/* Printable Invoice Sheet */}
-            <div id="saas-invoice-sheet" style={{ border: '1px solid #e5e7eb', borderRadius: '8px', padding: '1.75rem', background: '#fafafa', position: 'relative' }}>
+            <div id="saas-invoice-sheet" className="border border-solid border-gray-200 rounded-lg p-7 bg-neutral-50 text-gray-900 relative">
               {/* Paid Watermark Stamp */}
               {invoiceType === 'tax_invoice' && (
-                <div style={{
-                  position: 'absolute',
-                  top: '40%',
-                  right: '15%',
-                  transform: 'rotate(-20deg)',
-                  border: '4px solid #059669',
-                  color: '#059669',
-                  padding: '0.4rem 1.5rem',
-                  fontSize: '2rem',
-                  fontWeight: 900,
-                  borderRadius: '12px',
-                  letterSpacing: '4px',
-                  opacity: 0.35,
-                  pointerEvents: 'none',
-                  textTransform: 'uppercase'
-                }}>
+                <div className="absolute top-[40%] right-[15%] -rotate-20 border-4 border-solid border-emerald-600 text-emerald-600 py-1.5 px-6 text-[32px] font-black rounded-xl tracking-[4px] opacity-35 pointer-events-none uppercase">
                   PAID
                 </div>
               )}
 
               {/* Company Header */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid #4338ca', paddingBottom: '1rem', marginBottom: '1.25rem' }}>
+              <div className="flex justify-between items-start border-0 border-b-2 border-solid border-indigo-700 pb-4 mb-5">
                 <div>
-                  <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: '#1e1b4b', margin: 0 }}>{sellerProfile.company_name}</h2>
-                  <div style={{ fontSize: '0.78rem', color: '#6b7280', marginTop: '0.2rem' }}>
+                  <h2 className="text-[22px] font-extrabold text-indigo-950 m-0">{sellerProfile.company_name}</h2>
+                  <div className="text-xs text-gray-500 mt-1">
                     {sellerProfile.tagline}
                   </div>
                   {(sellerProfile.cin_pan || sellerProfile.gstin) && (
-                    <div style={{ fontSize: '0.76rem', color: '#4b5563', marginTop: '0.1rem' }}>
+                    <div className="text-xs text-gray-600 mt-0.5 tabular-nums">
                       {[sellerProfile.cin_pan ? `CIN/PAN: ${sellerProfile.cin_pan}` : '', sellerProfile.gstin ? `GSTIN: ${sellerProfile.gstin}` : ''].filter(Boolean).join(' | ')}
                     </div>
                   )}
                   {sellerProfile.address && (
-                    <div style={{ fontSize: '0.76rem', color: '#4b5563' }}>
+                    <div className="text-xs text-gray-600">
                       Registered Office: {sellerProfile.address}
                     </div>
                   )}
                   {(sellerProfile.support_email || sellerProfile.support_phone) && (
-                    <div style={{ fontSize: '0.75rem', color: '#4b5563' }}>
+                    <div className="text-xs text-gray-600 tabular-nums">
                       {[sellerProfile.support_email, sellerProfile.support_phone].filter(Boolean).join(' • ')}
                     </div>
                   )}
                 </div>
 
-                <div style={{ textAlign: 'right' }}>
-                  <span style={{
-                    display: 'inline-block',
-                    padding: '0.35rem 0.8rem',
-                    borderRadius: '6px',
-                    fontSize: '0.85rem',
-                    fontWeight: 800,
-                    background: invoiceGstMode === 'NON_GST'
-                      ? (invoiceType === 'tax_invoice' ? '#e0f2fe' : '#f1f5f9')
-                      : (invoiceType === 'tax_invoice' ? '#d1fae5' : '#fef3c7'),
-                    color: invoiceGstMode === 'NON_GST'
-                      ? (invoiceType === 'tax_invoice' ? '#0369a1' : '#334155')
-                      : (invoiceType === 'tax_invoice' ? '#065f46' : '#92400e'),
-                    border: `1px solid ${invoiceGstMode === 'NON_GST'
-                      ? (invoiceType === 'tax_invoice' ? '#7dd3fc' : '#cbd5e1')
-                      : (invoiceType === 'tax_invoice' ? '#6ee7b7' : '#fde68a')}`
-                  }}>
+                <div className="text-right">
+                  <span className={`inline-block py-1.5 px-3 rounded-md text-[13.5px] font-extrabold border border-solid ${
+                    invoiceGstMode === 'NON_GST'
+                      ? (invoiceType === 'tax_invoice' ? 'bg-sky-100 text-sky-700 border-sky-300' : 'bg-slate-100 text-slate-700 border-slate-300')
+                      : (invoiceType === 'tax_invoice' ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-amber-100 text-amber-800 border-amber-300')
+                  }`}>
                     {invoiceGstMode === 'NON_GST'
                       ? (invoiceType === 'tax_invoice' ? 'COMMERCIAL INVOICE (NON-GST)' : 'PROFORMA BILL (NON-GST)')
                       : (invoiceType === 'tax_invoice' ? 'TAX INVOICE' : 'PROFORMA INVOICE')}
                   </span>
-                  <div style={{ fontSize: '0.82rem', fontWeight: 700, marginTop: '0.4rem', color: '#111827' }}>
+                  <div className="text-[13px] font-bold mt-1.5 text-gray-900 tabular-nums">
                     {activeInvoiceData?.invoice_number
                       ? `#${activeInvoiceData.invoice_number}`
                       : (invoiceType === 'tax_invoice' ? `DRAFT INV (${invoiceTenant.tenant_code || 'WS'})` : `DRAFT PROFORMA (${invoiceTenant.tenant_code || 'WS'})`)}
                   </div>
-                  <div style={{ fontSize: '0.75rem', color: '#6b7280' }}>
+                  <div className="text-xs text-gray-500 tabular-nums">
                     Date: {activeInvoiceData?.created_at
                       ? new Date(activeInvoiceData.created_at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' })
                       : new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' })}
@@ -5967,31 +5194,31 @@ Thank you for choosing ${sellerProfile.company_name}!`;
               </div>
 
               {/* Billed To */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.25rem', fontSize: '0.82rem' }}>
-                <div style={{ background: '#fff', padding: '0.75rem', borderRadius: '6px', border: '1px solid #e5e7eb' }}>
-                  <div style={{ fontWeight: 700, color: '#374151', textTransform: 'uppercase', fontSize: '0.72rem', marginBottom: '0.3rem' }}>
+              <div className="grid grid-cols-2 gap-4 mb-5 text-[13px]">
+                <div className="bg-white p-3 rounded-md border border-solid border-gray-200">
+                  <div className="font-bold text-gray-700 uppercase text-[11.5px] mb-1">
                     BILLED TO (CLIENT):
                   </div>
-                  <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#111827' }}>{invoiceTenant.name}</div>
-                  <div style={{ color: '#4b5563' }}>Workspace Code: <code>{invoiceTenant.tenant_code}</code></div>
-                  <div style={{ color: '#4b5563' }}>Admin Email: {invoiceTenant.primary_contact_email}</div>
-                  <div style={{ color: '#4b5563' }}>
+                  <div className="font-bold text-[15px] text-gray-900">{invoiceTenant.name}</div>
+                  <div className="text-gray-600">Workspace Code: <code>{invoiceTenant.tenant_code}</code></div>
+                  <div className="text-gray-600">Admin Email: {invoiceTenant.primary_contact_email}</div>
+                  <div className="text-gray-600 tabular-nums">
                     User Seats Allowed: {activeInvoiceData ? (
-                      <span><strong>{activeInvoiceData.total_seats || invoiceTenant.user_seat_limit} Users</strong> {activeInvoiceData.additional_seats > 0 && <span style={{ color: '#16a34a', fontWeight: 700 }}>(+{activeInvoiceData.additional_seats} Users Added)</span>}</span>
+                      <span><strong>{activeInvoiceData.total_seats || invoiceTenant.user_seat_limit} Users</strong> {activeInvoiceData.additional_seats > 0 && <span className="text-emerald-600 font-bold">(+{activeInvoiceData.additional_seats} Users Added)</span>}</span>
                     ) : (
                       <span><strong>{invoiceTenant.user_seat_limit} Users</strong></span>
                     )}
                   </div>
                 </div>
 
-                <div style={{ background: '#fff', padding: '0.75rem', borderRadius: '6px', border: '1px solid #e5e7eb' }}>
-                  <div style={{ fontWeight: 700, color: '#374151', textTransform: 'uppercase', fontSize: '0.72rem', marginBottom: '0.3rem' }}>
+                <div className="bg-white p-3 rounded-md border border-solid border-gray-200">
+                  <div className="font-bold text-gray-700 uppercase text-[11.5px] mb-1">
                     SUBSCRIPTION PERIOD &amp; STATUS:
                   </div>
-                  <div style={{ color: '#111827' }}>
+                  <div className="text-gray-900 tabular-nums">
                     Cycle / Term: <strong>{activeInvoiceData?.months_added ? `${activeInvoiceData.months_added} Month${activeInvoiceData.months_added > 1 ? 's' : ''}` : (!activeInvoiceData ? `${payMonths} Month${payMonths > 1 ? 's' : ''}` : (invoiceTenant.subscription?.billing_cycle || 'YEARLY'))}</strong>
                   </div>
-                  <div style={{ color: '#4b5563' }}>
+                  <div className="text-gray-600 tabular-nums">
                     Subscription Start:{' '}
                     <strong>
                       {invoiceMeta.startDate
@@ -5999,7 +5226,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                         : 'N/A'}
                     </strong>
                   </div>
-                  <div style={{ color: '#4b5563' }}>
+                  <div className="text-gray-600 tabular-nums">
                     Subscription End:{' '}
                     <strong>
                       {invoiceMeta.endDate
@@ -6007,8 +5234,8 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                         : 'N/A'}
                     </strong>
                   </div>
-                  <div style={{ marginTop: '0.3rem' }}>
-                    Status: <span style={{ fontWeight: 700, color: invoiceType === 'tax_invoice' ? '#059669' : '#d97706' }}>
+                  <div className="mt-1">
+                    Status: <span className={`font-bold ${invoiceType === 'tax_invoice' ? 'text-emerald-600' : 'text-amber-600'}`}>
                       {invoiceType === 'tax_invoice' ? 'PAID & ACTIVE' : (activeInvoiceData?.status || invoiceTenant.subscription?.status || 'PENDING')}
                     </span>
                   </div>
@@ -6016,13 +5243,13 @@ Thank you for choosing ${sellerProfile.company_name}!`;
               </div>
 
               {/* Itemized Table */}
-              <SaasDataTable id="invoice-v2" paginate={false} hideToggle={true}><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem', marginBottom: '1.25rem', background: '#fff' }}>
+              <SaasDataTable id="invoice-v2" paginate={false} hideToggle={true}><table className="w-full border-collapse text-[13px] mb-5 bg-white text-gray-900">
                 <thead>
-                  <tr style={{ background: '#f3f4f6', borderBottom: '1px solid #d1d5db', textAlign: 'left' }}>
-                    <th style={{ padding: '0.65rem 0.7rem', width: 235 }}>Item / Module Description</th>
-                    <th style={{ padding: '0.65rem 0.55rem', width: 75, textAlign: 'center', whiteSpace: 'nowrap' }}>Seats</th>
-                    <th style={{ padding: '0.65rem 0.65rem', width: 135, textAlign: 'right', whiteSpace: 'nowrap' }}>Agreed Amount</th>
-                    <th style={{ padding: '0.65rem 0.65rem', width: 110, textAlign: 'right', whiteSpace: 'nowrap' }}>Total</th>
+                  <tr className="bg-gray-100 border-0 border-b border-solid border-gray-300 text-left">
+                    <th className="py-2.5 px-3 w-[235px]">Item / Module Description</th>
+                    <th className="py-2.5 px-2 w-[75px] text-center whitespace-nowrap">Seats</th>
+                    <th className="py-2.5 px-2.5 w-[135px] text-right whitespace-nowrap">Agreed Amount</th>
+                    <th className="py-2.5 px-2.5 w-[110px] text-right whitespace-nowrap">Total</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -6030,41 +5257,41 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                     Array.isArray(activeInvoiceData.line_items) && activeInvoiceData.line_items.length > 0 ? (
                       <>
                         {activeInvoiceData.line_items.map((li, idx) => (
-                          <tr key={li.module_key || idx} style={{ borderBottom: '1px solid #f3f4f6' }}>
-                            <td style={{ padding: '0.55rem 0.7rem' }}>
-                              <div style={{ fontWeight: 700, color: '#1e1b4b' }}>{li.display_name || li.module_key}</div>
-                              <div style={{ fontSize: '0.71rem', color: '#6b7280' }}>
+                          <tr key={li.module_key || idx} className="border-0 border-b border-solid border-gray-100">
+                            <td className="py-2 px-3">
+                              <div className="font-bold text-indigo-950">{li.display_name || li.module_key}</div>
+                              <div className="text-[11.5px] text-gray-500 tabular-nums">
                                 {li.days_remaining
                                   ? `${li.seats} users × ₹${Number(li.rate_per_user || 0)}/mo × ${li.days_remaining}/30 days`
                                   : `${li.seats} users × ₹${Number(li.rate_per_user || 0)}/mo × ${li.months || 12} mo${li.discount_percent ? ` (-${li.discount_percent}% disc)` : ''}`}
                               </div>
                             </td>
-                            <td style={{ padding: '0.55rem 0.55rem', textAlign: 'center', fontWeight: 700, color: '#2563eb' }}>
+                            <td className="py-2 px-2 text-center font-bold text-blue-600 tabular-nums">
                               {li.seats}
                             </td>
-                            <td style={{ padding: '0.55rem 0.65rem', textAlign: 'right' }}>
+                            <td className="py-2 px-2.5 text-right tabular-nums">
                               ₹{Number(li.rate_per_user || 0).toLocaleString('en-IN')}/u/mo
                             </td>
-                            <td style={{ padding: '0.55rem 0.65rem', textAlign: 'right', fontWeight: 700 }}>
+                            <td className="py-2 px-2.5 text-right font-bold tabular-nums">
                               ₹{Number(li.net_amount || 0).toLocaleString('en-IN')}
                             </td>
                           </tr>
                         ))}
                         {activeInvoiceData.pricing_basis && (
-                          <tr style={{ background: '#f8fafc' }}>
-                            <td colSpan={4} style={{ padding: '0.45rem 0.7rem', fontSize: '0.72rem', color: '#4338ca', fontWeight: 600 }}>
+                          <tr className="bg-slate-50">
+                            <td colSpan={4} className="py-2 px-3 text-[11.5px] text-indigo-700 font-semibold">
                               Calculation Basis: {activeInvoiceData.pricing_basis}
                             </td>
                           </tr>
                         )}
                       </>
                     ) : (
-                      <tr style={{ borderBottom: '1px solid #f3f4f6' }}>
-                        <td style={{ padding: '0.65rem 0.75rem' }}>
-                          <div style={{ fontWeight: 700, color: '#1e1b4b' }}>
+                      <tr className="border-0 border-b border-solid border-gray-100">
+                        <td className="py-2.5 px-3">
+                          <div className="font-bold text-indigo-950">
                             {activeInvoiceData.description || 'Add-on User Seats Expansion'}
                           </div>
-                          <div style={{ fontSize: '0.73rem', color: '#6b7280', marginTop: '2px' }}>
+                          <div className="text-xs text-gray-500 mt-0.5">
                             {activeInvoiceData.category === 'RENEWAL_PAYMENT' || activeInvoiceData.category === 'RENEWAL_PROFORMA'
                               ? (() => {
                                   const tenantMatch = tenants.find(t => t.id === (activeInvoiceData.tenant_id || invoiceTenant?.id)) || invoiceTenant;
@@ -6083,17 +5310,17 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                                   : `Coterminous prorated seat expansion (+${activeInvoiceData.additional_seats} seats, valid till current contract expiry)`}
                           </div>
                         </td>
-                        <td style={{ padding: '0.65rem 0.75rem', textAlign: 'center', fontWeight: 700, color: '#2563eb' }}>
+                        <td className="py-2.5 px-3 text-center font-bold text-blue-600 tabular-nums">
                           {activeInvoiceData.category === 'RENEWAL_PAYMENT' || activeInvoiceData.category === 'RENEWAL_PROFORMA'
                             ? `${activeInvoiceData.total_seats || invoiceTenant.user_seat_limit} Seats`
                             : activeInvoiceData.category === 'ADDON_MODULE'
                               ? `${activeInvoiceData.requested_users || activeInvoiceData.total_seats || invoiceTenant.user_seat_limit} Users`
                               : `${(activeInvoiceData.additional_seats > 0 ? '+' : '') + (activeInvoiceData.additional_seats || 0)} Seats`}
                         </td>
-                        <td style={{ padding: '0.65rem 0.75rem', textAlign: 'right' }}>
+                        <td className="py-2.5 px-3 text-right tabular-nums">
                           ₹{Number(activeInvoiceData.amount || 0).toLocaleString('en-IN')}
                         </td>
-                        <td style={{ padding: '0.65rem 0.75rem', textAlign: 'right', fontWeight: 700 }}>
+                        <td className="py-2.5 px-3 text-right font-bold tabular-nums">
                           ₹{Number(activeInvoiceData.amount || 0).toLocaleString('en-IN')}
                         </td>
                       </tr>
@@ -6111,11 +5338,11 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                     );
                     if (previewMods.length === 0) {
                       return (
-                        <tr style={{ borderBottom: '1px solid #f3f4f6' }}>
-                          <td style={{ padding: '0.65rem 0.75rem' }}>Subscription renewal ({payMonths} months)</td>
-                          <td style={{ padding: '0.65rem 0.75rem', textAlign: 'center' }}>{invoiceTenant.user_seat_limit || 5}</td>
-                          <td style={{ padding: '0.65rem 0.75rem', textAlign: 'right' }}>₹{invoiceTotals.amount.toLocaleString('en-IN')}</td>
-                          <td style={{ padding: '0.65rem 0.75rem', textAlign: 'right' }}>₹{invoiceTotals.amount.toLocaleString('en-IN')}</td>
+                        <tr className="border-0 border-b border-solid border-gray-100">
+                          <td className="py-2.5 px-3">Subscription renewal ({payMonths} months)</td>
+                          <td className="py-2.5 px-3 text-center tabular-nums">{invoiceTenant.user_seat_limit || 5}</td>
+                          <td className="py-2.5 px-3 text-right tabular-nums">₹{invoiceTotals.amount.toLocaleString('en-IN')}</td>
+                          <td className="py-2.5 px-3 text-right tabular-nums">₹{invoiceTotals.amount.toLocaleString('en-IN')}</td>
                         </tr>
                       );
                     }
@@ -6126,21 +5353,21 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                           const seats = detailMap.get(p.process_code)?.licensed_seats || invoiceTenant.user_seat_limit || 5;
                           const net = Math.round(rate * seats * payMonths * (1 - discPct / 100) * 100) / 100;
                           return (
-                            <tr key={p.process_code} style={{ borderBottom: '1px solid #f3f4f6' }}>
-                              <td style={{ padding: '0.55rem 0.7rem' }}>
-                                <div style={{ fontWeight: 700, color: '#1e1b4b' }}>{p.display_name}</div>
-                                <div style={{ fontSize: '0.71rem', color: '#6b7280' }}>
+                            <tr key={p.process_code} className="border-0 border-b border-solid border-gray-100">
+                              <td className="py-2 px-3">
+                                <div className="font-bold text-indigo-950">{p.display_name}</div>
+                                <div className="text-[11.5px] text-gray-500 tabular-nums">
                                   {seats} users × ₹{rate}/mo × {payMonths} mo{discPct ? ` (-${discPct}% disc)` : ''}
                                 </div>
                               </td>
-                              <td style={{ padding: '0.55rem 0.55rem', textAlign: 'center', fontWeight: 700, color: '#2563eb' }}>{seats}</td>
-                              <td style={{ padding: '0.55rem 0.65rem', textAlign: 'right' }}>₹{rate.toLocaleString('en-IN')}/u/mo</td>
-                              <td style={{ padding: '0.55rem 0.65rem', textAlign: 'right', fontWeight: 700 }}>₹{net.toLocaleString('en-IN')}</td>
+                              <td className="py-2 px-2 text-center font-bold text-blue-600 tabular-nums">{seats}</td>
+                              <td className="py-2 px-2.5 text-right tabular-nums">₹{rate.toLocaleString('en-IN')}/u/mo</td>
+                              <td className="py-2 px-2.5 text-right font-bold tabular-nums">₹{net.toLocaleString('en-IN')}</td>
                             </tr>
                           );
                         })}
-                        <tr style={{ background: '#f8fafc' }}>
-                          <td colSpan={4} style={{ padding: '0.45rem 0.7rem', fontSize: '0.72rem', color: '#4338ca', fontWeight: 600 }}>
+                        <tr className="bg-slate-50">
+                          <td colSpan={4} className="py-2 px-3 text-[11.5px] text-indigo-700 font-semibold tabular-nums">
                             Calculation Basis: {previewMods.length} Active Modules • {payMonths} Month{payMonths > 1 ? 's' : ''}{discPct > 0 ? ` • ${discPct}% Discount` : ''}
                           </td>
                         </tr>
@@ -6151,10 +5378,10 @@ Thank you for choosing ${sellerProfile.company_name}!`;
               </table></SaasDataTable>
 
               {/* Totals & Bank Details */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '1rem', fontSize: '0.8rem' }}>
-                <div style={{ background: '#f9fafb', padding: '0.75rem', borderRadius: '6px', border: '1px solid #e5e7eb' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.3rem' }}>
-                    <span style={{ fontWeight: 700, color: '#374151', fontSize: '0.78rem' }}>
+              <div className="grid grid-cols-[1.2fr_0.8fr] gap-4 text-[13px]">
+                <div className="bg-gray-50 p-3 rounded-md border border-solid border-gray-200">
+                  <div className="flex justify-between items-center mb-1">
+                    <span className="font-bold text-gray-700 text-xs">
                       🏦 BANK TRANSFER / UPI DETAILS FOR PAYMENT:
                     </span>
                     <button
@@ -6165,16 +5392,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                         setSellerError(null);
                         setShowSellerModal(true);
                       }}
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        padding: 0,
-                        fontSize: '0.72rem',
-                        fontWeight: 700,
-                        color: '#4338ca',
-                        cursor: 'pointer',
-                        textDecoration: 'underline'
-                      }}
+                      className="bg-transparent border-0 p-0 text-[11.5px] font-bold text-indigo-700 cursor-pointer underline"
                     >
                       Edit
                     </button>
@@ -6183,35 +5401,28 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                     <>
                       {sellerProfile.account_name && <div>Account Name: <strong>{sellerProfile.account_name}</strong></div>}
                       {sellerProfile.bank_name && <div>Bank Name: <strong>{sellerProfile.bank_name}</strong></div>}
-                      {sellerProfile.account_number && <div>Account No: <strong>{sellerProfile.account_number}</strong></div>}
-                      {sellerProfile.ifsc_code && <div>IFSC Code: <strong>{sellerProfile.ifsc_code}</strong></div>}
+                      {sellerProfile.account_number && <div className="tabular-nums">Account No: <strong>{sellerProfile.account_number}</strong></div>}
+                      {sellerProfile.ifsc_code && <div className="tabular-nums">IFSC Code: <strong>{sellerProfile.ifsc_code}</strong></div>}
                       {sellerProfile.upi_vpa && <div>UPI VPA: <strong>{sellerProfile.upi_vpa}</strong></div>}
                     </>
                   ) : (
-                    <div style={{ color: '#b45309', fontSize: '0.76rem', fontWeight: 600 }}>
+                    <div className="text-amber-700 text-xs font-semibold">
                       Receiving Bank / UPI details not configured yet. Click &quot;Edit&quot; or open Master Invoices → Seller &amp; Bank Details.
                     </div>
                   )}
                 </div>
 
-                <div style={{ background: '#fff', padding: '0.75rem', borderRadius: '6px', border: '1px solid #e5e7eb', textAlign: 'right' }}>
+                <div className="bg-white p-3 rounded-md border border-solid border-gray-200 text-right tabular-nums">
                   {/* Tax Mode Selector */}
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '6px', marginBottom: '0.6rem' }}>
-                    <span style={{ fontSize: '0.73rem', fontWeight: 700, color: '#475569' }}>Billing Mode:</span>
+                  <div className="flex justify-end items-center gap-1.5 mb-2.5">
+                    <span className="text-[11.5px] font-bold text-slate-600">Billing Mode:</span>
                     <select
                       value={invoiceGstMode}
                       disabled={!!activeInvoiceData}
                       onChange={(e) => setInvoiceGstMode(e.target.value)}
-                      style={{
-                        padding: '2px 8px',
-                        fontSize: '0.74rem',
-                        fontWeight: 700,
-                        borderRadius: '4px',
-                        border: '1px solid #cbd5e1',
-                        background: '#f8fafc',
-                        color: invoiceGstMode === 'NON_GST' ? '#0369a1' : '#1e293b',
-                        cursor: 'pointer'
-                      }}
+                      className={`py-0.5 px-2 text-xs font-bold rounded border border-solid border-slate-300 bg-slate-50 cursor-pointer ${
+                        invoiceGstMode === 'NON_GST' ? 'text-sky-700' : 'text-slate-800'
+                      }`}
                     >
                       <option value="IGST">18% IGST (Inter-state)</option>
                       <option value="CGST_SGST">9% CGST + 9% SGST (Intra-state)</option>
@@ -6219,51 +5430,47 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                     </select>
                   </div>
 
-                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0' }}>
-                    <span style={{ color: '#6b7280' }}>Gross Price (List Total):</span>
+                  <div className="flex justify-between py-0.5">
+                    <span className="text-gray-500">Gross Price (List Total):</span>
                     <span>₹{Number(invoiceMeta.grossAmount || invoiceTotals.amount).toLocaleString('en-IN')}</span>
                   </div>
 
-                  <div style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    padding: '2px 0',
-                    color: invoiceMeta.discountAmount > 0 ? '#059669' : '#64748b',
-                    fontWeight: invoiceMeta.discountAmount > 0 ? 700 : 500
-                  }}>
+                  <div className={`flex justify-between py-0.5 ${
+                    invoiceMeta.discountAmount > 0 ? 'text-emerald-600 font-bold' : 'text-slate-500 font-medium'
+                  }`}>
                     <span>Discount ({invoiceMeta.discountPercent || 0}%):</span>
                     <span>- ₹{Number(invoiceMeta.discountAmount || 0).toLocaleString('en-IN')}</span>
                   </div>
 
-                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0', borderTop: '1px dashed #e2e8f0', marginTop: '2px', paddingTop: '4px' }}>
-                    <span style={{ color: '#374151', fontWeight: 600 }}>Taxable Subtotal (Net):</span>
-                    <span style={{ fontWeight: 700 }}>₹{invoiceTotals.amount.toLocaleString('en-IN')}</span>
+                  <div className="flex justify-between pb-0.5 border-0 border-t border-dashed border-slate-200 mt-0.5 pt-1">
+                    <span className="text-gray-700 font-semibold">Taxable Subtotal (Net):</span>
+                    <span className="font-bold">₹{invoiceTotals.amount.toLocaleString('en-IN')}</span>
                   </div>
 
                   {invoiceGstMode === 'NON_GST' ? (
-                    <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0', fontSize: '0.78rem', color: '#0284c7' }}>
-                      <span style={{ fontWeight: 600 }}>GST (Non-GST / Commercial):</span>
-                      <span style={{ fontWeight: 700 }}>NIL (₹0)</span>
+                    <div className="flex justify-between py-0.5 text-xs text-sky-600">
+                      <span className="font-semibold">GST (Non-GST / Commercial):</span>
+                      <span className="font-bold">NIL (₹0)</span>
                     </div>
                   ) : invoiceGstMode === 'CGST_SGST' ? (
                     <>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0', fontSize: '0.78rem' }}>
-                        <span style={{ color: '#6b7280' }}>CGST (9% Intra-state):</span>
+                      <div className="flex justify-between py-0.5 text-xs">
+                        <span className="text-gray-500">CGST (9% Intra-state):</span>
                         <span>₹{invoiceTotals.cgst.toLocaleString('en-IN')}</span>
                       </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0', fontSize: '0.78rem' }}>
-                        <span style={{ color: '#6b7280' }}>SGST (9% Intra-state):</span>
+                      <div className="flex justify-between py-0.5 text-xs">
+                        <span className="text-gray-500">SGST (9% Intra-state):</span>
                         <span>₹{invoiceTotals.sgst.toLocaleString('en-IN')}</span>
                       </div>
                     </>
                   ) : (
-                    <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0' }}>
-                      <span style={{ color: '#6b7280' }}>IGST (18% Inter-state):</span>
+                    <div className="flex justify-between py-0.5">
+                      <span className="text-gray-500">IGST (18% Inter-state):</span>
                       <span>₹{(invoiceTotals.tax_amount).toLocaleString('en-IN')}</span>
                     </div>
                   )}
 
-                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderTop: '2px solid #111827', marginTop: '4px', fontWeight: 800, fontSize: '0.95rem', color: '#1e1b4b' }}>
+                  <div className="flex justify-between py-1.5 border-0 border-t-2 border-solid border-gray-900 mt-1 font-extrabold text-[15px] text-indigo-950">
                     <span>Grand Total:</span>
                     <span>
                       ₹{(invoiceTotals.total_payable
@@ -6276,12 +5483,12 @@ Thank you for choosing ${sellerProfile.company_name}!`;
 
             {/* Issue Saved Proforma OR Record Payment Confirmation Form for Super Admin */}
             {invoiceType === 'proforma' && (!activeInvoiceData || activeInvoiceData.status === 'PENDING') && (
-              <div style={{ marginTop: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+              <div className="mt-5 flex flex-col gap-3">
                 {!activeInvoiceData && (
-                  <div style={{ padding: '0.9rem 1rem', background: '#eef2ff', borderRadius: '8px', border: '1px solid #c7d2fe', display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+                  <div className="py-3.5 px-4 bg-indigo-500/12 rounded-lg border border-solid border-indigo-500/30 flex flex-wrap justify-between items-center gap-3">
+                    <div className="flex items-center gap-2.5 flex-wrap">
                       <div>
-                        <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#3730a3' }}>Renewal Duration</label>
+                        <label className="block text-[11.5px] font-bold text-indigo-700 dark:text-indigo-300">Renewal Duration</label>
                         <select
                           value={payMonths}
                           onChange={(e) => {
@@ -6291,7 +5498,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                             setPayDiscountPct(nextBrk.discountPercent);
                             setPayAmount(nextBrk.netAmount);
                           }}
-                          style={{ padding: '0.35rem 0.6rem', borderRadius: '6px', border: '1px solid #a5b4fc', fontSize: '0.82rem', background: '#fff', fontWeight: 600 }}
+                          className="crm-saas-input py-1.5 px-2.5 border border-solid border-indigo-400/60 text-[13px] font-semibold"
                         >
                           <option value={1}>1 Month (Monthly)</option>
                           <option value={3}>3 Months (Quarterly)</option>
@@ -6300,7 +5507,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                         </select>
                       </div>
                       <div>
-                        <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#3730a3' }}>Discount (%)</label>
+                        <label className="block text-[11.5px] font-bold text-indigo-700 dark:text-indigo-300">Discount (%)</label>
                         <input
                           type="number"
                           min="0"
@@ -6315,10 +5522,10 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                               setPayAmount(Math.round(gross * (1 - rawPct / 100) * 100) / 100);
                             }
                           }}
-                          style={{ width: '82px', padding: '0.35rem 0.55rem', borderRadius: '6px', border: '1px solid #a5b4fc', fontSize: '0.82rem', background: '#fff', fontWeight: 700 }}
+                          className="crm-saas-input w-[82px] py-1.5 px-2 border border-solid border-indigo-400/60 text-[13px] font-bold tabular-nums"
                         />
                       </div>
-                      <div style={{ fontSize: '0.76rem', color: '#4338ca' }}>
+                      <div className="text-xs text-indigo-700 dark:text-indigo-300">
                         Save official <strong>Pending Proforma Invoice (PI)</strong> to client&apos;s billing ledger without extending validity yet.
                       </div>
                     </div>
@@ -6326,30 +5533,24 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                       type="button"
                       onClick={handleIssueRenewalProforma}
                       disabled={issuingProforma || !(Number(payAmount) > 0)}
-                      style={{
-                        padding: '0.45rem 0.95rem',
-                        borderRadius: '6px',
-                        border: 'none',
-                        background: !(Number(payAmount) > 0) ? '#94a3b8' : '#4338ca',
-                        color: '#fff',
-                        fontWeight: 700,
-                        fontSize: '0.82rem',
-                        cursor: !(Number(payAmount) > 0) ? 'not-allowed' : 'pointer',
-                        whiteSpace: 'nowrap'
-                      }}
+                      className={`py-2 px-4 rounded-md border-0 text-white font-bold text-[13px] whitespace-nowrap transition-colors ${
+                        !(Number(payAmount) > 0)
+                          ? 'bg-slate-400 cursor-not-allowed'
+                          : 'bg-indigo-600 hover:bg-indigo-700 cursor-pointer'
+                      }`}
                     >
                       {issuingProforma ? 'Saving PI...' : 'Save & Issue Proforma Invoice (PI)'}
                     </button>
                   </div>
                 )}
 
-                <div style={{ padding: '1rem', background: '#ecfdf5', borderRadius: '8px', border: '1px solid #a7f3d0' }}>
-                  <h4 style={{ margin: '0 0 0.5rem 0', fontSize: '0.9rem', color: '#065f46', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                    <Sparkles size={16} /> Mark Payment Received & Generate Official Tax Invoice
+                <div className="p-4 bg-emerald-500/12 rounded-lg border border-solid border-emerald-500/30">
+                  <h4 className="m-0 mb-2 text-sm text-emerald-700 dark:text-emerald-300 font-bold flex items-center gap-1.5">
+                    <Sparkles size={16} /> Mark Payment Received &amp; Generate Official Tax Invoice
                   </h4>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr auto', gap: '0.5rem', alignItems: 'end' }}>
+                  <div className={`${styles.split} grid grid-cols-[1fr_1fr_1fr_auto] gap-2 items-end`}>
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#047857' }}>Paid Amount (₹) *</label>
+                      <label className="block text-xs font-semibold text-emerald-700 dark:text-emerald-300">Paid Amount (₹) *</label>
                       <input
                         type="number"
                         min="1"
@@ -6364,15 +5565,15 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                           }
                         }}
                         placeholder="Amount (> 0)"
-                        style={{ width: '100%', padding: '0.4rem 0.6rem', borderRadius: '6px', border: '1px solid #6ee7b7', fontSize: '0.85rem' }}
+                        className="crm-saas-input w-full py-1.5 px-2.5 border border-solid border-emerald-500/45 text-[13.5px] tabular-nums"
                       />
                     </div>
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#047857' }}>Payment Mode</label>
+                      <label className="block text-xs font-semibold text-emerald-700 dark:text-emerald-300">Payment Mode</label>
                       <select
                         value={payMode}
                         onChange={(e) => setPayMode(e.target.value)}
-                        style={{ width: '100%', padding: '0.4rem 0.6rem', borderRadius: '6px', border: '1px solid #6ee7b7', fontSize: '0.85rem' }}
+                        className="crm-saas-input w-full py-1.5 px-2.5 border border-solid border-emerald-500/45 text-[13.5px]"
                       >
                         <option value="UPI">UPI Transfer</option>
                         <option value="NEFT">Bank NEFT / RTGS</option>
@@ -6381,37 +5582,31 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                       </select>
                     </div>
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#047857' }}>UTR / Transaction ID *</label>
+                      <label className="block text-xs font-semibold text-emerald-700 dark:text-emerald-300">UTR / Transaction ID *</label>
                       <input
                         type="text"
                         value={payUtr}
                         onChange={(e) => setPayUtr(e.target.value)}
                         placeholder="e.g. UPI/6284910294"
-                        style={{ width: '100%', padding: '0.4rem 0.6rem', borderRadius: '6px', border: '1px solid #6ee7b7', fontSize: '0.85rem' }}
+                        className="crm-saas-input w-full py-1.5 px-2.5 border border-solid border-emerald-500/45 text-[13.5px]"
                       />
                     </div>
                     <button
                       type="button"
                       onClick={handleRecordPayment}
                       disabled={recordingPay || !(Number(payAmount) > 0) || !payUtr.trim()}
-                      style={{
-                        padding: '0.45rem 1rem',
-                        borderRadius: '6px',
-                        border: 'none',
-                        background: (!(Number(payAmount) > 0) || !payUtr.trim()) ? '#94a3b8' : '#059669',
-                        color: '#fff',
-                        fontWeight: 700,
-                        fontSize: '0.82rem',
-                        cursor: (!(Number(payAmount) > 0) || !payUtr.trim()) ? 'not-allowed' : 'pointer',
-                        whiteSpace: 'nowrap'
-                      }}
+                      className={`py-2 px-4 rounded-md border-0 text-white font-bold text-[13px] whitespace-nowrap transition-colors ${
+                        (!(Number(payAmount) > 0) || !payUtr.trim())
+                          ? 'bg-slate-400 cursor-not-allowed'
+                          : 'bg-emerald-600 hover:bg-emerald-700 cursor-pointer'
+                      }`}
                       title={!(Number(payAmount) > 0) || !payUtr.trim() ? 'Paid Amount > ₹0 and UTR / Reference are mandatory' : 'Record payment and extend validity'}
                     >
                       {recordingPay ? 'Processing...' : 'Confirm & Generate Tax Invoice'}
                     </button>
                   </div>
                   {(!(Number(payAmount) > 0) || !payUtr.trim()) && (
-                    <div style={{ marginTop: '0.45rem', fontSize: '0.73rem', color: '#047857' }}>
+                    <div className="mt-2 text-xs text-emerald-700 dark:text-emerald-300">
                       Safety lock: Both <strong>Paid Amount (&gt; ₹0)</strong> and a valid <strong>UTR / Transaction ID</strong> are required to mark paid and extend validity.
                     </div>
                   )}
@@ -6424,58 +5619,45 @@ Thank you for choosing ${sellerProfile.company_name}!`;
 
       {/* Modal: Tenant Billing History Ledger */}
       {historyModalTenant && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(0,0,0,0.65)',
-          backdropFilter: 'blur(3px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 100000,
-          padding: '1rem'
-        }}>
-          <div className="card" style={{ padding: '1.75rem', width: '100%', maxWidth: '850px', maxHeight: '90vh', overflowY: 'auto', background: '#fff', borderRadius: '12px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', borderBottom: '1px solid var(--border-light)', paddingBottom: '0.75rem' }}>
+        <div className="crm-saas-modal-backdrop z-[100000]">
+          <div className={`crm-saas-modal min-w-0 ${styles.compact} p-7 w-full max-w-[850px] max-h-[90vh] overflow-y-auto`}>
+            <div className="flex justify-between items-center mb-5 border-0 border-b border-solid border-line pb-3">
               <div>
-                <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, color: '#1e1b4b', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <FolderClock size={20} color="#0284c7" />
-                  Subscription & Invoicing Billing Ledger
+                <h3 className="m-0 text-lg font-extrabold text-ink flex items-center gap-2">
+                  <FolderClock size={20} className="text-sky-600 dark:text-sky-400 shrink-0" />
+                  Subscription &amp; Invoicing Billing Ledger
                 </h3>
-                <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                  Company: <strong>{historyModalTenant.name}</strong> (<code>{historyModalTenant.tenant_code}</code>) | Seats Limit: <strong>{historyModalTenant.user_seat_limit} Users</strong>
+                <p className="m-0 mt-1 text-[13px] text-muted tabular-nums">
+                  Company: <strong className="text-ink">{historyModalTenant.name}</strong> (<code>{historyModalTenant.tenant_code}</code>) | Seats Limit: <strong className="text-ink">{historyModalTenant.user_seat_limit} Users</strong>
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setHistoryModalTenant(null)}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280' }}
+                className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink transition-colors"
               >
                 <X size={20} />
               </button>
             </div>
 
             {loadingHistory ? (
-              <div style={{ textAlign: 'center', padding: '2.5rem', color: 'var(--text-secondary)' }}>
+              <div className="text-center p-10 text-muted">
                 Loading billing history...
               </div>
             ) : billingHistoryList.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '2.5rem', color: 'var(--text-secondary)' }}>
+              <div className="text-center p-10 text-muted">
                 No invoices generated yet for this workspace.
               </div>
             ) : (
-              <SaasDataTable id="history"><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
+              <SaasDataTable id="history" label="Billing history"><table className="w-full border-collapse text-[13px]">
                 <thead>
-                  <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left' }}>
-                    <th style={{ padding: '0.6rem 0.75rem' }}>Date</th>
-                    <th style={{ padding: '0.6rem 0.75rem' }}>Invoice #</th>
-                    <th style={{ padding: '0.6rem 0.75rem' }}>Description & Scope</th>
-                    <th style={{ padding: '0.6rem 0.75rem', textAlign: 'right' }}>Amount</th>
-                    <th style={{ padding: '0.6rem 0.75rem', textAlign: 'center' }}>Status</th>
-                    <th style={{ padding: '0.6rem 0.75rem', textAlign: 'center' }}>Action</th>
+                  <tr className="bg-raised border-0 border-b border-solid border-line text-left">
+                    <th className="py-2.5 px-3">Date</th>
+                    <th className="py-2.5 px-3">Invoice #</th>
+                    <th className="py-2.5 px-3">Description &amp; Scope</th>
+                    <th className="py-2.5 px-3 text-right">Amount</th>
+                    <th className="py-2.5 px-3 text-center">Status</th>
+                    <th className="py-2.5 px-3 text-center">Action</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -6487,68 +5669,57 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                     const isAddon = inv.category === 'ADDON_SEATS';
                     const dStr = inv.created_at ? new Date(inv.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }) : '—';
                     return (
-                      <tr key={inv.id || inv.invoice_number} style={{ borderBottom: '1px solid #f1f5f9', opacity: isVoid ? 0.65 : 1 }}>
-                        <td style={{ padding: '0.65rem 0.75rem', color: '#64748b' }}>{dStr}</td>
-                        <td style={{ padding: '0.65rem 0.75rem', fontWeight: 700, color: isVoid ? '#991b1b' : '#0f172a' }}>
+                      <tr key={inv.id || inv.invoice_number} className={`border-0 border-b border-solid border-line ${isVoid ? 'opacity-65' : ''}`}>
+                        <td className="py-2.5 px-3 text-muted tabular-nums">{dStr}</td>
+                        <td className={`py-2.5 px-3 font-bold tabular-nums ${isVoid ? 'text-red-700 dark:text-red-400' : 'text-ink'}`}>
                           <code>{inv.invoice_number}</code>
                         </td>
-                        <td style={{ padding: '0.65rem 0.75rem' }}>
-                          <div style={{ fontWeight: 600, color: '#334155' }}>{inv.description || (isAddon ? 'Add-on Seats Expansion' : 'Workspace Subscription')}</div>
+                        <td className="py-2.5 px-3">
+                          <div className="font-semibold text-ink">{inv.description || (isAddon ? 'Add-on Seats Expansion' : 'Workspace Subscription')}</div>
                           {inv.days_added > 0 && (
-                            <span style={{ fontSize: '0.7rem', background: '#fef3c7', color: '#b45309', padding: '1px 6px', borderRadius: '4px', fontWeight: 600, marginRight: '4px' }}>
+                            <span className="text-[11px] bg-amber-500/15 text-amber-700 dark:text-amber-300 py-0.5 px-1.5 rounded font-semibold mr-1 tabular-nums">
                               +{inv.days_added} Days Trial
                             </span>
                           )}
                           {isAddon && (
-                            <span style={{ fontSize: '0.7rem', background: '#dbeafe', color: '#1e40af', padding: '1px 6px', borderRadius: '4px', fontWeight: 600 }}>
+                            <span className="text-[11px] bg-blue-500/15 text-blue-700 dark:text-blue-300 py-0.5 px-1.5 rounded font-semibold tabular-nums">
                               +{inv.additional_seats} Seats (Total: {inv.total_seats})
                             </span>
                           )}
                           {isVoid && inv.void_reason && (
-                            <div style={{ fontSize: '0.7rem', color: '#dc2626', marginTop: '2px' }}>{inv.void_reason}</div>
+                            <div className="text-[11px] text-red-600 dark:text-red-400 mt-0.5">{inv.void_reason}</div>
                           )}
                           {inv.gst_type === 'NON_GST' && !isLog && (
-                            <span style={{ fontSize: '0.68rem', background: '#e0f2fe', color: '#0369a1', padding: '1px 5px', borderRadius: '4px', fontWeight: 700, marginLeft: '4px' }}>
+                            <span className="text-[11px] bg-sky-500/15 text-sky-700 dark:text-sky-300 py-0.5 px-1.5 rounded font-bold ml-1">
                               Non-GST
                             </span>
                           )}
                         </td>
-                        <td style={{ padding: '0.65rem 0.75rem', textAlign: 'right', fontWeight: 700, color: '#0f172a' }}>
+                        <td className="py-2.5 px-3 text-right font-bold text-ink tabular-nums">
                           ₹{Number(inv.gst_type === 'NON_GST' ? (inv.amount || 0) : (inv.total_payable || Math.round((inv.amount || 0) * 1.18))).toLocaleString('en-IN')}
-                          <div style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 400 }}>
+                          <div className="text-[11px] text-muted font-normal">
                             (Base: ₹{Number(inv.amount || 0).toLocaleString('en-IN')})
                           </div>
                         </td>
-                        <td style={{ padding: '0.65rem 0.75rem', textAlign: 'center' }}>
-                          <span style={{
-                            padding: '2px 8px',
-                            borderRadius: '12px',
-                            fontSize: '0.72rem',
-                            fontWeight: 700,
-                            background: isVoid ? '#fef2f2' : isPaid ? '#dcfce7' : isLog ? '#f1f5f9' : '#fef3c7',
-                            color: isVoid ? '#dc2626' : isPaid ? '#15803d' : isLog ? '#475569' : '#b45309'
-                          }}>
+                        <td className="py-2.5 px-3 text-center">
+                          <span className={`py-0.5 px-2 rounded-xl text-[11.5px] font-bold ${
+                            isVoid
+                              ? 'bg-red-500/15 text-red-700 dark:text-red-300'
+                              : isPaid
+                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                : isLog
+                                  ? 'bg-slate-500/15 text-slate-700 dark:text-slate-300'
+                                  : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                          }`}>
                             {statusUpper === 'CANCELLED' ? 'CANCELLED' : isVoid ? 'VOID' : isPaid ? 'PAID' : statusUpper === 'TRIAL_LOG' ? 'TRIAL LOG' : isLog ? 'LOGGED' : 'PENDING'}
                           </span>
                         </td>
-                        <td style={{ padding: '0.65rem 0.75rem', textAlign: 'center' }}>
-                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        <td className="py-2.5 px-3 text-center">
+                          <div className="inline-flex items-center gap-1">
                             <button
                               type="button"
                               onClick={() => handleViewHistoricalInvoice(inv)}
-                              style={{
-                                padding: '3px 10px',
-                                borderRadius: '6px',
-                                border: '1px solid #cbd5e1',
-                                background: '#f8fafc',
-                                color: '#334155',
-                                fontSize: '0.74rem',
-                                fontWeight: 600,
-                                cursor: 'pointer',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '3px'
-                              }}
+                              className="py-1 px-2.5 rounded-md border border-solid border-line-strong bg-raised hover:bg-surface text-ink text-xs font-semibold cursor-pointer inline-flex items-center gap-1 transition-colors"
                               title="View printable invoice"
                             >
                               <Eye size={12} /> View
@@ -6557,16 +5728,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                               <button
                                 type="button"
                                 onClick={() => handleCancelMasterProforma(historyModalTenant?.id, inv.invoice_number)}
-                                style={{
-                                  padding: '3px 8px',
-                                  borderRadius: '6px',
-                                  border: '1px solid #fecaca',
-                                  background: '#fef2f2',
-                                  color: '#dc2626',
-                                  fontSize: '0.72rem',
-                                  fontWeight: 600,
-                                  cursor: 'pointer'
-                                }}
+                                className="py-1 px-2 rounded-md border border-solid border-red-500/35 bg-red-500/12 hover:bg-red-500/20 text-red-700 dark:text-red-300 text-[11.5px] font-semibold cursor-pointer transition-colors"
                                 title="Cancel pending proforma"
                               >
                                 Cancel
@@ -6581,11 +5743,11 @@ Thank you for choosing ${sellerProfile.company_name}!`;
               </table></SaasDataTable>
             )}
 
-            <div style={{ marginTop: '1.5rem', display: 'flex', justifyContent: 'flex-end' }}>
+            <div className="mt-6 flex justify-end">
               <button
                 type="button"
                 onClick={() => setHistoryModalTenant(null)}
-                style={{ padding: '0.5rem 1.25rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: '#f8fafc', cursor: 'pointer', fontWeight: 600 }}
+                className="py-2 px-5 rounded-md border border-solid border-line-strong bg-raised hover:bg-surface text-ink cursor-pointer font-semibold transition-colors"
               >
                 Close Ledger
               </button>
@@ -6596,53 +5758,32 @@ Thank you for choosing ${sellerProfile.company_name}!`;
 
       {/* Centered Soft Delete Confirmation Modal */}
       {deleteConfirmTenant && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(15, 23, 42, 0.7)',
-          backdropFilter: 'blur(4px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 100000,
-          padding: '1rem'
-        }}>
-          <div className="card" style={{ padding: '2rem', width: '100%', maxWidth: '480px', borderRadius: '14px', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.25)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
-              <div style={{ width: '42px', height: '42px', borderRadius: '50%', background: '#fee2e2', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#dc2626', flexShrink: 0 }}>
+        <div className="crm-saas-modal-backdrop z-[100000]">
+          <div className={`crm-saas-modal min-w-0 ${styles.compact} p-8 w-full max-w-[480px]`}>
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-[42px] h-[42px] rounded-full bg-red-500/15 flex items-center justify-center text-red-600 dark:text-red-400 shrink-0">
                 <Trash2 size={22} />
               </div>
               <div>
-                <h3 style={{ fontSize: '1.2rem', fontWeight: 700, margin: 0, color: '#111827' }}>
+                <h3 className="text-lg font-bold m-0 text-ink">
                   Move to Deleted Archive?
                 </h3>
-                <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                  Workspace: <strong>{deleteConfirmTenant.name}</strong> ({deleteConfirmTenant.tenant_code})
+                <p className="m-0 mt-1 text-[13px] text-muted">
+                  Workspace: <strong className="text-ink">{deleteConfirmTenant.name}</strong> ({deleteConfirmTenant.tenant_code})
                 </p>
               </div>
             </div>
 
-            <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '8px', padding: '0.85rem 1rem', marginBottom: '1.25rem', fontSize: '0.83rem', color: '#92400e', lineHeight: 1.5 }}>
+            <div className="bg-amber-500/12 border border-solid border-amber-500/35 rounded-lg py-3.5 px-4 mb-5 text-[13px] text-amber-800 dark:text-amber-200 leading-relaxed">
               📦 <strong>90-Day Safe Retention:</strong> This workspace will be deactivated and moved to the <strong>Deleted Archive</strong> tab for 1 to 3 months. No data will be lost, and you can restore it anytime with a single click.
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+            <div className="flex justify-end gap-3">
               <button
                 type="button"
                 onClick={() => setDeleteConfirmTenant(null)}
                 disabled={deletingWorkspace}
-                style={{
-                  padding: '0.6rem 1.15rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light)',
-                  background: 'none',
-                  cursor: 'pointer',
-                  fontWeight: 600,
-                  fontSize: '0.85rem'
-                }}
+                className="py-2.5 px-4 rounded-lg border border-solid border-line-strong bg-transparent hover:bg-raised text-ink cursor-pointer font-semibold text-[13.5px] transition-colors"
               >
                 Cancel
               </button>
@@ -6651,19 +5792,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                 type="button"
                 onClick={handleSoftDelete}
                 disabled={deletingWorkspace}
-                style={{
-                  padding: '0.6rem 1.4rem',
-                  borderRadius: '8px',
-                  border: 'none',
-                  background: '#dc2626',
-                  color: '#ffffff',
-                  fontWeight: 700,
-                  fontSize: '0.85rem',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.4rem'
-                }}
+                className="py-2.5 px-5 rounded-lg border-0 bg-red-600 hover:bg-red-700 text-white font-bold text-[13.5px] cursor-pointer inline-flex items-center gap-1.5 transition-colors"
               >
                 {deletingWorkspace ? 'Archiving...' : 'Move to Deleted Archive 🗑️'}
               </button>
@@ -6674,53 +5803,32 @@ Thank you for choosing ${sellerProfile.company_name}!`;
 
       {/* Centered Permanent Delete Confirmation Modal */}
       {permanentDeleteConfirmTenant && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(15, 23, 42, 0.8)',
-          backdropFilter: 'blur(5px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 100000,
-          padding: '1rem'
-        }}>
-          <div className="card" style={{ padding: '2rem', width: '100%', maxWidth: '480px', borderRadius: '14px', border: '1.5px solid #fecaca', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.3)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
-              <div style={{ width: '42px', height: '42px', borderRadius: '50%', background: '#fef2f2', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#b91c1c', flexShrink: 0 }}>
+        <div className="crm-saas-modal-backdrop z-[100000]">
+          <div className={`crm-saas-modal min-w-0 ${styles.compact} p-8 w-full max-w-[480px] border border-solid border-red-500/40`}>
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-[42px] h-[42px] rounded-full bg-red-500/15 flex items-center justify-center text-red-700 dark:text-red-400 shrink-0">
                 <AlertTriangle size={22} />
               </div>
               <div>
-                <h3 style={{ fontSize: '1.2rem', fontWeight: 700, margin: 0, color: '#991b1b' }}>
+                <h3 className="text-lg font-bold m-0 text-red-700 dark:text-red-400">
                   Permanent Deletion Warning
                 </h3>
-                <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                  Workspace: <strong>{permanentDeleteConfirmTenant.name}</strong> ({permanentDeleteConfirmTenant.tenant_code})
+                <p className="m-0 mt-1 text-[13px] text-muted">
+                  Workspace: <strong className="text-ink">{permanentDeleteConfirmTenant.name}</strong> ({permanentDeleteConfirmTenant.tenant_code})
                 </p>
               </div>
             </div>
 
-            <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '8px', padding: '0.85rem 1rem', marginBottom: '1.25rem', fontSize: '0.83rem', color: '#991b1b', lineHeight: 1.5 }}>
+            <div className="bg-red-500/12 border border-solid border-red-500/35 rounded-lg py-3.5 px-4 mb-5 text-[13px] text-red-700 dark:text-red-300 leading-relaxed">
               ⚠️ <strong>Irreversible Action:</strong> This workspace, its subscriptions, and entitlements will be <strong>permanently deleted</strong> from the database. This cannot be undone.
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+            <div className="flex justify-end gap-3">
               <button
                 type="button"
                 onClick={() => setPermanentDeleteConfirmTenant(null)}
                 disabled={deletingWorkspace}
-                style={{
-                  padding: '0.6rem 1.15rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light)',
-                  background: 'none',
-                  cursor: 'pointer',
-                  fontWeight: 600,
-                  fontSize: '0.85rem'
-                }}
+                className="py-2.5 px-4 rounded-lg border border-solid border-line-strong bg-transparent hover:bg-raised text-ink cursor-pointer font-semibold text-[13.5px] transition-colors"
               >
                 Cancel
               </button>
@@ -6729,16 +5837,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                 type="button"
                 onClick={handlePermanentDelete}
                 disabled={deletingWorkspace}
-                style={{
-                  padding: '0.6rem 1.4rem',
-                  borderRadius: '8px',
-                  border: 'none',
-                  background: '#991b1b',
-                  color: '#ffffff',
-                  fontWeight: 700,
-                  fontSize: '0.85rem',
-                  cursor: 'pointer'
-                }}
+                className="py-2.5 px-5 rounded-lg border-0 bg-red-800 hover:bg-red-900 text-white font-bold text-[13.5px] cursor-pointer transition-colors"
               >
                 {deletingWorkspace ? 'Deleting...' : 'Delete Permanently ❌'}
               </button>
@@ -6749,71 +5848,50 @@ Thank you for choosing ${sellerProfile.company_name}!`;
 
       {/* Centered Validity & Status Editor Modal (Revert Accidental Extensions / Fix Expiry) */}
       {editValidityTenant && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(15, 23, 42, 0.7)',
-          backdropFilter: 'blur(4px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 100000,
-          padding: '1rem'
-        }}>
-          <div className="card" style={{ padding: '2rem', width: '100%', maxWidth: '460px', borderRadius: '14px', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.25)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.25rem' }}>
+        <div className="crm-saas-modal-backdrop z-[100000]">
+          <div className={`crm-saas-modal min-w-0 ${styles.compact} p-8 w-full max-w-[460px]`}>
+            <div className="flex justify-between items-start mb-5">
               <div>
-                <h3 style={{ fontSize: '1.2rem', fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: '0.4rem', color: '#111827' }}>
-                  <Edit3 size={18} color="#4338ca" /> Expiry Date & Status Editor
+                <h3 className="text-lg font-bold m-0 flex items-center gap-1.5 text-ink">
+                  <Edit3 size={18} className="text-indigo-600 dark:text-indigo-400 shrink-0" /> Expiry Date &amp; Status Editor
                 </h3>
-                <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                  Company: <strong>{editValidityTenant.name}</strong> ({editValidityTenant.tenant_code})
+                <p className="m-0 mt-1 text-[13px] text-muted">
+                  Company: <strong className="text-ink">{editValidityTenant.name}</strong> ({editValidityTenant.tenant_code})
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setEditValidityTenant(null)}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}
+                className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink transition-colors"
               >
                 <X size={20} />
               </button>
             </div>
 
             {validityError && (
-              <div style={{ backgroundColor: '#fee2e2', color: '#991b1b', padding: '0.65rem 0.85rem', borderRadius: '8px', marginBottom: '1rem', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <AlertTriangle size={16} />
+              <div className="bg-red-500/15 border border-solid border-red-500/35 text-red-700 dark:text-red-300 py-2.5 px-3.5 rounded-lg mb-4 text-[13.5px] flex items-center gap-1.5">
+                <AlertTriangle size={16} className="shrink-0" />
                 <span>{validityError}</span>
               </div>
             )}
 
-            <div style={{ marginBottom: '1.25rem' }}>
-              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.4rem' }}>
+            <div className="mb-5">
+              <label className="block text-[13.5px] font-semibold text-ink mb-1.5">
                 Exact Expiry Date (YYYY-MM-DD):
               </label>
               <input
                 type="date"
                 value={inputValidityDate}
                 onChange={(e) => setInputValidityDate(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '0.65rem 0.85rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light)',
-                  fontSize: '0.95rem',
-                  fontWeight: 600,
-                  color: 'var(--text-primary)'
-                }}
+                className="crm-saas-input w-full py-2.5 px-3.5 text-[15px] font-semibold text-ink border border-solid border-line-strong tabular-nums"
               />
             </div>
 
             {/* Quick Presets to easily revert or advance */}
-            <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.4rem' }}>
+            <label className="block text-xs font-semibold text-muted mb-1.5">
               Quick Presets (Click to set):
             </label>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.4rem', marginBottom: '1.25rem' }}>
+            <div className="grid grid-cols-3 gap-1.5 mb-5">
               {[
                 { label: 'Today', days: 0 },
                 { label: '7 Days (Trial)', days: 7 },
@@ -6830,36 +5908,21 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                     d.setDate(d.getDate() + preset.days);
                     setInputValidityDate(saasDateKey(d));
                   }}
-                  style={{
-                    padding: '0.4rem 0.5rem',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-surface)',
-                    fontSize: '0.75rem',
-                    fontWeight: 600,
-                    cursor: 'pointer'
-                  }}
+                  className="crm-saas-btn-secondary py-1.5 px-2 text-xs font-semibold border border-solid border-line-strong cursor-pointer"
                 >
                   {preset.label}
                 </button>
               ))}
             </div>
 
-            <div style={{ marginBottom: '1.5rem' }}>
-              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.4rem' }}>
+            <div className="mb-6">
+              <label className="block text-[13.5px] font-semibold text-ink mb-1.5">
                 Workspace Status:
               </label>
               <select
                 value={inputValidityStatus}
                 onChange={(e) => setInputValidityStatus(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '0.65rem 0.85rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light)',
-                  fontSize: '0.9rem',
-                  fontWeight: 600
-                }}
+                className="crm-saas-input w-full py-2.5 px-3.5 text-sm font-semibold border border-solid border-line-strong"
               >
                 <option value="ACTIVE">ACTIVE (Paid)</option>
                 <option value="TRIAL">TRIAL (Free Trial)</option>
@@ -6869,19 +5932,11 @@ Thank you for choosing ${sellerProfile.company_name}!`;
               </select>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+            <div className="flex justify-end gap-3">
               <button
                 type="button"
                 onClick={() => setEditValidityTenant(null)}
-                style={{
-                  padding: '0.6rem 1.15rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light)',
-                  background: 'none',
-                  cursor: 'pointer',
-                  fontWeight: 600,
-                  fontSize: '0.85rem'
-                }}
+                className="py-2.5 px-4 rounded-lg border border-solid border-line-strong bg-transparent hover:bg-raised text-ink cursor-pointer font-semibold text-[13.5px] transition-colors"
               >
                 Cancel
               </button>
@@ -6890,16 +5945,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                 type="button"
                 onClick={handleSaveValidity}
                 disabled={savingValidity}
-                style={{
-                  padding: '0.6rem 1.4rem',
-                  borderRadius: '8px',
-                  border: 'none',
-                  background: '#4338ca',
-                  color: '#ffffff',
-                  fontWeight: 700,
-                  fontSize: '0.85rem',
-                  cursor: 'pointer'
-                }}
+                className="crm-saas-btn-primary py-2.5 px-5 font-bold text-[13.5px] border-0 cursor-pointer"
               >
                 {savingValidity ? 'Saving...' : 'Save Expiry & Status'}
               </button>
@@ -6910,49 +5956,36 @@ Thank you for choosing ${sellerProfile.company_name}!`;
 
       {/* Modal: Add New Business Module */}
       {showAddModuleModal && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(15, 23, 42, 0.7)',
-          backdropFilter: 'blur(4px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 100000,
-          padding: '1rem'
-        }}>
-          <div className="card" style={{ padding: '2rem', width: '100%', maxWidth: '500px', borderRadius: '14px', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.25)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', borderBottom: '1px solid var(--border-light)', paddingBottom: '0.75rem' }}>
+        <div className="crm-saas-modal-backdrop z-[100000]">
+          <div className={`crm-saas-modal min-w-0 ${styles.compact} p-8 w-full max-w-[500px]`}>
+            <div className="flex justify-between items-center mb-5 border-0 border-b border-solid border-line pb-3">
               <div>
-                <h3 style={{ fontSize: '1.2rem', fontWeight: 700, margin: 0, color: '#111827', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <PlusCircle size={18} color="#4338ca" /> + Add New Business Module
+                <h3 className="text-lg font-bold m-0 text-ink flex items-center gap-1.5">
+                  <PlusCircle size={18} className="text-indigo-600 dark:text-indigo-400 shrink-0" /> + Add New Business Module
                 </h3>
-                <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                  Will automatically appear in Onboarding, Pricing Calculator & Client Subscriptions
+                <p className="m-0 mt-1 text-[13px] text-muted">
+                  Will automatically appear in Onboarding, Pricing Calculator &amp; Client Subscriptions
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowAddModuleModal(false)}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}
+                className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink transition-colors"
               >
                 <X size={20} />
               </button>
             </div>
 
             {addModuleError && (
-              <div style={{ backgroundColor: '#fee2e2', color: '#991b1b', padding: '0.65rem 0.85rem', borderRadius: '8px', marginBottom: '1rem', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <AlertTriangle size={16} />
+              <div className="bg-red-500/15 border border-solid border-red-500/35 text-red-700 dark:text-red-300 py-2.5 px-3.5 rounded-lg mb-4 text-[13.5px] flex items-center gap-1.5">
+                <AlertTriangle size={16} className="shrink-0" />
                 <span>{addModuleError}</span>
               </div>
             )}
 
-            <form onSubmit={handleAddNewModule} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <form onSubmit={handleAddNewModule} className="flex flex-col gap-4">
               <div>
-                <label style={{ display: 'block', fontSize: '0.83rem', fontWeight: 600, marginBottom: '0.3rem' }}>
+                <label className="block text-[13px] font-semibold text-ink mb-1">
                   Module Unique Code * (Uppercase, e.g. INVENTORY_MANAGEMENT)
                 </label>
                 <input
@@ -6960,13 +5993,13 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                   placeholder="e.g. INVENTORY_MANAGEMENT"
                   value={newModCode}
                   onChange={(e) => setNewModCode(e.target.value.toUpperCase().replace(/\s+/g, '_'))}
-                  style={{ width: '100%', padding: '0.6rem 0.85rem', borderRadius: '8px', border: '1px solid var(--border-light)', fontFamily: 'monospace', fontWeight: 600, fontSize: '0.9rem' }}
+                  className="crm-saas-input w-full py-2.5 px-3.5 font-mono font-semibold text-sm border border-solid border-line-strong"
                   required
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.83rem', fontWeight: 600, marginBottom: '0.3rem' }}>
+                <label className="block text-[13px] font-semibold text-ink mb-1">
                   Module Display Name *
                 </label>
                 <input
@@ -6974,20 +6007,20 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                   placeholder="e.g. Smart Inventory & Warehouse Tracking"
                   value={newModName}
                   onChange={(e) => setNewModName(e.target.value)}
-                  style={{ width: '100%', padding: '0.6rem 0.85rem', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.9rem' }}
+                  className="crm-saas-input w-full py-2.5 px-3.5 text-sm border border-solid border-line-strong"
                   required
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+              <div className={`${styles.split} grid grid-cols-2 gap-3`}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.83rem', fontWeight: 600, marginBottom: '0.3rem' }}>
+                  <label className="block text-[13px] font-semibold text-ink mb-1">
                     Category
                   </label>
                   <select
                     value={newModCategory}
                     onChange={(e) => setNewModCategory(e.target.value)}
-                    style={{ width: '100%', padding: '0.6rem 0.85rem', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.88rem' }}
+                    className="crm-saas-input w-full py-2.5 px-3.5 text-sm border border-solid border-line-strong"
                   >
                     <option value="OPERATIONS">OPERATIONS</option>
                     <option value="SALES">SALES</option>
@@ -6999,7 +6032,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.83rem', fontWeight: 600, marginBottom: '0.3rem' }}>
+                  <label className="block text-[13px] font-semibold text-ink mb-1">
                     Monthly Rate (₹/User/Mo) *
                   </label>
                   <input
@@ -7008,14 +6041,14 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                     placeholder="99"
                     value={newModRate}
                     onChange={(e) => setNewModRate(e.target.value)}
-                    style={{ width: '100%', padding: '0.6rem 0.85rem', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.9rem', fontWeight: 700 }}
+                    className="crm-saas-input w-full py-2.5 px-3.5 text-sm font-bold border border-solid border-line-strong tabular-nums"
                     required
                   />
                 </div>
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.83rem', fontWeight: 600, marginBottom: '0.3rem' }}>
+                <label className="block text-[13px] font-semibold text-ink mb-1">
                   Description
                 </label>
                 <textarea
@@ -7023,31 +6056,22 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                   placeholder="Short description of what features this module unlocks..."
                   value={newModDesc}
                   onChange={(e) => setNewModDesc(e.target.value)}
-                  style={{ width: '100%', padding: '0.6rem 0.85rem', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.85rem', resize: 'vertical' }}
+                  className="crm-saas-input w-full py-2.5 px-3.5 text-[13.5px] resize-y border border-solid border-line-strong"
                 />
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.5rem' }}>
+              <div className="flex justify-end gap-3 mt-2">
                 <button
                   type="button"
                   onClick={() => setShowAddModuleModal(false)}
-                  style={{ padding: '0.6rem 1.15rem', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'none', cursor: 'pointer', fontWeight: 600, fontSize: '0.85rem' }}
+                  className="py-2.5 px-4 rounded-lg border border-solid border-line-strong bg-transparent hover:bg-raised text-ink cursor-pointer font-semibold text-[13.5px] transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={addingModule}
-                  style={{
-                    padding: '0.6rem 1.4rem',
-                    borderRadius: '8px',
-                    border: 'none',
-                    backgroundColor: '#4338ca',
-                    color: '#ffffff',
-                    fontWeight: 700,
-                    fontSize: '0.85rem',
-                    cursor: 'pointer'
-                  }}
+                  className="crm-saas-btn-primary py-2.5 px-5 font-bold text-[13.5px] border-0 cursor-pointer"
                 >
                   {addingModule ? 'Saving...' : 'Add to Process Catalog 🚀'}
                 </button>
@@ -7059,129 +6083,70 @@ Thank you for choosing ${sellerProfile.company_name}!`;
 
       {/* Impersonate Workspace User Modal */}
       {impersonateTenant && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(15, 23, 42, 0.65)',
-          backdropFilter: 'blur(5px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 100000,
-          padding: '1rem'
-        }}>
-          <div className="card" style={{
-            padding: '1.75rem',
-            width: '100%',
-            maxWidth: '720px',
-            maxHeight: '90vh',
-            display: 'flex',
-            flexDirection: 'column',
-            borderRadius: '16px',
-            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
-            border: '1px solid var(--border-light)'
-          }}>
+        <div className="crm-saas-modal-backdrop z-[100000]">
+          <div className={`crm-saas-modal min-w-0 ${styles.compact} p-7 w-full max-w-[720px] max-h-[90vh] flex flex-col border border-solid border-line`}>
             {/* Header */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.25rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <div style={{
-                  width: '42px',
-                  height: '42px',
-                  borderRadius: '10px',
-                  background: 'linear-gradient(135deg, #059669 0%, #10b981 100%)',
-                  color: '#fff',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  boxShadow: '0 4px 10px rgba(16, 185, 129, 0.3)'
-                }}>
+            <div className="flex justify-between items-start mb-5">
+              <div className="flex items-center gap-3">
+                <div className="w-[42px] h-[42px] rounded-[10px] bg-linear-to-br from-emerald-600 to-emerald-500 text-white flex items-center justify-center shadow-md shrink-0">
                   <LogIn size={20} />
                 </div>
                 <div>
-                  <h3 style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+                  <h3 className="text-lg font-bold m-0 text-ink">
                     Login as Workspace User
                   </h3>
-                  <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                    Switch into <strong>{impersonateTenant.name}</strong> or any employee account in a tab-isolated view.
+                  <p className="m-0 mt-1 text-[13px] text-muted">
+                    Switch into <strong className="text-ink">{impersonateTenant.name}</strong> or any employee account in a tab-isolated view.
                   </p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setImpersonateTenant(null)}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', padding: '0.25rem' }}
+                className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-1 transition-colors"
               >
                 <X size={20} />
               </button>
             </div>
 
             {/* Workspace Banner */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: '0.75rem',
-              padding: '0.75rem 1rem',
-              background: 'var(--bg-muted, #f8fafc)',
-              borderRadius: '10px',
-              border: '1px solid var(--border-light)',
-              marginBottom: '1rem',
-              fontSize: '0.82rem'
-            }}>
+            <div className="flex items-center justify-between flex-wrap gap-3 py-3 px-4 bg-raised rounded-[10px] border border-solid border-line mb-4 text-[13px]">
               <div>
-                <span style={{ color: 'var(--text-secondary)' }}>Workspace: </span>
-                <strong style={{ color: 'var(--text-primary)' }}>{impersonateTenant.name}</strong>
-                <span style={{ marginLeft: '0.4rem', fontFamily: 'monospace', fontSize: '0.75rem', padding: '1px 6px', background: '#e2e8f0', borderRadius: '4px' }}>
+                <span className="text-muted">Workspace: </span>
+                <strong className="text-ink">{impersonateTenant.name}</strong>
+                <span className="ml-1.5 font-mono text-xs py-0.5 px-1.5 bg-surface border border-solid border-line rounded text-ink tabular-nums">
                   {impersonateTenant.tenant_code}
                 </span>
               </div>
               <div>
-                <span style={{ color: 'var(--text-secondary)' }}>Admin: </span>
-                <strong style={{ color: '#4f46e5' }}>{impersonateTenant.primary_contact_email || 'Not specified'}</strong>
+                <span className="text-muted">Admin: </span>
+                <strong className="text-accent">{impersonateTenant.primary_contact_email || 'Not specified'}</strong>
               </div>
               <div>
-                <span style={{
-                  padding: '2px 8px',
-                  borderRadius: '12px',
-                  background: '#dcfce7',
-                  color: '#166534',
-                  fontWeight: 700,
-                  fontSize: '0.72rem'
-                }}>
+                <span className="py-0.5 px-2 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold text-[11.5px] tabular-nums">
                   {impersonateUsers.length} Employee(s)
                 </span>
               </div>
             </div>
 
             {/* Search Input */}
-            <div style={{ position: 'relative', marginBottom: '1rem' }}>
-              <Search size={15} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
+            <div className="relative mb-4">
+              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
               <input
                 type="text"
                 placeholder="Search user by name, email, employee ID, or role..."
                 value={impersonateSearch}
                 onChange={e => setImpersonateSearch(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '0.55rem 0.75rem 0.55rem 2.25rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light)',
-                  fontSize: '0.85rem',
-                  backgroundColor: 'var(--bg-surface)'
-                }}
+                className="crm-saas-input w-full py-2 pr-3 pl-9 text-[13.5px] border border-solid border-line-strong"
               />
             </div>
 
             {/* Users List Container */}
-            <div style={{ flex: 1, overflowY: 'auto', maxHeight: '420px', border: '1px solid var(--border-light)', borderRadius: '10px' }}>
+            <div className="flex-1 overflow-y-auto max-h-[420px] border border-solid border-line rounded-[10px]">
               {loadingImpersonateUsers ? (
-                <div style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-                  <RefreshCw size={24} className="animate-spin" style={{ margin: '0 auto 0.5rem auto', color: '#10b981' }} />
-                  <p style={{ margin: 0, fontSize: '0.85rem' }}>Loading workspace users & credentials...</p>
+                <div className="p-10 text-center text-muted">
+                  <RefreshCw size={24} className="animate-spin mx-auto mb-2 text-emerald-500" />
+                  <p className="m-0 text-[13.5px]">Loading workspace users &amp; credentials...</p>
                 </div>
               ) : (() => {
                 const q = impersonateSearch.toLowerCase().trim();
@@ -7196,12 +6161,12 @@ Thank you for choosing ${sellerProfile.company_name}!`;
 
                 if (filtered.length === 0) {
                   return (
-                    <div style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-                      <Users size={32} style={{ opacity: 0.3, margin: '0 auto 0.5rem auto' }} />
-                      <p style={{ fontWeight: 600, margin: '0 0 0.25rem 0', color: 'var(--text-primary)' }}>
+                    <div className="p-10 text-center text-muted">
+                      <Users size={32} className="opacity-30 mx-auto mb-2" />
+                      <p className="font-semibold m-0 mb-1 text-ink">
                         {impersonateUsers.length === 0 ? 'No registered users found in this workspace' : 'No matching users found'}
                       </p>
-                      <p style={{ fontSize: '0.8rem', margin: 0 }}>
+                      <p className="text-[13px] m-0">
                         {impersonateUsers.length === 0 
                           ? 'This client workspace may be newly created and the administrator has not completed their first login yet.'
                           : 'Try adjusting your search query.'}
@@ -7211,13 +6176,13 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                 }
 
                 return (
-                  <SaasDataTable id="impersonation"><table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.85rem' }}>
-                    <thead style={{ backgroundColor: 'var(--th-bg, #f8fafc)', position: 'sticky', top: 0, zIndex: 1 }}>
-                      <tr style={{ borderBottom: '1px solid var(--border-light)' }}>
-                        <th style={{ padding: '0.65rem 0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Employee / User</th>
-                        <th style={{ padding: '0.65rem 0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Role</th>
-                        <th style={{ padding: '0.65rem 0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Status</th>
-                        <th style={{ padding: '0.65rem 0.85rem', fontWeight: 600, color: 'var(--text-secondary)', textAlign: 'right' }}>Action</th>
+                  <SaasDataTable id="impersonation" label="Workspace users" key={impersonateSearch}><table className="w-full border-collapse text-left text-[13.5px]">
+                    <thead className="bg-raised sticky top-0 z-[1]">
+                      <tr className="border-0 border-b border-solid border-line">
+                        <th className="py-2.5 px-3.5 font-semibold text-muted">Employee / User</th>
+                        <th className="py-2.5 px-3.5 font-semibold text-muted">Role</th>
+                        <th className="py-2.5 px-3.5 font-semibold text-muted">Status</th>
+                        <th className="py-2.5 px-3.5 font-semibold text-muted text-right">Action</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -7228,82 +6193,57 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                         const isLaunching = launchingUserId === user.user_id;
 
                         return (
-                          <tr key={user.user_id} style={{ borderBottom: '1px solid var(--border-light)', backgroundColor: isPrimaryAdmin ? '#f0fdf4' : 'transparent' }}>
-                            <td style={{ padding: '0.75rem 0.85rem' }}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                                <div style={{
-                                  width: '32px',
-                                  height: '32px',
-                                  borderRadius: '50%',
-                                  backgroundColor: isPrimaryAdmin ? '#dcfce7' : '#e0e7ff',
-                                  color: isPrimaryAdmin ? '#15803d' : '#4338ca',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  fontWeight: 700,
-                                  fontSize: '0.8rem',
-                                  flexShrink: 0
-                                }}>
+                          <tr key={user.user_id} className={`border-0 border-b border-solid border-line ${isPrimaryAdmin ? 'bg-emerald-500/8' : 'bg-transparent'}`}>
+                            <td className="py-3 px-3.5">
+                              <div className="flex items-center gap-2.5">
+                                <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-[13px] shrink-0 ${
+                                  isPrimaryAdmin
+                                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                    : 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
+                                }`}>
                                   {(user.emp_name || email || 'U').charAt(0).toUpperCase()}
                                 </div>
                                 <div>
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                                    <strong style={{ color: 'var(--text-primary)' }}>{user.emp_name || 'Unnamed Employee'}</strong>
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <strong className="text-ink">{user.emp_name || 'Unnamed Employee'}</strong>
                                     {isPrimaryAdmin && (
-                                      <span style={{ fontSize: '0.68rem', padding: '1px 6px', background: '#dcfce7', color: '#166534', borderRadius: '4px', fontWeight: 700 }}>
+                                      <span className="text-[11px] py-0.5 px-1.5 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 rounded font-bold">
                                         👑 Workspace Admin
                                       </span>
                                     )}
                                   </div>
-                                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '1px' }}>
+                                  <div className="text-xs text-muted mt-0.5 tabular-nums">
                                     {email} {user.emp_id ? `• ID: ${user.emp_id}` : ''}
                                   </div>
                                 </div>
                               </div>
                             </td>
-                            <td style={{ padding: '0.75rem 0.85rem' }}>
-                              <span style={{
-                                padding: '2px 8px',
-                                borderRadius: '6px',
-                                fontSize: '0.75rem',
-                                fontWeight: 600,
-                                backgroundColor: user.role === 'admin' || user.role === 'Admin' ? '#fef3c7' : '#f1f5f9',
-                                color: user.role === 'admin' || user.role === 'Admin' ? '#92400e' : '#334155'
-                              }}>
+                            <td className="py-3 px-3.5">
+                              <span className={`py-0.5 px-2 rounded-md text-xs font-semibold ${
+                                user.role === 'admin' || user.role === 'Admin'
+                                  ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                  : 'bg-slate-500/15 text-slate-700 dark:text-slate-300'
+                              }`}>
                                 {user.role || 'agent'}
                               </span>
                             </td>
-                            <td style={{ padding: '0.75rem 0.85rem' }}>
-                              <span style={{
-                                padding: '2px 8px',
-                                borderRadius: '12px',
-                                fontSize: '0.72rem',
-                                fontWeight: 700,
-                                backgroundColor: user.is_approved !== false ? '#dcfce7' : '#fee2e2',
-                                color: user.is_approved !== false ? '#15803d' : '#b91c1c'
-                              }}>
+                            <td className="py-3 px-3.5">
+                              <span className={`py-0.5 px-2 rounded-xl text-[11.5px] font-bold ${
+                                user.is_approved !== false
+                                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                  : 'bg-red-500/15 text-red-700 dark:text-red-300'
+                              }`}>
                                 {user.is_approved !== false ? 'Active' : 'On Hold'}
                               </span>
                             </td>
-                            <td style={{ padding: '0.75rem 0.85rem', textAlign: 'right' }}>
+                            <td className="py-3 px-3.5 text-right">
                               <button
                                 type="button"
                                 onClick={() => handleLaunchImpersonation(user)}
                                 disabled={isLaunching}
-                                style={{
-                                  padding: '0.4rem 0.85rem',
-                                  borderRadius: '6px',
-                                  border: 'none',
-                                  backgroundColor: isPrimaryAdmin ? '#059669' : '#2563eb',
-                                  color: '#fff',
-                                  fontSize: '0.78rem',
-                                  fontWeight: 600,
-                                  cursor: isLaunching ? 'not-allowed' : 'pointer',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '4px',
-                                  boxShadow: '0 1px 3px rgba(0,0,0,0.1)'
-                                }}
+                                className={`py-1.5 px-3.5 rounded-md border-0 text-white text-xs font-semibold inline-flex items-center gap-1 shadow-xs transition-colors ${
+                                  isPrimaryAdmin ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-blue-600 hover:bg-blue-700'
+                                } ${isLaunching ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'}`}
                                 title="Open this user's personalized workspace in a new tab"
                               >
                                 {isLaunching ? <RefreshCw size={12} className="animate-spin" /> : <ExternalLink size={12} />}
@@ -7320,24 +6260,15 @@ Thank you for choosing ${sellerProfile.company_name}!`;
             </div>
 
             {/* Footer */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '1.25rem', paddingTop: '0.75rem', borderTop: '1px solid var(--border-light)' }}>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                <ShieldCheck size={14} style={{ color: '#10b981' }} />
+            <div className="flex justify-between items-center mt-5 pt-3 border-0 border-t border-solid border-line gap-3 flex-wrap">
+              <div className="text-xs text-muted flex items-center gap-1.5">
+                <ShieldCheck size={14} className="text-emerald-500 shrink-0" />
                 <span>Zero Cookie Mutation • Tab-isolated session keeps your Master Admin tab 100% active.</span>
               </div>
               <button
                 type="button"
                 onClick={() => setImpersonateTenant(null)}
-                style={{
-                  padding: '0.5rem 1.25rem',
-                  borderRadius: '6px',
-                  border: '1px solid var(--border-light)',
-                  background: 'none',
-                  cursor: 'pointer',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  color: 'var(--text-secondary)'
-                }}
+                className="py-2 px-5 rounded-md border border-solid border-line-strong bg-transparent hover:bg-raised cursor-pointer text-[13.5px] font-semibold text-muted hover:text-ink transition-colors"
               >
                 Close
               </button>
@@ -7349,188 +6280,169 @@ Thank you for choosing ${sellerProfile.company_name}!`;
       {showSellerModal && (
         <div
           onClick={() => setShowSellerModal(false)}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(15, 23, 42, 0.65)',
-            zIndex: 10050,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '1rem'
-          }}
+          className="crm-saas-modal-backdrop z-[10050]"
         >
           <div
             onClick={e => e.stopPropagation()}
-            style={{
-              backgroundColor: '#ffffff',
-              borderRadius: '12px',
-              width: '100%',
-              maxWidth: '620px',
-              maxHeight: '90vh',
-              overflowY: 'auto',
-              padding: '1.5rem',
-              boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)',
-              color: '#0f172a'
-            }}
+            className="crm-saas-modal min-w-0 w-full max-w-[620px] max-h-[90vh] overflow-y-auto p-6 text-ink"
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.75rem', marginBottom: '1rem' }}>
+            <div className="flex justify-between items-center border-0 border-b border-solid border-line pb-3 mb-4">
               <div>
-                <h3 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 800, color: '#1e1b4b', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                  <CreditCard size={18} color="#4338ca" />
+                <h3 className="m-0 text-[17px] font-extrabold text-ink flex items-center gap-2">
+                  <CreditCard size={18} className="text-indigo-600 dark:text-indigo-400 shrink-0" />
                   Master Seller &amp; Receiving Bank Profile
                 </h3>
-                <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.78rem', color: '#64748b' }}>
+                <p className="m-0 mt-1 text-xs text-muted">
                   Appears as Issuer &amp; Payment Bank/UPI details on all Proforma, Tax Invoices, PDF prints &amp; WhatsApp bills.
                 </p>
               </div>
-              <button type="button" onClick={() => setShowSellerModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b' }}>
+              <button type="button" onClick={() => setShowSellerModal(false)} className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink transition-colors">
                 <X size={20} />
               </button>
             </div>
 
             {sellerError && (
-              <div style={{ marginBottom: '0.85rem', padding: '0.65rem 0.85rem', borderRadius: '8px', background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', fontSize: '0.82rem', fontWeight: 600 }}>
+              <div className="mb-3.5 py-2.5 px-3.5 rounded-lg bg-red-500/15 border border-solid border-red-500/35 text-red-700 dark:text-red-300 text-[13px] font-semibold">
                 {sellerError}
               </div>
             )}
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '0.85rem' }}>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-3.5">
               <div>
-                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, marginBottom: '0.25rem' }}>Seller Company Name *</label>
+                <label className="block text-xs font-bold text-ink mb-1">Seller Company Name *</label>
                 <input
                   type="text"
                   value={sellerDraft.company_name}
                   onChange={e => setSellerDraft(prev => ({ ...prev, company_name: e.target.value }))}
                   placeholder="SUPUJA CREATIONS"
-                  style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '0.84rem' }}
+                  className="crm-saas-input w-full py-2 px-2.5 text-[13.5px] border border-solid border-line-strong"
                 />
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, marginBottom: '0.25rem' }}>Tagline / Division</label>
+                <label className="block text-xs font-bold text-ink mb-1">Tagline / Division</label>
                 <input
                   type="text"
                   value={sellerDraft.tagline}
                   onChange={e => setSellerDraft(prev => ({ ...prev, tagline: e.target.value }))}
                   placeholder="SPC Workspace • Enterprise SaaS & Cloud Solutions"
-                  style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '0.84rem' }}
+                  className="crm-saas-input w-full py-2 px-2.5 text-[13.5px] border border-solid border-line-strong"
                 />
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, marginBottom: '0.25rem' }}>GSTIN</label>
+                <label className="block text-xs font-bold text-ink mb-1">GSTIN</label>
                 <input
                   type="text"
                   value={sellerDraft.gstin}
                   onChange={e => setSellerDraft(prev => ({ ...prev, gstin: e.target.value }))}
                   placeholder="e.g. 07ABCDE1234F1Z5"
-                  style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '0.84rem', textTransform: 'uppercase' }}
+                  className="crm-saas-input w-full py-2 px-2.5 text-[13.5px] uppercase border border-solid border-line-strong tabular-nums"
                 />
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, marginBottom: '0.25rem' }}>CIN / PAN</label>
+                <label className="block text-xs font-bold text-ink mb-1">CIN / PAN</label>
                 <input
                   type="text"
                   value={sellerDraft.cin_pan}
                   onChange={e => setSellerDraft(prev => ({ ...prev, cin_pan: e.target.value }))}
                   placeholder="Optional CIN or PAN"
-                  style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '0.84rem', textTransform: 'uppercase' }}
+                  className="crm-saas-input w-full py-2 px-2.5 text-[13.5px] uppercase border border-solid border-line-strong tabular-nums"
                 />
               </div>
-              <div style={{ gridColumn: '1 / -1' }}>
-                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, marginBottom: '0.25rem' }}>Registered Address</label>
+              <div className="col-span-full">
+                <label className="block text-xs font-bold text-ink mb-1">Registered Address</label>
                 <input
                   type="text"
                   value={sellerDraft.address}
                   onChange={e => setSellerDraft(prev => ({ ...prev, address: e.target.value }))}
                   placeholder="Full office address for GST & commercial bills"
-                  style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '0.84rem' }}
+                  className="crm-saas-input w-full py-2 px-2.5 text-[13.5px] border border-solid border-line-strong"
                 />
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, marginBottom: '0.25rem' }}>Support / Billing Email</label>
+                <label className="block text-xs font-bold text-ink mb-1">Support / Billing Email</label>
                 <input
                   type="email"
                   value={sellerDraft.support_email}
                   onChange={e => setSellerDraft(prev => ({ ...prev, support_email: e.target.value }))}
                   placeholder="billing@supujacreations.com"
-                  style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '0.84rem' }}
+                  className="crm-saas-input w-full py-2 px-2.5 text-[13.5px] border border-solid border-line-strong"
                 />
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, marginBottom: '0.25rem' }}>Support / Billing Phone</label>
+                <label className="block text-xs font-bold text-ink mb-1">Support / Billing Phone</label>
                 <input
                   type="text"
                   value={sellerDraft.support_phone}
                   onChange={e => setSellerDraft(prev => ({ ...prev, support_phone: e.target.value }))}
                   placeholder="+91-XXXXXXXXXX"
-                  style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '0.84rem' }}
+                  className="crm-saas-input w-full py-2 px-2.5 text-[13.5px] border border-solid border-line-strong tabular-nums"
                 />
               </div>
             </div>
 
-            <div style={{ marginTop: '1rem', paddingTop: '0.85rem', borderTop: '1px dashed #cbd5e1' }}>
-              <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#1e1b4b', marginBottom: '0.65rem' }}>
+            <div className="mt-4 pt-3.5 border-0 border-t border-dashed border-line-strong">
+              <div className="text-xs font-extrabold text-ink mb-2.5">
                 Receiving Bank &amp; UPI Details (Where Client Workspaces Pay)
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '0.85rem' }}>
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-3.5">
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, marginBottom: '0.25rem' }}>Bank Account Holder Name</label>
+                  <label className="block text-xs font-bold text-ink mb-1">Bank Account Holder Name</label>
                   <input
                     type="text"
                     value={sellerDraft.account_name}
                     onChange={e => setSellerDraft(prev => ({ ...prev, account_name: e.target.value }))}
                     placeholder="SuPuja Creations"
-                    style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '0.84rem' }}
+                    className="crm-saas-input w-full py-2 px-2.5 text-[13.5px] border border-solid border-line-strong"
                   />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, marginBottom: '0.25rem' }}>Bank Name &amp; Branch</label>
+                  <label className="block text-xs font-bold text-ink mb-1">Bank Name &amp; Branch</label>
                   <input
                     type="text"
                     value={sellerDraft.bank_name}
                     onChange={e => setSellerDraft(prev => ({ ...prev, bank_name: e.target.value }))}
                     placeholder="e.g. HDFC Bank Ltd / SBI"
-                    style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '0.84rem' }}
+                    className="crm-saas-input w-full py-2 px-2.5 text-[13.5px] border border-solid border-line-strong"
                   />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, marginBottom: '0.25rem' }}>Account Number</label>
+                  <label className="block text-xs font-bold text-ink mb-1">Account Number</label>
                   <input
                     type="text"
                     value={sellerDraft.account_number}
                     onChange={e => setSellerDraft(prev => ({ ...prev, account_number: e.target.value }))}
                     placeholder="Enter receiving bank account no."
-                    style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '0.84rem', fontFamily: 'monospace' }}
+                    className="crm-saas-input w-full py-2 px-2.5 text-[13.5px] font-mono border border-solid border-line-strong tabular-nums"
                   />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, marginBottom: '0.25rem' }}>IFSC Code</label>
+                  <label className="block text-xs font-bold text-ink mb-1">IFSC Code</label>
                   <input
                     type="text"
                     value={sellerDraft.ifsc_code}
                     onChange={e => setSellerDraft(prev => ({ ...prev, ifsc_code: e.target.value }))}
                     placeholder="e.g. HDFC000XXXX"
-                    style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '0.84rem', fontFamily: 'monospace', textTransform: 'uppercase' }}
+                    className="crm-saas-input w-full py-2 px-2.5 text-[13.5px] font-mono uppercase border border-solid border-line-strong tabular-nums"
                   />
                 </div>
-                <div style={{ gridColumn: '1 / -1' }}>
-                  <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, marginBottom: '0.25rem' }}>UPI ID / VPA</label>
+                <div className="col-span-full">
+                  <label className="block text-xs font-bold text-ink mb-1">UPI ID / VPA</label>
                   <input
                     type="text"
                     value={sellerDraft.upi_vpa}
                     onChange={e => setSellerDraft(prev => ({ ...prev, upi_vpa: e.target.value }))}
                     placeholder="e.g. supujacreations@hdfcbank"
-                    style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '0.84rem', fontFamily: 'monospace' }}
+                    className="crm-saas-input w-full py-2 px-2.5 text-[13.5px] font-mono border border-solid border-line-strong"
                   />
                 </div>
               </div>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.55rem', marginTop: '1.25rem', paddingTop: '0.85rem', borderTop: '1px solid #e2e8f0' }}>
+            <div className="flex justify-end gap-2 mt-5 pt-3.5 border-0 border-t border-solid border-line">
               <button
                 type="button"
                 onClick={() => setShowSellerModal(false)}
-                style={{ padding: '0.5rem 1rem', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#fff', color: '#334155', fontSize: '0.84rem', fontWeight: 600, cursor: 'pointer' }}
+                className="crm-saas-btn-secondary py-2 px-4 text-ink text-[13.5px] font-semibold border border-solid border-line-strong cursor-pointer"
               >
                 Cancel
               </button>
@@ -7553,20 +6465,9 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                     setSavingSeller(false);
                   }
                 }}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  padding: '0.5rem 1.15rem',
-                  borderRadius: '8px',
-                  border: 'none',
-                  background: '#4338ca',
-                  color: '#fff',
-                  fontSize: '0.84rem',
-                  fontWeight: 700,
-                  cursor: savingSeller ? 'not-allowed' : 'pointer',
-                  opacity: savingSeller ? 0.7 : 1
-                }}
+                className={`crm-saas-btn-primary inline-flex items-center gap-1.5 py-2 px-4 text-[13.5px] font-bold border-0 ${
+                  savingSeller ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
+                }`}
               >
                 <Save size={15} />
                 {savingSeller ? 'Saving...' : 'Save Seller & Bank Details'}
@@ -7579,58 +6480,58 @@ Thank you for choosing ${sellerProfile.company_name}!`;
       {reviewingSignup && (
         <div
           onClick={() => setReviewingSignup(null)}
-          style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.65)', zIndex: 1000005, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}
+          className="crm-saas-modal-backdrop z-[1000005]"
         >
           <div
             onClick={e => e.stopPropagation()}
-            style={{ background: '#ffffff', color: '#0f172a', borderRadius: '14px', width: '100%', maxWidth: '580px', maxHeight: '90vh', overflowY: 'auto', padding: '1.35rem', boxShadow: '0 25px 50px rgba(0,0,0,0.3)' }}
+            className="crm-saas-modal min-w-0 text-ink w-full max-w-[580px] max-h-[90vh] overflow-y-auto p-5"
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.75rem', marginBottom: '0.9rem' }}>
+            <div className="flex justify-between items-start border-0 border-b border-solid border-line pb-3 mb-3.5">
               <div>
-                <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#059669', textTransform: 'uppercase' }}>Manual Trial Approval</div>
-                <h3 style={{ margin: '0.15rem 0 0 0', fontSize: '1.1rem', fontWeight: 800 }}>{reviewingSignup.company_name}</h3>
-                <div style={{ fontSize: '0.78rem', color: '#475569' }}>
+                <div className="text-[11.5px] font-extrabold text-emerald-600 dark:text-emerald-400 uppercase">Manual Trial Approval</div>
+                <h3 className="m-0 mt-0.5 text-lg font-extrabold text-ink">{reviewingSignup.company_name}</h3>
+                <div className="text-xs text-muted tabular-nums">
                   {reviewingSignup.admin_name} • {reviewingSignup.admin_email} • {reviewingSignup.admin_mobile}
                 </div>
-                {reviewingSignup.gstin && <div style={{ fontSize: '0.74rem', color: '#3730a3' }}>GSTIN: {reviewingSignup.gstin}</div>}
+                {reviewingSignup.gstin && <div className="text-xs text-indigo-700 dark:text-indigo-300 tabular-nums">GSTIN: {reviewingSignup.gstin}</div>}
               </div>
-              <button type="button" onClick={() => setReviewingSignup(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b' }}>
+              <button type="button" onClick={() => setReviewingSignup(null)} className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink transition-colors">
                 <X size={20} />
               </button>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '0.9rem' }}>
+            <div className={`${styles.split} grid grid-cols-2 gap-3 mb-3.5`}>
               <div>
-                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, marginBottom: '0.25rem' }}>Trial Days (Default 3)</label>
+                <label className="block text-xs font-bold text-ink mb-1">Trial Days (Default 3)</label>
                 <input
                   type="number"
                   min={1}
                   max={365}
                   value={approveDraft.trialDays}
                   onChange={e => setApproveDraft(p => ({ ...p, trialDays: Math.max(1, Number(e.target.value) || 3) }))}
-                  style={{ width: '100%', padding: '0.48rem 0.65rem', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '0.86rem' }}
+                  className="crm-saas-input w-full py-2 px-2.5 text-sm border border-solid border-line-strong tabular-nums"
                 />
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, marginBottom: '0.25rem' }}>Trial Seats (Default 3)</label>
+                <label className="block text-xs font-bold text-ink mb-1">Trial Seats (Default 3)</label>
                 <input
                   type="number"
                   min={1}
                   max={10000}
                   value={approveDraft.userSeats}
                   onChange={e => setApproveDraft(p => ({ ...p, userSeats: Math.max(1, Number(e.target.value) || 3) }))}
-                  style={{ width: '100%', padding: '0.48rem 0.65rem', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '0.86rem' }}
+                  className="crm-saas-input w-full py-2 px-2.5 text-sm border border-solid border-line-strong tabular-nums"
                 />
               </div>
             </div>
 
-            <div style={{ marginBottom: '0.9rem' }}>
-              <div style={{ fontSize: '0.78rem', fontWeight: 700, marginBottom: '0.4rem' }}>Approved Modules ({approveDraft.modules.length})</div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(195px, 1fr))', gap: '0.4rem', maxHeight: '220px', overflowY: 'auto', padding: '0.5rem', border: '1px solid #e2e8f0', borderRadius: '8px', background: '#f8fafc' }}>
+            <div className="mb-3.5">
+              <div className="text-xs font-bold text-ink mb-1.5 tabular-nums">Approved Modules ({approveDraft.modules.length})</div>
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,195px),1fr))] gap-1.5 max-h-[220px] overflow-y-auto p-2 border border-solid border-line rounded-lg bg-raised">
                 {catalog.filter(c => c.is_active !== false && !SAAS_INTERNAL_KEYS.has(c.process_code)).map(mod => {
                   const checked = approveDraft.modules.includes(mod.process_code);
                   return (
-                    <label key={mod.process_code} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.75rem', cursor: 'pointer', padding: '0.28rem 0.4rem', borderRadius: '5px', background: checked ? '#eff6ff' : 'transparent' }}>
+                    <label key={mod.process_code} className={`flex items-center gap-1.5 text-xs cursor-pointer py-1 px-1.5 rounded transition-colors ${checked ? 'bg-blue-500/15 text-blue-700 dark:text-blue-300 font-semibold' : 'bg-transparent text-ink hover:bg-surface'}`}>
                       <input
                         type="checkbox"
                         checked={checked}
@@ -7640,6 +6541,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                             ? p.modules.filter(m => m !== mod.process_code)
                             : [...p.modules, mod.process_code],
                         }))}
+                        className="border border-solid border-line-strong"
                       />
                       <span>{mod.display_name}</span>
                     </label>
@@ -7648,31 +6550,31 @@ Thank you for choosing ${sellerProfile.company_name}!`;
               </div>
             </div>
 
-            <div style={{ marginBottom: '0.9rem' }}>
-              <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, color: '#475569', marginBottom: '0.25rem' }}>Rejection Reason (if rejecting)</label>
+            <div className="mb-3.5">
+              <label className="block text-xs font-bold text-muted mb-1">Rejection Reason (if rejecting)</label>
               <input
                 type="text"
                 value={rejectDraftReason}
                 onChange={e => setRejectDraftReason(e.target.value)}
                 placeholder="Optional reason for rejection"
-                style={{ width: '100%', padding: '0.45rem 0.65rem', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '0.82rem' }}
+                className="crm-saas-input w-full py-1.5 px-2.5 text-[13px] border border-solid border-line-strong"
               />
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+            <div className="flex justify-between items-center gap-2.5 flex-wrap">
               <button
                 type="button"
                 disabled={Boolean(signupBusyId)}
                 onClick={() => handleRejectSignup(reviewingSignup.id)}
-                style={{ padding: '0.5rem 0.9rem', borderRadius: '8px', border: '1px solid #fecaca', background: '#fef2f2', color: '#dc2626', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer' }}
+                className="py-2 px-3.5 rounded-lg border border-solid border-red-500/35 bg-red-500/12 hover:bg-red-500/20 text-red-700 dark:text-red-300 text-[13px] font-bold cursor-pointer transition-colors"
               >
                 Reject Request
               </button>
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
+              <div className="flex gap-2">
                 <button
                   type="button"
                   onClick={() => setReviewingSignup(null)}
-                  style={{ padding: '0.5rem 0.9rem', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#334155', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}
+                  className="crm-saas-btn-secondary py-2 px-3.5 text-ink text-[13px] font-semibold border border-solid border-line-strong cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -7680,7 +6582,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                   type="button"
                   disabled={Boolean(signupBusyId) || approveDraft.modules.length === 0}
                   onClick={handleApproveSignup}
-                  style={{ padding: '0.5rem 1.05rem', borderRadius: '8px', border: 'none', background: '#059669', color: '#ffffff', fontSize: '0.82rem', fontWeight: 800, cursor: 'pointer' }}
+                  className="py-2 px-4 rounded-lg border-0 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-[13px] font-extrabold cursor-pointer tabular-nums transition-colors"
                 >
                   {signupBusyId === reviewingSignup.id
                     ? 'Approving...'
@@ -7691,6 +6593,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }

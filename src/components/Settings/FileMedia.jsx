@@ -12,93 +12,95 @@ export default function FileMedia() {
   };
 
   return (
-    <div style={{ width: '100%', boxSizing: 'border-box' }}>
-      <div style={{ marginBottom: '2rem' }}>
-        <h2 style={{ color: 'var(--text-primary)', marginTop: 0, display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <FileType size={24} color="var(--accent-color)" />
+    <div data-settings-page="" className="min-w-0 w-full box-border">
+      <div className="mb-8">
+        <h2 className="m-0 text-ink flex items-center gap-3 text-xl font-bold tracking-tight">
+          <FileType size={24} className="text-accent shrink-0" />
           File & Media Settings
         </h2>
-        <p style={{ color: 'var(--text-secondary)', margin: 0 }}>Configure attachment limits and document templates.</p>
+        <p className="m-0 mt-1 text-sm text-muted">Configure attachment limits and document templates.</p>
       </div>
 
-      <div style={{ display: 'flex', gap: '2rem', flexDirection: 'column' }}>
-        
+      <div className="flex flex-col gap-6">
         {/* Storage Limits */}
-        <div style={{ background: 'var(--bg-primary)', padding: '1.5rem', borderRadius: '12px', border: '1px solid var(--border-light)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
-            <HardDrive size={20} color="var(--text-primary)" />
-            <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'var(--text-primary)' }}>Storage & Upload Limits</h3>
+        <div className="crm-saas-card p-6 rounded-2xl border border-solid border-line bg-surface">
+          <div className="flex items-center gap-3 mb-4">
+            <HardDrive size={20} className="text-ink shrink-0" />
+            <h3 className="m-0 text-[1.1rem] font-semibold text-ink">Storage & Upload Limits</h3>
           </div>
-          
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
-            <div style={{ flex: 1 }}>
-              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.5rem' }}>Maximum file size per attachment</label>
-              <select 
+
+          <div className="flex items-center gap-6">
+            <div className="flex-1 min-w-0">
+              <label className="block text-[0.85rem] font-semibold text-muted mb-2">
+                Maximum file size per attachment
+              </label>
+              <select
+                className="crm-saas-input w-full max-w-[200px] px-4 py-3 border border-solid border-line rounded-xl bg-surface text-ink text-sm cursor-pointer tabular-nums"
                 value={limit}
                 onChange={(e) => setLimit(e.target.value)}
-                style={{ width: '100%', maxWidth: '200px', padding: '0.75rem 1rem', border: '1px solid var(--border-light)', borderRadius: '6px', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.9rem', cursor: 'pointer' }}
               >
                 <option value="5">5 MB</option>
                 <option value="10">10 MB</option>
                 <option value="25">25 MB</option>
                 <option value="50">50 MB</option>
               </select>
-              <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', marginTop: '0.5rem' }}>Limits apply to PDFs and images uploaded in Lead Profiles.</p>
+              <p className="m-0 mt-2 text-xs text-muted">
+                Limits apply to PDFs and images uploaded in Lead Profiles.
+              </p>
             </div>
           </div>
         </div>
 
         {/* Invoice Templates */}
-        <div style={{ background: 'var(--bg-primary)', padding: '1.5rem', borderRadius: '12px', border: '1px solid var(--border-light)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
-            <FileImage size={20} color="var(--text-primary)" />
-            <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'var(--text-primary)' }}>Document Templates</h3>
+        <div className="crm-saas-card p-6 rounded-2xl border border-solid border-line bg-surface">
+          <div className="flex items-center gap-3 mb-2">
+            <FileImage size={20} className="text-ink shrink-0" />
+            <h3 className="m-0 text-[1.1rem] font-semibold text-ink">Document Templates</h3>
           </div>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '1.5rem' }}>
+          <p className="m-0 mb-6 text-[0.85rem] text-muted">
             Select the design layout for PDF Quotations and Invoices generated from the CRM.
           </p>
 
-          <div style={{ display: 'flex', gap: '1.5rem' }}>
-            
-            <div 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+            <button
+              type="button"
               onClick={() => setTemplate('classic')}
-              style={{ flex: 1, padding: '1rem', border: `2px solid ${template === 'classic' ? 'var(--accent-color)' : 'var(--border-light)'}`, borderRadius: '8px', cursor: 'pointer', textAlign: 'center', background: 'var(--bg-surface)', transition: 'border 0.2s' }}
+              className={`crm-saas-card-interactive p-4 border-2 border-solid rounded-xl cursor-pointer text-center bg-surface transition-colors ${
+                template === 'classic' ? 'border-accent' : 'border-line'
+              }`}
             >
-              <div style={{ width: '100%', height: '120px', background: 'var(--th-filtered-bg)', borderRadius: '4px', marginBottom: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-secondary)' }}>
+              <div className="w-full h-[120px] bg-raised border border-solid border-line rounded-lg mb-4 flex items-center justify-center text-sm font-medium text-muted">
                 Classic Layout
               </div>
-              <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>Classic</div>
-            </div>
+              <div className="font-semibold text-ink text-sm">Classic</div>
+            </button>
 
-            <div 
+            <button
+              type="button"
               onClick={() => setTemplate('modern')}
-              style={{ flex: 1, padding: '1rem', border: `2px solid ${template === 'modern' ? 'var(--accent-color)' : 'var(--border-light)'}`, borderRadius: '8px', cursor: 'pointer', textAlign: 'center', background: 'var(--bg-surface)', transition: 'border 0.2s' }}
+              className={`crm-saas-card-interactive p-4 border-2 border-solid rounded-xl cursor-pointer text-center bg-surface transition-colors ${
+                template === 'modern' ? 'border-accent' : 'border-line'
+              }`}
             >
-              <div style={{ width: '100%', height: '120px', background: 'linear-gradient(to bottom right, var(--bg-surface), var(--th-filtered-bg))', borderRadius: '4px', marginBottom: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-color)', fontWeight: 'bold' }}>
+              <div className="w-full h-[120px] bg-gradient-to-br from-surface to-raised border border-solid border-line rounded-lg mb-4 flex items-center justify-center text-sm font-bold text-accent">
                 Modern Layout
               </div>
-              <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>Modern</div>
-            </div>
-
+              <div className="font-semibold text-ink text-sm">Modern</div>
+            </button>
           </div>
         </div>
-        
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1rem' }}>
-          <button 
+
+        <div className="flex justify-end mt-2">
+          <button
+            type="button"
+            className="crm-saas-btn-primary border-0 px-8 py-3 rounded-xl font-semibold text-[0.95rem] flex items-center gap-2 cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
             onClick={handleSave}
             disabled={loading}
-            style={{ 
-              padding: '0.75rem 2rem', background: 'var(--accent-color)', color: 'white', 
-              border: 'none', borderRadius: '8px', cursor: loading ? 'not-allowed' : 'pointer', 
-              fontWeight: 600, fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: '0.5rem',
-              boxShadow: '0 4px 10px rgba(0,0,0,0.1)', opacity: loading ? 0.7 : 1
-            }}
           >
             <Save size={18} />
             {loading ? 'Saving...' : 'Save Settings'}
           </button>
         </div>
-
       </div>
     </div>
   );

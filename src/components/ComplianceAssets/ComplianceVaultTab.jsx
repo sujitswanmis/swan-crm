@@ -71,15 +71,9 @@ const VAULT_MIN_WIDTHS = {
   actions: 110,
 };
 
-const inputStyle = {
-  width: '100%',
-  padding: '7px 10px',
-  borderRadius: 8,
-  border: '1px solid var(--spc-view-border, #cbd5e1)',
-  fontSize: 13,
-  background: 'var(--spc-view-surface, #fff)',
-  color: 'var(--spc-view-ink, #0f172a)',
-};
+const inputClass =
+  'px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] text-[13px] bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 placeholder:text-[var(--spc-view-muted,#94a3b8)]';
+const fullInputClass = `w-full ${inputClass}`;
 
 export default function ComplianceVaultTab({
   tenantId,
@@ -393,25 +387,32 @@ export default function ComplianceVaultTab({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 16 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <FileText size={18} color={isContracts ? '#4f46e5' : '#0f766e'} />
-            <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>
-              {isContracts ? 'Contracts, Rent, Insurance & Subscriptions' : 'Business Licenses & Statutory Compliance Vault'} ({filteredItems.length})
-            </h3>
+    <div className="flex flex-col gap-4">
+      <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <div className="flex justify-between items-center pb-4 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)] flex-wrap gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className={`w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0 ${isContracts ? 'bg-indigo-50 text-indigo-600' : 'bg-teal-50 text-teal-700'}`}>
+              <FileText size={18} />
+            </span>
+            <div>
+              <h3 className="m-0 text-[15px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">
+                {isContracts ? 'Contracts, Rent, Insurance & Subscriptions' : 'Business Licenses & Statutory Compliance Vault'}
+                <span className="ml-2 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#475569)] tabular-nums">
+                  {filteredItems.length}
+                </span>
+              </h3>
+            </div>
           </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <div className="flex gap-2 flex-wrap items-center">
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search title, ref, branch..."
-              style={{ ...inputStyle, width: 200 }}
+              className={`${inputClass} w-[210px]`}
             />
             {isContracts && (
-              <select value={kindFilter} onChange={(e) => setKindFilter(e.target.value)} style={{ ...inputStyle, width: 145 }}>
+              <select value={kindFilter} onChange={(e) => setKindFilter(e.target.value)} className={`${inputClass} w-[150px]`}>
                 <option value="ALL">All Types</option>
                 <option value="CONTRACT">Contract</option>
                 <option value="RENT_LEASE">Rent / Lease</option>
@@ -420,11 +421,11 @@ export default function ComplianceVaultTab({
                 <option value="SUBSCRIPTION">Subscription</option>
               </select>
             )}
-            <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} style={{ ...inputStyle, width: 165 }}>
+            <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className={`${inputClass} w-[170px]`}>
               <option value="ALL">All Categories</option>
               {filterCategories.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
-            <select value={tierFilter} onChange={(e) => setTierFilter(e.target.value)} style={{ ...inputStyle, width: 145 }}>
+            <select value={tierFilter} onChange={(e) => setTierFilter(e.target.value)} className={`${inputClass} w-[150px]`}>
               <option value="ALL">All Statuses</option>
               <option value="EXPIRED">Expired</option>
               <option value="CRITICAL">Critical (≤ 15d)</option>
@@ -438,7 +439,7 @@ export default function ComplianceVaultTab({
                   await exportComplianceVaultExcel({ items: filteredItems, mode });
                   onToast(`Exported ${filteredItems.length} ${isContracts ? 'Contract' : 'License'} row(s) to Excel.`, 'success');
                 }}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '8px 12px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', background: 'transparent', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] text-xs font-semibold cursor-pointer transition-colors"
               >
                 <Download size={14} /> Export Excel
               </button>
@@ -447,7 +448,7 @@ export default function ComplianceVaultTab({
               <button
                 type="button"
                 onClick={onOpenImport}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '8px 12px', borderRadius: 8, border: '1px solid #0f766e', background: '#f0fdfa', color: '#0f766e', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold cursor-pointer transition-colors"
               >
                 <Upload size={14} /> Import Excel
               </button>
@@ -456,7 +457,11 @@ export default function ComplianceVaultTab({
               <button
                 type="button"
                 onClick={() => setDraftsOpen(true)}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '8px 12px', borderRadius: 8, border: '1px solid #cbd5e1', background: drafts.length > 0 ? '#fffbeb' : 'transparent', color: drafts.length > 0 ? '#92400e' : 'inherit', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-solid text-xs font-semibold cursor-pointer transition-colors ${
+                  drafts.length > 0
+                    ? 'border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800'
+                    : 'border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)]'
+                }`}
               >
                 <FileText size={14} /> Saved Drafts ({drafts.length})
               </button>
@@ -465,7 +470,9 @@ export default function ComplianceVaultTab({
               <button
                 type="button"
                 onClick={openNew}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 8, border: 'none', background: isContracts ? '#4f46e5' : '#0f766e', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-0 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors ${
+                  isContracts ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-teal-700 hover:bg-teal-800'
+                }`}
               >
                 <Plus size={14} /> {isContracts ? 'Add Contract / Policy' : 'Add License / Compliance'}
               </button>
@@ -475,45 +482,45 @@ export default function ComplianceVaultTab({
         </div>
 
         {filteredItems.length === 0 ? (
-          <div style={{ padding: 28, textAlign: 'center', color: 'var(--spc-view-muted, #64748b)', fontSize: 13 }}>
+          <div className="p-10 text-center rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 text-[var(--spc-view-muted,#64748b)] text-[13px]">
             No {isContracts ? 'contracts or policies' : 'licenses or compliance records'} found.
           </div>
         ) : (
-          <div style={{ border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10, overflow: 'hidden' }}>
-            <div style={vaultView.props.view === 'tiles' ? { overflow: 'visible' } : { overflow: 'auto', maxHeight: 'calc(100vh - 330px)', minHeight: 200 }}>
+          <div className="border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl overflow-hidden">
+            <div className={vaultView.props.view === 'tiles' ? 'overflow-visible' : 'overflow-auto max-h-[calc(100vh-330px)] min-h-[200px]'}>
               <MobileTableView {...vaultView.props}>
-              <table data-column-resize-managed="true" style={{ tableLayout: 'fixed', width: '100%', minWidth: totalTableMinWidth, borderCollapse: 'collapse', fontSize: 12 }}>
+              <table data-column-resize-managed="true" className="table-fixed w-full border-collapse text-xs" style={{ minWidth: totalTableMinWidth }}>
                 <thead>
-                  <tr style={{ textAlign: 'left', color: 'var(--spc-view-muted, #64748b)' }}>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.title, minWidth: VAULT_MIN_WIDTHS.title }}>
+                  <tr className="bg-[var(--spc-view-raised,#f8fafc)] text-left text-[11px] font-semibold uppercase tracking-wider text-[var(--spc-view-muted,#64748b)]">
+                    <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: colWidths.title, minWidth: VAULT_MIN_WIDTHS.title }}>
                       Title &amp; Category
                       <ColumnResizer colKey="title" isResizing={resizingCol === 'title'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.ref, minWidth: VAULT_MIN_WIDTHS.ref }}>
+                    <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: colWidths.ref, minWidth: VAULT_MIN_WIDTHS.ref }}>
                       Ref # / Authority
                       <ColumnResizer colKey="ref" isResizing={resizingCol === 'ref'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.branch, minWidth: VAULT_MIN_WIDTHS.branch }}>
+                    <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: colWidths.branch, minWidth: VAULT_MIN_WIDTHS.branch }}>
                       Branch / Owner
                       <ColumnResizer colKey="branch" isResizing={resizingCol === 'branch'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.expiry, minWidth: VAULT_MIN_WIDTHS.expiry }}>
+                    <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: colWidths.expiry, minWidth: VAULT_MIN_WIDTHS.expiry }}>
                       Expiry Date (IST)
                       <ColumnResizer colKey="expiry" isResizing={resizingCol === 'expiry'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', textAlign: 'right', width: colWidths.value, minWidth: VAULT_MIN_WIDTHS.value }}>
+                    <th className="px-3 py-2.5 text-right" style={{ ...STICKY_TH_BASE_STYLE, width: colWidths.value, minWidth: VAULT_MIN_WIDTHS.value }}>
                       Value / Est. Fee
                       <ColumnResizer colKey="value" isResizing={resizingCol === 'value'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.updated, minWidth: VAULT_MIN_WIDTHS.updated }}>
+                    <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: colWidths.updated, minWidth: VAULT_MIN_WIDTHS.updated }}>
                       Updated By &amp; Time (IST)
                       <ColumnResizer colKey="updated" isResizing={resizingCol === 'updated'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', textAlign: 'center', width: colWidths.health, minWidth: VAULT_MIN_WIDTHS.health }}>
+                    <th className="px-3 py-2.5 text-center" style={{ ...STICKY_TH_BASE_STYLE, width: colWidths.health, minWidth: VAULT_MIN_WIDTHS.health }}>
                       Health
                       <ColumnResizer colKey="health" isResizing={resizingCol === 'health'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', textAlign: 'right', minWidth: VAULT_MIN_WIDTHS.actions }}>
+                    <th className="px-3 py-2.5 text-right" style={{ ...STICKY_TH_BASE_STYLE, minWidth: VAULT_MIN_WIDTHS.actions }}>
                       Actions
                     </th>
                   </tr>
@@ -522,55 +529,58 @@ export default function ComplianceVaultTab({
                   {pagedItems.map((it) => {
                   const histCount = renewals.filter((r) => r.item_id === it.id).length;
                   return (
-                    <tr key={it.id} style={{ borderBottom: '1px solid var(--spc-view-border, #e2e8f0)' }}>
-                      <td style={{ padding: '9px 10px' }}>
-                        <div style={{ fontWeight: 700, color: 'var(--spc-view-ink, #0f172a)' }}>{it.title}</div>
-                        <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)' }}>
+                    <tr key={it.id} className="border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)] hover:bg-[var(--spc-view-info-bg,#f8fafc)] transition-colors">
+                      <td className="px-3 py-2.5">
+                        <div className="font-semibold text-[var(--spc-view-text,#0f172a)]">{it.title}</div>
+                        <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-0.5">
                           {it.category} · {it.renewal_frequency}
                           {it.auto_renew ? ' · Auto-Renew' : ''}
                           {it.notice_period_days ? ` · Notice ${it.notice_period_days}d` : ''}
                         </div>
                       </td>
-                      <td style={{ padding: '9px 10px' }}>
-                        <div style={{ fontWeight: 600 }}>{it.reference_number || '—'}</div>
-                        <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)' }}>{it.counterparty_name || it.issuing_authority || '—'}</div>
+                      <td className="px-3 py-2.5">
+                        <div className="font-semibold text-[var(--spc-view-text,#0f172a)] tabular-nums">{it.reference_number || '—'}</div>
+                        <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-0.5">{it.counterparty_name || it.issuing_authority || '—'}</div>
                       </td>
-                      <td style={{ padding: '9px 10px' }}>
-                        <div>{branchLabel(it.branch_name, branches)}</div>
-                        <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)' }}>{it.owner_name || it.owner_email || 'Unassigned'}</div>
+                      <td className="px-3 py-2.5">
+                        <div className="font-medium text-[var(--spc-view-text,#0f172a)]">{branchLabel(it.branch_name, branches)}</div>
+                        <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-0.5">{it.owner_name || it.owner_email || 'Unassigned'}</div>
                       </td>
-                      <td style={{ padding: '9px 10px' }}>
-                        <div style={{ fontWeight: 700 }}>{formatISTDate(it.expiry_date)}</div>
+                      <td className="px-3 py-2.5">
+                        <div className="font-semibold text-[var(--spc-view-text,#0f172a)] tabular-nums">{formatISTDate(it.expiry_date)}</div>
                         {isContracts && it.lock_in_date && (
-                          <div style={{ fontSize: 10, color: '#64748b' }}>Lock-in: {formatISTDate(it.lock_in_date)}</div>
+                          <div className="text-[10px] text-[var(--spc-view-muted,#64748b)] tabular-nums">Lock-in: {formatISTDate(it.lock_in_date)}</div>
                         )}
                         {isContracts && it.escalation_date && (
-                          <div style={{ fontSize: 10, color: '#b45309' }}>Escalation: {formatISTDate(it.escalation_date)}</div>
+                          <div className="text-[10px] text-amber-700 tabular-nums">Escalation: {formatISTDate(it.escalation_date)}</div>
                         )}
                       </td>
-                      <td style={{ padding: '9px 10px', textAlign: 'right' }}>
-                        <div>{Number(it.contract_value || 0) > 0 ? formatINR(it.contract_value) : '—'}</div>
+                      <td className="px-3 py-2.5 text-right tabular-nums">
+                        <div className="font-semibold text-[var(--spc-view-text,#0f172a)]">{Number(it.contract_value || 0) > 0 ? formatINR(it.contract_value) : '—'}</div>
                         {Number(it.renewal_fee_estimate || 0) > 0 && (
-                          <div style={{ fontSize: 10, color: '#64748b' }}>Renew: {formatINR(it.renewal_fee_estimate)}</div>
+                          <div className="text-[10px] text-[var(--spc-view-muted,#64748b)]">Renew: {formatINR(it.renewal_fee_estimate)}</div>
                         )}
                       </td>
-                      <td style={{ padding: '9px 10px', fontSize: 11 }}>
-                        <div style={{ fontWeight: 600 }}>{it.updated_by_name || it.created_by_name || 'Admin'}</div>
-                        <div style={{ fontSize: 10, color: '#64748b', whiteSpace: 'nowrap' }}>{formatISTDateTime(it.updated_at || it.created_at)}</div>
+                      <td className="px-3 py-2.5 text-[11px]">
+                        <div className="font-semibold text-[var(--spc-view-text,#0f172a)]">{it.updated_by_name || it.created_by_name || 'Admin'}</div>
+                        <div className="text-[10px] text-[var(--spc-view-muted,#64748b)] whitespace-nowrap tabular-nums">{formatISTDateTime(it.updated_at || it.created_at)}</div>
                       </td>
-                      <td style={{ padding: '9px 10px', textAlign: 'center' }}>
-                        <span style={{ display: 'inline-block', padding: '3px 9px', borderRadius: 99, fontSize: 11, fontWeight: 700, background: it.health.bg, color: it.health.color, border: `1px solid ${it.health.border}` }}>
+                      <td className="px-3 py-2.5 text-center">
+                        <span
+                          className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold border border-solid whitespace-nowrap"
+                          style={{ background: it.health.bg, color: it.health.color, borderColor: it.health.border }}
+                        >
                           {it.health.label}
                         </span>
                       </td>
-                      <td style={{ padding: '9px 10px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      <td className="px-3 py-2.5 text-right whitespace-nowrap">
                         {it.document_path && (
-                          <button type="button" onClick={() => handleOpenDoc(it.document_path)} title={`Open ${it.document_name || 'Document'}`} style={{ padding: '4px 7px', borderRadius: 6, border: '1px solid #cbd5e1', background: 'transparent', cursor: 'pointer', marginRight: 4 }}>
+                          <button type="button" onClick={() => handleOpenDoc(it.document_path)} title={`Open ${it.document_name || 'Document'}`} className="px-2 py-1 rounded-lg border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] cursor-pointer mr-1 transition-colors">
                             <ExternalLink size={12} />
                           </button>
                         )}
                         {histCount > 0 && (
-                          <button type="button" onClick={() => setHistoryItem(it)} title="Renewal History" style={{ padding: '4px 7px', borderRadius: 6, border: '1px solid #cbd5e1', background: 'transparent', cursor: 'pointer', marginRight: 4, fontSize: 11 }}>
+                          <button type="button" onClick={() => setHistoryItem(it)} title="Renewal History" className="px-2 py-1 rounded-lg border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] cursor-pointer mr-1 text-[11px] transition-colors">
                             <History size={12} />
                           </button>
                         )}
@@ -587,9 +597,9 @@ export default function ComplianceVaultTab({
                                 newDocumentName: '',
                                 remarks: '',
                               })}
-                              style={{ padding: '4px 9px', borderRadius: 6, border: '1px solid #0f766e', background: '#f0fdfa', color: '#0f766e', fontSize: 11, fontWeight: 700, cursor: 'pointer', marginRight: 4 }}
+                              className="px-2.5 py-1 rounded-lg border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-[11px] font-semibold cursor-pointer mr-1 transition-colors"
                             >
-                              <RefreshCw size={11} style={{ marginRight: 3, verticalAlign: 'middle' }} /> Renew
+                              <RefreshCw size={11} className="mr-1 align-middle inline" /> Renew
                             </button>
                             <button
                               type="button"
@@ -597,7 +607,7 @@ export default function ComplianceVaultTab({
                                 setModalItem({ ...it });
                               }}
                               title="Edit Record"
-                              style={{ padding: '4px 7px', borderRadius: 6, border: '1px solid #cbd5e1', background: 'transparent', cursor: 'pointer', marginRight: 4 }}
+                              className="px-2 py-1 rounded-lg border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] cursor-pointer mr-1 transition-colors"
                             >
                               <Edit3 size={12} />
                             </button>
@@ -613,7 +623,7 @@ export default function ComplianceVaultTab({
                                   onToast(res.error || 'Could not snooze.', 'error');
                                 }
                               }}
-                              style={{ padding: '4px 7px', borderRadius: 6, border: '1px solid #fde68a', background: '#fffbeb', color: '#b45309', cursor: 'pointer', marginRight: 4 }}
+                              className="px-2 py-1 rounded-lg border border-solid border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-700 cursor-pointer mr-1 transition-colors"
                             >
                               <Clock size={12} />
                             </button>
@@ -630,7 +640,7 @@ export default function ComplianceVaultTab({
                                   onToast(res.error || 'Could not archive record.', 'error');
                                 }
                               }}
-                              style={{ padding: '4px 7px', borderRadius: 6, border: '1px solid #fecaca', background: '#fef2f2', color: '#b91c1c', cursor: 'pointer' }}
+                              className="px-2 py-1 rounded-lg border border-solid border-red-200 bg-red-50 hover:bg-red-100 text-red-700 cursor-pointer transition-colors"
                             >
                               <Trash2 size={12} />
                             </button>
@@ -644,34 +654,38 @@ export default function ComplianceVaultTab({
               </table>
               </MobileTableView>
             </div>
-            <StandardTablePagination
-              currentPage={currentPage}
-              totalRecords={totalRecords}
-              pageSize={pageSize}
-              onPageChange={onPageChange}
-              onPageSizeChange={onPageSizeChange}
-            />
+            <div className="border-0 border-t border-solid border-[var(--spc-view-border,#e2e8f0)] px-3 py-1">
+              <StandardTablePagination
+                currentPage={currentPage}
+                totalRecords={totalRecords}
+                pageSize={pageSize}
+                onPageChange={onPageChange}
+                onPageSizeChange={onPageSizeChange}
+              />
+            </div>
           </div>
         )}
       </div>
 
       {/* Add / Edit Item Modal */}
       {modalItem && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <form onSubmit={handleSave} style={{ background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)', borderRadius: 14, width: '100%', maxWidth: 720, maxHeight: '90vh', overflowY: 'auto', padding: 20 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>
+        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px] z-[1000] flex items-center justify-center p-4">
+          <form onSubmit={handleSave} className="bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl shadow-2xl w-full max-w-[740px] max-h-[90vh] overflow-y-auto p-6">
+            <div className="flex justify-between items-center pb-3.5 mb-3.5 border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)]">
+              <h3 className="m-0 text-base font-extrabold tracking-tight">
                 {modalItem.id ? 'Edit Record' : isContracts ? 'Add Contract / Policy / Subscription' : 'Add License / Statutory Compliance'}
               </h3>
-              <button type="button" onClick={() => setModalItem(null)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
+              <button type="button" onClick={() => setModalItem(null)} className="w-8 h-8 rounded-lg inline-flex items-center justify-center bg-transparent hover:bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#64748b)] border-0 cursor-pointer transition-colors"><X size={18} /></button>
             </div>
-            <div style={{ marginBottom: 12, padding: '6px 10px', borderRadius: 8, background: isContracts ? '#eef2ff' : '#f0fdfa', border: isContracts ? '1px solid #c7d2fe' : '1px solid #99f6e4', color: isContracts ? '#3730a3' : '#115e59', fontSize: 11, fontWeight: 600 }}>
+            <div className={`mb-4 px-3 py-2 rounded-xl border border-solid text-xs font-semibold ${
+              isContracts ? 'bg-indigo-50/80 border-indigo-200 text-indigo-800' : 'bg-teal-50/80 border-teal-200 text-teal-800'
+            }`}>
               {formProfile.badge}
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10, marginBottom: 12 }}>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3.5 mb-4">
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Record Type</label>
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Record Type</label>
                 <select
                   value={modalItem.record_kind}
                   onChange={(e) => {
@@ -696,7 +710,7 @@ export default function ComplianceVaultTab({
                       };
                     });
                   }}
-                  style={inputStyle}
+                  className={fullInputClass}
                 >
                   {isContracts ? (
                     <>
@@ -715,10 +729,10 @@ export default function ComplianceVaultTab({
                 </select>
               </div>
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                  <label style={{ fontSize: 11, fontWeight: 700 }}>Category ({categories.length})</label>
+                <div className="flex justify-between items-center gap-1.5 mb-1">
+                  <label className="text-[11px] font-semibold text-[var(--spc-view-muted,#475569)]">Category ({categories.length})</label>
                   {canWrite && (
-                    <span style={{ fontSize: 10, color: '#0f766e', fontWeight: 700 }}>+ Add &amp; Sync inside list</span>
+                    <span className="text-[10px] text-teal-700 font-semibold">+ Add &amp; Sync inside list</span>
                   )}
                 </div>
                 <CategorySearchPicker
@@ -732,15 +746,15 @@ export default function ComplianceVaultTab({
                 />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>{formProfile.titleLabel}</label>
-                <input required value={modalItem.title} onChange={(e) => setModalItem((p) => ({ ...p, title: e.target.value }))} placeholder={formProfile.titlePlaceholder} style={inputStyle} />
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">{formProfile.titleLabel}</label>
+                <input required value={modalItem.title} onChange={(e) => setModalItem((p) => ({ ...p, title: e.target.value }))} placeholder={formProfile.titlePlaceholder} className={fullInputClass} />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>{formProfile.refLabel}</label>
-                <input value={modalItem.reference_number || ''} onChange={(e) => setModalItem((p) => ({ ...p, reference_number: e.target.value }))} placeholder={formProfile.refPlaceholder} style={inputStyle} />
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">{formProfile.refLabel}</label>
+                <input value={modalItem.reference_number || ''} onChange={(e) => setModalItem((p) => ({ ...p, reference_number: e.target.value }))} placeholder={formProfile.refPlaceholder} className={fullInputClass} />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>{formProfile.partyLabel}</label>
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">{formProfile.partyLabel}</label>
                 <input
                   value={formProfile.partyField === 'counterparty_name' ? (modalItem.counterparty_name || '') : (modalItem.issuing_authority || '')}
                   onChange={(e) =>
@@ -751,59 +765,59 @@ export default function ComplianceVaultTab({
                     )
                   }
                   placeholder={formProfile.partyPlaceholder}
-                  style={inputStyle}
+                  className={fullInputClass}
                 />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Branch / Plant / Entity</label>
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Branch / Plant / Entity</label>
                 <ComplianceBranch branches={branches} value={modalItem.branch_name}
                   onChange={name => setModalItem(prev => ({ ...prev, branch_name: name }))} />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>{formProfile.issueDateLabel}</label>
-                <input type="date" value={modalItem.issue_date || ''} onChange={(e) => setModalItem((p) => ({ ...p, issue_date: e.target.value }))} style={inputStyle} />
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">{formProfile.issueDateLabel}</label>
+                <input type="date" value={modalItem.issue_date || ''} onChange={(e) => setModalItem((p) => ({ ...p, issue_date: e.target.value }))} className={fullInputClass} />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>{formProfile.expiryDateLabel}</label>
-                <input type="date" value={modalItem.expiry_date || ''} onChange={(e) => setModalItem((p) => ({ ...p, expiry_date: e.target.value }))} style={inputStyle} />
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">{formProfile.expiryDateLabel}</label>
+                <input type="date" value={modalItem.expiry_date || ''} onChange={(e) => setModalItem((p) => ({ ...p, expiry_date: e.target.value }))} className={fullInputClass} />
                 {suggestedExpiry && suggestedExpiry !== modalItem.expiry_date && (
                   <button
                     type="button"
                     onClick={() => setModalItem((p) => ({ ...p, expiry_date: suggestedExpiry }))}
-                    style={{ marginTop: 3, padding: '2px 7px', borderRadius: 6, border: '1px solid #c7d2fe', background: '#eef2ff', color: '#3730a3', fontSize: 10, fontWeight: 700, cursor: 'pointer' }}
+                    className="mt-1 px-2 py-0.5 rounded-md border border-solid border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[10px] font-semibold cursor-pointer transition-colors"
                   >
                     Auto-fill {formatISTDate(suggestedExpiry)} ({modalItem.renewal_frequency})
                   </button>
                 )}
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Renewal Frequency</label>
-                <select value={modalItem.renewal_frequency || 'ANNUAL'} onChange={(e) => setModalItem((p) => ({ ...p, renewal_frequency: e.target.value }))} style={inputStyle}>
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Renewal Frequency</label>
+                <select value={modalItem.renewal_frequency || 'ANNUAL'} onChange={(e) => setModalItem((p) => ({ ...p, renewal_frequency: e.target.value }))} className={fullInputClass}>
                   {['MONTHLY', 'QUARTERLY', 'HALF_YEARLY', 'ANNUAL', 'BIENNIAL', 'TRIENNIAL', 'ONE_TIME', 'CUSTOM'].map((f) => <option key={f} value={f}>{f}</option>)}
                 </select>
               </div>
               {(formProfile.showRentDates || Boolean(modalItem.lock_in_date || modalItem.escalation_date)) && (
                 <>
                   <div>
-                    <label style={{ fontSize: 11, fontWeight: 700 }}>{formProfile.lockInLabel}</label>
-                    <input type="date" value={modalItem.lock_in_date || ''} onChange={(e) => setModalItem((p) => ({ ...p, lock_in_date: e.target.value }))} style={inputStyle} />
+                    <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">{formProfile.lockInLabel}</label>
+                    <input type="date" value={modalItem.lock_in_date || ''} onChange={(e) => setModalItem((p) => ({ ...p, lock_in_date: e.target.value }))} className={fullInputClass} />
                   </div>
                   <div>
-                    <label style={{ fontSize: 11, fontWeight: 700 }}>{formProfile.escalationLabel}</label>
-                    <input type="date" value={modalItem.escalation_date || ''} onChange={(e) => setModalItem((p) => ({ ...p, escalation_date: e.target.value }))} style={inputStyle} />
+                    <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">{formProfile.escalationLabel}</label>
+                    <input type="date" value={modalItem.escalation_date || ''} onChange={(e) => setModalItem((p) => ({ ...p, escalation_date: e.target.value }))} className={fullInputClass} />
                   </div>
                 </>
               )}
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>{formProfile.valueLabel}</label>
-                <input type="number" min="0" value={modalItem.contract_value || 0} onChange={(e) => setModalItem((p) => ({ ...p, contract_value: Number(e.target.value || 0) }))} style={inputStyle} />
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">{formProfile.valueLabel}</label>
+                <input type="number" min="0" value={modalItem.contract_value || 0} onChange={(e) => setModalItem((p) => ({ ...p, contract_value: Number(e.target.value || 0) }))} className={fullInputClass} />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>{formProfile.feeLabel}</label>
-                <input type="number" min="0" value={modalItem.renewal_fee_estimate || 0} onChange={(e) => setModalItem((p) => ({ ...p, renewal_fee_estimate: Number(e.target.value || 0) }))} style={inputStyle} />
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">{formProfile.feeLabel}</label>
+                <input type="number" min="0" value={modalItem.renewal_fee_estimate || 0} onChange={(e) => setModalItem((p) => ({ ...p, renewal_fee_estimate: Number(e.target.value || 0) }))} className={fullInputClass} />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Responsible Owner</label>
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Responsible Owner</label>
                 <EmployeeSearchPicker
                   employees={employees}
                   userId={modalItem.owner_user_id || null}
@@ -823,7 +837,7 @@ export default function ComplianceVaultTab({
                 />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Escalation Manager</label>
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Escalation Manager</label>
                 <EmployeeSearchPicker
                   employees={employees}
                   userId={modalItem.escalation_user_id || null}
@@ -844,19 +858,19 @@ export default function ComplianceVaultTab({
               </div>
               {(formProfile.showNoticePeriod || (modalItem.notice_period_days !== undefined && Number(modalItem.notice_period_days) !== 30)) && (
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 700 }}>Notice Period (Days)</label>
-                  <input type="number" min="0" max="365" value={modalItem.notice_period_days ?? 30} onChange={(e) => setModalItem((p) => ({ ...p, notice_period_days: Number(e.target.value || 0) }))} style={inputStyle} />
+                  <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Notice Period (Days)</label>
+                  <input type="number" min="0" max="365" value={modalItem.notice_period_days ?? 30} onChange={(e) => setModalItem((p) => ({ ...p, notice_period_days: Number(e.target.value || 0) }))} className={fullInputClass} />
                 </div>
               )}
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Reminder Alerts (Days Before)</label>
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Reminder Alerts (Days Before)</label>
                 <input
                   value={Array.isArray(modalItem.reminder_days) ? modalItem.reminder_days.join(', ') : (modalItem.reminder_days ?? '60, 30, 15, 7, 1')}
                   onChange={(e) => setModalItem((p) => ({ ...p, reminder_days: e.target.value }))}
                   placeholder="60, 30, 15, 7, 1"
-                  style={inputStyle}
+                  className={fullInputClass}
                 />
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
+                <div className="flex flex-wrap gap-1 mt-1.5">
                   {[
                     { label: 'Standard', val: [60, 30, 15, 7, 1] },
                     { label: '30/15/7/1', val: [30, 15, 7, 1] },
@@ -866,21 +880,21 @@ export default function ComplianceVaultTab({
                       key={p.label}
                       type="button"
                       onClick={() => setModalItem((prev) => ({ ...prev, reminder_days: p.val }))}
-                      style={{ padding: '1px 6px', borderRadius: 5, border: '1px solid #cbd5e1', background: '#f8fafc', fontSize: 10, fontWeight: 600, cursor: 'pointer', color: '#334155' }}
+                      className="px-2 py-0.5 rounded-md border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)] hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 text-[10px] font-semibold cursor-pointer text-[var(--spc-view-muted,#334155)] transition-colors"
                     >
                       {p.label}
                     </button>
                   ))}
                 </div>
                 {unsupportedReminderDays.length > 0 && (
-                  <div style={{ fontSize: 10, color: '#b45309', fontWeight: 600, marginTop: 3 }}>
+                  <div className="text-[10px] text-amber-700 font-semibold mt-1">
                     Note: Automated alerts fire on stages 60, 30, 15, 7, 1 days before expiry ({unsupportedReminderDays.join(', ')} unsupported).
                   </div>
                 )}
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Workflow Status</label>
-                <select value={modalItem.workflow_status || 'ACTIVE'} onChange={(e) => setModalItem((p) => ({ ...p, workflow_status: e.target.value }))} style={inputStyle}>
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Workflow Status</label>
+                <select value={modalItem.workflow_status || 'ACTIVE'} onChange={(e) => setModalItem((p) => ({ ...p, workflow_status: e.target.value }))} className={fullInputClass}>
                   <option value="ACTIVE">Active</option>
                   <option value="RENEWAL_IN_PROGRESS">Renewal In-Progress</option>
                   <option value="SNOOZED">Snoozed Alerts</option>
@@ -889,46 +903,46 @@ export default function ComplianceVaultTab({
               </div>
               {modalItem.workflow_status === 'SNOOZED' && (
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 700 }}>Snooze Alerts Until</label>
-                  <input type="date" value={modalItem.snoozed_until || ''} onChange={(e) => setModalItem((p) => ({ ...p, snoozed_until: e.target.value }))} style={inputStyle} />
+                  <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Snooze Alerts Until</label>
+                  <input type="date" value={modalItem.snoozed_until || ''} onChange={(e) => setModalItem((p) => ({ ...p, snoozed_until: e.target.value }))} className={fullInputClass} />
                 </div>
               )}
-              <div style={{ display: 'flex', alignItems: 'center', paddingTop: 18 }}>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+              <div className="flex items-center pt-5">
+                <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
                   <input type="checkbox" checked={Boolean(modalItem.auto_renew)} onChange={(e) => setModalItem((p) => ({ ...p, auto_renew: e.target.checked }))} />
                   Auto-Renew Clause
                 </label>
               </div>
             </div>
 
-            <div style={{ marginBottom: 12, padding: 10, borderRadius: 8, border: '1px dashed var(--spc-view-border, #cbd5e1)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-              <div style={{ fontSize: 12 }}>
-                <strong>Certificate / Contract PDF Proof:</strong> {modalItem.document_name || 'No file attached'}
+            <div className="mb-4 p-3 rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/60 flex items-center justify-between flex-wrap gap-2">
+              <div className="text-xs">
+                <strong>Certificate / Contract PDF Proof:</strong> <span className="text-[var(--spc-view-muted,#64748b)]">{modalItem.document_name || 'No file attached'}</span>
               </div>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '6px 11px', borderRadius: 7, background: '#f1f5f9', color: '#0f172a', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-text,#0f172a)] text-xs font-semibold cursor-pointer transition-colors">
                 <Upload size={13} /> {uploading ? 'Uploading...' : 'Upload PDF / Image'}
-                <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" style={{ display: 'none' }} onChange={(e) => handleUploadProof(e.target.files?.[0], 'item')} />
+                <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" className="hidden" onChange={(e) => handleUploadProof(e.target.files?.[0], 'item')} />
               </label>
             </div>
 
-            <div style={{ marginBottom: 14 }}>
-              <label style={{ fontSize: 11, fontWeight: 700 }}>Notes / Terms</label>
-              <textarea rows={2} value={modalItem.notes || ''} onChange={(e) => setModalItem((p) => ({ ...p, notes: e.target.value }))} placeholder={formProfile.notesPlaceholder} style={inputStyle} />
+            <div className="mb-5">
+              <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Notes / Terms</label>
+              <textarea rows={2} value={modalItem.notes || ''} onChange={(e) => setModalItem((p) => ({ ...p, notes: e.target.value }))} placeholder={formProfile.notesPlaceholder} className={fullInputClass} />
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
-              <button type="button" onClick={() => setModalItem(null)} style={{ padding: '7px 14px', borderRadius: 8, border: '1px solid #cbd5e1', background: 'transparent', cursor: 'pointer', fontSize: 12 }}>Cancel</button>
+            <div className="flex justify-end gap-2.5 flex-wrap pt-3.5 border-0 border-t border-solid border-[var(--spc-view-border,#e2e8f0)]">
+              <button type="button" onClick={() => setModalItem(null)} className="px-4 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] cursor-pointer text-xs font-semibold transition-colors">Cancel</button>
               {!modalItem.id && (
                 <button
                   type="button"
                   disabled={uploading || saving}
                   onClick={handleSaveDraft}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '7px 14px', borderRadius: 8, border: '1px solid #d97706', background: '#fffbeb', color: '#92400e', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-solid border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold cursor-pointer transition-colors"
                 >
                   <FileText size={14} /> Save Draft
                 </button>
               )}
-              <button type="submit" disabled={saving || uploading} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '7px 16px', borderRadius: 8, border: 'none', background: '#0f766e', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+              <button type="submit" disabled={saving || uploading} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border-0 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors">
                 <Save size={14} /> {saving ? 'Saving...' : 'Save Record'}
               </button>
             </div>
@@ -938,36 +952,36 @@ export default function ComplianceVaultTab({
 
       {/* Saved Drafts Drawer/Modal */}
       {draftsOpen && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', zIndex: 1050, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)', borderRadius: 14, width: '100%', maxWidth: 580, maxHeight: '85vh', overflowY: 'auto', padding: 20 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800 }}>
+        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px] z-[1050] flex items-center justify-center p-4">
+          <div className="bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl shadow-2xl w-full max-w-[600px] max-h-[85vh] overflow-y-auto p-6">
+            <div className="flex justify-between items-center pb-3.5 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)]">
+              <h3 className="m-0 text-base font-extrabold tracking-tight">
                 Saved {isContracts ? 'Contract' : 'License'} Drafts ({drafts.length})
               </h3>
-              <button type="button" onClick={() => setDraftsOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
+              <button type="button" onClick={() => setDraftsOpen(false)} className="w-8 h-8 rounded-lg inline-flex items-center justify-center bg-transparent hover:bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#64748b)] border-0 cursor-pointer"><X size={18} /></button>
             </div>
             {drafts.length === 0 ? (
-              <div style={{ padding: 24, textAlign: 'center', fontSize: 12, color: '#64748b' }}>
+              <div className="p-8 text-center rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 text-xs text-[var(--spc-view-muted,#64748b)]">
                 No saved drafts yet. Click &quot;Save Draft&quot; inside the form anytime to continue later.
               </div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div className="flex flex-col gap-2.5">
                 {drafts.map((d) => (
-                  <div key={d._draftId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 10, border: '1px solid var(--spc-view-border, #e2e8f0)', background: 'var(--spc-view-bg, #f8fafc)' }}>
+                  <div key={d._draftId} className="flex justify-between items-center gap-3 px-3.5 py-3 rounded-xl border border-solid border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-raised,#f8fafc)]">
                     <div>
-                      <div style={{ fontWeight: 700, fontSize: 13 }}>{d._draftLabel || d.title || 'Untitled Draft'}</div>
-                      <div style={{ fontSize: 11, color: '#64748b' }}>
+                      <div className="font-semibold text-[13px]">{d._draftLabel || d.title || 'Untitled Draft'}</div>
+                      <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-0.5">
                         {d.category || '—'} · {d.branch_name || 'Head Office'} · Saved {formatISTDateTime(d._savedAt)}
                       </div>
                     </div>
-                    <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                    <div className="flex gap-1.5 shrink-0">
                       <button
                         type="button"
                         onClick={() => {
                           setModalItem({ ...d });
                           setDraftsOpen(false);
                         }}
-                        style={{ padding: '5px 11px', borderRadius: 7, border: 'none', background: '#0f766e', color: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                        className="px-3 py-1.5 rounded-lg border-0 bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-semibold cursor-pointer transition-colors"
                       >
                         Resume
                       </button>
@@ -975,7 +989,7 @@ export default function ComplianceVaultTab({
                         type="button"
                         title="Delete Draft"
                         onClick={() => setDrafts(deleteComplianceDraft(tenantId, draftScope, d._draftId))}
-                        style={{ padding: '5px 8px', borderRadius: 7, border: '1px solid #fecaca', background: '#fef2f2', color: '#b91c1c', cursor: 'pointer' }}
+                        className="px-2 py-1.5 rounded-lg border border-solid border-red-200 bg-red-50 hover:bg-red-100 text-red-700 cursor-pointer transition-colors"
                       >
                         <Trash2 size={12} />
                       </button>
@@ -990,38 +1004,38 @@ export default function ComplianceVaultTab({
 
       {/* 1-Click Renew Modal */}
       {renewModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <form onSubmit={handleRenewSubmit} style={{ background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)', borderRadius: 14, width: '100%', maxWidth: 460, padding: 20 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800 }}>Renew — {renewModal.item.title}</h3>
-              <button type="button" onClick={() => setRenewModal(null)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
+        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px] z-[1000] flex items-center justify-center p-4">
+          <form onSubmit={handleRenewSubmit} className="bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl shadow-2xl w-full max-w-[480px] p-6">
+            <div className="flex justify-between items-center pb-3.5 mb-3.5 border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)]">
+              <h3 className="m-0 text-[15px] font-extrabold tracking-tight">Renew — {renewModal.item.title}</h3>
+              <button type="button" onClick={() => setRenewModal(null)} className="w-8 h-8 rounded-lg inline-flex items-center justify-center bg-transparent hover:bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#64748b)] border-0 cursor-pointer"><X size={18} /></button>
             </div>
-            <div style={{ fontSize: 11, color: '#64748b', marginBottom: 10 }}>
-              Previous Expiry: <strong>{formatISTDate(renewModal.item.expiry_date)}</strong> (Old certificate is automatically preserved in Renewal History).
+            <div className="px-3 py-2 rounded-xl bg-[var(--spc-view-raised,#f8fafc)] border border-solid border-[var(--spc-view-border,#e2e8f0)] text-xs text-[var(--spc-view-muted,#64748b)] mb-4">
+              Previous Expiry: <strong className="text-[var(--spc-view-text,#0f172a)]">{formatISTDate(renewModal.item.expiry_date)}</strong> (Old certificate is automatically preserved in Renewal History).
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div className="flex flex-col gap-3">
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>New Expiry Date *</label>
-                <input required type="date" value={renewModal.newExpiryDate} onChange={(e) => setRenewModal((p) => ({ ...p, newExpiryDate: e.target.value }))} style={inputStyle} />
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">New Expiry Date *</label>
+                <input required type="date" value={renewModal.newExpiryDate} onChange={(e) => setRenewModal((p) => ({ ...p, newExpiryDate: e.target.value }))} className={fullInputClass} />
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 700 }}>Renewal Cost (₹)</label>
-                  <input type="number" min="0" value={renewModal.renewalCost} onChange={(e) => setRenewModal((p) => ({ ...p, renewalCost: e.target.value }))} style={inputStyle} />
+                  <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Renewal Cost (₹)</label>
+                  <input type="number" min="0" value={renewModal.renewalCost} onChange={(e) => setRenewModal((p) => ({ ...p, renewalCost: e.target.value }))} className={fullInputClass} />
                 </div>
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 700 }}>Payment / Challan Ref</label>
-                  <input value={renewModal.paymentReference} onChange={(e) => setRenewModal((p) => ({ ...p, paymentReference: e.target.value }))} style={inputStyle} />
+                  <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Payment / Challan Ref</label>
+                  <input value={renewModal.paymentReference} onChange={(e) => setRenewModal((p) => ({ ...p, paymentReference: e.target.value }))} className={fullInputClass} />
                 </div>
               </div>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 10px', borderRadius: 8, border: '1px dashed #cbd5e1', cursor: 'pointer', fontSize: 12 }}>
+              <label className="inline-flex items-center gap-2 px-3 py-2.5 rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)] hover:bg-[var(--spc-view-info-bg,#f1f5f9)] cursor-pointer text-xs font-medium transition-colors">
                 <Upload size={13} /> {renewModal.newDocumentName || (uploading ? 'Uploading...' : 'Attach Renewed Certificate PDF')}
-                <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" style={{ display: 'none' }} onChange={(e) => handleUploadProof(e.target.files?.[0], 'renew')} />
+                <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" className="hidden" onChange={(e) => handleUploadProof(e.target.files?.[0], 'renew')} />
               </label>
-              <input placeholder="Renewal remarks" value={renewModal.remarks} onChange={(e) => setRenewModal((p) => ({ ...p, remarks: e.target.value }))} style={inputStyle} />
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
-                <button type="button" onClick={() => setRenewModal(null)} style={{ padding: '7px 12px', borderRadius: 8, border: '1px solid #cbd5e1', background: 'transparent', cursor: 'pointer', fontSize: 12 }}>Cancel</button>
-                <button type="submit" disabled={saving || uploading} style={{ padding: '7px 14px', borderRadius: 8, border: 'none', background: '#0f766e', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+              <input placeholder="Renewal remarks" value={renewModal.remarks} onChange={(e) => setRenewModal((p) => ({ ...p, remarks: e.target.value }))} className={fullInputClass} />
+              <div className="flex justify-end gap-2.5 pt-3 border-0 border-t border-solid border-[var(--spc-view-border,#e2e8f0)]">
+                <button type="button" onClick={() => setRenewModal(null)} className="px-4 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] cursor-pointer text-xs font-semibold">Cancel</button>
+                <button type="submit" disabled={saving || uploading} className="px-4 py-2 rounded-xl border-0 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors">
                   {saving ? 'Renewing...' : 'Confirm Renewal'}
                 </button>
               </div>
@@ -1032,23 +1046,23 @@ export default function ComplianceVaultTab({
 
       {/* Renewal Version History Modal */}
       {historyItem && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)', borderRadius: 14, width: '100%', maxWidth: 560, padding: 20 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800 }}>Renewal History — {historyItem.title}</h3>
-              <button type="button" onClick={() => setHistoryItem(null)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
+        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px] z-[1000] flex items-center justify-center p-4">
+          <div className="bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl shadow-2xl w-full max-w-[580px] p-6">
+            <div className="flex justify-between items-center pb-3.5 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)]">
+              <h3 className="m-0 text-[15px] font-extrabold tracking-tight">Renewal History — {historyItem.title}</h3>
+              <button type="button" onClick={() => setHistoryItem(null)} className="w-8 h-8 rounded-lg inline-flex items-center justify-center bg-transparent hover:bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#64748b)] border-0 cursor-pointer"><X size={18} /></button>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 360, overflowY: 'auto' }}>
+            <div className="flex flex-col gap-2.5 max-h-[380px] overflow-y-auto">
               {renewals.filter((r) => r.item_id === historyItem.id).map((h) => (
-                <div key={h.id} style={{ border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 9, padding: 10, fontSize: 12 }}>
-                  <div style={{ fontWeight: 700 }}>
-                    {formatISTDate(h.previous_expiry_date)} ➔ <span style={{ color: '#0f766e' }}>{formatISTDate(h.new_expiry_date)}</span>
+                <div key={h.id} className="border border-solid border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-raised,#f8fafc)]/60 rounded-xl p-3 text-xs">
+                  <div className="font-bold tabular-nums">
+                    {formatISTDate(h.previous_expiry_date)} ➔ <span className="text-teal-700">{formatISTDate(h.new_expiry_date)}</span>
                   </div>
-                  <div style={{ fontSize: 11, color: '#64748b', marginTop: 3 }}>
+                  <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-1 tabular-nums">
                     Cost: {formatINR(h.renewal_cost)} · Ref: {h.payment_reference || '—'} · By {h.renewed_by_name} ({formatISTDate(h.renewed_at)})
                   </div>
                   {h.previous_document_path && (
-                    <button type="button" onClick={() => handleOpenDoc(h.previous_document_path)} style={{ marginTop: 6, fontSize: 11, color: '#2563eb', background: 'none', border: 'none', cursor: 'pointer', padding: 0, textDecoration: 'underline' }}>
+                    <button type="button" onClick={() => handleOpenDoc(h.previous_document_path)} className="mt-2 text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 bg-transparent border-0 cursor-pointer p-0 underline">
                       View Archived Previous PDF ({h.previous_document_name || 'Document'})
                     </button>
                   )}

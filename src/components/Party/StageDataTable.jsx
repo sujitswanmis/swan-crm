@@ -1,6 +1,7 @@
 'use client';
 
-import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
+import { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
+import { PartyTable } from './PartyMasterDashboard';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import React, { useState, useMemo, useEffect } from 'react';
 import {
@@ -137,6 +138,8 @@ export default function StageDataTable({
   branches: providedBranches
 }) {
   const meta = STAGE_CONFIGS[stageId] || STAGE_CONFIGS.s01;
+  const stageText = 'color-mix(in srgb, ' + meta.badgeColor + ' 40%, var(--spc-view-text))';
+  const stageFill = 'color-mix(in srgb, ' + meta.badgeColor + ' 54%, #0f172a)';
   const isS07 = stageId === 's07';
   const isS07BulkEnabled = isS07 && canBulkManageS07 === true;
   const [tableView, setTableView] = useTableViewPreference('Party/StageDataTable-1');
@@ -630,16 +633,19 @@ export default function StageDataTable({
     if (stageId === 's01') {
       return (
         <div>
-          <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-            GSTIN: <span style={{ color: party.gstin ? '#60a5fa' : '#94a3b8' }}>{party.gstin || 'Not Provided'}</span>
+          <div className="font-semibold text-ink tabular-nums">
+            GSTIN:{' '}
+            <span className={party.gstin ? 'text-[var(--spc-view-info)] font-mono' : 'text-muted'}>
+              {party.gstin || 'Not Provided'}
+            </span>
           </div>
-          <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
+          <div className="text-[11.5px] text-muted mt-0.5">
             {party.source_lead_id ? (
-              <span style={{ color: '#38bdf8', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}>
+              <span className="text-[var(--spc-view-info)] inline-flex items-center gap-1">
                 <ExternalLink size={11} /> Lead Transferred (S00)
               </span>
             ) : (
-              <span style={{ color: '#94a3b8' }}>Direct Onboarding</span>
+              <span className="text-muted">Direct Onboarding</span>
             )}
             {party.constitution_type && ` • ${party.constitution_type}`}
           </div>
@@ -656,10 +662,10 @@ export default function StageDataTable({
 
       return (
         <div>
-          <div style={{ fontWeight: 700, color: party.zone ? '#60a5fa' : '#fbbf24' }}>
+          <div className={`font-bold ${party.zone ? 'text-[var(--spc-view-info)]' : 'text-[var(--spc-view-warning)]'}`}>
             {party.zone || '⚠️ Zone Unassigned'}
           </div>
-          <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
+          <div className="text-[11.5px] text-muted mt-0.5">
             {party.billing_route_type === 'DIRECT_COMPANY_BILLING'
               ? '🏢 Direct Company'
               : party.billing_route_type === 'DEALER_BILLED'
@@ -667,14 +673,14 @@ export default function StageDataTable({
               : '👑 Distributor Billed'}
           </div>
           {assignedDistricts.length > 0 && (
-            <div style={{ display: 'flex', gap: '0.25rem', flexWrap: 'wrap', marginTop: '0.3rem' }}>
+            <div className="flex gap-1 flex-wrap mt-1">
               {assignedDistricts.slice(0, 3).map((d, i) => (
-                <span key={i} style={{ fontSize: '0.68rem', padding: '0.1rem 0.35rem', borderRadius: '4px', background: 'rgba(56,189,248,0.15)', color: '#38bdf8', fontWeight: 600 }}>
+                <span key={i} className="text-[11px] px-1.5 py-0.5 rounded bg-sky-500/15 text-[var(--spc-view-info)] font-semibold">
                   📍 {d}
                 </span>
               ))}
               {assignedDistricts.length > 3 && (
-                <span style={{ fontSize: '0.68rem', color: '#94a3b8', fontWeight: 600 }}>
+                <span className="text-[11px] text-muted font-semibold tabular-nums">
                   +{assignedDistricts.length - 3} more
                 </span>
               )}
@@ -687,10 +693,10 @@ export default function StageDataTable({
     if (stageId === 's03') {
       return (
         <div>
-          <div style={{ fontWeight: 600, color: party.parent_distributor_id ? '#34d399' : '#fbbf24' }}>
+          <div className={`font-semibold ${party.parent_distributor_id ? 'text-[var(--spc-view-success)]' : 'text-[var(--spc-view-warning)]'}`}>
             👑 {party.parent_distributor_name || (party.parent_distributor_id ? 'Assigned Distributor' : '⚠️ Parent Pending')}
           </div>
-          <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
+          <div className="text-[11.5px] text-muted mt-0.5 tabular-nums">
             {party.showroom_area_sqft ? `${party.showroom_area_sqft} sqft` : '2,500 sqft'} • {party.dealership_type || 'EXCLUSIVE'}
           </div>
         </div>
@@ -700,10 +706,10 @@ export default function StageDataTable({
     if (stageId === 's04') {
       return (
         <div>
-          <div style={{ fontWeight: 600, color: party.parent_dealer_id ? '#38bdf8' : '#fbbf24' }}>
+          <div className={`font-semibold ${party.parent_dealer_id ? 'text-[var(--spc-view-info)]' : 'text-[var(--spc-view-warning)]'}`}>
             🏬 {party.parent_dealer_name || (party.parent_dealer_id ? 'Assigned Dealer' : '⚠️ Parent Pending')}
           </div>
-          <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
+          <div className="text-[11.5px] text-muted mt-0.5">
             Distributor: {party.parent_distributor_name || 'Auto-Linked'}
           </div>
         </div>
@@ -717,24 +723,24 @@ export default function StageDataTable({
         : party.billing_route_type === 'DEALER_BILLED'
         ? '🏬 Dealer Billed'
         : '👑 Distributor Billed';
-      const billingColor = party.billing_route_type === 'DIRECT_COMPANY_BILLING'
-        ? '#34d399'
+      const billingTextClass = party.billing_route_type === 'DIRECT_COMPANY_BILLING'
+        ? 'text-[var(--spc-view-success)]'
         : party.billing_route_type === 'DEALER_BILLED'
-        ? '#f59e0b'
-        : '#60a5fa';
+        ? 'text-[var(--spc-view-warning)]'
+        : 'text-[var(--spc-view-info)]';
 
       return (
         <div>
-          <div style={{ fontWeight: 700, color: billingColor }}>
+          <div className={`font-bold ${billingTextClass}`}>
             {billingLabel}
           </div>
-          <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
+          <div className="text-[11.5px] text-muted mt-0.5 tabular-nums">
             Deposit: {depositAmt ? `₹${Number(depositAmt).toLocaleString('en-IN')}` : '₹0 / Nil'}
             {party.commercial_status === 'Completed' && ' • Verified'}
           </div>
           {party.billing_first_amount ? (
-            <div style={{ fontSize: '0.71rem', color: '#94a3b8', marginTop: '0.2rem' }}>
-              1st Bill: <strong style={{ color: '#38bdf8' }}>₹{Number(party.billing_first_amount).toLocaleString('en-IN')}</strong>
+            <div className="text-[11px] text-muted mt-0.5 tabular-nums">
+              1st Bill: <strong className="text-[var(--spc-view-info)]">₹{Number(party.billing_first_amount).toLocaleString('en-IN')}</strong>
               {party.billing_first_status ? ` (${party.billing_first_status})` : ''}
               {party.billing_first_date ? ` • ${party.billing_first_date}` : ''}
             </div>
@@ -750,25 +756,23 @@ export default function StageDataTable({
       const st = party.state_name || '';
       return (
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+          <div className="flex items-center gap-1.5 flex-wrap">
             {cat && (
-              <span style={{
-                fontSize: '0.72rem',
-                fontWeight: 800,
-                padding: '0.15rem 0.45rem',
-                borderRadius: '4px',
-                background: cat === 'Implement' ? 'rgba(56,189,248,0.2)' : (cat === 'Spare Part' ? 'rgba(245,158,11,0.2)' : 'rgba(16,185,129,0.2)'),
-                color: cat === 'Implement' ? '#38bdf8' : (cat === 'Spare Part' ? '#fbbf24' : '#34d399'),
-                border: `1px solid ${cat === 'Implement' ? '#0284c7' : (cat === 'Spare Part' ? '#d97706' : '#059669')}`
-              }}>
+              <span className={`text-[11.5px] font-extrabold px-2 py-0.5 rounded border border-solid ${
+                cat === 'Implement'
+                  ? 'bg-sky-500/18 text-[var(--spc-view-info)] border-sky-500/45'
+                  : cat === 'Spare Part'
+                  ? 'bg-amber-500/18 text-[var(--spc-view-warning)] border-amber-500/45'
+                  : 'bg-emerald-500/18 text-[var(--spc-view-success)] border-emerald-500/45'
+              }`}>
                 {cat}
               </span>
             )}
-            <span style={{ fontWeight: 700, color: authCount > 0 ? '#38bdf8' : '#fbbf24' }}>
+            <span className={`font-bold tabular-nums ${authCount > 0 ? 'text-[var(--spc-view-info)]' : 'text-[var(--spc-view-warning)]'}`}>
               {authCount > 0 ? `📦 ${authCount} Products Auth.` : '⚠️ Products Pending'}
             </span>
           </div>
-          <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
+          <div className="text-[11.5px] text-muted mt-0.5">
             Territory: {dist}{st ? `, ${st}` : ''}
           </div>
         </div>
@@ -780,39 +784,35 @@ export default function StageDataTable({
       const staffCount = assignments.length;
       return (
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.2rem' }}>
-            <span style={{
-              fontSize: '0.74rem',
-              fontWeight: 800,
-              padding: '0.15rem 0.5rem',
-              borderRadius: '4px',
-              background: staffCount > 0 ? 'rgba(167, 139, 250, 0.18)' : 'rgba(245, 158, 11, 0.18)',
-              color: staffCount > 0 ? '#a78bfa' : '#fbbf24',
-              border: `1px solid ${staffCount > 0 ? 'rgba(167, 139, 250, 0.35)' : 'rgba(245, 158, 11, 0.35)'}`
-            }}>
+          <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
+            <span className={`text-[11.5px] font-extrabold px-2 py-0.5 rounded border border-solid tabular-nums ${
+              staffCount > 0
+                ? 'bg-violet-500/18 text-[var(--spc-view-violet)] border-violet-500/35'
+                : 'bg-amber-500/18 text-[var(--spc-view-warning)] border-amber-500/35'
+            }`}>
               👥 {staffCount > 0 ? `${staffCount} Personnel Assigned` : '⚠️ Personnel Pending'}
             </span>
           </div>
           {staffCount > 0 ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', marginTop: '0.25rem' }}>
+            <div className="flex flex-col gap-0.5 mt-1">
               {assignments.slice(0, 3).map((a, i) => (
-                <div key={i} style={{ fontSize: '0.74rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                  <span style={{ fontWeight: 700, color: '#a78bfa', fontSize: '0.68rem', background: 'rgba(167,139,250,0.12)', padding: '0.05rem 0.35rem', borderRadius: '3px' }}>
+                <div key={i} className="text-[11.5px] text-ink flex items-center gap-1">
+                  <span className="font-bold text-[var(--spc-view-violet)] text-[10.5px] bg-violet-500/12 px-1.5 py-px rounded">
                     {a.role_in_party}:
                   </span>
-                  <span style={{ color: 'var(--text-secondary, #64748b)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '180px' }} title={a.employee_name}>
+                  <span className="text-muted whitespace-nowrap overflow-hidden text-ellipsis max-w-[180px]" title={a.employee_name}>
                     {a.employee_name}
                   </span>
                 </div>
               ))}
               {assignments.length > 3 && (
-                <div style={{ fontSize: '0.68rem', color: '#94a3b8', fontStyle: 'italic' }}>
+                <div className="text-[11px] text-muted italic tabular-nums">
                   +{assignments.length - 3} more assigned
                 </div>
               )}
             </div>
           ) : (
-            <div style={{ fontSize: '0.72rem', color: '#94a3b8', fontStyle: 'italic' }}>
+            <div className="text-[11.5px] text-muted italic">
               Click S07 to assign team
             </div>
           )}
@@ -836,38 +836,26 @@ export default function StageDataTable({
 
       return (
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-            <span style={{
-              fontSize: '0.74rem',
-              fontWeight: 800,
-              padding: '0.15rem 0.5rem',
-              borderRadius: '4px',
-              background: isAllReady ? 'rgba(16,185,129,0.2)' : 'rgba(245,158,11,0.2)',
-              color: isAllReady ? '#34d399' : '#fbbf24'
-            }}>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className={`text-[11.5px] font-extrabold px-2 py-0.5 rounded tabular-nums ${
+              isAllReady
+                ? 'bg-emerald-500/20 text-[var(--spc-view-success)]'
+                : 'bg-amber-500/20 text-[var(--spc-view-warning)]'
+            }`}>
               {isAllReady ? '5/5 Pre-Flight Ready' : `${passedCount}/5 Gates Pending`}
             </span>
-            <span style={{
-              fontSize: '0.72rem',
-              fontWeight: 800,
-              padding: '0.15rem 0.5rem',
-              borderRadius: '4px',
-              background: stObj.bg,
-              color: stObj.color,
-              border: `1px solid ${stObj.border}`
-            }}>
+            <span
+              className="text-[11.5px] font-extrabold px-2 py-0.5 rounded border border-solid"
+              style={{
+                background: stObj.bg,
+                color: stObj.color,
+                borderColor: stObj.border
+              }}
+            >
               {stObj.label}
             </span>
             {substage && (
-              <span style={{
-                fontSize: '0.68rem',
-                fontWeight: 700,
-                padding: '0.12rem 0.45rem',
-                borderRadius: '4px',
-                background: 'rgba(255, 255, 255, 0.08)',
-                color: 'var(--text-secondary, #94a3b8)',
-                border: '1px solid var(--border-light, #cbd5e1)'
-              }}>
+              <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-raised text-muted border border-solid border-line">
                 {substage}
               </span>
             )}
@@ -880,13 +868,13 @@ export default function StageDataTable({
   };
 
   return (
-    <div className="bg-surface rounded-xl border border-line p-4 sm:p-5 mb-6 shadow-sm">
+    <div className="crm-saas-card px-3.5 py-3 mb-2">
       {/* Header bar */}
-      <div className="flex justify-between items-center flex-wrap gap-4 mb-4 border-b border-line pb-3.5">
+      <div className="flex justify-between items-center flex-wrap gap-2 mb-2.5 border-b border-solid border-line pb-2.5">
         <div className="min-w-0">
           <div className="flex items-center gap-2.5 flex-wrap">
             <span
-              style={{ background: meta.badgeBg, color: meta.badgeColor }}
+              style={{ background: meta.badgeBg, color: stageText }}
               className="text-xs font-extrabold px-2.5 py-1 rounded tracking-wide"
             >
               {meta.badge}
@@ -900,13 +888,13 @@ export default function StageDataTable({
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="ml-auto flex items-center gap-2 flex-wrap">
           {/* Action button if S01 */}
           {stageId === 's01' && onNewParty && (
             <button
               type="button"
               onClick={onNewParty}
-              className="px-4 py-2 bg-gradient-to-br from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 rounded-lg text-white font-bold cursor-pointer text-[13px] inline-flex items-center gap-1.5 shadow-sm transition"
+              className="border-0 px-4 py-2 bg-gradient-to-br from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 rounded-lg text-white font-bold cursor-pointer text-[13px] inline-flex items-center gap-1.5 shadow-sm transition"
             >
               <Plus size={15} /> <span>Direct Partner Entry (Without Lead)</span>
             </button>
@@ -917,7 +905,7 @@ export default function StageDataTable({
             <button
               type="button"
               onClick={() => setShowImportModal(true)}
-              className="px-4 py-2 bg-sky-500/12 border border-sky-400/40 rounded-lg text-sky-500 hover:bg-sky-500/20 font-bold cursor-pointer text-[13px] inline-flex items-center gap-1.5 shadow-xs transition"
+              className="px-4 py-2 bg-sky-500/12 border border-solid border-sky-400/40 rounded-lg text-[var(--spc-view-info)] hover:bg-sky-500/20 font-bold cursor-pointer text-[13px] inline-flex items-center gap-1.5 shadow-xs transition"
               title="Bulk import channel partners from Excel (.xlsx) or CSV (S01 to S08)"
             >
               <Upload size={15} /> <span>Import S01 (Excel/CSV)</span>
@@ -930,7 +918,7 @@ export default function StageDataTable({
               <button
                 type="button"
                 onClick={() => openS07BulkModal('ASSIGN')}
-                className="px-3.5 py-2 bg-gradient-to-br from-violet-600 to-violet-700 hover:from-violet-500 hover:to-violet-600 rounded-lg text-white font-bold cursor-pointer text-[13px] inline-flex items-center gap-1.5 shadow-sm transition"
+                className="border-0 px-3.5 py-2 bg-gradient-to-br from-violet-600 to-violet-700 hover:from-violet-500 hover:to-violet-600 rounded-lg text-white font-bold cursor-pointer text-[13px] inline-flex items-center gap-1.5 shadow-sm transition"
                 title="Bulk assign team roles across selected or filtered S07 parties"
               >
                 <UserPlus size={15} /> <span>Bulk Assign</span>
@@ -938,7 +926,7 @@ export default function StageDataTable({
               <button
                 type="button"
                 onClick={() => openS07BulkModal('TRANSFER')}
-                className="px-3.5 py-2 bg-blue-600/12 border border-blue-600/40 rounded-lg text-blue-600 dark:text-blue-400 hover:bg-blue-600/20 font-bold cursor-pointer text-[13px] inline-flex items-center gap-1.5 transition"
+                className="px-3.5 py-2 bg-blue-600/12 border border-solid border-blue-600/40 rounded-lg text-[var(--spc-view-info)] hover:bg-blue-600/20 font-bold cursor-pointer text-[13px] inline-flex items-center gap-1.5 transition"
                 title="Transfer S07 parties from one employee to another in bulk"
               >
                 <ArrowRightLeft size={15} /> <span>Bulk Transfer</span>
@@ -950,7 +938,7 @@ export default function StageDataTable({
           <button
             type="button"
             onClick={handleExportStageCSV}
-            className="px-3.5 py-2 bg-canvas border border-line rounded-lg text-ink hover:border-accent/50 font-semibold cursor-pointer text-[13px] inline-flex items-center gap-1.5 transition"
+            className="crm-saas-btn-secondary px-3.5 py-2 bg-canvas border border-solid border-line rounded-lg text-ink hover:border-accent/50 font-semibold cursor-pointer text-[13px] inline-flex items-center gap-1.5 transition"
             title={`Export ${meta.badge} parties to CSV`}
           >
             <Download size={15} /> <span>Export {stageId === 's01' ? 'S01 CSV' : 'CSV'}</span>
@@ -962,9 +950,9 @@ export default function StageDataTable({
       </div>
 
       {/* Filter and search control toolbar */}
-      <div className="flex justify-between items-center flex-wrap gap-2.5 mb-4">
+      <div className="flex justify-between items-center flex-wrap gap-2.5 mb-2.5">
         {/* Left group: Search input + Channel Tier + State + State-Dependent District + Clear */}
-        <div className="flex items-center flex-wrap gap-2 flex-1 min-w-[260px]">
+        <div className="contents">
           <div className="relative min-w-[220px] flex-1 max-w-[340px]">
             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
             <input
@@ -972,23 +960,14 @@ export default function StageDataTable({
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
               placeholder={isS07 ? 'Search firm, code, mobile, district, team member...' : 'Search firm, code, mobile, district, GSTIN...'}
-              className="w-full py-2 pr-3 pl-9 bg-canvas border border-line rounded-lg text-ink text-[13px] outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"
+              className="crm-saas-input w-full py-2 pr-3 pl-9 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"
             />
           </div>
 
           <select
             value={tierFilter}
             onChange={e => { setTierFilter(e.target.value); setCurrentPage(1); }}
-            style={{
-              minHeight: '34px',
-              padding: '0.35rem 0.65rem',
-              borderRadius: '8px',
-              border: '1px solid var(--border-light)',
-              background: 'var(--bg-primary)',
-              color: 'var(--text-primary)',
-              fontSize: '0.8rem',
-              fontWeight: 600
-            }}
+            className="crm-saas-input min-h-[34px] px-2.5 py-1.5 rounded-lg border border-solid border-line bg-canvas text-ink text-[12.5px] font-semibold cursor-pointer outline-none focus:border-accent"
             title="Filter by Channel Tier"
           >
             <option value="ALL">All Channel Tiers</option>
@@ -1000,16 +979,7 @@ export default function StageDataTable({
           <select
             value={stateFilter}
             onChange={e => handleStateSelectChange(e.target.value)}
-            style={{
-              minHeight: '34px',
-              padding: '0.35rem 0.65rem',
-              borderRadius: '8px',
-              border: '1px solid var(--border-light)',
-              background: 'var(--bg-primary)',
-              color: 'var(--text-primary)',
-              fontSize: '0.8rem',
-              fontWeight: 600
-            }}
+            className="crm-saas-input min-h-[34px] px-2.5 py-1.5 rounded-lg border border-solid border-line bg-canvas text-ink text-[12.5px] font-semibold cursor-pointer outline-none focus:border-accent tabular-nums"
             title="Filter by State"
           >
             <option value="ALL">All States ({stateOptions.length})</option>
@@ -1022,18 +992,9 @@ export default function StageDataTable({
             value={stateFilter === 'ALL' ? 'ALL' : districtFilter}
             onChange={e => { setDistrictFilter(e.target.value); setCurrentPage(1); }}
             disabled={stateFilter === 'ALL'}
-            style={{
-              minHeight: '34px',
-              padding: '0.35rem 0.65rem',
-              borderRadius: '8px',
-              border: '1px solid var(--border-light)',
-              background: 'var(--bg-primary)',
-              color: stateFilter === 'ALL' ? 'var(--text-secondary)' : 'var(--text-primary)',
-              opacity: stateFilter === 'ALL' ? 0.65 : 1,
-              cursor: stateFilter === 'ALL' ? 'not-allowed' : 'pointer',
-              fontSize: '0.8rem',
-              fontWeight: 600
-            }}
+            className={`crm-saas-input min-h-[34px] px-2.5 py-1.5 rounded-lg border border-solid border-line bg-canvas text-[12.5px] font-semibold outline-none focus:border-accent tabular-nums ${
+              stateFilter === 'ALL' ? 'text-muted opacity-65 cursor-not-allowed' : 'text-ink cursor-pointer'
+            }`}
             title={stateFilter === 'ALL' ? 'Select a State first to filter by District' : `Filter by District in ${stateFilter}`}
           >
             <option value="ALL">
@@ -1048,20 +1009,7 @@ export default function StageDataTable({
             <button
               type="button"
               onClick={handleClearAllFilters}
-              style={{
-                minHeight: '34px',
-                padding: '0.35rem 0.7rem',
-                borderRadius: '8px',
-                border: '1px solid rgba(239,68,68,0.4)',
-                background: 'rgba(239,68,68,0.12)',
-                color: '#f87171',
-                fontSize: '0.78rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.3rem'
-              }}
+              className="min-h-[34px] px-2.5 py-1.5 rounded-lg border border-solid border-red-500/40 bg-red-500/12 hover:bg-red-500/20 text-[var(--spc-view-danger)] text-xs font-bold cursor-pointer inline-flex items-center gap-1 transition"
               title="Clear all active search and filter criteria"
             >
               <RotateCcw size={13} /> Clear Filters
@@ -1070,40 +1018,29 @@ export default function StageDataTable({
         </div>
 
         {/* Status filter pills & Tier toggle */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+        <div className="flex items-center gap-2 flex-wrap">
           {meta.filterTiers && (
             <button
               type="button"
               onClick={() => setOnlyStageTier(prev => !prev)}
-              style={{
-                padding: '0.4rem 0.75rem',
-                borderRadius: '6px',
-                border: '1px solid var(--border-light)',
-                background: onlyStageTier ? 'rgba(59,130,246,0.15)' : 'transparent',
-                color: onlyStageTier ? '#60a5fa' : 'var(--text-secondary)',
-                fontSize: '0.78rem',
-                fontWeight: 700,
-                cursor: 'pointer'
-              }}
+              className={`px-3 py-1.5 rounded-md border border-solid border-line text-xs font-bold cursor-pointer transition ${
+                onlyStageTier
+                  ? 'bg-blue-500/15 text-[var(--spc-view-info)]'
+                  : 'bg-transparent text-muted hover:text-ink'
+              }`}
             >
               {onlyStageTier ? `Filter: ${meta.filterTiers[0]}s Only` : 'Showing All Tiers'}
             </button>
           )}
 
-          <div style={{ display: 'inline-flex', background: 'var(--bg-primary)', padding: '0.2rem', borderRadius: '8px', border: '1px solid var(--border-light)' }}>
+          <div className="crm-saas-pill-track flex-wrap rounded-lg border border-solid border-line bg-canvas p-0.5">
             <button
               type="button"
               onClick={() => setStatusFilter('ALL')}
-              style={{
-                padding: '0.35rem 0.75rem',
-                border: 'none',
-                borderRadius: '6px',
-                background: statusFilter === 'ALL' ? (meta.badgeColor || 'var(--accent-color, #2563eb)') : 'transparent',
-                color: statusFilter === 'ALL' ? '#ffffff' : 'var(--text-secondary)',
-                fontWeight: 700,
-                fontSize: '0.78rem',
-                cursor: 'pointer'
-              }}
+              style={statusFilter === 'ALL' ? { background: stageFill, color: '#ffffff' } : undefined}
+              className={`border-0 px-3 py-1.5 rounded-md font-bold text-xs cursor-pointer tabular-nums transition ${
+                statusFilter === 'ALL' ? '' : 'bg-transparent text-muted hover:text-ink'
+              }`}
             >
               All ({totalCount})
             </button>
@@ -1111,19 +1048,11 @@ export default function StageDataTable({
             <button
               type="button"
               onClick={() => setStatusFilter('PENDING')}
-              style={{
-                padding: '0.35rem 0.75rem',
-                border: 'none',
-                borderRadius: '6px',
-                background: statusFilter === 'PENDING' ? 'rgba(245,158,11,0.2)' : 'transparent',
-                color: statusFilter === 'PENDING' ? '#d97706' : 'var(--text-secondary)',
-                fontWeight: 700,
-                fontSize: '0.78rem',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.3rem'
-              }}
+              className={`border-0 px-3 py-1.5 rounded-md font-bold text-xs cursor-pointer inline-flex items-center gap-1 tabular-nums transition ${
+                statusFilter === 'PENDING'
+                  ? 'bg-amber-500/20 text-[var(--spc-view-warning)]'
+                  : 'bg-transparent text-muted hover:text-ink'
+              }`}
             >
               <Clock size={12} /> Pending ({pendingCount})
             </button>
@@ -1131,25 +1060,17 @@ export default function StageDataTable({
             <button
               type="button"
               onClick={() => setStatusFilter('APPROVED')}
-              style={{
-                padding: '0.35rem 0.75rem',
-                border: 'none',
-                borderRadius: '6px',
-                background: statusFilter === 'APPROVED' ? 'rgba(16,185,129,0.2)' : 'transparent',
-                color: statusFilter === 'APPROVED' ? '#059669' : 'var(--text-secondary)',
-                fontWeight: 700,
-                fontSize: '0.78rem',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.3rem'
-              }}
+              className={`border-0 px-3 py-1.5 rounded-md font-bold text-xs cursor-pointer inline-flex items-center gap-1 tabular-nums transition ${
+                statusFilter === 'APPROVED'
+                  ? 'bg-emerald-500/20 text-[var(--spc-view-success)]'
+                  : 'bg-transparent text-muted hover:text-ink'
+              }`}
             >
               <CheckCircle2 size={12} /> Approved ({approvedCount})
             </button>
           </div>
 
-          <div style={{ minWidth: '200px', maxWidth: '260px' }}>
+          <div className="min-w-[min(100%,200px)] max-w-[260px]">
             <UniversalBranchSelect
               mode="filter"
               value={companyFilter}
@@ -1170,17 +1091,7 @@ export default function StageDataTable({
             <select
               value={s07EmployeeFilter}
               onChange={e => { setS07EmployeeFilter(e.target.value); setCurrentPage(1); }}
-              style={{
-                minHeight: '34px',
-                padding: '0.35rem 0.7rem',
-                borderRadius: '8px',
-                border: '1px solid var(--border-light)',
-                background: 'var(--bg-primary)',
-                color: 'var(--text-primary)',
-                fontSize: '0.8rem',
-                fontWeight: 600,
-                maxWidth: '240px'
-              }}
+              className="crm-saas-input min-h-[34px] px-2.5 py-1.5 rounded-lg border border-solid border-line bg-canvas text-ink text-[12.5px] font-semibold max-w-[240px] cursor-pointer outline-none focus:border-accent tabular-nums"
               title="Filter S07 parties by assigned sales/service team member"
             >
               <option value="ALL">All Assigned Staff</option>
@@ -1198,29 +1109,20 @@ export default function StageDataTable({
       {/* S07 Bulk Action Feedback Banner */}
       {isS07 && bulkBanner && (
         <div
-          style={{
-            marginBottom: '0.85rem',
-            padding: '0.65rem 0.9rem',
-            borderRadius: '8px',
-            background: bulkBanner.type === 'success' ? 'rgba(16, 185, 129, 0.14)' : 'rgba(245, 158, 11, 0.14)',
-            border: `1px solid ${bulkBanner.type === 'success' ? 'rgba(16, 185, 129, 0.4)' : 'rgba(245, 158, 11, 0.45)'}`,
-            color: bulkBanner.type === 'success' ? '#059669' : '#b45309',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '0.75rem',
-            fontSize: '0.82rem',
-            fontWeight: 700
-          }}
+          className={`mb-2 px-3.5 py-2.5 rounded-lg border border-solid flex items-center justify-between gap-2 text-[13px] font-bold ${
+            bulkBanner.type === 'success'
+              ? 'bg-emerald-500/14 border-emerald-500/40 text-[var(--spc-view-success)]'
+              : 'bg-amber-500/14 border-amber-500/45 text-[var(--spc-view-warning)]'
+          }`}
         >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+          <span className="inline-flex items-center gap-1.5">
             <CheckCircle2 size={16} />
             {bulkBanner.text}
           </span>
           <button
             type="button"
             onClick={() => setBulkBanner(null)}
-            style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0, display: 'inline-flex' }}
+            className="bg-transparent border-0 text-inherit cursor-pointer p-0 inline-flex"
             aria-label="Dismiss notification"
           >
             <X size={15} />
@@ -1229,64 +1131,49 @@ export default function StageDataTable({
       )}
 
       {/* Table Container */}
-      <div style={{
-        border: '1px solid var(--border-light)',
-        borderRadius: '10px 10px 0 0',
-        overflowX: 'auto',
-        overflowY: 'auto',
-        maxHeight: 'calc(100vh - 280px)',
-        position: 'relative'
-      }}>
-        <MobileTableView id="Party/StageDataTable-1" view={tableView} hideToggle={true}><table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.84rem' }}>
-          <thead style={{ position: 'sticky', top: 0, zIndex: 10, background: 'var(--table-header-bg, #e2e8f0)' }}>
-            <tr style={{ borderBottom: '1px solid var(--border-light, #cbd5e1)', color: 'var(--table-header-text, #1e293b)' }}>
+      <PartyTable id="Party/StageDataTable-1" scope={stageId} key={stageId} widths={{ ...(isS07BulkEnabled ? { select: 42 } : {}), code: 136, company: 142, firm: 190, tier: 110, contact: 165, meta: 180, status: 132, actions: 136 }} view={tableView}>
+        {grid => <table data-column-resize-managed="true" className="w-full border-collapse text-left text-[13.5px]" style={{ minWidth: grid.minWidth }}>
+          {grid.columns}
+          <thead className="sticky top-0 z-10 bg-[var(--table-header-bg)]">
+            <tr className="border-b border-solid border-line text-[var(--table-header-text)]">
               {isS07BulkEnabled && (
-                <th style={{ position: 'sticky', top: 0, zIndex: 10, background: 'var(--table-header-bg, #e2e8f0)', padding: '0.75rem 0.65rem', width: '42px', textAlign: 'center' }}>
+                <th className="sticky top-0 z-10 bg-[var(--table-header-bg)] py-3 px-2.5 text-center">
                   <input
                     type="checkbox"
                     checked={isAllS07PageSelected}
                     onChange={handleToggleS07PageAll}
                     title="Select all parties on this page"
                     aria-label="Select all parties on this page"
-                    style={{ cursor: 'pointer', width: '15px', height: '15px' }}
+                    className="border border-solid border-line-strong cursor-pointer w-[15px] h-[15px]"
                   />
+                  {grid.handle('select')}
                 </th>
               )}
-              <th style={{ position: 'sticky', top: 0, zIndex: 10, background: 'var(--table-header-bg, #e2e8f0)', padding: '0.75rem 0.9rem', fontWeight: 700 }}>Universal Code</th>
-              <th style={{ position: 'sticky', top: 0, zIndex: 10, background: 'var(--table-header-bg, #e2e8f0)', padding: '0.75rem 0.9rem', fontWeight: 700 }}>Our Company</th>
-              <th style={{ position: 'sticky', top: 0, zIndex: 10, background: 'var(--table-header-bg, #e2e8f0)', padding: '0.75rem 0.9rem', fontWeight: 700 }}>Firm &amp; Legal Name</th>
-              <th style={{ position: 'sticky', top: 0, zIndex: 10, background: 'var(--table-header-bg, #e2e8f0)', padding: '0.75rem 0.9rem', fontWeight: 700 }}>Channel Tier</th>
-              <th style={{ position: 'sticky', top: 0, zIndex: 10, background: 'var(--table-header-bg, #e2e8f0)', padding: '0.75rem 0.9rem', fontWeight: 700 }}>Contact &amp; Location</th>
-              <th style={{ position: 'sticky', top: 0, zIndex: 10, background: 'var(--table-header-bg, #e2e8f0)', padding: '0.75rem 0.9rem', fontWeight: 700 }}>{meta.col5Title}</th>
-              <th style={{ position: 'sticky', top: 0, zIndex: 10, background: 'var(--table-header-bg, #e2e8f0)', padding: '0.75rem 0.9rem', fontWeight: 700 }}>Stage Status</th>
-              <th style={{ position: 'sticky', top: 0, zIndex: 10, background: 'var(--table-header-bg, #e2e8f0)', padding: '0.75rem 0.6rem', fontWeight: 700, textAlign: 'center', width: '90px' }}>Actions</th>
+              <th className="sticky top-0 z-10 bg-[var(--table-header-bg)] py-3 px-3.5 font-bold">Universal Code{grid.handle('code')}</th>
+              <th className="sticky top-0 z-10 bg-[var(--table-header-bg)] py-3 px-3.5 font-bold">Our Company{grid.handle('company')}</th>
+              <th className="sticky top-0 z-10 bg-[var(--table-header-bg)] py-3 px-3.5 font-bold">Firm &amp; Legal Name{grid.handle('firm')}</th>
+              <th className="sticky top-0 z-10 bg-[var(--table-header-bg)] py-3 px-3.5 font-bold">Channel Tier{grid.handle('tier')}</th>
+              <th className="sticky top-0 z-10 bg-[var(--table-header-bg)] py-3 px-3.5 font-bold">Contact &amp; Location{grid.handle('contact')}</th>
+              <th className="sticky top-0 z-10 bg-[var(--table-header-bg)] py-3 px-3.5 font-bold">{meta.col5Title}{grid.handle('meta')}</th>
+              <th className="sticky top-0 z-10 bg-[var(--table-header-bg)] py-3 px-3.5 font-bold">Stage Status{grid.handle('status')}</th>
+              <th className="sticky top-0 z-10 bg-[var(--table-header-bg)] py-3 px-2.5 font-bold text-center">Actions{grid.handle('actions')}</th>
             </tr>
           </thead>
           <tbody>
             {displayedParties.length === 0 ? (
               <tr>
-                <td colSpan={isS07BulkEnabled ? 9 : 8} style={{ padding: '2.5rem 1rem', textAlign: 'center' }}>
-                  <div style={{ color: 'var(--text-primary)', fontWeight: 700, fontSize: '0.98rem', marginBottom: '0.3rem' }}>
+                <td colSpan={isS07BulkEnabled ? 9 : 8} className="py-10 px-4 text-center">
+                  <div className="text-ink font-bold text-[15.5px] mb-1">
                     No channel partners found.
                   </div>
-                  <p style={{ color: 'var(--text-secondary)', fontSize: '0.82rem', margin: 0 }}>
+                  <p className="text-muted text-[13px] m-0">
                     {searchTerm ? `No records match search term "${searchTerm}".` : 'No channel partner records currently match this filter criteria.'}
                   </p>
                   {hasAnyActiveFilter && (
                     <button
                       type="button"
                       onClick={handleClearAllFilters}
-                      style={{
-                        marginTop: '0.75rem',
-                        padding: '0.4rem 0.85rem',
-                        background: 'rgba(59,130,246,0.15)',
-                        border: '1px solid #3b82f6',
-                        borderRadius: '6px',
-                        color: '#60a5fa',
-                        fontWeight: 600,
-                        fontSize: '0.78rem',
-                        cursor: 'pointer'
-                      }}
+                      className="mt-3 px-3.5 py-1.5 bg-blue-500/15 hover:bg-blue-500/25 border border-solid border-blue-500 rounded-md text-[var(--spc-view-info)] font-semibold text-xs cursor-pointer transition"
                     >
                       Clear Filters
                     </button>
@@ -1300,46 +1187,47 @@ export default function StageDataTable({
                 const isSelected = activePartyId === party.id;
                 const isBulkChecked = isS07BulkEnabled && selectedS07IdSet.has(party.id);
 
-                // Tier badge colors with high-contrast text for both themes
-                const tierColors = {
-                  'Distributor': { bg: 'rgba(139,92,246,0.15)', text: '#7c3aed', border: 'rgba(139,92,246,0.4)' },
-                  'Dealer': { bg: 'rgba(37,99,235,0.15)', text: '#2563eb', border: 'rgba(37,99,235,0.4)' },
-                  'Sub-Dealer': { bg: 'rgba(13,148,136,0.15)', text: '#0d9488', border: 'rgba(13,148,136,0.4)' }
+                // Tier badge colors with high-contrast translucent styling for all themes
+                const tierClasses = {
+                  'Distributor': 'bg-violet-500/15 text-[var(--spc-view-violet)] border-violet-500/40',
+                  'Dealer': 'bg-blue-500/15 text-[var(--spc-view-info)] border-blue-500/40',
+                  'Sub-Dealer': 'bg-teal-500/15 text-teal-500 border-teal-500/40'
                 };
-                const tierConfig = tierColors[party.party_type] || tierColors['Dealer'];
+                const tierClass = tierClasses[party.party_type] || tierClasses['Dealer'];
 
                 return (
                   <tr
                     key={party.id}
-                    style={{
-                      borderBottom: '1px solid var(--border-light)',
-                      background: isBulkChecked ? 'rgba(124,58,237,0.08)' : isSelected ? 'rgba(16,185,129,0.08)' : 'transparent',
-                      borderLeft: isSelected ? '3px solid #10b981' : isBulkChecked ? '3px solid #7c3aed' : '3px solid transparent',
-                      transition: 'background 0.15s'
-                    }}
+                    className={`border-b border-solid border-line border-l-[3px] transition-colors ${
+                      isBulkChecked
+                        ? 'bg-violet-600/8 border-l-violet-600'
+                        : isSelected
+                        ? 'bg-emerald-500/8 border-l-emerald-500'
+                        : 'bg-transparent border-l-transparent hover:bg-raised/60'
+                    }`}
                   >
                     {isS07BulkEnabled && (
-                      <td style={{ padding: '0.75rem 0.65rem', textAlign: 'center' }}>
+                      <td className="py-3 px-2.5 text-center">
                         <input
                           type="checkbox"
                           checked={isBulkChecked}
                           onChange={() => handleToggleS07Row(party.id)}
                           aria-label={`Select ${party.firm_name}`}
-                          style={{ cursor: 'pointer', width: '15px', height: '15px' }}
+                          className="border border-solid border-line-strong cursor-pointer w-[15px] h-[15px]"
                         />
                       </td>
                     )}
                     {/* Universal Code */}
-                    <td style={{ padding: '0.75rem 0.9rem', fontWeight: 700, color: '#38bdf8' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
-                        <span>{party.party_universal_code || `PRT-${party.id?.slice(0, 6)}`}</span>
+                    <td className="py-3 px-3.5 font-bold text-[var(--spc-view-info)] tabular-nums">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-mono">{party.party_universal_code || `PRT-${party.id?.slice(0, 6)}`}</span>
                         {party.source_lead_id && (
-                          <span style={{ fontSize: '0.68rem', padding: '0.1rem 0.35rem', borderRadius: '4px', background: 'rgba(56,189,248,0.2)', color: '#38bdf8', fontWeight: 700 }} title="Transferred from Lead Stage 07">
+                          <span className="text-[11px] px-1.5 py-0.5 rounded bg-sky-500/20 text-[var(--spc-view-info)] font-bold" title="Transferred from Lead Stage 07">
                             S00
                           </span>
                         )}
                         {(party.external_sap_code || party.meta?.external_sap_code) && (
-                          <span style={{ fontSize: '0.66rem', padding: '0.08rem 0.35rem', borderRadius: '4px', background: 'rgba(99,102,241,0.15)', color: '#818cf8', fontWeight: 700, border: '1px solid rgba(99,102,241,0.3)' }} title="Tenant Software / Custom ERP ID">
+                          <span className="text-[10.5px] px-1.5 py-px rounded bg-indigo-500/15 text-indigo-500 font-bold border border-solid border-indigo-500/30 font-mono" title="Tenant Software / Custom ERP ID">
                             ERP: {party.external_sap_code || party.meta?.external_sap_code}
                           </span>
                         )}
@@ -1347,63 +1235,51 @@ export default function StageDataTable({
                     </td>
 
                     {/* Our Company */}
-                    <td style={{ padding: '0.75rem 0.9rem' }}>
-                      <span style={{
-                        fontSize: '0.74rem',
-                        fontWeight: 800,
-                        padding: '0.2rem 0.55rem',
-                        borderRadius: '5px',
-                        background: (party.our_company === 'NSTL' || party.our_company === 'NSTLP') ? 'rgba(236,72,153,0.15)' : 'rgba(245,158,11,0.15)',
-                        color: (party.our_company === 'NSTL' || party.our_company === 'NSTLP') ? '#ec4899' : '#f59e0b',
-                        border: `1px solid ${(party.our_company === 'NSTL' || party.our_company === 'NSTLP') ? 'rgba(236,72,153,0.35)' : 'rgba(245,158,11,0.35)'}`
-                      }}>
+                    <td className="py-3 px-3.5">
+                      <span className={`text-[11.5px] font-extrabold px-2 py-0.5 rounded-[5px] border border-solid ${
+                        (party.our_company === 'NSTL' || party.our_company === 'NSTLP')
+                          ? 'bg-pink-500/15 text-pink-500 border-pink-500/35'
+                          : 'bg-amber-500/15 text-[var(--spc-view-warning)] border-amber-500/35'
+                      }`}>
                         {(party.our_company === 'NSTL' || party.our_company === 'NSTLP') ? 'NSTLP' : (party.our_company || 'NSMLR')}
                       </span>
                     </td>
 
                     {/* Firm Name */}
-                    <td style={{ padding: '0.75rem 0.9rem' }}>
-                      <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
+                    <td className="py-3 px-3.5">
+                      <div className="font-bold text-ink">
                         {party.firm_name}
                       </div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                      <div className="text-xs text-muted">
                         {party.legal_name && party.legal_name !== party.firm_name ? party.legal_name : (party.contact_person_name_1 || party.owner_name || 'Sole Entity')}
                       </div>
                     </td>
 
                     {/* Tier */}
-                    <td style={{ padding: '0.75rem 0.9rem' }}>
-                      <span style={{
-                        fontSize: '0.74rem',
-                        fontWeight: 800,
-                        padding: '0.2rem 0.55rem',
-                        borderRadius: '5px',
-                        background: tierConfig.bg,
-                        color: tierConfig.text,
-                        border: `1px solid ${tierConfig.border}`
-                      }}>
+                    <td className="py-3 px-3.5">
+                      <span className={`text-[11.5px] font-extrabold px-2 py-0.5 rounded-[5px] border border-solid ${tierClass}`}>
                         {party.party_type}
                       </span>
                     </td>
 
                     {/* Contact & Location */}
-                    <td style={{ padding: '0.75rem 0.9rem' }}>
-                      <div style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'flex', alignItems: 'center' }}>
+                    <td className="py-3 px-3.5">
+                      <div className="font-semibold text-ink flex items-center tabular-nums">
                         <MaskedPhoneDisplay phone={party.primary_mobile || party.biz_contact_no_1 || party.contact_mobile_1_1} size="sm" />
                       </div>
-                      <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.25rem', marginTop: '0.2rem' }}>
-                        <MapPin size={11} className="text-sky-400" />
+                      <div className="text-[11.5px] text-muted flex items-center gap-1 mt-0.5">
+                        <MapPin size={11} className="text-sky-400 shrink-0" />
                         <span>{party.district_name || 'District'}{party.state_name ? `, ${party.state_name}` : ''}</span>
                       </div>
                     </td>
 
                     {/* Stage Details (Column 5) */}
-                    <td style={{ padding: '0.75rem 0.9rem' }}>
+                    <td className="py-3 px-3.5">
                       {renderStageCol5(party, approvals)}
                     </td>
 
                     {/* Stage Status & Last Emp / Timestamp */}
-                    <td style={{ padding: '0.75rem 0.9rem' }}>
+                    <td className="py-3 px-3.5">
                       {(() => {
                         const stageAudit = party.stage_audit?.[stageId];
                         const rawVal = party.meta_stages?.[stageId] || party.meta?.stages?.[stageId] || stageAudit?.status;
@@ -1418,19 +1294,22 @@ export default function StageDataTable({
                           const isLost = actStatus === 'Lost';
                           const isBanned = actStatus === 'Blacklisted';
 
+                          const statusBadgeClass = isLive
+                            ? 'bg-emerald-500/20 text-[var(--spc-view-success)] border-0'
+                            : isHold
+                            ? 'bg-amber-600/18 text-[var(--spc-view-warning)] border-0'
+                            : isLost
+                            ? 'bg-red-600/18 text-[var(--spc-view-danger)] border-0'
+                            : isBanned
+                            ? 'bg-slate-900/25 text-[var(--spc-view-danger)] border-0'
+                            : isPartial
+                            ? 'bg-amber-500/20 text-[var(--spc-view-warning)] border border-solid border-amber-500'
+                            : isDraft
+                            ? 'bg-slate-500/18 text-muted border border-dashed border-slate-500'
+                            : 'bg-amber-500/20 text-[var(--spc-view-warning)] border-0';
+
                           return (
-                            <span style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '0.3rem',
-                              padding: '0.22rem 0.6rem',
-                              borderRadius: '5px',
-                              fontSize: '0.74rem',
-                              fontWeight: 800,
-                              background: isLive ? 'rgba(16,185,129,0.2)' : isHold ? 'rgba(217,119,6,0.18)' : isLost ? 'rgba(220,38,38,0.18)' : isBanned ? 'rgba(0,0,0,0.25)' : isPartial ? 'rgba(245,158,11,0.2)' : isDraft ? 'rgba(100,116,139,0.18)' : 'rgba(245,158,11,0.2)',
-                              color: isLive ? '#34d399' : isHold ? '#fbbf24' : isLost ? '#f87171' : isBanned ? '#ef4444' : isPartial ? '#f59e0b' : isDraft ? '#94a3b8' : '#fbbf24',
-                              border: isDraft ? '1px dashed #64748b' : isPartial ? '1px solid #f59e0b' : 'none'
-                            }}>
+                            <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[5px] text-[11.5px] font-extrabold ${statusBadgeClass}`}>
                               {isLive ? <CheckCircle2 size={12} /> : isPartial ? <AlertTriangle size={12} /> : isDraft ? <FileText size={12} /> : <Clock size={12} />}
                               {isConfirmed ? `✓ ${actStatus}` : isPartial ? `⚡ Partial ${actStatus}` : isDraft ? `📝 Draft ${actStatus}` : '⏳ Pending Activation'}
                             </span>
@@ -1439,18 +1318,7 @@ export default function StageDataTable({
 
                         if (isDraft) {
                           return (
-                            <span style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '0.3rem',
-                              padding: '0.22rem 0.6rem',
-                              borderRadius: '5px',
-                              fontSize: '0.74rem',
-                              fontWeight: 800,
-                              background: 'rgba(100,116,139,0.18)',
-                              color: '#94a3b8',
-                              border: '1px dashed #64748b'
-                            }}>
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[5px] text-[11.5px] font-extrabold bg-slate-500/18 text-muted border border-dashed border-slate-500">
                               <FileText size={12} /> 📝 Draft Saved
                             </span>
                           );
@@ -1458,35 +1326,18 @@ export default function StageDataTable({
 
                         if (isPartial) {
                           return (
-                            <span style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '0.3rem',
-                              padding: '0.22rem 0.6rem',
-                              borderRadius: '5px',
-                              fontSize: '0.74rem',
-                              fontWeight: 800,
-                              background: 'rgba(245,158,11,0.2)',
-                              color: '#f59e0b',
-                              border: '1px solid #f59e0b'
-                            }}>
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[5px] text-[11.5px] font-extrabold bg-amber-500/20 text-[var(--spc-view-warning)] border border-solid border-amber-500">
                               <AlertTriangle size={12} /> ⚡ Partial
                             </span>
                           );
                         }
 
                         return (
-                          <span style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '0.3rem',
-                            padding: '0.22rem 0.6rem',
-                            borderRadius: '5px',
-                            fontSize: '0.74rem',
-                            fontWeight: 800,
-                            background: isConfirmed ? 'rgba(16,185,129,0.2)' : 'rgba(100,116,139,0.12)',
-                            color: isConfirmed ? '#34d399' : '#94a3b8'
-                          }}>
+                          <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[5px] text-[11.5px] font-extrabold ${
+                            isConfirmed
+                              ? 'bg-emerald-500/20 text-[var(--spc-view-success)]'
+                              : 'bg-slate-500/12 text-muted'
+                          }`}>
                             {isConfirmed ? <CheckCircle2 size={12} /> : <Clock size={12} />}
                             {isConfirmed ? '✓ Approved' : '⏳ Pending'}
                           </span>
@@ -1495,42 +1346,35 @@ export default function StageDataTable({
 
                       {/* Last Employee & Timestamp for this stage */}
                       {party.stage_audit?.[stageId] ? (
-                        <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary, #94a3b8)', marginTop: '0.3rem', display: 'flex', flexDirection: 'column', gap: '0.1rem' }}>
+                        <div className="text-[11px] text-muted mt-1 flex flex-col gap-0.5 tabular-nums">
                           <div>
-                            by <strong style={{ color: 'var(--text-primary, #fff)' }}>{party.stage_audit[stageId].emp_name}</strong>
+                            by <strong className="text-ink">{party.stage_audit[stageId].emp_name}</strong>
                           </div>
-                          <div style={{ fontSize: '0.67rem', color: '#38bdf8', fontFamily: 'monospace' }}>
+                          <div className="text-[10.5px] text-[var(--spc-view-info)] font-mono">
                             {party.stage_audit[stageId].timestamp}
                           </div>
                         </div>
                       ) : party.last_activity ? (
-                        <div style={{ fontSize: '0.68rem', color: '#64748b', marginTop: '0.25rem' }}>
+                        <div className="text-[11px] text-muted mt-1 tabular-nums">
                           Updated: {party.last_activity.timestamp}
                         </div>
                       ) : null}
                     </td>
 
                     {/* Compact Icon Action Buttons */}
-                    <td style={{ padding: '0.5rem 0.6rem', textAlign: 'center', width: '90px' }}>
-                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', justifyContent: 'center' }}>
+                    <td className="py-2 px-2.5 text-center w-[90px]">
+                      <div className="inline-flex items-center gap-1.5 justify-center">
                         <button
                           type="button"
                           title={isApproved ? `Edit / View ${party.firm_name}` : `Configure Stage for ${party.firm_name}`}
                           onClick={() => onSelectParty(party)}
-                          style={{
-                            width: '32px',
-                            height: '32px',
-                            borderRadius: '7px',
-                            background: isApproved ? meta.badgeBg : (meta.badgeColor || '#2563eb'),
-                            border: isApproved ? `1px solid ${meta.badgeColor}` : 'none',
-                            color: isApproved ? meta.badgeColor : '#ffffff',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            cursor: 'pointer',
-                            boxShadow: isApproved ? 'none' : `0 2px 6px ${meta.badgeBg}`,
-                            transition: 'all 0.15s'
-                          }}
+                          style={isApproved
+                            ? { background: meta.badgeBg, borderColor: meta.badgeColor, color: stageText }
+                            : { background: stageFill, color: '#ffffff', boxShadow: `0 2px 6px ${meta.badgeBg}` }
+                          }
+                          className={`w-8 h-8 rounded-[7px] inline-flex items-center justify-center cursor-pointer transition ${
+                            isApproved ? 'border border-solid' : 'border-0 hover:opacity-90'
+                          }`}
                         >
                           {isApproved ? <Eye size={15} /> : <ArrowRight size={15} />}
                         </button>
@@ -1542,27 +1386,7 @@ export default function StageDataTable({
                               e.stopPropagation();
                               onDeleteParty(party);
                             }}
-                            style={{
-                              width: '32px',
-                              height: '32px',
-                              borderRadius: '7px',
-                              background: 'rgba(239, 68, 68, 0.12)',
-                              border: '1px solid rgba(239, 68, 68, 0.35)',
-                              color: '#ef4444',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              cursor: 'pointer',
-                              transition: 'all 0.15s'
-                            }}
-                            onMouseEnter={(e) => {
-                              e.currentTarget.style.background = '#ef4444';
-                              e.currentTarget.style.color = '#ffffff';
-                            }}
-                            onMouseLeave={(e) => {
-                              e.currentTarget.style.background = 'rgba(239, 68, 68, 0.12)';
-                              e.currentTarget.style.color = '#ef4444';
-                            }}
+                            className="w-8 h-8 rounded-[7px] bg-red-500/12 border border-solid border-red-500/35 text-red-500 hover:bg-red-500 hover:text-white inline-flex items-center justify-center cursor-pointer transition"
                           >
                             <Trash2 size={15} />
                           </button>
@@ -1574,34 +1398,14 @@ export default function StageDataTable({
               })
             )}
           </tbody>
-        </table></MobileTableView>
-      </div>
+        </table>}
+      </PartyTable>
 
       {/* Floating Bulk Action Bar for S07 */}
       {isS07BulkEnabled && selectedS07Parties.length > 0 && (
-        <div
-          style={{
-            position: 'sticky',
-            bottom: '1rem',
-            zIndex: 40,
-            margin: '0.75rem auto 0.25rem auto',
-            maxWidth: '760px',
-            background: 'rgba(15, 23, 42, 0.96)',
-            backdropFilter: 'blur(8px)',
-            border: '1.5px solid #7c3aed',
-            borderRadius: '12px',
-            padding: '0.65rem 1.1rem',
-            boxShadow: '0 8px 30px rgba(0,0,0,0.45)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '0.75rem',
-            color: '#fff'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, fontSize: '0.84rem', flexWrap: 'wrap' }}>
-            <span style={{ padding: '0.2rem 0.55rem', background: '#7c3aed', borderRadius: '6px', fontSize: '0.8rem' }}>
+        <div className="sticky bottom-4 z-40 mx-auto mt-3 mb-1 max-w-[760px] bg-slate-900/95 backdrop-blur-md border-[1.5px] border-solid border-violet-600 rounded-xl px-4 py-2.5 shadow-2xl flex items-center justify-between flex-wrap gap-2 text-white">
+          <div className="flex items-center gap-2 font-bold text-[13.5px] flex-wrap">
+            <span className="px-2 py-0.5 bg-violet-600 rounded-md text-xs tabular-nums">
               {selectedS07Parties.length}
             </span>
             <span>Parties Selected</span>
@@ -1609,73 +1413,32 @@ export default function StageDataTable({
               <button
                 type="button"
                 onClick={() => setSelectedS07Ids(displayedParties.map(p => p.id))}
-                style={{
-                  background: 'rgba(56, 189, 248, 0.15)',
-                  border: '1px solid rgba(56, 189, 248, 0.4)',
-                  color: '#38bdf8',
-                  borderRadius: '6px',
-                  padding: '0.22rem 0.55rem',
-                  fontSize: '0.74rem',
-                  fontWeight: 700,
-                  cursor: 'pointer'
-                }}
+                className="bg-sky-400/15 hover:bg-sky-400/25 border border-solid border-sky-400/40 text-sky-300 rounded-md px-2 py-1 text-xs font-bold cursor-pointer tabular-nums transition"
               >
                 Select All Filtered ({displayedParties.length})
               </button>
             )}
           </div>
 
-          <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          <div className="flex gap-1.5 items-center flex-wrap">
             <button
               type="button"
               onClick={() => openS07BulkModal('ASSIGN')}
-              style={{
-                padding: '0.42rem 0.85rem',
-                background: '#7c3aed',
-                border: 'none',
-                color: '#fff',
-                borderRadius: '6px',
-                fontWeight: 700,
-                fontSize: '0.78rem',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.35rem'
-              }}
+              className="border-0 px-3.5 py-1.5 bg-violet-600 hover:bg-violet-500 text-white rounded-md font-bold text-xs cursor-pointer inline-flex items-center gap-1.5 transition"
             >
               <UserPlus size={13} /> Bulk Assign
             </button>
             <button
               type="button"
               onClick={() => openS07BulkModal('TRANSFER')}
-              style={{
-                padding: '0.42rem 0.85rem',
-                background: '#2563eb',
-                border: 'none',
-                color: '#fff',
-                borderRadius: '6px',
-                fontWeight: 700,
-                fontSize: '0.78rem',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.35rem'
-              }}
+              className="border-0 px-3.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-md font-bold text-xs cursor-pointer inline-flex items-center gap-1.5 transition"
             >
               <ArrowRightLeft size={13} /> Bulk Transfer
             </button>
             <button
               type="button"
               onClick={() => setSelectedS07Ids([])}
-              style={{
-                padding: '0.42rem 0.7rem',
-                background: 'transparent',
-                border: '1px solid rgba(255,255,255,0.2)',
-                color: '#cbd5e1',
-                borderRadius: '6px',
-                fontSize: '0.78rem',
-                cursor: 'pointer'
-              }}
+              className="px-2.5 py-1.5 bg-transparent hover:bg-white/10 border border-solid border-white/20 text-slate-300 rounded-md text-xs cursor-pointer transition"
             >
               Clear
             </button>
@@ -1690,7 +1453,7 @@ export default function StageDataTable({
         pageSize={pageSize === 'All' ? 100000 : Number(pageSize)}
         onPageChange={setCurrentPage}
         onPageSizeChange={setPageSize}
-        style={{ borderRadius: '0 0 10px 10px' }}
+        className="rounded-b-[10px]"
       />
 
       {/* Bulk Import Modal */}

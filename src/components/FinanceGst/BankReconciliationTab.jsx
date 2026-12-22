@@ -154,15 +154,15 @@ export default function BankReconciliationTab({
   const paymentById = useMemo(() => Object.fromEntries(payments.map((p) => [p.id, p])), [payments]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div className="flex flex-col gap-4">
       {/* Top Bank Account Selector & Actions */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between', background: '#fff', border: '1px solid #e2e8f0', borderRadius: 12, padding: 14 }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-          <Landmark size={18} color="#1d4ed8" />
+      <div className="crm-saas-card p-3.5 flex flex-wrap gap-3 items-center justify-between">
+        <div className="flex flex-wrap gap-2.5 items-center">
+          <Landmark size={18} className="text-accent shrink-0" />
           <select
             value={activeBankId}
             onChange={(e) => setSelectedBankId(e.target.value)}
-            style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 13, minWidth: 230 }}
+            className="crm-saas-input border border-solid border-line-strong px-3 py-2 text-[13px] min-w-[230px] text-ink bg-surface"
           >
             {bankAccounts.length === 0 && <option value="">No Bank Account Added Yet</option>}
             {bankAccounts.map((b) => (
@@ -176,24 +176,24 @@ export default function BankReconciliationTab({
             <button
               type="button"
               onClick={() => setShowAddBank((v) => !v)}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 12px', borderRadius: 8, border: '1px solid #1d4ed8', background: '#eff6ff', color: '#1d4ed8', fontWeight: 600, fontSize: 13, cursor: 'pointer' }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-solid border-accent/35 bg-accent/10 hover:bg-accent/15 text-accent font-semibold text-[13px] cursor-pointer transition-colors"
             >
               <Plus size={15} /> Add Bank Account
             </button>
           )}
         </div>
 
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <div className="flex gap-2 items-center">
           {canWrite && (
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 8, background: '#0f766e', color: '#fff', fontWeight: 600, fontSize: 13, cursor: 'pointer' }}>
+            <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-0 bg-teal-600 hover:bg-teal-700 text-white font-semibold text-[13px] cursor-pointer shadow-xs transition-colors">
               <Upload size={15} /> Upload Bank Statement (CSV)
-              <input type="file" accept=".csv,text/csv" onChange={handleCsvUpload} style={{ display: 'none' }} />
+              <input type="file" accept=".csv,text/csv" onChange={handleCsvUpload} className="hidden" />
             </label>
           )}
           <button
             type="button"
             onClick={onRefresh}
-            style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid #cbd5e1', background: '#fff', cursor: 'pointer' }}
+            className="crm-saas-btn-secondary inline-flex items-center justify-center p-2 border border-solid border-line-strong text-ink cursor-pointer"
             title="Refresh"
           >
             <RefreshCw size={15} />
@@ -203,69 +203,121 @@ export default function BankReconciliationTab({
 
       {/* Add Bank Account Form */}
       {showAddBank && (
-        <form onSubmit={handleCreateBank} style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: 12, padding: 14, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
-          <input required placeholder="Account Nickname (e.g. HDFC Current)" value={bankForm.account_name} onChange={(e) => setBankForm({ ...bankForm, account_name: e.target.value })} style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 13 }} />
-          <input required placeholder="Bank Name (e.g. HDFC Bank)" value={bankForm.bank_name} onChange={(e) => setBankForm({ ...bankForm, bank_name: e.target.value })} style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 13 }} />
-          <input placeholder="Account No (Last 4 / Masked)" value={bankForm.account_number_masked} onChange={(e) => setBankForm({ ...bankForm, account_number_masked: e.target.value })} style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 13 }} />
-          <input placeholder="IFSC Code" value={bankForm.ifsc_code} onChange={(e) => setBankForm({ ...bankForm, ifsc_code: e.target.value.toUpperCase() })} style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 13 }} />
-          <input placeholder="UPI ID (Optional)" value={bankForm.upi_id} onChange={(e) => setBankForm({ ...bankForm, upi_id: e.target.value })} style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 13 }} />
-          <input type="number" step="0.01" placeholder="Opening Balance (₹)" value={bankForm.opening_balance} onChange={(e) => setBankForm({ ...bankForm, opening_balance: e.target.value })} style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 13 }} />
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button disabled={saving} type="submit" style={{ padding: '8px 14px', borderRadius: 8, border: 'none', background: '#1d4ed8', color: '#fff', fontWeight: 600, cursor: 'pointer' }}>Save Bank</button>
-            <button type="button" onClick={() => setShowAddBank(false)} style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #cbd5e1', background: '#fff', cursor: 'pointer' }}>Cancel</button>
+        <form
+          onSubmit={handleCreateBank}
+          className="crm-saas-card bg-raised p-4 grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-2.5"
+        >
+          <input
+            required
+            placeholder="Account Nickname (e.g. HDFC Current)"
+            value={bankForm.account_name}
+            onChange={(e) => setBankForm({ ...bankForm, account_name: e.target.value })}
+            className="crm-saas-input w-full box-border border border-solid border-line-strong px-2.5 py-2 text-[13px]"
+          />
+          <input
+            required
+            placeholder="Bank Name (e.g. HDFC Bank)"
+            value={bankForm.bank_name}
+            onChange={(e) => setBankForm({ ...bankForm, bank_name: e.target.value })}
+            className="crm-saas-input w-full box-border border border-solid border-line-strong px-2.5 py-2 text-[13px]"
+          />
+          <input
+            placeholder="Account No (Last 4 / Masked)"
+            value={bankForm.account_number_masked}
+            onChange={(e) => setBankForm({ ...bankForm, account_number_masked: e.target.value })}
+            className="crm-saas-input w-full box-border border border-solid border-line-strong px-2.5 py-2 text-[13px] tabular-nums"
+          />
+          <input
+            placeholder="IFSC Code"
+            value={bankForm.ifsc_code}
+            onChange={(e) => setBankForm({ ...bankForm, ifsc_code: e.target.value.toUpperCase() })}
+            className="crm-saas-input w-full box-border border border-solid border-line-strong px-2.5 py-2 text-[13px] font-mono"
+          />
+          <input
+            placeholder="UPI ID (Optional)"
+            value={bankForm.upi_id}
+            onChange={(e) => setBankForm({ ...bankForm, upi_id: e.target.value })}
+            className="crm-saas-input w-full box-border border border-solid border-line-strong px-2.5 py-2 text-[13px]"
+          />
+          <input
+            type="number"
+            step="0.01"
+            placeholder="Opening Balance (₹)"
+            value={bankForm.opening_balance}
+            onChange={(e) => setBankForm({ ...bankForm, opening_balance: e.target.value })}
+            className="crm-saas-input w-full box-border border border-solid border-line-strong px-2.5 py-2 text-[13px] tabular-nums"
+          />
+          <div className="flex gap-2">
+            <button
+              disabled={saving}
+              type="submit"
+              className="crm-saas-btn-primary border-0 px-3.5 py-2 text-[13px] cursor-pointer disabled:opacity-60"
+            >
+              Save Bank
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAddBank(false)}
+              className="crm-saas-btn-secondary border border-solid border-line-strong px-3 py-2 text-[13px] cursor-pointer"
+            >
+              Cancel
+            </button>
           </div>
         </form>
       )}
 
       {/* Status Filter Pills */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-        {[
-          { id: 'ALL', label: `All Entries (${counts.total})` },
-          { id: 'UNMATCHED', label: `Unmatched (${counts.unmatched})` },
-          { id: 'MATCHED', label: `Matched (${counts.matched})` },
-          { id: 'EXCLUDED', label: `Excluded (${counts.excluded})` },
-        ].map((pill) => (
-          <button
-            key={pill.id}
-            type="button"
-            onClick={() => setStatusFilter(pill.id)}
-            style={{
-              padding: '6px 12px',
-              borderRadius: 999,
-              border: '1px solid #cbd5e1',
-              background: statusFilter === pill.id ? '#0f172a' : '#fff',
-              color: statusFilter === pill.id ? '#fff' : '#334155',
-              fontSize: 12,
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
-          >
-            {pill.label}
-          </button>
-        ))}
-        <span style={{ fontSize: 12, color: '#64748b', marginLeft: 'auto' }}>
-          Tip: CSV columns supported: <code>Date, Description, Reference, Debit, Credit, Balance</code>
+      <div className="flex flex-wrap gap-2.5 items-center">
+        <div className="crm-saas-pill-track flex-wrap">
+          {[
+            { id: 'ALL', label: `All Entries (${counts.total})` },
+            { id: 'UNMATCHED', label: `Unmatched (${counts.unmatched})` },
+            { id: 'MATCHED', label: `Matched (${counts.matched})` },
+            { id: 'EXCLUDED', label: `Excluded (${counts.excluded})` },
+          ].map((pill) => {
+            const active = statusFilter === pill.id;
+            return (
+              <button
+                key={pill.id}
+                type="button"
+                onClick={() => setStatusFilter(pill.id)}
+                className={`px-3 py-1.5 rounded-lg border-0 text-xs cursor-pointer tabular-nums transition-all ${
+                  active
+                    ? 'bg-surface text-ink font-semibold shadow-xs'
+                    : 'bg-transparent text-muted hover:text-ink font-medium'
+                }`}
+              >
+                {pill.label}
+              </button>
+            );
+          })}
+        </div>
+        <span className="text-xs text-muted ml-auto">
+          Tip: CSV columns supported:{' '}
+          <code className="px-1.5 py-0.5 rounded bg-raised border border-solid border-line text-ink font-mono text-[11px]">
+            Date, Description, Reference, Debit, Credit, Balance
+          </code>
         </span>
       </div>
 
       {/* Statement Table */}
-      <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 12, overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+      <div className="crm-saas-card overflow-x-auto">
+        <table className="w-full border-collapse text-[13px]">
           <thead>
-            <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left' }}>
-              <th style={{ padding: '10px 12px' }}>Date</th>
-              <th style={{ padding: '10px 12px' }}>Bank Narration / Description</th>
-              <th style={{ padding: '10px 12px' }}>Ref / UTR</th>
-              <th style={{ padding: '10px 12px', textAlign: 'right' }}>Debit (Out)</th>
-              <th style={{ padding: '10px 12px', textAlign: 'right' }}>Credit (In)</th>
-              <th style={{ padding: '10px 12px' }}>Status & Matched Payment</th>
-              {canWrite && <th style={{ padding: '10px 12px' }}>Action</th>}
+            <tr className="bg-raised border-b border-solid border-line text-left">
+              <th className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted">Date</th>
+              <th className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted">Bank Narration / Description</th>
+              <th className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted">Ref / UTR</th>
+              <th className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted text-right">Debit (Out)</th>
+              <th className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted text-right">Credit (In)</th>
+              <th className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted">Status &amp; Matched Payment</th>
+              {canWrite && <th className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted">Action</th>}
             </tr>
           </thead>
           <tbody>
             {filteredLines.length === 0 ? (
               <tr>
-                <td colSpan={7} style={{ padding: 28, textAlign: 'center', color: '#64748b' }}>
+                <td colSpan={7} className="p-7 text-center text-muted">
                   Koi bank statement entry nahi mili. Upar se apna Bank Account add karein aur Bank Statement CSV upload karein.
                 </td>
               </tr>
@@ -279,45 +331,50 @@ export default function BankReconciliationTab({
                   return dirOk && Math.abs(Number(p.amount) - targetAmt) < 1;
                 });
 
+                const statusCls =
+                  line.reconcile_status === 'MATCHED'
+                    ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-solid border-emerald-500/25'
+                    : line.reconcile_status === 'EXCLUDED'
+                      ? 'bg-raised text-muted border border-solid border-line'
+                      : 'bg-amber-500/12 text-amber-700 dark:text-amber-400 border border-solid border-amber-500/25';
+
                 return (
-                  <tr key={line.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                    <td style={{ padding: '10px 12px', whiteSpace: 'nowrap' }}>{formatISTDate(line.txn_date)}</td>
-                    <td style={{ padding: '10px 12px', maxWidth: 280 }}>{line.description}</td>
-                    <td style={{ padding: '10px 12px', fontFamily: 'monospace', fontSize: 12 }}>{line.reference_no || '—'}</td>
-                    <td style={{ padding: '10px 12px', textAlign: 'right', color: '#dc2626', fontWeight: line.debit > 0 ? 700 : 400 }}>
+                  <tr key={line.id} className="border-b border-solid border-line hover:bg-raised/60 transition-colors">
+                    <td className="px-3 py-2.5 whitespace-nowrap text-ink tabular-nums">{formatISTDate(line.txn_date)}</td>
+                    <td className="px-3 py-2.5 max-w-[280px] text-ink">{line.description}</td>
+                    <td className="px-3 py-2.5 font-mono text-xs text-muted tabular-nums">{line.reference_no || '—'}</td>
+                    <td
+                      className={`px-3 py-2.5 text-right tabular-nums text-rose-600 dark:text-rose-400 ${
+                        line.debit > 0 ? 'font-bold' : 'font-normal opacity-60'
+                      }`}
+                    >
                       {line.debit > 0 ? formatINR(line.debit) : '—'}
                     </td>
-                    <td style={{ padding: '10px 12px', textAlign: 'right', color: '#16a34a', fontWeight: line.credit > 0 ? 700 : 400 }}>
+                    <td
+                      className={`px-3 py-2.5 text-right tabular-nums text-emerald-600 dark:text-emerald-400 ${
+                        line.credit > 0 ? 'font-bold' : 'font-normal opacity-60'
+                      }`}
+                    >
                       {line.credit > 0 ? formatINR(line.credit) : '—'}
                     </td>
-                    <td style={{ padding: '10px 12px' }}>
-                      <span
-                        style={{
-                          display: 'inline-block',
-                          padding: '2px 8px',
-                          borderRadius: 999,
-                          fontSize: 11,
-                          fontWeight: 700,
-                          background: line.reconcile_status === 'MATCHED' ? '#dcfce7' : line.reconcile_status === 'EXCLUDED' ? '#f1f5f9' : '#fef3c7',
-                          color: line.reconcile_status === 'MATCHED' ? '#166534' : line.reconcile_status === 'EXCLUDED' ? '#475569' : '#92400e',
-                        }}
-                      >
+                    <td className="px-3 py-2.5">
+                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${statusCls}`}>
                         {line.reconcile_status}
                       </span>
                       {matchedPay && (
-                        <div style={{ fontSize: 11, color: '#0f766e', marginTop: 2 }}>
+                        <div className="text-[11px] text-teal-700 dark:text-teal-400 mt-1 tabular-nums">
                           Linked: {matchedPay.payment_number} ({formatINR(matchedPay.amount)})
                         </div>
                       )}
                     </td>
                     {canWrite && (
-                      <td style={{ padding: '10px 12px' }}>
+                      <td className="px-3 py-2.5">
                         {matchingLineId === line.id ? (
-                          <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                          <div className="flex gap-1.5 items-center flex-wrap">
                             <select
                               value={selectedPaymentId}
                               onChange={(e) => setSelectedPaymentId(e.target.value)}
-                              style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 12, maxWidth: 200 }}
+                              className="crm-saas-input border border-solid border-line-strong px-2 py-1 text-xs max-w-[200px] rounded-lg"
                             >
                               <option value="">Match without payment link</option>
                               {(suggestedPayments.length > 0 ? suggestedPayments : payments.filter((p) => p.status !== 'REVERSED')).map((p) => (
@@ -330,16 +387,20 @@ export default function BankReconciliationTab({
                               disabled={saving}
                               type="button"
                               onClick={() => handleMatchAction(line.id, 'MATCHED', selectedPaymentId || null)}
-                              style={{ padding: '4px 8px', borderRadius: 6, border: 'none', background: '#16a34a', color: '#fff', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}
+                              className="px-2.5 py-1 rounded-lg border-0 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer disabled:opacity-60 transition-colors"
                             >
                               Confirm
                             </button>
-                            <button type="button" onClick={() => setMatchingLineId(null)} style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff', fontSize: 11, cursor: 'pointer' }}>
+                            <button
+                              type="button"
+                              onClick={() => setMatchingLineId(null)}
+                              className="crm-saas-btn-secondary border border-solid border-line-strong px-2.5 py-1 rounded-lg text-[11px] cursor-pointer"
+                            >
                               Cancel
                             </button>
                           </div>
                         ) : (
-                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          <div className="flex gap-1.5 flex-wrap">
                             {line.reconcile_status !== 'MATCHED' && (
                               <button
                                 type="button"
@@ -347,7 +408,7 @@ export default function BankReconciliationTab({
                                   setMatchingLineId(line.id);
                                   setSelectedPaymentId(suggestedPayments[0]?.id || '');
                                 }}
-                                style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 8px', borderRadius: 6, border: '1px solid #16a34a', background: '#f0fdf4', color: '#15803d', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-solid border-emerald-500/35 bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 text-[11px] font-semibold cursor-pointer transition-colors"
                               >
                                 <Link2 size={12} /> Match {suggestedPayments.length > 0 ? `(${suggestedPayments.length} match)` : ''}
                               </button>
@@ -356,7 +417,7 @@ export default function BankReconciliationTab({
                               <button
                                 type="button"
                                 onClick={() => handleMatchAction(line.id, 'EXCLUDED', null)}
-                                style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 8px', borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff', color: '#475569', fontSize: 11, cursor: 'pointer' }}
+                                className="crm-saas-btn-secondary inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-solid border-line-strong text-muted hover:text-ink text-[11px] cursor-pointer"
                               >
                                 <XCircle size={12} /> Exclude
                               </button>
@@ -365,7 +426,7 @@ export default function BankReconciliationTab({
                               <button
                                 type="button"
                                 onClick={() => handleMatchAction(line.id, 'UNMATCHED', null)}
-                                style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 8px', borderRadius: 6, border: '1px solid #f59e0b', background: '#fffbeb', color: '#b45309', fontSize: 11, cursor: 'pointer' }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-solid border-amber-500/35 bg-amber-500/12 hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 text-[11px] font-semibold cursor-pointer transition-colors"
                               >
                                 <CheckCircle2 size={12} /> Reset
                               </button>

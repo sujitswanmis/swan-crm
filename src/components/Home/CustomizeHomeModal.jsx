@@ -248,29 +248,29 @@ export default function CustomizeHomeModal({
 
   return (
     <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/65 backdrop-blur-xs p-2 sm:p-4"
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/55 backdrop-blur-[3px] p-2 sm:p-4"
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Customize My Home Dashboard"
-        className="w-full max-w-[920px] max-h-[92vh] flex flex-col overflow-hidden rounded-2xl border border-line bg-surface text-ink shadow-2xl"
+        className="w-full max-w-[940px] max-h-[92vh] flex flex-col overflow-hidden rounded-2xl border border-solid border-line bg-surface text-ink shadow-2xl"
       >
         {/* Header */}
-        <div
-          className="px-4 sm:px-6 py-3.5 border-b border-line flex items-center justify-between gap-2"
-          style={{ background: 'linear-gradient(135deg, rgba(37, 99, 235, 0.09) 0%, rgba(99, 102, 241, 0.06) 100%)' }}
-        >
+        <div className="px-5 sm:px-6 py-4 border-0 border-b border-solid border-line bg-raised/70 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div
-              className="w-9 h-9 rounded-xl text-white flex items-center justify-center shrink-0 shadow-xs"
-              style={{ background: isMaster ? 'linear-gradient(135deg, #d97706 0%, #b45309 100%)' : 'linear-gradient(135deg, #2563eb 0%, #4f46e5 100%)' }}
+              className={`w-10 h-10 rounded-xl text-white flex items-center justify-center shrink-0 shadow-sm ${
+                isMaster
+                  ? 'bg-gradient-to-br from-amber-500 to-amber-700'
+                  : 'bg-gradient-to-br from-indigo-600 to-blue-600'
+              }`}
             >
               {isMaster ? <Crown size={18} /> : <Sliders size={18} />}
             </div>
             <div className="min-w-0">
-              <h2 className="m-0 text-base sm:text-lg font-bold text-ink leading-tight">
+              <h2 className="m-0 text-base sm:text-lg font-bold text-ink tracking-tight leading-tight">
                 Personal Home Studio — Add Anything You Have Access To
               </h2>
               <p className="mt-0.5 mb-0 text-xs text-muted">
@@ -282,15 +282,15 @@ export default function CustomizeHomeModal({
             type="button"
             aria-label="Close customize modal"
             onClick={onClose}
-            className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-1.5 rounded-lg shrink-0"
+            className="w-8 h-8 rounded-xl inline-flex items-center justify-center bg-transparent hover:bg-raised border-0 cursor-pointer text-muted hover:text-ink transition-colors shrink-0"
           >
-            <X size={20} />
+            <X size={18} />
           </button>
         </div>
 
         {/* Navigation Tabs */}
-        <div className="px-3 sm:px-5 pt-2.5 bg-surface-subtle border-b border-line flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-2 sm:pb-0">
+        <div className="px-4 sm:px-6 py-3 bg-surface border-0 border-b border-solid border-line flex flex-wrap items-center justify-between gap-2.5">
+          <div className="crm-saas-pill-track overflow-x-auto max-w-full">
             {tabs.map(t => {
               const isActive = activeTab === t.id;
               return (
@@ -298,21 +298,18 @@ export default function CustomizeHomeModal({
                   key={t.id}
                   type="button"
                   onClick={() => setActiveTab(t.id)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-t-lg border-0 cursor-pointer whitespace-nowrap transition-all"
-                  style={{
-                    backgroundColor: isActive ? 'var(--bg-surface, #ffffff)' : 'transparent',
-                    color: isActive ? 'var(--accent-color, #4f46e5)' : 'var(--text-secondary, #64748b)',
-                    borderBottom: isActive ? '2.5px solid var(--accent-color, #4f46e5)' : '2.5px solid transparent'
-                  }}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-lg border border-solid cursor-pointer whitespace-nowrap transition-all duration-150 ${
+                    isActive
+                      ? 'border-line bg-surface text-accent font-bold shadow-xs'
+                      : 'border-transparent bg-transparent text-muted hover:text-ink font-medium'
+                  }`}
                 >
                   {t.icon}
                   <span>{t.label}</span>
                   <span
-                    className="text-[10px] px-1.5 py-0.5 rounded-full tabular-nums"
-                    style={{
-                      backgroundColor: isActive ? 'color-mix(in srgb, var(--accent-color, #4f46e5) 14%, transparent)' : 'var(--bg-primary, #f1f5f9)',
-                      color: isActive ? 'var(--accent-color, #4f46e5)' : 'var(--text-secondary, #64748b)'
-                    }}
+                    className={`text-[10px] px-1.5 py-0.5 rounded-full tabular-nums font-bold ${
+                      isActive ? 'bg-accent/15 text-accent' : 'bg-surface text-muted'
+                    }`}
                   >
                     {t.count}
                   </span>
@@ -323,7 +320,7 @@ export default function CustomizeHomeModal({
           <button
             type="button"
             onClick={handleResetDefaults}
-            className="bg-transparent border-0 text-muted hover:text-ink font-semibold cursor-pointer text-xs flex items-center gap-1 pb-2"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-solid border-line bg-surface hover:bg-raised text-muted hover:text-ink font-semibold cursor-pointer text-xs transition-colors"
             title="Restore role-based default Home widgets & shortcuts"
           >
             <RotateCcw size={12} />
@@ -332,19 +329,19 @@ export default function CustomizeHomeModal({
         </div>
 
         {/* Tab Body */}
-        <div className="p-4 sm:p-5 overflow-y-auto flex-1">
+        <div className="p-5 sm:p-6 overflow-y-auto flex-1 bg-canvas/40">
           {/* TAB 1: MODULE CARDS */}
           {activeTab === 'cards' && (
-            <div className="flex flex-col gap-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="relative flex-1 min-w-[200px]">
+            <div className="flex flex-col gap-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="relative flex-1 min-w-[210px]">
                   <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
                   <input
                     type="text"
                     value={cardSearch}
                     onChange={(e) => setCardSearch(e.target.value)}
                     placeholder="Search permitted module cards (e.g. Party, Field Force, SaaS, Audit, Analytics)..."
-                    className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-line bg-canvas text-ink text-xs outline-none"
+                    className="crm-saas-input w-full pl-9 pr-3 py-2 text-xs"
                   />
                 </div>
                 <div className="flex items-center gap-2 text-xs">
@@ -375,12 +372,11 @@ export default function CustomizeHomeModal({
                       key={cat}
                       type="button"
                       onClick={() => setCardCategory(cat)}
-                      className="px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer border transition-all"
-                      style={{
-                        backgroundColor: active ? 'var(--accent-color, #4f46e5)' : 'var(--bg-primary, #f8fafc)',
-                        color: active ? '#ffffff' : 'var(--text-secondary, #475569)',
-                        borderColor: active ? 'var(--accent-color, #4f46e5)' : 'var(--border-light, #e2e8f0)'
-                      }}
+                      className={`px-3 py-1 rounded-full text-[11px] font-semibold cursor-pointer border border-solid transition-all ${
+                        active
+                          ? 'bg-accent text-white border-accent shadow-xs'
+                          : 'bg-surface text-muted border-line hover:text-ink hover:border-line-strong'
+                      }`}
                     >
                       {cat === 'ALL' ? 'All Categories' : cat}
                     </button>
@@ -388,18 +384,17 @@ export default function CustomizeHomeModal({
                 })}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {filteredWidgets.map(widget => {
                   const isSelected = selectedWidgets.includes(widget.id);
                   return (
                     <div
                       key={widget.id}
                       onClick={() => toggleInList(setSelectedWidgets, widget.id)}
-                      className="flex items-start justify-between gap-2.5 p-3 rounded-xl cursor-pointer transition-all"
-                      style={{
-                        border: isSelected ? `1.5px solid ${widget.color}` : '1px solid var(--border-light)',
-                        backgroundColor: isSelected ? `${widget.color}12` : 'var(--bg-primary)'
-                      }}
+                      className={`flex items-start justify-between gap-3 p-3.5 rounded-xl border-solid cursor-pointer transition-all duration-150 ${
+                        isSelected ? 'border-[1.5px] shadow-xs' : 'border border-line bg-surface hover:border-line-strong hover:shadow-xs'
+                      }`}
+                      style={isSelected ? { borderColor: widget.color, backgroundColor: `${widget.color}12` } : undefined}
                     >
                       <div className="flex items-start gap-2.5 min-w-0">
                         <div
@@ -414,7 +409,7 @@ export default function CustomizeHomeModal({
                               {widget.title}
                             </span>
                             <span
-                              className="text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+                              className="text-[10px] font-bold px-2 py-0.5 rounded-full"
                               style={{ backgroundColor: `${widget.color}1a`, color: widget.color }}
                             >
                               {widget.category}
@@ -426,11 +421,10 @@ export default function CustomizeHomeModal({
                         </div>
                       </div>
                       <div
-                        className="w-5 h-5 rounded-md flex items-center justify-center text-white shrink-0 mt-0.5"
-                        style={{
-                          border: isSelected ? `2px solid ${widget.color}` : '2px solid var(--border-strong, #cbd5e1)',
-                          backgroundColor: isSelected ? widget.color : 'transparent'
-                        }}
+                        className={`w-5 h-5 rounded-md border-2 border-solid flex items-center justify-center text-white shrink-0 mt-0.5 transition-colors ${
+                          isSelected ? '' : 'border-line-strong bg-transparent'
+                        }`}
+                        style={isSelected ? { borderColor: widget.color, backgroundColor: widget.color } : undefined}
                       >
                         {isSelected && <Check size={12} strokeWidth={3} />}
                       </div>
@@ -443,8 +437,8 @@ export default function CustomizeHomeModal({
 
           {/* TAB 2: INSTANT PAGES & SUB-TABS */}
           {activeTab === 'shortcuts' && (
-            <div className="flex flex-col gap-3">
-              <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-col gap-3.5">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <div className="relative flex-1 min-w-[220px]">
                   <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
                   <input
@@ -452,10 +446,10 @@ export default function CustomizeHomeModal({
                     value={shortcutSearch}
                     onChange={(e) => setShortcutSearch(e.target.value)}
                     placeholder="Search ANY permitted module, sub-tab or stage (e.g. HOD Approvals, Audit Logs, Live GPS, S05, Campaigns)..."
-                    className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-line bg-canvas text-ink text-xs outline-none"
+                    className="crm-saas-input w-full pl-9 pr-3 py-2 text-xs"
                   />
                 </div>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1.5 flex-wrap">
                   {[
                     { id: 'ALL', label: `All (${permittedShortcuts.length})` },
                     { id: 'PINNED', label: `Pinned (${selectedShortcuts.length})` },
@@ -466,12 +460,11 @@ export default function CustomizeHomeModal({
                       key={f.id}
                       type="button"
                       onClick={() => setShortcutFilter(f.id)}
-                      className="px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer border"
-                      style={{
-                        backgroundColor: shortcutFilter === f.id ? 'var(--accent-color, #4f46e5)' : 'var(--bg-primary, #f8fafc)',
-                        color: shortcutFilter === f.id ? '#ffffff' : 'var(--text-secondary, #475569)',
-                        borderColor: shortcutFilter === f.id ? 'var(--accent-color, #4f46e5)' : 'var(--border-light, #e2e8f0)'
-                      }}
+                      className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold cursor-pointer border border-solid transition-all ${
+                        shortcutFilter === f.id
+                          ? 'bg-accent text-white border-accent shadow-xs'
+                          : 'bg-surface text-muted border-line hover:text-ink hover:border-line-strong'
+                      }`}
                     >
                       {f.label}
                     </button>
@@ -480,16 +473,16 @@ export default function CustomizeHomeModal({
               </div>
 
               {groupedShortcuts.length === 0 ? (
-                <div className="p-8 text-center text-xs text-muted border border-dashed border-line rounded-xl">
+                <div className="p-10 text-center text-xs text-muted border border-dashed border-line rounded-2xl bg-surface">
                   No matching permitted pages or sub-tabs found.
                 </div>
               ) : (
                 <div className="flex flex-col gap-3">
                   {groupedShortcuts.map(([groupName, items]) => (
-                    <div key={groupName} className="p-3 rounded-xl border border-line bg-canvas">
-                      <div className="text-[11px] font-bold text-muted uppercase tracking-wide mb-2 flex items-center justify-between">
+                    <div key={groupName} className="p-4 rounded-2xl border border-solid border-line bg-surface shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+                      <div className="text-[11px] font-bold text-muted uppercase tracking-wider mb-2.5 flex items-center justify-between">
                         <span>{groupName}</span>
-                        <span>{items.filter(i => selectedShortcuts.includes(i.id)).length}/{items.length} pinned</span>
+                        <span className="tabular-nums">{items.filter(i => selectedShortcuts.includes(i.id)).length}/{items.length} pinned</span>
                       </div>
                       <div className="flex flex-wrap gap-1.5">
                         {items.map(item => {
@@ -499,12 +492,10 @@ export default function CustomizeHomeModal({
                               key={item.id}
                               type="button"
                               onClick={() => toggleInList(setSelectedShortcuts, item.id)}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-all"
-                              style={{
-                                border: pinned ? `1.5px solid ${item.color}` : '1px solid var(--border-light, #cbd5e1)',
-                                backgroundColor: pinned ? `${item.color}18` : 'var(--bg-surface, #ffffff)',
-                                color: pinned ? item.color : 'var(--text-primary, #1e293b)'
-                              }}
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border-solid text-xs font-semibold cursor-pointer transition-all ${
+                                pinned ? 'border-[1.5px]' : 'border border-line bg-canvas text-ink hover:border-line-strong'
+                              }`}
+                              style={pinned ? { borderColor: item.color, backgroundColor: `${item.color}18`, color: item.color } : undefined}
                             >
                               {pinned ? <Check size={12} strokeWidth={3} /> : <Plus size={12} />}
                               <span>{item.isModuleRoot ? `${item.label} (Main)` : item.label}</span>
@@ -521,7 +512,7 @@ export default function CustomizeHomeModal({
 
           {/* TAB 3: QUICK ACTIONS */}
           {activeTab === 'actions' && (
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-3.5">
               <div className="flex items-center justify-between text-xs text-muted">
                 <span>Choose which direct creation popups appear in your Home top Instant Action bar.</span>
                 <button
@@ -532,36 +523,34 @@ export default function CustomizeHomeModal({
                   Select All
                 </button>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {permittedActions.map(action => {
                   const active = selectedActions.includes(action.id);
                   return (
                     <div
                       key={action.id}
                       onClick={() => toggleInList(setSelectedActions, action.id)}
-                      className="flex items-center justify-between gap-3 p-3 rounded-xl cursor-pointer transition-all"
-                      style={{
-                        border: active ? `1.5px solid ${action.tint}` : '1px solid var(--border-light)',
-                        backgroundColor: active ? action.bg : 'var(--bg-primary)'
-                      }}
+                      className={`flex items-center justify-between gap-3 p-3.5 rounded-xl border-solid cursor-pointer transition-all duration-150 ${
+                        active ? 'border-[1.5px] shadow-xs' : 'border border-line bg-surface hover:border-line-strong'
+                      }`}
+                      style={active ? { borderColor: action.tint, backgroundColor: action.bg } : undefined}
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="font-bold text-xs sm:text-sm" style={{ color: active ? action.tint : 'var(--text-primary)' }}>
+                          <span className="font-bold text-xs sm:text-sm text-ink" style={active ? { color: action.tint } : undefined}>
                             {action.label}
                           </span>
-                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-surface border border-line text-muted">
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-surface border border-solid border-line text-muted">
                             {action.category}
                           </span>
                         </div>
-                        <p className="mt-0.5 mb-0 text-[11px] text-muted">{action.description}</p>
+                        <p className="mt-1 mb-0 text-[11px] text-muted">{action.description}</p>
                       </div>
                       <div
-                        className="w-5 h-5 rounded-md flex items-center justify-center text-white shrink-0"
-                        style={{
-                          border: active ? `2px solid ${action.tint}` : '2px solid var(--border-strong, #cbd5e1)',
-                          backgroundColor: active ? action.tint : 'transparent'
-                        }}
+                        className={`w-5 h-5 rounded-md border-2 border-solid flex items-center justify-center text-white shrink-0 ${
+                          active ? '' : 'border-line-strong bg-transparent'
+                        }`}
+                        style={active ? { borderColor: action.tint, backgroundColor: action.tint } : undefined}
                       >
                         {active && <Check size={12} strokeWidth={3} />}
                       </div>
@@ -577,15 +566,15 @@ export default function CustomizeHomeModal({
             <div className="flex flex-col gap-4">
               {/* Saved Custom Cards List */}
               {draftCustomCards.length > 0 && (
-                <div className="flex flex-col gap-2">
-                  <div className="text-xs font-bold text-muted uppercase tracking-wide">
+                <div className="flex flex-col gap-2.5">
+                  <div className="text-xs font-bold text-muted uppercase tracking-wider">
                     Your Custom Cards ({draftCustomCards.length})
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {draftCustomCards.map(card => (
                       <div
                         key={card.id}
-                        className="p-3 rounded-xl border bg-canvas flex items-start justify-between gap-2"
+                        className="p-3.5 rounded-xl border border-solid bg-surface flex items-start justify-between gap-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
                         style={{ borderColor: `${card.color || '#4f46e5'}50` }}
                       >
                         <div className="min-w-0">
@@ -596,15 +585,15 @@ export default function CustomizeHomeModal({
                           {card.description && (
                             <p className="mt-0.5 mb-0 text-[11px] text-muted">{card.description}</p>
                           )}
-                          <div className="mt-1.5 text-[10px] font-semibold text-muted">
+                          <div className="mt-1.5 text-[10px] font-semibold text-muted tabular-nums">
                             {(card.actionIds?.length || 0)} Popups • {(card.shortcutIds?.length || 0)} Page Links
                           </div>
                         </div>
-                        <div className="flex items-center gap-1 shrink-0">
+                        <div className="flex items-center gap-1.5 shrink-0">
                           <button
                             type="button"
                             onClick={() => handleEditCustomCard(card)}
-                            className="p-1.5 rounded-lg border border-line bg-surface text-ink cursor-pointer"
+                            className="p-1.5 rounded-lg border border-solid border-line bg-surface hover:bg-raised text-ink cursor-pointer transition-colors"
                             title="Edit card"
                           >
                             <Edit3 size={12} />
@@ -612,7 +601,7 @@ export default function CustomizeHomeModal({
                           <button
                             type="button"
                             onClick={() => handleDeleteCustomCard(card.id)}
-                            className="p-1.5 rounded-lg border border-line bg-surface text-red-600 cursor-pointer"
+                            className="p-1.5 rounded-lg border border-solid border-red-200 bg-red-50 hover:bg-red-100 text-red-600 cursor-pointer transition-colors"
                             title="Remove card"
                           >
                             <Trash2 size={12} />
@@ -625,7 +614,7 @@ export default function CustomizeHomeModal({
               )}
 
               {/* Create / Edit Custom Card Builder */}
-              <div className="p-3.5 rounded-xl border border-line bg-canvas flex flex-col gap-3">
+              <div className="p-4 sm:p-5 rounded-2xl border border-solid border-line bg-surface flex flex-col gap-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
                 <div className="flex items-center justify-between gap-2">
                   <div className="font-bold text-xs sm:text-sm text-ink flex items-center gap-1.5">
                     <Sparkles size={14} style={{ color: customColor }} />
@@ -642,7 +631,7 @@ export default function CustomizeHomeModal({
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[11px] font-semibold text-muted mb-1">Card Title *</label>
                     <input
@@ -650,7 +639,7 @@ export default function CustomizeHomeModal({
                       value={customTitle}
                       onChange={(e) => { setCustomTitle(e.target.value); setCustomFormError(''); }}
                       placeholder="e.g. Morning Sales Routine / Master Daily Check"
-                      className="w-full px-3 py-1.5 rounded-lg border border-line bg-surface text-ink text-xs outline-none"
+                      className="crm-saas-input w-full px-3 py-2 text-xs"
                     />
                   </div>
                   <div>
@@ -660,7 +649,7 @@ export default function CustomizeHomeModal({
                       value={customDesc}
                       onChange={(e) => setCustomDesc(e.target.value)}
                       placeholder="e.g. Quick daily jumps & popups"
-                      className="w-full px-3 py-1.5 rounded-lg border border-line bg-surface text-ink text-xs outline-none"
+                      className="crm-saas-input w-full px-3 py-2 text-xs"
                     />
                   </div>
                 </div>
@@ -673,7 +662,7 @@ export default function CustomizeHomeModal({
                       key={col}
                       type="button"
                       onClick={() => setCustomColor(col)}
-                      className="w-5 h-5 rounded-full cursor-pointer flex items-center justify-center border-0"
+                      className="w-6 h-6 rounded-full cursor-pointer flex items-center justify-center border-0 transition-transform hover:scale-110"
                       style={{
                         backgroundColor: col,
                         outline: customColor === col ? `2px solid ${col}` : 'none',
@@ -699,12 +688,10 @@ export default function CustomizeHomeModal({
                             key={act.id}
                             type="button"
                             onClick={() => { toggleInList(setCustomActionIds, act.id); setCustomFormError(''); }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer"
-                            style={{
-                              border: checked ? `1.5px solid ${act.tint}` : '1px solid var(--border-light)',
-                              backgroundColor: checked ? act.bg : 'var(--bg-surface)',
-                              color: checked ? act.tint : 'var(--text-primary)'
-                            }}
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border-solid text-[11px] font-semibold cursor-pointer transition-all ${
+                              checked ? 'border-[1.5px]' : 'border border-line bg-canvas text-ink hover:border-line-strong'
+                            }`}
+                            style={checked ? { borderColor: act.tint, backgroundColor: act.bg, color: act.tint } : undefined}
                           >
                             {checked ? <Check size={11} strokeWidth={3} /> : <Plus size={11} />}
                             <span>{act.label}</span>
@@ -723,16 +710,16 @@ export default function CustomizeHomeModal({
                     </span>
                   </div>
                   <div className="relative mb-2">
-                    <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />
+                    <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
                     <input
                       type="text"
                       value={customItemSearch}
                       onChange={(e) => setCustomItemSearch(e.target.value)}
                       placeholder="Filter permitted pages & sub-tabs..."
-                      className="w-full pl-8 pr-3 py-1 rounded-lg border border-line bg-surface text-ink text-xs outline-none"
+                      className="crm-saas-input w-full pl-8 pr-3 py-1.5 text-xs"
                     />
                   </div>
-                  <div className="max-h-[150px] overflow-y-auto p-2 rounded-lg border border-line bg-surface flex flex-wrap gap-1.5">
+                  <div className="max-h-[160px] overflow-y-auto p-2.5 rounded-xl border border-solid border-line bg-canvas flex flex-wrap gap-1.5">
                     {filteredCustomPickerShortcuts.map(sc => {
                       const checked = customShortcutIds.includes(sc.id);
                       return (
@@ -740,12 +727,10 @@ export default function CustomizeHomeModal({
                           key={sc.id}
                           type="button"
                           onClick={() => { toggleInList(setCustomShortcutIds, sc.id); setCustomFormError(''); }}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold cursor-pointer"
-                          style={{
-                            border: checked ? `1.5px solid ${customColor}` : '1px solid var(--border-light)',
-                            backgroundColor: checked ? `${customColor}16` : 'var(--bg-primary)',
-                            color: checked ? customColor : 'var(--text-primary)'
-                          }}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border-solid text-[11px] font-semibold cursor-pointer transition-all ${
+                            checked ? 'border-[1.5px]' : 'border border-line bg-surface text-ink hover:border-line-strong'
+                          }`}
+                          style={checked ? { borderColor: customColor, backgroundColor: `${customColor}16`, color: customColor } : undefined}
                         >
                           {checked ? <Check size={10} strokeWidth={3} /> : <Plus size={10} />}
                           <span>{sc.isModuleRoot ? sc.label : `${sc.moduleLabel}: ${sc.label}`}</span>
@@ -763,7 +748,7 @@ export default function CustomizeHomeModal({
                   <button
                     type="button"
                     onClick={handleSaveCustomCardDraft}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 text-white text-xs font-bold cursor-pointer shadow-xs"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border-0 text-white text-xs font-semibold cursor-pointer shadow-sm transition-opacity hover:opacity-95"
                     style={{ backgroundColor: customColor }}
                   >
                     <Plus size={13} />
@@ -776,22 +761,22 @@ export default function CustomizeHomeModal({
         </div>
 
         {/* Footer */}
-        <div className="px-4 sm:px-6 py-3 border-t border-line bg-canvas flex items-center justify-between gap-2.5 flex-wrap">
-          <span className="text-[11px] text-muted">
+        <div className="px-5 sm:px-6 py-3.5 border-0 border-t border-solid border-line bg-surface flex items-center justify-between gap-3 flex-wrap">
+          <span className="text-xs text-muted tabular-nums">
             {selectedWidgets.length} cards • {selectedActions.length} popups • {selectedShortcuts.length} pinned pages • {draftCustomCards.length} custom cards
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-1.5 rounded-lg border border-line bg-surface text-ink font-semibold text-xs sm:text-sm cursor-pointer hover:border-line-strong"
+              className="crm-saas-btn-secondary px-4 py-2 text-xs sm:text-sm cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={handleSaveAll}
-              className="px-5 py-1.5 rounded-lg border-0 bg-accent hover:bg-accent-hover text-white font-bold text-xs sm:text-sm cursor-pointer shadow-sm transition-colors"
+              className="crm-saas-btn-primary px-5 py-2 text-xs sm:text-sm cursor-pointer"
             >
               Save Home Workspace
             </button>

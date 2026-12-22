@@ -118,8 +118,7 @@ function FloatingSubmenu({ trigger, submenu }) {
   return (
     <div
       ref={wrapperRef}
-      className="nav-item-wrapper"
-      style={{ position: 'relative' }}
+      className="nav-item-wrapper relative"
       onMouseEnter={open}
       onMouseLeave={scheduleClose}
       onFocus={(event) => {
@@ -177,12 +176,12 @@ function SidebarSubmenuContent({ collapsed, children }) {
     return <FloatingSubmenu trigger={trigger} submenu={submenu} />;
   }
 
-  return <div className="nav-item-wrapper" style={{ position: 'relative' }}>{children}</div>;
+  return <div className="nav-item-wrapper relative">{children}</div>;
 }
 
 export default function SidebarSubmenu(props) {
   return (
-    <ErrorBoundary fallback={<div className="nav-item-wrapper" style={{ position: 'relative' }}>{props.children}</div>}>
+    <ErrorBoundary fallback={<div className="nav-item-wrapper relative">{props.children}</div>}>
       <SidebarSubmenuContent {...props} />
     </ErrorBoundary>
   );

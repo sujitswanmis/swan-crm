@@ -190,29 +190,20 @@ export default function CashfreeCheckoutButton({
   );
 
   const isSm = size === 'sm';
-  const basePalette = variant === 'emerald'
-    ? { bg: '#059669', color: '#ffffff', border: '1px solid #047857' }
+  const variantClasses = variant === 'emerald'
+    ? 'bg-emerald-600 hover:bg-emerald-700 text-white border border-solid border-emerald-700'
     : variant === 'light'
-      ? { bg: '#ffffff', color: '#1e3a8a', border: '1px solid #bfdbfe' }
+      ? 'bg-white hover:bg-blue-50 text-blue-900 border border-solid border-blue-200'
       : variant === 'amber'
-        ? { bg: '#d97706', color: '#ffffff', border: '1px solid #b45309' }
-        : { bg: '#2563eb', color: '#ffffff', border: '1px solid #1d4ed8' };
+        ? 'bg-amber-600 hover:bg-amber-700 text-white border border-solid border-amber-700'
+        : 'bg-blue-600 hover:bg-blue-700 text-white border border-solid border-blue-700';
 
   if (paidInvoiceNo) {
     return (
       <span
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '0.35rem',
-          padding: isSm ? '0.28rem 0.6rem' : '0.45rem 0.85rem',
-          borderRadius: '7px',
-          background: '#dcfce7',
-          color: '#166534',
-          border: '1px solid #86efac',
-          fontSize: isSm ? '0.73rem' : '0.82rem',
-          fontWeight: 700,
-        }}
+        className={`inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-solid border-emerald-500/30 font-bold tabular-nums ${
+          isSm ? 'px-2.5 py-1 text-[11.5px]' : 'px-3.5 py-1.5 text-[13px]'
+        }`}
       >
         <CheckCircle2 size={isSm ? 13 : 15} /> Paid ({paidInvoiceNo})
       </span>
@@ -220,30 +211,18 @@ export default function CashfreeCheckoutButton({
   }
 
   return (
-    <div style={{ display: fullWidth ? 'flex' : 'inline-flex', flexDirection: 'column', gap: '0.35rem', width: fullWidth ? '100%' : 'auto' }}>
-      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap', width: fullWidth ? '100%' : 'auto' }}>
+    <div className={fullWidth ? 'flex flex-col gap-1.5 w-full' : 'inline-flex flex-col gap-1.5 w-auto'}>
+      <div className={`inline-flex items-center gap-1.5 flex-wrap ${fullWidth ? 'w-full' : 'w-auto'}`}>
         <button
           type="button"
           onClick={() => startCheckout('')}
           disabled={disabled || busy}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '0.38rem',
-            padding: isSm ? '0.3rem 0.62rem' : '0.5rem 0.95rem',
-            borderRadius: '7px',
-            background: basePalette.bg,
-            color: basePalette.color,
-            border: basePalette.border,
-            fontSize: isSm ? '0.74rem' : '0.82rem',
-            fontWeight: 700,
-            cursor: disabled || busy ? 'not-allowed' : 'pointer',
-            opacity: disabled || busy ? 0.7 : 1,
-            width: fullWidth ? '100%' : 'auto',
-            whiteSpace: 'nowrap',
-            ...style,
-          }}
+          className={`inline-flex items-center justify-center gap-1.5 rounded-lg font-bold whitespace-nowrap tabular-nums transition-colors ${variantClasses} ${
+            isSm ? 'px-2.5 py-1 text-[11.5px]' : 'px-3.5 py-2 text-[13px]'
+          } ${fullWidth ? 'w-full' : 'w-auto'} ${
+            disabled || busy ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
+          }`}
+          style={Object.keys(style).length ? style : undefined}
         >
           {busy ? <RefreshCw size={isSm ? 12 : 14} className="animate-spin" /> : <CreditCard size={isSm ? 12 : 14} />}
           <span>{busy ? 'Processing...' : buttonText}</span>
@@ -253,19 +232,9 @@ export default function CashfreeCheckoutButton({
           <button
             type="button"
             onClick={handleManualVerify}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.28rem',
-              padding: isSm ? '0.28rem 0.55rem' : '0.45rem 0.75rem',
-              borderRadius: '7px',
-              background: '#f8fafc',
-              color: '#334155',
-              border: '1px solid #cbd5e1',
-              fontSize: '0.73rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
+            className={`crm-saas-btn-secondary inline-flex items-center gap-1 rounded-lg border border-solid border-line-strong text-[11.5px] font-bold cursor-pointer ${
+              isSm ? 'px-2 py-1' : 'px-3 py-1.5'
+            }`}
           >
             <RefreshCw size={12} /> Verify Status
           </button>
@@ -273,13 +242,13 @@ export default function CashfreeCheckoutButton({
       </div>
 
       {statusNote && (
-        <span style={{ fontSize: '0.72rem', color: '#1d4ed8', fontWeight: 600 }}>
+        <span className="text-[11.5px] text-blue-600 dark:text-blue-400 font-semibold">
           {statusNote}
         </span>
       )}
 
       {errorMsg && (
-        <span style={{ fontSize: '0.72rem', color: '#dc2626', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+        <span className="text-[11.5px] text-red-600 dark:text-red-400 font-semibold inline-flex items-center gap-1">
           <AlertCircle size={12} /> {errorMsg}
         </span>
       )}
@@ -287,42 +256,25 @@ export default function CashfreeCheckoutButton({
       {phonePromptOpen && (
         <div
           onClick={() => setPhonePromptOpen(false)}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(15, 23, 42, 0.55)',
-            zIndex: 1000010,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '1rem',
-          }}
+          className="crm-saas-modal-backdrop z-[1000010]"
         >
           <div
             onClick={e => e.stopPropagation()}
-            style={{
-              background: '#ffffff',
-              color: '#0f172a',
-              borderRadius: '12px',
-              width: '100%',
-              maxWidth: '380px',
-              padding: '1.25rem',
-              boxShadow: '0 20px 40px rgba(0,0,0,0.25)',
-            }}
+            className="crm-saas-modal w-full max-w-[380px] p-5"
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
-              <strong style={{ fontSize: '0.95rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-                <Phone size={16} color="#2563eb" /> Enter Mobile Number
+            <div className="flex justify-between items-center mb-2.5">
+              <strong className="text-[15px] text-ink inline-flex items-center gap-1.5">
+                <Phone size={16} className="text-blue-600 dark:text-blue-400" /> Enter Mobile Number
               </strong>
               <button
                 type="button"
                 onClick={() => setPhonePromptOpen(false)}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b' }}
+                className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-1 rounded-md flex items-center justify-center transition-colors"
               >
                 <X size={18} />
               </button>
             </div>
-            <p style={{ margin: '0 0 0.75rem 0', fontSize: '0.8rem', color: '#475569' }}>
+            <p className="m-0 mb-3 text-xs text-muted leading-relaxed">
               Cashfree requires a valid 10-digit Indian mobile number for payment receipt &amp; OTP verification.
             </p>
             <input
@@ -331,31 +283,15 @@ export default function CashfreeCheckoutButton({
               value={phoneInput}
               onChange={e => setPhoneInput(e.target.value.replace(/\D/g, '').slice(0, 10))}
               placeholder="e.g. 9876543210"
-              style={{
-                width: '100%',
-                padding: '0.55rem 0.75rem',
-                borderRadius: '8px',
-                border: '1px solid #cbd5e1',
-                fontSize: '0.9rem',
-                marginBottom: '0.75rem',
-              }}
+              className="crm-saas-input w-full px-3 py-2 text-sm tabular-nums mb-3 border border-solid border-line-strong"
             />
             <button
               type="button"
               disabled={!/^[6-9]\d{9}$/.test(phoneInput) || busy}
               onClick={() => startCheckout(phoneInput)}
-              style={{
-                width: '100%',
-                padding: '0.6rem',
-                borderRadius: '8px',
-                border: 'none',
-                background: '#2563eb',
-                color: '#ffffff',
-                fontWeight: 700,
-                fontSize: '0.85rem',
-                cursor: /^[6-9]\d{9}$/.test(phoneInput) && !busy ? 'pointer' : 'not-allowed',
-                opacity: /^[6-9]\d{9}$/.test(phoneInput) && !busy ? 1 : 0.6,
-              }}
+              className={`w-full py-2.5 rounded-lg border-0 bg-blue-600 hover:bg-blue-700 text-white font-bold text-[13.5px] transition-colors ${
+                /^[6-9]\d{9}$/.test(phoneInput) && !busy ? 'cursor-pointer opacity-100' : 'cursor-not-allowed opacity-60'
+              }`}
             >
               Continue to Cashfree Payment
             </button>

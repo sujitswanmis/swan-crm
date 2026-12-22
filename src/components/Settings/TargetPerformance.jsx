@@ -19,59 +19,82 @@ export default function TargetPerformance() {
   };
 
   return (
-    <div style={{ width: '100%', boxSizing: 'border-box' }}>
-      <div style={{ marginBottom: '2rem' }}>
-        <h2 style={{ color: 'var(--text-primary)', marginTop: 0, display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <Target size={24} color="var(--accent-color)" />
+    <div data-settings-page="" className="min-w-0 w-full box-border">
+      <div className="mb-8">
+        <h2 className="m-0 text-ink flex items-center gap-3 text-xl font-bold tracking-tight">
+          <Target size={24} className="text-accent shrink-0" />
           Targets & Performance Metrics
         </h2>
-        <p style={{ color: 'var(--text-secondary)', margin: 0 }}>Set monthly lead closure targets for your sales team.</p>
+        <p className="m-0 mt-1 text-sm text-muted">
+          Set monthly lead closure targets for your sales team.
+        </p>
       </div>
 
-      <div style={{ display: 'flex', gap: '2rem', flexDirection: 'column' }}>
-        
+      <div className="flex flex-col gap-6">
         {/* Targets Setup */}
-        <div style={{ background: 'var(--bg-primary)', padding: '1.5rem', borderRadius: '12px', border: '1px solid var(--border-light)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
-            <Trophy size={20} color="#eab308" />
-            <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'var(--text-primary)' }}>Monthly Goals (Current Month)</h3>
+        <div className="crm-saas-card p-6 rounded-2xl border border-solid border-line bg-surface">
+          <div className="flex items-center gap-3 mb-4">
+            <Trophy size={20} className="text-amber-500 shrink-0" />
+            <h3 className="m-0 text-[1.1rem] font-semibold text-ink">
+              Monthly Goals (Current Month)
+            </h3>
           </div>
-          
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+
+          <div className="flex flex-col gap-4">
             {targets.map((employee) => {
               const progress = Math.min(100, Math.round((employee.closed / employee.target) * 100)) || 0;
               const isGoalMet = employee.closed >= employee.target;
-              
+
               return (
-                <div key={employee.id} style={{ padding: '1rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '8px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', color: 'var(--text-primary)', fontWeight: 600 }}>
-                      <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: 'var(--th-filtered-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-color)' }}>
+                <div
+                  className="crm-saas-card crm-saas-card-interactive p-4 bg-surface border border-solid border-line rounded-2xl"
+                  key={employee.id}
+                >
+                  <div
+                    data-panel-toolbar=""
+                    className="flex flex-wrap items-center justify-between gap-3 mb-4"
+                  >
+                    <div className="flex items-center gap-3 text-ink font-semibold text-sm">
+                      <div className="w-8 h-8 rounded-full bg-indigo-500/15 flex items-center justify-center text-accent shrink-0">
                         <User size={16} />
                       </div>
                       {employee.name}
                     </div>
-                    
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                      <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                        Target:
-                      </div>
-                      <input 
-                        type="number" 
+
+                    <div className="flex items-center gap-3">
+                      <div className="text-[0.85rem] text-muted">Target:</div>
+                      <input
+                        className="crm-saas-input w-[84px] p-2 border border-solid border-line rounded-xl bg-raised text-ink text-center text-sm font-medium tabular-nums"
+                        type="number"
                         value={employee.target}
                         onChange={(e) => handleTargetChange(employee.id, e.target.value)}
-                        style={{ width: '80px', padding: '0.5rem', border: '1px solid var(--border-light)', borderRadius: '4px', background: 'var(--bg-primary)', color: 'var(--text-primary)', textAlign: 'center' }}
                       />
                     </div>
                   </div>
 
                   <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '0.4rem' }}>
+                    <div
+                      data-panel-toolbar=""
+                      className="flex justify-between text-xs text-muted mb-1.5 tabular-nums"
+                    >
                       <span>Closed: {employee.closed} / {employee.target}</span>
-                      <span style={{ color: isGoalMet ? '#10b981' : 'var(--text-primary)', fontWeight: isGoalMet ? 'bold' : 'normal' }}>{progress}%</span>
+                      <span
+                        className={
+                          isGoalMet
+                            ? 'text-emerald-600 dark:text-emerald-400 font-bold'
+                            : 'text-ink font-medium'
+                        }
+                      >
+                        {progress}%
+                      </span>
                     </div>
-                    <div style={{ width: '100%', height: '8px', background: 'var(--th-filtered-bg)', borderRadius: '4px', overflow: 'hidden' }}>
-                      <div style={{ width: `${progress}%`, height: '100%', background: isGoalMet ? '#10b981' : 'var(--accent-color)', borderRadius: '4px', transition: 'width 0.5s ease' }} />
+                    <div className="w-full h-2 bg-raised border border-solid border-line rounded-full overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all duration-500 ${
+                          isGoalMet ? 'bg-emerald-500' : 'bg-accent'
+                        }`}
+                        style={{ width: `${progress}%` }}
+                      />
                     </div>
                   </div>
                 </div>
@@ -79,23 +102,18 @@ export default function TargetPerformance() {
             })}
           </div>
         </div>
-        
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1rem' }}>
-          <button 
+
+        <div className="flex justify-end mt-2">
+          <button
+            type="button"
+            className="crm-saas-btn-primary border-0 px-8 py-3 rounded-xl cursor-pointer disabled:cursor-not-allowed font-semibold text-[0.95rem] flex items-center gap-2 disabled:opacity-70"
             onClick={handleSave}
             disabled={loading}
-            style={{ 
-              padding: '0.75rem 2rem', background: 'var(--accent-color)', color: 'white', 
-              border: 'none', borderRadius: '8px', cursor: loading ? 'not-allowed' : 'pointer', 
-              fontWeight: 600, fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: '0.5rem',
-              boxShadow: '0 4px 10px rgba(0,0,0,0.1)', opacity: loading ? 0.7 : 1
-            }}
           >
             <Save size={18} />
             {loading ? 'Saving...' : 'Save Targets'}
           </button>
         </div>
-
       </div>
     </div>
   );

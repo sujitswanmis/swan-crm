@@ -1,5 +1,6 @@
 'use client';
 
+import { SettingsGrid } from './Integrations/IntegrationTable';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   CreditCard,
@@ -470,88 +471,59 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
 
   const statusMeta = useMemo(() => {
     if (subscription?.never_expires || subscription?.is_master_hq || isMasterAdmin) {
-      return { label: 'ACTIVE • MASTER HQ', bg: '#ecfdf5', color: '#047857', border: '#a7f3d0' };
+      return { label: 'ACTIVE • MASTER HQ', cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' };
     }
     if (subscription?.is_expired || subscription?.status === 'EXPIRED') {
-      return { label: 'EXPIRED', bg: '#fef2f2', color: '#b91c1c', border: '#fecaca' };
+      return { label: 'EXPIRED', cls: 'bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/30' };
     }
     if (subscription?.is_expiring_soon || subscription?.status === 'EXPIRING_SOON') {
-      return { label: 'EXPIRING SOON', bg: '#fffbeb', color: '#b45309', border: '#fde68a' };
+      return { label: 'EXPIRING SOON', cls: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30' };
     }
     if (subscription?.status === 'TRIAL') {
-      return { label: 'TRIAL', bg: '#eff6ff', color: '#1d4ed8', border: '#bfdbfe' };
+      return { label: 'TRIAL', cls: 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30' };
     }
-    return { label: subscription?.status || 'ACTIVE', bg: '#ecfdf5', color: '#047857', border: '#a7f3d0' };
+    return { label: subscription?.status || 'ACTIVE', cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' };
   }, [subscription, isMasterAdmin]);
 
   if (loading) {
     return (
-      <div style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-        <RefreshCw size={26} style={{ animation: 'spin 1s linear infinite', marginBottom: '0.6rem', opacity: 0.7 }} />
-        <div style={{ fontSize: '0.9rem', fontWeight: 500 }}>Loading plan period &amp; billing history...</div>
+      <div className="p-10 text-center text-muted">
+        <RefreshCw size={26} className="animate-spin mb-2.5 opacity-70 mx-auto" />
+        <div className="text-sm font-medium">Loading plan period &amp; billing history...</div>
       </div>
     );
   }
 
   return (
-    <div style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.25rem', width: '100%' }}>
+    <div data-settings-page="" className="min-w-0 w-full flex flex-col gap-5 p-0">
       {/* Header Row */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+      <div data-panel-toolbar="" className="flex justify-between items-center flex-wrap gap-3">
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-            <h2 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <CreditCard size={20} style={{ color: '#2563eb' }} />
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h2 className="m-0 text-xl font-bold text-ink flex items-center gap-2">
+              <CreditCard size={20} className="text-blue-600 dark:text-blue-400" />
               Plan, Validity &amp; Billing History
             </h2>
             {tenantInfo?.tenant_code && (
-              <span style={{
-                fontSize: '0.74rem',
-                fontWeight: 700,
-                fontFamily: 'monospace',
-                background: '#e0e7ff',
-                color: '#3730a3',
-                border: '1px solid #c7d2fe',
-                padding: '0.15rem 0.5rem',
-                borderRadius: '6px'
-              }}>
+              <span className="text-xs font-bold font-mono bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-solid border-indigo-500/30 px-2 py-0.5 rounded-md">
                 {tenantInfo.tenant_code}
               </span>
             )}
-            <span style={{
-              fontSize: '0.72rem',
-              fontWeight: 700,
-              background: statusMeta.bg,
-              color: statusMeta.color,
-              border: `1px solid ${statusMeta.border}`,
-              padding: '0.15rem 0.55rem',
-              borderRadius: '9999px'
-            }}>
+            <span className={`text-[0.72rem] font-bold border border-solid px-2.5 py-0.5 rounded-full ${statusMeta.cls}`}>
               {statusMeta.label}
             </span>
           </div>
-          <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
-            Workspace: <strong>{tenantInfo?.name || userCompany || 'Organization'}</strong> • Active subscription period, expiry countdown (IST), quotas &amp; GST invoices
+          <p className="mt-1 mb-0 text-[0.84rem] text-muted">
+            Workspace: <strong className="text-ink">{tenantInfo?.name || userCompany || 'Organization'}</strong> • Active subscription period, expiry countdown (IST), quotas &amp; GST invoices
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+        <div className="flex items-center gap-2 flex-wrap">
           {!subscription?.never_expires && !isMasterAdmin && (
             <button
+              className="crm-saas-btn-primary border-0 inline-flex items-center gap-1.5 px-3.5 py-2 text-[0.82rem] font-semibold cursor-pointer"
               type="button"
               onClick={() => window.dispatchEvent(new CustomEvent('open-addon-modal'))}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                backgroundColor: '#2563eb',
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: '8px',
-                padding: '0.5rem 0.9rem',
-                fontSize: '0.82rem',
-                fontWeight: 600,
-                cursor: 'pointer'
-              }}
             >
               <UserPlus size={15} /> Request Seats / Add-ons
             </button>
@@ -559,19 +531,7 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
           <button
             type="button"
             onClick={loadBilling}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              backgroundColor: 'var(--bg-surface)',
-              color: 'var(--text-primary)',
-              border: '1px solid var(--border-light)',
-              borderRadius: '8px',
-              padding: '0.5rem 0.85rem',
-              fontSize: '0.82rem',
-              fontWeight: 600,
-              cursor: 'pointer'
-            }}
+            className="crm-saas-btn-secondary border border-solid border-line-strong inline-flex items-center gap-1.5 px-3.5 py-2 text-[0.82rem] font-semibold cursor-pointer"
           >
             <RefreshCw size={14} /> Refresh
           </button>
@@ -579,27 +539,26 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
       </div>
 
       {cfVerifyBanner && (
-        <div style={{
-          padding: '0.85rem 1rem',
-          borderRadius: '8px',
-          background: cfVerifyBanner.tone === 'success' ? '#dcfce7' : cfVerifyBanner.tone === 'error' ? '#fef2f2' : cfVerifyBanner.tone === 'warn' ? '#fffbeb' : '#eff6ff',
-          border: `1px solid ${cfVerifyBanner.tone === 'success' ? '#86efac' : cfVerifyBanner.tone === 'error' ? '#fecaca' : cfVerifyBanner.tone === 'warn' ? '#fde68a' : '#bfdbfe'}`,
-          color: cfVerifyBanner.tone === 'success' ? '#166534' : cfVerifyBanner.tone === 'error' ? '#b91c1c' : cfVerifyBanner.tone === 'warn' ? '#92400e' : '#1e40af',
-          fontSize: '0.85rem',
-          fontWeight: 600,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '0.5rem'
-        }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+        <div
+          data-panel-toolbar=""
+          className={`px-4 py-3.5 rounded-xl border border-solid text-[0.85rem] font-semibold flex items-center justify-between gap-2 ${
+            cfVerifyBanner.tone === 'success'
+              ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+              : cfVerifyBanner.tone === 'error'
+                ? 'bg-red-500/15 border-red-500/30 text-red-700 dark:text-red-300'
+                : cfVerifyBanner.tone === 'warn'
+                  ? 'bg-amber-500/15 border-amber-500/30 text-amber-700 dark:text-amber-300'
+                  : 'bg-blue-500/15 border-blue-500/30 text-blue-700 dark:text-blue-300'
+          }`}
+        >
+          <span className="inline-flex items-center gap-2">
             {cfVerifyBanner.tone === 'success' ? <CheckCircle2 size={16} /> : <AlertTriangle size={16} />}
             {cfVerifyBanner.text}
           </span>
           <button
             type="button"
             onClick={() => setCfVerifyBanner(null)}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit' }}
+            className="bg-transparent border-0 cursor-pointer text-current p-0.5 flex items-center"
           >
             <X size={15} />
           </button>
@@ -607,63 +566,60 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
       )}
 
       {error && (
-        <div style={{ padding: '0.85rem 1rem', borderRadius: '8px', background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <AlertTriangle size={16} />
+        <div className="px-4 py-3.5 rounded-xl bg-red-500/15 border border-solid border-red-500/30 text-red-700 dark:text-red-300 text-[0.85rem] flex items-center gap-2">
+          <AlertTriangle size={16} className="shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {/* KPI Summary Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '0.9rem' }}>
-        <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '10px', padding: '1rem' }}>
-          <div style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-            <ShieldCheck size={14} style={{ color: '#2563eb' }} /> Current Plan &amp; Cycle
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="crm-saas-card p-4">
+          <div className="text-[0.72rem] font-bold uppercase text-muted flex items-center gap-1.5">
+            <ShieldCheck size={14} className="text-blue-600 dark:text-blue-400" /> Current Plan &amp; Cycle
           </div>
-          <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '0.35rem' }}>
+          <div className="text-[1.1rem] font-extrabold text-ink mt-1.5">
             {subscription?.plan_name || 'Standard Plan'}
           </div>
-          <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
-            Billing Cycle: <strong>{subscription?.billing_cycle || 'YEARLY'}</strong>
+          <div className="text-[0.78rem] text-muted mt-1">
+            Billing Cycle: <strong className="text-ink">{subscription?.billing_cycle || 'YEARLY'}</strong>
           </div>
         </div>
 
-        <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '10px', padding: '1rem' }}>
-          <div style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-            <Calendar size={14} style={{ color: '#059669' }} /> Plan Period (IST)
+        <div className="crm-saas-card p-4">
+          <div className="text-[0.72rem] font-bold uppercase text-muted flex items-center gap-1.5">
+            <Calendar size={14} className="text-emerald-600 dark:text-emerald-400" /> Plan Period (IST)
           </div>
-          <div style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '0.35rem' }}>
+          <div className="text-[0.95rem] font-bold text-ink mt-1.5 tabular-nums">
             {subscription?.never_expires ? (
-              <span style={{ color: '#059669', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+              <span className="text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-1.5">
                 <InfinityIcon size={16} /> Lifetime (Master HQ)
               </span>
             ) : (
               `${formatISTDate(subscription?.start_date)} → ${formatISTDate(subscription?.valid_until)}`
             )}
           </div>
-          <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
+          <div className="text-[0.78rem] text-muted mt-1 tabular-nums">
             {subscription?.never_expires
               ? 'Permanent platform owner license'
               : `Expires on: ${formatISTDate(subscription?.valid_until)}`}
           </div>
         </div>
 
-        <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '10px', padding: '1rem' }}>
-          <div style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-            <Clock size={14} style={{ color: subscription?.is_expired ? '#dc2626' : subscription?.is_expiring_soon ? '#d97706' : '#059669' }} />
+        <div className="crm-saas-card p-4">
+          <div className="text-[0.72rem] font-bold uppercase text-muted flex items-center gap-1.5">
+            <Clock size={14} className={subscription?.is_expired ? 'text-red-600 dark:text-red-400' : subscription?.is_expiring_soon ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'} />
             Expiry Countdown
           </div>
-          <div style={{
-            fontSize: '1.15rem',
-            fontWeight: 800,
-            marginTop: '0.35rem',
-            color: subscription?.never_expires
-              ? '#059669'
+          <div className={`text-[1.15rem] font-extrabold mt-1.5 tabular-nums ${
+            subscription?.never_expires
+              ? 'text-emerald-600 dark:text-emerald-400'
               : subscription?.is_expired
-                ? '#dc2626'
+                ? 'text-red-600 dark:text-red-400'
                 : subscription?.is_expiring_soon
-                  ? '#d97706'
-                  : 'var(--text-primary)'
-          }}>
+                  ? 'text-amber-600 dark:text-amber-400'
+                  : 'text-ink'
+          }`}>
             {subscription?.never_expires
               ? 'Never Expires'
               : subscription?.is_expired
@@ -672,7 +628,7 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
                   ? `${subscription.days_remaining} Day${subscription.days_remaining === 1 ? '' : 's'} Left`
                   : 'Active'}
           </div>
-          <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
+          <div className="text-[0.78rem] text-muted mt-1">
             {subscription?.never_expires
               ? 'Auto-exempt from expiry lock'
               : subscription?.is_expiring_soon
@@ -681,18 +637,18 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
           </div>
         </div>
 
-        <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '10px', padding: '1rem' }}>
-          <div style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-            <Users size={14} style={{ color: '#6366f1' }} /> Seats &amp; Quotas
+        <div className="crm-saas-card p-4">
+          <div className="text-[0.72rem] font-bold uppercase text-muted flex items-center gap-1.5">
+            <Users size={14} className="text-indigo-500" /> Seats &amp; Quotas
           </div>
-          <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '0.35rem' }}>
+          <div className="text-[1.1rem] font-extrabold text-ink mt-1.5 tabular-nums">
             {subscription?.active_users_count ?? 0} / {subscription?.user_seat_limit ?? 0} Users
           </div>
-          <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: '0.25rem', display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+          <div className="text-[0.76rem] text-muted mt-1 flex gap-3 flex-wrap tabular-nums">
+            <span className="inline-flex items-center gap-1">
               <Phone size={12} /> {subscription?.calling_seats_limit || 5} Calling ({subscription?.calling_mode === 'byoc' ? 'BYOC' : 'Managed'})
             </span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+            <span className="inline-flex items-center gap-1">
               <Mail size={12} /> SMTP: {subscription?.smtp_accounts_limit || 1}
             </span>
           </div>
@@ -713,19 +669,24 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
           return null;
         }
         return (
-          <div style={{
-            background: subscription?.is_expired ? '#fef2f2' : isTrial ? '#eff6ff' : '#fffbeb',
-            border: `1px solid ${subscription?.is_expired ? '#fecaca' : isTrial ? '#bfdbfe' : '#fde68a'}`,
-            borderRadius: '10px',
-            padding: '0.95rem 1.1rem',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '0.85rem'
-          }}>
+          <div
+            data-panel-toolbar=""
+            className={`rounded-xl border border-solid px-4 py-3.5 flex items-center justify-between flex-wrap gap-3.5 ${
+              subscription?.is_expired
+                ? 'bg-red-500/10 border-red-500/30'
+                : isTrial
+                  ? 'bg-blue-500/10 border-blue-500/30'
+                  : 'bg-amber-500/10 border-amber-500/30'
+            }`}
+          >
             <div>
-              <div style={{ fontSize: '0.84rem', fontWeight: 800, color: subscription?.is_expired ? '#991b1b' : isTrial ? '#1e3a8a' : '#92400e', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <div className={`text-[0.84rem] font-extrabold flex items-center gap-1.5 ${
+                subscription?.is_expired
+                  ? 'text-red-700 dark:text-red-300'
+                  : isTrial
+                    ? 'text-blue-700 dark:text-blue-300'
+                    : 'text-amber-700 dark:text-amber-300'
+              }`}>
                 <CreditCard size={16} />
                 {subscription?.is_expired
                   ? 'Subscription Expired — Renew Online to Restore Access'
@@ -733,26 +694,18 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
                     ? `Free Trial Active (${subscription?.days_remaining ?? 0} Day${subscription?.days_remaining === 1 ? '' : 's'} Left) — Upgrade to Paid Plan`
                     : `Renewal Due Soon (${subscription?.days_remaining ?? 0} Day${subscription?.days_remaining === 1 ? '' : 's'} Left)`}
               </div>
-              <div style={{ fontSize: '0.76rem', color: '#475569', marginTop: '0.2rem' }}>
+              <div className="text-[0.76rem] text-muted mt-0.5 tabular-nums">
                 {pendingRenewal
                   ? `Pending Proforma #${pendingRenewal.invoice_number} (${pendingRenewal.months_added || 12} mo) • Payable ₹${Number(pendingRenewalTotals?.total_payable || 0).toLocaleString('en-IN')} incl. GST`
                   : 'Choose a billing cycle to generate your Proforma Invoice and pay securely via Cashfree.'}
               </div>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <div className="flex items-center gap-2 flex-wrap">
               <select
+                className="crm-saas-input px-2.5 py-1.5 text-[0.78rem] font-semibold"
                 value={selectedCycleMonths}
                 onChange={e => setSelectedCycleMonths(Number(e.target.value))}
-                style={{
-                  padding: '0.42rem 0.65rem',
-                  borderRadius: '7px',
-                  border: '1px solid #cbd5e1',
-                  fontSize: '0.78rem',
-                  fontWeight: 600,
-                  background: '#ffffff',
-                  color: '#0f172a'
-                }}
               >
                 <option value={1}>Monthly (1 Month)</option>
                 <option value={3}>Quarterly (3 Months)</option>
@@ -764,16 +717,7 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
                 type="button"
                 disabled={generatingRenewalPi}
                 onClick={() => handlePrepareCycleRenewal(selectedCycleMonths)}
-                style={{
-                  padding: '0.44rem 0.8rem',
-                  borderRadius: '7px',
-                  border: '1px solid #2563eb',
-                  background: '#ffffff',
-                  color: '#1d4ed8',
-                  fontSize: '0.78rem',
-                  fontWeight: 700,
-                  cursor: generatingRenewalPi ? 'not-allowed' : 'pointer'
-                }}
+                className="px-3 py-1.5 rounded-lg border border-solid border-blue-500/40 bg-surface text-blue-600 dark:text-blue-400 hover:bg-blue-500/10 text-[0.78rem] font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 transition-colors"
               >
                 {generatingRenewalPi ? 'Preparing...' : 'Update Cycle Quote'}
               </button>
@@ -812,17 +756,17 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
           ? rawMods.filter(m => m.process_code !== 'LEADS_ONLY' && m.process_code !== 'CALLING_STANDALONE')
           : rawMods;
         return (
-          <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '10px', padding: '1rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
-              <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                <Building2 size={15} style={{ color: '#2563eb' }} />
+          <div className="crm-saas-card p-4">
+            <div data-panel-toolbar="" className="flex justify-between items-center flex-wrap gap-2 mb-3">
+              <div className="text-[0.82rem] font-bold text-ink flex items-center gap-1.5 tabular-nums">
+                <Building2 size={15} className="text-blue-600 dark:text-blue-400" />
                 Active Business Modules ({billableMods.length})
               </div>
-              <span style={{ fontSize: '0.73rem', color: 'var(--text-secondary)' }}>
+              <span className="text-[0.73rem] text-muted">
                 Used / Licensed seats • Click any module to view assigned users
               </span>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(235px, 1fr))', gap: '0.55rem' }}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
               {billableMods.map(mod => {
                 const used = Number(mod.used_seats ?? 0);
                 const licensed = Number(mod.licensed_seats || 0);
@@ -831,12 +775,44 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
                 const isFull = licensed > 0 && used === licensed;
                 const isWarn = !isOver && !isFull && pct >= 80;
                 const tone = isOver
-                  ? { bg: '#fef2f2', border: '#fecaca', badgeBg: '#fee2e2', badgeColor: '#b91c1c', bar: '#dc2626', tag: `Over (+${used - licensed})` }
+                  ? {
+                      card: 'bg-red-500/10 border-red-500/30',
+                      badge: 'bg-red-500/20 text-red-700 dark:text-red-300',
+                      bar: 'bg-red-600',
+                      tagCls: 'text-red-700 dark:text-red-300',
+                      tag: `Over (+${used - licensed})`
+                    }
                   : isFull
-                    ? { bg: '#fff7ed', border: '#fed7aa', badgeBg: '#ffedd5', badgeColor: '#c2410c', bar: '#ea580c', tag: 'FULL' }
+                    ? {
+                        card: 'bg-orange-500/10 border-orange-500/30',
+                        badge: 'bg-orange-500/20 text-orange-700 dark:text-orange-300',
+                        bar: 'bg-orange-600',
+                        tagCls: 'text-orange-700 dark:text-orange-300',
+                        tag: 'FULL'
+                      }
                     : isWarn
-                      ? { bg: '#fffbeb', border: '#fde68a', badgeBg: '#fef3c7', badgeColor: '#b45309', bar: '#d97706', tag: `${pct}%` }
-                      : { bg: mod.has_custom_seats ? '#f5f7ff' : '#f8fafc', border: mod.has_custom_seats ? '#c7d2fe' : '#e2e8f0', badgeBg: mod.has_custom_seats ? '#e0e7ff' : '#e2e8f0', badgeColor: mod.has_custom_seats ? '#3730a3' : '#1e293b', bar: '#2563eb', tag: `${pct}%` };
+                      ? {
+                          card: 'bg-amber-500/10 border-amber-500/30',
+                          badge: 'bg-amber-500/20 text-amber-700 dark:text-amber-300',
+                          bar: 'bg-amber-500',
+                          tagCls: 'text-amber-700 dark:text-amber-300',
+                          tag: `${pct}%`
+                        }
+                      : mod.has_custom_seats
+                        ? {
+                            card: 'bg-indigo-500/10 border-indigo-500/25',
+                            badge: 'bg-indigo-500/20 text-indigo-700 dark:text-indigo-300',
+                            bar: 'bg-blue-600',
+                            tagCls: 'text-indigo-700 dark:text-indigo-300',
+                            tag: `${pct}%`
+                          }
+                        : {
+                            card: 'bg-raised border-line',
+                            badge: 'bg-slate-500/15 text-ink',
+                            bar: 'bg-blue-600',
+                            tagCls: 'text-muted',
+                            tag: `${pct}%`
+                          };
 
                 return (
                   <button
@@ -848,42 +824,22 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
                       setSelectedModuleUsage(mod);
                     }}
                     title={`Click to view ${used} user(s) with ${mod.display_name || mod.process_code} access`}
-                    style={{
-                      textAlign: 'left',
-                      background: tone.bg,
-                      border: `1px solid ${tone.border}`,
-                      borderRadius: '8px',
-                      padding: '0.6rem 0.72rem',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '0.35rem',
-                      transition: 'transform 0.12s ease, box-shadow 0.12s ease'
-                    }}
+                    className={`crm-saas-card-interactive text-left border border-solid rounded-lg px-3 py-2.5 cursor-pointer flex flex-col gap-1.5 ${tone.card}`}
                   >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.4rem' }}>
-                      <span style={{ fontSize: '0.77rem', fontWeight: 700, color: '#0f172a', lineHeight: 1.25 }}>
+                    <div data-panel-toolbar="" className="flex justify-between items-start gap-1.5">
+                      <span className="text-[0.77rem] font-bold text-ink leading-tight">
                         {mod.display_name || mod.process_code}
                       </span>
-                      <span style={{
-                        fontSize: '0.7rem',
-                        fontWeight: 800,
-                        background: tone.badgeBg,
-                        color: tone.badgeColor,
-                        padding: '0.12rem 0.42rem',
-                        borderRadius: '9999px',
-                        whiteSpace: 'nowrap',
-                        flexShrink: 0
-                      }}>
+                      <span className={`text-[0.7rem] font-extrabold px-1.5 py-0.5 rounded-full whitespace-nowrap shrink-0 tabular-nums ${tone.badge}`}>
                         {licensed > 0 ? `${used} / ${licensed}u` : `${used}u`}
                       </span>
                     </div>
-                    <div style={{ height: '5px', width: '100%', background: 'rgba(148, 163, 184, 0.25)', borderRadius: '9999px', overflow: 'hidden' }}>
-                      <div style={{ height: '100%', width: `${pct}%`, background: tone.bar, borderRadius: '9999px' }} />
+                    <div className="h-[5px] w-full bg-slate-400/25 rounded-full overflow-hidden">
+                      <div className={`h-full rounded-full ${tone.bar}`} style={{ width: `${pct}%` }} />
                     </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.68rem', color: '#475569' }}>
+                    <div className="flex justify-between items-center text-[0.68rem] text-muted tabular-nums">
                       <span>{mod.staff_used_seats ?? 0} Staff • {mod.admin_used_seats ?? 0} Admin</span>
-                      <span style={{ fontWeight: 700, color: tone.badgeColor }}>{tone.tag}</span>
+                      <span className={`font-bold ${tone.tagCls}`}>{tone.tag}</span>
                     </div>
                   </button>
                 );
@@ -894,38 +850,30 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
       })()}
 
       {/* Billing & Invoices Ledger */}
-      <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '12px', padding: '1.1rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.9rem' }}>
+      <div className="crm-saas-card p-4 sm:p-5">
+        <div data-panel-toolbar="" className="flex justify-between items-center flex-wrap gap-3 mb-3.5">
           <div>
-            <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-              <Receipt size={17} style={{ color: '#4f46e5' }} />
+            <h3 className="m-0 text-base font-bold text-ink flex items-center gap-2 tabular-nums">
+              <Receipt size={17} className="text-indigo-500" />
               Billing &amp; Invoices History ({filteredInvoices.length})
             </h3>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <div style={{ position: 'relative', width: '240px' }}>
-              <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="relative w-60">
+              <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
               <input
+                className="crm-saas-input w-full py-1.5 pr-7 pl-8 text-[0.8rem]"
                 type="text"
                 value={searchQuery}
                 onChange={e => { setSearchQuery(e.target.value); setCurrentPage(1); }}
                 placeholder="Search invoice #, UTR, desc..."
-                style={{
-                  width: '100%',
-                  padding: '0.4rem 1.7rem 0.4rem 1.9rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light)',
-                  background: 'var(--bg-primary, #f8fafc)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.8rem'
-                }}
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => { setSearchQuery(''); setCurrentPage(1); }}
-                  style={{ position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', padding: 0 }}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-0 flex items-center"
                 >
                   <X size={13} />
                 </button>
@@ -937,17 +885,11 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
                 key={st}
                 type="button"
                 onClick={() => { setStatusFilter(st); setCurrentPage(1); }}
-                style={{
-                  padding: '0.35rem 0.7rem',
-                  borderRadius: '20px',
-                  border: '1px solid',
-                  borderColor: statusFilter === st ? '#2563eb' : 'var(--border-light)',
-                  background: statusFilter === st ? '#eff6ff' : 'var(--bg-surface)',
-                  color: statusFilter === st ? '#2563eb' : 'var(--text-secondary)',
-                  fontSize: '0.76rem',
-                  fontWeight: statusFilter === st ? 700 : 500,
-                  cursor: 'pointer'
-                }}
+                className={`px-3 py-1.5 rounded-full border border-solid text-[0.76rem] cursor-pointer transition-colors ${
+                  statusFilter === st
+                    ? 'border-blue-600 bg-blue-500/15 text-blue-600 dark:text-blue-400 font-bold'
+                    : 'border-line bg-surface text-muted hover:text-ink font-medium'
+                }`}
               >
                 {st === 'ALL' ? 'All' : st === 'ACTIVE' ? 'Active' : st === 'PAID' ? 'Paid' : st === 'PENDING' ? 'Pending' : 'Void / Cancelled'}
               </button>
@@ -957,21 +899,12 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
           </div>
         </div>
 
-        <div style={{ border: '1px solid var(--border-light)', borderRadius: '10px', overflow: 'hidden' }}>
-          <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 380px)', minHeight: '280px' }}>
+        <div className="border border-solid border-line rounded-xl overflow-hidden">
+          <div className="overflow-auto max-h-[60dvh]">
             <MobileTableView id="settings_tenant_billing_view" view={tableView} hideToggle={true}>
-              <table style={{ width: '100%', minWidth: `${getTotalTableWidth()}px`, tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.82rem' }}>
+              <table data-column-resize-managed="true" style={{ width: '100%', minWidth: `${getTotalTableWidth()}px`, tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.82rem' }}>
                 <thead>
-                  <tr style={{
-                    position: 'sticky',
-                    top: 0,
-                    zIndex: 10,
-                    backgroundColor: 'var(--bg-surface)',
-                    boxShadow: 'inset 0 -1px 0 var(--border-light)',
-                    color: 'var(--text-secondary)',
-                    fontSize: '0.73rem',
-                    textTransform: 'uppercase'
-                  }}>
+                  <tr className="sticky top-0 z-10 bg-raised border-0 border-b border-solid border-line text-muted text-[0.73rem] uppercase">
                     {[
                       ['invoice_no', 'Invoice #'],
                       ['date_ist', 'Date (IST)'],
@@ -984,9 +917,9 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
                       ['status', 'Status'],
                       ['action', 'Action']
                     ].map(([key, label]) => (
-                      <th key={key} style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.75rem 0.9rem', width: `${colWidths[key]}px`, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', width: '100%' }}>{label}</div>
-                        <ColumnResizer columnKey={key} isResizing={resizingCol === key} onResizeStart={handleResizeStart} onReset={resetColWidth} />
+                      <th key={key} className="sticky top-0 z-10 px-3.5 py-3 bg-raised border-0 border-b border-solid border-line" style={{ width: key === 'action' ? undefined : colWidths[key], minWidth: key === 'action' ? 110 : undefined }}>
+                        <div className="flex items-center w-full">{label}</div>
+                        {key !== 'action' && <ColumnResizer colKey={key} isResizing={resizingCol === key} onResizeStart={handleResizeStart} onReset={resetColWidth} />}
                       </th>
                     ))}
                   </tr>
@@ -994,7 +927,7 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
                 <tbody>
                   {paginatedInvoices.length === 0 ? (
                     <tr>
-                      <td colSpan={10} style={{ padding: '2.5rem 1rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                      <td colSpan={10} className="py-10 px-4 text-center text-muted">
                         No billing records or invoices found for this workspace yet.
                       </td>
                     </tr>
@@ -1021,71 +954,56 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
                                   ? `${inv.new_seats} Seats`
                                   : 'Standard';
                       return (
-                        <tr key={inv.invoice_number} style={{ borderBottom: '1px solid var(--border-light)', opacity: isVoid ? 0.65 : 1 }}>
-                          <td style={{ padding: '0.7rem 0.9rem', fontWeight: 700, fontFamily: 'monospace', color: isVoid ? '#991b1b' : '#3730a3' }}>
+                        <tr key={inv.invoice_number} className={`border-0 border-b border-solid border-line hover:bg-raised/60 transition-colors ${isVoid ? 'opacity-65' : ''}`}>
+                          <td className={`px-3.5 py-2.5 font-bold font-mono tabular-nums ${isVoid ? 'text-red-600 dark:text-red-400' : 'text-indigo-600 dark:text-indigo-400'}`}>
                             {inv.invoice_number}
                           </td>
-                          <td style={{ padding: '0.7rem 0.9rem', color: 'var(--text-secondary)' }}>
+                          <td className="px-3.5 py-2.5 text-muted tabular-nums">
                             {formatISTDateTime(inv.created_at)}
                           </td>
-                          <td style={{ padding: '0.7rem 0.9rem', fontWeight: 600 }}>
+                          <td className="px-3.5 py-2.5 font-semibold text-ink tabular-nums">
                             {periodText}
                           </td>
-                          <td style={{ padding: '0.7rem 0.9rem', overflowWrap: 'anywhere' }}>
+                          <td className="px-3.5 py-2.5 break-words text-ink">
                             {inv.description || inv.category}
                             {isVoid && inv.void_reason && (
-                              <div style={{ fontSize: '0.7rem', color: '#dc2626', marginTop: '2px' }}>{inv.void_reason}</div>
+                              <div className="text-[0.7rem] text-red-600 dark:text-red-400 mt-0.5">{inv.void_reason}</div>
                             )}
                           </td>
-                          <td style={{ padding: '0.7rem 0.9rem', fontFamily: 'monospace' }}>
+                          <td className="px-3.5 py-2.5 font-mono tabular-nums text-ink">
                             ₹{Number(totals.amount ?? inv.amount ?? 0).toLocaleString('en-IN')}
                           </td>
-                          <td style={{ padding: '0.7rem 0.9rem', fontFamily: 'monospace', color: 'var(--text-secondary)' }}>
+                          <td className="px-3.5 py-2.5 font-mono tabular-nums text-muted">
                             ₹{Number(totals.tax_amount ?? 0).toLocaleString('en-IN')}
-                            <div style={{ fontSize: '0.68rem' }}>{inv.gst_type}</div>
+                            <div className="text-[0.68rem]">{inv.gst_type}</div>
                           </td>
-                          <td style={{ padding: '0.7rem 0.9rem', fontWeight: 700, fontFamily: 'monospace' }}>
+                          <td className="px-3.5 py-2.5 font-bold font-mono tabular-nums text-ink">
                             ₹{Number(totals.total_payable ?? inv.amount ?? 0).toLocaleString('en-IN')}
                           </td>
-                          <td style={{ padding: '0.7rem 0.9rem', fontSize: '0.76rem' }}>
+                          <td className="px-3.5 py-2.5 text-[0.76rem] text-ink">
                             <div>{inv.payment_mode || '—'}</div>
-                            {inv.transaction_id && <div style={{ color: 'var(--text-secondary)', fontFamily: 'monospace' }}>{inv.transaction_id}</div>}
+                            {inv.transaction_id && <div className="text-muted font-mono tabular-nums">{inv.transaction_id}</div>}
                           </td>
-                          <td style={{ padding: '0.7rem 0.9rem' }}>
-                            <span style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '0.25rem',
-                              padding: '0.18rem 0.55rem',
-                              borderRadius: '9999px',
-                              fontSize: '0.72rem',
-                              fontWeight: 700,
-                              background: isVoid ? '#fef2f2' : isPaid ? '#ecfdf5' : isLog ? '#f1f5f9' : '#fffbeb',
-                              color: isVoid ? '#dc2626' : isPaid ? '#047857' : isLog ? '#475569' : '#b45309',
-                              border: `1px solid ${isVoid ? '#fecaca' : isPaid ? '#a7f3d0' : isLog ? '#cbd5e1' : '#fde68a'}`
-                            }}>
+                          <td className="px-3.5 py-2.5">
+                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[0.72rem] font-bold border border-solid ${
+                              isVoid
+                                ? 'bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/30'
+                                : isPaid
+                                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                                  : isLog
+                                    ? 'bg-slate-500/15 text-muted border-line-strong'
+                                    : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30'
+                            }`}>
                               {isPaid ? <CheckCircle2 size={11} /> : <Clock size={11} />}
                               {isVoid ? statusUpper : isLog ? (statusUpper === 'TRIAL_LOG' ? 'TRIAL' : 'LOGGED') : (inv.status || 'PAID')}
                             </span>
                           </td>
-                          <td style={{ padding: '0.7rem 0.9rem' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                          <td className="px-3.5 py-2.5">
+                            <div className="flex items-center gap-1.5 flex-wrap">
                               <button
                                 type="button"
                                 onClick={() => setSelectedInvoice(inv)}
-                                style={{
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '0.3rem',
-                                  padding: '0.3rem 0.65rem',
-                                  borderRadius: '6px',
-                                  border: '1px solid #c7d2fe',
-                                  background: '#eef2ff',
-                                  color: '#3730a3',
-                                  fontSize: '0.75rem',
-                                  fontWeight: 600,
-                                  cursor: 'pointer'
-                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-solid border-indigo-500/30 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/20 text-xs font-semibold cursor-pointer transition-colors"
                               >
                                 <Printer size={12} /> View / Print
                               </button>
@@ -1105,19 +1023,7 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
                                   type="button"
                                   disabled={cancellingInv === inv.invoice_number}
                                   onClick={() => handleCancelProforma(inv.invoice_number)}
-                                  style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '0.2rem',
-                                    padding: '0.3rem 0.55rem',
-                                    borderRadius: '6px',
-                                    border: '1px solid #fecaca',
-                                    background: '#fef2f2',
-                                    color: '#dc2626',
-                                    fontSize: '0.73rem',
-                                    fontWeight: 600,
-                                    cursor: cancellingInv === inv.invoice_number ? 'not-allowed' : 'pointer'
-                                  }}
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-solid border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300 hover:bg-red-500/20 text-[0.73rem] font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 transition-colors"
                                   title="Cancel this pending proforma request"
                                 >
                                   <X size={12} /> {cancellingInv === inv.invoice_number ? '...' : 'Cancel'}
@@ -1166,84 +1072,55 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
         return (
           <div
             onClick={() => setSelectedModuleUsage(null)}
-            style={{
-              position: 'fixed',
-              inset: 0,
-              backgroundColor: 'rgba(15, 23, 42, 0.6)',
-              zIndex: 9998,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '1rem'
-            }}
+            className="crm-saas-modal-backdrop z-[9998]"
           >
             <div
+              data-panel-dialog=""
+              className="crm-saas-modal w-full max-w-[680px] max-h-[88vh] flex flex-col overflow-hidden"
               onClick={e => e.stopPropagation()}
-              style={{
-                backgroundColor: '#ffffff',
-                borderRadius: '12px',
-                width: '100%',
-                maxWidth: '680px',
-                maxHeight: '88vh',
-                display: 'flex',
-                flexDirection: 'column',
-                overflow: 'hidden',
-                boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
-                color: '#111827'
-              }}
             >
-              <div style={{ padding: '1rem 1.25rem', borderBottom: '1px solid #e5e7eb', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem' }}>
+              <div data-panel-toolbar="" className="px-5 py-4 border-0 border-b border-solid border-line flex justify-between items-start gap-3">
                 <div>
-                  <div style={{ fontSize: '0.7rem', fontWeight: 800, color: '#2563eb', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                  <div className="text-[0.7rem] font-extrabold text-blue-600 dark:text-blue-400 uppercase tracking-wide">
                     Module Seat Usage Breakdown
                   </div>
-                  <h3 style={{ margin: '0.15rem 0 0 0', fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}>
+                  <h3 className="m-0 mt-0.5 text-[1.05rem] font-extrabold text-ink">
                     {selectedModuleUsage.display_name || selectedModuleUsage.process_code}
                   </h3>
-                  <div style={{ marginTop: '0.35rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center', fontSize: '0.76rem' }}>
-                    <span style={{
-                      fontWeight: 800,
-                      padding: '0.15rem 0.5rem',
-                      borderRadius: '9999px',
-                      background: isOver ? '#fee2e2' : '#eff6ff',
-                      color: isOver ? '#b91c1c' : '#1d4ed8'
-                    }}>
+                  <div className="mt-1.5 flex gap-2 flex-wrap items-center text-[0.76rem] tabular-nums">
+                    <span className={`font-extrabold px-2 py-0.5 rounded-full ${
+                      isOver
+                        ? 'bg-red-500/15 text-red-700 dark:text-red-300'
+                        : 'bg-blue-500/15 text-blue-700 dark:text-blue-300'
+                    }`}>
                       {used} / {licensed} Users Used
                     </span>
-                    <span style={{ color: '#475569' }}>
-                      <strong>{selectedModuleUsage.staff_used_seats ?? 0}</strong> Assigned Staff • <strong>{selectedModuleUsage.admin_used_seats ?? 0}</strong> Admin (Auto Access)
+                    <span className="text-muted">
+                      <strong className="text-ink">{selectedModuleUsage.staff_used_seats ?? 0}</strong> Assigned Staff • <strong className="text-ink">{selectedModuleUsage.admin_used_seats ?? 0}</strong> Admin (Auto Access)
                     </span>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSelectedModuleUsage(null)}
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', padding: '0.2rem' }}
+                  className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-1 rounded-lg flex items-center"
                 >
                   <X size={20} />
                 </button>
               </div>
 
-              <div style={{ padding: '0.75rem 1.25rem', borderBottom: '1px solid #e5e7eb', background: '#f8fafc', display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div style={{ position: 'relative', flex: '1 1 220px' }}>
-                  <Search size={14} style={{ position: 'absolute', left: '0.6rem', top: '50%', transform: 'translateY(-50%)', color: '#64748b' }} />
+              <div data-panel-toolbar="" className="px-5 py-3 border-0 border-b border-solid border-line bg-raised flex gap-2 flex-wrap items-center justify-between">
+                <div className="relative flex-1 min-w-[220px]">
+                  <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                   <input
+                    className="crm-saas-input w-full py-1.5 pr-3 pl-8 text-[0.8rem]"
                     type="text"
                     value={moduleUserSearch}
                     onChange={e => setModuleUserSearch(e.target.value)}
                     placeholder="Search employee name, ID, email or role..."
-                    style={{
-                      width: '100%',
-                      padding: '0.42rem 0.65rem 0.42rem 1.95rem',
-                      borderRadius: '7px',
-                      border: '1px solid #cbd5e1',
-                      fontSize: '0.8rem',
-                      background: '#ffffff',
-                      color: '#0f172a'
-                    }}
                   />
                 </div>
-                <div style={{ display: 'flex', gap: '0.35rem' }}>
+                <div className="flex gap-1.5">
                   {[
                     { id: 'ALL', label: `All (${allAssigned.length})` },
                     { id: 'STAFF', label: `Staff (${selectedModuleUsage.staff_used_seats ?? 0})` },
@@ -1253,16 +1130,11 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
                       key={tab.id}
                       type="button"
                       onClick={() => setModuleRoleFilter(tab.id)}
-                      style={{
-                        padding: '0.35rem 0.65rem',
-                        borderRadius: '7px',
-                        border: moduleRoleFilter === tab.id ? '1px solid #2563eb' : '1px solid #cbd5e1',
-                        background: moduleRoleFilter === tab.id ? '#2563eb' : '#ffffff',
-                        color: moduleRoleFilter === tab.id ? '#ffffff' : '#334155',
-                        fontSize: '0.74rem',
-                        fontWeight: 700,
-                        cursor: 'pointer'
-                      }}
+                      className={`px-2.5 py-1.5 rounded-lg border border-solid text-[0.74rem] font-bold cursor-pointer transition-colors tabular-nums ${
+                        moduleRoleFilter === tab.id
+                          ? 'border-blue-600 bg-blue-600 text-white'
+                          : 'border-line-strong bg-surface text-ink hover:bg-raised'
+                      }`}
                     >
                       {tab.label}
                     </button>
@@ -1270,41 +1142,39 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
                 </div>
               </div>
 
-              <div style={{ overflowY: 'auto', flex: 1, padding: '0.5rem 1.25rem 1rem' }}>
+              <SettingsGrid id="assigned_users" widths={{ seq: 55, employee: 180, email: 220, role: 130, access: 145 }}
+                rows={filteredAssigned} filters={[moduleUserSearch, moduleRoleFilter]}>
+                {(grid, mapRows) => (<>
                 {filteredAssigned.length === 0 ? (
-                  <div style={{ padding: '2rem', textAlign: 'center', color: '#64748b', fontSize: '0.84rem' }}>
+                  <div className="p-8 text-center text-muted text-[0.84rem]">
                     No active users match your filter for this module.
                   </div>
                 ) : (
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem' }}>
+                  <table data-column-resize-managed="true" style={{ width: '100%', minWidth: grid.minWidth, tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.8rem' }}>
                     <thead>
-                      <tr style={{ borderBottom: '1px solid #e2e8f0', color: '#475569', textAlign: 'left' }}>
-                        <th style={{ padding: '0.55rem 0.4rem', fontWeight: 700 }}>#</th>
-                        <th style={{ padding: '0.55rem 0.4rem', fontWeight: 700 }}>Employee</th>
-                        <th style={{ padding: '0.55rem 0.4rem', fontWeight: 700 }}>Email / ID</th>
-                        <th style={{ padding: '0.55rem 0.4rem', fontWeight: 700 }}>Role</th>
-                        <th style={{ padding: '0.55rem 0.4rem', fontWeight: 700, textAlign: 'right' }}>Access Type</th>
+                      <tr className="border-0 border-b border-solid border-line text-muted text-left">
+                        <th className="py-2 px-1.5 font-bold" style={grid.column('seq')}>#{grid.handle('seq')}</th>
+                        <th className="py-2 px-1.5 font-bold" style={grid.column('employee')}>Employee{grid.handle('employee')}</th>
+                        <th className="py-2 px-1.5 font-bold" style={grid.column('email')}>Email / ID{grid.handle('email')}</th>
+                        <th className="py-2 px-1.5 font-bold" style={grid.column('role')}>Role{grid.handle('role')}</th>
+                        <th className="py-2 px-1.5 font-bold text-right" style={grid.column('access')}>Access Type</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {filteredAssigned.map((u, idx) => (
-                        <tr key={u.user_id || `${u.email}-${idx}`} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                          <td style={{ padding: '0.5rem 0.4rem', color: '#64748b', fontSize: '0.74rem' }}>{idx + 1}</td>
-                          <td style={{ padding: '0.5rem 0.4rem', fontWeight: 700, color: '#0f172a' }}>{u.emp_name}</td>
-                          <td style={{ padding: '0.5rem 0.4rem', color: '#475569', fontSize: '0.75rem' }}>
+                      {mapRows((u, idx) => (
+                        <tr key={u.user_id || `${u.email}-${idx}`} className="border-0 border-b border-solid border-line hover:bg-raised/60">
+                          <td className="py-2 px-1.5 text-muted text-[0.74rem] tabular-nums">{idx + 1}</td>
+                          <td className="py-2 px-1.5 font-bold text-ink">{u.emp_name}</td>
+                          <td className="py-2 px-1.5 text-muted text-xs">
                             {u.email || '—'}{u.emp_id ? ` (${u.emp_id})` : ''}
                           </td>
-                          <td style={{ padding: '0.5rem 0.4rem', textTransform: 'capitalize', color: '#334155', fontSize: '0.76rem' }}>{u.role || 'staff'}</td>
-                          <td style={{ padding: '0.5rem 0.4rem', textAlign: 'right' }}>
-                            <span style={{
-                              display: 'inline-block',
-                              padding: '0.12rem 0.45rem',
-                              borderRadius: '9999px',
-                              fontSize: '0.68rem',
-                              fontWeight: 700,
-                              background: u.is_admin ? '#eef2ff' : '#ecfdf5',
-                              color: u.is_admin ? '#3730a3' : '#047857'
-                            }}>
+                          <td className="py-2 px-1.5 capitalize text-ink text-[0.76rem]">{u.role || 'staff'}</td>
+                          <td className="py-2 px-1.5 text-right">
+                            <span className={`inline-block px-2 py-0.5 rounded-full text-[0.68rem] font-bold ${
+                              u.is_admin
+                                ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
+                                : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                            }`}>
                               {u.is_admin ? 'Admin (Auto)' : 'Assigned Staff'}
                             </span>
                           </td>
@@ -1313,32 +1183,21 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
                     </tbody>
                   </table>
                 )}
-              </div>
+              </>  )}
+              </SettingsGrid>
 
-              <div style={{ padding: '0.75rem 1.25rem', borderTop: '1px solid #e5e7eb', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', background: '#f8fafc' }}>
-                <span style={{ fontSize: '0.73rem', color: '#64748b' }}>
+              <div data-panel-toolbar="" className="px-5 py-3 border-0 border-t border-solid border-line flex justify-between items-center gap-2 flex-wrap bg-raised">
+                <span className="text-[0.73rem] text-muted tabular-nums">
                   Showing {filteredAssigned.length} of {allAssigned.length} active user(s)
                 </span>
-                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                <div className="flex gap-2">
                   {!subscription?.never_expires && !isMasterAdmin && (
                     <button
+                      className="crm-saas-btn-primary border-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[0.78rem] font-semibold cursor-pointer"
                       type="button"
                       onClick={() => {
                         setSelectedModuleUsage(null);
                         window.dispatchEvent(new CustomEvent('open-addon-modal'));
-                      }}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '0.35rem',
-                        background: '#2563eb',
-                        color: '#ffffff',
-                        border: 'none',
-                        borderRadius: '8px',
-                        padding: '0.45rem 0.85rem',
-                        fontSize: '0.78rem',
-                        fontWeight: 600,
-                        cursor: 'pointer'
                       }}
                     >
                       <UserPlus size={14} /> Add More Seats
@@ -1347,16 +1206,7 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
                   <button
                     type="button"
                     onClick={() => setSelectedModuleUsage(null)}
-                    style={{
-                      background: '#ffffff',
-                      color: '#374151',
-                      border: '1px solid #d1d5db',
-                      borderRadius: '8px',
-                      padding: '0.45rem 0.85rem',
-                      fontSize: '0.78rem',
-                      fontWeight: 600,
-                      cursor: 'pointer'
-                    }}
+                    className="crm-saas-btn-secondary border border-solid border-line-strong px-3.5 py-1.5 text-[0.78rem] font-semibold cursor-pointer"
                   >
                     Close
                   </button>
@@ -1369,54 +1219,37 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
 
       {/* Printable Invoice Modal */}
       {selectedInvoice && (
-        <div className="tenant-invoice-print-backdrop" style={{
-          position: 'fixed',
-          inset: 0,
-          backgroundColor: 'rgba(15, 23, 42, 0.65)',
-          zIndex: 9999,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '1rem'
-        }}>
+        <div className="tenant-invoice-print-backdrop crm-saas-modal-backdrop z-[9999]">
           <style>{`
             @media print {
               body * { visibility: hidden !important; }
               .tenant-invoice-print-backdrop, .tenant-invoice-print-backdrop * { visibility: visible !important; }
               .tenant-invoice-print-backdrop { position: static !important; background: #fff !important; padding: 0 !important; }
               .tenant-invoice-print-card { max-width: 100% !important; max-height: none !important; overflow: visible !important; box-shadow: none !important; padding: 0 !important; }
-              .tenant-invoice-print-scroll { max-height: none !important; overflow: visible !important; }
+              .tenant-invoice-print-scroll [data-settings-viewport] { max-height: none !important; overflow: visible !important; }
+                .tenant-invoice-print-scroll table { min-width: 0 !important; table-layout: auto !important; }
+                .tenant-invoice-print-scroll th { width: auto !important; min-width: 0 !important; }
+                .tenant-invoice-print-scroll { max-height: none !important; overflow: visible !important; }
               .tenant-invoice-no-print { display: none !important; }
             }
           `}</style>
-          <div className="tenant-invoice-print-card" style={{
-            backgroundColor: '#ffffff',
-            borderRadius: '12px',
-            width: '100%',
-            maxWidth: '640px',
-            maxHeight: '92vh',
-            overflowY: 'auto',
-            padding: '1.75rem',
-            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
-            color: '#111827'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid #e5e7eb', paddingBottom: '1rem', marginBottom: '1rem' }}>
+          <div className="tenant-invoice-print-card bg-white rounded-xl w-full max-w-[640px] max-h-[92vh] overflow-y-auto p-7 shadow-2xl text-slate-900">
+            <div className="flex justify-between items-start border-0 border-b border-solid border-slate-200 pb-4 mb-4">
               <div>
-                <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#2563eb', textTransform: 'uppercase' }}>
+                <div className="text-xs font-bold text-blue-600 uppercase">
                   {String(selectedInvoice.status || '').toUpperCase() === 'PAID' ? 'Tax Invoice / Payment Receipt' : 'Proforma Invoice'}
                 </div>
-                <h3 style={{ margin: '0.2rem 0 0 0', fontSize: '1.15rem', fontWeight: 800 }}>
+                <h3 className="m-0 mt-0.5 text-[1.15rem] font-extrabold text-slate-900 tabular-nums">
                   {selectedInvoice.invoice_number}
                 </h3>
-                <div style={{ fontSize: '0.78rem', color: '#6b7280', marginTop: '0.2rem' }}>
+                <div className="text-[0.78rem] text-slate-500 mt-0.5 tabular-nums">
                   Issued: {formatISTDateTime(selectedInvoice.created_at)} IST
                 </div>
               </div>
               <button
                 type="button"
-                className="tenant-invoice-no-print"
+                className="tenant-invoice-no-print bg-transparent border-0 cursor-pointer text-slate-500 hover:text-slate-900 p-1 flex items-center"
                 onClick={() => setSelectedInvoice(null)}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280' }}
               >
                 <X size={20} />
               </button>
@@ -1428,88 +1261,86 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
               const items = Array.isArray(selectedInvoice.line_items) ? selectedInvoice.line_items : [];
               return (
                 <>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.25rem', fontSize: '0.82rem' }}>
-                    <div style={{ background: '#f9fafb', padding: '0.75rem', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
-                      <div style={{ fontSize: '0.7rem', color: '#6b7280', fontWeight: 700, textTransform: 'uppercase' }}>Billed To</div>
-                      <div style={{ fontWeight: 700, marginTop: '0.2rem' }}>{tenantInfo?.name || userCompany}</div>
-                      <div style={{ fontFamily: 'monospace', fontSize: '0.76rem', color: '#3730a3' }}>Code: {tenantInfo?.tenant_code}</div>
-                      {tenantInfo?.gstin && <div style={{ fontSize: '0.76rem', marginTop: '0.2rem' }}>GSTIN: {tenantInfo.gstin}</div>}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5 text-[0.82rem]">
+                    <div className="bg-slate-50 p-3 rounded-lg border border-solid border-slate-200">
+                      <div className="text-[0.7rem] text-slate-500 font-bold uppercase">Billed To</div>
+                      <div className="font-bold mt-0.5 text-slate-900">{tenantInfo?.name || userCompany}</div>
+                      <div className="font-mono text-[0.76rem] text-indigo-800">Code: {tenantInfo?.tenant_code}</div>
+                      {tenantInfo?.gstin && <div className="text-[0.76rem] mt-0.5 tabular-nums">GSTIN: {tenantInfo.gstin}</div>}
                     </div>
-                    <div style={{ background: '#f9fafb', padding: '0.75rem', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
-                      <div style={{ fontSize: '0.7rem', color: '#6b7280', fontWeight: 700, textTransform: 'uppercase' }}>Subscription &amp; Payment</div>
-                      <div style={{ marginTop: '0.2rem' }}>Plan: <strong>{subscription?.plan_name}</strong></div>
-                      <div>Subscription Start: <strong>{invMeta.startDate ? formatISTDate(invMeta.startDate) : '—'}</strong></div>
-                      <div>Subscription End: <strong>{invMeta.endDate ? formatISTDate(invMeta.endDate) : '—'}</strong></div>
+                    <div className="bg-slate-50 p-3 rounded-lg border border-solid border-slate-200">
+                      <div className="text-[0.7rem] text-slate-500 font-bold uppercase">Subscription &amp; Payment</div>
+                      <div className="mt-0.5">Plan: <strong>{subscription?.plan_name}</strong></div>
+                      <div className="tabular-nums">Subscription Start: <strong>{invMeta.startDate ? formatISTDate(invMeta.startDate) : '—'}</strong></div>
+                      <div className="tabular-nums">Subscription End: <strong>{invMeta.endDate ? formatISTDate(invMeta.endDate) : '—'}</strong></div>
                       <div>Mode: <strong>{selectedInvoice.payment_mode || '—'}</strong></div>
-                      {selectedInvoice.transaction_id && <div>Ref: <strong>{selectedInvoice.transaction_id}</strong></div>}
+                      {selectedInvoice.transaction_id && <div className="tabular-nums">Ref: <strong>{selectedInvoice.transaction_id}</strong></div>}
                     </div>
                   </div>
 
-                  <div style={{ border: '1px solid #e5e7eb', borderRadius: '8px', overflow: 'hidden', marginBottom: '1.25rem', fontSize: '0.84rem' }}>
-                    <div style={{ padding: '0.75rem', background: '#f8fafc', borderBottom: '1px solid #e5e7eb', fontWeight: 700 }}>
+                  <div className="border border-solid border-slate-200 rounded-lg overflow-hidden mb-5 text-[0.84rem]">
+                    <div className="p-3 bg-slate-50 border-0 border-b border-solid border-slate-200 font-bold">
                       {selectedInvoice.description || selectedInvoice.category}
                       {selectedInvoice.pricing_basis && (
-                        <div style={{ fontSize: '0.74rem', fontWeight: 600, color: '#4338ca', marginTop: '0.25rem' }}>
+                        <div className="text-[0.74rem] font-semibold text-indigo-700 mt-1">
                           Basis: {selectedInvoice.pricing_basis}
                         </div>
                       )}
                     </div>
                     {items.length > 0 && (
-                      <div className="tenant-invoice-print-scroll" style={{ maxHeight: '220px', overflowY: 'auto', borderBottom: '1px solid #e5e7eb' }}>
-                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.76rem' }}>
+                      <div className="tenant-invoice-print-scroll"><SettingsGrid id="invoice_items" widths={{ item: 190, users: 78, rate: 88, amount: 98 }}
+                        printable rows={items}>
+                        {(grid, mapRows) => (
+                        <table data-column-resize-managed="true" style={{ width: '100%', minWidth: grid.minWidth, tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.76rem' }}>
                           <thead>
-                            <tr style={{ background: '#f9fafb', borderBottom: '1px solid #e5e7eb', color: '#475569' }}>
-                              <th style={{ padding: '0.45rem 0.7rem', textAlign: 'left' }}>Module / Item</th>
-                              <th style={{ padding: '0.45rem 0.5rem', textAlign: 'center' }}>Users</th>
-                              <th style={{ padding: '0.45rem 0.5rem', textAlign: 'right' }}>Rate</th>
-                              <th style={{ padding: '0.45rem 0.7rem', textAlign: 'right' }}>Amount</th>
+                            <tr className="bg-slate-50 border-0 border-b border-solid border-slate-200 text-slate-600">
+                              <th className="py-2 px-3 text-left" style={grid.column('item')}>Module / Item{grid.handle('item')}</th>
+                              <th className="py-2 px-2 text-center" style={grid.column('users')}>Users{grid.handle('users')}</th>
+                              <th className="py-2 px-2 text-right" style={grid.column('rate')}>Rate{grid.handle('rate')}</th>
+                              <th className="py-2 px-3 text-right" style={grid.column('amount')}>Amount</th>
                             </tr>
                           </thead>
                           <tbody>
-                            {items.map((li, i) => (
-                              <tr key={li.module_key || i} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                                <td style={{ padding: '0.45rem 0.7rem', fontWeight: 600, color: '#1e293b' }}>
+                            {mapRows((li, i) => (
+                              <tr key={li.module_key || i} className="border-0 border-b border-solid border-slate-100">
+                                <td className="py-2 px-3 font-semibold text-slate-800">
                                   {li.display_name || li.module_key}
-                                  <div style={{ fontSize: '0.68rem', color: '#64748b', fontWeight: 400 }}>
+                                  <div className="text-[0.68rem] text-slate-500 font-normal">
                                     {li.days_remaining
                                       ? `${li.days_remaining}/30 days prorated`
                                       : `${li.months || 12} mo${li.discount_percent ? ` (-${li.discount_percent}% disc)` : ''}`}
                                   </div>
                                 </td>
-                                <td style={{ padding: '0.45rem 0.5rem', textAlign: 'center', fontWeight: 700, color: '#2563eb' }}>{li.seats}</td>
-                                <td style={{ padding: '0.45rem 0.5rem', textAlign: 'right' }}>₹{Number(li.rate_per_user || 0).toLocaleString('en-IN')}</td>
-                                <td style={{ padding: '0.45rem 0.7rem', textAlign: 'right', fontWeight: 700 }}>₹{Number(li.net_amount || 0).toLocaleString('en-IN')}</td>
+                                <td className="py-2 px-2 text-center font-bold text-blue-600 tabular-nums">{li.seats}</td>
+                                <td className="py-2 px-2 text-right tabular-nums">₹{Number(li.rate_per_user || 0).toLocaleString('en-IN')}</td>
+                                <td className="py-2 px-3 text-right font-bold tabular-nums">₹{Number(li.net_amount || 0).toLocaleString('en-IN')}</td>
                               </tr>
                             ))}
                           </tbody>
                         </table>
-                      </div>
+                        )}
+                      </SettingsGrid></div>
                     )}
-                    <div style={{ padding: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', color: '#4b5563' }}>
+                    <div className="p-3 flex flex-col gap-1.5 tabular-nums">
+                      <div className="flex justify-between text-slate-600">
                         <span>Gross Price (List Total)</span>
                         <span>₹{Number(invMeta.grossAmount ?? totals.amount ?? selectedInvoice.amount ?? 0).toLocaleString('en-IN')}</span>
                       </div>
-                      <div style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        color: invMeta.discountAmount > 0 ? '#059669' : '#64748b',
-                        fontWeight: invMeta.discountAmount > 0 ? 700 : 500
-                      }}>
+                      <div className={`flex justify-between ${invMeta.discountAmount > 0 ? 'text-emerald-600 font-bold' : 'text-slate-500 font-medium'}`}>
                         <span>Discount ({invMeta.discountPercent || 0}%)</span>
                         <span>- ₹{Number(invMeta.discountAmount || 0).toLocaleString('en-IN')}</span>
                       </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px dashed #e5e7eb', paddingTop: '0.4rem' }}>
+                      <div className="flex justify-between border-0 border-t border-dashed border-slate-200 pt-1.5">
                         <span>Taxable Base Amount</span>
                         <strong>₹{Number(totals.amount ?? selectedInvoice.amount ?? 0).toLocaleString('en-IN')}</strong>
                       </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', color: '#6b7280' }}>
+                      <div className="flex justify-between text-slate-500">
                         <span>GST ({selectedInvoice.gst_type || 'IGST'})</span>
                         <span>₹{Number(totals.tax_amount ?? 0).toLocaleString('en-IN')}</span>
                       </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #e5e7eb', paddingTop: '0.45rem', fontSize: '0.95rem', fontWeight: 800 }}>
+                      <div className="flex justify-between border-0 border-t border-solid border-slate-200 pt-2 text-[0.95rem] font-extrabold">
                         <span>Total Payable</span>
-                        <span style={{ color: '#2563eb' }}>₹{Number(totals.total_payable ?? selectedInvoice.amount ?? 0).toLocaleString('en-IN')}</span>
+                        <span className="text-blue-600">₹{Number(totals.total_payable ?? selectedInvoice.amount ?? 0).toLocaleString('en-IN')}</span>
                       </div>
                     </div>
                   </div>
@@ -1518,25 +1349,17 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
             })()}
 
             {/* Master Seller & Receiving Bank Details */}
-            <div style={{
-              background: '#f8fafc',
-              border: '1px solid #e2e8f0',
-              borderRadius: '8px',
-              padding: '0.75rem',
-              marginBottom: '1.1rem',
-              fontSize: '0.77rem',
-              color: '#334155'
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '0.35rem' }}>
-                <span style={{ fontWeight: 800, color: '#0f172a', textTransform: 'uppercase', fontSize: '0.7rem' }}>
+            <div className="bg-slate-50 border border-solid border-slate-200 rounded-lg p-3 mb-4 text-[0.77rem] text-slate-700">
+              <div className="flex justify-between items-center flex-wrap gap-1.5 mb-1.5">
+                <span className="font-extrabold text-slate-900 uppercase text-[0.7rem]">
                   Issued By &amp; Payment Bank / UPI Details
                 </span>
-                <span style={{ fontWeight: 700, color: '#1e1b4b' }}>
+                <span className="font-bold text-indigo-950">
                   {sellerProfile.company_name}{sellerProfile.gstin ? ` • GSTIN: ${sellerProfile.gstin}` : ''}
                 </span>
               </div>
               {(sellerProfile.account_name || sellerProfile.bank_name || sellerProfile.account_number || sellerProfile.ifsc_code || sellerProfile.upi_vpa) ? (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.25rem 0.75rem' }}>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1 tabular-nums">
                   {sellerProfile.account_name && <div>Account Name: <strong>{sellerProfile.account_name}</strong></div>}
                   {sellerProfile.bank_name && <div>Bank: <strong>{sellerProfile.bank_name}</strong></div>}
                   {sellerProfile.account_number && <div>A/c No: <strong>{sellerProfile.account_number}</strong></div>}
@@ -1544,13 +1367,13 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
                   {sellerProfile.upi_vpa && <div>UPI VPA: <strong>{sellerProfile.upi_vpa}</strong></div>}
                 </div>
               ) : (
-                <div style={{ color: '#64748b' }}>
+                <div className="text-slate-500">
                   Bank / UPI details not configured yet. Please contact {sellerProfile.company_name} Admin for payment transfer details.
                 </div>
               )}
             </div>
 
-            <div className="tenant-invoice-no-print" style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+            <div className="tenant-invoice-no-print flex justify-end items-center flex-wrap gap-2">
               {String(selectedInvoice.status || '').toUpperCase() === 'PENDING' && !isMasterAdmin && (() => {
                 const modalTotals = saasInvoiceTotals(selectedInvoice.amount, selectedInvoice.gst_type || 'IGST', selectedInvoice);
                 const payable = Number(modalTotals.total_payable || 0);
@@ -1569,35 +1392,14 @@ export default function TenantBillingConfig({ tenantId = null, userCompany = '',
               <button
                 type="button"
                 onClick={() => handlePrintInvoice(selectedInvoice)}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  background: '#2563eb',
-                  color: '#ffffff',
-                  border: 'none',
-                  borderRadius: '8px',
-                  padding: '0.5rem 1rem',
-                  fontSize: '0.82rem',
-                  fontWeight: 600,
-                  cursor: 'pointer'
-                }}
+                className="crm-saas-btn-primary border-0 inline-flex items-center gap-1.5 px-4 py-2 text-[0.82rem] font-semibold cursor-pointer"
               >
                 <Printer size={14} /> Print / Save PDF
               </button>
               <button
                 type="button"
                 onClick={() => setSelectedInvoice(null)}
-                style={{
-                  background: '#f3f4f6',
-                  color: '#374151',
-                  border: '1px solid #d1d5db',
-                  borderRadius: '8px',
-                  padding: '0.5rem 0.9rem',
-                  fontSize: '0.82rem',
-                  fontWeight: 600,
-                  cursor: 'pointer'
-                }}
+                className="bg-slate-100 text-slate-700 hover:bg-slate-200 border border-solid border-slate-300 rounded-lg px-3.5 py-2 text-[0.82rem] font-semibold cursor-pointer transition-colors"
               >
                 Close
               </button>

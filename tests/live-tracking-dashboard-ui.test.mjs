@@ -51,7 +51,10 @@ const pureReact = {
   useCallback: fn => fn,
   useEffect: () => {},
 };
-const map = load(`${mapCode}\nmodule.exports.deviceStatusForTest = computeEmployeeLiveDeviceStatus;`, {
+const mapLocation = { search: '?view=360_playback' };
+const map = load(`${mapCode}\nmodule.exports.deviceStatusForTest = computeEmployeeLiveDeviceStatus; module.exports.groupRadarEmployees = groupRadarEmployees;
+module.exports.getRadarMetrics = getRadarMetrics;
+module.exports.getVoucherMetrics = getVoucherMetrics;`, {
   react: pureReact,
   'lucide-react': icons,
   '@/app/actions/liveTracking': {},
@@ -60,11 +63,12 @@ const map = load(`${mapCode}\nmodule.exports.deviceStatusForTest = computeEmploy
   '@/components/common/StandardTablePagination': () => null,
   '@/utils/routeGeometryMatcher': matcher,
   '@/utils/branchAccess': load(await compile('src/utils/branchAccess.js'), {}),
+  '@/components/FieldForce/LiveFleetTrackingTab': { __esModule: true, default: () => null, resolveDisplayBranchName: row => row.branch_name },
   '@/components/FieldForce/FieldTrackingDashboardUI': ui,
   '@/components/FieldForce/LiveTrackingDashboard.module.css': css,
   '@/components/FieldForce/trackingDateRanges': rangeHelpers,
   '@/components/FieldForce/trackingDeviceStatus': deviceStatusHelpers,
-});
+}, { URLSearchParams, window: { location: mapLocation } });
 
 const html = (Component, props) => renderToStaticMarkup(React.createElement(Component, props));
 const unwrap = Component => Component.type || Component;
@@ -105,7 +109,7 @@ test('stale Ready badge becomes Status outdated with last report time, while fre
     hasForegroundLocation: false, hasBackgroundLocation: false, lastCheckedAt: new Date(now - 1000).toISOString() };
   const updated = deviceStatusHelpers.deriveTrackingDeviceStatus(freshStatus, freshData, denied, now);
   const fresh = html(ui.TrackingActivityPanel, { data: freshData, status: updated, health: denied });
-  assert.match(fresh, />Online</);
+  assert.match(html(ui.TrackingSummary, { data: freshData, status: updated }), />Online</);
   assert.match(fresh, /Location permission denied/);
   assert.match(fresh, /Fix Permissions · APK v5/);
   assert.doesNotMatch(fresh, /Status outdated/);
@@ -120,8 +124,8 @@ test('permission denied and device switch OFF have separate GPS labels while fre
     const summary = html(ui.TrackingSummary, { data: freshData, status });
     const panel = html(ui.TrackingActivityPanel, { data: freshData, status, employee: { name: 'Executive' } });
     assert.match(summary, new RegExp(expected));
-    assert.match(panel, />Online</);
-    assert.match(panel, new RegExp(expected));
+    assert.match(summary, />Online</);
+    assert.doesNotMatch(panel, />Mobile data<|>GPS<|>Online</);
     const latest = html(ui.TrackingPositionInfo, { mode: 'latest', data: freshData, status, date });
     assert.match(latest, new RegExp(expected));
     assert.doesNotMatch(latest, /Live online/);
@@ -178,6 +182,21 @@ test('latest mode uses the actual latest GPS timestamp and speed; ended shifts a
   const history = html(ui.TrackingPositionInfo, { mode: 'latest', data: freshData, status: ended, date });
   assert.match(history, /Shift ended/);
   assert.doesNotMatch(history, /Live online/);
+});
+
+test('playback shows seven ordered metrics and keeps connection details out of the employee panel', () => {
+  const status = { ...deviceStatusHelpers.deriveTrackingDeviceStatus(freshStatus, freshData, null, now), asOfMs: now };
+  const props = { data: freshData, status, employee: { name: 'Executive' } };
+  const summary = html(ui.TrackingSummary, props);
+  const labels = Array.from(summary.matchAll(/class="metricLabel">([^<]+)<\/div>/g), match => match[1]);
+  assert.deepEqual(labels, ['Tracked distance', 'Client visits', 'Stoppages', 'GPS', 'Mobile data', 'Battery', 'Last GPS ping']);
+  assert.match(summary, />GPS active</);
+  assert.match(summary, />Online</);
+  assert.match(summary, /Last report 25s ago/);
+  const panel = html(ui.TrackingActivityPanel, props);
+  assert.match(panel, />Executive</);
+  assert.match(panel, /Activity timeline/);
+  assert.doesNotMatch(panel, />Mobile data<|>GPS<|>GPS active<|Last report 25s ago/);
 });
 
 test('summary preserves zero values and displays unavailable values without fabricated metrics', () => {
@@ -352,4 +371,152 @@ test('preset labels follow IST midnight and month/year boundaries through the sh
     assert.equal(fixedUI.getTrackingDatePreset(yesterday), 'yesterday', instant);
     assert.equal(fixedUI.getTrackingDatePreset('2025-01-01'), 'custom');
   }
+});
+
+test('playback separates tracked distance, straight-line gaps and estimated roads by direction', () => {
+  const summary = html(ui.TrackingSummary, { data: { totalKm: 26.06, trackedRoadKm: 14.82, offlineGapKm: 11.24,
+    activityTimeline: [{ type: 'signal_gap', durationMins: 8 }] } });
+  for (const text of ['Tracked distance', '14.82 km', '11.24 km straight-line gaps', '8m missing']) assert.ok(summary.includes(text));
+  assert.doesNotMatch(summary, /26\.06/);
+  const dock = html(ui.TrackingRouteDock, { estimate: true, summary: {
+    requested: 3, segmentCount: 2, goingKm: 9, returnKm: 10.29, distanceKm: 19.29, hasReturnGap: true
+  } });
+  assert.match(dock, /Going ~9.00 km.*Return ~10.29 km.*2\/3 gaps/);
+  assert.doesNotMatch(dock, /GPS off|19\.29/i);
+  assert.equal(ui.formatActivityDuration(29.7 / 60), '30s');
+  assert.equal(ui.formatActivityDuration(70 / 60), '00:01:10');
+  const info = html(ui.TrackingPositionInfo, { mode: 'playback', telemetry: { isGap: true, speed: null, isOffline: true } });
+  assert.match(info, /GPS gap/);
+  assert.doesNotMatch(info, /km\/h/);
+});
+
+test('jump duration and low movement appear separately from missing GPS coverage', () => {
+  const data = { ...freshData, timeline: [], activityTimeline: [
+    { type: 'low_movement', durationMins: 216 / 60, startTime: freshData.polyline[0].time },
+    { type: 'gps_jump', durationMins: 1 / 60, startTime: freshData.polyline[1].time },
+  ] };
+  const summary = html(ui.TrackingSummary, { data, status: freshStatus });
+  assert.match(summary, /1s GPS jumps/);
+  assert.match(summary, /00:03:36 low movement/);
+  assert.doesNotMatch(summary, /missing/);
+  const panel = html(ui.TrackingActivityPanel, { data });
+  assert.match(panel, /GPS jump/);
+  assert.match(panel, /Low movement/);
+  assert.doesNotMatch(panel, /GPS signal gap/);
+});
+
+test('active shift with no ping shows punch-in age separately from mobile report age and advances with the dashboard clock', () => {
+  const punch = '2026-12-22T09:04:07+05:30';
+  const route = { punchInTime: punch, date: '2026-12-22', totalPings: 0, activityTimeline: [{ type: 'punch_in', startTime: punch }] };
+  const health = { platform: 'Android App', lastCheckedAt: '2026-12-22T09:05:00+05:30', status: 'HEALTHY' };
+  const at = Date.parse('2026-12-22T10:20:07+05:30');
+  const base = map.deviceStatusForTest(route, route.date, at);
+  const status = { ...deviceStatusHelpers.deriveTrackingDeviceStatus(base, route, health, at), asOfMs: at };
+  const summary = html(ui.TrackingSummary, { data: route, status });
+  assert.match(summary, /No ping for 1h 16m since punch-in/);
+  assert.match(summary, /No ping yet/);
+  assert.match(summary, /1h 16m since 09:04 AM IST punch-in/);
+  const panel = html(ui.TrackingActivityPanel, { data: route, status, health });
+  assert.match(summary, /Last report 1h 15m ago · 09:05 AM IST/);
+  assert.doesNotMatch(panel, /Last report 1h 15m ago|No ping for 1h 16m/);
+  assert.doesNotMatch(panel + summary, /Device GPS OFF|Offline \(/);
+  const later = html(ui.TrackingSummary, { data: route, status: { ...status, asOfMs: at + 60000,
+    mobileSessionLastActive: new Date(at + 55000).toISOString() } });
+  assert.match(later, /Last report 5s ago/);
+  assert.match(later, /No ping for 1h 17m/);
+});
+
+test('last GPS age stays independent of delayed sync and is hidden for archives, closed shifts and ranges', () => {
+  const data = { ...freshData, lastPing: { ...freshData.lastPing, is_offline_synced: true } };
+  const status = { ...deviceStatusHelpers.deriveTrackingDeviceStatus(freshStatus, data, null, now),
+    asOfMs: now, mobileSessionLastActive: new Date(now - 7200000).toISOString() };
+  const summary = html(ui.TrackingSummary, { data, status });
+  assert.match(summary, /Last ping 25s ago/);
+  assert.match(summary, /Last report 2h ago/);
+  for (const [selectedDay, shiftCompleted] of [['2026-11-10', false], [date, true]]) {
+    const historical = { ...data, date: selectedDay, shiftCompleted };
+    const props = { data: historical, status: { ...map.deviceStatusForTest(historical, selectedDay, now), asOfMs: now } };
+    assert.doesNotMatch(html(ui.TrackingSummary, props) + html(ui.TrackingActivityPanel, props), / ago/);
+  }
+  const range = html(ui.TrackingSummary, { data, status, rangeSummary: { loadedDays: 2, totalDays: 3 } });
+  assert.match(range, /2 \/ 3 days loaded/);
+  assert.match(range, /Single day only/);
+  assert.doesNotMatch(range, / ago|>Online</);
+  for (const punchInTime of [null, 'invalid', new Date(now + 60000).toISOString()]) {
+    const empty = html(ui.TrackingSummary, { data: { punchInTime }, status: { ...status, lastPingMs: null } });
+    assert.doesNotMatch(empty, /since punch-in|NaN|No ping yet/);
+  }
+});
+
+test('four tracking views expose one current page and keep one refresh in the common toolbar', () => {
+  for (const tab of ['LIVE_TRACKING', '360_PLAYBACK', 'ALL_INDIA_RADAR', 'CONVEYANCE_VOUCHERS']) {
+    const markup = html(ui.TrackingHeader, { tab, date, employees: [] });
+    assert.equal(markup.match(/aria-current="page"/g)?.length, 1);
+    assert.ok(markup.indexOf('</nav>') < markup.indexOf('headerFilters'));
+    assert.equal(markup.match(/aria-label="Refresh tracking data"/g)?.length, 1);
+    assert.equal(markup.match(/aria-label="Tracking filters and actions"/g)?.length, 1);
+    for (const label of ['Live Tracking', '360° Route &amp; Playback', 'All-India Cluster Radar', 'Daily TA/DA Vouchers']) {
+      assert.ok(markup.includes(label));
+    }
+  }
+});
+
+test('voucher refresh precedes the cards, with search, date and export together below', () => {
+  const previous = mapLocation.search;
+  mapLocation.search = '?view=conveyance_vouchers';
+  try {
+    const markup = renderToStaticMarkup(map.default({ presentation: 'field-force' }));
+    const header = markup.slice(0, markup.indexOf('</header>'));
+    assert.ok(header.indexOf('Refresh tracking data') < header.indexOf('Voucher summary'));
+    assert.ok(header.indexOf('Voucher summary') < header.indexOf('Tracking filters and actions'));
+    const controls = ['Refresh tracking data', 'Search vouchers by executive or phone', 'Voucher date in IST', 'Export to Excel / CSV'];
+    let last = -1;
+    for (const label of controls) {
+      const attr = `aria-label="${label}"`;
+      assert.ok(header.indexOf(attr) > last, label);
+      assert.equal(markup.split(attr).length, 2, label);
+      last = header.indexOf(attr);
+    }
+    assert.equal(header.match(/type="date"/g)?.length, 1);
+    assert.doesNotMatch(header, /<label[^>]*voucherDate/);
+  } finally { mapLocation.search = previous; }
+});
+
+test('cluster picker counts use the same employee groups as the selected state', () => {
+  const people = [{ latitude: 30.8, longitude: 75.9 }, { latitude: 19, longitude: 73 }, { latitude: 0, longitude: 0 }];
+  const groups = map.groupRadarEmployees(people);
+  assert.deepEqual([...groups.Punjab], [people[0]]);
+  assert.deepEqual([...groups.Maharashtra], [people[1]]);
+  assert.deepEqual([...groups.Other], [people[2]]);
+  let selected = 'ALL';
+  const props = { tab: 'ALL_INDIA_RADAR', stateClusters: groups, onStateChange: name => { selected = name; } };
+  const output = html(ui.TrackingHeader, props);
+  assert.match(output, /All states \(3\)/);
+  assert.match(output, /Punjab \(1\)/);
+  const picker = find(unwrap(ui.TrackingHeader)(props), el => el.type === 'select');
+  picker.props.onChange({ target: { value: 'Maharashtra' } });
+  assert.equal(selected, 'Maharashtra');
+  picker.props.onChange({ target: { value: 'ALL' } });
+  assert.equal(selected, 'ALL');
+});
+
+test('cluster cards count the selected group and distinguish fresh reports from stale ones', () => {
+  const groups = map.groupRadarEmployees([
+    { latitude: 30.8, longitude: 75.9, recorded_at: new Date(now - 30000).toISOString(), is_moving: true },
+    { latitude: 30.7, longitude: 75.8, recorded_at: new Date(now - 600000).toISOString() },
+    { latitude: 19, longitude: 73, recorded_at: new Date(now).toISOString() },
+  ]);
+  assert.deepEqual(Array.from(map.getRadarMetrics(groups.Punjab, now), card => card.value), [2, 1, 1, 1]);
+  assert.deepEqual(Array.from(map.getRadarMetrics([], now), card => card.value), [0, 0, 0, 0]);
+});
+
+test('voucher cards count all matching rows and distinguish loading from zero', () => {
+  const rows = Array.from({ length: 17 }, () => ({ approval_status: 'APPROVED' }));
+  rows.push({ approval_status: 'PENDING' }, { approval_status: 'REJECTED' });
+  const metrics = map.getVoucherMetrics(rows);
+  assert.deepEqual(Array.from(metrics, card => card.value), [19, 17, 1, 1]);
+  const markup = html(ui.TrackingMetrics, { metrics, label: 'Voucher summary', loading: true });
+  assert.equal(markup.match(/class="metricIcon"/g)?.length, 4);
+  assert.equal(markup.match(/>—<\/strong>/g)?.length, 4);
+  assert.match(markup, /aria-busy="true"/);
 });

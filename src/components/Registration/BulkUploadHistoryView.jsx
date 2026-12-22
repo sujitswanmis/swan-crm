@@ -2,7 +2,9 @@
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
-import useTableColumnResize, { ColumnResizer } from '@/utils/tableColumnResize';
+import styles from '@/components/Sales/SalesWorkspace.module.css';
+import SalesDataTable, { SalesTableHead } from '@/components/Sales/SalesDataTable';
+import useTableColumnResize from '@/utils/tableColumnResize';
 import { getImportBatches, getImportBatchDetails } from '@/app/actions/dataImport';
 import {
   History,
@@ -259,32 +261,24 @@ function getStatusBadgeStyle(displayStatus) {
   if (st === 'FAILED') {
     return {
       label: 'Failed',
-      bg: '#fee2e2',
-      color: '#b91c1c',
-      border: '#fecaca'
+      badgeClass: 'bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/30'
     };
   }
   if (st === 'PARTIAL') {
     return {
       label: 'Partial',
-      bg: '#fef3c7',
-      color: '#b45309',
-      border: '#fde68a'
+      badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30'
     };
   }
   if (st === 'DUPLICATES_SKIPPED') {
     return {
       label: 'All Duplicates',
-      bg: '#ffedd5',
-      color: '#c2410c',
-      border: '#fed7aa'
+      badgeClass: 'bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/30'
     };
   }
   return {
     label: 'Completed',
-    bg: '#dcfce7',
-    color: '#15803d',
-    border: '#bbf7d0'
+    badgeClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
   };
 }
 
@@ -646,36 +640,24 @@ export default function BulkUploadHistoryView({
   const totalTableWidth = columns.reduce((sum, [key]) => sum + (resizing.colWidths[key] || DEFAULT_WIDTHS[key]), 0);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+    <div className="flex flex-col min-w-0 gap-4">
       {/* Header Bar */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+      <div className={styles.toolbar}>
         <div>
-          <h3 style={{ margin: 0, fontSize: '1.15rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <History size={20} color="var(--accent-color)" /> Bulk Upload History &amp; Audit Logs
+          <h3 className="m-0 flex items-center gap-2 text-[1.15rem] text-ink">
+            <History size={20} className="text-accent" /> Bulk Upload History &amp; Audit Logs
           </h3>
-          <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+          <p className="m-0 mt-1 text-[0.84rem] text-muted">
             Track every uploaded CSV/Excel file — kisne, kab (IST), kaun si file upload ki, kitne Drafts/Leads bane, aur kitne duplicates ya errors aaye.
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={() => syncBatches(true)}
             disabled={loading}
-            style={{
-              padding: '0.45rem 0.9rem',
-              borderRadius: '6px',
-              border: '1px solid var(--border-light)',
-              background: 'var(--bg-surface)',
-              color: 'var(--text-primary)',
-              fontSize: '0.84rem',
-              fontWeight: 600,
-              cursor: loading ? 'wait' : 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.4rem'
-            }}
+            className={`crm-saas-btn-secondary flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-[0.84rem] font-semibold ${loading ? 'cursor-wait opacity-75' : 'cursor-pointer'}`}
           >
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
             {loading ? 'Syncing...' : 'Refresh'}
@@ -685,19 +667,7 @@ export default function BulkUploadHistoryView({
             <button
               type="button"
               onClick={onBackToForm}
-              style={{
-                padding: '0.45rem 0.95rem',
-                borderRadius: '6px',
-                border: 'none',
-                background: 'var(--accent-color, #2563eb)',
-                color: '#ffffff',
-                fontSize: '0.84rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.4rem'
-              }}
+              className="crm-saas-btn-primary flex cursor-pointer items-center gap-1.5 rounded-lg px-4 py-2 text-[0.84rem] font-semibold"
             >
               <ArrowLeft size={14} /> Back to New Lead Form
             </button>
@@ -706,91 +676,69 @@ export default function BulkUploadHistoryView({
       </div>
 
       {/* KPI Summary Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem' }}>
-        <div style={{ padding: '0.85rem 1rem', borderRadius: '10px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)' }}>
-          <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Total Files Uploaded</div>
-          <div style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '0.2rem' }}>
+      <div className={`grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3 ${styles.metrics}`}>
+        <div className="crm-saas-card px-4 py-3.5">
+          <div className="text-[0.76rem] font-semibold text-muted">Total Files Uploaded</div>
+          <div className="mt-1 text-[1.45rem] font-extrabold text-ink tabular-nums">
             {kpis.files.toLocaleString()}
           </div>
         </div>
-        <div style={{ padding: '0.85rem 1rem', borderRadius: '10px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)' }}>
-          <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Total Rows Processed</div>
-          <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#2563eb', marginTop: '0.2rem' }}>
+        <div className="crm-saas-card px-4 py-3.5">
+          <div className="text-[0.76rem] font-semibold text-muted">Total Rows Processed</div>
+          <div className="mt-1 text-[1.45rem] font-extrabold text-blue-600 dark:text-blue-400 tabular-nums">
             {kpis.totalRows.toLocaleString()}
           </div>
         </div>
-        <div style={{ padding: '0.85rem 1rem', borderRadius: '10px', border: '1px solid #bbf7d0', background: '#f0fdf4' }}>
-          <div style={{ fontSize: '0.76rem', color: '#166534', fontWeight: 600 }}>Successfully Imported</div>
-          <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#15803d', marginTop: '0.2rem' }}>
+        <div className="rounded-2xl border border-solid border-emerald-500/35 bg-emerald-500/10 px-4 py-3.5">
+          <div className="text-[0.76rem] font-semibold text-emerald-700 dark:text-emerald-300">Successfully Imported</div>
+          <div className="mt-1 text-[1.45rem] font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums">
             {kpis.imported.toLocaleString()}
           </div>
-          <div style={{ fontSize: '0.72rem', color: '#166534', marginTop: '0.15rem' }}>
+          <div className="mt-0.5 text-[0.72rem] text-emerald-700/90 dark:text-emerald-300/90 tabular-nums">
             Drafts: <strong>{kpis.drafts.toLocaleString()}</strong> | Registered: <strong>{kpis.registered.toLocaleString()}</strong>
           </div>
         </div>
-        <div style={{ padding: '0.85rem 1rem', borderRadius: '10px', border: '1px solid #fde68a', background: '#fffbeb' }}>
-          <div style={{ fontSize: '0.76rem', color: '#92400e', fontWeight: 600 }}>Duplicates &amp; Failed</div>
-          <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#b45309', marginTop: '0.2rem' }}>
+        <div className="rounded-2xl border border-solid border-amber-500/35 bg-amber-500/10 px-4 py-3.5">
+          <div className="text-[0.76rem] font-semibold text-amber-800 dark:text-amber-300">Duplicates &amp; Failed</div>
+          <div className="mt-1 text-[1.45rem] font-extrabold text-amber-700 dark:text-amber-300 tabular-nums">
             {(kpis.duplicates + kpis.failed).toLocaleString()}
           </div>
-          <div style={{ fontSize: '0.72rem', color: '#92400e', marginTop: '0.15rem' }}>
-            Duplicates: <strong>{kpis.duplicates.toLocaleString()}</strong> | Failed: <strong style={{ color: kpis.failed > 0 ? '#dc2626' : 'inherit' }}>{kpis.failed.toLocaleString()}</strong>
+          <div className="mt-0.5 text-[0.72rem] text-amber-800/90 dark:text-amber-300/90 tabular-nums">
+            Duplicates: <strong>{kpis.duplicates.toLocaleString()}</strong> | Failed: <strong className={kpis.failed > 0 ? 'text-red-600 dark:text-red-400' : ''}>{kpis.failed.toLocaleString()}</strong>
           </div>
         </div>
       </div>
 
       {/* Filters Toolbar */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'center', padding: '0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)' }}>
-        <div style={{ position: 'relative', display: 'flex', alignItems: 'center', flex: '1 1 240px', minWidth: '210px' }}>
-          <Search size={14} style={{ position: 'absolute', left: '0.65rem', color: 'var(--text-secondary)' }} />
+      <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-solid border-line bg-raised p-3">
+        <div className="relative flex min-w-[210px] flex-[1_1_240px] items-center">
+          <Search size={14} className="pointer-events-none absolute left-2.5 text-muted" />
           <input
             type="text"
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             placeholder="Search file name, batch ID, uploader, lead ref..."
-            style={{
-              width: '100%',
-              padding: '0.45rem 0.65rem 0.45rem 2rem',
-              fontSize: '0.84rem',
-              borderRadius: '6px',
-              border: '1px solid var(--border-light)',
-              background: 'var(--bg-surface)',
-              color: 'var(--text-primary)'
-            }}
+            className="crm-saas-input w-full rounded-lg py-1.5 pl-8 pr-2.5 text-[0.84rem]"
           />
         </div>
 
         {serverCanViewAll && (
-          <div style={{ display: 'flex', gap: '0.2rem', background: 'var(--bg-surface)', padding: '0.2rem', borderRadius: '6px', border: '1px solid var(--border-light)' }}>
+          <div className="crm-saas-pill-track rounded-lg">
             <button
               type="button"
               onClick={() => { setScopeFilter('all'); setPage(1); }}
-              style={{
-                padding: '0.32rem 0.65rem',
-                borderRadius: '5px',
-                border: 'none',
-                fontSize: '0.78rem',
-                fontWeight: scopeFilter === 'all' ? 700 : 500,
-                background: scopeFilter === 'all' ? 'var(--accent-color, #2563eb)' : 'transparent',
-                color: scopeFilter === 'all' ? '#fff' : 'var(--text-secondary)',
-                cursor: 'pointer'
-              }}
+              className={`cursor-pointer rounded-md border-0 px-2.5 py-1 text-[0.78rem] transition-colors ${
+                scopeFilter === 'all' ? 'bg-accent font-bold text-white shadow-sm' : 'bg-transparent font-medium text-muted hover:text-ink'
+              }`}
             >
               All Uploads
             </button>
             <button
               type="button"
               onClick={() => { setScopeFilter('my'); setPage(1); }}
-              style={{
-                padding: '0.32rem 0.65rem',
-                borderRadius: '5px',
-                border: 'none',
-                fontSize: '0.78rem',
-                fontWeight: scopeFilter === 'my' ? 700 : 500,
-                background: scopeFilter === 'my' ? 'var(--accent-color, #2563eb)' : 'transparent',
-                color: scopeFilter === 'my' ? '#fff' : 'var(--text-secondary)',
-                cursor: 'pointer'
-              }}
+              className={`cursor-pointer rounded-md border-0 px-2.5 py-1 text-[0.78rem] transition-colors ${
+                scopeFilter === 'my' ? 'bg-accent font-bold text-white shadow-sm' : 'bg-transparent font-medium text-muted hover:text-ink'
+              }`}
             >
               My Uploads
             </button>
@@ -801,14 +749,7 @@ export default function BulkUploadHistoryView({
           <select
             value={uploaderFilter}
             onChange={(e) => { setUploaderFilter(e.target.value); setPage(1); }}
-            style={{
-              padding: '0.45rem 0.6rem',
-              fontSize: '0.82rem',
-              borderRadius: '6px',
-              border: '1px solid var(--border-light)',
-              background: 'var(--bg-surface)',
-              color: 'var(--text-primary)'
-            }}
+            className="crm-saas-input rounded-lg px-2.5 py-1.5 text-[0.82rem]"
           >
             <option value="all">All Uploaders</option>
             {uniqueUploaders.map(name => (
@@ -820,14 +761,7 @@ export default function BulkUploadHistoryView({
         <select
           value={statusFilter}
           onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
-          style={{
-            padding: '0.45rem 0.6rem',
-            fontSize: '0.82rem',
-            borderRadius: '6px',
-            border: '1px solid var(--border-light)',
-            background: 'var(--bg-surface)',
-            color: 'var(--text-primary)'
-          }}
+          className="crm-saas-input rounded-lg px-2.5 py-1.5 text-[0.82rem]"
         >
           <option value="all">All Status</option>
           <option value="COMPLETED">Completed</option>
@@ -839,14 +773,7 @@ export default function BulkUploadHistoryView({
         <select
           value={datePeriod}
           onChange={(e) => { setDatePeriod(e.target.value); setPage(1); }}
-          style={{
-            padding: '0.45rem 0.6rem',
-            fontSize: '0.82rem',
-            borderRadius: '6px',
-            border: '1px solid var(--border-light)',
-            background: 'var(--bg-surface)',
-            color: 'var(--text-primary)'
-          }}
+          className="crm-saas-input rounded-lg px-2.5 py-1.5 text-[0.82rem]"
         >
           <option value="all">All Dates (IST)</option>
           <option value="today">Today (IST)</option>
@@ -856,92 +783,47 @@ export default function BulkUploadHistoryView({
         </select>
 
         {datePeriod === 'custom' && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+          <div className="flex items-center gap-1.5">
             <input
               type="date"
               value={customFrom}
               onChange={(e) => { setCustomFrom(e.target.value); setPage(1); }}
-              style={{
-                padding: '0.38rem 0.5rem',
-                fontSize: '0.8rem',
-                borderRadius: '6px',
-                border: '1px solid var(--border-light)',
-                background: 'var(--bg-surface)',
-                color: 'var(--text-primary)'
-              }}
+              className="crm-saas-input rounded-lg px-2 py-1.5 text-[0.8rem] tabular-nums"
             />
-            <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>to</span>
+            <span className="text-[0.78rem] text-muted">to</span>
             <input
               type="date"
               value={customTo}
               onChange={(e) => { setCustomTo(e.target.value); setPage(1); }}
-              style={{
-                padding: '0.38rem 0.5rem',
-                fontSize: '0.8rem',
-                borderRadius: '6px',
-                border: '1px solid var(--border-light)',
-                background: 'var(--bg-surface)',
-                color: 'var(--text-primary)'
-              }}
+              className="crm-saas-input rounded-lg px-2 py-1.5 text-[0.8rem] tabular-nums"
             />
           </div>
         )}
       </div>
 
       {errorMsg && (
-        <div role="alert" style={{ padding: '0.65rem 0.9rem', borderRadius: '8px', background: '#fee2e2', color: '#b91c1c', fontSize: '0.84rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-solid border-red-500/35 bg-red-500/10 px-3.5 py-2.5 text-[0.84rem] text-red-700 dark:text-red-300">
           <span>{errorMsg}</span>
-          <button type="button" onClick={() => syncBatches(true)} style={{ padding: '0.25rem 0.6rem', borderRadius: '5px', border: '1px solid #fca5a5', background: '#fff', color: '#b91c1c', cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600 }}>
+          <button type="button" onClick={() => syncBatches(true)} className="cursor-pointer rounded-md border border-solid border-red-500/40 bg-surface px-2.5 py-1 text-[0.78rem] font-semibold text-red-700 dark:text-red-300 hover:bg-red-500/10">
             Retry
           </button>
         </div>
       )}
 
       {/* Frozen Header Resizable Table */}
-      <div style={{ border: '1px solid var(--border-light)', borderRadius: '8px', overflow: 'hidden', background: 'var(--bg-surface)' }}>
-        <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 320px)', minHeight: '380px' }}>
-          <table style={{ width: totalTableWidth, minWidth: '100%', tableLayout: 'fixed', borderCollapse: 'separate', borderSpacing: 0, textAlign: 'left', fontSize: '0.85rem' }}>
-            <thead style={{ position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)' }}>
-              <tr>
-                {columns.map(([key, label]) => (
-                  <th
-                    key={key}
-                    style={{
-                      position: 'sticky',
-                      top: 0,
-                      zIndex: 10,
-                      width: resizing.colWidths[key] || DEFAULT_WIDTHS[key],
-                      padding: '0.75rem 0.85rem',
-                      fontWeight: 700,
-                      fontSize: '0.8rem',
-                      color: 'var(--text-secondary)',
-                      backgroundColor: 'var(--bg-surface)',
-                      boxShadow: 'inset 0 -1px 0 var(--border-light)',
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis'
-                    }}
-                  >
-                    {label}
-                    <ColumnResizer
-                      colKey={key}
-                      isResizing={resizing.resizingCol === key}
-                      onResizeStart={resizing.handleResizeStart}
-                      onReset={resizing.resetColWidth}
-                    />
-                  </th>
-                ))}
-              </tr>
-            </thead>
+      <div className="crm-saas-card min-w-0 overflow-hidden">
+        <div className={`${styles.viewport} max-h-[max(16rem,calc(100dvh-320px))]`}>
+          <table data-column-resize-managed="true" className="w-full table-fixed border-collapse" style={{ minWidth: totalTableWidth }}>
+            <SalesTableHead columns={columns} resize={resizing} minimums={MIN_WIDTHS} />
             <tbody>
               {visibleBatches.length === 0 ? (
                 <tr>
-                  <td colSpan={columns.length} style={{ padding: '3rem 1.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-                    <FileSpreadsheet size={34} style={{ margin: '0 auto 0.6rem', opacity: 0.45 }} />
-                    <div style={{ fontWeight: 600, fontSize: '0.95rem', color: 'var(--text-primary)' }}>
+                  <td colSpan={columns.length} className="px-6 py-12 text-center text-muted">
+                    <FileSpreadsheet size={34} className="mx-auto mb-2.5 opacity-45" />
+                    <div className="text-[0.95rem] font-semibold text-ink">
                       {loading ? 'Loading Bulk Upload History...' : 'No Bulk Upload History Found'}
                     </div>
-                    <div style={{ fontSize: '0.82rem', marginTop: '0.3rem' }}>
+                    <div className="mt-1 text-[0.82rem]">
                       Jab bhi koi user &quot;Bulk Upload CSV&quot; se file upload karega, uska poora record yahan automatically save hoga.
                     </div>
                   </td>
@@ -953,27 +835,27 @@ export default function BulkUploadHistoryView({
                   return (
                     <tr
                       key={batch.id || batch.batch_ref_code || idx}
-                      style={{ background: idx % 2 === 0 ? 'var(--bg-surface)' : 'var(--bg-primary)' }}
+                      className={`transition-colors hover:bg-raised ${idx % 2 === 0 ? 'bg-surface' : 'bg-raised/60'}`}
                     >
-                      <td style={{ padding: '0.7rem 0.85rem', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)', fontFamily: 'monospace', fontSize: '0.78rem' }}>
+                      <td className="border-0 border-b border-solid border-line px-3.5 py-2.5 font-mono text-[0.78rem] text-muted tabular-nums">
                         {rowNum}
                       </td>
-                      <td style={{ padding: '0.7rem 0.85rem', borderBottom: '1px solid var(--border-light)' }}>
-                        <span style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '0.78rem', color: 'var(--accent-color, #2563eb)', background: '#eff6ff', padding: '0.18rem 0.45rem', borderRadius: '4px', border: '1px solid #bfdbfe', display: 'inline-block' }}>
+                      <td className="border-0 border-b border-solid border-line px-3.5 py-2.5">
+                        <span className="inline-block rounded border border-solid border-blue-500/30 bg-blue-500/10 px-2 py-0.5 font-mono text-[0.78rem] font-bold text-accent tabular-nums">
                           {batch.batch_ref_code || '—'}
                         </span>
                       </td>
-                      <td style={{ padding: '0.7rem 0.85rem', borderBottom: '1px solid var(--border-light)', overflowWrap: 'anywhere' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                          <FileSpreadsheet size={16} color="#16a34a" style={{ flexShrink: 0 }} />
-                          <span style={{ fontWeight: 600, color: 'var(--text-primary)' }} title={batch.file_name}>
+                      <td className="border-0 border-b border-solid border-line px-3.5 py-2.5 [overflow-wrap:anywhere]">
+                        <div className="flex items-center gap-1.5">
+                          <FileSpreadsheet size={16} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+                          <span className="font-semibold text-ink" title={batch.file_name}>
                             {batch.file_name}
                           </span>
                         </div>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.18rem', display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                        <div className="mt-0.5 flex flex-wrap gap-1.5 text-[0.72rem] text-muted">
                           <span>{batch.file_type || 'CSV'}</span>
                           <span>•</span>
-                          <span>{batch.file_size_label || '—'}</span>
+                          <span className="tabular-nums">{batch.file_size_label || '—'}</span>
                           {batch.our_company && (
                             <>
                               <span>•</span>
@@ -982,80 +864,67 @@ export default function BulkUploadHistoryView({
                           )}
                         </div>
                       </td>
-                      <td style={{ padding: '0.7rem 0.85rem', borderBottom: '1px solid var(--border-light)', overflowWrap: 'anywhere' }}>
-                        <div style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                          <User size={13} color="var(--text-secondary)" style={{ flexShrink: 0 }} />
+                      <td className="border-0 border-b border-solid border-line px-3.5 py-2.5 [overflow-wrap:anywhere]">
+                        <div className="flex items-center gap-1.5 font-semibold text-ink">
+                          <User size={13} className="shrink-0 text-muted" />
                           <span>{batch.uploader_name || 'Unknown'}</span>
                         </div>
                         {batch.uploader_email && (
-                          <div style={{ fontSize: '0.73rem', color: 'var(--text-secondary)', marginTop: '0.12rem' }}>
+                          <div className="mt-0.5 text-[0.73rem] text-muted">
                             {batch.uploader_email}
                           </div>
                         )}
                       </td>
-                      <td style={{ padding: '0.7rem 0.85rem', borderBottom: '1px solid var(--border-light)', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                          <Clock size={13} style={{ flexShrink: 0 }} />
+                      <td className="border-0 border-b border-solid border-line px-3.5 py-2.5 text-[0.8rem] text-muted tabular-nums">
+                        <div className="flex items-center gap-1.5">
+                          <Clock size={13} className="shrink-0" />
                           <span>{formatISTDateTime(batch.created_at)}</span>
                         </div>
                       </td>
-                      <td style={{ padding: '0.7rem 0.85rem', borderBottom: '1px solid var(--border-light)', fontWeight: 700, color: 'var(--text-primary)' }}>
+                      <td className="border-0 border-b border-solid border-line px-3.5 py-2.5 font-bold text-ink tabular-nums">
                         {Number(batch.total_records || 0).toLocaleString()}
                       </td>
-                      <td style={{ padding: '0.7rem 0.85rem', borderBottom: '1px solid var(--border-light)' }}>
-                        <div style={{ fontWeight: 700, color: '#15803d', fontSize: '0.86rem' }}>
+                      <td className="border-0 border-b border-solid border-line px-3.5 py-2.5">
+                        <div className="text-[0.86rem] font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
                           {Number(batch.successful_records || 0).toLocaleString()}
                         </div>
-                        <div style={{ display: 'flex', gap: '0.3rem', marginTop: '0.2rem', flexWrap: 'wrap' }}>
-                          <span style={{ fontSize: '0.68rem', padding: '0.08rem 0.35rem', borderRadius: '4px', background: '#fef3c7', color: '#92400e', fontWeight: 600 }}>
+                        <div className="mt-0.5 flex flex-wrap gap-1">
+                          <span className="rounded bg-amber-500/15 px-1.5 py-px text-[0.68rem] font-semibold text-amber-800 dark:text-amber-300 tabular-nums">
                             Drafts: {Number(batch.drafts_count || 0)}
                           </span>
-                          <span style={{ fontSize: '0.68rem', padding: '0.08rem 0.35rem', borderRadius: '4px', background: '#dcfce7', color: '#166534', fontWeight: 600 }}>
+                          <span className="rounded bg-emerald-500/15 px-1.5 py-px text-[0.68rem] font-semibold text-emerald-700 dark:text-emerald-300 tabular-nums">
                             Reg: {Number(batch.registered_count || 0)}
                           </span>
                         </div>
                       </td>
-                      <td style={{ padding: '0.7rem 0.85rem', borderBottom: '1px solid var(--border-light)' }}>
+                      <td className="border-0 border-b border-solid border-line px-3.5 py-2.5 tabular-nums">
                         {Number(batch.duplicates_count || 0) > 0 ? (
-                          <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '0.18rem 0.5rem', borderRadius: '999px', background: '#fef3c7', color: '#b45309', border: '1px solid #fde68a' }}>
+                          <span className="rounded-full border border-solid border-amber-500/35 bg-amber-500/15 px-2 py-0.5 text-[0.75rem] font-bold text-amber-700 dark:text-amber-300">
                             {Number(batch.duplicates_count).toLocaleString()} Skipped
                           </span>
                         ) : (
-                          <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>0</span>
+                          <span className="text-[0.78rem] text-muted">0</span>
                         )}
                       </td>
-                      <td style={{ padding: '0.7rem 0.85rem', borderBottom: '1px solid var(--border-light)' }}>
+                      <td className="border-0 border-b border-solid border-line px-3.5 py-2.5 tabular-nums">
                         {Number(batch.failed_records || 0) > 0 ? (
-                          <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '0.18rem 0.5rem', borderRadius: '999px', background: '#fee2e2', color: '#b91c1c', border: '1px solid #fecaca' }}>
+                          <span className="rounded-full border border-solid border-red-500/35 bg-red-500/15 px-2 py-0.5 text-[0.75rem] font-bold text-red-700 dark:text-red-300">
                             {Number(batch.failed_records).toLocaleString()} Failed
                           </span>
                         ) : (
-                          <span style={{ fontSize: '0.78rem', color: '#16a34a', fontWeight: 600 }}>0</span>
+                          <span className="text-[0.78rem] font-semibold text-emerald-600 dark:text-emerald-400">0</span>
                         )}
                       </td>
-                      <td style={{ padding: '0.7rem 0.85rem', borderBottom: '1px solid var(--border-light)' }}>
-                        <span style={{ fontSize: '0.74rem', fontWeight: 700, padding: '0.2rem 0.55rem', borderRadius: '999px', background: badge.bg, color: badge.color, border: `1px solid ${badge.border}`, whiteSpace: 'nowrap' }}>
+                      <td className="border-0 border-b border-solid border-line px-3.5 py-2.5">
+                        <span className={`whitespace-nowrap rounded-full border border-solid px-2 py-0.5 text-[0.74rem] font-bold ${badge.badgeClass}`}>
                           {badge.label}
                         </span>
                       </td>
-                      <td style={{ padding: '0.7rem 0.85rem', borderBottom: '1px solid var(--border-light)' }}>
+                      <td className="border-0 border-b border-solid border-line px-3.5 py-2.5">
                         <button
                           type="button"
                           onClick={() => handleOpenBatchDetails(batch)}
-                          style={{
-                            padding: '0.35rem 0.65rem',
-                            borderRadius: '6px',
-                            border: '1px solid var(--border-light)',
-                            background: 'var(--bg-surface)',
-                            color: 'var(--accent-color, #2563eb)',
-                            fontSize: '0.78rem',
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '0.3rem',
-                            whiteSpace: 'nowrap'
-                          }}
+                          className="crm-saas-btn-secondary inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1.5 text-[0.78rem] font-semibold text-accent"
                         >
                           <Eye size={13} /> View Details
                         </button>
@@ -1086,83 +955,49 @@ export default function BulkUploadHistoryView({
           role="dialog"
           aria-modal="true"
           aria-label="Bulk Upload Batch Details"
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(15, 23, 42, 0.65)',
-            backdropFilter: 'blur(3px)',
-            zIndex: 99999,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '1rem'
-          }}
+          className={`crm-saas-modal-backdrop z-[99999] ${styles.backdrop}`}
           onClick={closeDetailsModal}
         >
-          <div
-            style={{
-              background: 'var(--bg-surface, #ffffff)',
-              color: 'var(--text-primary)',
-              borderRadius: '14px',
-              width: '100%',
-              maxWidth: '920px',
-              maxHeight: '90vh',
-              display: 'flex',
-              flexDirection: 'column',
-              overflow: 'hidden',
-              boxShadow: '0 25px 50px -12px rgba(0,0,0,0.35)'
-            }}
+          <div className={`crm-saas-modal flex max-h-[90vh] w-full max-w-[920px] flex-col overflow-hidden ${styles.dialog}`}
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
-            <div style={{ padding: '1rem 1.35rem', borderBottom: '1px solid var(--border-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', background: 'var(--bg-primary)' }}>
+            <div className="flex items-start justify-between gap-4 border-0 border-b border-solid border-line bg-raised px-5 py-4">
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-                  <span style={{ fontFamily: 'monospace', fontWeight: 800, fontSize: '0.9rem', color: 'var(--accent-color, #2563eb)', background: '#eff6ff', padding: '0.2rem 0.55rem', borderRadius: '5px', border: '1px solid #bfdbfe' }}>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="rounded border border-solid border-blue-500/30 bg-blue-500/10 px-2 py-0.5 font-mono text-[0.9rem] font-extrabold text-accent tabular-nums">
                     {selectedBatch.batch_ref_code || 'Batch'}
                   </span>
                   {(() => {
                     const b = getStatusBadgeStyle(selectedBatch.display_status);
                     return (
-                      <span style={{ fontSize: '0.74rem', fontWeight: 700, padding: '0.18rem 0.55rem', borderRadius: '999px', background: b.bg, color: b.color, border: `1px solid ${b.border}` }}>
+                      <span className={`rounded-full border border-solid px-2 py-0.5 text-[0.74rem] font-bold ${b.badgeClass}`}>
                         {b.label}
                       </span>
                     );
                   })()}
                 </div>
-                <h4 style={{ margin: '0.45rem 0 0.2rem', fontSize: '1.05rem', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                  <FileSpreadsheet size={18} color="#16a34a" />
+                <h4 className="m-0 mb-0.5 mt-2 flex items-center gap-1.5 text-[1.05rem] text-ink">
+                  <FileSpreadsheet size={18} className="text-emerald-600 dark:text-emerald-400" />
                   <span>{selectedBatch.file_name || 'Bulk Upload File'}</span>
                   {selectedBatch.file_size_label && (
-                    <span style={{ fontSize: '0.78rem', fontWeight: 500, color: 'var(--text-secondary)' }}>
+                    <span className="text-[0.78rem] font-medium text-muted tabular-nums">
                       ({selectedBatch.file_size_label})
                     </span>
                   )}
                 </h4>
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
-                  <span>👤 <strong>{selectedBatch.uploader_name || 'Unknown'}</strong> {selectedBatch.uploader_email ? `(${selectedBatch.uploader_email})` : ''}</span>
+                <div className="flex flex-wrap gap-3 text-[0.8rem] text-muted tabular-nums">
+                  <span>👤 <strong className="text-ink">{selectedBatch.uploader_name || 'Unknown'}</strong> {selectedBatch.uploader_email ? `(${selectedBatch.uploader_email})` : ''}</span>
                   <span>🕒 {formatISTDateTime(selectedBatch.created_at)}</span>
                   {selectedBatch.our_company && <span>🏢 {selectedBatch.our_company}</span>}
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => handleExportBatchAuditCsv(selectedBatch)}
-                  style={{
-                    padding: '0.42rem 0.85rem',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-surface)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.8rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.35rem'
-                  }}
+                  className="crm-saas-btn-secondary flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-[0.8rem] font-semibold"
                 >
                   <Download size={14} /> Export Audit CSV
                 </button>
@@ -1170,14 +1005,7 @@ export default function BulkUploadHistoryView({
                   type="button"
                   onClick={closeDetailsModal}
                   aria-label="Close details"
-                  style={{
-                    padding: '0.4rem',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-surface)',
-                    color: 'var(--text-secondary)',
-                    cursor: 'pointer'
-                  }}
+                  className="crm-saas-btn-secondary cursor-pointer rounded-lg p-1.5 text-muted hover:text-ink"
                 >
                   <X size={16} />
                 </button>
@@ -1185,32 +1013,32 @@ export default function BulkUploadHistoryView({
             </div>
 
             {/* Modal Body */}
-            <div style={{ padding: '1.15rem 1.35rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <div className="flex flex-col gap-4 overflow-y-auto px-5 py-4">
               {loadingDetails && (
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Loading full batch audit details...</div>
+                <div className="text-[0.8rem] text-muted">Loading full batch audit details...</div>
               )}
 
               {/* 5 Stat Cards */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.65rem' }}>
-                <div style={{ padding: '0.7rem 0.85rem', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)' }}>
-                  <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Total Rows in File</div>
-                  <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)' }}>{Number(selectedBatch.total_records || 0).toLocaleString()}</div>
+              <div className={`grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2.5 ${styles.metrics}`}>
+                <div className="rounded-lg border border-solid border-line bg-raised px-3.5 py-2.5">
+                  <div className="text-[0.72rem] font-semibold text-muted">Total Rows in File</div>
+                  <div className="text-[1.25rem] font-extrabold text-ink tabular-nums">{Number(selectedBatch.total_records || 0).toLocaleString()}</div>
                 </div>
-                <div style={{ padding: '0.7rem 0.85rem', borderRadius: '8px', border: '1px solid #bbf7d0', background: '#f0fdf4' }}>
-                  <div style={{ fontSize: '0.72rem', color: '#166534', fontWeight: 600 }}>Imported Total</div>
-                  <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#15803d' }}>{Number(selectedBatch.successful_records || 0).toLocaleString()}</div>
+                <div className="rounded-lg border border-solid border-emerald-500/35 bg-emerald-500/10 px-3.5 py-2.5">
+                  <div className="text-[0.72rem] font-semibold text-emerald-700 dark:text-emerald-300">Imported Total</div>
+                  <div className="text-[1.25rem] font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums">{Number(selectedBatch.successful_records || 0).toLocaleString()}</div>
                 </div>
-                <div style={{ padding: '0.7rem 0.85rem', borderRadius: '8px', border: '1px solid #fde68a', background: '#fffbeb' }}>
-                  <div style={{ fontSize: '0.72rem', color: '#92400e', fontWeight: 600 }}>Saved as Drafts</div>
-                  <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#b45309' }}>{Number(selectedBatch.drafts_count || 0).toLocaleString()}</div>
+                <div className="rounded-lg border border-solid border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5">
+                  <div className="text-[0.72rem] font-semibold text-amber-800 dark:text-amber-300">Saved as Drafts</div>
+                  <div className="text-[1.25rem] font-extrabold text-amber-700 dark:text-amber-300 tabular-nums">{Number(selectedBatch.drafts_count || 0).toLocaleString()}</div>
                 </div>
-                <div style={{ padding: '0.7rem 0.85rem', borderRadius: '8px', border: '1px solid #bfdbfe', background: '#eff6ff' }}>
-                  <div style={{ fontSize: '0.72rem', color: '#1e40af', fontWeight: 600 }}>Registered Leads</div>
-                  <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#1d4ed8' }}>{Number(selectedBatch.registered_count || 0).toLocaleString()}</div>
+                <div className="rounded-lg border border-solid border-blue-500/35 bg-blue-500/10 px-3.5 py-2.5">
+                  <div className="text-[0.72rem] font-semibold text-blue-700 dark:text-blue-300">Registered Leads</div>
+                  <div className="text-[1.25rem] font-extrabold text-blue-700 dark:text-blue-300 tabular-nums">{Number(selectedBatch.registered_count || 0).toLocaleString()}</div>
                 </div>
-                <div style={{ padding: '0.7rem 0.85rem', borderRadius: '8px', border: '1px solid #fecaca', background: '#fef2f2' }}>
-                  <div style={{ fontSize: '0.72rem', color: '#991b1b', fontWeight: 600 }}>Duplicates / Failed</div>
-                  <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#b91c1c' }}>
+                <div className="rounded-lg border border-solid border-red-500/35 bg-red-500/10 px-3.5 py-2.5">
+                  <div className="text-[0.72rem] font-semibold text-red-700 dark:text-red-300">Duplicates / Failed</div>
+                  <div className="text-[1.25rem] font-extrabold text-red-700 dark:text-red-300 tabular-nums">
                     {Number(selectedBatch.duplicates_count || 0).toLocaleString()} / {Number(selectedBatch.failed_records || 0).toLocaleString()}
                   </div>
                 </div>
@@ -1218,17 +1046,17 @@ export default function BulkUploadHistoryView({
 
               {/* Created Lead Ref Range Banner */}
               {(selectedBatch.first_lead_ref || (selectedBatch.created_refs_sample || []).length > 0) && (
-                <div style={{ padding: '0.65rem 0.9rem', borderRadius: '8px', border: '1px solid #bfdbfe', background: '#eff6ff', fontSize: '0.8rem', color: '#1e3a8a', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' }}>
-                  <CheckCircle2 size={15} color="#2563eb" />
+                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-solid border-blue-500/35 bg-blue-500/10 px-3.5 py-2.5 text-[0.8rem] text-blue-800 dark:text-blue-200 tabular-nums">
+                  <CheckCircle2 size={15} className="text-blue-600 dark:text-blue-400" />
                   <span>
                     Created Lead Reference IDs:{' '}
-                    <strong style={{ fontFamily: 'monospace' }}>
+                    <strong className="font-mono">
                       #{selectedBatch.first_lead_ref || selectedBatch.created_refs_sample[0]}
                     </strong>
                     {selectedBatch.last_lead_ref && selectedBatch.last_lead_ref !== selectedBatch.first_lead_ref && (
                       <>
                         {' '}to{' '}
-                        <strong style={{ fontFamily: 'monospace' }}>#{selectedBatch.last_lead_ref}</strong>
+                        <strong className="font-mono">#{selectedBatch.last_lead_ref}</strong>
                       </>
                     )}
                   </span>
@@ -1236,61 +1064,37 @@ export default function BulkUploadHistoryView({
               )}
 
               {/* Sub-tabs inside Detail Modal */}
-              <div style={{ display: 'flex', gap: '0.5rem', borderBottom: '1px solid var(--border-light)', paddingBottom: '0.5rem', flexWrap: 'wrap' }}>
+              <div className="flex flex-wrap gap-2 border-0 border-b border-solid border-line pb-2">
                 <button
                   type="button"
                   onClick={() => setDetailTab('duplicates')}
-                  style={{
-                    padding: '0.45rem 0.9rem',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-light)',
-                    background: detailTab === 'duplicates' ? 'var(--accent-color, #2563eb)' : 'var(--bg-primary)',
-                    color: detailTab === 'duplicates' ? '#fff' : 'var(--text-primary)',
-                    fontSize: '0.82rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.35rem'
-                  }}
+                  className={`flex cursor-pointer items-center gap-1.5 rounded-lg border border-solid px-3.5 py-2 text-[0.82rem] font-semibold transition-colors tabular-nums ${
+                    detailTab === 'duplicates'
+                      ? 'border-accent bg-accent text-white'
+                      : 'border-line bg-raised text-ink hover:bg-surface'
+                  }`}
                 >
                   <AlertTriangle size={14} /> Duplicate Conflicts ({(selectedBatch.duplicates_summary || []).length})
                 </button>
                 <button
                   type="button"
                   onClick={() => setDetailTab('errors')}
-                  style={{
-                    padding: '0.45rem 0.9rem',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-light)',
-                    background: detailTab === 'errors' ? 'var(--accent-color, #2563eb)' : 'var(--bg-primary)',
-                    color: detailTab === 'errors' ? '#fff' : 'var(--text-primary)',
-                    fontSize: '0.82rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.35rem'
-                  }}
+                  className={`flex cursor-pointer items-center gap-1.5 rounded-lg border border-solid px-3.5 py-2 text-[0.82rem] font-semibold transition-colors tabular-nums ${
+                    detailTab === 'errors'
+                      ? 'border-accent bg-accent text-white'
+                      : 'border-line bg-raised text-ink hover:bg-surface'
+                  }`}
                 >
                   <AlertCircle size={14} /> Errors &amp; Failed Rows ({(selectedBatch.errors_summary || []).length})
                 </button>
                 <button
                   type="button"
                   onClick={() => setDetailTab('mapping')}
-                  style={{
-                    padding: '0.45rem 0.9rem',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-light)',
-                    background: detailTab === 'mapping' ? 'var(--accent-color, #2563eb)' : 'var(--bg-primary)',
-                    color: detailTab === 'mapping' ? '#fff' : 'var(--text-primary)',
-                    fontSize: '0.82rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.35rem'
-                  }}
+                  className={`flex cursor-pointer items-center gap-1.5 rounded-lg border border-solid px-3.5 py-2 text-[0.82rem] font-semibold transition-colors tabular-nums ${
+                    detailTab === 'mapping'
+                      ? 'border-accent bg-accent text-white'
+                      : 'border-line bg-raised text-ink hover:bg-surface'
+                  }`}
                 >
                   <Layers size={14} /> Field Mapping ({Object.keys(selectedBatch.mapping || {}).length})
                 </button>
@@ -1299,85 +1103,66 @@ export default function BulkUploadHistoryView({
               {/* Detail Tab Content */}
               {detailTab === 'duplicates' && (
                 (selectedBatch.duplicates_summary || []).length === 0 ? (
-                  <div style={{ padding: '1.5rem', textAlign: 'center', background: 'var(--bg-primary)', borderRadius: '8px', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
+                  <div className="rounded-lg border border-solid border-line bg-raised p-6 text-center text-[0.85rem] text-muted">
                     Is upload batch me koi duplicate conflicts record nahi huye.
                   </div>
                 ) : (
-                  <div style={{ maxHeight: '300px', overflow: 'auto', border: '1px solid var(--border-light)', borderRadius: '8px' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem', textAlign: 'left' }}>
-                      <thead style={{ position: 'sticky', top: 0, background: 'var(--bg-surface)', zIndex: 5 }}>
-                        <tr>
-                          <th style={{ padding: '0.55rem 0.75rem', borderBottom: '1px solid var(--border-light)' }}>Row #</th>
-                          <th style={{ padding: '0.55rem 0.75rem', borderBottom: '1px solid var(--border-light)' }}>Business / Client</th>
-                          <th style={{ padding: '0.55rem 0.75rem', borderBottom: '1px solid var(--border-light)' }}>Contact / GST</th>
-                          <th style={{ padding: '0.55rem 0.75rem', borderBottom: '1px solid var(--border-light)' }}>Category</th>
-                          <th style={{ padding: '0.55rem 0.75rem', borderBottom: '1px solid var(--border-light)' }}>Match Reason</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {selectedBatch.duplicates_summary.map((dup, i) => (
-                          <tr key={i} style={{ background: i % 2 === 0 ? 'var(--bg-surface)' : 'var(--bg-primary)' }}>
-                            <td style={{ padding: '0.5rem 0.75rem', borderBottom: '1px solid var(--border-light)', fontFamily: 'monospace' }}>{dup.row || i + 1}</td>
-                            <td style={{ padding: '0.5rem 0.75rem', borderBottom: '1px solid var(--border-light)', fontWeight: 600 }}>{dup.company || dup.name || '—'}</td>
-                            <td style={{ padding: '0.5rem 0.75rem', borderBottom: '1px solid var(--border-light)' }}>{dup.contact || dup.gst || '—'}</td>
-                            <td style={{ padding: '0.5rem 0.75rem', borderBottom: '1px solid var(--border-light)' }}>
-                              <span style={{ fontSize: '0.7rem', padding: '0.12rem 0.4rem', borderRadius: '4px', background: dup.category === 'Already in Report' ? '#fee2e2' : '#fef3c7', color: dup.category === 'Already in Report' ? '#b91c1c' : '#92400e', fontWeight: 700 }}>
+                  <SalesDataTable storageKey="crm_registration_duplicate_widths" rows={selectedBatch.duplicates_summary}
+                    columns={[['row', 'Row #', 78], ['company', 'Business / Client', 190], ['contact', 'Contact / GST', 160], ['category', 'Category', 175], ['reason', 'Match Reason', 240]]}>
+                    {(dup, i) => (
+                          <tr key={i} className={i % 2 === 0 ? 'bg-surface' : 'bg-raised/60'}>
+                            <td className="border-0 border-b border-solid border-line px-3 py-2 font-mono tabular-nums">{dup.row || i + 1}</td>
+                            <td className="border-0 border-b border-solid border-line px-3 py-2 font-semibold text-ink">{dup.company || dup.name || '—'}</td>
+                            <td className="border-0 border-b border-solid border-line px-3 py-2 tabular-nums">{dup.contact || dup.gst || '—'}</td>
+                            <td className="border-0 border-b border-solid border-line px-3 py-2">
+                              <span className={`rounded px-1.5 py-0.5 text-[0.7rem] font-bold ${
+                                dup.category === 'Already in Report'
+                                  ? 'bg-red-500/15 text-red-700 dark:text-red-300'
+                                  : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                              }`}>
                                 {dup.category || 'Duplicate'}
                               </span>
                             </td>
-                            <td style={{ padding: '0.5rem 0.75rem', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)' }}>{dup.reason || '—'}</td>
+                            <td className="border-0 border-b border-solid border-line px-3 py-2 text-muted">{dup.reason || '—'}</td>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                    )}
+                  </SalesDataTable>
                 )
               )}
 
               {detailTab === 'errors' && (
                 (selectedBatch.errors_summary || []).length === 0 ? (
-                  <div style={{ padding: '1.5rem', textAlign: 'center', background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '8px', color: '#166534', fontSize: '0.85rem', fontWeight: 600 }}>
+                  <div className="rounded-lg border border-solid border-emerald-500/35 bg-emerald-500/10 p-6 text-center text-[0.85rem] font-semibold text-emerald-700 dark:text-emerald-300">
                     ✅ Zero errors — sabhi valid rows bina kisi failure ke process ho gayi.
                   </div>
                 ) : (
-                  <div style={{ maxHeight: '300px', overflow: 'auto', border: '1px solid var(--border-light)', borderRadius: '8px' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem', textAlign: 'left' }}>
-                      <thead style={{ position: 'sticky', top: 0, background: 'var(--bg-surface)', zIndex: 5 }}>
-                        <tr>
-                          <th style={{ padding: '0.55rem 0.75rem', borderBottom: '1px solid var(--border-light)' }}>Row #</th>
-                          <th style={{ padding: '0.55rem 0.75rem', borderBottom: '1px solid var(--border-light)' }}>Business / Client</th>
-                          <th style={{ padding: '0.55rem 0.75rem', borderBottom: '1px solid var(--border-light)' }}>Phone</th>
-                          <th style={{ padding: '0.55rem 0.75rem', borderBottom: '1px solid var(--border-light)' }}>Error Reason</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {selectedBatch.errors_summary.map((errItem, i) => (
-                          <tr key={i} style={{ background: i % 2 === 0 ? 'var(--bg-surface)' : '#fff1f2' }}>
-                            <td style={{ padding: '0.5rem 0.75rem', borderBottom: '1px solid var(--border-light)', fontFamily: 'monospace' }}>{errItem.row ?? '—'}</td>
-                            <td style={{ padding: '0.5rem 0.75rem', borderBottom: '1px solid var(--border-light)', fontWeight: 600 }}>{errItem.company || errItem.name || '—'}</td>
-                            <td style={{ padding: '0.5rem 0.75rem', borderBottom: '1px solid var(--border-light)' }}>{errItem.phone || '—'}</td>
-                            <td style={{ padding: '0.5rem 0.75rem', borderBottom: '1px solid var(--border-light)', color: '#b91c1c' }}>{errItem.error || 'Unknown error'}</td>
+                  <SalesDataTable storageKey="crm_registration_error_widths" rows={selectedBatch.errors_summary}
+                    columns={[['row', 'Row #', 78], ['company', 'Business / Client', 200], ['phone', 'Phone', 150], ['reason', 'Error Reason', 280]]}>
+                    {(errItem, i) => (
+                          <tr key={i} className={i % 2 === 0 ? 'bg-surface' : 'bg-red-500/10'}>
+                            <td className="border-0 border-b border-solid border-line px-3 py-2 font-mono tabular-nums">{errItem.row ?? '—'}</td>
+                            <td className="border-0 border-b border-solid border-line px-3 py-2 font-semibold text-ink">{errItem.company || errItem.name || '—'}</td>
+                            <td className="border-0 border-b border-solid border-line px-3 py-2 tabular-nums">{errItem.phone || '—'}</td>
+                            <td className="border-0 border-b border-solid border-line px-3 py-2 text-red-700 dark:text-red-300">{errItem.error || 'Unknown error'}</td>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                    )}
+                  </SalesDataTable>
                 )
               )}
 
               {detailTab === 'mapping' && (
                 Object.keys(selectedBatch.mapping || {}).length === 0 ? (
-                  <div style={{ padding: '1.5rem', textAlign: 'center', background: 'var(--bg-primary)', borderRadius: '8px', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
+                  <div className="rounded-lg border border-solid border-line bg-raised p-6 text-center text-[0.85rem] text-muted">
                     Is batch ka column mapping detail available nahi hai.
                   </div>
                 ) : (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '0.5rem', maxHeight: '300px', overflow: 'auto', padding: '0.2rem' }}>
+                  <div className="grid max-h-[300px] grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-2 overflow-auto p-1">
                     {Object.entries(selectedBatch.mapping).map(([crmField, csvHeader]) => (
-                      <div key={crmField} style={{ padding: '0.5rem 0.75rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', fontSize: '0.78rem', display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-                        <span style={{ color: 'var(--text-secondary)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                      <div key={crmField} className="flex flex-col gap-0.5 rounded-md border border-solid border-line bg-raised px-3 py-2 text-[0.78rem]">
+                        <span className="flex items-center gap-1 font-semibold text-muted">
                           <FileText size={12} /> {crmField === 'city_name' || crmField === 'City' ? 'Location Name' : crmField}
                         </span>
-                        <span style={{ color: 'var(--text-primary)', fontWeight: 700 }}>
+                        <span className="font-bold text-ink">
                           ← {csvHeader}
                         </span>
                       </div>

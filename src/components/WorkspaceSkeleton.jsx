@@ -23,8 +23,8 @@ export default function WorkspaceSkeleton({ variant = 'default' }) {
       <div className={styles.root} role="status" aria-label="Loading form" aria-live="polite">
         <span className={styles.srOnly}>Loading registration form</span>
         <div className={styles.heading}>
-          <div className={`${styles.shimmer} ${styles.title}`} style={{ width: '18rem' }} />
-          <div className={`${styles.shimmer} ${styles.action}`} style={{ width: '8rem' }} />
+          <div className={`${styles.shimmer} ${styles.title} w-72!`} />
+          <div className={`${styles.shimmer} ${styles.action} w-32!`} />
         </div>
         <div className={styles.formContainer}>
           {/* Section 1: Basic & Contact Details */}
@@ -62,7 +62,7 @@ export default function WorkspaceSkeleton({ variant = 'default' }) {
 
           {/* Section 2: Address & Business Requirements */}
           <div className={styles.formCard}>
-            <div className={`${styles.shimmer} ${styles.formSectionTitle}`} style={{ width: '16rem' }} />
+            <div className={`${styles.shimmer} ${styles.formSectionTitle} w-64!`} />
             <div className={styles.formGrid2}>
               <div className={styles.formField}>
                 <div className={`${styles.shimmer} ${styles.fieldLabel}`} />
@@ -74,12 +74,12 @@ export default function WorkspaceSkeleton({ variant = 'default' }) {
               </div>
             </div>
             <div className={styles.formField}>
-              <div className={`${styles.shimmer} ${styles.fieldLabel}`} style={{ width: '25%' }} />
+              <div className={`${styles.shimmer} ${styles.fieldLabel} w-1/4!`} />
               <div className={`${styles.shimmer} ${styles.fieldTextarea}`} />
             </div>
             <div className={styles.formActions}>
-              <div className={`${styles.shimmer} ${styles.action}`} style={{ width: '6.5rem' }} />
-              <div className={`${styles.shimmer} ${styles.action}`} style={{ width: '9rem' }} />
+              <div className={`${styles.shimmer} ${styles.action} w-[6.5rem]!`} />
+              <div className={`${styles.shimmer} ${styles.action} w-36!`} />
             </div>
           </div>
         </div>
@@ -93,8 +93,8 @@ export default function WorkspaceSkeleton({ variant = 'default' }) {
       <div className={styles.root} role="status" aria-label="Loading analytics dashboard" aria-live="polite">
         <span className={styles.srOnly}>Loading analytics dashboard</span>
         <div className={styles.heading}>
-          <div className={`${styles.shimmer} ${styles.title}`} style={{ width: '15rem' }} />
-          <div style={{ display: 'flex', gap: '0.75rem' }}>
+          <div className={`${styles.shimmer} ${styles.title} w-60!`} />
+          <div className="flex gap-3">
             <div className={`${styles.shimmer} ${styles.filter}`} />
             <div className={`${styles.shimmer} ${styles.action}`} />
           </div>
@@ -129,7 +129,7 @@ export default function WorkspaceSkeleton({ variant = 'default' }) {
             </div>
           </div>
           <div className={`${styles.card} ${styles.chartCard}`}>
-            <div className={`${styles.shimmer} ${styles.chartTitle}`} style={{ width: '9rem' }} />
+            <div className={`${styles.shimmer} ${styles.chartTitle} w-36!`} />
             <div className={styles.donutContainer}>
               <div className={`${styles.shimmer} ${styles.chartDonut}`} />
               <div className={styles.donutLegend}>
@@ -182,7 +182,7 @@ export default function WorkspaceSkeleton({ variant = 'default' }) {
           {/* Right Active Chat Workspace */}
           <div className={styles.chatMain}>
             <div className={styles.chatHeader}>
-              <div className={`${styles.shimmer} ${styles.chatAvatar}`} style={{ width: '2.5rem', height: '2.5rem' }} />
+              <div className={`${styles.shimmer} ${styles.chatAvatar} w-10! h-10!`} />
               <div className={styles.chatHeaderMeta}>
                 <div className={`${styles.shimmer} ${styles.chatHeaderName}`} />
                 <div className={`${styles.shimmer} ${styles.chatHeaderStatus}`} />
@@ -191,9 +191,9 @@ export default function WorkspaceSkeleton({ variant = 'default' }) {
             <div className={styles.chatFeed}>
               <div className={`${styles.shimmer} ${styles.chatBubbleLeft}`} />
               <div className={`${styles.shimmer} ${styles.chatBubbleRight}`} />
-              <div className={`${styles.shimmer} ${styles.chatBubbleLeft}`} style={{ height: '4.5rem' }} />
-              <div className={`${styles.shimmer} ${styles.chatBubbleRight}`} style={{ height: '2.5rem' }} />
-              <div className={`${styles.shimmer} ${styles.chatBubbleLeft}`} style={{ height: '3rem' }} />
+              <div className={`${styles.shimmer} ${styles.chatBubbleLeft} h-[4.5rem]!`} />
+              <div className={`${styles.shimmer} ${styles.chatBubbleRight} h-10!`} />
+              <div className={`${styles.shimmer} ${styles.chatBubbleLeft} h-12!`} />
             </div>
             <div className={styles.chatInputBar}>
               <div className={`${styles.shimmer} ${styles.chatInput}`} />
@@ -211,11 +211,11 @@ export default function WorkspaceSkeleton({ variant = 'default' }) {
       <div className={styles.root} role="status" aria-label="Loading call center" aria-live="polite">
         <span className={styles.srOnly}>Loading call center</span>
         <div className={styles.ccHeader}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-            <div className={`${styles.shimmer} ${styles.title}`} style={{ width: '13rem', height: '1.8rem' }} />
+          <div className="flex items-center gap-4">
+            <div className={`${styles.shimmer} ${styles.title} w-52! h-[1.8rem]!`} />
             <div className={`${styles.shimmer} ${styles.ccStatusPill}`} />
           </div>
-          <div className={`${styles.shimmer} ${styles.action}`} style={{ width: '8rem' }} />
+          <div className={`${styles.shimmer} ${styles.action} w-32!`} />
         </div>
         <div className={styles.ccLayout}>
           {/* Left Column: Virtual Dialer Keypad */}
@@ -231,9 +231,9 @@ export default function WorkspaceSkeleton({ variant = 'default' }) {
 
           {/* Right Column: Live Call Logs */}
           <div className={styles.table}>
-            <div className={styles.heading} style={{ marginBottom: '0.75rem', padding: '0.25rem' }}>
-              <div className={`${styles.shimmer} ${styles.title}`} style={{ width: '11rem', height: '1.6rem' }} />
-              <div className={`${styles.shimmer} ${styles.search}`} style={{ width: '15rem', height: '2.2rem' }} />
+            <div className={`${styles.heading} mb-3! p-1!`}>
+              <div className={`${styles.shimmer} ${styles.title} w-44! h-[1.6rem]!`} />
+              <div className={`${styles.shimmer} ${styles.search} w-60! h-[2.2rem]!`} />
             </div>
             <div className={`${styles.shimmer} ${styles.tableHead}`} />
             {Array.from({ length: 6 }).map((_, i) => (
@@ -267,9 +267,9 @@ export default function WorkspaceSkeleton({ variant = 'default' }) {
         {/* 4 Attendance KPI Counters */}
         <div className={styles.kpiGrid4}>
           {Array.from({ length: 4 }).map((_, i) => (
-            <div className={`${styles.card} ${styles.kpiCard}`} key={i} style={{ minHeight: '6.5rem' }}>
-              <div className={`${styles.shimmer} ${styles.kpiLabel}`} style={{ width: '60%' }} />
-              <div className={`${styles.shimmer} ${styles.kpiValue}`} style={{ width: '45%' }} />
+            <div className={`${styles.card} ${styles.kpiCard} min-h-[6.5rem]!`} key={i}>
+              <div className={`${styles.shimmer} ${styles.kpiLabel} w-[60%]!`} />
+              <div className={`${styles.shimmer} ${styles.kpiValue} w-[45%]!`} />
             </div>
           ))}
         </div>
@@ -296,8 +296,8 @@ export default function WorkspaceSkeleton({ variant = 'default' }) {
       <div className={styles.root} role="status" aria-label="Loading settings" aria-live="polite">
         <span className={styles.srOnly}>Loading settings</span>
         <div className={styles.heading}>
-          <div className={`${styles.shimmer} ${styles.title}`} style={{ width: '14rem' }} />
-          <div className={`${styles.shimmer} ${styles.action}`} style={{ width: '7rem' }} />
+          <div className={`${styles.shimmer} ${styles.title} w-56!`} />
+          <div className={`${styles.shimmer} ${styles.action} w-28!`} />
         </div>
         <div className={styles.settingsLayout}>
           {/* Vertical Menu Sidebar */}
@@ -325,7 +325,7 @@ export default function WorkspaceSkeleton({ variant = 'default' }) {
               ))}
             </div>
             <div className={styles.settingsCard}>
-              <div className={`${styles.shimmer} ${styles.formSectionTitle}`} style={{ width: '10rem' }} />
+              <div className={`${styles.shimmer} ${styles.formSectionTitle} w-40!`} />
               <div className={styles.formGrid2}>
                 <div className={styles.formField}>
                   <div className={`${styles.shimmer} ${styles.fieldLabel}`} />
@@ -349,8 +349,8 @@ export default function WorkspaceSkeleton({ variant = 'default' }) {
       <div className={styles.root} role="status" aria-label="Loading checklist" aria-live="polite">
         <span className={styles.srOnly}>Loading task checklist</span>
         <div className={styles.heading}>
-          <div className={`${styles.shimmer} ${styles.title}`} style={{ width: '15rem' }} />
-          <div className={`${styles.shimmer} ${styles.action}`} style={{ width: '9rem' }} />
+          <div className={`${styles.shimmer} ${styles.title} w-60!`} />
+          <div className={`${styles.shimmer} ${styles.action} w-36!`} />
         </div>
 
         {/* Stage / Period Filter Tabs */}
@@ -362,9 +362,9 @@ export default function WorkspaceSkeleton({ variant = 'default' }) {
 
         {/* Progress Bar Card */}
         <div className={styles.progressCard}>
-          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <div className={`${styles.shimmer}`} style={{ width: '8rem', height: '1rem' }} />
-            <div className={`${styles.shimmer}`} style={{ width: '3rem', height: '1rem' }} />
+          <div className="flex justify-between">
+            <div className={`${styles.shimmer} w-32 h-4`} />
+            <div className={`${styles.shimmer} w-12 h-4`} />
           </div>
           <div className={`${styles.shimmer} ${styles.progressBar}`} />
         </div>
@@ -378,7 +378,7 @@ export default function WorkspaceSkeleton({ variant = 'default' }) {
                 <div className={`${styles.shimmer} ${styles.taskTitle}`} />
                 <div className={styles.taskMeta}>
                   <div className={`${styles.shimmer} ${styles.taskTag}`} />
-                  <div className={`${styles.shimmer} ${styles.taskTag}`} style={{ width: '5.5rem' }} />
+                  <div className={`${styles.shimmer} ${styles.taskTag} w-[5.5rem]!`} />
                 </div>
               </div>
             </div>
@@ -414,7 +414,7 @@ export default function WorkspaceSkeleton({ variant = 'default' }) {
         ))}
       </div>
       <div className={styles.paginationBar}>
-        <div className={`${styles.shimmer}`} style={{ width: '8rem', height: '1.2rem' }} />
+        <div className={`${styles.shimmer} w-32 h-[1.2rem]`} />
         <div className={styles.pagePills}>
           {Array.from({ length: 5 }).map((_, i) => (
             <div className={`${styles.shimmer} ${styles.pagePill}`} key={i} />

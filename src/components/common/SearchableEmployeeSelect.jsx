@@ -15,7 +15,10 @@ export default function SearchableEmployeeSelect({
   allowAllStaff = false,
   allStaffLabel = '-- All Staff / General --',
   disabled = false,
-  required = false
+  required = false,
+  className = '',
+  style,
+  triggerStyle
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -145,53 +148,28 @@ export default function SearchableEmployeeSelect({
   };
 
   return (
-    <div ref={containerRef} style={{ position: 'relative', width: '100%' }}>
+    <div ref={containerRef} className={`relative w-full ${className}`.trim()} style={style}>
       {/* Trigger Box */}
       <div
         onClick={() => !disabled && setIsOpen(!isOpen)}
-        style={{
-          border: isOpen ? '1.5px solid #3b82f6' : '1px solid var(--border-color, #cbd5e1)',
-          background: disabled ? 'var(--bg-secondary, #f8fafc)' : 'var(--card-bg, #ffffff)',
-          borderRadius: '8px',
-          padding: '0.45rem 0.65rem',
-          cursor: disabled ? 'not-allowed' : 'pointer',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          minHeight: '40px',
-          boxShadow: isOpen ? '0 0 0 3px rgba(59,130,246,0.15)' : 'none',
-          transition: 'all 0.15s ease'
-        }}
+        className={`flex items-center justify-between min-h-[40px] px-2.5 py-1.5 rounded-lg border border-solid transition-all box-border ${
+          isOpen
+            ? 'border-accent ring-[3px] ring-accent/15'
+            : 'border-line-strong hover:border-accent/60'
+        } ${disabled ? 'bg-canvas opacity-70 cursor-not-allowed' : 'bg-surface cursor-pointer'}`}
+        style={triggerStyle}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flex: 1, minWidth: 0, flexWrap: 'wrap' }}>
+        <div className="flex items-center gap-1.5 flex-1 min-w-0 flex-wrap">
           {isMulti ? (
             selectedMultiEmployees.length > 0 ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
-                <span style={{
-                  background: '#3b82f6',
-                  color: '#fff',
-                  fontSize: '0.75rem',
-                  fontWeight: 700,
-                  padding: '0.2rem 0.5rem',
-                  borderRadius: '12px'
-                }}>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="bg-accent text-white text-xs font-bold px-2 py-0.5 rounded-full">
                   {selectedMultiEmployees.length} Assigned
                 </span>
                 {selectedMultiEmployees.slice(0, 2).map(emp => (
                   <span
                     key={emp.email}
-                    style={{
-                      background: '#f1f5f9',
-                      border: '1px solid #cbd5e1',
-                      borderRadius: '6px',
-                      padding: '0.15rem 0.4rem',
-                      fontSize: '0.75rem',
-                      fontWeight: 600,
-                      color: '#1e293b',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.25rem'
-                    }}
+                    className="inline-flex items-center gap-1 bg-raised border border-solid border-line rounded-md px-1.5 py-0.5 text-xs font-semibold text-ink"
                   >
                     <span>{emp.name || emp.emp_name}</span>
                     <button
@@ -200,66 +178,58 @@ export default function SearchableEmployeeSelect({
                         e.stopPropagation();
                         handleToggleMulti(emp);
                       }}
-                      style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', padding: 0 }}
+                      className="bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-0 inline-flex items-center transition-colors"
                     >
                       <X size={12} />
                     </button>
                   </span>
                 ))}
                 {selectedMultiEmployees.length > 2 && (
-                  <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 500 }}>
+                  <span className="text-xs text-muted font-medium">
                     +{selectedMultiEmployees.length - 2} more
                   </span>
                 )}
               </div>
             ) : (
-              <span style={{ color: '#94a3b8', fontSize: '0.85rem' }}>
+              <span className="text-muted text-[13.5px]">
                 {placeholder}
               </span>
             )
           ) : selectedEmployee ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flex: 1, minWidth: 0 }}>
-              <div style={{
-                width: '26px',
-                height: '26px',
-                borderRadius: '50%',
-                background: selectedEmployee.email === 'ALL' ? '#8b5cf6' : '#3b82f6',
-                color: '#fff',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '0.72rem',
-                fontWeight: 700,
-                flexShrink: 0
-              }}>
+            <div className="flex items-center gap-2 flex-1 min-w-0">
+              <div
+                className={`w-[26px] h-[26px] rounded-full text-white flex items-center justify-center text-[11.5px] font-bold shrink-0 ${
+                  selectedEmployee.email === 'ALL' ? 'bg-violet-500' : 'bg-accent'
+                }`}
+              >
                 {selectedEmployee.email === 'ALL' ? '👥' : getInitials(selectedEmployee.name || selectedEmployee.emp_name)}
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
-                  <span style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-primary, #1e293b)' }}>
+              <div className="flex flex-col min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="font-semibold text-[13.5px] text-ink">
                     {selectedEmployee.name || selectedEmployee.emp_name}
                   </span>
                   {selectedEmployee.department && selectedEmployee.email !== 'ALL' && (
-                    <span style={{ fontSize: '0.68rem', background: '#f1f5f9', color: '#475569', padding: '0.1rem 0.35rem', borderRadius: '4px', fontWeight: 500 }}>
+                    <span className="text-[11px] bg-raised text-muted px-1.5 py-0.5 rounded font-medium">
                       {selectedEmployee.department}
                     </span>
                   )}
                 </div>
                 {selectedEmployee.email !== 'ALL' && (
-                  <span style={{ fontSize: '0.73rem', color: 'var(--text-secondary, #64748b)' }}>
+                  <span className="text-[11.5px] text-muted truncate">
                     {selectedEmployee.email}
                   </span>
                 )}
               </div>
             </div>
           ) : (
-            <span style={{ color: '#94a3b8', fontSize: '0.85rem' }}>
+            <span className="text-muted text-[13.5px]">
               {placeholder}
             </span>
           )}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0, marginLeft: '0.35rem' }}>
+        <div className="flex items-center gap-1.5 shrink-0 ml-1.5">
           {((isMulti && selectedMultiEmployees.length > 0) || (!isMulti && selectedEmployee)) && !disabled && (
             <button
               type="button"
@@ -268,77 +238,39 @@ export default function SearchableEmployeeSelect({
                 if (isMulti) handleClearAllMulti();
                 else handleSingleSelect(null);
               }}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: '#94a3b8',
-                cursor: 'pointer',
-                padding: '0.2rem',
-                display: 'flex',
-                alignItems: 'center',
-                borderRadius: '4px'
-              }}
+              className="bg-transparent border-0 text-muted hover:text-ink hover:bg-raised cursor-pointer p-1 inline-flex items-center rounded transition-colors"
               title="Clear selection"
             >
               <X size={14} />
             </button>
           )}
-          <ChevronDown size={16} style={{ color: '#94a3b8', transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease' }} />
+          <ChevronDown
+            size={16}
+            className={`text-muted transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
+          />
         </div>
       </div>
 
       {/* Floating Dropdown Menu */}
       {isOpen && (
-        <div
-          style={{
-            position: 'absolute',
-            top: 'calc(100% + 4px)',
-            left: 0,
-            minWidth: '360px',
-            maxWidth: '460px',
-            width: 'max(100%, 360px)',
-            background: 'var(--card-bg, #ffffff)',
-            border: '1px solid var(--border-color, #cbd5e1)',
-            borderRadius: '10px',
-            boxShadow: '0 12px 28px -4px rgba(0,0,0,0.22)',
-            zIndex: 99999,
-            overflow: 'hidden',
-            display: 'flex',
-            flexDirection: 'column'
-          }}
-        >
+        <div className="crm-saas-card absolute top-[calc(100%+4px)] left-0 min-w-[360px] max-w-[460px] w-[max(100%,360px)] bg-surface border border-solid border-line rounded-xl shadow-2xl z-[99999] overflow-hidden flex flex-col">
           {/* Search Box Header */}
-          <div style={{ padding: '0.65rem', borderBottom: '1px solid var(--border-color, #e2e8f0)', background: 'var(--bg-secondary, #f8fafc)', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              background: 'var(--card-bg, #ffffff)',
-              border: '1px solid var(--border-color, #cbd5e1)',
-              borderRadius: '6px',
-              padding: '0.4rem 0.65rem',
-              gap: '0.4rem'
-            }}>
-              <Search size={15} style={{ color: '#94a3b8', flexShrink: 0 }} />
+          <div className="p-2.5 border-b border-solid border-line bg-canvas flex flex-col gap-2">
+            <div className="flex items-center bg-surface border border-solid border-line-strong focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15 rounded-lg px-2.5 py-1.5 gap-1.5 transition-all">
+              <Search size={15} className="text-muted shrink-0" />
               <input
                 ref={searchInputRef}
                 type="text"
                 placeholder={isMulti ? "Search & check multiple employees..." : "Search by name, email, department..."}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                style={{
-                  border: 'none',
-                  background: 'none',
-                  outline: 'none',
-                  width: '100%',
-                  fontSize: '0.85rem',
-                  color: 'var(--text-primary, #1e293b)'
-                }}
+                className="border-0 bg-transparent outline-none w-full text-[13.5px] text-ink placeholder:text-muted"
               />
               {searchTerm && (
                 <button
                   type="button"
                   onClick={() => setSearchTerm('')}
-                  style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: 0 }}
+                  className="bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-0 inline-flex items-center transition-colors"
                 >
                   <X size={14} />
                 </button>
@@ -347,23 +279,23 @@ export default function SearchableEmployeeSelect({
 
             {/* Multi select quick action buttons */}
             {isMulti && (
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem' }}>
-                <span style={{ color: 'var(--text-secondary, #64748b)', fontWeight: 600 }}>
+              <div className="flex justify-between items-center text-xs">
+                <span className="text-muted font-semibold">
                   {selectedMultiEmployees.length} of {employees.length} selected
                 </span>
-                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={handleSelectAllFiltered}
-                    style={{ background: 'none', border: 'none', color: '#3b82f6', fontWeight: 600, cursor: 'pointer', padding: 0 }}
+                    className="bg-transparent border-0 text-accent hover:underline font-semibold cursor-pointer p-0 text-xs"
                   >
                     Select All
                   </button>
-                  <span style={{ color: '#cbd5e1' }}>|</span>
+                  <span className="text-line-strong">|</span>
                   <button
                     type="button"
                     onClick={handleClearAllMulti}
-                    style={{ background: 'none', border: 'none', color: '#ef4444', fontWeight: 600, cursor: 'pointer', padding: 0 }}
+                    className="bg-transparent border-0 text-red-500 hover:underline font-semibold cursor-pointer p-0 text-xs"
                   >
                     Deselect All
                   </button>
@@ -373,36 +305,29 @@ export default function SearchableEmployeeSelect({
           </div>
 
           {/* Results List */}
-          <div style={{ maxHeight: '270px', overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
+          <div className="max-h-[270px] overflow-y-auto flex flex-col">
             {/* Optional All Staff option (for single mode) */}
             {!isMulti && allowAllStaff && !searchTerm && (
               <div
                 onClick={() => handleSingleSelect({ email: 'ALL', name: allStaffLabel, department: 'General' })}
-                style={{
-                  padding: '0.7rem 0.9rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.65rem',
-                  cursor: 'pointer',
-                  borderBottom: '1px solid var(--border-color, #f1f5f9)',
-                  background: singleReference === 'ALL' ? '#f5f3ff' : 'transparent',
-                  transition: 'background 0.15s ease'
-                }}
+                className={`px-3.5 py-2.5 flex items-center gap-2.5 cursor-pointer border-b border-solid border-line transition-colors ${
+                  singleReference === 'ALL' ? 'bg-violet-500/10' : 'bg-transparent hover:bg-canvas'
+                }`}
               >
-                <div style={{ width: '30px', height: '30px', borderRadius: '50%', background: '#8b5cf6', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.8rem', fontWeight: 700, flexShrink: 0 }}>
+                <div className="w-[30px] h-[30px] rounded-full bg-violet-500 text-white flex items-center justify-center text-xs font-bold shrink-0">
                   👥
                 </div>
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontWeight: 600, fontSize: '0.88rem', color: '#6d28d9' }}>{allStaffLabel}</div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary, #64748b)' }}>Assign to everyone in the company</div>
+                <div className="flex-1 min-w-0">
+                  <div className="font-semibold text-[13.5px] text-violet-700 dark:text-violet-300">{allStaffLabel}</div>
+                  <div className="text-xs text-muted">Assign to everyone in the company</div>
                 </div>
-                {singleReference === 'ALL' && <Check size={16} style={{ color: '#8b5cf6', flexShrink: 0 }} />}
+                {singleReference === 'ALL' && <Check size={16} className="text-violet-500 shrink-0" />}
               </div>
             )}
 
             {filteredEmployees.length === 0 && (
-              <div style={{ padding: '1.75rem 1rem', textAlign: 'center', color: 'var(--text-secondary, #64748b)', fontSize: '0.85rem' }}>
-                No employees found matching "<strong>{searchTerm}</strong>"
+              <div className="py-7 px-4 text-center text-muted text-[13.5px]">
+                No employees found matching &quot;<strong>{searchTerm}</strong>&quot;
               </div>
             )}
 
@@ -420,64 +345,42 @@ export default function SearchableEmployeeSelect({
                     if (isMulti) handleToggleMulti(emp);
                     else handleSingleSelect(emp);
                   }}
-                  style={{
-                    padding: '0.65rem 0.85rem',
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: '0.65rem',
-                    cursor: 'pointer',
-                    borderBottom: '1px solid var(--border-color, #f1f5f9)',
-                    background: isSelected ? '#eff6ff' : 'transparent',
-                    transition: 'background 0.12s ease'
-                  }}
-                  onMouseEnter={(e) => { if (!isSelected) e.currentTarget.style.background = 'var(--bg-secondary, #f8fafc)'; }}
-                  onMouseLeave={(e) => { if (!isSelected) e.currentTarget.style.background = 'transparent'; }}
+                  className={`px-3.5 py-2.5 flex items-start gap-2.5 cursor-pointer border-b border-solid border-line transition-colors ${
+                    isSelected ? 'bg-accent/10' : 'bg-transparent hover:bg-canvas'
+                  }`}
                 >
                   {/* Multi-select Checkbox or Single Avatar */}
                   {isMulti ? (
-                    <div style={{ marginTop: '3px', color: isSelected ? '#3b82f6' : '#94a3b8', flexShrink: 0 }}>
+                    <div className={`mt-0.5 shrink-0 ${isSelected ? 'text-accent' : 'text-muted'}`}>
                       {isSelected ? <CheckSquare size={18} /> : <Square size={18} />}
                     </div>
                   ) : (
-                    <div style={{
-                      width: '32px',
-                      height: '32px',
-                      borderRadius: '50%',
-                      background: '#3b82f6',
-                      color: '#ffffff',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: '0.8rem',
-                      fontWeight: 700,
-                      flexShrink: 0,
-                      marginTop: '2px'
-                    }}>
+                    <div className="w-8 h-8 rounded-full bg-accent text-white flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">
                       {getInitials(name)}
                     </div>
                   )}
 
                   {/* Info Stack */}
-                  <div style={{ flex: 1, minWidth: 0 }}>
+                  <div className="flex-1 min-w-0">
                     {/* Line 1: Full Employee Name */}
-                    <div style={{ fontWeight: 600, fontSize: '0.88rem', color: 'var(--text-primary, #1e293b)', lineHeight: '1.25' }}>
+                    <div className="font-semibold text-[13.5px] text-ink leading-snug">
                       {name}
                     </div>
 
                     {/* Line 2: Email */}
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary, #64748b)', marginTop: '2px' }}>
+                    <div className="text-xs text-muted mt-0.5 truncate">
                       {emp.email} {emp.emp_code ? `• ${emp.emp_code}` : ''}
                     </div>
 
                     {/* Line 3: Department & Designation Badges */}
-                    <div style={{ display: 'flex', gap: '0.35rem', marginTop: '3px', flexWrap: 'wrap' }}>
+                    <div className="flex gap-1.5 mt-1 flex-wrap">
                       {emp.department && (
-                        <span style={{ fontSize: '0.68rem', background: '#f1f5f9', color: '#475569', padding: '0.1rem 0.35rem', borderRadius: '4px', fontWeight: 500 }}>
+                        <span className="text-[11px] bg-raised text-muted px-1.5 py-0.5 rounded font-medium">
                           🏢 {emp.department}
                         </span>
                       )}
                       {emp.designation && emp.designation !== 'Staff' && (
-                        <span style={{ fontSize: '0.68rem', background: '#e0e7ff', color: '#3730a3', padding: '0.1rem 0.35rem', borderRadius: '4px', fontWeight: 500 }}>
+                        <span className="text-[11px] bg-accent/12 text-accent px-1.5 py-0.5 rounded font-medium">
                           💼 {emp.designation}
                         </span>
                       )}
@@ -485,7 +388,7 @@ export default function SearchableEmployeeSelect({
                   </div>
 
                   {/* Single mode selected tick */}
-                  {!isMulti && isSelected && <Check size={18} style={{ color: '#3b82f6', flexShrink: 0, marginTop: '4px' }} />}
+                  {!isMulti && isSelected && <Check size={18} className="text-accent shrink-0 mt-1" />}
                 </div>
               );
             })}

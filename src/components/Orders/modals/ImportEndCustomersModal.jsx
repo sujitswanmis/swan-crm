@@ -1,5 +1,6 @@
 'use client';
 
+import styles from '@/components/Sales/SalesWorkspace.module.css';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { X, Upload, Download, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
 import { bulkImportEndCustomers, getEndCustomerTransferContext } from '@/app/actions/endCustomers';
@@ -9,10 +10,10 @@ import StandardTablePagination from '@/components/common/StandardTablePagination
 
 const WIDTHS = { row: 65, status: 110, name: 180, mobile: 145, dealer: 230, product: 220, messages: 320 };
 const COLUMNS = [['row', 'File Row'], ['status', 'Status'], ['name', 'Full Name'], ['mobile', 'Mobile 1'], ['dealer', 'Dealer'], ['product', 'Product Model'], ['messages', 'Validation / Result']];
-const buttonStyle = { padding: '0.5rem 0.75rem', border: '1px solid var(--border-light)', borderRadius: 7, background: 'var(--bg-surface)', color: 'var(--text-primary)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', fontSize: '0.82rem' };
-const stickyStyle = { position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' };
+const btnCls = 'crm-saas-btn-secondary border border-solid border-line-strong px-3 py-2 text-[0.82rem] inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
+const stickyHeaderCls = 'sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)]';
 
-export default function ImportEndCustomersModal({ format, tenantId, customers = [], onClose, onImported }) {
+export default function ImportEndCustomersModal({ salesView = false, format, tenantId, customers = [], onClose, onImported }) {
   const [context, setContext] = useState(null);
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState([]);
@@ -36,7 +37,8 @@ export default function ImportEndCustomersModal({ format, tenantId, customers = 
   const alive = useRef(true);
   const importInFlight = useRef(false);
   const importedCount = useRef(0);
-  const { colWidths, resizingCol, handleResizeStart, resetWidth } = useTableColumnResize('end_customer_import_preview_widths', WIDTHS, { row: 60, status: 90, name: 110, mobile: 110, dealer: 110, product: 110, messages: 150 });
+  const { colWidths, resizingCol, handleResizeStart, resetColWidth } = useTableColumnResize('end_customer_import_preview_widths', WIDTHS, { row: 60, status: 90, name: 110, mobile: 110, dealer: 110, product: 110, messages: 150 });
+  const resetWidth = salesView ? resetColWidth : undefined;
 
   useEffect(() => {
     alive.current = true;
@@ -122,51 +124,51 @@ export default function ImportEndCustomersModal({ format, tenantId, customers = 
   };
 
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="end-customer-import-title" style={{ position: 'fixed', inset: 0, zIndex: 10000, background: 'rgba(0,0,0,0.65)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-      <div style={{ width: 'min(1180px, 100%)', maxHeight: '94vh', overflow: 'auto', background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border-light)', borderRadius: 12, padding: '1.25rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
+    <div className={salesView ? styles.backdrop : 'crm-saas-modal-backdrop z-[10000]'} role="dialog" aria-modal="true" aria-labelledby="end-customer-import-title">
+      <div className={salesView ? `crm-saas-modal ${styles.dialog} ${styles.importPanel}` : 'crm-saas-modal w-[min(1180px,100%)] max-h-[94vh] overflow-auto p-5'}>
+        <div className="flex justify-between items-center gap-4">
           <div>
-            <h2 id="end-customer-import-title" style={{ margin: 0, fontSize: '1.15rem' }}>Import End Customers — {format === 'xlsx' ? 'Excel' : 'CSV'}</h2>
-            <p style={{ margin: '0.35rem 0', color: 'var(--text-secondary)', fontSize: '0.82rem' }}>Download the template, fill customer details, then upload and review before importing.</p>
+            <h2 id="end-customer-import-title" className="m-0 text-[1.15rem] font-bold text-ink">Import End Customers — {format === 'xlsx' ? 'Excel' : 'CSV'}</h2>
+            <p className="my-1.5 text-muted text-[0.82rem]">Download the template, fill customer details, then upload and review before importing.</p>
           </div>
-          <button type="button" aria-label="Close import" disabled={importing || busy} onClick={close} style={buttonStyle}><X size={18} /></button>
+          <button type="button" aria-label="Close import" disabled={importing || busy} onClick={close} className={btnCls}><X size={18} /></button>
         </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.75rem', margin: '1rem 0' }}>
-          <button type="button" onClick={downloadTemplate} disabled={loading || busy || importing || !context} style={buttonStyle}><Download size={15} />Download {format === 'xlsx' ? 'Excel' : 'CSV'} Template</button>
-          <label style={{ ...buttonStyle, opacity: loading || busy || importing || !context?.canImport ? 0.5 : 1 }}>
+        <div className="flex flex-wrap items-center gap-3 my-4">
+          <button type="button" onClick={downloadTemplate} disabled={loading || busy || importing || !context} className={btnCls}><Download size={15} />Download {format === 'xlsx' ? 'Excel' : 'CSV'} Template</button>
+          <label className={`${btnCls} ${loading || busy || importing || !context?.canImport ? 'opacity-50 cursor-not-allowed' : ''}`}>
             <Upload size={15} />Choose {format === 'xlsx' ? 'Excel (.xlsx)' : 'CSV'} File
-            <input aria-label={`Upload ${format === 'xlsx' ? 'Excel' : 'CSV'} file`} type="file" accept={format === 'xlsx' ? '.xlsx' : '.csv'} onChange={readFile} disabled={loading || busy || importing || !context?.canImport} style={{ maxWidth: 230 }} />
+            <input aria-label={`Upload ${format === 'xlsx' ? 'Excel' : 'CSV'} file`} type="file" accept={format === 'xlsx' ? '.xlsx' : '.csv'} onChange={readFile} disabled={loading || busy || importing || !context?.canImport} className="max-w-[230px] border-0 bg-transparent text-xs" />
           </label>
-          {fileName && <span style={{ fontSize: '0.8rem', overflowWrap: 'anywhere' }}>{fileName}</span>}
+          {fileName && <span className="text-[0.8rem] break-words text-ink">{fileName}</span>}
         </div>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}>Required: Full Name, Mobile 1, Product Model. Maximum {MAX_IMPORT_ROWS} rows / 5 MB. Dealer and product selections must match this workspace. Dates use IST.</p>
-        {loading && <p role="status">Loading master lists…</p>}
-        {busy && <p role="status">Preparing file…</p>}
-        {context && !context.canImport && <p role="alert">You can download templates, but do not have permission to add end customers.</p>}
-        {error && <p role="alert" style={{ color: '#ef4444', overflowWrap: 'anywhere' }}>{error}</p>}
-        {warning && <p role="status" style={{ color: 'var(--text-secondary)' }}>{warning}</p>}
-        {progress && <div aria-live="polite" style={{ marginBottom: '0.75rem' }}>
-          <progress value={progress.completed} max={progress.total} style={{ width: '100%' }} />
-          <span style={{ fontSize: '0.8rem' }}>Processed {progress.completed} of {progress.total} · Imported {progress.imported}</span>
+        <p className="m-0 mb-2 text-muted text-[0.8rem] tabular-nums">Required: Full Name, Mobile 1, Product Model. Maximum {MAX_IMPORT_ROWS} rows / 5 MB. Dealer and product selections must match this workspace. Dates use IST.</p>
+        {loading && <p role="status" className="m-0 my-1.5 text-muted text-sm">Loading master lists…</p>}
+        {busy && <p role="status" className="m-0 my-1.5 text-muted text-sm">Preparing file…</p>}
+        {context && !context.canImport && <p role="alert" className="m-0 my-1.5 text-amber-500 text-sm">You can download templates, but do not have permission to add end customers.</p>}
+        {error && <p role="alert" className="m-0 my-1.5 text-red-500 text-sm break-words">{error}</p>}
+        {warning && <p role="status" className="m-0 my-1.5 text-muted text-sm">{warning}</p>}
+        {progress && <div aria-live="polite" className="mb-3">
+          <progress value={progress.completed} max={progress.total} className="w-full" />
+          <span className="text-[0.8rem] text-muted tabular-nums">Processed {progress.completed} of {progress.total} · Imported {progress.imported}</span>
         </div>}
         {rows.length > 0 && <>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', margin: '0.75rem 0' }}>
-            <span style={{ fontSize: '0.82rem' }}>{rows.length} rows · {counts.ready || 0} ready · {counts.invalid || 0} invalid · {counts.duplicate || 0} duplicate · {counts.imported || 0} imported{counts.failed ? ` · ${counts.failed} failed` : ''}</span>
-            <label style={{ fontSize: '0.82rem' }}>Show: <select aria-label="Filter import rows" value={filter} onChange={event => { setFilter(event.target.value); setPage(1); }}>
+          <div className="flex justify-between items-center gap-3 flex-wrap my-3">
+            <span className="text-[0.82rem] text-ink tabular-nums">{rows.length} rows · {counts.ready || 0} ready · {counts.invalid || 0} invalid · {counts.duplicate || 0} duplicate · {counts.imported || 0} imported{counts.failed ? ` · ${counts.failed} failed` : ''}</span>
+            <label className="text-[0.82rem] text-muted flex items-center gap-2">Show: <select aria-label="Filter import rows" value={filter} onChange={event => { setFilter(event.target.value); setPage(1); }} className="crm-saas-input border border-solid border-line-strong px-2 py-1 text-[0.82rem]">
               {['all', 'ready', 'invalid', 'duplicate', 'imported', 'failed'].map(value => <option key={value} value={value}>{value[0].toUpperCase() + value.slice(1)}</option>)}
             </select></label>
           </div>
-          <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 430px)', minHeight: 380, border: '1px solid var(--border-light)', borderRadius: 8 }}>
-            <table style={{ width: '100%', minWidth: Object.values(colWidths).reduce((sum, width) => sum + width, 0), tableLayout: 'fixed', borderCollapse: 'separate', borderSpacing: 0, textAlign: 'left', fontSize: '0.8rem' }}>
-              <thead style={stickyStyle}><tr>{COLUMNS.map(([key, label]) => <th key={key} style={{ ...stickyStyle, width: colWidths[key], padding: '0.65rem' }}>
-                {label}<ColumnResizer colKey={key} onResizeStart={handleResizeStart} onReset={resetWidth} isResizing={resizingCol === key} />
+          <div className={salesView ? styles.viewport : 'overflow-auto max-h-[calc(100vh-430px)] min-h-[380px] border border-solid border-line rounded-lg'}>
+            <table data-column-resize-managed={salesView ? "true" : undefined} className="w-full table-fixed border-separate border-spacing-0 text-left text-[0.8rem]" style={{ minWidth: Object.values(colWidths).reduce((sum, width) => sum + width, 0) }}>
+              <thead className={stickyHeaderCls}><tr>{COLUMNS.map(([key, label], index) => <th key={key} className={`${stickyHeaderCls} p-2.5 text-muted font-semibold`} style={{ width: salesView && index === COLUMNS.length - 1 ? undefined : colWidths[key], minWidth: salesView ? 60 : undefined }}>
+                {label}{(!salesView || index < COLUMNS.length - 1) && <ColumnResizer colKey={key} onResizeStart={handleResizeStart} onReset={resetWidth} isResizing={resizingCol === key} />}
               </th>)}</tr></thead>
-              <tbody>{pageRows.map(row => <tr key={row.rowNumber}>
+              <tbody>{pageRows.map(row => <tr key={row.rowNumber} className="hover:bg-raised/60 transition-colors">
                 {[row.rowNumber, row.status, row.data.full_name, row.data.mobile_1,
                   [row.data.linked_party_name, row.data.linked_party_code].filter(Boolean).join(' · '), row.data.product_name,
                   row.messages.join('; ') || (row.status === 'imported' ? 'Saved successfully' : 'Ready to import')
-                ].map((value, i) => <td key={COLUMNS[i][0]} style={{ padding: '0.65rem', borderBottom: '1px solid var(--border-light)', verticalAlign: 'top', overflowWrap: 'anywhere', color: i === 1 && ['invalid', 'failed'].includes(row.status) ? '#ef4444' : 'inherit' }}>{value}</td>)}
-              </tr>)}{!pageRows.length && <tr><td colSpan={COLUMNS.length} style={{ padding: '2rem', textAlign: 'center' }}>No rows match this filter.</td></tr>}</tbody>
+                ].map((value, i) => <td key={COLUMNS[i][0]} className={`p-2.5 border-0 border-b border-solid border-line align-top break-words ${i === 0 || i === 3 ? 'tabular-nums' : ''} ${i === 1 && ['invalid', 'failed'].includes(row.status) ? 'text-red-500 font-semibold' : 'text-ink'}`}>{value}</td>)}
+              </tr>)}{!pageRows.length && <tr><td colSpan={COLUMNS.length} className="p-8 text-center text-muted">No rows match this filter.</td></tr>}</tbody>
             </table>
           </div>
           <StandardTablePagination
@@ -181,9 +183,9 @@ export default function ImportEndCustomersModal({ format, tenantId, customers = 
             style={{ marginTop: '0.75rem', borderRadius: '8px' }}
           />
         </>}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', marginTop: '1.25rem' }}>
-          <button type="button" onClick={close} disabled={importing || busy} style={buttonStyle}>{importedCount.current ? 'Done' : 'Cancel'}</button>
-          <button type="button" onClick={startImport} disabled={loading || busy || importing || !context?.canImport || !candidates.length} style={{ ...buttonStyle, background: '#2563eb', color: '#fff', opacity: loading || busy || importing || !context?.canImport || !candidates.length ? 0.5 : 1 }}>
+        <div className="flex justify-end gap-2.5 mt-5">
+          <button type="button" onClick={close} disabled={importing || busy} className={btnCls}>{importedCount.current ? 'Done' : 'Cancel'}</button>
+          <button type="button" onClick={startImport} disabled={loading || busy || importing || !context?.canImport || !candidates.length} className="crm-saas-btn-primary border-0 px-3.5 py-2 text-[0.82rem] inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed tabular-nums">
             {importing ? 'Importing…' : `Import ${candidates.length} Valid Record${candidates.length === 1 ? '' : 's'}`}
           </button>
         </div>

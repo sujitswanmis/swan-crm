@@ -243,80 +243,62 @@ function ColumnDataManagerModal({
   if (!isOpen) return null;
 
   return (
-    <div className="modal-container" style={{ position: 'fixed', inset: 0, zIndex: 100000, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0, 0, 0, 0.55)', backdropFilter: 'blur(3px)', padding: '1rem' }}>
-      <div style={{ backgroundColor: 'var(--bg-surface)', width: '100%', maxWidth: '620px', borderRadius: '12px', border: '1px solid var(--border-light)', boxShadow: '0 20px 40px rgba(0,0,0,0.25)', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+    <div className="modal-container crm-saas-modal-backdrop z-[100000]">
+      <div className="crm-saas-modal w-full max-w-[620px] overflow-hidden flex flex-col">
         
         {/* Header */}
-        <div style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid var(--border-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: 'var(--bg-primary)' }}>
+        <div className="px-6 py-5 border-0 border-b border-solid border-line flex justify-between items-center bg-raised">
           <div>
-            <h3 style={{ margin: 0, fontSize: '1.15rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Sliders size={20} color="var(--accent-color)" /> Column Data Manager & Bulk Editor
+            <h3 className="m-0 text-lg font-bold text-ink flex items-center gap-2">
+              <Sliders size={20} className="text-accent shrink-0" /> Column Data Manager & Bulk Editor
             </h3>
-            <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+            <p className="mt-1 mb-0 text-xs text-muted">
               Bulk update or find-and-replace values across any column in this report.
             </p>
           </div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', padding: '4px' }}>
+          <button type="button" onClick={onClose} className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-1 rounded-md transition-colors">
             <X size={20} />
           </button>
         </div>
 
         {/* Tab Switcher */}
-        <div style={{ display: 'flex', borderBottom: '1px solid var(--border-light)', background: 'var(--bg-surface)' }}>
+        <div className="flex border-0 border-b border-solid border-line bg-surface">
           <button
+            type="button"
             onClick={() => setActiveTab('bulk')}
-            style={{
-              flex: 1,
-              padding: '0.8rem',
-              background: activeTab === 'bulk' ? 'var(--bg-surface)' : 'var(--bg-primary)',
-              border: 'none',
-              borderBottom: activeTab === 'bulk' ? '3px solid var(--accent-color)' : 'none',
-              fontWeight: activeTab === 'bulk' ? 700 : 500,
-              color: activeTab === 'bulk' ? 'var(--accent-color)' : 'var(--text-secondary)',
-              cursor: 'pointer',
-              fontSize: '0.9rem',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.4rem'
-            }}
+            className={`flex-1 py-3 px-4 border-0 border-b-[3px] border-solid cursor-pointer text-sm flex items-center justify-center gap-1.5 transition-colors ${
+              activeTab === 'bulk'
+                ? 'bg-surface border-accent font-bold text-accent'
+                : 'bg-raised border-transparent font-medium text-muted hover:text-ink'
+            }`}
           >
             <Edit2 size={16} /> Bulk Column Update
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab('find_replace')}
-            style={{
-              flex: 1,
-              padding: '0.8rem',
-              background: activeTab === 'find_replace' ? 'var(--bg-surface)' : 'var(--bg-primary)',
-              border: 'none',
-              borderBottom: activeTab === 'find_replace' ? '3px solid var(--accent-color)' : 'none',
-              fontWeight: activeTab === 'find_replace' ? 700 : 500,
-              color: activeTab === 'find_replace' ? 'var(--accent-color)' : 'var(--text-secondary)',
-              cursor: 'pointer',
-              fontSize: '0.9rem',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.4rem'
-            }}
+            className={`flex-1 py-3 px-4 border-0 border-b-[3px] border-solid cursor-pointer text-sm flex items-center justify-center gap-1.5 transition-colors ${
+              activeTab === 'find_replace'
+                ? 'bg-surface border-accent font-bold text-accent'
+                : 'bg-raised border-transparent font-medium text-muted hover:text-ink'
+            }`}
           >
             <Search size={16} /> Find & Replace in Column
           </button>
         </div>
 
         {/* Modal Body */}
-        <div style={{ padding: '1.5rem', maxHeight: '65vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+        <div className="p-6 max-h-[65vh] overflow-y-auto flex flex-col gap-5">
           
           {/* Target Column Selector */}
           <div>
-            <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.4rem' }}>
+            <label className="block text-sm font-semibold text-ink mb-1.5">
               1. Select Column to Modify:
             </label>
             <select
               value={selectedColumn}
               onChange={e => setSelectedColumn(e.target.value)}
-              style={{ width: '100%', padding: '0.6rem 0.8rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontSize: '0.9rem' }}
+              className="crm-saas-input w-full px-3 py-2 text-sm"
             >
               {EDITABLE_COLUMNS.map(col => (
                 <option key={col.key} value={col.key}>{col.label} ({col.key})</option>
@@ -329,22 +311,22 @@ function ColumnDataManagerModal({
             <>
               {/* Target Scope */}
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.4rem' }}>
+                <label className="block text-sm font-semibold text-ink mb-1.5">
                   2. Apply Changes To:
                 </label>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', background: 'var(--bg-primary)', padding: '0.75rem', borderRadius: '6px', border: '1px solid var(--border-light)' }}>
+                <div className="flex flex-col gap-2 bg-raised p-3 rounded-lg border border-solid border-line">
                   {selectedRows.length > 0 && (
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.85rem' }}>
-                      <input type="radio" name="bulkScope" value="selected" checked={bulkScope === 'selected'} onChange={() => setBulkScope('selected')} />
+                    <label className="flex items-center gap-2 cursor-pointer text-sm text-ink tabular-nums">
+                      <input type="radio" name="bulkScope" value="selected" checked={bulkScope === 'selected'} onChange={() => setBulkScope('selected')} className="accent-accent cursor-pointer border-0" />
                       <span><strong>Selected Leads Only</strong> ({selectedRows.length} leads checked)</span>
                     </label>
                   )}
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.85rem' }}>
-                    <input type="radio" name="bulkScope" value="filtered" checked={bulkScope === 'filtered'} onChange={() => setBulkScope('filtered')} />
+                  <label className="flex items-center gap-2 cursor-pointer text-sm text-ink tabular-nums">
+                    <input type="radio" name="bulkScope" value="filtered" checked={bulkScope === 'filtered'} onChange={() => setBulkScope('filtered')} className="accent-accent cursor-pointer border-0" />
                     <span><strong>Currently Filtered Leads</strong> ({filteredLeads.length} leads matching current filters)</span>
                   </label>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.85rem' }}>
-                    <input type="radio" name="bulkScope" value="all" checked={bulkScope === 'all'} onChange={() => setBulkScope('all')} />
+                  <label className="flex items-center gap-2 cursor-pointer text-sm text-ink tabular-nums">
+                    <input type="radio" name="bulkScope" value="all" checked={bulkScope === 'all'} onChange={() => setBulkScope('all')} className="accent-accent cursor-pointer border-0" />
                     <span><strong>All Leads in Report</strong> ({leads.length} total leads)</span>
                   </label>
                 </div>
@@ -352,7 +334,7 @@ function ColumnDataManagerModal({
 
               {/* New Value Input */}
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.4rem' }}>
+                <label className="block text-sm font-semibold text-ink mb-1.5">
                   3. Enter New Value for <em>{selectedColObj.label}</em>:
                 </label>
                 <input
@@ -360,12 +342,12 @@ function ColumnDataManagerModal({
                   placeholder={`Enter new ${selectedColObj.label}...`}
                   value={bulkNewValue}
                   onChange={e => setBulkNewValue(e.target.value)}
-                  style={{ width: '100%', padding: '0.6rem 0.8rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontSize: '0.9rem' }}
+                  className="crm-saas-input w-full px-3 py-2 text-sm"
                 />
               </div>
 
               {/* Summary Box */}
-              <div style={{ padding: '0.75rem 1rem', background: '#eff6ff', borderRadius: '6px', border: '1px solid #bfdbfe', fontSize: '0.82rem', color: '#1e40af' }}>
+              <div className="px-4 py-3 bg-blue-500/10 rounded-lg border border-solid border-blue-500/30 text-xs text-blue-700 dark:text-blue-300 tabular-nums">
                 💡 <strong>Action Summary:</strong> Will update <strong>{getBulkTargetLeads().length}</strong> lead(s). Column <strong>{selectedColObj.label}</strong> will be set to <code>"{bulkNewValue || '(Blank)'}"</code>.
               </div>
             </>
@@ -376,21 +358,21 @@ function ColumnDataManagerModal({
             <>
               {/* Target Scope */}
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.4rem' }}>
+                <label className="block text-sm font-semibold text-ink mb-1.5">
                   2. Search Scope:
                 </label>
-                <div style={{ display: 'flex', gap: '1rem', background: 'var(--bg-primary)', padding: '0.6rem 0.75rem', borderRadius: '6px', border: '1px solid var(--border-light)' }}>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer', fontSize: '0.85rem' }}>
-                    <input type="radio" name="frScope" value="all" checked={frScope === 'all'} onChange={() => setFrScope('all')} />
+                <div className="flex flex-wrap gap-4 bg-raised px-3 py-2.5 rounded-lg border border-solid border-line">
+                  <label className="flex items-center gap-1.5 cursor-pointer text-sm text-ink tabular-nums">
+                    <input type="radio" name="frScope" value="all" checked={frScope === 'all'} onChange={() => setFrScope('all')} className="accent-accent cursor-pointer border-0" />
                     <span>All Leads ({leads.length})</span>
                   </label>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer', fontSize: '0.85rem' }}>
-                    <input type="radio" name="frScope" value="filtered" checked={frScope === 'filtered'} onChange={() => setFrScope('filtered')} />
+                  <label className="flex items-center gap-1.5 cursor-pointer text-sm text-ink tabular-nums">
+                    <input type="radio" name="frScope" value="filtered" checked={frScope === 'filtered'} onChange={() => setFrScope('filtered')} className="accent-accent cursor-pointer border-0" />
                     <span>Filtered ({filteredLeads.length})</span>
                   </label>
                   {selectedRows.length > 0 && (
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer', fontSize: '0.85rem' }}>
-                      <input type="radio" name="frScope" value="selected" checked={frScope === 'selected'} onChange={() => setFrScope('selected')} />
+                    <label className="flex items-center gap-1.5 cursor-pointer text-sm text-ink tabular-nums">
+                      <input type="radio" name="frScope" value="selected" checked={frScope === 'selected'} onChange={() => setFrScope('selected')} className="accent-accent cursor-pointer border-0" />
                       <span>Selected ({selectedRows.length})</span>
                     </label>
                   )}
@@ -399,7 +381,7 @@ function ColumnDataManagerModal({
 
               {/* Find Text */}
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.4rem' }}>
+                <label className="block text-sm font-semibold text-ink mb-1.5">
                   3. Find Text in <em>{selectedColObj.label}</em>:
                 </label>
                 <input
@@ -407,13 +389,13 @@ function ColumnDataManagerModal({
                   placeholder="e.g. Jammu & Kashmir or old text..."
                   value={frFindText}
                   onChange={e => setFrFindText(e.target.value)}
-                  style={{ width: '100%', padding: '0.6rem 0.8rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontSize: '0.9rem' }}
+                  className="crm-saas-input w-full px-3 py-2 text-sm"
                 />
               </div>
 
               {/* Replace With Text */}
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.4rem' }}>
+                <label className="block text-sm font-semibold text-ink mb-1.5">
                   4. Replace With:
                 </label>
                 <input
@@ -421,24 +403,28 @@ function ColumnDataManagerModal({
                   placeholder="e.g. Jammu and Kashmir or new text..."
                   value={frReplaceText}
                   onChange={e => setFrReplaceText(e.target.value)}
-                  style={{ width: '100%', padding: '0.6rem 0.8rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontSize: '0.9rem' }}
+                  className="crm-saas-input w-full px-3 py-2 text-sm"
                 />
               </div>
 
               {/* Matching Options */}
-              <div style={{ display: 'flex', gap: '1.5rem', fontSize: '0.82rem', color: 'var(--text-primary)' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer' }}>
-                  <input type="checkbox" checked={frExactMatch} onChange={e => setFrExactMatch(e.target.checked)} />
+              <div className="flex flex-wrap gap-6 text-xs text-ink">
+                <label className="flex items-center gap-1.5 cursor-pointer">
+                  <input type="checkbox" checked={frExactMatch} onChange={e => setFrExactMatch(e.target.checked)} className="accent-accent cursor-pointer border-0" />
                   <span>Exact match only (entire cell)</span>
                 </label>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer' }}>
-                  <input type="checkbox" checked={frMatchCase} onChange={e => setFrMatchCase(e.target.checked)} />
+                <label className="flex items-center gap-1.5 cursor-pointer">
+                  <input type="checkbox" checked={frMatchCase} onChange={e => setFrMatchCase(e.target.checked)} className="accent-accent cursor-pointer border-0" />
                   <span>Match case (case-sensitive)</span>
                 </label>
               </div>
 
               {/* Live Preview Box */}
-              <div style={{ padding: '0.75rem 1rem', background: matchingFrLeads.length > 0 ? '#f0fdf4' : '#fffbeb', borderRadius: '6px', border: matchingFrLeads.length > 0 ? '1px solid #bbf7d0' : '1px solid #fef3c7', fontSize: '0.85rem', color: matchingFrLeads.length > 0 ? '#15803d' : '#b45309' }}>
+              <div className={`px-4 py-3 rounded-lg border border-solid text-sm tabular-nums ${
+                matchingFrLeads.length > 0
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300'
+              }`}>
                 {frFindText.trim() ? (
                   <span>
                     🔎 <strong>Preview:</strong> Found <strong>{matchingFrLeads.length}</strong> matching lead(s) containing <code>"{frFindText}"</code> in <strong>{selectedColObj.label}</strong>.
@@ -452,53 +438,36 @@ function ColumnDataManagerModal({
         </div>
 
         {/* Footer */}
-        <div style={{ padding: '1rem 1.5rem', borderTop: '1px solid var(--border-light)', display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', backgroundColor: 'var(--bg-primary)' }}>
+        <div className="px-6 py-4 border-0 border-t border-solid border-line flex justify-end gap-3 bg-raised">
           <button
+            type="button"
             onClick={onClose}
             disabled={isExecuting}
-            style={{ padding: '0.55rem 1rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '6px', cursor: 'pointer', fontSize: '0.85rem', fontWeight: 500 }}
+            className="crm-saas-btn-secondary px-4 py-2 text-sm cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
             Cancel
           </button>
           
           {activeTab === 'bulk' ? (
             <button
+              type="button"
               onClick={handleExecuteBulkUpdate}
               disabled={isExecuting || getBulkTargetLeads().length === 0}
-              style={{
-                padding: '0.55rem 1.25rem',
-                background: isExecuting || getBulkTargetLeads().length === 0 ? '#93c5fd' : 'var(--accent-color)',
-                color: 'white',
-                border: 'none',
-                borderRadius: '6px',
-                cursor: isExecuting || getBulkTargetLeads().length === 0 ? 'not-allowed' : 'pointer',
-                fontSize: '0.85rem',
-                fontWeight: 600,
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem'
-              }}
+              className="crm-saas-btn-primary px-5 py-2 text-sm inline-flex items-center gap-2 tabular-nums cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isExecuting ? <Loader2 size={16} className="animate-spin" /> : <Edit2 size={16} />}
               {progressMsg || `Apply Update (${getBulkTargetLeads().length} Leads)`}
             </button>
           ) : (
             <button
+              type="button"
               onClick={handleExecuteFindReplace}
               disabled={isExecuting || matchingFrLeads.length === 0}
-              style={{
-                padding: '0.55rem 1.25rem',
-                background: isExecuting || matchingFrLeads.length === 0 ? '#93c5fd' : '#10b981',
-                color: 'white',
-                border: 'none',
-                borderRadius: '6px',
-                cursor: isExecuting || matchingFrLeads.length === 0 ? 'not-allowed' : 'pointer',
-                fontSize: '0.85rem',
-                fontWeight: 600,
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem'
-              }}
+              className={`px-5 py-2 border-0 rounded-xl text-white text-sm font-semibold inline-flex items-center gap-2 tabular-nums transition-colors ${
+                isExecuting || matchingFrLeads.length === 0
+                  ? 'bg-emerald-500/40 cursor-not-allowed'
+                  : 'bg-emerald-600 hover:bg-emerald-700 cursor-pointer'
+              }`}
             >
               {isExecuting ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />}
               {progressMsg || `Replace All (${matchingFrLeads.length} Matches)`}
@@ -564,82 +533,42 @@ function SearchableEmployeeSelect({ teamMembers = [], value, onChange, placehold
   }, [activeMembers, searchTerm]);
 
   return (
-    <div ref={containerRef} style={{ position: 'relative', display: 'inline-block' }}>
+    <div ref={containerRef} className="relative inline-block">
       <button
         type="button"
         onClick={() => {
           setIsOpen(prev => !prev);
           setSearchTerm('');
         }}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.4rem',
-          padding: '0.4rem 0.6rem',
-          borderRadius: '4px',
-          border: '1px solid var(--border-light)',
-          background: 'var(--bg-surface)',
-          color: value ? 'var(--text-primary)' : 'var(--text-secondary)',
-          fontSize: '0.85rem',
-          fontWeight: value ? 600 : 400,
-          cursor: 'pointer',
-          minWidth: '160px',
-          maxWidth: '220px',
-          justifyContent: 'space-between',
-          outline: 'none',
-          boxShadow: isOpen ? '0 0 0 2px var(--accent-color)' : 'none'
-        }}
+        className={`crm-saas-input flex items-center justify-between gap-1.5 px-2.5 py-1.5 text-sm cursor-pointer min-w-[160px] max-w-[220px] outline-none ${
+          value ? 'text-ink font-semibold' : 'text-muted font-normal'
+        } ${isOpen ? 'ring-2 ring-accent/40 border-accent' : ''}`}
       >
-        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <span className="truncate">
           {selectedMember ? (selectedMember.emp_name || selectedMember.email) : placeholder}
         </span>
-        <ChevronDown size={14} style={{ flexShrink: 0, opacity: 0.7 }} />
+        <ChevronDown size={14} className="shrink-0 opacity-70" />
       </button>
 
       {isOpen && (
-        <div
-          style={{
-            position: 'absolute',
-            top: 'calc(100% + 4px)',
-            left: 0,
-            zIndex: 99999,
-            width: '260px',
-            backgroundColor: 'var(--bg-surface)',
-            border: '1px solid var(--border-light)',
-            borderRadius: '8px',
-            boxShadow: '0 10px 25px rgba(0, 0, 0, 0.18)',
-            padding: '0.5rem',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '0.4rem'
-          }}
-        >
+        <div className="crm-saas-card absolute top-[calc(100%+4px)] left-0 z-[99999] w-[260px] p-2 shadow-xl flex flex-col gap-1.5">
           {/* Search Input */}
-          <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-            <Search size={14} style={{ position: 'absolute', left: '8px', color: 'var(--text-secondary)' }} />
+          <div className="relative flex items-center">
+            <Search size={14} className="absolute left-2 text-muted pointer-events-none" />
             <input
               ref={searchInputRef}
               type="text"
               placeholder="Search employee..."
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '0.35rem 0.5rem 0.35rem 1.7rem',
-                borderRadius: '4px',
-                border: '1px solid var(--border-light)',
-                fontSize: '0.8rem',
-                outline: 'none',
-                background: 'var(--bg-primary)',
-                color: 'var(--text-primary)'
-              }}
+              className="crm-saas-input w-full py-1.5 pr-2 pl-7 text-xs"
             />
           </div>
 
           {/* Members List */}
-          <div style={{ maxHeight: '200px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+          <div className="max-h-[200px] overflow-y-auto flex flex-col gap-0.5">
             {filteredList.length === 0 ? (
-              <div style={{ padding: '0.5rem', textAlign: 'center', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+              <div className="p-2 text-center text-xs text-muted">
                 No employee found
               </div>
             ) : (
@@ -653,36 +582,23 @@ function SearchableEmployeeSelect({ teamMembers = [], value, onChange, placehold
                       onChange(memberId);
                       setIsOpen(false);
                     }}
-                    style={{
-                      padding: '0.35rem 0.5rem',
-                      borderRadius: '4px',
-                      cursor: 'pointer',
-                      fontSize: '0.82rem',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      backgroundColor: isSelected ? 'var(--accent-color)' : 'transparent',
-                      color: isSelected ? '#fff' : 'var(--text-primary)',
-                      transition: 'background 0.15s'
-                    }}
-                    onMouseEnter={e => {
-                      if (!isSelected) e.currentTarget.style.backgroundColor = 'var(--th-filtered-hover-bg)';
-                    }}
-                    onMouseLeave={e => {
-                      if (!isSelected) e.currentTarget.style.backgroundColor = 'transparent';
-                    }}
+                    className={`px-2 py-1.5 rounded-md cursor-pointer text-xs flex items-center justify-between transition-colors ${
+                      isSelected
+                        ? 'bg-accent text-white'
+                        : 'bg-transparent text-ink hover:bg-raised'
+                    }`}
                   >
-                    <div style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-                      <span style={{ fontWeight: isSelected ? 600 : 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <div className="flex flex-col overflow-hidden">
+                      <span className={`truncate ${isSelected ? 'font-semibold' : 'font-medium'}`}>
                         {member.emp_name || member.email}
                       </span>
                       {(member.emp_department || member.emp_id) && (
-                        <span style={{ fontSize: '0.7rem', opacity: 0.8, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <span className="text-[0.7rem] opacity-80 truncate">
                           {[member.emp_id, member.emp_department].filter(Boolean).join(' • ')}
                         </span>
                       )}
                     </div>
-                    {isSelected && <Check size={14} style={{ marginLeft: '4px' }} />}
+                    {isSelected && <Check size={14} className="ml-1 shrink-0" />}
                   </div>
                 );
               })
@@ -1524,16 +1440,13 @@ export default function ClientReport({
       pages.push(
         <button
           key={i}
+          type="button"
           onClick={() => setCurrentPage(i)}
-          style={{
-            padding: '0.25rem 0.75rem',
-            border: '1px solid var(--border-light)',
-            background: currentPage === i ? 'var(--accent-color)' : 'var(--bg-surface)',
-            color: currentPage === i ? 'white' : 'var(--text-primary)',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            fontWeight: currentPage === i ? 'bold' : 'normal',
-          }}
+          className={`px-3 py-1 rounded-md border border-solid text-xs tabular-nums cursor-pointer transition-colors ${
+            currentPage === i
+              ? 'bg-accent text-white border-accent font-bold'
+              : 'bg-surface text-ink border-line font-normal hover:bg-raised'
+          }`}
         >
           {i}
         </button>
@@ -1543,12 +1456,12 @@ export default function ClientReport({
   };
 
   return (
-    <div className="bg-surface rounded-xl border border-line shadow-sm overflow-hidden flex flex-col h-[calc(100vh-120px)]">
+    <div className="crm-saas-card overflow-hidden flex flex-col h-[calc(100vh-120px)]">
       
       {/* Header & Controls */}
-      <div className="p-4 sm:p-6 border-b border-line flex flex-wrap justify-between items-start gap-4">
+      <div className="p-4 sm:p-6 border-0 border-b border-solid border-line flex flex-wrap justify-between items-start gap-4">
         <div>
-          <h2 className="mt-0 mb-1 text-lg sm:text-xl font-bold text-ink">Lead Registered Report</h2>
+          <h2 className="m-0 mb-1 text-lg sm:text-xl font-bold text-ink">Lead Registered Report</h2>
           <p className="m-0 text-xs sm:text-sm text-muted tabular-nums">Total Records: {leads.length}</p>
         </div>
 
@@ -1561,37 +1474,31 @@ export default function ClientReport({
               placeholder="Search all data..." 
               value={globalSearch}
               onChange={(e) => { setGlobalSearch(e.target.value); setCurrentPage(1); }}
-              className="w-[min(85vw,260px)] sm:w-64 pl-9 pr-3 py-2 rounded-lg border border-line bg-canvas text-ink text-sm outline-none focus:ring-2 focus:ring-accent/25"
+              className="crm-saas-input w-[min(85vw,260px)] sm:w-64 pl-9 pr-3 py-2 text-sm"
             />
           </div>
 
           {canManageData && (
             <button 
+              type="button"
               onClick={() => { setDataManagerTab('bulk'); setIsDataManagerOpen(true); }}
-              className="px-3.5 py-2 bg-surface border border-line rounded-lg cursor-pointer flex items-center gap-2 font-semibold text-xs sm:text-sm text-ink hover:border-accent"
+              className="crm-saas-btn-secondary px-3.5 py-2 cursor-pointer flex items-center gap-2 text-xs sm:text-sm"
               title="Open Column Data Manager & Bulk Editor"
             >
-              <Sliders size={16} color="var(--accent-color)" /> Data Manager
+              <Sliders size={16} className="text-accent" /> Data Manager
             </button>
           )}
 
           {/* Settings ⚙️ Icon button with ColumnSelectorModal (Image 1) */}
           <div className="relative">
             <button 
+              type="button"
               onClick={() => { setShowColumnModal(!showColumnModal); setShowFilterModal(false); }}
-              style={{ 
-                padding: '0.6rem 0.75rem', 
-                background: showColumnModal ? '#0284c7' : 'var(--bg-surface)', 
-                color: showColumnModal ? '#ffffff' : 'var(--text-primary)',
-                border: '1px solid var(--border-light)', 
-                borderRadius: '6px', 
-                cursor: 'pointer', 
-                display: 'flex', 
-                alignItems: 'center', 
-                gap: '0.4rem', 
-                fontWeight: 500,
-                boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
-              }}
+              className={`px-3 py-2 rounded-lg border border-solid cursor-pointer flex items-center gap-1.5 font-medium shadow-xs transition-colors ${
+                showColumnModal
+                  ? 'bg-sky-600 text-white border-sky-600'
+                  : 'bg-surface text-ink border-line hover:bg-raised'
+              }`}
               title="Column Settings (Show/Hide & Push/Keep Reordering)"
             >
               <Settings size={18} />
@@ -1633,43 +1540,20 @@ export default function ClientReport({
               return (
                 <>
                   <button 
+                    type="button"
                     onClick={() => { setShowFilterModal(!showFilterModal); setShowColumnModal(false); }}
-                    style={{ 
-                      padding: '0.6rem 0.75rem', 
-                      background: showFilterModal ? '#0284c7' : (activeRuleCount > 0 ? '#eff6ff' : 'var(--bg-surface)'), 
-                      color: showFilterModal ? '#ffffff' : (activeRuleCount > 0 ? '#0284c7' : 'var(--text-primary)'),
-                      border: activeRuleCount > 0 ? '1px solid #0284c7' : '1px solid var(--border-light)', 
-                      borderRadius: '6px', 
-                      cursor: 'pointer', 
-                      display: 'flex', 
-                      alignItems: 'center', 
-                      gap: '0.4rem', 
-                      fontWeight: 500,
-                      position: 'relative',
-                      boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
-                    }}
+                    className={`relative px-3 py-2 rounded-lg border border-solid cursor-pointer flex items-center gap-1.5 font-medium shadow-xs transition-colors ${
+                      showFilterModal
+                        ? 'bg-sky-600 text-white border-sky-600'
+                        : activeRuleCount > 0
+                          ? 'bg-sky-500/10 text-sky-600 dark:text-sky-300 border-sky-500/50'
+                          : 'bg-surface text-ink border-line hover:bg-raised'
+                    }`}
                     title="Advanced Multi-Column Filter (AND / OR conditions)"
                   >
                     <Filter size={18} />
                     {activeRuleCount > 0 && (
-                      <span
-                        style={{
-                          position: 'absolute',
-                          top: '-6px',
-                          right: '-6px',
-                          backgroundColor: '#0284c7',
-                          color: '#ffffff',
-                          fontSize: '0.65rem',
-                          fontWeight: 700,
-                          borderRadius: '50%',
-                          width: '18px',
-                          height: '18px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          boxShadow: '0 1px 3px rgba(0,0,0,0.3)'
-                        }}
-                      >
+                      <span className="absolute -top-1.5 -right-1.5 bg-sky-600 text-white text-[0.65rem] font-bold rounded-full w-[18px] h-[18px] flex items-center justify-center shadow-sm tabular-nums">
                         {activeRuleCount}
                       </span>
                     )}
@@ -1704,14 +1588,14 @@ export default function ClientReport({
               type="button"
               onClick={() => { setFilterRules({}); setCurrentPage(1); }}
               title="Reset all active filters"
-              className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-red-500/30 bg-red-500/10 text-red-500 text-xs font-semibold cursor-pointer hover:bg-red-500/15"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-solid border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-300 text-xs font-semibold cursor-pointer hover:bg-red-500/15 transition-colors"
             >
               <RotateCcw size={13} /> Reset Filter
             </button>
           )}
 
           {selectedRows.length > 0 && (canAssign || canDelete || canManageData) && (
-            <div className="flex flex-wrap gap-2 items-center bg-canvas px-2.5 py-1.5 rounded-lg border border-line">
+            <div className="flex flex-wrap gap-2 items-center bg-raised px-2.5 py-1.5 rounded-lg border border-solid border-line">
               {canAssign && (
                 <>
                   <SearchableEmployeeSelect 
@@ -1721,9 +1605,10 @@ export default function ClientReport({
                     placeholder="Select Employee..."
                   />
                   <button 
+                    type="button"
                     onClick={handleAssignSelected}
                     disabled={!selectedAssignee || isAssigning}
-                    className={`px-3 py-1.5 border-0 rounded-md flex items-center gap-1.5 text-xs font-semibold transition-colors ${(selectedAssignee && !isAssigning) ? 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer' : 'bg-emerald-500/20 text-emerald-500 cursor-not-allowed'}`}
+                    className={`px-3 py-1.5 border-0 rounded-md flex items-center gap-1.5 text-xs font-semibold tabular-nums transition-colors ${(selectedAssignee && !isAssigning) ? 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer' : 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 cursor-not-allowed'}`}
                   >
                     <UserPlus size={14} /> {isAssigning ? 'Assigning...' : `Assign (${selectedRows.length})`}
                   </button>
@@ -1733,11 +1618,12 @@ export default function ClientReport({
               {canManageData && (
                 <>
                   {canAssign && (
-                    <div style={{ width: '1px', height: '24px', background: 'var(--border-light)', margin: '0 0.25rem' }}></div>
+                    <div className="w-px h-6 bg-line mx-1"></div>
                   )}
                   <button 
+                    type="button"
                     onClick={() => { setDataManagerTab('bulk'); setIsDataManagerOpen(true); }}
-                    className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white border-0 rounded-md cursor-pointer flex items-center gap-1.5 text-xs font-semibold"
+                    className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white border-0 rounded-md cursor-pointer flex items-center gap-1.5 text-xs font-semibold tabular-nums transition-colors"
                     title="Bulk update column on selected leads"
                   >
                     <Edit2 size={14} /> Edit Column ({selectedRows.length})
@@ -1746,13 +1632,14 @@ export default function ClientReport({
               )}
               
               {(canAssign || canManageData) && canDelete && (
-                <div style={{ width: '1px', height: '24px', background: 'var(--border-light)', margin: '0 0.25rem' }}></div>
+                <div className="w-px h-6 bg-line mx-1"></div>
               )}
 
               {canDelete && (
                 <button 
+                  type="button"
                   onClick={handleDeleteSelected}
-                  className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white border-0 rounded-md cursor-pointer flex items-center gap-1.5 text-xs font-semibold"
+                  className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white border-0 rounded-md cursor-pointer flex items-center gap-1.5 text-xs font-semibold tabular-nums transition-colors"
                 >
                   <Trash2 size={14} /> Delete ({selectedRows.length})
                 </button>
@@ -1764,8 +1651,9 @@ export default function ClientReport({
 
           {canExport && (
             <button 
+              type="button"
               onClick={handleExportCSV}
-              className="px-4 py-2 bg-accent hover:bg-accent-hover text-white border-0 rounded-lg cursor-pointer flex items-center gap-2 text-xs sm:text-sm font-semibold shadow-xs transition-colors"
+              className="crm-saas-btn-primary px-4 py-2 cursor-pointer flex items-center gap-2 text-xs sm:text-sm"
             >
               <Download size={16} /> Download CSV
             </button>
@@ -1775,13 +1663,14 @@ export default function ClientReport({
 
       {/* Filter Selection Banner (Select All across entire filtered list) */}
       {isAllPageSelected && filteredLeads.length > paginatedLeads.length && (
-        <div style={{ padding: '0.5rem 1rem', background: 'var(--th-filtered-bg)', borderBottom: '1px solid var(--border-light)', textAlign: 'center', fontSize: '0.85rem', color: 'var(--text-primary)', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.75rem' }}>
+        <div className="px-4 py-2 bg-accent/10 border-0 border-b border-solid border-line text-center text-sm text-ink flex justify-center items-center gap-3 tabular-nums">
           {isAllFilteredSelected ? (
             <span>
               All <strong>{filteredLeads.length}</strong> leads matching current filter are selected.{' '}
               <button 
+                type="button"
                 onClick={() => setSelectedRows([])} 
-                style={{ background: 'none', border: 'none', color: 'var(--accent-color)', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' }}
+                className="bg-transparent border-0 text-accent font-semibold cursor-pointer underline"
               >
                 Clear selection
               </button>
@@ -1790,8 +1679,9 @@ export default function ClientReport({
             <span>
               All <strong>{paginatedLeads.length}</strong> leads on this page are selected.{' '}
               <button 
+                type="button"
                 onClick={() => setSelectedRows(filteredLeads.map(l => l.id))} 
-                style={{ background: 'none', border: 'none', color: 'var(--accent-color)', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' }}
+                className="bg-transparent border-0 text-accent font-semibold cursor-pointer underline"
               >
                 Select all {filteredLeads.length} leads matching current filter
               </button>
@@ -1801,14 +1691,14 @@ export default function ClientReport({
       )}
 
       {/* Table Container - Horizontally Scrollable */}
-      <div className="table-responsive-wrapper" style={{ flex: 1, overflowX: 'auto' }}>
+      <div className="table-responsive-wrapper flex-1 overflow-x-auto">
         <MobileTableView id="ClientReport-1" view={reportView} hideToggle
           summaryKeys={['company', 'lead_formatted_id', 'status', 'assigned_to_name', 'source', 'lead_date']}>
-        <table style={{ width: `${totalReportTableWidth}px`, tableLayout: 'fixed', borderCollapse: 'collapse' }}>
-          <thead style={{ backgroundColor: 'var(--th-bg)' }}>
+        <table className="table-fixed border-collapse" style={{ width: `${totalReportTableWidth}px` }}>
+          <thead className="bg-raised">
             <tr>
               {(canDelete || canAssign) && (
-                <th className="table-header-cell" style={{ position: 'sticky', top: 0, zIndex: 10, textAlign: 'center', padding: '0.75rem 0.5rem', borderBottom: '2px solid var(--border-light)', borderRight: '1px solid var(--border-light)', width: '44px', minWidth: '44px', maxWidth: '44px', boxSizing: 'border-box' }}>
+                <th className="table-header-cell sticky top-0 z-10 text-center py-3 px-2 border-0 border-b-2 border-r border-solid border-line w-[44px] min-w-[44px] max-w-[44px] box-border bg-raised">
                   <input 
                     type="checkbox" 
                     checked={isAllPageSelected || isAllFilteredSelected}
@@ -1818,11 +1708,11 @@ export default function ClientReport({
                       }
                     }}
                     onChange={handleSelectAllOnPage}
-                    style={{ cursor: 'pointer' }}
+                    className="cursor-pointer accent-accent border-0"
                   />
                 </th>
               )}
-              <th className="table-header-cell" style={{ position: 'sticky', top: 0, zIndex: 10, textAlign: 'center', padding: '0.75rem 1rem', borderBottom: '2px solid var(--border-light)', borderRight: '1px solid var(--border-light)', color: 'var(--text-secondary)', fontWeight: 600, fontSize: '0.85rem', whiteSpace: 'nowrap', width: '70px', minWidth: '70px', maxWidth: '70px', boxSizing: 'border-box' }}>
+              <th className="table-header-cell sticky top-0 z-10 text-center py-3 px-4 border-0 border-b-2 border-r border-solid border-line text-muted font-semibold text-xs sm:text-sm whitespace-nowrap w-[70px] min-w-[70px] max-w-[70px] box-border bg-raised">
                 Actions
               </th>
               {visibleReportCols.map(col => {
@@ -1830,63 +1720,51 @@ export default function ClientReport({
                 return (
                   <th 
                     key={col.key} 
-                    className={`table-header-cell ${activeFilterColumn === col.key ? 'active-dropdown' : ''}`} 
+                    className={`table-header-cell sticky top-0 text-left py-2.5 px-2.5 border-0 border-b-2 border-r border-solid border-line text-muted font-bold text-xs whitespace-normal align-middle box-border bg-raised ${activeFilterColumn === col.key ? 'active-dropdown z-[99999]' : 'z-10'}`}
                     style={{ 
-                      position: 'sticky', 
-                      top: 0, 
-                      zIndex: activeFilterColumn === col.key ? 99999 : 10, 
-                      textAlign: 'left', 
-                      padding: '0.65rem 0.65rem', 
-                      borderBottom: '2px solid var(--border-light)', 
-                      borderRight: '1px solid var(--border-light)',
-                      color: 'var(--text-secondary)', 
-                      fontWeight: 700, 
-                      fontSize: '0.82rem', 
-                      whiteSpace: 'normal', 
-                      verticalAlign: 'middle',
                       width: `${colWidth}px`,
-                      minWidth: `${CLIENT_REPORT_MIN_WIDTHS[col.key] || 60}px`,
-                      boxSizing: 'border-box'
+                      minWidth: `${CLIENT_REPORT_MIN_WIDTHS[col.key] || 60}px`
                     }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.35rem', overflow: 'hidden', paddingRight: '8px' }}>
-                      <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: '1.25', flex: 1, minWidth: 0 }} title={col.label}>{col.label}</span>
+                    <div className="flex items-center justify-between gap-1.5 overflow-hidden pr-2">
+                      <span className="whitespace-normal break-words leading-snug flex-1 min-w-0" title={col.label}>{col.label}</span>
                       <button 
+                        type="button"
                         onClick={() => {
                           setActiveFilterColumn(activeFilterColumn === col.key ? null : col.key);
                           setFilterSearchText('');
                         }} 
-                        style={{ background: 'none', border: 'none', cursor: 'pointer', flexShrink: 0, color: (columnFilters[col.key] && columnFilters[col.key].length > 0) ? 'var(--accent-color)' : 'var(--text-secondary)' }}
+                        className={`bg-transparent border-0 cursor-pointer shrink-0 p-0.5 ${(columnFilters[col.key] && columnFilters[col.key].length > 0) ? 'text-accent' : 'text-muted hover:text-ink'}`}
                       >
                         <Filter size={14} />
                       </button>
                     </div>
 
                     {activeFilterColumn === col.key && (
-                      <div className="column-filter-popup" style={{ position: 'absolute', top: '100%', left: 0, marginTop: '6px', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '8px', boxShadow: '0 10px 30px rgba(0,0,0,0.22)', zIndex: 99999, minWidth: '320px', maxWidth: '480px', width: 'max-content', padding: '0.65rem', fontWeight: 'normal', color: 'var(--text-primary)' }}>
+                      <div className="column-filter-popup crm-saas-card absolute top-full left-0 mt-1.5 shadow-xl z-[99999] min-w-[320px] max-w-[480px] w-max p-2.5 font-normal text-ink">
                         <input 
                           type="text"
                           placeholder="Search..."
                           value={filterSearchText}
                           onChange={e => setFilterSearchText(e.target.value)}
-                          style={{ width: '100%', padding: '0.4rem', border: '1px solid var(--border-light)', borderRadius: '4px', fontSize: '0.8rem', marginBottom: '0.5rem', boxSizing: 'border-box' }}
+                          className="crm-saas-input w-full px-2 py-1.5 text-xs mb-2 box-border"
                         />
-                        <div style={{ maxHeight: '240px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                        <div className="max-h-[240px] overflow-y-auto flex flex-col gap-1">
                           {getUniqueValues(col.key).filter(v => v.toLowerCase().includes(filterSearchText.toLowerCase())).map(val => (
-                            <label key={val} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', fontSize: '0.82rem', cursor: 'pointer', padding: '0.25rem 0.35rem', borderRadius: '4px', lineHeight: '1.35' }}>
+                            <label key={val} className="flex items-start gap-2 text-xs cursor-pointer py-1 px-1.5 rounded hover:bg-raised leading-snug">
                               <input 
                                 type="checkbox"
                                 checked={(columnFilters[col.key] || []).includes(val)}
-                                style={{ marginTop: '0.15rem', flexShrink: 0 }}
+                                className="mt-0.5 shrink-0 accent-accent border-0 cursor-pointer"
                                 onChange={() => handleToggleColumnFilter(col.key, val)}
                               />
-                              <span title={val} style={{ wordBreak: 'break-word', whiteSpace: 'normal', flex: 1 }}>{val || '(Blank)'}</span>
+                              <span title={val} className="break-words whitespace-normal flex-1">{val || '(Blank)'}</span>
                             </label>
                           ))}
                         </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.5rem', borderTop: '1px solid var(--border-light)', paddingTop: '0.5rem' }}>
-                          <button onClick={() => setColumnFilters(prev => ({...prev, [col.key]: []}))} style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', fontSize: '0.75rem' }}>Clear</button>
-                          <button onClick={() => setActiveFilterColumn(null)} style={{ background: 'var(--accent-color)', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '0.75rem', padding: '0.2rem 0.5rem' }}>OK</button>
+                        <div className="flex justify-between mt-2 border-0 border-t border-solid border-line pt-2">
+                          <button type="button" onClick={() => setColumnFilters(prev => ({...prev, [col.key]: []}))} className="bg-transparent border-0 text-muted hover:text-ink cursor-pointer text-xs">Clear</button>
+                          <button type="button" onClick={() => setActiveFilterColumn(null)} className="crm-saas-btn-primary cursor-pointer text-xs py-1 px-2.5">OK</button>
                         </div>
                       </div>
                     )}
@@ -1908,37 +1786,32 @@ export default function ClientReport({
               <tr 
                 key={lead?.id || `lead-row-${idx}`} 
                 onClick={() => setActiveRowId(lead?.id)}
-                className={`report-table-row ${activeRowId === lead.id || selectedRows.includes(lead.id) ? 'active-row' : ''}`}
-                style={{ 
-                  borderBottom: '1px solid var(--border-light)', 
-                  backgroundColor: activeRowId === lead.id 
-                    ? 'var(--table-row-selected, var(--th-filtered-hover-bg))' 
-                    : (selectedRows.includes(lead.id) 
-                      ? 'var(--table-row-selected, var(--th-filtered-bg))' 
-                      : (idx % 2 === 0 ? 'var(--table-row-odd, var(--bg-surface))' : 'var(--table-row-even, var(--bg-primary))')),
-                  borderLeft: activeRowId === lead.id ? '3px solid var(--accent-color)' : (selectedRows.includes(lead.id) ? '3px solid #3b82f6' : '3px solid transparent'),
-                  cursor: 'pointer',
-                  transition: 'background-color 0.15s ease'
-                }}
+                className={`report-table-row border-0 border-b border-l-[3px] border-solid border-b-line cursor-pointer transition-colors ${
+                  activeRowId === lead.id
+                    ? 'active-row bg-accent/10 border-l-accent'
+                    : selectedRows.includes(lead.id)
+                      ? 'active-row bg-blue-500/10 border-l-blue-500'
+                      : `${idx % 2 === 0 ? 'bg-surface' : 'bg-canvas'} border-l-transparent hover:bg-raised`
+                }`}
               >
                 {(canDelete || canAssign) && (
-                  <td style={{ padding: '0.75rem 0.5rem', textAlign: 'center', width: '44px', minWidth: '44px', maxWidth: '44px', boxSizing: 'border-box', borderRight: '1px solid var(--border-light)' }}>
+                  <td className="py-3 px-2 text-center w-[44px] min-w-[44px] max-w-[44px] box-border border-0 border-r border-solid border-line">
                     <input 
                       type="checkbox" 
                       checked={selectedRows.includes(lead.id)}
                       onChange={() => toggleRowSelection(lead.id)}
-                      style={{ cursor: 'pointer' }}
+                      className="cursor-pointer accent-accent border-0"
                     />
                   </td>
                 )}
-                <td style={{ padding: '0.75rem 1rem', textAlign: 'center', whiteSpace: 'nowrap', width: '70px', minWidth: '70px', maxWidth: '70px', boxSizing: 'border-box', borderRight: '1px solid var(--border-light)' }}>
-                  <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center' }}>
+                <td className="py-3 px-4 text-center whitespace-nowrap w-[70px] min-w-[70px] max-w-[70px] box-border border-0 border-r border-solid border-line">
+                  <div className="flex gap-2 justify-center">
                     {canEdit && (
-                      <button onClick={() => { setSelectedLead(lead); setProfileMode('edit'); setIsProfileOpen(true); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--accent-color)' }} title="Edit Lead">
+                      <button type="button" onClick={() => { setSelectedLead(lead); setProfileMode('edit'); setIsProfileOpen(true); }} className="bg-transparent border-0 cursor-pointer text-accent hover:opacity-80 p-0.5" title="Edit Lead">
                         <Edit2 size={16} />
                       </button>
                     )}
-                    <button onClick={() => { setSelectedLead(lead); setProfileMode('history'); setIsProfileOpen(true); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b' }} title="View History">
+                    <button type="button" onClick={() => { setSelectedLead(lead); setProfileMode('history'); setIsProfileOpen(true); }} className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-0.5" title="View History">
                       <FileText size={16} />
                     </button>
                   </div>
@@ -1950,17 +1823,7 @@ export default function ClientReport({
                   return (
                     <td 
                       key={col.key} 
-                      style={{ 
-                        padding: '0.65rem 0.75rem', 
-                        fontSize: '0.85rem', 
-                        color: 'var(--text-primary)', 
-                        whiteSpace: 'normal', 
-                        wordBreak: 'break-word',
-                        lineHeight: 1.35,
-                        borderRight: '1px solid var(--border-light)',
-                        boxSizing: 'border-box',
-                        verticalAlign: 'top'
-                      }}
+                      className="py-2.5 px-3 text-sm text-ink whitespace-normal break-words leading-snug border-0 border-r border-solid border-line box-border align-top tabular-nums"
                       title={typeof val === 'string' || typeof val === 'number' ? String(val) : undefined}
                     >
                       {val || '-'}
@@ -1971,7 +1834,7 @@ export default function ClientReport({
             ))}
             {paginatedLeads.length === 0 && (
               <tr>
-                <td colSpan={visibleReportCols.length + ((canDelete || canAssign) ? 2 : 1)} style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-secondary)' }}>
+                <td colSpan={visibleReportCols.length + ((canDelete || canAssign) ? 2 : 1)} className="text-center py-8 text-muted">
                   No clients registered yet.
                 </td>
               </tr>
@@ -1981,14 +1844,14 @@ export default function ClientReport({
       </div>
 
       {/* Pagination Controls */}
-      <div style={{ padding: '1rem 1.5rem', borderTop: '1px solid var(--border-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: 'var(--bg-primary)', flexWrap: 'wrap', gap: '1rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Rows per page:</span>
+      <div className="px-6 py-4 border-0 border-t border-solid border-line flex justify-between items-center bg-raised flex-wrap gap-4">
+        <div className="flex items-center gap-4 flex-wrap">
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-muted">Rows per page:</span>
             <select 
               value={itemsPerPage} 
               onChange={e => { setItemsPerPage(e.target.value); setCurrentPage(1); }}
-              style={{ padding: '0.3rem', borderRadius: '4px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
+              className="crm-saas-input px-2 py-1 text-sm tabular-nums"
             >
               {(() => {
                 const currentSize = itemsPerPage;
@@ -2004,17 +1867,20 @@ export default function ClientReport({
               })()}
             </select>
           </div>
-          <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+          <div className="text-sm text-muted tabular-nums">
             Showing {filteredLeads.length === 0 ? 0 : ((currentPage - 1) * numericItemsPerPage) + 1} to {Math.min(currentPage * numericItemsPerPage, filteredLeads.length)} of {filteredLeads.length} entries
           </div>
         </div>
         
         {itemsPerPage !== 'All' && totalPages > 1 && (
-          <div style={{ display: 'flex', gap: '0.25rem', alignItems: 'center' }}>
+          <div className="flex gap-1 items-center">
             <button 
+              type="button"
               onClick={() => setCurrentPage(p => Math.max(1, p - 1))} 
               disabled={currentPage === 1}
-              style={{ padding: '0.4rem', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', borderRadius: '4px', cursor: currentPage === 1 ? 'not-allowed' : 'pointer', color: currentPage === 1 ? '#ccc' : 'var(--text-primary)', display: 'flex', alignItems: 'center' }}
+              className={`p-1.5 border border-solid border-line bg-surface rounded-md flex items-center transition-colors ${
+                currentPage === 1 ? 'cursor-not-allowed text-muted/40' : 'cursor-pointer text-ink hover:bg-raised'
+              }`}
             >
               <ChevronLeft size={16} />
             </button>
@@ -2022,9 +1888,12 @@ export default function ClientReport({
             {renderPageNumbers()}
 
             <button 
+              type="button"
               onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} 
               disabled={currentPage === totalPages}
-              style={{ padding: '0.4rem', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', borderRadius: '4px', cursor: currentPage === totalPages ? 'not-allowed' : 'pointer', color: currentPage === totalPages ? '#ccc' : 'var(--text-primary)', display: 'flex', alignItems: 'center' }}
+              className={`p-1.5 border border-solid border-line bg-surface rounded-md flex items-center transition-colors ${
+                currentPage === totalPages ? 'cursor-not-allowed text-muted/40' : 'cursor-pointer text-ink hover:bg-raised'
+              }`}
             >
               <ChevronRight size={16} />
             </button>
@@ -2052,33 +1921,15 @@ export default function ClientReport({
           role="dialog"
           aria-modal="true"
           aria-label="Move leads to Lead Deleted"
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 9999,
-            backgroundColor: 'rgba(15, 23, 42, 0.55)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '1rem'
-          }}
+          className="crm-saas-modal-backdrop z-[9999]"
           onClick={() => { if (!isDeleting) setShowDeleteModal(false); }}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            style={{
-              width: '100%',
-              maxWidth: '460px',
-              backgroundColor: 'var(--bg-surface, #ffffff)',
-              color: 'var(--text-primary, #0f172a)',
-              border: '1px solid var(--border-light, #e2e8f0)',
-              borderRadius: '12px',
-              padding: '1.25rem',
-              boxShadow: '0 20px 50px rgba(0, 0, 0, 0.25)'
-            }}
+            className="crm-saas-modal w-full max-w-[460px] p-5"
           >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', marginBottom: '0.5rem' }}>
-              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#dc2626' }}>
+            <div className="flex items-center justify-between gap-3 mb-2">
+              <h3 className="m-0 text-base font-bold text-red-600 dark:text-red-400 tabular-nums">
                 Move {selectedRows.length} Lead{selectedRows.length > 1 ? 's' : ''} to Lead Deleted
               </h3>
               <button
@@ -2086,16 +1937,16 @@ export default function ClientReport({
                 disabled={isDeleting}
                 onClick={() => setShowDeleteModal(false)}
                 aria-label="Close delete dialog"
-                style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)', cursor: isDeleting ? 'not-allowed' : 'pointer', padding: '0.2rem' }}
+                className={`bg-transparent border-0 text-muted hover:text-ink p-1 rounded-md transition-colors ${isDeleting ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
               >
                 <X size={18} />
               </button>
             </div>
-            <p style={{ margin: '0 0 0.85rem 0', fontSize: '0.85rem', color: 'var(--text-secondary, #475569)', lineHeight: 1.45 }}>
-              Selected lead(s) will be removed from Lead Registered Report &amp; Lead Data and moved to <strong>New Lead Registration &gt; Lead Deleted</strong>. You can restore them or permanently delete them later (Admin only).
+            <p className="m-0 mb-3.5 text-sm text-muted leading-relaxed">
+              Selected lead(s) will be removed from Lead Registered Report &amp; Lead Data and moved to <strong className="text-ink">New Lead Registration &gt; Lead Deleted</strong>. You can restore them or permanently delete them later (Admin only).
             </p>
-            <label htmlFor="report-delete-reason" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '0.35rem', color: 'var(--text-primary, #0f172a)' }}>
-              Deletion Reason <span style={{ color: '#dc2626' }}>*</span>
+            <label htmlFor="report-delete-reason" className="block text-xs font-semibold mb-1.5 text-ink">
+              Deletion Reason <span className="text-red-600 dark:text-red-400">*</span>
             </label>
             <textarea
               id="report-delete-reason"
@@ -2105,38 +1956,19 @@ export default function ClientReport({
               value={deleteReason}
               onChange={(e) => { setDeleteReason(e.target.value); if (deleteError) setDeleteError(''); }}
               placeholder="e.g. Duplicate entry, invalid number, wrong registration..."
-              style={{
-                width: '100%',
-                boxSizing: 'border-box',
-                padding: '0.6rem 0.75rem',
-                borderRadius: '8px',
-                border: '1px solid var(--border-light, #cbd5e1)',
-                backgroundColor: 'var(--bg-primary, #f8fafc)',
-                color: 'var(--text-primary, #0f172a)',
-                fontSize: '0.85rem',
-                resize: 'vertical'
-              }}
+              className="crm-saas-input w-full box-border px-3 py-2.5 text-sm resize-y"
             />
             {deleteError && (
-              <p role="alert" style={{ margin: '0.5rem 0 0 0', fontSize: '0.8rem', color: '#dc2626', fontWeight: 600 }}>
+              <p role="alert" className="m-0 mt-2 text-xs text-red-600 dark:text-red-400 font-semibold">
                 {deleteError}
               </p>
             )}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '1rem' }}>
+            <div className="flex justify-end gap-2 mt-4">
               <button
                 type="button"
                 disabled={isDeleting}
                 onClick={() => setShowDeleteModal(false)}
-                style={{
-                  padding: '0.5rem 0.9rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light, #cbd5e1)',
-                  backgroundColor: 'var(--bg-surface, #ffffff)',
-                  color: 'var(--text-primary, #0f172a)',
-                  fontSize: '0.82rem',
-                  fontWeight: 600,
-                  cursor: isDeleting ? 'not-allowed' : 'pointer'
-                }}
+                className={`crm-saas-btn-secondary px-3.5 py-2 text-xs ${isDeleting ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
               >
                 Cancel
               </button>
@@ -2144,19 +1976,11 @@ export default function ClientReport({
                 type="button"
                 disabled={isDeleting || deleteReason.trim().length < 3}
                 onClick={confirmArchiveSelected}
-                style={{
-                  padding: '0.5rem 0.95rem',
-                  borderRadius: '8px',
-                  border: 'none',
-                  backgroundColor: isDeleting || deleteReason.trim().length < 3 ? '#fca5a5' : '#dc2626',
-                  color: '#ffffff',
-                  fontSize: '0.82rem',
-                  fontWeight: 600,
-                  cursor: isDeleting || deleteReason.trim().length < 3 ? 'not-allowed' : 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.35rem'
-                }}
+                className={`px-4 py-2 rounded-xl border-0 text-white text-xs font-semibold inline-flex items-center gap-1.5 tabular-nums transition-colors ${
+                  isDeleting || deleteReason.trim().length < 3
+                    ? 'bg-red-500/40 cursor-not-allowed'
+                    : 'bg-red-600 hover:bg-red-700 cursor-pointer'
+                }`}
               >
                 {isDeleting ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
                 {isDeleting ? 'Moving...' : `Move ${selectedRows.length} to Lead Deleted`}

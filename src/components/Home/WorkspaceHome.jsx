@@ -30,6 +30,11 @@ import {
 import { getTodayAttendance, punchIn, punchOut } from '@/app/actions/attendance';
 import { canPerformOfflineAction, enqueueOfflineAction, showSyncToast } from '@/utils/offlineSync';
 import { checkIsMasterAdmin } from '@/utils/permissionUtils';
+import {
+  checkAttendancePlatformAccess,
+  resolveAttendancePunchGps,
+  openNativeAttendanceSettings
+} from '@/utils/geoAttendance';
 
 function isOfflineNetworkError(err) {
   if (typeof navigator !== 'undefined' && !navigator.onLine) return true;
@@ -365,15 +370,40 @@ export default function WorkspaceHome({
     };
   }, [loadTodayAttendance]);
 
-  // Direct Punch In / Out Action (with full Offline Sync Center fallback)
+  // Direct Punch In / Out Action (enforces Smart Attendance platform matrix + 3-tier GPS policy + Offline Sync Center fallback)
   const handleDirectPunch = async (type = 'IN') => {
     if (!userEmail || punching) return;
     setPunching(true);
     setPunchNotice(null);
+    let noticeTtlMs = 5000;
+
+    // 1. Layer 1 & Layer 2 Smart Attendance Platform Matrix Check (Web / Win / And / iOS)
+    const platCheck = checkAttendancePlatformAccess(moduleAccess, userRole, userEmail);
+    if (!platCheck.allowed) {
+      setPunchNotice({ type: 'error', message: platCheck.error });
+      setPunching(false);
+      setTimeout(() => { setPunchNotice(null); }, 8000);
+      return;
+    }
+
+    // 2. Exact Smart Attendance 3-Tier GPS Policy Check (ATTENDANCE_ONLY | PUNCH_ONLY | LIVE_TRACKING)
+    const trackingPolicy = moduleAccess?.tracking_policy || 'PUNCH_ONLY';
+    const gpsRes = await resolveAttendancePunchGps(trackingPolicy);
+    if (!gpsRes.ok) {
+      const settingsMode = gpsRes.needsLocationSettings ? 'location' : (gpsRes.needsAppSettings ? 'app' : null);
+      setPunchNotice({ type: 'error', message: gpsRes.error, settingsMode });
+      setPunching(false);
+      setTimeout(() => { setPunchNotice(null); }, 9000);
+      return;
+    }
+
+    const resolvedLocation = gpsRes.location;
+    const resolvedMethod = gpsRes.method;
 
     const saveHomeOfflinePunch = async () => {
       const check = canPerformOfflineAction('attendancePunch');
       if (!check.allowed) {
+        noticeTtlMs = 8000;
         setPunchNotice({ type: 'error', message: check.reason });
         showSyncToast(check.reason, 'error', 6000);
         return false;
@@ -386,6 +416,7 @@ export default function WorkspaceHome({
       const isOut = type === 'OUT';
 
       if (isOut && !todayAttendance?.in_time) {
+        noticeTtlMs = 8000;
         setPunchNotice({ type: 'error', message: 'Punch In record missing for Punch Out.' });
         return false;
       }
@@ -403,14 +434,14 @@ export default function WorkspaceHome({
         ...(isOut
           ? {
               out_time: nowIso,
-              out_location: 'Home Workspace Quick Punch',
-              out_method: 'WEB_PUNCH',
+              out_location: resolvedLocation,
+              out_method: resolvedMethod,
               total_working_minutes: totalMinutes
             }
           : {
               in_time: nowIso,
-              in_location: 'Home Workspace Quick Punch',
-              in_method: 'WEB_PUNCH'
+              in_location: resolvedLocation,
+              in_method: resolvedMethod
             }),
         status: todayAttendance?.status || 'PRESENT',
         remarks: todayAttendance?.remarks || 'Home Workspace Quick Punch (Offline)'
@@ -472,9 +503,10 @@ export default function WorkspaceHome({
         userId,
         empName: userName,
         userCompany,
-        method: 'WEB_PUNCH',
+        method: resolvedMethod,
         tenantId,
-        location: 'Home Workspace Quick Punch'
+        location: resolvedLocation,
+        clientPlatform: platCheck.platformKey
       });
 
       if (res?.success) {
@@ -496,6 +528,7 @@ export default function WorkspaceHome({
         }
         await loadTodayAttendance();
       } else {
+        noticeTtlMs = 8000;
         setPunchNotice({
           type: 'error',
           message: res?.error || `Failed to punch ${type.toLowerCase()}`
@@ -505,6 +538,7 @@ export default function WorkspaceHome({
       if (isOfflineNetworkError(err)) {
         await saveHomeOfflinePunch();
       } else {
+        noticeTtlMs = 8000;
         setPunchNotice({
           type: 'error',
           message: err.message || 'Error executing punch'
@@ -514,7 +548,7 @@ export default function WorkspaceHome({
       setPunching(false);
       setTimeout(() => {
         setPunchNotice(null);
-      }, 5000);
+      }, noticeTtlMs);
     }
   };
 
@@ -763,77 +797,62 @@ export default function WorkspaceHome({
     return (
       <div
         key={id}
-        style={{
-          background: 'var(--bg-surface, #ffffff)',
-          borderRadius: '11px',
-          border: `1px solid ${color}35`,
-          padding: '0.7rem 0.8rem',
-          boxShadow: '0 2px 6px -1px rgba(0, 0, 0, 0.03)',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'space-between'
-        }}
+        className="crm-saas-card crm-saas-card-interactive p-4 flex flex-col justify-between gap-3"
+        style={{ borderColor: `${color}35` }}
       >
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
-              <div style={{
-                width: '26px', height: '26px', borderRadius: '7px',
-                background: `linear-gradient(135deg, ${color}22, ${color}40)`,
-                border: `1px solid ${color}50`, color,
-                display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0
-              }}>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div
+                className="w-8 h-8 rounded-xl border border-solid flex items-center justify-center shrink-0"
+                style={{
+                  background: `linear-gradient(135deg, ${color}1c, ${color}33)`,
+                  borderColor: `${color}45`,
+                  color
+                }}
+              >
                 {icon}
               </div>
-              <h3 style={{ fontSize: '0.88rem', fontWeight: 700, margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <h3 className="text-sm font-bold m-0 text-ink tracking-tight truncate">
                 {title}
               </h3>
             </div>
             {badge && (
-              <span style={{
-                fontSize: '0.67rem',
-                fontWeight: 700,
-                color,
-                background: `color-mix(in srgb, ${color} 13%, var(--bg-surface, #ffffff))`,
-                padding: '1px 7px',
-                borderRadius: '999px',
-                border: `1px solid color-mix(in srgb, ${color} 28%, transparent)`,
-                whiteSpace: 'nowrap',
-                flexShrink: 0
-              }}>
+              <span
+                className="text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-solid whitespace-nowrap shrink-0 tracking-wide"
+                style={{
+                  color,
+                  background: `color-mix(in srgb, ${color} 12%, var(--bg-surface, #ffffff))`,
+                  borderColor: `color-mix(in srgb, ${color} 28%, transparent)`
+                }}
+              >
                 {badge}
               </span>
             )}
           </div>
           {description && (
-            <p style={{ margin: '0.38rem 0 0 0', fontSize: '0.76rem', lineHeight: 1.35, color: 'var(--text-secondary, #64748b)' }}>
+            <p className="mt-2 mb-0 text-xs leading-relaxed text-muted">
               {description}
             </p>
           )}
           {allowedChips.length > 0 && (
-            <div style={{ marginTop: '0.45rem' }}>
-              <div style={{ fontSize: '0.66rem', fontWeight: 700, color: 'var(--text-secondary, #64748b)', marginBottom: '0.22rem', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+            <div className="mt-3">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-muted mb-1.5 flex items-center gap-1">
                 <Zap size={10} style={{ color }} />
-                <span>Quick Jump:</span>
+                <span>Quick Jump</span>
               </div>
-              <div className="spc-home-stage-row" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.24rem', alignItems: 'center' }}>
+              <div className="spc-home-stage-row flex flex-wrap gap-1.5 items-center">
                 {allowedChips.map(ch => (
                   <button
                     key={ch.label}
                     type="button"
-                    className="spc-home-stage-chip"
+                    className="spc-home-stage-chip px-2 py-1 rounded-lg border border-solid text-[11px] font-semibold cursor-pointer transition-all duration-150 hover:-translate-y-px hover:shadow-xs"
                     onClick={ch.onClick}
                     title={ch.title || ch.label}
                     style={{
-                      padding: '0.16rem 0.42rem',
-                      borderRadius: '5px',
                       backgroundColor: `${color}12`,
-                      border: `1px solid ${color}30`,
-                      color,
-                      fontSize: '0.68rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      transition: 'all 0.15s ease'
+                      borderColor: `${color}30`,
+                      color
                     }}
                   >
                     {ch.label}
@@ -844,17 +863,15 @@ export default function WorkspaceHome({
           )}
         </div>
         {(primaryAction || secondaryAction) && (
-          <div className="spc-home-card-actions" style={{ marginTop: '0.55rem', display: 'flex', gap: '0.4rem' }}>
+          <div className="spc-home-card-actions pt-2.5 border-0 border-t border-solid border-line flex gap-2">
             {primaryAction && (
               <button
                 type="button"
                 onClick={primaryAction.onClick}
+                className="flex-[1.2] px-3 py-2 rounded-xl border-0 text-white font-semibold text-xs cursor-pointer flex items-center justify-center gap-1.5 shadow-xs hover:opacity-95 active:scale-[0.99] transition-all"
                 style={{
-                  flex: 1.2, padding: '0.4rem 0.55rem', borderRadius: '7px',
                   background: `linear-gradient(135deg, ${color} 0%, ${color}dd 100%)`,
-                  color: '#ffffff', fontWeight: 700, fontSize: '0.78rem', border: 'none', cursor: 'pointer',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.3rem',
-                  boxShadow: `0 2px 4px ${color}33`
+                  boxShadow: `0 2px 6px ${color}33`
                 }}
               >
                 {primaryAction.icon}
@@ -865,12 +882,7 @@ export default function WorkspaceHome({
               <button
                 type="button"
                 onClick={secondaryAction.onClick}
-                style={{
-                  padding: '0.4rem 0.65rem', borderRadius: '7px',
-                  background: 'none', border: '1px solid var(--border-light, #e2e8f0)',
-                  color: 'var(--text-secondary, #64748b)', fontWeight: 600, fontSize: '0.74rem', cursor: 'pointer',
-                  display: 'flex', alignItems: 'center', gap: '0.2rem'
-                }}
+                className="crm-saas-btn-secondary px-3 py-2 text-xs cursor-pointer inline-flex items-center gap-1"
               >
                 <span>{secondaryAction.label}</span>
                 <ArrowUpRight size={12} />
@@ -883,104 +895,42 @@ export default function WorkspaceHome({
   };
 
   return (
-    <div className="spc-workspace-home" style={{
-      padding: '0',
-      width: '100%',
-      display: 'flex',
-      flexDirection: 'column',
-      gap: '0.45rem',
-      color: 'var(--text-primary, #0f172a)'
-    }}>
-      {/* 1. Header Greeting & Status Bar (Single-Line Strip) */}
-      <div className="spc-home-greeting" style={{
-        background: 'linear-gradient(135deg, rgba(37, 99, 235, 0.08) 0%, rgba(99, 102, 241, 0.08) 50%, rgba(168, 85, 247, 0.05) 100%)',
-        border: '1px solid rgba(99, 102, 241, 0.18)',
-        borderRadius: '10px',
-        padding: '0.38rem 0.7rem',
-        display: 'flex',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: '0.35rem 0.65rem',
-        boxShadow: '0 2px 10px -2px rgba(0, 0, 0, 0.04)'
-      }}>
-        <div style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          gap: '0.25rem 0.5rem',
-          flex: 1,
-          minWidth: 0
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-            <span style={{ fontSize: '1.05rem', lineHeight: 1 }}>👋</span>
-            <h1 className="spc-home-title" style={{
-              fontSize: '0.98rem',
-              lineHeight: 1.2,
-              fontWeight: 800,
-              margin: 0,
-              letterSpacing: '-0.02em',
-              color: 'var(--spc-home-text)',
-              whiteSpace: 'nowrap'
-            }}>
+    <div className="spc-workspace-home p-0 w-full flex flex-col gap-3.5 text-ink">
+      {/* 1. Header Greeting & Status Bar */}
+      <div className="spc-home-greeting bg-gradient-to-r from-indigo-500/[0.07] via-blue-500/[0.05] to-violet-500/[0.06] border border-solid border-indigo-500/20 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 flex-1 min-w-0">
+          <div className="flex items-center gap-2">
+            <span className="text-lg leading-none">👋</span>
+            <h1 className="spc-home-title text-base leading-tight font-extrabold m-0 tracking-tight text-[var(--spc-home-text,var(--text-primary,#0f172a))] whitespace-nowrap">
               {istGreeting}, {userName || 'Colleague'}!
             </h1>
           </div>
-          <div className="spc-home-meta" style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            gap: '0.22rem 0.45rem',
-            marginTop: 0,
-            fontSize: '0.72rem',
-            color: 'var(--text-secondary, #64748b)'
-          }}>
-            <span className="spc-home-lead-sep" style={{ opacity: 0.5 }}>•</span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '0.24rem', fontWeight: 500, whiteSpace: 'nowrap' }}>
-              <Clock className="spc-home-accent-icon" size={12} color="#3b82f6" />
+          <div className="spc-home-meta flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+            <span className="spc-home-lead-sep opacity-40">•</span>
+            <span className="inline-flex items-center gap-1.5 font-medium whitespace-nowrap tabular-nums">
+              <Clock className="spc-home-accent-icon text-blue-500" size={12} />
               {istTimeStr || 'IST'}
             </span>
-            <span style={{ opacity: 0.5 }}>•</span>
-            <span className="spc-home-role" style={{
-              fontWeight: 700,
-              color: isMasterAdminUser ? '#b45309' : 'var(--spc-home-violet, var(--accent-color, #4f46e5))',
-              background: isMasterAdminUser
-                ? 'color-mix(in srgb, #f59e0b 16%, var(--bg-surface, #ffffff))'
-                : 'color-mix(in srgb, #4f46e5 14%, var(--bg-surface, #ffffff))',
-              border: isMasterAdminUser
-                ? '1px solid color-mix(in srgb, #d97706 35%, transparent)'
-                : '1px solid color-mix(in srgb, #4f46e5 28%, transparent)',
-              padding: '1px 6px',
-              borderRadius: '999px',
-              fontSize: '0.64rem',
-              whiteSpace: 'nowrap'
-            }}>
+            <span className="opacity-40">•</span>
+            <span
+              className={`spc-home-role font-bold px-2.5 py-0.5 rounded-full text-[10px] tracking-wide whitespace-nowrap border border-solid ${
+                isMasterAdminUser
+                  ? 'text-amber-700 bg-amber-500/15 border-amber-500/35'
+                  : 'text-[var(--spc-home-violet,var(--accent-color,#4f46e5))] bg-indigo-500/12 border-indigo-500/25'
+              }`}
+            >
               {isMasterAdminUser ? '👑 MASTER ADMIN' : (userRole?.toUpperCase() || 'EMPLOYEE')}
             </span>
           </div>
         </div>
 
         {/* Add Anything & Customize Home Triggers */}
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
+        <div className="inline-flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => openCustomize('shortcuts')}
             title="Pin any permitted module, sub-tab, stage, or create your own custom Home card"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.28rem',
-              padding: '0.28rem 0.6rem',
-              borderRadius: '7px',
-              background: 'color-mix(in srgb, var(--accent-color, #4f46e5) 12%, var(--bg-surface, #ffffff))',
-              border: '1px solid color-mix(in srgb, var(--accent-color, #4f46e5) 35%, transparent)',
-              color: 'var(--accent-color, #4f46e5)',
-              fontWeight: 750,
-              fontSize: '0.73rem',
-              cursor: 'pointer',
-              whiteSpace: 'nowrap',
-              transition: 'all 0.15s ease'
-            }}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-accent/10 hover:bg-accent/15 border border-solid border-accent/30 text-accent font-semibold text-xs cursor-pointer whitespace-nowrap transition-all"
           >
             <Plus size={13} />
             <span>Add to Home</span>
@@ -988,24 +938,9 @@ export default function WorkspaceHome({
           <button
             type="button"
             onClick={() => openCustomize('cards')}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.32rem',
-              padding: '0.28rem 0.58rem',
-              borderRadius: '7px',
-              background: 'var(--bg-surface, #ffffff)',
-              border: '1px solid var(--border-light, #cbd5e1)',
-              color: 'var(--text-primary, #1e293b)',
-              fontWeight: 700,
-              fontSize: '0.73rem',
-              cursor: 'pointer',
-              whiteSpace: 'nowrap',
-              boxShadow: '0 1px 3px rgba(0, 0, 0, 0.05)',
-              transition: 'all 0.15s ease'
-            }}
+            className="crm-saas-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer whitespace-nowrap shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
           >
-            <Sliders className="spc-home-accent-icon" size={13} color="#3b82f6" />
+            <Sliders className="spc-home-accent-icon text-blue-600" size={13} />
             <span>Customize Dashboard</span>
           </button>
         </div>
@@ -1018,25 +953,12 @@ export default function WorkspaceHome({
         const showQuickBody = !quickPanelAutoHide || quickPanelExpanded;
 
         const quickControls = (
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0, marginLeft: 'auto' }}>
+          <div className="inline-flex items-center gap-1.5 shrink-0 ml-auto">
             <button
               type="button"
               onClick={() => openCustomize('shortcuts')}
               title="Pin any permitted page, sub-tab or action to this quick bar"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.22rem',
-                padding: '0.22rem 0.5rem',
-                minHeight: '26px',
-                borderRadius: '7px',
-                backgroundColor: 'var(--spc-home-control-surface, var(--bg-primary, #f8fafc))',
-                border: '1px solid var(--border-light, #cbd5e1)',
-                color: 'var(--spc-home-text)',
-                fontSize: '0.69rem',
-                fontWeight: 700,
-                cursor: 'pointer'
-              }}
+              className="inline-flex items-center gap-1 px-2.5 py-1 min-h-[28px] rounded-lg bg-[var(--spc-home-control-surface,var(--bg-primary,#f8fafc))] hover:bg-raised border border-solid border-line text-[var(--spc-home-text,var(--text-primary,#0f172a))] text-[11px] font-semibold cursor-pointer transition-colors"
             >
               <Plus size={11} />
               <span>Pin Shortcuts</span>
@@ -1045,20 +967,7 @@ export default function WorkspaceHome({
               <button
                 type="button"
                 onClick={() => setQuickPanelExpanded(prev => !prev)}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.25rem',
-                  padding: '0.22rem 0.55rem',
-                  minHeight: '26px',
-                  borderRadius: '7px',
-                  backgroundColor: 'var(--spc-home-control-surface, var(--bg-primary, #f8fafc))',
-                  border: '1px solid var(--border-light, #cbd5e1)',
-                  color: 'var(--spc-home-text)',
-                  fontSize: '0.7rem',
-                  fontWeight: 650,
-                  cursor: 'pointer'
-                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 min-h-[28px] rounded-lg bg-[var(--spc-home-control-surface,var(--bg-primary,#f8fafc))] hover:bg-raised border border-solid border-line text-[var(--spc-home-text,var(--text-primary,#0f172a))] text-[11px] font-semibold cursor-pointer transition-colors"
               >
                 <span>{showQuickBody ? 'Hide' : 'Show'}</span>
                 {showQuickBody ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
@@ -1069,24 +978,11 @@ export default function WorkspaceHome({
               onClick={toggleQuickAutoHide}
               title={quickPanelAutoHide ? 'Auto-Hide ON — click to Pin open' : 'Pinned open — click to enable Auto-Hide'}
               aria-pressed={quickPanelAutoHide}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.26rem',
-                padding: '0.22rem 0.55rem',
-                minHeight: '26px',
-                borderRadius: '7px',
-                backgroundColor: quickPanelAutoHide
-                  ? 'color-mix(in srgb, var(--accent-color, #4f46e5) 12%, var(--bg-surface, #ffffff))'
-                  : 'var(--spc-home-control-surface, var(--bg-primary, #f8fafc))',
-                border: quickPanelAutoHide
-                  ? '1px solid color-mix(in srgb, var(--accent-color, #4f46e5) 35%, transparent)'
-                  : '1px solid var(--border-light, #cbd5e1)',
-                color: quickPanelAutoHide ? 'var(--accent-color, #4f46e5)' : 'var(--spc-home-muted, #64748b)',
-                fontSize: '0.7rem',
-                fontWeight: 700,
-                cursor: 'pointer'
-              }}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 min-h-[28px] rounded-lg border border-solid text-[11px] font-semibold cursor-pointer transition-colors ${
+                quickPanelAutoHide
+                  ? 'bg-accent/12 border-accent/35 text-accent'
+                  : 'bg-[var(--spc-home-control-surface,var(--bg-primary,#f8fafc))] hover:bg-raised border-line text-[var(--spc-home-muted,var(--text-secondary,#64748b))]'
+              }`}
             >
               <Pin size={11} />
               <span>{quickPanelAutoHide ? 'Auto-Hide On' : 'Pin / Auto-Hide'}</span>
@@ -1097,7 +993,7 @@ export default function WorkspaceHome({
         return (
           <div
             ref={quickPanelRef}
-            className="spc-home-quick"
+            className="spc-home-quick crm-saas-card px-4 py-3 flex flex-col gap-2.5"
             onMouseEnter={() => {
               if (quickPanelAutoHide && typeof window !== 'undefined' && window.innerWidth > 768) {
                 setQuickPanelExpanded(true);
@@ -1108,19 +1004,9 @@ export default function WorkspaceHome({
                 setQuickPanelExpanded(false);
               }
             }}
-            style={{
-              background: 'var(--bg-surface, #ffffff)',
-              border: '1px solid var(--border-light, #e2e8f0)',
-              borderRadius: '10px',
-              padding: '0.45rem 0.7rem',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '0.36rem',
-              boxShadow: '0 2px 6px -1px rgba(0, 0, 0, 0.03)'
-            }}
           >
             {!showQuickBody && (
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <div className="flex items-center justify-end gap-2 flex-wrap">
                 {quickControls}
               </div>
             )}
@@ -1128,8 +1014,8 @@ export default function WorkspaceHome({
             {showQuickBody && (
               <>
                 {visibleActions.length === 0 && visiblePages.length === 0 && (
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
-                    <div style={{ fontSize: '0.74rem', color: 'var(--spc-home-muted)', padding: '0.15rem 0' }}>
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="text-xs text-[var(--spc-home-muted,var(--text-secondary,#64748b))] py-0.5">
                       No quick actions or page shortcuts pinned yet. Click <strong>+ Pin Shortcuts</strong> to add anything from your permitted modules.
                     </div>
                     {quickControls}
@@ -1138,48 +1024,26 @@ export default function WorkspaceHome({
 
                 {/* Tier 1: ⚡ Instant Action Creation (Direct Modals / Popups) */}
                 {visibleActions.length > 0 && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.26rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
-                      <div className="spc-home-quick-label" style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.26rem',
-                        fontSize: '0.73rem',
-                        fontWeight: 750,
-                        color: 'var(--spc-home-text)',
-                        whiteSpace: 'nowrap'
-                      }}>
-                        <Zap className="spc-home-accent-icon" size={13} color="#f59e0b" />
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="spc-home-quick-label flex items-center gap-1.5 text-xs font-bold text-[var(--spc-home-text,var(--text-primary,#0f172a))] whitespace-nowrap">
+                        <Zap className="spc-home-accent-icon text-amber-500" size={13} />
                         <span>Instant Action Creation:</span>
                       </div>
                       {quickControls}
                     </div>
-                    <div className="mobile-scroll-row" style={{
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      alignItems: 'center',
-                      gap: '0.28rem'
-                    }}>
+                    <div className="mobile-scroll-row flex flex-wrap items-center gap-1.5">
                       {visibleActions.map(btn => (
                         <button
                           key={btn.id}
                           type="button"
                           onClick={() => handleQuickButtonPress(btn.onClick)}
                           title={btn.title || btn.description}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-solid font-semibold text-xs whitespace-nowrap cursor-pointer transition-all duration-150 hover:-translate-y-px hover:shadow-xs"
                           style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '0.26rem',
-                            padding: '0.24rem 0.46rem',
-                            borderRadius: '7px',
                             backgroundColor: btn.bg,
-                            border: `1px solid ${btn.border}`,
-                            color: `color-mix(in srgb, ${btn.tint} 40%, var(--spc-home-text))`,
-                            fontWeight: 650,
-                            fontSize: '0.72rem',
-                            whiteSpace: 'nowrap',
-                            cursor: 'pointer',
-                            transition: 'all 0.15s ease'
+                            borderColor: btn.border,
+                            color: `color-mix(in srgb, ${btn.tint} 40%, var(--spc-home-text))`
                           }}
                         >
                           {btn.iconEl}
@@ -1191,57 +1055,31 @@ export default function WorkspaceHome({
                 )}
 
                 {visibleActions.length > 0 && visiblePages.length > 0 && (
-                  <div className="spc-home-quick-divider" style={{ height: '1px', background: 'var(--border-light, #f1f5f9)' }} />
+                  <div className="spc-home-quick-divider h-px bg-line" />
                 )}
 
                 {/* Tier 2: 🚀 Instant Page (1-Click Direct Page & Sub-Tab Links) */}
                 {visiblePages.length > 0 && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.24rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
-                      <div className="spc-home-quick-label" style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.26rem',
-                        fontSize: '0.73rem',
-                        fontWeight: 750,
-                        color: 'var(--spc-home-text)'
-                      }}>
-                        <Navigation className="spc-home-accent-icon" size={13} color="#2563eb" />
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="spc-home-quick-label flex items-center gap-1.5 text-xs font-bold text-[var(--spc-home-text,var(--text-primary,#0f172a))]">
+                        <Navigation className="spc-home-accent-icon text-blue-600" size={13} />
                         <span>Instant Page:</span>
                       </div>
                       {visibleActions.length === 0 && quickControls}
                     </div>
-                    <div className="mobile-scroll-row" style={{
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      alignItems: 'center',
-                      gap: '0.28rem'
-                    }}>
+                    <div className="mobile-scroll-row flex flex-wrap items-center gap-1.5">
                       {visiblePages.map(btn => (
                         <button
                           key={btn.id}
                           type="button"
                           onClick={() => handleQuickButtonPress(btn.onClick)}
                           title={btn.isModuleRoot ? btn.label : `${btn.moduleLabel} → ${btn.label}`}
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '0.24rem',
-                            padding: '0.24rem 0.46rem',
-                            borderRadius: '7px',
-                            backgroundColor: 'var(--spc-home-control-surface)',
-                            border: '1px solid var(--border-light, #cbd5e1)',
-                            color: 'var(--spc-home-text)',
-                            fontWeight: 600,
-                            fontSize: '0.72rem',
-                            whiteSpace: 'nowrap',
-                            cursor: 'pointer',
-                            transition: 'all 0.15s ease'
-                          }}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--spc-home-control-surface,var(--bg-primary,#f8fafc))] hover:bg-raised border border-solid border-line hover:border-line-strong text-[var(--spc-home-text,var(--text-primary,#0f172a))] font-semibold text-xs whitespace-nowrap cursor-pointer transition-all duration-150 hover:-translate-y-px hover:shadow-xs"
                         >
                           {btn.iconEl}
                           <span>{btn.label}</span>
-                          <ArrowUpRight size={11} color="var(--spc-home-muted)" />
+                          <ArrowUpRight size={11} className="text-[var(--spc-home-muted,var(--text-secondary,#64748b))]" />
                         </button>
                       ))}
                     </div>
@@ -1254,72 +1092,37 @@ export default function WorkspaceHome({
       })()}
 
       {/* 3. Personalized Widget Cards Grid */}
-      <div className="spc-home-widgets" style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))',
-        gap: '0.5rem'
-      }}>
+      <div className="spc-home-widgets grid grid-cols-[repeat(auto-fill,minmax(min(100%,310px),1fr))] gap-3.5">
         {/* 👑 EXCLUSIVE MASTER ADMIN COMMAND CENTER (Strictly Master Admin Only) */}
         {isMasterAdminUser && isWidgetVisible('master_command_center') && (
-          <div style={{
-            gridColumn: '1 / -1',
-            background: 'linear-gradient(135deg, color-mix(in srgb, #f59e0b 8%, var(--bg-surface, #ffffff)) 0%, var(--bg-surface, #ffffff) 55%, color-mix(in srgb, #6366f1 7%, var(--bg-surface, #ffffff)) 100%)',
-            borderRadius: '11px',
-            border: '1px solid #d9770645',
-            padding: '0.75rem 0.9rem',
-            boxShadow: '0 2px 10px -2px rgba(217, 119, 6, 0.12)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '0.55rem'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <div style={{
-                  width: '28px', height: '28px', borderRadius: '8px',
-                  background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
-                  color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  boxShadow: '0 2px 6px rgba(217, 119, 6, 0.25)'
-                }}>
-                  <Crown size={15} />
+          <div className="col-span-full rounded-2xl border border-solid border-amber-500/30 bg-gradient-to-br from-amber-500/[0.07] via-surface to-indigo-500/[0.06] p-5 shadow-[0_2px_10px_rgba(217,119,6,0.08)] flex flex-col gap-4">
+            <div className="flex items-center justify-between flex-wrap gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-amber-600 text-white flex items-center justify-center shadow-sm shrink-0">
+                  <Crown size={17} />
                 </div>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-                    <h3 style={{ fontSize: '0.92rem', fontWeight: 800, margin: 0 }}>Master Admin Command Center</h3>
-                    <span style={{
-                      fontSize: '0.64rem', fontWeight: 800, padding: '1px 7px', borderRadius: '999px',
-                      background: 'color-mix(in srgb, #d97706 16%, var(--bg-surface, #ffffff))',
-                      color: '#b45309', border: '1px solid #d9770640'
-                    }}>
-                      MULTI-TENANT CONTROL
-                    </span>
-                  </div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="text-[15px] font-extrabold m-0 text-ink tracking-tight">Master Admin Command Center</h3>
+                  <span className="text-[10px] font-bold tracking-wider px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-700 border border-solid border-amber-500/30">
+                    MULTI-TENANT CONTROL
+                  </span>
                 </div>
               </div>
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+              <div className="inline-flex items-center gap-2 flex-wrap">
                 <button
                   type="button"
                   onClick={loadMasterPlatformPulse}
                   disabled={loadingMasterStats}
                   title="Refresh live multi-tenant SaaS telemetry"
-                  style={{
-                    display: 'inline-flex', alignItems: 'center', gap: '0.25rem',
-                    padding: '0.24rem 0.55rem', borderRadius: '7px',
-                    background: 'var(--bg-surface, #ffffff)', border: '1px solid var(--border-light, #cbd5e1)',
-                    color: 'var(--text-secondary, #475569)', fontSize: '0.7rem', fontWeight: 650, cursor: 'pointer'
-                  }}
+                  className="crm-saas-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer"
                 >
-                  <RefreshCw size={11} className={loadingMasterStats ? 'animate-spin' : ''} />
+                  <RefreshCw size={12} className={loadingMasterStats ? 'animate-spin' : ''} />
                   <span>{loadingMasterStats ? 'Syncing...' : 'Refresh'}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => onNavigate('saas_master', 'tenants')}
-                  style={{
-                    display: 'inline-flex', alignItems: 'center', gap: '0.25rem',
-                    padding: '0.26rem 0.6rem', borderRadius: '7px',
-                    background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
-                    color: '#ffffff', border: 'none', fontSize: '0.71rem', fontWeight: 700, cursor: 'pointer'
-                  }}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gradient-to-br from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white border-0 text-xs font-semibold cursor-pointer shadow-xs transition-all"
                 >
                   <span>SaaS Master</span>
                   <ArrowUpRight size={12} />
@@ -1327,12 +1130,7 @@ export default function WorkspaceHome({
                 <button
                   type="button"
                   onClick={() => onNavigate('config_master', 'status')}
-                  style={{
-                    display: 'inline-flex', alignItems: 'center', gap: '0.25rem',
-                    padding: '0.26rem 0.6rem', borderRadius: '7px',
-                    background: 'linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)',
-                    color: '#ffffff', border: 'none', fontSize: '0.71rem', fontWeight: 700, cursor: 'pointer'
-                  }}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white border-0 text-xs font-semibold cursor-pointer shadow-xs transition-all"
                 >
                   <span>Config Master</span>
                   <ArrowUpRight size={12} />
@@ -1341,11 +1139,7 @@ export default function WorkspaceHome({
             </div>
 
             {/* Live SaaS Telemetry KPIs */}
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
-              gap: '0.45rem'
-            }}>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">
               {[
                 {
                   label: 'Client Workspaces',
@@ -1380,27 +1174,18 @@ export default function WorkspaceHome({
                   key={kpi.label}
                   type="button"
                   onClick={kpi.onClick}
-                  style={{
-                    textAlign: 'left',
-                    padding: '0.45rem 0.65rem',
-                    borderRadius: '8px',
-                    background: 'var(--bg-surface, #ffffff)',
-                    border: `1px solid ${kpi.color}35`,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '0.1rem'
-                  }}
+                  className="text-left px-3.5 py-3 rounded-xl bg-surface border border-solid cursor-pointer flex flex-col gap-1 transition-all duration-150 hover:shadow-md hover:-translate-y-0.5"
+                  style={{ borderColor: `${kpi.color}35` }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-secondary, #64748b)' }}>
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-muted uppercase tracking-wide">
                     <span>{kpi.label}</span>
-                    <ArrowUpRight size={11} style={{ color: kpi.color }} />
+                    <ArrowUpRight size={12} style={{ color: kpi.color }} />
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.4rem' }}>
-                    <span style={{ fontSize: '1.05rem', fontWeight: 800, color: kpi.color, fontVariantNumeric: 'tabular-nums' }}>
+                  <div className="flex items-baseline gap-2 mt-0.5">
+                    <span className="text-xl font-extrabold tabular-nums tracking-tight" style={{ color: kpi.color }}>
                       {kpi.value}
                     </span>
-                    <span style={{ fontSize: '0.66rem', color: 'var(--text-secondary, #64748b)', fontWeight: 600 }}>
+                    <span className="text-[11px] text-muted font-medium">
                       {kpi.sub}
                     </span>
                   </div>
@@ -1410,8 +1195,8 @@ export default function WorkspaceHome({
 
             {/* Live Client Workspaces Pulse Chips */}
             {masterMetrics.topClients.length > 0 && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.3rem' }}>
-                <span style={{ fontSize: '0.68rem', fontWeight: 750, color: 'var(--text-secondary, #64748b)', marginRight: '0.15rem' }}>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-semibold text-muted mr-1">
                   Live Workspaces:
                 </span>
                 {masterMetrics.topClients.map(t => {
@@ -1426,21 +1211,16 @@ export default function WorkspaceHome({
                       type="button"
                       onClick={() => onNavigate('saas_master', 'tenants')}
                       title={`${t.name} (${t.tenant_code || 'Tenant'}) — ${t.status} • ${t.active_users_count || 0}/${t.user_seat_limit || 0} seats`}
-                      style={{
-                        display: 'inline-flex', alignItems: 'center', gap: '0.32rem',
-                        padding: '0.18rem 0.5rem', borderRadius: '6px',
-                        background: 'var(--bg-surface, #ffffff)',
-                        border: `1px solid ${statusCol}40`,
-                        color: 'var(--spc-home-text)', fontSize: '0.7rem', fontWeight: 650, cursor: 'pointer'
-                      }}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface hover:bg-raised border border-solid text-[var(--spc-home-text,var(--text-primary,#0f172a))] text-[11px] font-semibold cursor-pointer transition-colors"
+                      style={{ borderColor: `${statusCol}40` }}
                     >
-                      <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: statusCol }} />
+                      <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: statusCol }} />
                       <span>{t.name}</span>
-                      <span style={{ fontSize: '0.64rem', color: 'var(--text-secondary, #64748b)', fontVariantNumeric: 'tabular-nums' }}>
+                      <span className="text-[10px] text-muted tabular-nums">
                         {t.active_users_count || 0}/{t.is_master_hq ? '∞' : (t.user_seat_limit || 0)}
                       </span>
                       {pend > 0 && (
-                        <span style={{ fontSize: '0.6rem', fontWeight: 800, padding: '0 4px', borderRadius: '999px', backgroundColor: '#ef4444', color: '#fff' }}>
+                        <span className="text-[10px] font-bold px-1.5 rounded-full bg-red-500 text-white tabular-nums">
                           {pend}
                         </span>
                       )}
@@ -1451,7 +1231,7 @@ export default function WorkspaceHome({
             )}
 
             {/* Master System Direct Launchpad */}
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.26rem', paddingTop: '0.25rem', borderTop: '1px solid var(--border-light, #e2e8f0)' }}>
+            <div className="flex flex-wrap items-center gap-1.5 pt-3 border-0 border-t border-solid border-line">
               {[
                 { label: 'Workspaces 360°', tab: 'saas_master', sub: 'tenants', col: '#d97706' },
                 { label: 'Pricing Catalog', tab: 'saas_master', sub: 'pricing', col: '#d97706' },
@@ -1472,12 +1252,11 @@ export default function WorkspaceHome({
                   key={link.label}
                   type="button"
                   onClick={() => onNavigate(link.tab, link.sub)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-solid text-[11px] font-semibold cursor-pointer transition-all hover:-translate-y-px"
                   style={{
-                    display: 'inline-flex', alignItems: 'center', gap: '0.22rem',
-                    padding: '0.18rem 0.46rem', borderRadius: '6px',
-                    backgroundColor: `${link.col}12`, border: `1px solid ${link.col}30`,
-                    color: `color-mix(in srgb, ${link.col} 65%, var(--spc-home-text))`,
-                    fontSize: '0.69rem', fontWeight: 700, cursor: 'pointer'
+                    backgroundColor: `${link.col}12`,
+                    borderColor: `${link.col}30`,
+                    color: `color-mix(in srgb, ${link.col} 65%, var(--spc-home-text))`
                   }}
                 >
                   <span>{link.label}</span>
@@ -1489,325 +1268,205 @@ export default function WorkspaceHome({
         )}
         {/* Attendance Widget with Direct Punch In / Out */}
         {isWidgetVisible('attendance_card') && (
-          <div style={{
-            background: 'var(--bg-surface, #ffffff)',
-            borderRadius: '11px',
-            border: '1px solid #f9731635',
-            padding: '0.7rem 0.8rem',
-            boxShadow: '0 2px 6px -1px rgba(0, 0, 0, 0.03)',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between'
-          }}>
+          <div className="crm-saas-card crm-saas-card-interactive p-4 flex flex-col justify-between gap-3 border-orange-500/25">
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                  <div style={{
-                    width: '26px', height: '26px', borderRadius: '7px',
-                    background: 'linear-gradient(135deg, #f9731622, #f9731640)',
-                    border: '1px solid #f9731650', color: '#f97316',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center'
-                  }}>
-                    <Clock size={14} />
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-orange-500/15 to-orange-500/25 border border-solid border-orange-500/35 text-orange-500 flex items-center justify-center shrink-0">
+                    <Clock size={15} />
                   </div>
-                  <h3 style={{ fontSize: '0.88rem', fontWeight: 700, margin: 0 }}>Smart Attendance</h3>
+                  <h3 className="text-sm font-bold m-0 text-ink tracking-tight truncate">
+                    Smart Attendance
+                  </h3>
                 </div>
-                <span style={{ 
-                  fontSize: '0.67rem', 
-                  fontWeight: 700, 
-                  color: attOutTime ? (canRePunchIn ? 'var(--spc-home-violet, #7c3aed)' : 'var(--text-secondary, #475569)') : (attInTime ? 'var(--spc-home-success, #16a34a)' : 'var(--spc-home-warning, #ea580c)'), 
-                  background: attOutTime
-                    ? (canRePunchIn ? 'color-mix(in srgb, #7c3aed 15%, var(--bg-surface, #ffffff))' : 'var(--bg-primary, #f1f5f9)')
-                    : (attInTime ? 'color-mix(in srgb, #16a34a 15%, var(--bg-surface, #ffffff))' : 'color-mix(in srgb, #f97316 15%, var(--bg-surface, #ffffff))'), 
-                  padding: '1px 7px', 
-                  borderRadius: '999px' 
-                }}>
+                <span
+                  className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-solid whitespace-nowrap shrink-0 tracking-wide ${
+                    attOutTime
+                      ? canRePunchIn
+                        ? 'text-[var(--spc-home-violet,#7c3aed)] bg-violet-500/12 border-violet-500/30'
+                        : 'text-muted bg-raised border-line'
+                      : attInTime
+                        ? 'text-[var(--spc-home-success,#16a34a)] bg-emerald-500/12 border-emerald-500/30'
+                        : 'text-[var(--spc-home-warning,#ea580c)] bg-orange-500/12 border-orange-500/30'
+                  }`}
+                >
                   {attOutTime ? (canRePunchIn ? 'ON BREAK' : 'COMPLETED') : (attInTime ? 'PUNCHED IN' : 'NOT PUNCHED')}
                 </span>
               </div>
 
               {/* Status Banner */}
-              <div style={{
-                marginTop: '0.42rem',
-                padding: '0.38rem 0.55rem',
-                borderRadius: '7px',
-                backgroundColor: attOutTime 
-                  ? (canRePunchIn ? 'rgba(124, 58, 237, 0.06)' : 'var(--spc-raised, #f8fafc)')
-                  : (attInTime ? 'rgba(34, 197, 94, 0.08)' : 'rgba(249, 115, 22, 0.08)'),
-                border: attOutTime
-                  ? (canRePunchIn ? '1px solid rgba(124, 58, 237, 0.25)' : '1px solid var(--spc-line, #e2e8f0)')
-                  : (attInTime ? '1px solid rgba(34, 197, 94, 0.3)' : '1px solid rgba(249, 115, 22, 0.3)'),
-                fontSize: '0.76rem',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.15rem'
-              }}>
+              <div
+                className={`mt-2.5 px-3 py-2 rounded-xl border border-solid text-xs flex flex-col gap-1 ${
+                  attOutTime
+                    ? canRePunchIn
+                      ? 'bg-violet-500/8 border-violet-500/25'
+                      : 'bg-raised border-line'
+                    : attInTime
+                      ? 'bg-emerald-500/8 border-emerald-500/25'
+                      : 'bg-orange-500/8 border-orange-500/25'
+                }`}
+              >
                 {attInTime ? (
-                  <div>
-                    <span style={{ fontWeight: 700, color: 'var(--spc-home-success, #15803d)' }}>
+                  <div className="tabular-nums">
+                    <span className="font-bold text-[var(--spc-home-success,#15803d)]">
                       🟢 In: {attInTime}
                     </span>
                     {attOutTime ? (
-                      <span style={{ marginLeft: '8px', fontWeight: 700, color: 'var(--spc-muted, #475569)' }}>
+                      <span className="ml-2 font-bold text-muted">
                         • Out: {attOutTime}
                       </span>
                     ) : (
-                      <span style={{ marginLeft: '8px', color: 'var(--spc-home-success, #16a34a)', fontSize: '0.78rem' }}>
+                      <span className="ml-2 text-[var(--spc-home-success,#16a34a)] text-xs font-medium">
                         (Active Shift)
                       </span>
                     )}
                     {canRePunchIn && (
-                      <div style={{ marginTop: '3px', fontSize: '0.75rem', color: 'var(--spc-home-violet, #7c3aed)', fontWeight: 600 }}>
+                      <div className="mt-1 text-[11px] text-[var(--spc-home-violet,#7c3aed)] font-semibold">
                         Multi-punch enabled — you can punch in again
                       </div>
                     )}
                   </div>
                 ) : (
-                  <div style={{ color: 'var(--spc-home-warning, #ea580c)', fontWeight: 650 }}>
+                  <div className="text-[var(--spc-home-warning,#ea580c)] font-semibold">
                     🔴 You have not punched in today yet.
                   </div>
                 )}
                 {punchNotice && (
-                  <div style={{
-                    fontSize: '0.78rem',
-                    fontWeight: 700,
-                    color: punchNotice.type === 'success' ? 'var(--spc-home-success, #16a34a)' : 'var(--spc-home-danger, #dc2626)',
-                    marginTop: '2px'
-                  }}>
-                    {punchNotice.message}
+                  <div
+                    className={`text-xs font-bold mt-0.5 flex flex-wrap items-center gap-2 ${
+                      punchNotice.type === 'success'
+                        ? 'text-[var(--spc-home-success,#16a34a)]'
+                        : 'text-[var(--spc-home-danger,#dc2626)]'
+                    }`}
+                  >
+                    <span>{punchNotice.message}</span>
+                    {punchNotice.settingsMode &&
+                      typeof window !== 'undefined' &&
+                      Boolean(window.Capacitor?.isNativePlatform?.()) && (
+                        <button
+                          type="button"
+                          onClick={() => openNativeAttendanceSettings(punchNotice.settingsMode)}
+                          className="px-2 py-0.5 rounded-md border border-solid border-red-500/40 bg-red-500/10 text-[var(--spc-home-danger,#dc2626)] text-[11px] font-bold cursor-pointer hover:bg-red-500/20"
+                        >
+                          Open Phone Settings
+                        </button>
+                      )}
                   </div>
                 )}
               </div>
             </div>
 
-            {/* Direct Action Buttons */}
-            <div className="spc-home-card-actions" style={{ marginTop: '0.5rem', display: 'flex', gap: '0.4rem' }}>
-              {!attInTime ? (
-                /* No punch yet — show Punch In */
+            <div className="pt-2.5 border-0 border-t border-solid border-line flex flex-col gap-2">
+              {/* Direct Action Buttons */}
+              <div className="spc-home-card-actions flex gap-2">
+                {!attInTime ? (
+                  /* No punch yet — show Punch In */
+                  <button
+                    type="button"
+                    disabled={punching}
+                    onClick={() => handleDirectPunch('IN')}
+                    className={`flex-[1.2] px-3 py-2 rounded-xl border-0 bg-gradient-to-br from-emerald-600 to-emerald-700 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-xs transition-all ${
+                      punching ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer hover:opacity-95 active:scale-[0.99]'
+                    }`}
+                  >
+                    {punching ? <Loader2 size={13} className="animate-spin" /> : <Zap size={13} />}
+                    <span>Direct Punch In</span>
+                  </button>
+                ) : !attOutTime ? (
+                  /* Punched in, not yet out — show Punch Out */
+                  <button
+                    type="button"
+                    disabled={punching}
+                    onClick={() => handleDirectPunch('OUT')}
+                    className={`flex-[1.2] px-3 py-2 rounded-xl border-0 bg-gradient-to-br from-red-500 to-red-600 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-xs transition-all ${
+                      punching ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer hover:opacity-95 active:scale-[0.99]'
+                    }`}
+                  >
+                    {punching ? <Loader2 size={13} className="animate-spin" /> : <Clock size={13} />}
+                    <span>Direct Punch Out</span>
+                  </button>
+                ) : canRePunchIn ? (
+                  /* Punched out + multi-punch allowed — show Re-Punch In */
+                  <button
+                    type="button"
+                    disabled={punching}
+                    onClick={() => handleDirectPunch('IN')}
+                    className={`flex-[1.2] px-3 py-2 rounded-xl border-0 bg-gradient-to-br from-violet-600 to-violet-700 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-xs transition-all ${
+                      punching ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer hover:opacity-95 active:scale-[0.99]'
+                    }`}
+                  >
+                    {punching ? <Loader2 size={13} className="animate-spin" /> : <Zap size={13} />}
+                    <span>Resume Duty</span>
+                  </button>
+                ) : (
+                  /* Punched out + single-punch — Shift done */
+                  <div className="flex-[1.2] px-3 py-2 rounded-xl bg-raised text-muted border border-solid border-line font-semibold text-xs flex items-center justify-center gap-1.5">
+                    <Check size={13} className="text-emerald-600" />
+                    <span>Shift Completed</span>
+                  </div>
+                )}
                 <button
                   type="button"
-                  disabled={punching}
-                  onClick={() => handleDirectPunch('IN')}
-                  style={{
-                    flex: 1.2,
-                    padding: '0.42rem',
-                    borderRadius: '7px',
-                    background: 'linear-gradient(135deg, #16a34a 0%, #15803d 100%)',
-                    color: '#ffffff',
-                    fontWeight: 700,
-                    fontSize: '0.78rem',
-                    border: 'none',
-                    cursor: punching ? 'not-allowed' : 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '0.3rem',
-                    boxShadow: '0 2px 4px rgba(22, 163, 74, 0.2)'
-                  }}
+                  onClick={() => onNavigate('attendance')}
+                  className="crm-saas-btn-secondary px-3 py-2 text-xs cursor-pointer inline-flex items-center gap-1"
+                  title="Open Full Punch Station"
                 >
-                  {punching ? <Loader2 size={13} className="animate-spin" /> : <Zap size={13} />}
-                  <span>Direct Punch In</span>
+                  <span>Station</span>
+                  <ArrowUpRight size={12} />
                 </button>
-              ) : !attOutTime ? (
-                /* Punched in, not yet out — show Punch Out */
-                <button
-                  type="button"
-                  disabled={punching}
-                  onClick={() => handleDirectPunch('OUT')}
-                  style={{
-                    flex: 1.2,
-                    padding: '0.42rem',
-                    borderRadius: '7px',
-                    background: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
-                    color: '#ffffff',
-                    fontWeight: 700,
-                    fontSize: '0.78rem',
-                    border: 'none',
-                    cursor: punching ? 'not-allowed' : 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '0.3rem',
-                    boxShadow: '0 2px 4px rgba(239, 68, 68, 0.2)'
-                  }}
-                >
-                  {punching ? <Loader2 size={13} className="animate-spin" /> : <Clock size={13} />}
-                  <span>Direct Punch Out</span>
-                </button>
-              ) : canRePunchIn ? (
-                /* Punched out + multi-punch allowed — show Re-Punch In (green) */
-                <button
-                  type="button"
-                  disabled={punching}
-                  onClick={() => handleDirectPunch('IN')}
-                  style={{
-                    flex: 1.2,
-                    padding: '0.42rem',
-                    borderRadius: '7px',
-                    background: 'linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%)',
-                    color: '#ffffff',
-                    fontWeight: 700,
-                    fontSize: '0.78rem',
-                    border: 'none',
-                    cursor: punching ? 'not-allowed' : 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '0.3rem',
-                    boxShadow: '0 2px 4px rgba(124, 58, 237, 0.25)'
-                  }}
-                >
-                  {punching ? <Loader2 size={13} className="animate-spin" /> : <Zap size={13} />}
-                  <span>Resume Duty</span>
-                </button>
-              ) : (
-                /* Punched out + single-punch — Shift done, grey */
-                <div style={{
-                  flex: 1.2,
-                  padding: '0.42rem',
-                  borderRadius: '7px',
-                  backgroundColor: 'var(--bg-primary, #f1f5f9)',
-                  color: 'var(--text-secondary, #64748b)',
-                  border: '1px solid var(--border-light, #e2e8f0)',
-                  fontWeight: 650,
-                  fontSize: '0.78rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.3rem'
-                }}>
-                  <Check size={13} color="#16a34a" />
-                  <span>Shift Completed</span>
-                </div>
-              )}
-              <button
-                type="button"
-                onClick={() => onNavigate('attendance')}
-                style={{
-                  padding: '0.42rem 0.65rem',
-                  borderRadius: '7px',
-                  background: 'none',
-                  border: '1px solid var(--border-light, #e2e8f0)',
-                  color: 'var(--text-secondary, #64748b)',
-                  fontWeight: 600,
-                  fontSize: '0.74rem',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.2rem'
-                }}
-                title="Open Full Punch Station"
-              >
-                <span>Station</span>
-                <ArrowUpRight size={12} />
-              </button>
-            </div>
+              </div>
 
-            {/* Quick Attendance Requests: Missing Punch & Apply Leave */}
-            <div className="spc-home-card-actions" style={{ marginTop: '0.35rem', display: 'flex', gap: '0.35rem' }}>
-              <button
-                type="button"
-                onClick={() => setIsMissingPunchModalOpen(true)}
-                style={{
-                  flex: 1,
-                  padding: '0.32rem 0.5rem',
-                  borderRadius: '7px',
-                  background: 'color-mix(in srgb, #f97316 12%, var(--bg-surface, #ffffff))',
-                  border: '1px solid color-mix(in srgb, #f97316 32%, transparent)',
-                  color: 'var(--spc-home-warning, #ea580c)',
-                  fontWeight: 650,
-                  fontSize: '0.73rem',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.28rem'
-                }}
-                title="Apply Missing Punch Regularization"
-              >
-                <FileText size={12} />
-                <span>Missing Punch</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsLeaveModalOpen(true)}
-                style={{
-                  flex: 1,
-                  padding: '0.32rem 0.5rem',
-                  borderRadius: '7px',
-                  background: 'color-mix(in srgb, #10b981 12%, var(--bg-surface, #ffffff))',
-                  border: '1px solid color-mix(in srgb, #10b981 32%, transparent)',
-                  color: 'var(--spc-home-success, #059669)',
-                  fontWeight: 650,
-                  fontSize: '0.73rem',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.28rem'
-                }}
-                title="Apply Leave"
-              >
-                <Calendar size={12} />
-                <span>Apply Leave</span>
-              </button>
+              {/* Quick Attendance Requests: Missing Punch & Apply Leave */}
+              <div className="spc-home-card-actions flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsMissingPunchModalOpen(true)}
+                  className="flex-1 px-2.5 py-1.5 rounded-lg bg-orange-500/10 hover:bg-orange-500/18 border border-solid border-orange-500/28 text-[var(--spc-home-warning,#ea580c)] font-semibold text-[11px] cursor-pointer flex items-center justify-center gap-1.5 transition-colors"
+                  title="Apply Missing Punch Regularization"
+                >
+                  <FileText size={12} />
+                  <span>Missing Punch</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsLeaveModalOpen(true)}
+                  className="flex-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/18 border border-solid border-emerald-500/28 text-[var(--spc-home-success,#059669)] font-semibold text-[11px] cursor-pointer flex items-center justify-center gap-1.5 transition-colors"
+                  title="Apply Leave"
+                >
+                  <Calendar size={12} />
+                  <span>Apply Leave</span>
+                </button>
+              </div>
             </div>
           </div>
         )}
 
         {/* Delegation Tasks Widget */}
         {isWidgetVisible('delegation_tasks_card') && (
-          <div style={{
-            background: 'var(--bg-surface, #ffffff)',
-            borderRadius: '11px',
-            border: '1px solid #0ea5e935',
-            padding: '0.7rem 0.8rem',
-            boxShadow: '0 2px 6px -1px rgba(0, 0, 0, 0.03)',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between'
-          }}>
+          <div className="crm-saas-card crm-saas-card-interactive p-4 flex flex-col justify-between gap-3 border-sky-500/25">
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                  <div style={{
-                    width: '26px', height: '26px', borderRadius: '7px',
-                    background: 'linear-gradient(135deg, #0ea5e922, #0ea5e940)',
-                    border: '1px solid #0ea5e950', color: '#0ea5e9',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center'
-                  }}>
-                    <Users size={14} />
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-500/15 to-sky-500/25 border border-solid border-sky-500/35 text-sky-500 flex items-center justify-center shrink-0">
+                    <Users size={15} />
                   </div>
-                  <h3 style={{ fontSize: '0.88rem', fontWeight: 700, margin: 0 }}>Delegation Tasks</h3>
+                  <h3 className="text-sm font-bold m-0 text-ink tracking-tight truncate">
+                    Delegation Tasks
+                  </h3>
                 </div>
-                <span style={{ fontSize: '0.67rem', fontWeight: 700, color: 'var(--spc-home-blue, #0284c7)', background: 'color-mix(in srgb, #0284c7 14%, var(--bg-surface, #ffffff))', padding: '1px 7px', borderRadius: '999px' }}>
+                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-solid border-sky-500/30 text-[var(--spc-home-blue,#0284c7)] bg-sky-500/12 whitespace-nowrap shrink-0 tracking-wide">
                   TASKS
                 </span>
               </div>
-              <p style={{ margin: '0.4rem 0 0 0', fontSize: '0.77rem', lineHeight: 1.35, color: 'var(--text-secondary, #64748b)' }}>
+              <p className="mt-2 mb-0 text-xs leading-relaxed text-muted">
                 View employee-to-employee delegation tasks, pending approvals, and upcoming deadlines.
               </p>
             </div>
-            <div className="spc-home-card-actions" style={{ marginTop: '0.55rem', display: 'flex', gap: '0.4rem' }}>
+            <div className="spc-home-card-actions pt-2.5 border-0 border-t border-solid border-line flex gap-2">
               <button
                 type="button"
                 onClick={() => setIsDelegationModalOpen(true)}
-                style={{
-                  flex: 1.2,
-                  padding: '0.42rem',
-                  borderRadius: '7px',
-                  background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
-                  color: '#ffffff',
-                  fontWeight: 700,
-                  fontSize: '0.78rem',
-                  border: 'none',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.3rem',
-                  boxShadow: '0 2px 4px rgba(2, 132, 199, 0.2)'
-                }}
+                className="flex-[1.2] px-3 py-2 rounded-xl border-0 bg-gradient-to-br from-sky-600 to-sky-700 text-white font-semibold text-xs cursor-pointer flex items-center justify-center gap-1.5 shadow-xs hover:opacity-95 active:scale-[0.99] transition-all"
               >
                 <Plus size={13} />
                 <span>Assign Task</span>
@@ -1815,19 +1474,7 @@ export default function WorkspaceHome({
               <button
                 type="button"
                 onClick={() => onNavigate('delegation')}
-                style={{
-                  padding: '0.42rem 0.65rem',
-                  borderRadius: '7px',
-                  background: 'none',
-                  border: '1px solid var(--border-light, #cbd5e1)',
-                  color: 'var(--text-secondary, #64748b)',
-                  fontWeight: 600,
-                  fontSize: '0.74rem',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.2rem'
-                }}
+                className="crm-saas-btn-secondary px-3 py-2 text-xs cursor-pointer inline-flex items-center gap-1"
                 title="Open Delegation Tasks Desk"
               >
                 <span>Tasks To Me</span>
@@ -1839,76 +1486,43 @@ export default function WorkspaceHome({
 
         {/* Order Delivery Pipeline Widget with Instant Punch Action */}
         {isWidgetVisible('order_pipeline_card') && (
-          <div style={{
-            background: 'var(--bg-surface, #ffffff)',
-            borderRadius: '11px',
-            border: '1px solid #2563eb35',
-            padding: '0.7rem 0.8rem',
-            boxShadow: '0 2px 6px -1px rgba(0, 0, 0, 0.03)',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between'
-          }}>
+          <div className="crm-saas-card crm-saas-card-interactive p-4 flex flex-col justify-between gap-3 border-blue-500/25">
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                  <div style={{
-                    width: '26px', height: '26px', borderRadius: '7px',
-                    background: 'linear-gradient(135deg, #2563eb22, #2563eb40)',
-                    border: '1px solid #2563eb50', color: '#2563eb',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center'
-                  }}>
-                    <Truck size={14} />
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-600/15 to-blue-600/25 border border-solid border-blue-600/35 text-blue-600 flex items-center justify-center shrink-0">
+                    <Truck size={15} />
                   </div>
-                  <h3 style={{ fontSize: '0.88rem', fontWeight: 700, margin: 0 }}>Order Pipeline</h3>
+                  <h3 className="text-sm font-bold m-0 text-ink tracking-tight truncate">
+                    Order Pipeline
+                  </h3>
                 </div>
                 <button
                   type="button"
-                  className="spc-home-header-pill"
+                  className="spc-home-header-pill text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-solid border-blue-600/30 text-[var(--spc-home-blue,#2563eb)] bg-blue-600/12 hover:bg-blue-600/20 cursor-pointer whitespace-nowrap shrink-0 tracking-wide transition-colors"
                   onClick={() => onNavigate('channel_ops', 'order_pipeline', 'ALL')}
                   title="Click to view All Pipeline Stages"
-                  style={{
-                    fontSize: '0.67rem',
-                    fontWeight: 700,
-                    color: 'var(--spc-home-blue, #2563eb)',
-                    background: 'color-mix(in srgb, #2563eb 13%, var(--bg-surface, #ffffff))',
-                    padding: '1px 7px',
-                    borderRadius: '999px',
-                    border: '1px solid color-mix(in srgb, #2563eb 30%, transparent)',
-                    cursor: 'pointer'
-                  }}
                 >
                   S01–S13 ↗
                 </button>
               </div>
-              <p style={{ margin: '0.4rem 0 0 0', fontSize: '0.77rem', lineHeight: 1.35, color: 'var(--text-secondary, #64748b)' }}>
+              <p className="mt-2 mb-0 text-xs leading-relaxed text-muted">
                 Track order confirmation, PI, balance payments, production status, and POD delivery.
               </p>
 
               {/* Direct Jump Stage Numbering as per access */}
-              <div style={{ marginTop: '0.42rem' }}>
-                <div style={{ fontSize: '0.66rem', fontWeight: 700, color: 'var(--text-secondary, #64748b)', marginBottom: '0.2rem', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                  <Zap size={10} style={{ color: 'var(--accent-color, #4f46e5)' }} />
-                  <span>Quick Jump Stage:</span>
+              <div className="mt-3">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted mb-1.5 flex items-center gap-1">
+                  <Zap size={10} className="text-blue-600" />
+                  <span>Quick Jump Stage</span>
                 </div>
-                <div className="spc-home-stage-row" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.22rem', alignItems: 'center' }}>
+                <div className="spc-home-stage-row flex flex-wrap gap-1.5 items-center">
                   {permittedOrderStages.map(stg => (
                     <button
                       key={stg.id}
                       type="button"
-                      className="spc-home-stage-chip"
+                      className="spc-home-stage-chip px-2 py-1 rounded-lg bg-blue-600/10 hover:bg-blue-600/18 border border-solid border-blue-600/28 text-[var(--spc-home-blue,#1d4ed8)] text-[11px] font-semibold tabular-nums cursor-pointer transition-all duration-150 hover:-translate-y-px hover:shadow-xs"
                       onClick={() => onNavigate('channel_ops', 'order_pipeline', stg.id)}
-                      style={{
-                        padding: '0.14rem 0.36rem',
-                        borderRadius: '5px',
-                        backgroundColor: '#2563eb12',
-                        border: '1px solid #2563eb30',
-                        color: 'var(--spc-home-blue, #1d4ed8)',
-                        fontSize: '0.68rem',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        transition: 'all 0.15s ease'
-                      }}
                       title={stg.label}
                     >
                       {stg.id}
@@ -1917,17 +1531,11 @@ export default function WorkspaceHome({
                 </div>
               </div>
             </div>
-            <div className="spc-home-card-actions" style={{ marginTop: '0.55rem', display: 'flex', gap: '0.4rem' }}>
+            <div className="spc-home-card-actions pt-2.5 border-0 border-t border-solid border-line flex gap-2">
               <button
                 type="button"
                 onClick={() => setIsOrderModalOpen(true)}
-                style={{
-                  flex: 1.2, padding: '0.4rem', borderRadius: '7px',
-                  background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
-                  color: '#ffffff', fontWeight: 700, fontSize: '0.78rem', border: 'none', cursor: 'pointer',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.3rem',
-                  boxShadow: '0 2px 4px rgba(37, 99, 235, 0.2)'
-                }}
+                className="flex-[1.2] px-3 py-2 rounded-xl border-0 bg-gradient-to-br from-blue-600 to-blue-700 text-white font-semibold text-xs cursor-pointer flex items-center justify-center gap-1.5 shadow-xs hover:opacity-95 active:scale-[0.99] transition-all"
               >
                 <Plus size={13} />
                 <span>Punch Order</span>
@@ -1935,12 +1543,7 @@ export default function WorkspaceHome({
               <button
                 type="button"
                 onClick={() => onNavigate('channel_ops', 'order_pipeline', 'ALL')}
-                style={{
-                  padding: '0.4rem 0.65rem', borderRadius: '7px',
-                  background: 'none', border: '1px solid var(--border-light, #e2e8f0)',
-                  color: 'var(--text-secondary, #64748b)', fontWeight: 600, fontSize: '0.74rem', cursor: 'pointer',
-                  display: 'flex', alignItems: 'center', gap: '0.2rem'
-                }}
+                className="crm-saas-btn-secondary px-3 py-2 text-xs cursor-pointer inline-flex items-center gap-1"
               >
                 <span>Pipeline</span>
                 <ArrowUpRight size={12} />
@@ -1951,76 +1554,43 @@ export default function WorkspaceHome({
 
         {/* Lead Data & Sales Pipeline Widget */}
         {isWidgetVisible('lead_data_card') && (
-          <div style={{
-            background: 'var(--bg-surface, #ffffff)',
-            borderRadius: '11px',
-            border: '1px solid #6366f135',
-            padding: '0.7rem 0.8rem',
-            boxShadow: '0 2px 6px -1px rgba(0, 0, 0, 0.03)',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between'
-          }}>
+          <div className="crm-saas-card crm-saas-card-interactive p-4 flex flex-col justify-between gap-3 border-indigo-500/25">
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                  <div style={{
-                    width: '26px', height: '26px', borderRadius: '7px',
-                    background: 'linear-gradient(135deg, #6366f122, #6366f140)',
-                    border: '1px solid #6366f150', color: '#6366f1',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center'
-                  }}>
-                    <Users size={14} />
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500/15 to-indigo-500/25 border border-solid border-indigo-500/35 text-indigo-500 flex items-center justify-center shrink-0">
+                    <Users size={15} />
                   </div>
-                  <h3 style={{ fontSize: '0.88rem', fontWeight: 700, margin: 0 }}>Lead Data & Pipeline</h3>
+                  <h3 className="text-sm font-bold m-0 text-ink tracking-tight truncate">
+                    Lead Data & Pipeline
+                  </h3>
                 </div>
                 <button
                   type="button"
-                  className="spc-home-header-pill"
+                  className="spc-home-header-pill text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-solid border-indigo-500/30 text-[var(--spc-home-violet,#4f46e5)] bg-indigo-500/12 hover:bg-indigo-500/20 cursor-pointer whitespace-nowrap shrink-0 tracking-wide transition-colors"
                   onClick={() => onNavigate('leads', null, 'all_leads')}
                   title="Click to view All Leads"
-                  style={{
-                    fontSize: '0.67rem',
-                    fontWeight: 700,
-                    color: 'var(--spc-home-violet, #4f46e5)',
-                    background: 'color-mix(in srgb, #4f46e5 13%, var(--bg-surface, #ffffff))',
-                    padding: '1px 7px',
-                    borderRadius: '999px',
-                    border: '1px solid color-mix(in srgb, #4f46e5 30%, transparent)',
-                    cursor: 'pointer'
-                  }}
                 >
                   ALL LEADS ↗
                 </button>
               </div>
-              <p style={{ margin: '0.4rem 0 0 0', fontSize: '0.77rem', lineHeight: 1.35, color: 'var(--text-secondary, #64748b)' }}>
+              <p className="mt-2 mb-0 text-xs leading-relaxed text-muted">
                 Access live CRM leads, stage-wise sales conversions (01–08), customer interactions, and follow-ups.
               </p>
 
               {/* Direct Jump Stage Numbering as per access */}
-              <div style={{ marginTop: '0.42rem' }}>
-                <div style={{ fontSize: '0.66rem', fontWeight: 700, color: 'var(--text-secondary, #64748b)', marginBottom: '0.2rem', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                  <Zap size={10} style={{ color: 'var(--accent-color, #4f46e5)' }} />
-                  <span>Quick Jump Stage:</span>
+              <div className="mt-3">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted mb-1.5 flex items-center gap-1">
+                  <Zap size={10} className="text-indigo-500" />
+                  <span>Quick Jump Stage</span>
                 </div>
-                <div className="spc-home-stage-row" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.22rem', alignItems: 'center' }}>
+                <div className="spc-home-stage-row flex flex-wrap gap-1.5 items-center">
                   {permittedLeadStages.map(stg => (
                     <button
                       key={stg.id}
                       type="button"
-                      className="spc-home-stage-chip"
+                      className="spc-home-stage-chip px-2 py-1 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/18 border border-solid border-indigo-500/28 text-[var(--spc-home-violet,#4f46e5)] text-[11px] font-semibold tabular-nums cursor-pointer transition-all duration-150 hover:-translate-y-px hover:shadow-xs"
                       onClick={() => onNavigate('leads', null, stg.fullStage)}
-                      style={{
-                        padding: '0.14rem 0.36rem',
-                        borderRadius: '5px',
-                        backgroundColor: '#6366f112',
-                        border: '1px solid #6366f130',
-                        color: 'var(--spc-home-violet, #4f46e5)',
-                        fontSize: '0.68rem',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        transition: 'all 0.15s ease'
-                      }}
                       title={stg.fullStage}
                     >
                       {stg.id}
@@ -2029,17 +1599,11 @@ export default function WorkspaceHome({
                 </div>
               </div>
             </div>
-            <div className="spc-home-card-actions" style={{ marginTop: '0.55rem', display: 'flex', gap: '0.4rem' }}>
+            <div className="spc-home-card-actions pt-2.5 border-0 border-t border-solid border-line flex gap-2">
               <button
                 type="button"
                 onClick={() => onNavigate('leads', null, 'all_leads')}
-                style={{
-                  flex: 1.2, padding: '0.4rem', borderRadius: '7px',
-                  background: 'linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)',
-                  color: '#ffffff', fontWeight: 700, fontSize: '0.78rem', border: 'none', cursor: 'pointer',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.3rem',
-                  boxShadow: '0 2px 4px rgba(99, 102, 241, 0.2)'
-                }}
+                className="flex-[1.2] px-3 py-2 rounded-xl border-0 bg-gradient-to-br from-indigo-500 to-indigo-600 text-white font-semibold text-xs cursor-pointer flex items-center justify-center gap-1.5 shadow-xs hover:opacity-95 active:scale-[0.99] transition-all"
               >
                 <span>View Lead Table</span>
                 <ArrowUpRight size={13} />
@@ -2048,12 +1612,7 @@ export default function WorkspaceHome({
                 <button
                   type="button"
                   onClick={() => setIsLeadModalOpen(true)}
-                  style={{
-                    padding: '0.4rem 0.65rem', borderRadius: '7px',
-                    background: 'none', border: '1px solid var(--border-light, #e2e8f0)',
-                    color: 'var(--text-secondary, #64748b)', fontWeight: 600, fontSize: '0.74rem', cursor: 'pointer',
-                    display: 'flex', alignItems: 'center', gap: '0.2rem'
-                  }}
+                  className="crm-saas-btn-secondary px-3 py-2 text-xs cursor-pointer inline-flex items-center gap-1"
                 >
                   <Plus size={12} />
                   <span>Add</span>
@@ -2065,76 +1624,43 @@ export default function WorkspaceHome({
 
         {/* Complaints Widget with Instant Ticket Action */}
         {isWidgetVisible('complaints_card') && (
-          <div style={{
-            background: 'var(--bg-surface, #ffffff)',
-            borderRadius: '11px',
-            border: '1px solid #ef444435',
-            padding: '0.7rem 0.8rem',
-            boxShadow: '0 2px 6px -1px rgba(0, 0, 0, 0.03)',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between'
-          }}>
+          <div className="crm-saas-card crm-saas-card-interactive p-4 flex flex-col justify-between gap-3 border-red-500/25">
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                  <div style={{
-                    width: '26px', height: '26px', borderRadius: '7px',
-                    background: 'linear-gradient(135deg, #ef444422, #ef444440)',
-                    border: '1px solid #ef444450', color: '#ef4444',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center'
-                  }}>
-                    <AlertTriangle size={14} />
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-red-500/15 to-red-500/25 border border-solid border-red-500/35 text-red-500 flex items-center justify-center shrink-0">
+                    <AlertTriangle size={15} />
                   </div>
-                  <h3 style={{ fontSize: '0.88rem', fontWeight: 700, margin: 0 }}>Complaint Desk</h3>
+                  <h3 className="text-sm font-bold m-0 text-ink tracking-tight truncate">
+                    Complaint Desk
+                  </h3>
                 </div>
                 <button
                   type="button"
-                  className="spc-home-header-pill"
+                  className="spc-home-header-pill text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-solid border-red-500/30 text-[var(--spc-home-danger,#dc2626)] bg-red-500/12 hover:bg-red-500/20 cursor-pointer whitespace-nowrap shrink-0 tracking-wide transition-colors"
                   onClick={() => onNavigate('channel_ops', 'complaints', 'ALL')}
                   title="Click to view All Complaints"
-                  style={{
-                    fontSize: '0.67rem',
-                    fontWeight: 700,
-                    color: 'var(--spc-home-danger, #dc2626)',
-                    background: 'color-mix(in srgb, #dc2626 13%, var(--bg-surface, #ffffff))',
-                    padding: '1px 7px',
-                    borderRadius: '999px',
-                    border: '1px solid color-mix(in srgb, #dc2626 30%, transparent)',
-                    cursor: 'pointer'
-                  }}
                 >
                   C01–C06 ↗
                 </button>
               </div>
-              <p style={{ margin: '0.4rem 0 0 0', fontSize: '0.77rem', lineHeight: 1.35, color: 'var(--text-secondary, #64748b)' }}>
+              <p className="mt-2 mb-0 text-xs leading-relaxed text-muted">
                 Ticket triage, root-cause RCA, service engineer deputation and OTP closure.
               </p>
 
               {/* Direct Jump Stage Numbering as per access */}
-              <div style={{ marginTop: '0.42rem' }}>
-                <div style={{ fontSize: '0.66rem', fontWeight: 700, color: 'var(--text-secondary, #64748b)', marginBottom: '0.2rem', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                  <Zap size={10} style={{ color: 'var(--accent-color, #4f46e5)' }} />
-                  <span>Quick Jump Stage:</span>
+              <div className="mt-3">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted mb-1.5 flex items-center gap-1">
+                  <Zap size={10} className="text-red-500" />
+                  <span>Quick Jump Stage</span>
                 </div>
-                <div className="spc-home-stage-row" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.22rem', alignItems: 'center' }}>
+                <div className="spc-home-stage-row flex flex-wrap gap-1.5 items-center">
                   {permittedComplaintStages.map(stg => (
                     <button
                       key={stg.id}
                       type="button"
-                      className="spc-home-stage-chip"
+                      className="spc-home-stage-chip px-2 py-1 rounded-lg bg-red-500/10 hover:bg-red-500/18 border border-solid border-red-500/28 text-[var(--spc-home-danger,#dc2626)] text-[11px] font-semibold tabular-nums cursor-pointer transition-all duration-150 hover:-translate-y-px hover:shadow-xs"
                       onClick={() => onNavigate('channel_ops', 'complaints', stg.id)}
-                      style={{
-                        padding: '0.14rem 0.36rem',
-                        borderRadius: '5px',
-                        backgroundColor: '#ef444412',
-                        border: '1px solid #ef444430',
-                        color: 'var(--spc-home-danger, #dc2626)',
-                        fontSize: '0.68rem',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        transition: 'all 0.15s ease'
-                      }}
                       title={stg.label}
                     >
                       {stg.id}
@@ -2143,17 +1669,11 @@ export default function WorkspaceHome({
                 </div>
               </div>
             </div>
-            <div className="spc-home-card-actions" style={{ marginTop: '0.55rem', display: 'flex', gap: '0.4rem' }}>
+            <div className="spc-home-card-actions pt-2.5 border-0 border-t border-solid border-line flex gap-2">
               <button
                 type="button"
                 onClick={() => setIsComplaintModalOpen(true)}
-                style={{
-                  flex: 1.2, padding: '0.4rem', borderRadius: '7px',
-                  background: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
-                  color: '#ffffff', fontWeight: 700, fontSize: '0.78rem', border: 'none', cursor: 'pointer',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.3rem',
-                  boxShadow: '0 2px 4px rgba(239, 68, 68, 0.2)'
-                }}
+                className="flex-[1.2] px-3 py-2 rounded-xl border-0 bg-gradient-to-br from-red-500 to-red-600 text-white font-semibold text-xs cursor-pointer flex items-center justify-center gap-1.5 shadow-xs hover:opacity-95 active:scale-[0.99] transition-all"
               >
                 <Plus size={13} />
                 <span>Log Ticket</span>
@@ -2161,12 +1681,7 @@ export default function WorkspaceHome({
               <button
                 type="button"
                 onClick={() => onNavigate('channel_ops', 'complaints', 'ALL')}
-                style={{
-                  padding: '0.4rem 0.65rem', borderRadius: '7px',
-                  background: 'none', border: '1px solid var(--border-light, #e2e8f0)',
-                  color: 'var(--text-secondary, #64748b)', fontWeight: 600, fontSize: '0.74rem', cursor: 'pointer',
-                  display: 'flex', alignItems: 'center', gap: '0.2rem'
-                }}
+                className="crm-saas-btn-secondary px-3 py-2 text-xs cursor-pointer inline-flex items-center gap-1"
               >
                 <span>Desk</span>
                 <ArrowUpRight size={12} />
@@ -2177,76 +1692,43 @@ export default function WorkspaceHome({
 
         {/* Recruitment Widget */}
         {isWidgetVisible('recruitment_card') && (
-          <div style={{
-            background: 'var(--bg-surface, #ffffff)',
-            borderRadius: '11px',
-            border: '1px solid #ec489935',
-            padding: '0.7rem 0.8rem',
-            boxShadow: '0 2px 6px -1px rgba(0, 0, 0, 0.03)',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between'
-          }}>
+          <div className="crm-saas-card crm-saas-card-interactive p-4 flex flex-col justify-between gap-3 border-pink-500/25">
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                  <div style={{
-                    width: '26px', height: '26px', borderRadius: '7px',
-                    background: 'linear-gradient(135deg, #ec489922, #ec489940)',
-                    border: '1px solid #ec489950', color: '#ec4899',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center'
-                  }}>
-                    <UserPlus size={14} />
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-pink-500/15 to-pink-500/25 border border-solid border-pink-500/35 text-pink-500 flex items-center justify-center shrink-0">
+                    <UserPlus size={15} />
                   </div>
-                  <h3 style={{ fontSize: '0.88rem', fontWeight: 700, margin: 0 }}>Recruitment Hub</h3>
+                  <h3 className="text-sm font-bold m-0 text-ink tracking-tight truncate">
+                    Recruitment Hub
+                  </h3>
                 </div>
                 <button
                   type="button"
-                  className="spc-home-header-pill"
+                  className="spc-home-header-pill text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-solid border-pink-500/30 text-[var(--spc-home-pink,#db2777)] bg-pink-500/12 hover:bg-pink-500/20 cursor-pointer whitespace-nowrap shrink-0 tracking-wide transition-colors"
                   onClick={() => onNavigate('recruiter', null, 'dashboard')}
                   title="Click to view Recruiter Dashboard"
-                  style={{
-                    fontSize: '0.67rem',
-                    fontWeight: 700,
-                    color: 'var(--spc-home-pink, #db2777)',
-                    background: 'color-mix(in srgb, #db2777 13%, var(--bg-surface, #ffffff))',
-                    padding: '1px 7px',
-                    borderRadius: '999px',
-                    border: '1px solid color-mix(in srgb, #db2777 30%, transparent)',
-                    cursor: 'pointer'
-                  }}
                 >
                   S00–S12 ↗
                 </button>
               </div>
-              <p style={{ margin: '0.4rem 0 0 0', fontSize: '0.77rem', lineHeight: 1.35, color: 'var(--text-secondary, #64748b)' }}>
+              <p className="mt-2 mb-0 text-xs leading-relaxed text-muted">
                 Candidate interview stages, shortlist evaluations, LOI letters and onboardings.
               </p>
 
               {/* Direct Jump Stage Numbering as per access */}
-              <div style={{ marginTop: '0.42rem' }}>
-                <div style={{ fontSize: '0.66rem', fontWeight: 700, color: 'var(--text-secondary, #64748b)', marginBottom: '0.2rem', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                  <Zap size={10} style={{ color: 'var(--accent-color, #4f46e5)' }} />
-                  <span>Quick Jump Stage:</span>
+              <div className="mt-3">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted mb-1.5 flex items-center gap-1">
+                  <Zap size={10} className="text-pink-500" />
+                  <span>Quick Jump Stage</span>
                 </div>
-                <div className="spc-home-stage-row" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.22rem', alignItems: 'center' }}>
+                <div className="spc-home-stage-row flex flex-wrap gap-1.5 items-center">
                   {permittedRecruiterStages.map(stg => (
                     <button
                       key={stg.id}
                       type="button"
-                      className="spc-home-stage-chip"
+                      className="spc-home-stage-chip px-2 py-1 rounded-lg bg-pink-500/10 hover:bg-pink-500/18 border border-solid border-pink-500/28 text-[var(--spc-home-pink,#db2777)] text-[11px] font-semibold tabular-nums cursor-pointer transition-all duration-150 hover:-translate-y-px hover:shadow-xs"
                       onClick={() => onNavigate('recruiter', null, stg.id)}
-                      style={{
-                        padding: '0.14rem 0.36rem',
-                        borderRadius: '5px',
-                        backgroundColor: '#ec489912',
-                        border: '1px solid #ec489930',
-                        color: 'var(--spc-home-pink, #db2777)',
-                        fontSize: '0.68rem',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        transition: 'all 0.15s ease'
-                      }}
                       title={stg.label}
                     >
                       {stg.id}
@@ -2255,16 +1737,11 @@ export default function WorkspaceHome({
                 </div>
               </div>
             </div>
-            <div className="spc-home-card-actions" style={{ marginTop: '0.55rem', display: 'flex', gap: '0.4rem' }}>
+            <div className="spc-home-card-actions pt-2.5 border-0 border-t border-solid border-line flex gap-2">
               <button
                 type="button"
                 onClick={() => onNavigate('recruiter', null, 'dashboard')}
-                style={{
-                  flex: 1, padding: '0.4rem', borderRadius: '7px',
-                  background: 'linear-gradient(135deg, #ec4899 0%, #db2777 100%)',
-                  color: '#ffffff', fontWeight: 700, fontSize: '0.78rem', border: 'none', cursor: 'pointer',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.3rem'
-                }}
+                className="flex-1 px-3 py-2 rounded-xl border-0 bg-gradient-to-br from-pink-500 to-pink-600 text-white font-semibold text-xs cursor-pointer flex items-center justify-center gap-1.5 shadow-xs hover:opacity-95 active:scale-[0.99] transition-all"
               >
                 <span>Recruiter Pipeline</span>
                 <ArrowUpRight size={13} />
@@ -2569,29 +2046,23 @@ export default function WorkspaceHome({
           return (
             <div
               key={card.id}
-              style={{
-                background: 'var(--bg-surface, #ffffff)',
-                borderRadius: '11px',
-                border: `1px solid ${cardColor}40`,
-                padding: '0.7rem 0.8rem',
-                boxShadow: '0 2px 6px -1px rgba(0, 0, 0, 0.03)',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between'
-              }}
+              className="crm-saas-card crm-saas-card-interactive p-4 flex flex-col justify-between gap-3"
+              style={{ borderColor: `${cardColor}40` }}
             >
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
-                    <div style={{
-                      width: '26px', height: '26px', borderRadius: '7px',
-                      background: `linear-gradient(135deg, ${cardColor}22, ${cardColor}40)`,
-                      border: `1px solid ${cardColor}50`, color: cardColor,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0
-                    }}>
-                      <Sparkles size={14} />
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div
+                      className="w-8 h-8 rounded-xl border border-solid flex items-center justify-center shrink-0"
+                      style={{
+                        background: `linear-gradient(135deg, ${cardColor}1c, ${cardColor}33)`,
+                        borderColor: `${cardColor}45`,
+                        color: cardColor
+                      }}
+                    >
+                      <Sparkles size={15} />
                     </div>
-                    <h3 style={{ fontSize: '0.88rem', fontWeight: 700, margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <h3 className="text-sm font-bold m-0 text-ink tracking-tight truncate">
                       {card.title}
                     </h3>
                   </div>
@@ -2599,10 +2070,11 @@ export default function WorkspaceHome({
                     type="button"
                     onClick={() => openCustomize('custom')}
                     title="Edit custom card"
+                    className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-solid cursor-pointer whitespace-nowrap shrink-0 tracking-wide transition-opacity hover:opacity-85"
                     style={{
-                      display: 'inline-flex', alignItems: 'center', gap: '0.2rem',
-                      fontSize: '0.65rem', fontWeight: 700, padding: '1px 6px', borderRadius: '999px',
-                      background: `${cardColor}14`, color: cardColor, border: `1px solid ${cardColor}30`, cursor: 'pointer'
+                      background: `${cardColor}14`,
+                      color: cardColor,
+                      borderColor: `${cardColor}30`
                     }}
                   >
                     <Edit3 size={10} />
@@ -2610,25 +2082,24 @@ export default function WorkspaceHome({
                   </button>
                 </div>
                 {card.description && (
-                  <p style={{ margin: '0.35rem 0 0 0', fontSize: '0.75rem', lineHeight: 1.35, color: 'var(--text-secondary, #64748b)' }}>
+                  <p className="mt-2 mb-0 text-xs leading-relaxed text-muted">
                     {card.description}
                   </p>
                 )}
 
                 {cardShortcuts.length > 0 && (
-                  <div className="spc-home-stage-row" style={{ marginTop: '0.45rem', display: 'flex', flexWrap: 'wrap', gap: '0.26rem' }}>
+                  <div className="spc-home-stage-row mt-3 flex flex-wrap gap-1.5">
                     {cardShortcuts.map(sc => (
                       <button
                         key={sc.id}
                         type="button"
-                        className="spc-home-stage-chip"
+                        className="spc-home-stage-chip inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-solid text-[11px] font-semibold cursor-pointer transition-all duration-150 hover:-translate-y-px hover:shadow-xs"
                         onClick={() => onNavigate(sc.tab, sc.subTab, sc.stage)}
                         title={sc.isModuleRoot ? sc.label : `${sc.moduleLabel} → ${sc.label}`}
                         style={{
-                          display: 'inline-flex', alignItems: 'center', gap: '0.22rem',
-                          padding: '0.18rem 0.46rem', borderRadius: '6px',
-                          backgroundColor: `${cardColor}12`, border: `1px solid ${cardColor}30`,
-                          color: cardColor, fontSize: '0.69rem', fontWeight: 700, cursor: 'pointer'
+                          backgroundColor: `${cardColor}12`,
+                          borderColor: `${cardColor}30`,
+                          color: cardColor
                         }}
                       >
                         <span>{sc.label}</span>
@@ -2640,19 +2111,17 @@ export default function WorkspaceHome({
               </div>
 
               {cardActions.length > 0 && (
-                <div className="spc-home-card-actions" style={{ marginTop: '0.55rem', display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
+                <div className="spc-home-card-actions pt-2.5 border-0 border-t border-solid border-line flex flex-wrap gap-2">
                   {cardActions.map(act => (
                     <button
                       key={act.id}
                       type="button"
                       onClick={() => triggerActionById(act.id)}
+                      className="flex-[1_1_110px] px-3 py-2 rounded-xl border border-solid font-semibold text-xs cursor-pointer inline-flex items-center justify-center gap-1.5 transition-all hover:-translate-y-px hover:shadow-xs"
                       style={{
-                        flex: '1 1 110px',
-                        padding: '0.36rem 0.55rem', borderRadius: '7px',
-                        backgroundColor: act.bg, border: `1px solid ${act.border}`,
-                        color: `color-mix(in srgb, ${act.tint} 45%, var(--spc-home-text))`,
-                        fontWeight: 700, fontSize: '0.74rem', cursor: 'pointer',
-                        display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.28rem'
+                        backgroundColor: act.bg,
+                        borderColor: act.border,
+                        color: `color-mix(in srgb, ${act.tint} 45%, var(--spc-home-text))`
                       }}
                     >
                       {renderActionIcon(act.icon, 12)}
@@ -2667,33 +2136,20 @@ export default function WorkspaceHome({
 
         {/* Helpful Empty State when user clears all cards */}
         {visibleWidgets.length === 0 && (homePrefs.customCards || []).length === 0 && (
-          <div style={{
-            gridColumn: '1 / -1',
-            padding: '1.5rem 1rem',
-            borderRadius: '11px',
-            border: '1.5px dashed var(--border-light, #cbd5e1)',
-            background: 'var(--bg-surface, #ffffff)',
-            textAlign: 'center',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: '0.5rem'
-          }}>
-            <span style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--spc-home-text)' }}>
+          <div className="col-span-full py-10 px-6 rounded-2xl border-2 border-dashed border-line bg-surface text-center flex flex-col items-center gap-2.5">
+            <div className="w-11 h-11 rounded-2xl bg-accent/10 border border-solid border-accent/25 text-accent flex items-center justify-center">
+              <Sparkles size={20} />
+            </div>
+            <span className="text-sm font-bold text-ink">
               Your Home cards grid is empty
             </span>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary, #64748b)' }}>
+            <span className="text-xs text-muted max-w-md leading-relaxed">
               Add any permitted module card, sub-tab shortcut, or create your own custom card.
             </span>
             <button
               type="button"
               onClick={() => openCustomize('cards')}
-              style={{
-                display: 'inline-flex', alignItems: 'center', gap: '0.35rem',
-                padding: '0.4rem 0.85rem', borderRadius: '8px',
-                background: 'var(--accent-color, #4f46e5)', color: '#ffffff',
-                border: 'none', fontWeight: 700, fontSize: '0.76rem', cursor: 'pointer'
-              }}
+              className="crm-saas-btn-primary mt-1 px-4 py-2 text-xs cursor-pointer inline-flex items-center gap-1.5"
             >
               <Plus size={14} />
               <span>Add Cards to Home</span>

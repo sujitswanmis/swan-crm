@@ -96,12 +96,12 @@ function QuickPopoverTable({ children }) {
   return (
     <div ref={wrapperRef} className="qai-table-card">
       <div className="qai-table-bar">
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontWeight: 700, fontSize: '0.72rem' }}>
-          <Table2 size={13} color="var(--accent-color)" /> Table
+        <span className="inline-flex items-center gap-1 font-bold text-xs text-ink">
+          <Table2 size={13} className="text-accent" /> Table
         </span>
-        <div style={{ display: 'flex', gap: '0.3rem' }}>
+        <div className="flex items-center gap-1.5">
           <button type="button" data-flat="true" onClick={handleCopyTable} className="qai-mini-btn">
-            {copied ? <Check size={11} color="#10b981" /> : <Copy size={11} />}
+            {copied ? <Check size={11} className="text-emerald-500" /> : <Copy size={11} />}
             {copied ? 'Copied' : 'Copy Table'}
           </button>
           <button type="button" data-flat="true" onClick={handleExportCsv} className="qai-mini-btn">
@@ -636,20 +636,22 @@ export default function GlobalQuickAiCommand({
   const pageChip = getPageAwareSummaryChip(activeTab);
 
   return (
-    <div ref={containerRef} className="qai-root" style={{ position: 'relative', flexShrink: 0 }}>
+    <div ref={containerRef} className="qai-root relative shrink-0">
       <style>{`
-        .qai-popover .markdown-body { font-size: 0.85rem; line-height: 1.55; color: var(--text-primary); }
-        .qai-popover .markdown-body h3, .qai-popover .markdown-body h4 { font-size: 0.9rem; font-weight: 700; margin: 0.65rem 0 0.35rem 0; }
-        .qai-popover .markdown-body p { margin: 0.3rem 0; }
-        .qai-popover .markdown-body ul, .qai-popover .markdown-body ol { margin: 0.3rem 0 0.5rem 0; padding-left: 1.2rem; }
-        .qai-table-card { margin: 0.55rem 0; border: 1px solid var(--border-light); border-radius: 10px; overflow: hidden; background: var(--bg-surface); }
-        .qai-table-bar { display: flex; align-items: center; justify-content: space-between; padding: 0.35rem 0.6rem; background: var(--bg-primary); border-bottom: 1px solid var(--border-light); }
-        .qai-table-scroll { max-height: 220px; overflow: auto; }
-        .qai-table-scroll table { width: 100%; border-collapse: collapse; font-size: 0.76rem; }
-        .qai-table-scroll th { position: sticky; top: 0; background: var(--bg-primary); padding: 0.4rem 0.55rem; text-align: left; font-weight: 700; border-bottom: 1px solid var(--border-light); white-space: nowrap; }
-        .qai-table-scroll td { padding: 0.35rem 0.55rem; border-bottom: 1px solid var(--border-light); vertical-align: top; }
-        .qai-mini-btn { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.2rem 0.48rem; border-radius: 6px; border: 1px solid var(--border-light); background: var(--bg-surface); color: var(--text-secondary); font-size: 0.7rem; font-weight: 600; cursor: pointer; }
-        .qai-mini-btn:hover { color: var(--text-primary); border-color: var(--accent-color); }
+        @layer components {
+          .qai-popover .markdown-body { font-size: 0.85rem; line-height: 1.55; color: var(--text-primary); }
+          .qai-popover .markdown-body h3, .qai-popover .markdown-body h4 { font-size: 0.9rem; font-weight: 700; margin: 0.65rem 0 0.35rem 0; }
+          .qai-popover .markdown-body p { margin: 0.3rem 0; }
+          .qai-popover .markdown-body ul, .qai-popover .markdown-body ol { margin: 0.3rem 0 0.5rem 0; padding-left: 1.2rem; }
+          .qai-table-card { margin: 0.55rem 0; border: 1px solid var(--border-light); border-radius: 10px; overflow: hidden; background: var(--bg-surface); }
+          .qai-table-bar { display: flex; align-items: center; justify-content: space-between; padding: 0.35rem 0.6rem; background: var(--bg-primary); border-bottom: 1px solid var(--border-light); }
+          .qai-table-scroll { max-height: 220px; overflow: auto; }
+          .qai-table-scroll table { width: 100%; border-collapse: collapse; font-size: 0.76rem; }
+          .qai-table-scroll th { position: sticky; top: 0; background: var(--bg-primary); padding: 0.4rem 0.55rem; text-align: left; font-weight: 700; border-bottom: 1px solid var(--border-light); white-space: nowrap; }
+          .qai-table-scroll td { padding: 0.35rem 0.55rem; border-bottom: 1px solid var(--border-light); vertical-align: top; }
+          .qai-mini-btn { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.2rem 0.48rem; border-radius: 6px; border: 1px solid var(--border-light); background: var(--bg-surface); color: var(--text-secondary); font-size: 0.7rem; font-weight: 600; cursor: pointer; }
+          .qai-mini-btn:hover { color: var(--text-primary); border-color: var(--accent-color); }
+        }
       `}</style>
 
       {/* Top Bar Quick AI Voice Button */}
@@ -657,20 +659,18 @@ export default function GlobalQuickAiCommand({
         ref={triggerBtnRef}
         type="button"
         onClick={togglePopover}
-        className="header-icon-btn w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer relative transition shadow-xs"
+        className={`header-icon-btn w-9 h-9 rounded-xl border border-solid flex items-center justify-center cursor-pointer relative transition shadow-xs ${
+          isListening
+            ? 'border-red-500 bg-red-500 text-white'
+            : isOpen
+              ? 'border-line bg-raised text-accent'
+              : 'border-line bg-surface text-ink hover:bg-raised'
+        }`}
         data-open={isOpen ? 'true' : undefined}
-        style={{
-          border: isListening ? '1px solid #ef4444' : '1px solid var(--border-light)',
-          backgroundColor: isListening ? '#ef4444' : (isOpen ? 'var(--nav-active-bg)' : 'var(--bg-surface)'),
-          color: isListening ? '#ffffff' : (isOpen ? 'var(--accent-color)' : 'var(--text-primary)')
-        }}
         title="Quick AI Voice Command & Summary (Alt + A)"
       >
         {isListening ? <MicOff size={17} /> : <Mic size={17} />}
-        <span
-          style={{ borderColor: 'var(--bg-surface)' }}
-          className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-violet-500 text-white flex items-center justify-center border-2 pointer-events-none"
-        >
+        <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-violet-500 text-white flex items-center justify-center border-2 border-solid border-surface pointer-events-none">
           <Sparkles size={8} />
         </span>
       </button>
@@ -678,18 +678,17 @@ export default function GlobalQuickAiCommand({
       {/* Floating Quick AI Popover */}
       {isOpen && (
         <div
-          className="qai-popover fixed bg-surface border border-line rounded-2xl shadow-2xl z-[9500] flex flex-col overflow-hidden"
+          className={`qai-popover crm-saas-modal fixed z-[9500] flex flex-col overflow-hidden max-w-[calc(100vw-20px)] ${
+            isMobile ? 'left-2.5 right-2.5 w-auto' : 'left-auto w-[460px]'
+          }`}
           style={{
             top: `${popoverPos.top}px`,
-            right: isMobile ? '10px' : `${popoverPos.right}px`,
-            left: isMobile ? '10px' : 'auto',
-            width: isMobile ? 'auto' : '460px',
-            maxWidth: 'calc(100vw - 20px)',
+            ...(isMobile ? {} : { right: `${popoverPos.right}px` }),
             maxHeight: `${popoverPos.maxHeight}px`
           }}
         >
           {/* Header */}
-          <div className="flex items-center justify-between px-3.5 py-2.5 bg-canvas border-b border-line gap-2">
+          <div className="flex items-center justify-between px-3.5 py-2.5 bg-canvas border-b border-solid border-line gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <div className="w-7 h-7 rounded-lg bg-violet-500 text-white flex items-center justify-center shrink-0">
                 <Bot size={15} />
@@ -719,8 +718,9 @@ export default function GlobalQuickAiCommand({
                   }
                 }}
                 title={isLiveVoiceMode ? 'Voice Reply ON (Click to mute)' : 'Enable Spoken Voice Reply'}
-                className="qai-mini-btn"
-                style={isLiveVoiceMode ? { background: '#ef4444', color: '#fff', borderColor: '#ef4444' } : undefined}
+                className={`qai-mini-btn border border-solid ${
+                  isLiveVoiceMode ? 'bg-red-500 text-white border-red-500 hover:text-white hover:border-red-600' : ''
+                }`}
               >
                 <AudioLines size={12} />
                 <span>{isLiveVoiceMode ? 'Voice ON' : 'Voice'}</span>
@@ -730,7 +730,7 @@ export default function GlobalQuickAiCommand({
                   type="button"
                   onClick={() => { stopAudio(); setQuickMessages([]); }}
                   title="Clear quick messages"
-                  className="qai-mini-btn"
+                  className="qai-mini-btn border border-solid"
                 >
                   <Trash2 size={12} />
                 </button>
@@ -739,7 +739,7 @@ export default function GlobalQuickAiCommand({
                 type="button"
                 onClick={handleOpenInFullChat}
                 title="Open in Full AI Chat"
-                className="qai-mini-btn"
+                className="qai-mini-btn border border-solid"
               >
                 <ExternalLink size={12} /> Full Chat
               </button>
@@ -747,7 +747,7 @@ export default function GlobalQuickAiCommand({
                 type="button"
                 onClick={closePopover}
                 aria-label="Close quick AI assistant"
-                className="p-1 text-muted hover:text-ink cursor-pointer flex items-center rounded"
+                className="border-0 bg-transparent p-1 text-muted hover:text-ink cursor-pointer flex items-center rounded transition"
                 title="Close (Esc)"
               >
                 <X size={16} />
@@ -757,32 +757,32 @@ export default function GlobalQuickAiCommand({
 
           {/* Live Call Safety Notice */}
           {callPausedMic && (
-            <div className="px-3.5 py-1.5 bg-amber-500/15 border-b border-amber-500/30 text-xs text-amber-700 dark:text-amber-400 font-semibold flex items-center gap-1.5">
+            <div className="px-3.5 py-1.5 bg-amber-500/15 border-b border-solid border-amber-500/30 text-xs text-amber-700 dark:text-amber-400 font-semibold flex items-center gap-1.5">
               <PhoneCall size={13} className="shrink-0" />
               <span>Live call active — mic paused to protect your call. Type below.</span>
             </div>
           )}
 
           {/* Quick Chips (Assign Task / Add Planner / Call / Page Summary) */}
-          <div className="flex gap-1.5 px-3 py-2 border-b border-line overflow-x-auto shrink-0">
+          <div className="flex gap-1.5 px-3 py-2 border-b border-solid border-line overflow-x-auto shrink-0">
             <button
               type="button"
               onClick={() => applyQuickPrefix('Assign delegation task to ')}
-              className="qai-mini-btn shrink-0 px-2.5 py-1 text-xs text-ink"
+              className="qai-mini-btn border border-solid shrink-0 px-2.5 py-1 text-xs text-ink"
             >
               Assign Task
             </button>
             <button
               type="button"
               onClick={() => applyQuickPrefix('Add to my task planner: ')}
-              className="qai-mini-btn shrink-0 px-2.5 py-1 text-xs text-ink"
+              className="qai-mini-btn border border-solid shrink-0 px-2.5 py-1 text-xs text-ink"
             >
               Add Planner
             </button>
             <button
               type="button"
               onClick={() => applyQuickPrefix('Call ')}
-              className="qai-mini-btn shrink-0 px-2.5 py-1 text-xs text-emerald-600 dark:text-emerald-400 border-emerald-500/35 bg-emerald-500/10"
+              className="qai-mini-btn border border-solid shrink-0 px-2.5 py-1 text-xs text-emerald-600 dark:text-emerald-400 border-emerald-500/35 bg-emerald-500/10"
             >
               Call
             </button>
@@ -790,19 +790,22 @@ export default function GlobalQuickAiCommand({
               type="button"
               disabled={isLoading}
               onClick={() => submitCommand(pageChip.prompt)}
-              className="qai-mini-btn shrink-0 px-2.5 py-1 text-xs text-accent border-blue-500/30 bg-blue-500/10"
+              className="qai-mini-btn border border-solid shrink-0 px-2.5 py-1 text-xs text-accent border-blue-500/30 bg-blue-500/10 disabled:opacity-50"
             >
               {pageChip.label}
             </button>
           </div>
 
           {/* Messages Area */}
-          <div style={{ maxHeight: `${Math.max(130, popoverPos.maxHeight - 175)}px`, minHeight: '110px', overflowY: 'auto', padding: '0.75rem 0.85rem', display: 'flex', flexDirection: 'column', gap: '0.75rem', flex: 1 }}>
+          <div
+            className="min-h-[110px] overflow-y-auto px-3.5 py-3 flex flex-col gap-3 flex-1"
+            style={{ maxHeight: `${Math.max(130, popoverPos.maxHeight - 175)}px` }}
+          >
             {quickMessages.length === 0 && !isLoading && (
-              <div style={{ textAlign: 'center', padding: '1rem 0.5rem', color: 'var(--text-secondary)', fontSize: '0.8rem' }}>
+              <div className="text-center py-4 px-2 text-muted text-xs">
                 {isListening ? (
-                  <div style={{ color: '#ef4444', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem' }}>
-                    <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#ef4444', display: 'inline-block' }} />
+                  <div className="text-red-500 font-semibold flex items-center justify-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-red-500 inline-block animate-pulse" />
                     {isLiveVoiceMode ? 'Sun raha hoon... rukne ke 2.5s baad auto-send hoga' : 'Recording chal rahi hai... pura bol kar Send (➤) dabayein'}
                   </div>
                 ) : (
@@ -816,27 +819,14 @@ export default function GlobalQuickAiCommand({
             {quickMessages.map((msg, idx) => (
               <div
                 key={idx}
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: msg.role === 'user' ? 'flex-end' : 'flex-start'
-                }}
+                className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}
               >
                 {msg.role === 'user' ? (
-                  <div style={{
-                    maxWidth: '88%',
-                    padding: '0.5rem 0.8rem',
-                    borderRadius: '14px',
-                    borderBottomRightRadius: '4px',
-                    background: 'var(--bg-primary)',
-                    border: '1px solid var(--border-light)',
-                    fontSize: '0.84rem',
-                    color: 'var(--text-primary)'
-                  }}>
+                  <div className="max-w-[88%] px-3 py-2 rounded-2xl rounded-br-sm bg-raised border border-solid border-line text-[13.5px] text-ink">
                     {msg.content}
                   </div>
                 ) : (
-                  <div style={{ width: '100%' }}>
+                  <div className="w-full">
                     <div className="markdown-body">
                       <ReactMarkdown
                         remarkPlugins={[remarkGfm]}
@@ -848,7 +838,7 @@ export default function GlobalQuickAiCommand({
                       </ReactMarkdown>
                     </div>
                     {Array.isArray(msg.clientActions) && msg.clientActions.length > 0 && (
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginTop: '0.45rem' }}>
+                      <div className="flex flex-wrap gap-1.5 mt-2">
                         {msg.clientActions.map((act, aIdx) => {
                           if (act?.type === 'crm_softphone_call' && act.phoneNumber) {
                             return (
@@ -857,14 +847,7 @@ export default function GlobalQuickAiCommand({
                                 type="button"
                                 data-flat="true"
                                 onClick={() => triggerSoftphoneCall(act.phoneNumber, 'dial')}
-                                className="qai-mini-btn"
-                                style={{
-                                  background: '#059669',
-                                  borderColor: '#059669',
-                                  color: '#ffffff',
-                                  padding: '0.28rem 0.62rem',
-                                  fontSize: '0.74rem'
-                                }}
+                                className="qai-mini-btn border border-solid bg-emerald-600 border-emerald-600 text-white hover:bg-emerald-700 hover:border-emerald-700 hover:text-white px-2.5 py-1 text-xs"
                               >
                                 <PhoneCall size={12} />
                                 {act.contactName ? `Call ${act.contactName} (+91 ${act.phoneNumber})` : `Redial +91 ${act.phoneNumber}`}
@@ -878,14 +861,7 @@ export default function GlobalQuickAiCommand({
                                 type="button"
                                 data-flat="true"
                                 onClick={() => triggerSoftphoneCall(cand.phone, 'dial')}
-                                className="qai-mini-btn"
-                                style={{
-                                  background: '#059669',
-                                  borderColor: '#059669',
-                                  color: '#ffffff',
-                                  padding: '0.28rem 0.62rem',
-                                  fontSize: '0.74rem'
-                                }}
+                                className="qai-mini-btn border border-solid bg-emerald-600 border-emerald-600 text-white hover:bg-emerald-700 hover:border-emerald-700 hover:text-white px-2.5 py-1 text-xs"
                               >
                                 <PhoneCall size={12} />
                                 {`Call ${cand.name} (+91 ${cand.phone})`}
@@ -896,13 +872,14 @@ export default function GlobalQuickAiCommand({
                         })}
                       </div>
                     )}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginTop: '0.4rem' }}>
+                    <div className="flex items-center gap-2 mt-1.5">
                       <button
                         type="button"
                         data-flat="true"
                         onClick={() => speakReply(msg.content, idx)}
-                        className="qai-mini-btn"
-                        style={speakingIdx === idx ? { color: '#ef4444', borderColor: '#ef4444' } : undefined}
+                        className={`qai-mini-btn border border-solid ${
+                          speakingIdx === idx ? 'text-red-500 border-red-500' : ''
+                        }`}
                       >
                         {speakingIdx === idx ? <Square size={10} /> : <Volume2 size={11} />}
                         {speakingIdx === idx ? 'Stop' : 'Listen'}
@@ -916,8 +893,9 @@ export default function GlobalQuickAiCommand({
                           setCopiedIdx(idx);
                           setTimeout(() => setCopiedIdx(null), 1600);
                         }}
-                        className="qai-mini-btn"
-                        style={copiedIdx === idx ? { color: '#10b981', borderColor: '#10b981' } : undefined}
+                        className={`qai-mini-btn border border-solid ${
+                          copiedIdx === idx ? 'text-emerald-500 border-emerald-500' : ''
+                        }`}
                       >
                         {copiedIdx === idx ? <Check size={11} /> : <Copy size={11} />}
                         {copiedIdx === idx ? 'Copied' : 'Copy'}
@@ -929,7 +907,7 @@ export default function GlobalQuickAiCommand({
             ))}
 
             {isLoading && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', color: 'var(--text-secondary)', fontSize: '0.82rem' }}>
+              <div className="flex items-center gap-2 text-muted text-[13px]">
                 <Loader2 size={14} className="spin" /> Processing...
               </div>
             )}
@@ -942,14 +920,7 @@ export default function GlobalQuickAiCommand({
               e.preventDefault();
               submitCommand(input);
             }}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.35rem',
-              padding: '0.55rem 0.7rem',
-              borderTop: '1px solid var(--border-light)',
-              background: 'var(--bg-primary)'
-            }}
+            className="flex items-center gap-1.5 px-3 py-2 border-t border-solid border-line bg-canvas"
           >
             <input
               ref={textInputElRef}
@@ -970,34 +941,17 @@ export default function GlobalQuickAiCommand({
                 }
               }}
               placeholder={isListening ? 'Recording... bolte rahein, phir Send dabayein' : 'Bolkar ya likhkar command dein...'}
-              style={{
-                flex: 1,
-                border: '1px solid var(--border-light)',
-                borderRadius: '20px',
-                padding: '0.45rem 0.85rem',
-                fontSize: '0.84rem',
-                background: 'var(--bg-surface)',
-                color: 'var(--text-primary)',
-                outline: 'none'
-              }}
+              className="crm-saas-input flex-1 min-w-0 rounded-full px-3.5 py-2 text-[13.5px]"
             />
             <button
               type="button"
               onClick={() => (isListening ? stopListening() : startListening())}
               title={isListening ? 'Stop Mic' : 'Voice Record'}
-              style={{
-                width: '34px',
-                height: '34px',
-                borderRadius: '50%',
-                border: 'none',
-                background: isListening ? '#ef4444' : 'var(--bg-surface)',
-                color: isListening ? '#ffffff' : 'var(--text-secondary)',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0
-              }}
+              className={`w-[34px] h-[34px] rounded-full border border-solid cursor-pointer flex items-center justify-center shrink-0 transition ${
+                isListening
+                  ? 'bg-red-500 border-red-500 text-white'
+                  : 'bg-surface border-line text-muted hover:text-ink hover:bg-raised'
+              }`}
             >
               {isListening ? <MicOff size={16} /> : <Mic size={16} />}
             </button>
@@ -1005,19 +959,11 @@ export default function GlobalQuickAiCommand({
               type="submit"
               disabled={!input.trim() || isLoading}
               title="Send"
-              style={{
-                width: '34px',
-                height: '34px',
-                borderRadius: '50%',
-                border: 'none',
-                background: !input.trim() || isLoading ? 'var(--border-light)' : '#8b5cf6',
-                color: '#ffffff',
-                cursor: !input.trim() || isLoading ? 'not-allowed' : 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0
-              }}
+              className={`w-[34px] h-[34px] rounded-full border-0 flex items-center justify-center shrink-0 transition ${
+                !input.trim() || isLoading
+                  ? 'bg-line text-muted cursor-not-allowed'
+                  : 'bg-violet-500 hover:bg-violet-600 text-white cursor-pointer'
+              }`}
             >
               <Send size={15} />
             </button>

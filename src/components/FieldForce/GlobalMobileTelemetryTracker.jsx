@@ -984,130 +984,72 @@ export default function GlobalMobileTelemetryTracker({
         <div
           role="dialog"
           aria-modal="true"
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 999999,
-            background: 'rgba(15, 23, 42, 0.92)',
-            backdropFilter: 'blur(8px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '1.25rem',
-            fontFamily: 'system-ui, -apple-system, sans-serif'
-          }}
+          className="crm-saas-modal-backdrop fixed inset-0 z-[999999] bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-5 font-sans"
         >
-          <div
-            style={{
-              background: '#ffffff',
-              borderRadius: '16px',
-              padding: '1.75rem',
-              maxWidth: '430px',
-              width: '100%',
-              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.45)',
-              textAlign: 'center',
-              border: '1px solid #e2e8f0'
-            }}
-          >
-            <div
-              style={{
-                width: '64px',
-                height: '64px',
-                borderRadius: '50%',
-                background: '#fef3c7',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                margin: '0 auto 1.15rem auto'
-              }}
-            >
-              <ShieldAlert size={34} color="#d97706" />
+          <div className="crm-saas-modal rounded-2xl p-7 max-w-[430px] w-full shadow-2xl text-center border border-solid border-line bg-surface text-ink">
+            <div className="w-16 h-16 rounded-full bg-amber-500/15 border border-solid border-amber-500/30 flex items-center justify-center mx-auto mb-[1.15rem]">
+              <ShieldAlert size={34} className="text-amber-500" />
             </div>
 
-            <h2 style={{ fontSize: '1.22rem', fontWeight: 800, color: '#0f172a', margin: '0 0 0.5rem 0' }}>
+            <h2 className="m-0 mb-2 text-[1.22rem] font-extrabold text-ink">
               ⚠️ Live Tracking (Field Force) Permission
             </h2>
 
-            <div
-              style={{
-                background: '#fef2f2',
-                border: '1px solid #fecaca',
-                borderRadius: '10px',
-                padding: '12px 14px',
-                margin: '0 0 1rem 0'
-              }}
-            >
-              <p style={{ margin: '0 0 6px 0', fontSize: '0.92rem', fontWeight: 700, color: '#dc2626', lineHeight: 1.45 }}>
+            <div className="bg-red-500/10 border border-solid border-red-500/25 rounded-[10px] px-3.5 py-3 mb-4">
+              <p className="m-0 mb-1.5 text-[0.92rem] font-bold text-red-600 dark:text-red-400 leading-snug">
                 Live Tracking ke liye Location (&quot;Allow all the time&quot;) aur Battery (&quot;Unrestricted&quot;) dono anivarya hain.
               </p>
-              <p style={{ margin: 0, fontSize: '0.82rem', fontWeight: 600, color: '#991b1b', lineHeight: 1.45 }}>
+              <p className="m-0 text-[0.82rem] font-semibold text-red-700 dark:text-red-300 leading-snug">
                 Aapke account par 🚗 Live Tracking (Field Force) active hai. Screen lock ya Battery Saver me GPS band na ho iske liye dono settings allow karein.
               </p>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '1rem', textAlign: 'left' }}>
+            <div className="flex flex-col gap-2 mb-4 text-left">
               <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '8px',
-                  padding: '10px 12px',
-                  borderRadius: '10px',
-                  background: mandatoryGaps.needsLocation ? '#fff7ed' : '#f0fdf4',
-                  border: `1px solid ${mandatoryGaps.needsLocation ? '#fed7aa' : '#bbf7d0'}`
-                }}
+                className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-[10px] border border-solid ${
+                  mandatoryGaps.needsLocation
+                    ? 'bg-orange-500/10 border-orange-500/30'
+                    : 'bg-emerald-500/10 border-emerald-500/30'
+                }`}
               >
-                <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#0f172a' }}>
+                <div className="text-[0.82rem] font-bold text-ink">
                   📍 Location: &quot;Allow all the time&quot;
                 </div>
-                <span style={{ fontSize: '0.72rem', fontWeight: 800, color: mandatoryGaps.needsLocation ? '#c2410c' : '#15803d' }}>
+                <span
+                  className={`text-[0.72rem] font-extrabold ${
+                    mandatoryGaps.needsLocation ? 'text-orange-600 dark:text-orange-400' : 'text-emerald-600 dark:text-emerald-400'
+                  }`}
+                >
                   {mandatoryGaps.needsLocation ? 'Pending' : '✅ Allowed'}
                 </span>
               </div>
 
               <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '8px',
-                  padding: '10px 12px',
-                  borderRadius: '10px',
-                  background: mandatoryGaps.needsBattery ? '#fff7ed' : '#f0fdf4',
-                  border: `1px solid ${mandatoryGaps.needsBattery ? '#fed7aa' : '#bbf7d0'}`
-                }}
+                className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-[10px] border border-solid ${
+                  mandatoryGaps.needsBattery
+                    ? 'bg-orange-500/10 border-orange-500/30'
+                    : 'bg-emerald-500/10 border-emerald-500/30'
+                }`}
               >
-                <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#0f172a' }}>
+                <div className="text-[0.82rem] font-bold text-ink">
                   🔋 Battery Saver: &quot;Unrestricted&quot;
                 </div>
-                <span style={{ fontSize: '0.72rem', fontWeight: 800, color: mandatoryGaps.needsBattery ? '#c2410c' : '#15803d' }}>
+                <span
+                  className={`text-[0.72rem] font-extrabold ${
+                    mandatoryGaps.needsBattery ? 'text-orange-600 dark:text-orange-400' : 'text-emerald-600 dark:text-emerald-400'
+                  }`}
+                >
                   {mandatoryGaps.needsBattery ? 'Pending' : '✅ Unrestricted'}
                 </span>
               </div>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div className="flex flex-col gap-2">
               {mandatoryGaps.needsLocation && (
                 <button
                   type="button"
                   onClick={() => handleSelfHealClick('app')}
-                  style={{
-                    width: '100%',
-                    padding: '12px 18px',
-                    borderRadius: '10px',
-                    background: '#2563eb',
-                    color: '#ffffff',
-                    fontSize: '0.92rem',
-                    fontWeight: 700,
-                    border: 'none',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '8px',
-                    boxShadow: '0 4px 14px rgba(37, 99, 235, 0.38)'
-                  }}
+                  className="crm-saas-btn-primary w-full py-3 px-[18px] rounded-[10px] bg-blue-600 hover:bg-blue-700 text-white text-[0.92rem] font-bold border-0 cursor-pointer flex items-center justify-center gap-2 shadow-lg transition-colors"
                 >
                   <Settings size={17} /> 1. Allow Location All the Time
                 </button>
@@ -1117,22 +1059,7 @@ export default function GlobalMobileTelemetryTracker({
                 <button
                   type="button"
                   onClick={() => handleSelfHealClick('battery')}
-                  style={{
-                    width: '100%',
-                    padding: '12px 18px',
-                    borderRadius: '10px',
-                    background: '#d97706',
-                    color: '#ffffff',
-                    fontSize: '0.92rem',
-                    fontWeight: 700,
-                    border: 'none',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '8px',
-                    boxShadow: '0 4px 14px rgba(217, 119, 6, 0.35)'
-                  }}
+                  className="w-full py-3 px-[18px] rounded-[10px] bg-amber-600 hover:bg-amber-700 text-white text-[0.92rem] font-bold border-0 cursor-pointer flex items-center justify-center gap-2 shadow-lg transition-colors"
                 >
                   <BatteryCharging size={17} /> {mandatoryGaps.needsLocation ? '2. ' : ''}Set Battery Unrestricted
                 </button>
@@ -1141,21 +1068,7 @@ export default function GlobalMobileTelemetryTracker({
               <button
                 type="button"
                 onClick={handleManualCheckUnlock}
-                style={{
-                  width: '100%',
-                  padding: '11px 16px',
-                  borderRadius: '10px',
-                  background: '#f1f5f9',
-                  color: '#334155',
-                  fontSize: '0.88rem',
-                  fontWeight: 600,
-                  border: '1px solid #cbd5e1',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '6px'
-                }}
+                className="crm-saas-btn-secondary w-full py-[11px] px-4 rounded-[10px] bg-raised hover:bg-surface-subtle text-ink text-[0.88rem] font-semibold border border-solid border-line-strong cursor-pointer flex items-center justify-center gap-1.5 transition-colors"
               >
                 <RefreshCw size={15} /> I&apos;ve Allowed — Check &amp; Unlock App
               </button>
@@ -1167,48 +1080,27 @@ export default function GlobalMobileTelemetryTracker({
       {showHealthBanner && (
         <div
           role="status"
-          style={{
-            position: 'fixed',
-            bottom: showGpsAlert ? '128px' : '76px',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            zIndex: 99989,
-            maxWidth: '94vw',
-            width: 'max-content',
-            background: deviceHealthBanner.status === 'FORCE_UPGRADE' || deviceHealthBanner.status === 'BROWSER_ONLY' ? '#fef2f2' : '#fffbeb',
-            border: `1px solid ${deviceHealthBanner.status === 'FORCE_UPGRADE' || deviceHealthBanner.status === 'BROWSER_ONLY' ? '#fca5a5' : '#fcd34d'}`,
-            color: '#1e293b',
-            padding: '0.55rem 0.85rem',
-            borderRadius: '10px',
-            boxShadow: '0 8px 24px rgba(15, 23, 42, 0.16)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.6rem',
-            fontSize: '0.76rem',
-            fontWeight: 600,
-            flexWrap: 'wrap'
-          }}
+          className={`fixed left-1/2 -translate-x-1/2 z-[99989] max-w-[94vw] w-max border border-solid px-3.5 py-2 rounded-[10px] shadow-xl flex items-center gap-2.5 text-[0.76rem] font-semibold flex-wrap text-ink ${
+            showGpsAlert ? 'bottom-32' : 'bottom-[76px]'
+          } ${
+            deviceHealthBanner.status === 'FORCE_UPGRADE' || deviceHealthBanner.status === 'BROWSER_ONLY'
+              ? 'bg-red-500/10 border-red-500/35 backdrop-blur-md'
+              : 'bg-amber-500/10 border-amber-500/35 backdrop-blur-md'
+          }`}
         >
-          <ShieldAlert size={16} color={deviceHealthBanner.status === 'FORCE_UPGRADE' ? '#dc2626' : '#d97706'} style={{ flexShrink: 0 }} />
+          <ShieldAlert
+            size={16}
+            className={`shrink-0 ${
+              deviceHealthBanner.status === 'FORCE_UPGRADE' ? 'text-red-500' : 'text-amber-500'
+            }`}
+          />
           <span>{deviceHealthBanner.message}</span>
 
           {deviceHealthBanner.showAppSettings && (
             <button
               type="button"
               onClick={() => handleSelfHealClick('app')}
-              style={{
-                border: 'none',
-                borderRadius: 6,
-                background: '#2563eb',
-                color: '#ffffff',
-                padding: '4px 9px',
-                fontSize: '0.72rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 4
-              }}
+              className="border-0 rounded-md bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-1 text-[0.72rem] font-bold cursor-pointer inline-flex items-center gap-1 transition-colors"
             >
               <Settings size={12} /> Allow All the Time
             </button>
@@ -1218,19 +1110,7 @@ export default function GlobalMobileTelemetryTracker({
             <button
               type="button"
               onClick={() => handleSelfHealClick('battery')}
-              style={{
-                border: 'none',
-                borderRadius: 6,
-                background: '#d97706',
-                color: '#ffffff',
-                padding: '4px 9px',
-                fontSize: '0.72rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 4
-              }}
+              className="border-0 rounded-md bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1 text-[0.72rem] font-bold cursor-pointer inline-flex items-center gap-1 transition-colors"
             >
               <BatteryCharging size={12} /> Fix Battery Saver
             </button>
@@ -1240,16 +1120,7 @@ export default function GlobalMobileTelemetryTracker({
             <button
               type="button"
               onClick={() => handleSelfHealClick('gps')}
-              style={{
-                border: 'none',
-                borderRadius: 6,
-                background: '#dc2626',
-                color: '#ffffff',
-                padding: '4px 9px',
-                fontSize: '0.72rem',
-                fontWeight: 700,
-                cursor: 'pointer'
-              }}
+              className="border-0 rounded-md bg-red-600 hover:bg-red-700 text-white px-2.5 py-1 text-[0.72rem] font-bold cursor-pointer transition-colors"
             >
               Turn On GPS
             </button>
@@ -1276,18 +1147,7 @@ export default function GlobalMobileTelemetryTracker({
                   }, 15000);
                 }
               }}
-              style={{
-                borderRadius: 6,
-                background: '#0f766e',
-                color: '#ffffff',
-                padding: '4px 9px',
-                fontSize: '0.72rem',
-                fontWeight: 700,
-                textDecoration: 'none',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 4
-              }}
+              className="rounded-md bg-teal-700 hover:bg-teal-800 text-white px-2.5 py-1 text-[0.72rem] font-bold no-underline inline-flex items-center gap-1 transition-colors tabular-nums"
             >
               <Download size={12} /> Update APK v{deviceHealthBanner.latestCode}
             </a>
@@ -1298,15 +1158,7 @@ export default function GlobalMobileTelemetryTracker({
               type="button"
               onClick={() => setDismissedHealthBanner(true)}
               aria-label="Dismiss device health notice"
-              style={{
-                border: 0,
-                background: 'transparent',
-                color: '#64748b',
-                cursor: 'pointer',
-                padding: '2px',
-                display: 'flex',
-                alignItems: 'center'
-              }}
+              className="border-0 bg-transparent text-muted hover:text-ink cursor-pointer p-0.5 flex items-center transition-colors"
             >
               <X size={14} />
             </button>
@@ -1317,42 +1169,15 @@ export default function GlobalMobileTelemetryTracker({
       {showGpsAlert && (
         <div
           role="status"
-          style={{
-            position: 'fixed',
-            bottom: '76px',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            zIndex: 99990,
-            maxWidth: '92vw',
-            width: 'max-content',
-            background: '#fff7ed',
-            border: '1px solid #fdba74',
-            color: '#9a3412',
-            padding: '0.55rem 0.85rem',
-            borderRadius: '10px',
-            boxShadow: '0 8px 24px rgba(15, 23, 42, 0.16)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.55rem',
-            fontSize: '0.78rem',
-            fontWeight: 700
-          }}
+          className="fixed bottom-[76px] left-1/2 -translate-x-1/2 z-[99990] max-w-[92vw] w-max bg-orange-500/12 border border-solid border-orange-500/35 backdrop-blur-md text-orange-700 dark:text-orange-300 px-3.5 py-2 rounded-[10px] shadow-xl flex items-center gap-2 text-[0.78rem] font-bold"
         >
-          <MapPinOff size={16} color="#ea580c" style={{ flexShrink: 0 }} />
+          <MapPinOff size={16} className="text-orange-500 shrink-0" />
           <span>{gpsAlert}</span>
           <button
             type="button"
             onClick={() => setDismissedAlert(true)}
             aria-label="Dismiss GPS notice"
-            style={{
-              border: 0,
-              background: 'transparent',
-              color: '#9a3412',
-              cursor: 'pointer',
-              padding: '2px',
-              display: 'flex',
-              alignItems: 'center'
-            }}
+            className="border-0 bg-transparent text-orange-700 dark:text-orange-300 hover:opacity-80 cursor-pointer p-0.5 flex items-center"
           >
             <X size={14} />
           </button>

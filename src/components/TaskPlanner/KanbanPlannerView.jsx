@@ -7,17 +7,17 @@ import {
 } from 'lucide-react';
 
 const KANBAN_COLUMNS = [
-  { id: 'PLANNED', label: 'Planned Today', color: 'var(--task-info)', bg: 'var(--task-info-bg)', border: 'var(--task-info-border)' },
-  { id: 'IN_PROGRESS', label: 'In Progress', color: 'var(--task-warning)', bg: 'var(--task-warning-bg)', border: 'var(--task-warning-border)' },
-  { id: 'COMPLETED', label: 'Completed', color: 'var(--task-success)', bg: 'var(--task-success-bg)', border: 'var(--task-success-border)' },
-  { id: 'CARRIED_FORWARD', label: 'Carried Forward', color: 'var(--task-violet)', bg: 'var(--task-violet-bg)', border: 'var(--task-violet-border)' }
+  { id: 'PLANNED', label: 'Planned Today', borderClass: 'border-[var(--task-info-border)]', headerClass: 'bg-[var(--task-info-bg)] border-[var(--task-info-border)]', textClass: 'text-[var(--task-info)]', dotClass: 'bg-[var(--task-info)]' },
+  { id: 'IN_PROGRESS', label: 'In Progress', borderClass: 'border-[var(--task-warning-border)]', headerClass: 'bg-[var(--task-warning-bg)] border-[var(--task-warning-border)]', textClass: 'text-[var(--task-warning)]', dotClass: 'bg-[var(--task-warning)]' },
+  { id: 'COMPLETED', label: 'Completed', borderClass: 'border-[var(--task-success-border)]', headerClass: 'bg-[var(--task-success-bg)] border-[var(--task-success-border)]', textClass: 'text-[var(--task-success)]', dotClass: 'bg-[var(--task-success)]' },
+  { id: 'CARRIED_FORWARD', label: 'Carried Forward', borderClass: 'border-[var(--task-violet-border)]', headerClass: 'bg-[var(--task-violet-bg)] border-[var(--task-violet-border)]', textClass: 'text-[var(--task-violet)]', dotClass: 'bg-[var(--task-violet)]' }
 ];
 
 const PRIORITY_BADGES = {
-  URGENT_IMPORTANT: { label: 'Urgent & Important', color: 'var(--task-danger)', bg: 'var(--task-danger-bg)' },
-  IMPORTANT_NOT_URGENT: { label: 'Important', color: 'var(--task-info)', bg: 'var(--task-info-bg)' },
-  URGENT_NOT_IMPORTANT: { label: 'Urgent (Delegate)', color: 'var(--task-warning)', bg: 'var(--task-warning-bg)' },
-  LOW: { label: 'Low', color: 'var(--text-secondary)', bg: 'var(--bg-subtle)' }
+  URGENT_IMPORTANT: { label: 'Urgent & Important', badgeClass: 'bg-[var(--task-danger-bg)] text-[var(--task-danger)]' },
+  IMPORTANT_NOT_URGENT: { label: 'Important', badgeClass: 'bg-[var(--task-info-bg)] text-[var(--task-info)]' },
+  URGENT_NOT_IMPORTANT: { label: 'Urgent (Delegate)', badgeClass: 'bg-[var(--task-warning-bg)] text-[var(--task-warning)]' },
+  LOW: { label: 'Low', badgeClass: 'bg-raised text-muted' }
 };
 
 export default function KanbanPlannerView({
@@ -29,45 +29,36 @@ export default function KanbanPlannerView({
   onAddTask
 }) {
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start">
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-2.5 items-start">
       {KANBAN_COLUMNS.map((col) => {
         const colTasks = tasks.filter(t => t.status === col.id);
 
         return (
           <div
             key={col.id}
-            style={{ borderColor: col.border }}
-            className="bg-surface rounded-xl border overflow-hidden shadow-xs flex flex-col min-h-[450px]"
+            className={`crm-saas-card ${col.borderClass} overflow-hidden flex flex-col min-w-0 min-h-40 sm:min-h-[320px]`}
           >
             {/* Column Header */}
             <div
-              style={{ background: col.bg, borderColor: col.border }}
-              className="px-4 py-3 border-b flex items-center justify-between"
+              className={`${col.headerClass} px-3 py-2 border-0 border-b border-solid flex items-center justify-between`}
             >
               <div className="flex items-center gap-2">
-                <span style={{ background: col.color }} className="w-2.5 h-2.5 rounded-full shrink-0" />
-                <h4 style={{ color: col.color }} className="m-0 text-sm font-semibold">
+                <span className={`${col.dotClass} w-2 h-2 rounded-full shrink-0`} />
+                <h4 className={`m-0 text-[13px] font-semibold ${col.textClass}`}>
                   {col.label}
                 </h4>
               </div>
               <span
-                style={{ color: col.color }}
-                className="text-xs font-bold px-2 py-0.5 rounded-full bg-surface shadow-xs tabular-nums"
+                className={`${col.textClass} text-[11px] font-bold px-2 py-0.5 rounded-full bg-surface border border-solid border-line shadow-xs tabular-nums`}
               >
                 {colTasks.length}
               </span>
             </div>
 
             {/* Column Task Cards */}
-            <div className="p-3 flex flex-col gap-3 flex-1">
+            <div className="p-2.5 flex flex-col gap-2 flex-1">
               {colTasks.length === 0 ? (
-                <div style={{
-                  textAlign: 'center',
-                  padding: '2rem 1rem',
-                  color: 'var(--text-secondary, #94a3b8)',
-                  fontSize: '0.8rem',
-                  fontStyle: 'italic'
-                }}>
+                <div className="text-center py-6 px-3 text-muted text-xs italic">
                   No tasks in {col.label.toLowerCase()}
                 </div>
               ) : (
@@ -76,40 +67,24 @@ export default function KanbanPlannerView({
                   return (
                     <div
                       key={task.id}
-                      style={{
-                        background: 'var(--bg-surface, #ffffff)',
-                        borderRadius: '8px',
-                        border: '1px solid var(--border-light, #e2e8f0)',
-                        padding: '0.75rem',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '0.45rem',
-                        boxShadow: '0 1px 2px rgba(0,0,0,0.04)',
-                        transition: 'transform 0.1s ease, box-shadow 0.1s ease'
-                      }}
+                      className="bg-surface rounded-lg border border-solid border-line p-2.5 flex flex-col gap-1.5 shadow-xs transition hover:border-line-strong hover:shadow-sm"
                     >
-                      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '0.4rem' }}>
-                        <h5 style={{
-                          margin: 0,
-                          fontSize: '0.85rem',
-                          fontWeight: 600,
-                          color: 'var(--text-primary, #1e293b)',
-                          lineHeight: 1.3
-                        }}>
+                      <div className="flex items-start justify-between gap-1.5">
+                        <h5 className="m-0 text-[13.5px] font-semibold text-ink leading-snug break-words">
                           {task.title}
                         </h5>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.2rem' }}>
+                        <div className="flex items-center gap-0.5 shrink-0">
                           <button
                             type="button"
                             onClick={() => onEditTask(task)}
-                            style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '2px', color: 'var(--text-secondary)' }}
+                            className="bg-transparent border-0 cursor-pointer p-1 rounded-md text-muted hover:text-ink hover:bg-raised transition"
                           >
                             <Edit3 size={12} />
                           </button>
                           <button
                             type="button"
                             onClick={() => onDeleteTask(task.id)}
-                            style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '2px', color: 'var(--task-danger)' }}
+                            className="bg-transparent border-0 cursor-pointer p-1 rounded-md text-[var(--task-danger)] hover:bg-[var(--task-danger-bg)] transition"
                           >
                             <Trash2 size={12} />
                           </button>
@@ -117,70 +92,31 @@ export default function KanbanPlannerView({
                       </div>
 
                       {task.description && (
-                        <p style={{
-                          margin: 0,
-                          fontSize: '0.75rem',
-                          color: 'var(--text-secondary, #64748b)',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          display: '-webkit-box',
-                          WebkitLineClamp: 2,
-                          WebkitBoxOrient: 'vertical'
-                        }}>
+                        <p className="m-0 text-xs text-muted line-clamp-2">
                           {task.description}
                         </p>
                       )}
 
                       {/* Badges */}
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', alignItems: 'center', fontSize: '0.7rem' }}>
-                        <span style={{
-                          padding: '2px 6px',
-                          borderRadius: '4px',
-                          background: badge.bg,
-                          color: badge.color,
-                          fontWeight: 600
-                        }}>
+                      <div className="flex flex-wrap gap-1.5 items-center text-[11px]">
+                        <span className={`px-1.5 py-0.5 rounded-md font-semibold ${badge.badgeClass}`}>
                           {badge.label}
                         </span>
 
                         {task.time_slot_start && (
-                          <span style={{
-                            padding: '2px 6px',
-                            borderRadius: '4px',
-                            background: 'var(--bg-subtle)',
-                            color: 'var(--text-secondary)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '0.2rem'
-                          }}>
+                          <span className="px-1.5 py-0.5 rounded-md bg-raised text-muted flex items-center gap-1 tabular-nums">
                             <Clock size={10} /> {task.time_slot_start}
                           </span>
                         )}
 
                         {task.carry_forward_count > 0 && (
-                          <span style={{
-                            padding: '2px 6px',
-                            borderRadius: '4px',
-                            background: 'var(--task-danger-bg)',
-                            color: 'var(--task-danger)',
-                            fontWeight: 600
-                          }}>
+                          <span className="px-1.5 py-0.5 rounded-md bg-[var(--task-danger-bg)] text-[var(--task-danger)] font-semibold tabular-nums">
                             🔁 {task.carry_forward_count}x
                           </span>
                         )}
 
                         {task.requested_by_name && (
-                          <span style={{
-                            padding: '2px 6px',
-                            borderRadius: '4px',
-                            background: 'var(--task-success-bg)',
-                            color: 'var(--task-success)',
-                            border: '1px solid var(--task-success-border)',
-                            fontWeight: 600,
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '0.2rem'
-                          }}>
+                          <span className="px-1.5 py-0.5 rounded-md bg-[var(--task-success-bg)] text-[var(--task-success)] border border-solid border-[var(--task-success-border)] font-semibold flex items-center gap-1">
                             <span>{getChannelIcon(task.requested_by_channel)}</span>
                             <span>By: {task.requested_by_name}</span>
                           </span>
@@ -188,31 +124,12 @@ export default function KanbanPlannerView({
                       </div>
 
                       {/* State Transition Action Bar */}
-                      <div style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        marginTop: '0.35rem',
-                        paddingTop: '0.35rem',
-                        borderTop: '1px solid var(--border-light, #f1f5f9)',
-                        fontSize: '0.72rem'
-                      }}>
+                      <div className="flex items-center justify-between mt-1 pt-2 border-0 border-t border-solid border-line text-[11.5px]">
                         {col.id === 'PLANNED' && (
                           <button
                             type="button"
                             onClick={() => onStatusChange(task.id, 'IN_PROGRESS')}
-                            style={{
-                              padding: '0.25rem 0.5rem',
-                              borderRadius: '4px',
-                              border: '1px solid var(--task-warning-border)',
-                              background: 'var(--task-warning-bg)',
-                              color: 'var(--task-warning)',
-                              cursor: 'pointer',
-                              fontWeight: 600,
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '0.2rem'
-                            }}
+                            className="px-2 py-1 rounded-md border border-solid border-[var(--task-warning-border)] bg-[var(--task-warning-bg)] text-[var(--task-warning)] cursor-pointer font-semibold flex items-center gap-1 transition hover:opacity-85"
                           >
                             Start Task <ArrowRight size={11} />
                           </button>
@@ -222,18 +139,7 @@ export default function KanbanPlannerView({
                           <button
                             type="button"
                             onClick={() => onStatusChange(task.id, 'COMPLETED')}
-                            style={{
-                              padding: '0.25rem 0.5rem',
-                              borderRadius: '4px',
-                              border: '1px solid var(--task-success-border)',
-                              background: 'var(--task-success-bg)',
-                              color: 'var(--task-success)',
-                              cursor: 'pointer',
-                              fontWeight: 600,
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '0.2rem'
-                            }}
+                            className="px-2 py-1 rounded-md border border-solid border-[var(--task-success-border)] bg-[var(--task-success-bg)] text-[var(--task-success)] cursor-pointer font-semibold flex items-center gap-1 transition hover:opacity-85"
                           >
                             Mark Done <Check size={11} />
                           </button>
@@ -243,17 +149,7 @@ export default function KanbanPlannerView({
                           <button
                             type="button"
                             onClick={() => onStatusChange(task.id, 'PLANNED')}
-                            style={{
-                              padding: '0.25rem 0.5rem',
-                              borderRadius: '4px',
-                              border: '1px solid var(--border-light)',
-                              background: 'var(--bg-page)',
-                              color: 'var(--text-secondary)',
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '0.2rem'
-                            }}
+                            className="px-2 py-1 rounded-md border border-solid border-line bg-raised text-muted hover:text-ink cursor-pointer font-medium flex items-center gap-1 transition"
                           >
                             <RotateCcw size={11} /> Reopen
                           </button>
@@ -263,15 +159,7 @@ export default function KanbanPlannerView({
                           <button
                             type="button"
                             onClick={() => onCarryForward(task.id)}
-                            style={{
-                              padding: '0.25rem 0.45rem',
-                              borderRadius: '4px',
-                              border: '1px solid var(--border-light)',
-                              background: 'transparent',
-                              color: 'var(--text-secondary)',
-                              cursor: 'pointer',
-                              marginLeft: 'auto'
-                            }}
+                            className="px-2 py-1 rounded-md border border-solid border-line bg-transparent text-muted hover:text-ink hover:bg-raised cursor-pointer ml-auto transition"
                             title="Carry forward to tomorrow"
                           >
                             Carry ➔
@@ -288,22 +176,7 @@ export default function KanbanPlannerView({
                 <button
                   type="button"
                   onClick={onAddTask}
-                  style={{
-                    padding: '0.5rem',
-                    borderRadius: '8px',
-                    border: '1px dashed var(--border-light)',
-                    background: 'transparent',
-                    color: 'var(--text-secondary)',
-                    fontSize: '0.78rem',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '0.35rem',
-                    marginTop: 'auto'
-                  }}
-                  onMouseEnter={(e) => { e.currentTarget.style.borderColor = '#2563eb'; e.currentTarget.style.color = 'var(--task-info)'; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--border-light)'; e.currentTarget.style.color = 'var(--text-secondary)'; }}
+                  className="mt-auto p-2 rounded-lg border border-dashed border-line bg-transparent text-muted text-xs font-medium cursor-pointer flex items-center justify-center gap-1.5 transition hover:border-[var(--task-info)] hover:text-[var(--task-info)]"
                 >
                   <Plus size={14} /> Add Planned Task
                 </button>

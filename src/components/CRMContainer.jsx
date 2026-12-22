@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import shellStyles from './CRMShell.module.css';
 import dynamic from 'next/dynamic';
 import { INTEGRATION_PAGE, INTEGRATION_PAGE_IDS, integrationTabHref, resolveIntegrationTab } from '@/config/integrationsConfig';
 import {
@@ -331,16 +332,13 @@ const sortLeadsByDateDesc = (a, b) => {
 };
 
 const KeepAliveTab = React.memo(
-  function KeepAliveTab({ isActive, isVisited, children, style = {} }) {
+  function KeepAliveTab({ isActive, isVisited, children, style = {}, headingSource }) {
     if (!isVisited) return null;
     return (
       <div
+        data-heading-source={isActive ? headingSource : undefined}
+        className={`${isActive ? 'flex' : 'hidden'} flex-1 min-h-0 flex-col h-full`}
         style={{
-          display: isActive ? 'flex' : 'none',
-          flex: 1,
-          minHeight: 0,
-          flexDirection: 'column',
-          height: '100%',
           contain: isActive ? 'none' : 'strict',
           contentVisibility: isActive ? 'visible' : 'hidden',
           ...style,
@@ -362,54 +360,18 @@ const KeepAliveTab = React.memo(
 
 const ModuleComingSoonCard = React.memo(function ModuleComingSoonCard({ icon: Icon, title, description, onBackHome }) {
   return (
-    <div
-      className="card"
-      style={{
-        maxWidth: '520px',
-        margin: '3rem auto',
-        padding: '2.5rem 2rem',
-        textAlign: 'center',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        gap: '0.85rem'
-      }}
-    >
-      <div
-        style={{
-          width: '56px',
-          height: '56px',
-          borderRadius: '14px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: 'color-mix(in srgb, var(--accent-color) 12%, var(--bg-surface))',
-          border: '1px solid color-mix(in srgb, var(--accent-color) 28%, transparent)',
-          color: 'var(--accent-color)'
-        }}
-      >
+    <div className="card crm-saas-card max-w-[520px] my-12 mx-auto py-10 px-8 text-center flex flex-col items-center gap-3.5">
+      <div className="w-14 h-14 rounded-[14px] flex items-center justify-center bg-accent/12 border border-solid border-accent/30 text-accent">
         <Icon size={26} />
       </div>
-      <span
-        style={{
-          fontSize: '0.72rem',
-          fontWeight: 700,
-          textTransform: 'uppercase',
-          letterSpacing: '0.06em',
-          padding: '0.2rem 0.65rem',
-          borderRadius: '999px',
-          backgroundColor: 'color-mix(in srgb, var(--accent-color) 12%, var(--bg-surface))',
-          color: 'var(--accent-color)',
-          border: '1px solid color-mix(in srgb, var(--accent-color) 25%, transparent)'
-        }}
-      >
+      <span className="text-[0.72rem] font-bold uppercase tracking-[0.06em] px-2.5 py-0.5 rounded-full bg-accent/12 text-accent border border-solid border-accent/25">
         In Development
       </span>
-      <h2 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-primary)' }}>{title}</h2>
-      <p style={{ margin: 0, fontSize: '0.88rem', lineHeight: 1.5, color: 'var(--text-secondary)', maxWidth: '38ch' }}>
+      <h2 className="m-0 text-xl font-bold text-ink">{title}</h2>
+      <p className="m-0 text-[0.88rem] leading-normal text-muted max-w-[38ch]">
         {description}
       </p>
-      <button type="button" className="btn-primary" onClick={onBackHome} style={{ marginTop: '0.5rem' }}>
+      <button type="button" className="btn-primary crm-saas-btn-primary border-0 mt-2 px-4 py-2 text-sm cursor-pointer" onClick={onBackHome}>
         Back to Home Workspace
       </button>
     </div>
@@ -601,6 +563,124 @@ export const CHANNEL_OPS_SUBTAB_TITLES = {
   end_customers: 'End Customer Master'
 };
 
+const SHELL_PAGE_IDS = {
+  dashboard: 'analytics', ai: 'new_swan_ai', saas_studio: 'saas_master',
+  client_registration: 'registration', report: 'registration', client_report: 'registration',
+  location_territory: 'location_master', channel_operations: 'channel_ops', workflow: 'workplace',
+};
+
+const SHELL_TAB_LABELS = {
+  saas_master: {
+    pricing: 'Pricing Catalog', tenants: 'Workspaces 360°', workspaces: 'Workspaces 360°',
+    modules: 'Modules & Quotas', telephony: 'Telephony & SMTP', billing: 'Master Invoices',
+    invoices: 'Master Invoices', requests: 'Pending Requests', trials: 'Trials & Expiry', analytics: 'Usage & Matrix',
+  },
+  whatsapp_official: {
+    sent_logs: 'API Message Sent Logs', catalog: 'Master BSP Catalog', allocations: 'Client Allocation Matrix',
+  },
+  attendance: { monthly_logs: 'My Monthly Attendance', regularization: 'My Missing Punch' },
+  calladmin: { agents: 'Agents' },
+  finance_gst: FINANCE_GST_SUBTAB_TITLES,
+  payroll: PAYROLL_SUBTAB_TITLES,
+  compliance_assets: COMPLIANCE_ASSETS_SUBTAB_TITLES,
+  party: PARTY_SUBTAB_TITLES,
+};
+
+function cleanHeadingLabel(label) {
+  return String(label || '').replace(/^[^\p{L}\p{N}+]+/u, '').trim();
+}
+
+function resolveShellHeading(activeTab, tabs, { path, recruiterStages, orderStage, complaintStage, voicePages }) {
+  const route = (activeTab || '').replaceAll('-', '_');
+  const id = Object.hasOwn(SHELL_PAGE_IDS, route) ? SHELL_PAGE_IDS[route] : route;
+  const entry = MODULES_CONFIG.find(item => item.id === id);
+  let page = entry?.label || (id === 'orders' ? 'Order Management' : id.replaceAll('_', ' ').replace(/\b\w/g, c => c.toUpperCase())) || 'Dashboard';
+  let tab = tabs[id];
+  let subpage;
+
+  if (id === 'registration') {
+    tab = ['report', 'client_report'].includes(route) ? 'report'
+      : String(path || '').match(/(?:^|\/)registration\/(drafts|submitted|deleted|report)\b/i)?.[1]?.toLowerCase() || 'form';
+  } else if (id === 'user_management_new') {
+    page = ['sessions', 'audit'].includes(tab) ? 'User Audit System' : 'User System';
+  } else if (id === 'settings') {
+    const groupId = getSettingsGroupIdForSubTab(tab);
+    const group = SETTINGS_NAV_GROUPS.find(item => item.id === groupId);
+    page = group?.label || page;
+    subpage = group?.items.find(item => item.id === tab || item.matchIds?.includes(tab))?.label;
+  } else if (id === 'channel_ops') {
+    if (['monthly_feedback', 'end_customers'].includes(tab)) return { page: CHANNEL_OPS_SUBTAB_TITLES[tab] };
+    if (tab === 'complaints') {
+      page = CHANNEL_OPS_SUBTAB_TITLES.complaints;
+      if (/^C\d+$/i.test(complaintStage)) tab = complaintStage.toLowerCase();
+    } else if (tab === 'order_pipeline' && /^S\d+$/i.test(orderStage)) {
+      tab = orderStage.toLowerCase();
+    } else {
+      subpage = CHANNEL_OPS_SUBTAB_TITLES[tab];
+    }
+  } else if (id === 'recruiter' && Array.isArray(recruiterStages)) {
+    subpage = recruiterStages.find(stage => stage.id === tab)?.name;
+  } else if (id === 'aicallcenter') {
+    subpage = voicePages.find(item => item.id === tab)?.label;
+  } else if (id === 'email_config') {
+    page = 'Email';
+  }
+
+  const configured = entry?.subItems?.find(item => item.id === tab)?.label;
+  const label = subpage || SHELL_TAB_LABELS[id]?.[tab] || configured || (id === 'leads' ? tab : '');
+  return { id, page, subpage: cleanHeadingLabel(label) };
+}
+
+// These panels own their selection locally. Read only their tab strip, including
+// changes made by keyboard navigation or by an action inside the panel.
+const LOCAL_TAB_SELECTORS = {
+  aiadmin: '[data-ai-admin-tab][aria-selected="true"]',
+  location_master: 'nav[aria-label="Location Master views"] button[aria-current="page"]',
+  sales_target_locations: 'button.bg-teal-700',
+  whatsapp_unofficial: '.card button.font-bold',
+  admin_message_config: 'button.border-indigo-700.font-bold',
+};
+
+function ShellHeading({ id, page, subpage, mounted }) {
+  const [localLabel, setLocalLabel] = useState('');
+  useEffect(() => {
+    const selector = Object.hasOwn(LOCAL_TAB_SELECTORS, id) && LOCAL_TAB_SELECTORS[id];
+    if (!selector || !mounted) return;
+    const host = document.querySelector(`[data-heading-source="${id}"]`);
+    if (!host) return;
+    const observer = new MutationObserver(sync);
+    function sync() {
+      const selected = host.querySelector(selector);
+      if (!selected) return;
+      setLocalLabel(cleanHeadingLabel(selected.textContent));
+      // Once the lazy panel has mounted, table and form changes are irrelevant.
+      observer.disconnect();
+      observer.observe(selected.parentElement, {
+        childList: true, subtree: true, attributeFilter: ['aria-current', 'aria-selected', 'class'],
+      });
+    }
+    observer.observe(host, { childList: true, subtree: true });
+    sync();
+    return () => observer.disconnect();
+  }, [id, mounted]);
+
+  const current = localLabel || subpage;
+  const fullTitle = current ? `${page} › ${current}` : page;
+  return (
+    <div className={shellStyles.titleGroup}>
+      <h1 className={`spc-header-title ${shellStyles.title}`} title={fullTitle} aria-label={fullTitle} suppressHydrationWarning>
+        {current ? (
+          <>
+            <span className={shellStyles.pageName}>{page}</span>
+            <ChevronRight className={shellStyles.separator} size={15} aria-hidden="true" />
+            <span className={shellStyles.subpageName}>{current}</span>
+          </>
+        ) : page}
+      </h1>
+    </div>
+  );
+}
+
 const ANALYTICS_CHANNEL_PAGES = [
   { id: 'party-master-dashboard', moduleId: 'party', moduleTab: 'dashboard', reportId: 'party_master', label: 'Party Master Dashboard', icon: '📊' },
   { id: 'order-desk-calling', moduleId: 'channel_ops', moduleTab: 'order_followup', label: 'Order Desk Calling', icon: '📞' },
@@ -661,23 +741,15 @@ export const MODULE_COLORS = {
 function renderNavIconBadge(icon, color = '#3b82f6') {
   return (
     <span
-      className="nav-icon-badge"
+      className="nav-icon-badge inline-flex items-center justify-center w-[26px] h-[26px] min-w-[26px] rounded-[7px] shrink-0"
       style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        width: '26px',
-        height: '26px',
-        minWidth: '26px',
-        borderRadius: '7px',
         background: `linear-gradient(135deg, ${color}1f, ${color}38)`,
         border: `1px solid ${color}48`,
         color: color,
         boxShadow: `0 1px 4px ${color}1f`,
-        flexShrink: 0
       }}
     >
-      {React.isValidElement(icon) ? React.cloneElement(icon, { size: 14, style: { flexShrink: 0, strokeWidth: 2.2 } }) : icon}
+      {React.isValidElement(icon) ? React.cloneElement(icon, { size: 14, strokeWidth: 2.2, className: `shrink-0 ${icon.props?.className || ''}`.trim() }) : icon}
     </span>
   );
 }
@@ -685,23 +757,15 @@ function renderNavIconBadge(icon, color = '#3b82f6') {
 function renderMiniSubBadge(icon, color = '#3b82f6') {
   return (
     <span
-      className="nav-sub-icon-badge"
+      className="nav-sub-icon-badge inline-flex items-center justify-center w-5 h-5 min-w-[20px] rounded-[5px] shrink-0"
       style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        width: '20px',
-        height: '20px',
-        minWidth: '20px',
-        borderRadius: '5px',
         background: `linear-gradient(135deg, ${color}20, ${color}3a)`,
         border: `1px solid ${color}48`,
         color: color,
         boxShadow: `0 1px 3px ${color}1c`,
-        flexShrink: 0
       }}
     >
-      {React.isValidElement(icon) ? React.cloneElement(icon, { size: 12, style: { flexShrink: 0, strokeWidth: 2.2 } }) : icon}
+      {React.isValidElement(icon) ? React.cloneElement(icon, { size: 12, strokeWidth: 2.2, className: `shrink-0 ${icon.props?.className || ''}`.trim() }) : icon}
     </span>
   );
 }
@@ -791,6 +855,28 @@ function sameAlertItems(current, incoming) {
     const keys = Object.keys(item);
     return keys.length === Object.keys(next).length && keys.every(key => item[key] === next[key]);
   });
+}
+
+// Visual focus is local to the rendered table. Do not change the module's selection or bulk actions.
+function handleCrmTableRowClick(event) {
+  const target = event.target;
+  if (event.defaultPrevented || !(target instanceof Element) || !event.currentTarget.contains(target)) return;
+
+  const row = target.closest('tbody > tr');
+  if (!row || !row.cells.length || (row.cells.length === 1 && row.cells[0].colSpan > 1)) return;
+  const table = row.closest('table');
+  if (!table?.tHead || table !== target.closest('table') ||
+      table.closest('.lead-data-scroll, [data-plain-table="true"], #spc-gst-invoice-print-sheet')) return;
+
+  const control = target.closest(
+    'button, a, input, select, textarea, label, summary, [contenteditable], [role="button"], [role="link"], [role="checkbox"], [role="switch"], [role="menuitem"]'
+  );
+  if (control && control !== row && row.contains(control)) return;
+
+  const previous = table.querySelector(':scope > tbody > tr[data-crm-row-highlight]');
+  if (previous && previous !== row) previous.removeAttribute('data-crm-row-highlight');
+  // Native row selection can also be toggled off by clicking the same row.
+  row.toggleAttribute('data-crm-row-highlight', !row.matches('.active-row, .is-selected, [aria-selected="true"]'));
 }
 
 export default function CRMContainer({ 
@@ -2097,17 +2183,26 @@ export default function CRMContainer({
     }
     return false;
   });
-  const [isSidebarScrolled, setIsSidebarScrolled] = useState(false);
   const sidebarRef = useRef(null);
-  const sidebarHeaderRef = useRef(null);
   const navListRef = useRef(null);
+  const [isSidebarScrolled, setIsSidebarScrolled] = useState(false);
 
-  const updateSidebarScrollState = useCallback((scrollContainer) => {
-    const headerHeight = sidebarHeaderRef.current?.offsetHeight || 68;
-    const scrollTop = scrollContainer?.scrollTop || 0;
-    const scrolled = scrollTop >= headerHeight;
-    setIsSidebarScrolled(prev => (prev !== scrolled ? scrolled : prev));
+  const updateSidebarScrollState = useCallback((el) => {
+    const scrollTop = el?.scrollTop || 0;
+    const overflow = (el?.scrollHeight || 0) - (el?.clientHeight || 0);
+    setIsSidebarScrolled((prev) => {
+      if (!prev) {
+        return scrollTop >= 24 && overflow > 96;
+      }
+      return scrollTop > 4;
+    });
   }, []);
+
+  useEffect(() => {
+    if (isSidebarCollapsed && !isSidebarOpen) {
+      setIsSidebarScrolled(false);
+    }
+  }, [isSidebarCollapsed, isSidebarOpen]);
 
   useMobileSidebarSwipe({
     sidebarRef,
@@ -4131,6 +4226,13 @@ export default function CRMContainer({
       }
       tab = 'finance_gst';
       setFinanceGstMenuExpanded(true);
+    } else if (tab === 'payroll' || (tab && tab.startsWith('payroll/'))) {
+      const sub = tab.includes('/') ? tab.split('/')[1] : (params.get('tab') || params.get('subtab'));
+      if (sub && PAYROLL_SUBTAB_TITLES[sub.toLowerCase()]) {
+        setPayrollSubTab(sub.toLowerCase());
+      }
+      tab = 'payroll';
+      setPayrollMenuExpanded(true);
     } else if (tab === 'aiadmin' || (tab && tab.startsWith('aiadmin/'))) {
       tab = 'aiadmin';
     } else if (tab === 'aicallcenter' || (tab && tab.startsWith('aicallcenter/'))) {
@@ -4345,6 +4447,13 @@ export default function CRMContainer({
         }
         tab = 'finance_gst';
         setFinanceGstMenuExpanded(true);
+      } else if (tab === 'payroll' || (tab && tab.startsWith('payroll/'))) {
+        const sub = tab.includes('/') ? tab.split('/')[1] : (params.get('tab') || params.get('subtab'));
+        if (sub && PAYROLL_SUBTAB_TITLES[sub.toLowerCase()]) {
+          setPayrollSubTab(sub.toLowerCase());
+        }
+        tab = 'payroll';
+        setPayrollMenuExpanded(true);
       } else if (tab === 'aiadmin' || (tab && tab.startsWith('aiadmin/'))) {
         tab = 'aiadmin';
       } else if (tab === 'aicallcenter' || (tab && tab.startsWith('aicallcenter/'))) {
@@ -4897,6 +5006,25 @@ export default function CRMContainer({
       return;
     }
 
+    if (tabId === 'payroll') {
+      const rawSub = String(explicitSubTab || '').toLowerCase();
+      const targetSub = explicitSubTab
+        ? (PAYROLL_SUBTAB_TITLES[rawSub] ? rawSub : 'dashboard')
+        : (payrollSubTab || 'dashboard');
+      setActiveTab('payroll');
+      setVisitedTabs(prev => new Set(prev).add('payroll'));
+      if (explicitSubTab) {
+        setPayrollSubTab(targetSub);
+        setPayrollMenuExpanded(true);
+      }
+      const qsSuffix = preserveQuery && String(preserveQuery).startsWith('?') ? preserveQuery : '';
+      window.history.pushState(null, '', `/payroll/${targetSub}${qsSuffix}`);
+      if (window.innerWidth <= 768) {
+        setIsSidebarOpen(false);
+      }
+      return;
+    }
+
     if (tabId === 'compliance_assets' || tabId === 'compliance-assets') {
       const rawSub = String(explicitSubTab || '').toLowerCase();
       const targetSub = explicitSubTab
@@ -5009,7 +5137,7 @@ export default function CRMContainer({
           'attendance', 'recruiter', 'joining', 'channel_ops', 'party', 'field_force',
           'workplace', 'callcenter', 'calladmin', 'aicallcenter', 'ai', 'new_swan_ai',
           'aiadmin', 'aiknowledgebase', 'mrp', 'mrp_against', 'team', 'user_management_new',
-          'location_master', 'settings', 'compliance_assets'
+          'location_master', 'settings', 'payroll', 'compliance_assets'
         ]);
         if (!validTabs.has(mapped)) return false;
 
@@ -5719,6 +5847,10 @@ export default function CRMContainer({
           if (subTab) handlers.handleConfigMasterSubTabChange(subTab);
           else handlers.handleTabChange('config_master');
           break;
+        case 'payroll':
+          if (subTab) handlers.handlePayrollSubTabChange(subTab);
+          else handlers.handleTabChange('payroll');
+          break;
         case 'compliance_assets':
         case 'compliance-assets':
           if (subTab) handlers.handleComplianceAssetsSubTabChange(subTab);
@@ -5754,6 +5886,7 @@ export default function CRMContainer({
       settings: currentSettingSubTab,
       saas_master: saasSubTab,
       config_master: configMasterSubTab,
+      payroll: payrollSubTab,
       compliance_assets: complianceAssetsSubTab,
     };
     try {
@@ -5788,6 +5921,7 @@ export default function CRMContainer({
     currentSettingSubTab,
     saasSubTab,
     configMasterSubTab,
+    payrollSubTab,
     complianceAssetsSubTab,
   ]);
 
@@ -6829,26 +6963,26 @@ export default function CRMContainer({
     const allowedPlatList = PLATFORM_ACCESS_OPTIONS.filter(p => !moduleAccess?.allowed_platforms || moduleAccess.allowed_platforms[p.key] !== false);
 
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100vh', width: '100vw', background: '#f8fafc', padding: '1.5rem' }}>
-        <div style={{ maxWidth: '460px', width: '100%', background: '#ffffff', borderRadius: '16px', padding: '2rem', border: '1px solid #e2e8f0', boxShadow: '0 20px 45px rgba(15, 23, 42, 0.1)', textAlign: 'center' }}>
-          <div style={{ width: '56px', height: '56px', margin: '0 auto 1rem', borderRadius: '50%', background: '#fef2f2', border: '1px solid #fecaca', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#dc2626' }}>
+      <div className="flex flex-col items-center justify-center h-screen w-screen bg-canvas p-6">
+        <div className="crm-saas-card max-w-[460px] w-full p-8 shadow-modal text-center">
+          <div className="w-14 h-14 mx-auto mb-4 rounded-full bg-red-500/12 border border-solid border-red-500/30 flex items-center justify-center text-red-600">
             <Shield size={28} />
           </div>
-          <h2 style={{ margin: '0 0 0.5rem', fontSize: '1.25rem', fontWeight: 800, color: '#0f172a' }}>
+          <h2 className="m-0 mb-2 text-xl font-extrabold text-ink">
             Device Platform Restricted
           </h2>
-          <p style={{ margin: '0 0 1rem', fontSize: '0.88rem', color: '#475569', lineHeight: 1.5 }}>
+          <p className="m-0 mb-4 text-[0.88rem] text-muted leading-normal">
             Your account (<strong>{userName || userEmail}</strong>) is currently restricted from opening SPC Workspace on <strong>{currentPlatMeta.emoji} {currentPlatMeta.label}</strong>.
           </p>
-          <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '0.75rem 1rem', marginBottom: '1.25rem', textAlign: 'left' }}>
-            <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', marginBottom: '0.4rem' }}>
+          <div className="bg-raised border border-solid border-line rounded-[10px] py-3 px-4 mb-5 text-left">
+            <div className="text-[0.72rem] font-bold text-muted uppercase mb-1.5">
               Allowed Devices for Your Account
             </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+            <div className="flex flex-wrap gap-1.5">
               {allowedPlatList.length === 0 ? (
-                <span style={{ fontSize: '0.8rem', color: '#dc2626', fontWeight: 600 }}>All platforms disabled. Contact Admin.</span>
+                <span className="text-[0.8rem] text-red-500 font-semibold">All platforms disabled. Contact Admin.</span>
               ) : allowedPlatList.map(p => (
-                <span key={p.key} style={{ fontSize: '0.76rem', fontWeight: 700, padding: '0.2rem 0.55rem', borderRadius: '6px', background: `${p.color}15`, color: p.color, border: `1px solid ${p.color}33` }}>
+                <span key={p.key} className="text-[0.76rem] font-bold py-0.5 px-2 rounded-md border border-solid" style={{ backgroundColor: `${p.color}15`, color: p.color, borderColor: `${p.color}33` }}>
                   {p.emoji} {p.label}
                 </span>
               ))}
@@ -6857,7 +6991,7 @@ export default function CRMContainer({
           <button
             type="button"
             onClick={handleLogout}
-            style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.45rem', width: '100%', padding: '0.65rem 1.25rem', borderRadius: '8px', border: 'none', background: '#dc2626', color: '#ffffff', fontWeight: 700, fontSize: '0.88rem', cursor: 'pointer' }}
+            className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-5 rounded-xl border-0 bg-red-600 hover:bg-red-700 text-white font-bold text-[0.88rem] cursor-pointer transition-colors"
           >
             <LogOut size={16} /> Sign Out
           </button>
@@ -6868,25 +7002,25 @@ export default function CRMContainer({
 
   if (userRole === 'customer') {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', width: '100vw', background: 'linear-gradient(135deg, #020617 0%, #0b1329 50%, #030712 100%)' }}>
-        <header style={{ height: '64px', borderBottom: '1px solid rgba(255, 255, 255, 0.08)', background: 'rgba(15, 23, 42, 0.4)', backdropFilter: 'blur(12px)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 2rem', zIndex: 10 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', color: '#3b82f6', fontWeight: 600 }}>
-            <div style={{ background: 'rgba(59, 130, 246, 0.1)', padding: '0.4rem', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div className="flex flex-col h-screen w-screen bg-gradient-to-br from-[#020617] via-[#0b1329] to-[#030712]">
+        <header className="h-16 border-b border-solid border-white/10 bg-slate-900/40 backdrop-blur-md flex items-center justify-between px-8 z-10">
+          <div className="flex items-center gap-3 text-blue-500 font-semibold">
+            <div className="bg-blue-500/10 p-1.5 rounded-lg flex items-center justify-center">
               <Bot size={20} />
             </div>
-            <span style={{ color: '#fff', fontSize: '1.05rem', fontWeight: 700 }}>SuPuja Customer Assistant</span>
+            <span className="text-white text-[1.05rem] font-bold">SuPuja Customer Assistant</span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
-            <span style={{ fontSize: '0.85rem', color: '#94a3b8', fontWeight: 500 }}>Logged in as {userName || 'Customer'}</span>
+          <div className="flex items-center gap-5">
+            <span className="text-[0.85rem] text-slate-400 font-medium">Logged in as {userName || 'Customer'}</span>
             <button 
               onClick={handleLogout}
-              style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', background: 'rgba(239, 68, 68, 0.08)', border: '1px solid rgba(239, 68, 68, 0.2)', padding: '0.45rem 1rem', borderRadius: '8px', color: '#ef4444', cursor: 'pointer', fontSize: '0.85rem', fontWeight: 600, transition: 'all 0.2s' }}
+              className="flex items-center gap-1.5 bg-red-500/10 hover:bg-red-500/20 border border-solid border-red-500/25 py-1.5 px-4 rounded-lg text-red-400 cursor-pointer text-[0.85rem] font-semibold transition-all"
             >
               <LogOut size={16} /> Logout
             </button>
           </div>
         </header>
-        <div style={{ flex: 1, minHeight: 0, position: 'relative' }}>
+        <div className="flex-1 min-h-0 relative">
           <AiAssistantModule userRole={userRole} userId={userId} lastScreenCapture={null} />
         </div>
       </div>
@@ -6949,9 +7083,27 @@ export default function CRMContainer({
   const selectedAnalyticsChannelPage = getAnalyticsChannelPage(dashboardSubTab);
   const activeAnalyticsChannelPage = activeTab === 'dashboard' ? selectedAnalyticsChannelPage : undefined;
   const showAnalyticsChannelPage = allowedAnalyticsChannelPages.includes(activeAnalyticsChannelPage);
+  const heading = resolveShellHeading(activeTab, {
+    analytics: dashboardSubTab, saas_master: saasSubTab, config_master: configMasterSubTab,
+    calladmin: callAdminSubTab, aicallcenter: aiVoiceRoute?.tabId || aiVoiceSubpages[0]?.id,
+    attendance: attendanceSubTab, checklist: checklistSubTab, delegation: delegationSubTab,
+    task_planner: taskPlannerSubTab, field_force: fieldForceSubTab,
+    leads: leadsFilterStage === 'dashboard' ? 'lead_dashboard' : leadsFilterStage || 'all_leads',
+    party: partySubTab, channel_ops: channelOpsSubTab, recruiter: recruiterFilterStage,
+    finance_gst: financeGstSubTab, payroll: payrollSubTab, compliance_assets: complianceAssetsSubTab,
+    user_management_new: userManagementSubTab, workplace: workflowSubTab,
+    whatsapp_official: waOfficialSubTab, email_config: emailSubTab,
+    settings: currentSettingSubTab === INTEGRATION_PAGE.id ? activeIntegrationSubTab : currentSettingSubTab,
+  }, {
+    path: pathname || initialRoute, recruiterStages: recruiterPipelineStages, voicePages: aiVoiceSubpages,
+    orderStage: orderPipelineStage, complaintStage: complaintStageFilter,
+  });
+  const searchShortcut = isMounted && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
 
   const canManageSaaSBilling = !isMasterAdmin && ['admin', 'tenant_admin', 'superadmin'].includes(String(userRole || '').trim().toLowerCase());
+  const enableTableFormatting = !(activeTab === 'field_force' && fieldForceSubTab === 'live_radar');
   const allowExpiredBilling = Boolean(canManageSaaSBilling && expiredBillingView && activeTab === 'settings' && currentSettingSubTab === 'subscription_billing');
+  const showCompactSidebarBar = isSidebarScrolled && (!isSidebarCollapsed || isSidebarOpen);
 
   return (
     <div className="app-layout">
@@ -6975,7 +7127,6 @@ export default function CRMContainer({
       <aside 
         ref={sidebarRef}
         className={`sidebar spc-sidebar ${isSidebarOpen ? 'open' : ''} ${isSidebarCollapsed ? 'collapsed' : ''}`}
-        onScroll={(e) => updateSidebarScrollState(e.currentTarget)}
         onMouseEnter={() => {
           if (!sidebarAutoHide || isThemePreview) return;
           if (typeof window !== 'undefined' && window.innerWidth <= 1024) return;
@@ -6994,356 +7145,202 @@ export default function CRMContainer({
           }, 220);
         }}
       >
-        <div
-          ref={sidebarHeaderRef}
-          className="sidebar-header"
-          style={{
-            display: 'flex',
-            justifyContent: isSidebarCollapsed && !isSidebarOpen ? 'center' : 'space-between',
-            alignItems: 'center',
-            gap: isSidebarCollapsed && !isSidebarOpen ? '0' : '0.5rem',
-            position: 'relative',
-            padding: isSidebarCollapsed && !isSidebarOpen ? '0.9rem 0' : '0.9rem 1rem',
-            borderBottom: '1px solid var(--border-light)'
-          }}
-        >
-          <div 
-            onClick={() => { if (isSidebarCollapsed) setIsSidebarCollapsed(false); }}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: isSidebarCollapsed && !isSidebarOpen ? '0' : '0.65rem',
-              overflow: 'hidden',
-              minWidth: 0,
-              cursor: isSidebarCollapsed ? 'pointer' : 'default',
-              justifyContent: isSidebarCollapsed && !isSidebarOpen ? 'center' : 'flex-start',
-              width: isSidebarCollapsed && !isSidebarOpen ? '100%' : 'auto'
-            }}
-            title={isSidebarCollapsed ? "Click to expand sidebar" : undefined}
-          >
-            <div className="spc-sidebar-logo" style={{
-              width: isSidebarCollapsed ? '38px' : '36px',
-              height: isSidebarCollapsed ? '38px' : '36px',
-              margin: isSidebarCollapsed && !isSidebarOpen ? '0 auto' : undefined,
-              borderRadius: '10px',
-              background: '#ffffff',
-              padding: '2px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-              boxShadow: '0 2px 8px rgba(0,0,0,0.08), 0 0 0 1px var(--border-light)',
-              overflow: 'hidden'
-            }}>
-              <img 
-                src="/supuja-logo.png" 
-                alt="SPC Workspace" 
-                style={{ width: '100%', height: '100%', objectFit: 'contain' }} 
-              />
-            </div>
-            {(!isSidebarCollapsed || isSidebarOpen) && (
-              <div className="sidebar-brand-text" style={{ display: 'flex', flexDirection: 'column', minWidth: 0, lineHeight: 1.15 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <span className="sidebar-title" style={{ fontWeight: 800, fontSize: '1.05rem', color: 'var(--text-primary)', letterSpacing: '-0.02em', margin: 0 }}>SPC</span>
-                  <span style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--accent-color)', letterSpacing: '-0.01em' }}>Workspace</span>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '2px' }}>
-                  <span
-                    suppressHydrationWarning
-                    style={{
-                      fontSize: '0.62rem',
-                      fontWeight: 700,
-                      color: 'var(--accent-color)',
-                      background: 'var(--nav-active-bg)',
-                      padding: '0.1rem 0.45rem',
-                      borderRadius: '9999px',
-                      border: '1px solid rgba(37, 99, 235, 0.2)',
-                      letterSpacing: '0.02em'
-                    }}
-                  >
-                    v{pkg.version || '1.0.584'}
-                  </span>
-                </div>
-              </div>
-            )}
-          </div>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: isSidebarCollapsed && !isSidebarOpen ? '0' : '0.35rem',
-              flexShrink: 0,
-              width: isSidebarCollapsed && !isSidebarOpen ? 0 : 'auto',
-              overflow: 'visible'
-            }}
-          >
+        {showCompactSidebarBar ? (
+          <div className="sidebar-sticky-home scrolled shrink-0 flex items-center justify-between gap-1 h-[44px] px-1.5 border-b border-solid border-line bg-[var(--spc-navigation,var(--bg-surface))] shadow-[0_3px_10px_rgba(0,0,0,0.06)]">
             <button
               type="button"
               data-flat="true"
-              onClick={() => setIsSidebarOpen(false)}
-              className="mobile-only"
-              aria-label="Close navigation menu"
-              style={{
-                background: 'transparent',
-                border: '1px solid var(--border-light)',
-                borderRadius: '8px',
-                width: '32px',
-                height: '32px',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer',
-                color: 'var(--text-secondary)',
-                flexShrink: 0
-              }}
+              onClick={() => navListRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}
+              title="Scroll to top"
+              aria-label="SPC Workspace, scroll menu to top"
+              className="flex items-center gap-1 min-w-0 bg-raised/70 hover:bg-raised border border-solid border-line rounded-lg px-1.5 py-0.5 cursor-pointer transition-colors text-left"
             >
-              <X size={18} />
-            </button>
-            {!isSidebarCollapsed && (
-              <>
-                <button
-                  type="button"
-                  data-flat="true"
-                  onClick={toggleSidebarAutoCollapse}
-                  className="sidebar-collapse-toggle desktop-only-icon"
-                  aria-pressed={sidebarAutoCollapseInactive}
-                  title={sidebarAutoCollapseInactive ? 'Auto-Collapse Others: ON (only active menu stays open — click for multi-open)' : 'Auto-Collapse Others: OFF (multiple menus stay open — click to auto-collapse)'}
-                  style={{
-                    background: sidebarAutoCollapseInactive ? 'var(--accent-color)' : 'transparent',
-                    border: sidebarAutoCollapseInactive ? '1px solid var(--accent-color)' : '1px dashed var(--border-light)',
-                    cursor: 'pointer',
-                    color: sidebarAutoCollapseInactive ? 'var(--crm-theme-on-accent, #ffffff)' : 'var(--text-secondary)',
-                    opacity: sidebarAutoCollapseInactive ? 1 : 0.65,
-                    boxShadow: sidebarAutoCollapseInactive ? '0 2px 6px color-mix(in srgb, var(--accent-color) 35%, transparent)' : 'none',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    padding: '0.25rem',
-                    borderRadius: '8px',
-                    width: '26px',
-                    height: '26px',
-                    transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
-                  }}
-                >
-                  {sidebarAutoCollapseInactive ? <FoldVertical size={14} /> : <UnfoldVertical size={14} />}
-                </button>
-                <button
-                  type="button"
-                  data-flat="true"
-                  onClick={toggleSidebarAutoHide}
-                  className="sidebar-collapse-toggle desktop-only-icon"
-                  aria-pressed={sidebarAutoHide}
-                  title={sidebarAutoHide ? 'Auto-Hide Sidebar: ON (collapses on mouse leave — click to pin open)' : 'Auto-Hide Sidebar: OFF (pinned open — click to auto-hide on mouse leave)'}
-                  style={{
-                    background: sidebarAutoHide ? 'var(--accent-color)' : 'transparent',
-                    border: sidebarAutoHide ? '1px solid var(--accent-color)' : '1px dashed var(--border-light)',
-                    cursor: 'pointer',
-                    color: sidebarAutoHide ? 'var(--crm-theme-on-accent, #ffffff)' : 'var(--text-secondary)',
-                    opacity: sidebarAutoHide ? 1 : 0.65,
-                    boxShadow: sidebarAutoHide ? '0 2px 6px color-mix(in srgb, var(--accent-color) 35%, transparent)' : 'none',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    padding: '0.25rem',
-                    borderRadius: '8px',
-                    width: '26px',
-                    height: '26px',
-                    transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
-                  }}
-                >
-                  {sidebarAutoHide ? <PanelLeftClose size={14} /> : <PanelLeft size={14} />}
-                </button>
-              </>
-            )}
-            <button 
-              onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)} 
-              className="sidebar-collapse-toggle desktop-only-icon"
-              style={{
-                background: isSidebarCollapsed ? 'var(--bg-surface)' : 'var(--nav-active-bg)',
-                border: '1px solid var(--border-light)',
-                cursor: 'pointer',
-                color: 'var(--accent-color)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: '0.25rem',
-                borderRadius: isSidebarCollapsed ? '50%' : '8px',
-                position: isSidebarCollapsed ? 'absolute' : 'static',
-                right: isSidebarCollapsed ? '-10px' : 'auto',
-                top: isSidebarCollapsed ? '50%' : 'auto',
-                transform: isSidebarCollapsed ? 'translateY(-50%)' : 'none',
-                boxShadow: '0 2px 6px rgba(0,0,0,0.08)',
-                zIndex: 25,
-                width: isSidebarCollapsed ? '24px' : '26px',
-                height: isSidebarCollapsed ? '24px' : '26px',
-                transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
-              }}
-              title={isSidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
-            >
-              {isSidebarCollapsed ? <ChevronRight size={13} /> : <ChevronLeft size={15} />}
-            </button>
-          </div>
-        </div>
-        <nav 
-          ref={navListRef}
-          className="nav-list"
-          onScroll={(e) => {
-            if (sidebarRef.current && sidebarRef.current.scrollTop > 0) {
-              updateSidebarScrollState(sidebarRef.current);
-            } else {
-              updateSidebarScrollState(e.currentTarget);
-            }
-          }}
-        >
-          {/* Position #1: 🏠 Home Workspace + Solution 2 Compact Sticky Freeze */}
-          {canShowSidebarModule('home', true) && (
-            <div 
-              className={`sidebar-sticky-home ${isSidebarScrolled ? 'scrolled' : ''}`}
-              style={{
-                position: 'sticky',
-                top: 0,
-                zIndex: 25,
-                backgroundColor: 'var(--bg-surface)',
-                boxShadow: isSidebarScrolled ? '0 4px 12px rgba(0,0,0,0.06), 0 1px 0 var(--border-light)' : 'none',
-                transition: 'box-shadow 0.2s ease, border-color 0.2s ease',
-                margin: isSidebarCollapsed ? '0 auto 2px' : (isSidebarScrolled ? '-0.45rem -0.35rem 3px -0.35rem' : '0 0 2px 0'),
-                padding: isSidebarCollapsed ? '0' : (isSidebarScrolled ? '0.35rem 0.45rem' : '0'),
-                borderBottom: isSidebarScrolled ? '1px solid var(--border-light)' : 'none',
-                display: 'flex',
-                alignItems: 'center',
-                gap: isSidebarScrolled && !isSidebarCollapsed ? '0.35rem' : '0.45rem',
-                width: isSidebarCollapsed ? 'auto' : (isSidebarScrolled ? 'calc(100% + 0.7rem)' : '100%'),
-                maxWidth: isSidebarCollapsed ? 'none' : (isSidebarScrolled ? 'calc(100% + 0.7rem)' : '100%'),
-                boxSizing: 'border-box'
-              }}
-            >
-              {/* When scrolled down in expanded sidebar: Mini-Brand SPC Logo */}
-              {isSidebarScrolled && !isSidebarCollapsed && (
-                <div 
-                  onClick={() => {
-                    if (sidebarRef.current) {
-                      sidebarRef.current.scrollTo({ top: 0, behavior: 'smooth' });
-                    }
-                    if (navListRef.current) {
-                      navListRef.current.scrollTo({ top: 0, behavior: 'smooth' });
-                    }
-                  }}
-                  title="Scroll to top / SPC Brand"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.28rem',
-                    cursor: 'pointer',
-                    padding: '0.18rem 0.38rem',
-                    borderRadius: '8px',
-                    background: 'var(--bg-main, rgba(0,0,0,0.03))',
-                    border: '1px solid var(--border-light)',
-                    flexShrink: 0,
-                    transition: 'transform 0.15s ease'
-                  }}
-                >
-                  <div style={{
-                    width: '20px',
-                    height: '20px',
-                    borderRadius: '5px',
-                    background: '#ffffff',
-                    padding: '1px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
-                    overflow: 'hidden',
-                    flexShrink: 0
-                  }}>
-                    <img 
-                      src="/supuja-logo.png" 
-                      alt="SPC" 
-                      style={{ width: '100%', height: '100%', objectFit: 'contain' }} 
-                    />
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.22rem' }}>
-                    <span style={{ fontWeight: 800, fontSize: '0.76rem', color: 'var(--text-primary)', letterSpacing: '-0.02em', lineHeight: 1 }}>SPC</span>
-                    <span
-                      suppressHydrationWarning
-                      style={{
-                        fontSize: '0.56rem',
-                        fontWeight: 700,
-                        color: 'var(--accent-color)',
-                        background: 'var(--nav-active-bg)',
-                        padding: '0.04rem 0.3rem',
-                        borderRadius: '9999px',
-                        border: '1px solid rgba(37, 99, 235, 0.2)',
-                        letterSpacing: '0.01em',
-                        whiteSpace: 'nowrap',
-                        lineHeight: 1.25
-                      }}
-                    >
-                      v{pkg.version || '1.0.584'}
-                    </span>
-                  </div>
-                </div>
-              )}
-
-              {/* Home Navigation Button */}
-              <button 
-                onClick={() => handleTabChange('home')}
-                className="nav-item" 
-                data-active={activeTab === 'home'}
-                title={isSidebarCollapsed ? "Home Workspace" : undefined}
-                style={{
-                  '--nav-item-color': '#2563eb',
-                  ...(isSidebarScrolled && !isSidebarCollapsed ? {
-                    width: 'auto',
-                    flex: '1 1 0%',
-                    minWidth: 0,
-                    gap: '0.4rem',
-                    padding: '0.28rem 0.45rem',
-                    borderRadius: '8px',
-                  } : {
-                    width: '100%',
-                    flex: '1 1 0%',
-                    minWidth: 0,
-                  }),
-                  textAlign: 'left',
-                  cursor: 'pointer',
-                  fontFamily: 'inherit',
-                  display: 'flex',
-                  alignItems: 'center',
-                  marginBottom: '0',
-                }}
+              <span className="spc-sidebar-logo w-[20px] h-[20px] rounded-[6px] bg-white p-0.5 flex items-center justify-center shrink-0 ring-1 ring-line overflow-hidden">
+                <img
+                  src="/supuja-logo.png"
+                  alt="SPC"
+                  className="w-full h-full object-contain"
+                />
+              </span>
+              <span className="font-extrabold text-[0.76rem] text-ink tracking-[-0.02em] leading-none">SPC</span>
+              <span
+                suppressHydrationWarning
+                className="text-[0.58rem] font-bold text-accent bg-[var(--nav-active-bg)] px-1.5 py-0.5 rounded-full border border-solid border-accent/25 tabular-nums whitespace-nowrap leading-none"
               >
-                {!isSidebarScrolled && !isSidebarCollapsed && (
-                  <span className="nav-chevron nav-chevron-spacer" aria-hidden="true" />
-                )}
-                {renderNavIconBadge(<Home size={18} />, '#2563eb')}
-                <span>Home</span>
-              </button>
-
-              {/* Scrolled Collapse Toggle on right */}
-              {isSidebarScrolled && !isSidebarCollapsed && (
+                v{pkg.version || '1.0.584'}
+              </span>
+            </button>
+            <div className="flex items-center shrink-0 gap-[3px]">
+              {canShowSidebarModule('home', true) && (
                 <button
-                  onClick={() => setIsSidebarCollapsed(true)}
-                  title="Collapse Sidebar"
-                  className="desktop-only-icon"
-                  style={{
-                    background: 'var(--nav-active-bg)',
-                    border: '1px solid var(--border-light)',
-                    cursor: 'pointer',
-                    color: 'var(--accent-color)',
-                    padding: '0.25rem',
-                    borderRadius: '6px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
-                    width: '24px',
-                    height: '24px'
-                  }}
+                  type="button"
+                  data-flat="true"
+                  onClick={() => handleTabChange('home')}
+                  data-active={activeTab === 'home'}
+                  aria-label="Home Workspace"
+                  title="Home Workspace"
+                  className={`flex items-center justify-center w-[26px] h-[26px] p-0 rounded-lg cursor-pointer transition-all border border-solid shrink-0 ${activeTab === 'home' ? 'bg-[#2563eb]/12 border-[#2563eb]/45 ring-1 ring-[#2563eb]/20' : 'bg-transparent border-transparent hover:bg-raised hover:border-line'}`}
                 >
-                  <ChevronLeft size={14} />
+                  {renderNavIconBadge(<Home size={18} />, '#2563eb')}
                 </button>
               )}
+              {!isSidebarCollapsed && (
+                <>
+                  <button
+                    type="button"
+                    data-flat="true"
+                    onClick={toggleSidebarAutoCollapse}
+                    className={`sidebar-collapse-toggle desktop-only-icon cursor-pointer flex items-center justify-center p-1 rounded-lg w-6 h-[26px] transition-all ${sidebarAutoCollapseInactive ? 'bg-accent border border-solid border-accent text-[var(--crm-theme-on-accent,#ffffff)] opacity-100 shadow-sm' : 'bg-transparent border border-dashed border-line text-muted opacity-65 hover:opacity-100 hover:bg-raised'}`}
+                    aria-pressed={sidebarAutoCollapseInactive}
+                    title={sidebarAutoCollapseInactive ? 'Auto-Collapse Others: ON (only active menu stays open — click for multi-open)' : 'Auto-Collapse Others: OFF (multiple menus stay open — click to auto-collapse)'}
+                  >
+                    {sidebarAutoCollapseInactive ? <FoldVertical size={13} /> : <UnfoldVertical size={13} />}
+                  </button>
+                  <button
+                    type="button"
+                    data-flat="true"
+                    onClick={toggleSidebarAutoHide}
+                    className={`sidebar-collapse-toggle desktop-only-icon cursor-pointer flex items-center justify-center p-1 rounded-lg w-6 h-[26px] transition-all ${sidebarAutoHide ? 'bg-accent border border-solid border-accent text-[var(--crm-theme-on-accent,#ffffff)] opacity-100 shadow-sm' : 'bg-transparent border border-dashed border-line text-muted opacity-65 hover:opacity-100 hover:bg-raised'}`}
+                    aria-pressed={sidebarAutoHide}
+                    title={sidebarAutoHide ? 'Auto-Hide Sidebar: ON (collapses on mouse leave — click to pin open)' : 'Auto-Hide Sidebar: OFF (pinned open — click to auto-hide on mouse leave)'}
+                  >
+                    {sidebarAutoHide ? <PanelLeftClose size={13} /> : <PanelLeft size={13} />}
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                data-flat="true"
+                onClick={() => setIsSidebarOpen(false)}
+                className={`${shellStyles.closeNavigation} bg-transparent border border-solid border-line rounded-lg w-7 h-7 items-center justify-center cursor-pointer text-muted hover:text-ink hover:bg-raised shrink-0 transition-colors`}
+                aria-label="Close navigation menu"
+              >
+                <X size={16} />
+              </button>
+              <button
+                type="button"
+                data-flat="true"
+                onClick={() => setIsSidebarCollapsed(true)}
+                className={`sidebar-collapse-toggle desktop-only-icon ${shellStyles.sidebarToggle}`}
+                aria-expanded={true}
+                aria-label="Collapse Sidebar"
+                title="Collapse Sidebar"
+              >
+                <ChevronLeft size={16} />
+              </button>
             </div>
-          )}
+          </div>
+        ) : (
+          <>
+            <div
+              className={`sidebar-header ${shellStyles.sidebarHeader} relative border-b border-solid border-line ${isSidebarCollapsed && !isSidebarOpen ? 'justify-center' : 'justify-between'}`}
+            >
+              <button
+                type="button"
+                data-flat="true"
+                className={shellStyles.brand}
+                onClick={() => {
+                  if (isSidebarCollapsed && !isSidebarOpen) setIsSidebarCollapsed(false);
+                  else navListRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                aria-label={isSidebarCollapsed && !isSidebarOpen ? 'Expand sidebar' : 'SPC Workspace, scroll menu to top'}
+                title={isSidebarCollapsed && !isSidebarOpen ? 'Expand sidebar' : 'Scroll menu to top'}
+              >
+                <span className="spc-sidebar-logo rounded-[10px] bg-white p-0.5 flex items-center justify-center shrink-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)] ring-1 ring-line overflow-hidden w-[30px] h-[30px]">
+                  <img 
+                    src="/supuja-logo.png" 
+                    alt="SPC Workspace" 
+                    className="w-full h-full object-contain" 
+                  />
+                </span>
+                {(!isSidebarCollapsed || isSidebarOpen) && (
+                  <span className="sidebar-brand-text flex flex-col min-w-0 leading-[1.15]">
+                    <span className="flex items-center gap-1 whitespace-nowrap">
+                      <span className="sidebar-title font-extrabold text-[0.9375rem] text-ink tracking-[-0.02em] m-0">SPC</span>
+                      <span className="font-bold text-[0.8125rem] text-accent tracking-[-0.01em]">Workspace</span>
+                    </span>
+                    <span className="flex items-center gap-1.5 mt-0.5">
+                      <span
+                        suppressHydrationWarning
+                        className="text-[0.62rem] font-bold text-accent bg-[var(--nav-active-bg)] px-2 py-0.5 rounded-full border border-solid border-accent/25 tracking-[0.02em] tabular-nums"
+                      >
+                        v{pkg.version || '1.0.584'}
+                      </span>
+                    </span>
+                  </span>
+                )}
+              </button>
+              <div className="flex items-center shrink-0 gap-[3px]">
+                <button
+                  type="button"
+                  data-flat="true"
+                  onClick={() => setIsSidebarOpen(false)}
+                  className={`${shellStyles.closeNavigation} bg-transparent border border-solid border-line rounded-lg w-8 h-8 items-center justify-center cursor-pointer text-muted hover:text-ink hover:bg-raised shrink-0 transition-colors`}
+                  aria-label="Close navigation menu"
+                >
+                  <X size={18} />
+                </button>
+                {!isSidebarCollapsed && (
+                  <>
+                    <button
+                      type="button"
+                      data-flat="true"
+                      onClick={toggleSidebarAutoCollapse}
+                      className={`sidebar-collapse-toggle desktop-only-icon cursor-pointer flex items-center justify-center p-1 rounded-lg w-6 h-[26px] transition-all ${sidebarAutoCollapseInactive ? 'bg-accent border border-solid border-accent text-[var(--crm-theme-on-accent,#ffffff)] opacity-100 shadow-sm' : 'bg-transparent border border-dashed border-line text-muted opacity-65 hover:opacity-100 hover:bg-raised'}`}
+                      aria-pressed={sidebarAutoCollapseInactive}
+                      title={sidebarAutoCollapseInactive ? 'Auto-Collapse Others: ON (only active menu stays open — click for multi-open)' : 'Auto-Collapse Others: OFF (multiple menus stay open — click to auto-collapse)'}
+                    >
+                      {sidebarAutoCollapseInactive ? <FoldVertical size={14} /> : <UnfoldVertical size={14} />}
+                    </button>
+                    <button
+                      type="button"
+                      data-flat="true"
+                      onClick={toggleSidebarAutoHide}
+                      className={`sidebar-collapse-toggle desktop-only-icon cursor-pointer flex items-center justify-center p-1 rounded-lg w-6 h-[26px] transition-all ${sidebarAutoHide ? 'bg-accent border border-solid border-accent text-[var(--crm-theme-on-accent,#ffffff)] opacity-100 shadow-sm' : 'bg-transparent border border-dashed border-line text-muted opacity-65 hover:opacity-100 hover:bg-raised'}`}
+                      aria-pressed={sidebarAutoHide}
+                      title={sidebarAutoHide ? 'Auto-Hide Sidebar: ON (collapses on mouse leave — click to pin open)' : 'Auto-Hide Sidebar: OFF (pinned open — click to auto-hide on mouse leave)'}
+                    >
+                      {sidebarAutoHide ? <PanelLeftClose size={14} /> : <PanelLeft size={14} />}
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  data-flat="true"
+                  onClick={() => setIsSidebarCollapsed(collapsed => !collapsed)}
+                  className={`sidebar-collapse-toggle desktop-only-icon ${shellStyles.sidebarToggle}`}
+                  aria-expanded={!isSidebarCollapsed}
+                  aria-label={isSidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
+                  title={isSidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
+                >
+                  {isSidebarCollapsed ? <ChevronRight size={17} /> : <ChevronLeft size={17} />}
+                </button>
+              </div>
+            </div>
+            {canShowSidebarModule('home', true) && (
+              <div className={`shrink-0 flex px-[0.35rem] py-1 border-b border-solid border-line bg-[var(--spc-navigation,var(--bg-surface))] ${isSidebarCollapsed && !isSidebarOpen ? 'justify-center' : ''}`}>
+                <button
+                  type="button"
+                  onClick={() => handleTabChange('home')}
+                  className="nav-item [--nav-item-color:#2563eb] w-full min-w-0 text-left cursor-pointer"
+                  data-active={activeTab === 'home'}
+                  title={isSidebarCollapsed ? "Home Workspace" : undefined}
+                >
+                  {!isSidebarCollapsed && (
+                    <span className="nav-chevron nav-chevron-spacer" aria-hidden="true" />
+                  )}
+                  {renderNavIconBadge(<Home size={18} />, '#2563eb')}
+                  <span>Home</span>
+                </button>
+              </div>
+            )}
+          </>
+        )}
+        <nav
+          ref={navListRef}
+          className={`nav-list ${shellStyles.navigation}`}
+          onScroll={(e) => updateSidebarScrollState(e.currentTarget)}
+        >
 
           {/* MASTER SYSTEM CATEGORY ACCORDION (Master Admin Only) */}
           {isMasterAdmin && (
@@ -7378,43 +7375,24 @@ export default function CRMContainer({
                         }
                         if (!isCurrentlyActive) handleTabChange('saas_master');
                       }}
-                      className="nav-item"
+                      className="nav-item [--nav-item-color:#f59e0b] w-full text-left cursor-pointer font-[inherit] flex items-center"
                       data-active={activeTab === 'saas_master' || activeTab === 'saas_studio'}
                       data-expanded={saasMenuExpanded ? 'true' : undefined}
                       title={isSidebarCollapsed ? "SaaS Master" : undefined}
-                      style={{
-                        '--nav-item-color': '#f59e0b',
-                        width: '100%',
-                        textAlign: 'left',
-                        cursor: 'pointer',
-                        fontFamily: 'inherit',
-                        display: 'flex',
-                        alignItems: 'center',
-                      }}
                     >
                       <span className="nav-chevron">
                         {saasMenuExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
                       </span>
                       {renderNavIconBadge(<Crown />, '#f59e0b')}
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', minWidth: 0 }}>
+                      <div className="flex items-center justify-between w-full min-w-0">
                         <span>SaaS Master</span>
-                        <span style={{
-                          fontSize: '0.60rem',
-                          background: 'linear-gradient(135deg, #fef3c7 0%, #fde68a 100%)',
-                          color: '#92400e',
-                          padding: '1px 5px',
-                          borderRadius: '999px',
-                          fontWeight: 800,
-                          letterSpacing: '0.04em',
-                          border: '1px solid #fcd34d',
-                          flexShrink: 0
-                        }}>
+                        <span className="text-[0.6rem] bg-amber-500/15 text-amber-600 px-1.5 py-px rounded-full font-extrabold tracking-[0.04em] border border-solid border-amber-500/35 shrink-0">
                           SAAS
                         </span>
                       </div>
                     </button>
 
-                    <div className={`submenu-list ${saasMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': '#f59e0b' }}>
+                    <div className={`submenu-list [--nav-item-color:#f59e0b] ${saasMenuExpanded ? 'expanded' : ''}`}>
                       <div className="submenu-inner">
                         <button
                           onClick={() => handleSaasSubTabChange('pricing')}
@@ -7491,43 +7469,24 @@ export default function CRMContainer({
                         }
                         if (!isCurrentlyActive) handleTabChange('config_master');
                       }}
-                      className="nav-item"
+                      className="nav-item [--nav-item-color:#6366f1] w-full text-left cursor-pointer font-[inherit] flex items-center"
                       data-active={activeTab === 'config_master'}
                       data-expanded={configMasterMenuExpanded ? 'true' : undefined}
                       title={isSidebarCollapsed ? "Config Master" : undefined}
-                      style={{
-                        '--nav-item-color': '#6366f1',
-                        width: '100%',
-                        textAlign: 'left',
-                        cursor: 'pointer',
-                        fontFamily: 'inherit',
-                        display: 'flex',
-                        alignItems: 'center',
-                      }}
                     >
                       <span className="nav-chevron">
                         {configMasterMenuExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
                       </span>
                       {renderNavIconBadge(<Sliders />, '#6366f1')}
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', minWidth: 0 }}>
+                      <div className="flex items-center justify-between w-full min-w-0">
                         <span>Config Master</span>
-                        <span style={{
-                          fontSize: '0.60rem',
-                          background: 'linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%)',
-                          color: '#3730a3',
-                          padding: '1px 5px',
-                          borderRadius: '999px',
-                          fontWeight: 800,
-                          letterSpacing: '0.04em',
-                          border: '1px solid #a5b4fc',
-                          flexShrink: 0
-                        }}>
+                        <span className="text-[0.6rem] bg-indigo-500/15 text-indigo-500 px-1.5 py-px rounded-full font-extrabold tracking-[0.04em] border border-solid border-indigo-500/35 shrink-0">
                           CONFIG
                         </span>
                       </div>
                     </button>
 
-                    <div className={`submenu-list ${configMasterMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': '#6366f1' }}>
+                    <div className={`submenu-list [--nav-item-color:#6366f1] ${configMasterMenuExpanded ? 'expanded' : ''}`}>
                       <div className="submenu-inner">
                         <button
                           onClick={() => handleConfigMasterSubTabChange('notifications')}
@@ -7615,11 +7574,10 @@ export default function CRMContainer({
                     handleTabChange('dashboard');
                   }
                 }}
-                className="nav-item" 
+                className="nav-item [--nav-item-color:#3b82f6] w-full text-left cursor-pointer font-[inherit] flex items-center" 
                 data-active={activeTab === 'dashboard'}
                 data-expanded={analyticsMenuExpanded ? 'true' : undefined}
                 title={isSidebarCollapsed ? "Analytics Dashboard" : undefined}
-                style={{ '--nav-item-color': '#3b82f6', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
               >
                 <span className="nav-chevron">
                   {analyticsMenuExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
@@ -7628,7 +7586,7 @@ export default function CRMContainer({
                 <span>Analytics Dashboard</span>
               </button>
 
-              <div className={`submenu-list ${analyticsMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': '#3b82f6' }}>
+              <div className={`submenu-list [--nav-item-color:#3b82f6] ${analyticsMenuExpanded ? 'expanded' : ''}`}>
                 <div className="submenu-inner">
                   {getSubItemPermissions(moduleAccess, userRole, 'analytics', 'overview', ssrSafePlatformKey).view && (
                     <button
@@ -7725,11 +7683,10 @@ export default function CRMContainer({
                   }
                   if (!isCurrentlyActive) handleTabChange('ai');
                 }}
-                className="nav-item" 
+                className="nav-item [--nav-item-color:#a855f7] w-full text-left cursor-pointer font-[inherit] flex items-center" 
                 data-active={['ai', 'aiadmin', 'aiknowledgebase'].includes(activeTab)}
                 data-expanded={aiMenuExpanded ? 'true' : undefined}
                 title={isSidebarCollapsed ? "AI Chatbot" : undefined}
-                style={{ '--nav-item-color': '#a855f7', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
               >
                 <span className="nav-chevron">
                   {aiMenuExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
@@ -7738,7 +7695,7 @@ export default function CRMContainer({
                 <span>AI Chatbot</span>
               </button>
               
-              <div className={`submenu-list ${aiMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': '#a855f7' }}>
+              <div className={`submenu-list [--nav-item-color:#a855f7] ${aiMenuExpanded ? 'expanded' : ''}`}>
                 <div className="submenu-inner">
                   <button
                     onClick={() => handleTabChange('ai')}
@@ -7786,11 +7743,10 @@ export default function CRMContainer({
                   }
                   if (!isCurrentlyActive) handleTabChange(canOpenCallingDesk ? 'callcenter' : 'call_contacts');
                 }}
-                className="nav-item" 
+                className="nav-item [--nav-item-color:#06b6d4] w-full text-left cursor-pointer font-[inherit] flex items-center" 
                 data-active={['callcenter', 'calladmin', 'call_contacts'].includes(activeTab)}
                 data-expanded={callCenterMenuExpanded ? 'true' : undefined}
                 title={isSidebarCollapsed ? "Call Center" : undefined}
-                style={{ '--nav-item-color': '#06b6d4', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
               >
                 <span className="nav-chevron">
                   {callCenterMenuExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
@@ -7799,7 +7755,7 @@ export default function CRMContainer({
                 <span>Call Center</span>
               </button>
               
-              <div className={`submenu-list ${callCenterMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': '#06b6d4' }}>
+              <div className={`submenu-list [--nav-item-color:#06b6d4] ${callCenterMenuExpanded ? 'expanded' : ''}`}>
                 <div className="submenu-inner">
                   {canOpenCallingDesk && <button
                     onClick={() => handleTabChange('callcenter')}
@@ -7835,12 +7791,11 @@ export default function CRMContainer({
                   setAiVoiceMenuExpanded(isSidebarCollapsed || activeTab !== 'aicallcenter' || !aiVoiceMenuExpanded);
                   if (activeTab !== 'aicallcenter') handleTabChange('aicallcenter', aiVoiceSubpages[0].slug);
                 }}
-                className="nav-item"
+                className="nav-item [--nav-item-color:#ec4899] w-full text-left cursor-pointer font-[inherit] flex items-center"
                 data-active={activeTab === 'aicallcenter'}
                 data-expanded={aiVoiceMenuExpanded ? 'true' : undefined}
                 aria-expanded={aiVoiceMenuExpanded}
                 title={isSidebarCollapsed ? 'AI Voice Call Center' : undefined}
-                style={{ '--nav-item-color': '#ec4899', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
               >
                 <span className="nav-chevron" aria-hidden="true">
                   {aiVoiceMenuExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
@@ -7848,7 +7803,7 @@ export default function CRMContainer({
                 {renderNavIconBadge(<Headphones />, '#ec4899')}
                 <span>AI Voice Call Center</span>
               </button>
-              <div className={`submenu-list ${aiVoiceMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': '#ec4899' }}>
+              <div className={`submenu-list [--nav-item-color:#ec4899] ${aiVoiceMenuExpanded ? 'expanded' : ''}`}>
                 <div className="submenu-inner">
                   {aiVoiceSubpages.map(({ id, slug, label }) => {
                     const isActivePage = activeTab === 'aicallcenter' && (aiVoiceRoute?.tabId || aiVoiceSubpages[0].id) === id;
@@ -7886,11 +7841,10 @@ export default function CRMContainer({
                   }
                   if (!isCurrentlyActive) handleTabChange('attendance');
                 }}
-                className="nav-item" 
+                className="nav-item [--nav-item-color:#f97316] w-full text-left cursor-pointer font-[inherit] flex items-center" 
                 data-active={activeTab === 'attendance'}
                 data-expanded={attendanceMenuExpanded ? 'true' : undefined}
                 title={isSidebarCollapsed ? "Smart Attendance" : undefined}
-                style={{ '--nav-item-color': '#f97316', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
               >
                 <span className="nav-chevron">
                   {attendanceMenuExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
@@ -7899,7 +7853,7 @@ export default function CRMContainer({
                 <span>Smart Attendance</span>
               </button>
               
-              <div className={`submenu-list ${attendanceMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': '#f97316' }}>
+              <div className={`submenu-list [--nav-item-color:#f97316] ${attendanceMenuExpanded ? 'expanded' : ''}`}>
                 <div className="submenu-inner">
                   {getSubItemPermissions(moduleAccess, userRole, 'attendance', 'my_attendance', ssrSafePlatformKey).view && (
                     <button
@@ -8003,11 +7957,10 @@ export default function CRMContainer({
                   }
                   if (!isCurrentlyActive) handleTabChange('checklist');
                 }}
-                className="nav-item" 
+                className="nav-item [--nav-item-color:#10b981] w-full text-left cursor-pointer font-[inherit] flex items-center" 
                 data-active={activeTab === 'checklist'}
                 data-expanded={checklistMenuExpanded ? 'true' : undefined}
                 title={isSidebarCollapsed ? "Smart Checklist" : undefined}
-                style={{ '--nav-item-color': '#10b981', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
               >
                 <span className="nav-chevron">
                   {checklistMenuExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
@@ -8016,7 +7969,7 @@ export default function CRMContainer({
                 <span>Smart Checklist</span>
               </button>
               
-              <div className={`submenu-list ${checklistMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': '#10b981' }}>
+              <div className={`submenu-list [--nav-item-color:#10b981] ${checklistMenuExpanded ? 'expanded' : ''}`}>
                 <div className="submenu-inner">
                   {getSubItemPermissions(moduleAccess, userRole, 'checklist', 'dashboard', ssrSafePlatformKey).view && (
                     <button
@@ -8075,11 +8028,10 @@ export default function CRMContainer({
                   }
                   if (!isCurrentlyActive) handleTabChange('delegation');
                 }}
-                className="nav-item" 
+                className="nav-item [--nav-item-color:#0ea5e9] w-full text-left cursor-pointer font-[inherit] flex items-center" 
                 data-active={activeTab === 'delegation'}
                 data-expanded={delegationMenuExpanded ? 'true' : undefined}
                 title={isSidebarCollapsed ? "Delegation Tasks" : undefined}
-                style={{ '--nav-item-color': '#0ea5e9', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
               >
                 <span className="nav-chevron">
                   {delegationMenuExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
@@ -8088,7 +8040,7 @@ export default function CRMContainer({
                 <span>Delegation Tasks</span>
               </button>
               
-              <div className={`submenu-list ${delegationMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': '#0ea5e9' }}>
+              <div className={`submenu-list [--nav-item-color:#0ea5e9] ${delegationMenuExpanded ? 'expanded' : ''}`}>
                 <div className="submenu-inner">
                   {getSubItemPermissions(moduleAccess, userRole, 'delegation', 'dashboard', ssrSafePlatformKey).view && (
                     <button
@@ -8147,11 +8099,10 @@ export default function CRMContainer({
                   }
                   if (!isCurrentlyActive) handleTabChange('task_planner');
                 }}
-                className="nav-item" 
+                className="nav-item [--nav-item-color:#6366f1] w-full text-left cursor-pointer font-[inherit] flex items-center" 
                 data-active={activeTab === 'task_planner'}
                 data-expanded={taskPlannerMenuExpanded ? 'true' : undefined}
                 title={isSidebarCollapsed ? "Task Planner" : undefined}
-                style={{ '--nav-item-color': '#6366f1', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
               >
                 <span className="nav-chevron">
                   {taskPlannerMenuExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
@@ -8160,7 +8111,7 @@ export default function CRMContainer({
                 <span>Task Planner</span>
               </button>
               
-              <div className={`submenu-list ${taskPlannerMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': '#6366f1' }}>
+              <div className={`submenu-list [--nav-item-color:#6366f1] ${taskPlannerMenuExpanded ? 'expanded' : ''}`}>
                 <div className="submenu-inner">
                   {getSubItemPermissions(moduleAccess, userRole, 'task_planner', 'dashboard', ssrSafePlatformKey).view && (
                     <button
@@ -8237,11 +8188,10 @@ export default function CRMContainer({
                   }
                   if (!isCurrentlyActive) handleTabChange('field_force');
                 }}
-                className="nav-item" 
+                className="nav-item [--nav-item-color:#14b8a6] w-full text-left cursor-pointer font-[inherit] flex items-center" 
                 data-active={activeTab === 'field_force'}
                 data-expanded={fieldForceMenuExpanded ? 'true' : undefined}
                 title={isSidebarCollapsed ? "Field Force Management" : undefined}
-                style={{ '--nav-item-color': '#14b8a6', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
               >
                 <span className="nav-chevron">
                   {fieldForceMenuExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
@@ -8250,7 +8200,7 @@ export default function CRMContainer({
                 <span>Field Force System</span>
               </button>
               
-              <div className={`submenu-list ${fieldForceMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': '#14b8a6' }}>
+              <div className={`submenu-list [--nav-item-color:#14b8a6] ${fieldForceMenuExpanded ? 'expanded' : ''}`}>
                 <div className="submenu-inner">
                   {getSubItemPermissions(moduleAccess, userRole, 'field_force', 'mobile_dashboard', ssrSafePlatformKey).view && (
                     <button
@@ -8423,7 +8373,7 @@ export default function CRMContainer({
                               handleTabChange(module.path || module.id); 
                             }
                           }}
-                          className="nav-item" 
+                          className="nav-item w-full text-left cursor-pointer font-[inherit] flex items-center" 
                           data-active={
                             module.id === 'registration'
                               ? (activeTab === 'registration' || activeTab === 'report')
@@ -8433,7 +8383,7 @@ export default function CRMContainer({
                           }
                           data-expanded={isModuleExpanded ? 'true' : undefined}
                           title={isSidebarCollapsed ? module.label : undefined}
-                          style={{ '--nav-item-color': moduleColor, width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
+                          style={{ '--nav-item-color': moduleColor }}
                         >
                           {hasModuleSubmenu ? (
                             <span className="nav-chevron">
@@ -8445,7 +8395,7 @@ export default function CRMContainer({
                           {renderNavIconBadge(module.icon, moduleColor)}
                           <span>{module.label}</span>
                           {module.id === 'party' && partyPendingCount > 0 && (
-                            <span style={{ marginLeft: 'auto', background: '#ef4444', color: '#fff', fontSize: '0.65rem', fontWeight: 800, padding: '0.1rem 0.4rem', borderRadius: '10px', lineHeight: '1' }}>
+                            <span className="ml-auto bg-red-500 text-white text-[0.65rem] font-extrabold px-1.5 py-0.5 rounded-full leading-none tabular-nums">
                               {partyPendingCount}
                             </span>
                           )}
@@ -8502,7 +8452,7 @@ export default function CRMContainer({
                                             🔍 Recruiter All Stage
                                           </button>
                                         )}
-                                        <div style={{ height: '1px', backgroundColor: 'var(--border-light)', margin: '0.4rem 0.75rem' }} />
+                                        <div className="h-px bg-line my-1.5 mx-3" />
                                       </>
                                     )}
 
@@ -8583,9 +8533,8 @@ export default function CRMContainer({
                                           handleTabChange('leads'); 
                                           handleStageChange('hourly_work', 'hourly');
                                         }}
-                                        className="submenu-item"
+                                        className="submenu-item !pl-[1.35rem]"
                                         data-active={activeTab === 'leads' && leadsFilterStage === 'hourly_work'}
-                                        style={{ paddingLeft: '1.35rem' }}
                                       >
                                         ⏰ Hourly Work
                                       </button>
@@ -8824,13 +8773,12 @@ export default function CRMContainer({
                                     {canSeePartySub('s00') && (
                                       <button
                                         onClick={() => handlePartySubTabChange('s00')}
-                                        className="submenu-item"
+                                        className="submenu-item flex items-center justify-between"
                                         data-active={activeTab === 'party' && partySubTab === 's00'}
-                                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
                                       >
                                         <span>S00 Transfered to Party</span>
                                         {partyPendingCount > 0 && (
-                                          <span style={{ background: '#ef4444', color: '#fff', fontSize: '0.65rem', fontWeight: 800, padding: '0.1rem 0.4rem', borderRadius: '10px' }}>
+                                          <span className="bg-red-500 text-white text-[0.65rem] font-extrabold px-1.5 py-0.5 rounded-full leading-none tabular-nums">
                                             {partyPendingCount}
                                           </span>
                                         )}
@@ -8986,19 +8934,18 @@ export default function CRMContainer({
                                         handleChannelOpsSubTabChange('order_pipeline');
                                       }
                                     }}
-                                    className="submenu-item"
+                                    className="submenu-item flex items-center justify-between"
                                     data-active={activeTab === 'channel_ops' && channelOpsSubTab === 'order_pipeline'}
-                                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
                                   >
-                                    <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                                    <span className="flex items-center gap-1.5">
                                       🚚 Order to Delivery Pipeline
                                     </span>
-                                    <span style={{ opacity: 0.7 }}>
+                                    <span className="opacity-70">
                                       {orderPipelineMenuExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                                     </span>
                                   </button>
                                   {orderPipelineMenuExpanded && (
-                                    <div style={{ paddingLeft: '0.85rem', display: 'flex', flexDirection: 'column', gap: '0.2rem', margin: '0.2rem 0' }}>
+                                    <div className="pl-3.5 flex flex-col gap-1 my-1">
                                       <button
                                         onClick={() => handlePipelineStageSelect('ALL')}
                                         className="submenu-item"
@@ -9058,10 +9005,9 @@ export default function CRMContainer({
                               if (isSidebarCollapsed) setIsSidebarCollapsed(false);
                               handleChannelOpsSubTabChange('monthly_feedback');
                             }}
-                            className="nav-item"
+                            className="nav-item [--nav-item-color:#4f46e5] w-full text-left cursor-pointer font-[inherit] flex items-center"
                             data-active={(activeTab === 'channel_ops' || activeTab === 'channel-operations') && channelOpsSubTab === 'monthly_feedback'}
                             title={isSidebarCollapsed ? "Monthly Health Checks" : undefined}
-                            style={{ '--nav-item-color': '#4f46e5', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
                           >
                             <span className="nav-chevron nav-chevron-spacer" aria-hidden="true" />
                             {renderNavIconBadge(<Calendar />, '#4f46e5')}
@@ -9082,11 +9028,10 @@ export default function CRMContainer({
                               }
                               handleChannelOpsSubTabChange('complaints');
                             }}
-                            className="nav-item"
+                            className="nav-item [--nav-item-color:#ef4444] w-full text-left cursor-pointer font-[inherit] flex items-center"
                             data-active={(activeTab === 'channel_ops' || activeTab === 'channel-operations') && channelOpsSubTab === 'complaints'}
                             data-expanded={complaintMenuExpanded ? 'true' : undefined}
                             title={isSidebarCollapsed ? "Complaint Management" : undefined}
-                            style={{ '--nav-item-color': '#ef4444', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
                           >
                             <span className="nav-chevron">
                               {complaintMenuExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
@@ -9094,7 +9039,7 @@ export default function CRMContainer({
                             {renderNavIconBadge(<AlertTriangle />, '#ef4444')}
                             <span>Complaint Management</span>
                           </button>
-                          <div className={`submenu-list ${complaintMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': '#ef4444' }}>
+                          <div className={`submenu-list [--nav-item-color:#ef4444] ${complaintMenuExpanded ? 'expanded' : ''}`}>
                             <div className="submenu-inner">
                               <button
                                 onClick={() => handleComplaintStageSelect('ALL')}
@@ -9132,10 +9077,9 @@ export default function CRMContainer({
                               if (isSidebarCollapsed) setIsSidebarCollapsed(false);
                               handleChannelOpsSubTabChange('end_customers');
                             }}
-                            className="nav-item"
+                            className="nav-item [--nav-item-color:#16a34a] w-full text-left cursor-pointer font-[inherit] flex items-center"
                             data-active={(activeTab === 'channel_ops' || activeTab === 'channel-operations') && channelOpsSubTab === 'end_customers'}
                             title={isSidebarCollapsed ? "End Customer Master" : undefined}
-                            style={{ '--nav-item-color': '#16a34a', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
                           >
                             <span className="nav-chevron nav-chevron-spacer" aria-hidden="true" />
                             {renderNavIconBadge(<Truck />, '#16a34a')}
@@ -9193,11 +9137,10 @@ export default function CRMContainer({
                             handleUserManagementSubTabChange('user_manage');
                           }
                         }}
-                        className="nav-item"
+                        className="nav-item [--nav-item-color:#3b82f6] w-full text-left cursor-pointer font-[inherit] flex items-center"
                         data-active={activeTab === 'user_management_new' && ['user_manage', 'roles', 'hierarchy'].includes(userManagementSubTab)}
                         data-expanded={userManageMenuExpanded ? 'true' : undefined}
                         title={isSidebarCollapsed ? "User System" : undefined}
-                        style={{ '--nav-item-color': '#3b82f6', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
                       >
                         <span className="nav-chevron">
                           {userManageMenuExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
@@ -9206,7 +9149,7 @@ export default function CRMContainer({
                         <span>User System</span>
                       </button>
 
-                      <div className={`submenu-list ${userManageMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': '#3b82f6' }}>
+                      <div className={`submenu-list [--nav-item-color:#3b82f6] ${userManageMenuExpanded ? 'expanded' : ''}`}>
                         <div className="submenu-inner">
                           {getSubItemPermissions(moduleAccess, userRole, 'user_management_new', 'user_manage', ssrSafePlatformKey).view && (
                             <button
@@ -9214,9 +9157,8 @@ export default function CRMContainer({
                                 if (activeTab !== 'user_management_new') handleTabChange('user_management_new');
                                 handleUserManagementSubTabChange('user_manage');
                               }}
-                              className="submenu-item"
+                              className="submenu-item flex items-center gap-2.5"
                               data-active={activeTab === 'user_management_new' && (userManagementSubTab === 'user_manage' || !userManagementSubTab)}
-                              style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}
                             >
                               {renderMiniSubBadge(<Users />, '#0284c7')}
                               <span>User Manage</span>
@@ -9228,9 +9170,8 @@ export default function CRMContainer({
                                 if (activeTab !== 'user_management_new') handleTabChange('user_management_new');
                                 handleUserManagementSubTabChange('roles');
                               }}
-                              className="submenu-item"
+                              className="submenu-item flex items-center gap-2.5"
                               data-active={activeTab === 'user_management_new' && userManagementSubTab === 'roles'}
-                              style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}
                             >
                               {renderMiniSubBadge(<Shield />, '#8b5cf6')}
                               <span>Roles & Permissions</span>
@@ -9242,9 +9183,8 @@ export default function CRMContainer({
                                 if (activeTab !== 'user_management_new') handleTabChange('user_management_new');
                                 handleUserManagementSubTabChange('hierarchy');
                               }}
-                              className="submenu-item"
+                              className="submenu-item flex items-center gap-2.5"
                               data-active={activeTab === 'user_management_new' && userManagementSubTab === 'hierarchy'}
-                              style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}
                             >
                               {renderMiniSubBadge(<Network />, '#06b6d4')}
                               <span>Org Hierarchy</span>
@@ -9273,11 +9213,10 @@ export default function CRMContainer({
                             handleUserManagementSubTabChange('sessions');
                           }
                         }}
-                        className="nav-item"
+                        className="nav-item [--nav-item-color:#10b981] w-full text-left cursor-pointer font-[inherit] flex items-center"
                         data-active={activeTab === 'user_management_new' && ['sessions', 'audit'].includes(userManagementSubTab)}
                         data-expanded={userAuditMenuExpanded ? 'true' : undefined}
                         title={isSidebarCollapsed ? "User Audit System" : undefined}
-                        style={{ '--nav-item-color': '#10b981', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
                       >
                         <span className="nav-chevron">
                           {userAuditMenuExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
@@ -9286,7 +9225,7 @@ export default function CRMContainer({
                         <span>User Audit System</span>
                       </button>
 
-                      <div className={`submenu-list ${userAuditMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': '#10b981' }}>
+                      <div className={`submenu-list [--nav-item-color:#10b981] ${userAuditMenuExpanded ? 'expanded' : ''}`}>
                         <div className="submenu-inner">
                           {getSubItemPermissions(moduleAccess, userRole, 'user_management_new', 'sessions', ssrSafePlatformKey).view && (
                             <button
@@ -9294,9 +9233,8 @@ export default function CRMContainer({
                                 if (activeTab !== 'user_management_new') handleTabChange('user_management_new');
                                 handleUserManagementSubTabChange('sessions');
                               }}
-                              className="submenu-item"
+                              className="submenu-item flex items-center gap-2.5"
                               data-active={activeTab === 'user_management_new' && userManagementSubTab === 'sessions'}
-                              style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}
                             >
                               {renderMiniSubBadge(<Monitor />, '#10b981')}
                               <span>Active Sessions</span>
@@ -9308,9 +9246,8 @@ export default function CRMContainer({
                                 if (activeTab !== 'user_management_new') handleTabChange('user_management_new');
                                 handleUserManagementSubTabChange('audit');
                               }}
-                              className="submenu-item"
+                              className="submenu-item flex items-center gap-2.5"
                               data-active={activeTab === 'user_management_new' && userManagementSubTab === 'audit'}
-                              style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}
                             >
                               {renderMiniSubBadge(<Clock />, '#f59e0b')}
                               <span>Audit Logs</span>
@@ -9364,18 +9301,9 @@ export default function CRMContainer({
                           }
                           handleWorkflowSubTabChange(sub.id);
                         }}
-                        className="nav-item"
+                        className="nav-item [--nav-item-color:#8b5cf6] w-full text-left cursor-pointer font-[inherit] flex items-center"
                         data-active={isSubActive}
                         title={isSidebarCollapsed ? sub.label : undefined}
-                        style={{
-                          '--nav-item-color': '#8b5cf6',
-                          width: '100%',
-                          textAlign: 'left',
-                          cursor: 'pointer',
-                          fontFamily: 'inherit',
-                          display: 'flex',
-                          alignItems: 'center',
-                        }}
                       >
                         <span className="nav-chevron nav-chevron-spacer" aria-hidden="true" />
                         {renderNavIconBadge(<SubIcon />, '#8b5cf6')}
@@ -9422,11 +9350,10 @@ export default function CRMContainer({
                               handleTabChange('whatsapp_official');
                             }
                           }}
-                          className="nav-item" 
+                          className="nav-item [--nav-item-color:#22c55e] w-full text-left cursor-pointer font-[inherit] flex items-center" 
                           data-active={activeTab === 'whatsapp_official'}
                           data-expanded={waOfficialMenuExpanded ? 'true' : undefined}
                           title={isSidebarCollapsed ? "WhatsApp Official" : undefined}
-                          style={{ '--nav-item-color': '#22c55e', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
                         >
                           <span className="nav-chevron">
                             {waOfficialMenuExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
@@ -9435,14 +9362,13 @@ export default function CRMContainer({
                           <span>WhatsApp Official</span>
                         </button>
 
-                        <div className={`submenu-list ${waOfficialMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': '#22c55e' }}>
+                        <div className={`submenu-list [--nav-item-color:#22c55e] ${waOfficialMenuExpanded ? 'expanded' : ''}`}>
                           <div className="submenu-inner">
                             {getSubItemPermissions(moduleAccess, userRole, 'whatsapp_official', 'templates', ssrSafePlatformKey).view && (
                               <button
                                 onClick={() => handleWaOfficialSubTabChange('templates')}
-                                className="submenu-item"
+                                className="submenu-item flex items-center gap-2.5"
                                 data-active={activeTab === 'whatsapp_official' && (waOfficialSubTab === 'templates' || !waOfficialSubTab)}
-                                style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}
                               >
                                 {renderMiniSubBadge(<MessageSquare />, '#22c55e')}
                                 <span>Templates Library</span>
@@ -9452,9 +9378,8 @@ export default function CRMContainer({
                             {getSubItemPermissions(moduleAccess, userRole, 'whatsapp_official', 'automations', ssrSafePlatformKey).view && (
                               <button
                                 onClick={() => handleWaOfficialSubTabChange('automations')}
-                                className="submenu-item"
+                                className="submenu-item flex items-center gap-2.5"
                                 data-active={activeTab === 'whatsapp_official' && waOfficialSubTab === 'automations'}
-                                style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}
                               >
                                 {renderMiniSubBadge(<Repeat />, '#16a34a')}
                                 <span>Stage Automations</span>
@@ -9464,9 +9389,8 @@ export default function CRMContainer({
                             {getSubItemPermissions(moduleAccess, userRole, 'whatsapp_official', 'campaigns', ssrSafePlatformKey).view && (
                               <button
                                 onClick={() => handleWaOfficialSubTabChange('campaigns')}
-                                className="submenu-item"
+                                className="submenu-item flex items-center gap-2.5"
                                 data-active={activeTab === 'whatsapp_official' && waOfficialSubTab === 'campaigns'}
-                                style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}
                               >
                                 {renderMiniSubBadge(<Megaphone />, '#2563eb')}
                                 <span>Broadcast Campaigns</span>
@@ -9475,9 +9399,8 @@ export default function CRMContainer({
 
                             {[['live_chat','Live Chat'], ['template_sync','Template Sync'], ['campaign_costs','Campaign Costs']].map(([id,label]) =>
                               getSubItemPermissions(moduleAccess, userRole, 'whatsapp_official', id, ssrSafePlatformKey).view === true && (
-                                <button key={id} onClick={() => handleWaOfficialSubTabChange(id)} className="submenu-item"
-                                  data-active={activeTab === 'whatsapp_official' && waOfficialSubTab === id}
-                                  style={{ display:'flex', alignItems:'center', gap:'0.6rem' }}>
+                                <button key={id} onClick={() => handleWaOfficialSubTabChange(id)} className="submenu-item flex items-center gap-2.5"
+                                  data-active={activeTab === 'whatsapp_official' && waOfficialSubTab === id}>
                                   {renderMiniSubBadge(id === 'template_sync' ? <Repeat /> : <Send />, '#0284c7')}
                                   <span>{label}</span>
                                 </button>
@@ -9485,9 +9408,8 @@ export default function CRMContainer({
                             {getSubItemPermissions(moduleAccess, userRole, 'whatsapp_official', 'sent_logs', ssrSafePlatformKey).view && (
                               <button
                                 onClick={() => handleWaOfficialSubTabChange('sent_logs')}
-                                className="submenu-item"
+                                className="submenu-item flex items-center gap-2.5"
                                 data-active={activeTab === 'whatsapp_official' && waOfficialSubTab === 'sent_logs'}
-                                style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}
                               >
                                 {renderMiniSubBadge(<Send />, '#0284c7')}
                                 <span>API Message Sent Logs</span>
@@ -9498,18 +9420,16 @@ export default function CRMContainer({
                               <>
                                 <button
                                   onClick={() => handleWaOfficialSubTabChange('catalog')}
-                                  className="submenu-item"
+                                  className="submenu-item flex items-center gap-2.5"
                                   data-active={activeTab === 'whatsapp_official' && waOfficialSubTab === 'catalog'}
-                                  style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}
                                 >
                                   {renderMiniSubBadge(<Layers />, '#8b5cf6')}
                                   <span>Master BSP Catalog (20+)</span>
                                 </button>
                                 <button
                                   onClick={() => handleWaOfficialSubTabChange('allocations')}
-                                  className="submenu-item"
+                                  className="submenu-item flex items-center gap-2.5"
                                   data-active={activeTab === 'whatsapp_official' && waOfficialSubTab === 'allocations'}
-                                  style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}
                                 >
                                   {renderMiniSubBadge(<Users />, '#f59e0b')}
                                   <span>Client Allocation Matrix</span>
@@ -9520,9 +9440,8 @@ export default function CRMContainer({
                             {getSubItemPermissions(moduleAccess, userRole, 'whatsapp_official', 'settings', ssrSafePlatformKey).view && (
                               <button
                                 onClick={() => handleWaOfficialSubTabChange('settings')}
-                                className="submenu-item"
+                                className="submenu-item flex items-center gap-2.5"
                                 data-active={activeTab === 'whatsapp_official' && waOfficialSubTab === 'settings'}
-                                style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}
                               >
                                 {renderMiniSubBadge(<Settings2 />, '#64748b')}
                                 <span>API Credentials & Setup</span>
@@ -9536,10 +9455,9 @@ export default function CRMContainer({
                     {canShowSidebarModule('whatsapp_unofficial', (userRole === 'admin' || userRole === 'Admin') || moduleAccess['whatsapp_unofficial']?.view) && (
                       <button 
                         onClick={() => handleTabChange('whatsapp_unofficial')}
-                        className="nav-item" 
+                        className="nav-item [--nav-item-color:#16a34a] w-full text-left cursor-pointer font-[inherit] flex items-center" 
                         data-active={activeTab === 'whatsapp_unofficial'}
                         title={isSidebarCollapsed ? "WhatsApp UnOfficial" : undefined}
-                        style={{ '--nav-item-color': '#16a34a', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
                       >
                         <span className="nav-chevron nav-chevron-spacer" aria-hidden="true" />
                         {renderNavIconBadge(<MessageCircle />, '#16a34a')}
@@ -9550,10 +9468,9 @@ export default function CRMContainer({
                     {canShowSidebarModule('sms_config', (userRole === 'admin' || userRole === 'Admin') || moduleAccess['sms_config']?.view) && (
                       <button 
                         onClick={() => handleTabChange('sms_config')}
-                        className="nav-item" 
+                        className="nav-item [--nav-item-color:#f59e0b] w-full text-left cursor-pointer font-[inherit] flex items-center" 
                         data-active={activeTab === 'sms_config'}
                         title={isSidebarCollapsed ? "SMS" : undefined}
-                        style={{ '--nav-item-color': '#f59e0b', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
                       >
                         <span className="nav-chevron nav-chevron-spacer" aria-hidden="true" />
                         {renderNavIconBadge(<Send />, '#f59e0b')}
@@ -9564,10 +9481,9 @@ export default function CRMContainer({
                     {canShowSidebarModule('rcs_config', (userRole === 'admin' || userRole === 'Admin') || moduleAccess['rcs_config']?.view) && (
                       <button 
                         onClick={() => handleTabChange('rcs_config')}
-                        className="nav-item" 
+                        className="nav-item [--nav-item-color:#6366f1] w-full text-left cursor-pointer font-[inherit] flex items-center" 
                         data-active={activeTab === 'rcs_config'}
                         title={isSidebarCollapsed ? "RCS" : undefined}
-                        style={{ '--nav-item-color': '#6366f1', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
                       >
                         <span className="nav-chevron nav-chevron-spacer" aria-hidden="true" />
                         {renderNavIconBadge(<Zap />, '#6366f1')}
@@ -9589,11 +9505,10 @@ export default function CRMContainer({
                               handleTabChange('email_config');
                             }
                           }}
-                          className="nav-item" 
+                          className="nav-item [--nav-item-color:#3b82f6] w-full text-left cursor-pointer font-[inherit] flex items-center" 
                           data-active={activeTab === 'email_config'}
                           data-expanded={emailConfigMenuExpanded ? 'true' : undefined}
                           title={isSidebarCollapsed ? "Email" : undefined}
-                          style={{ '--nav-item-color': '#3b82f6', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
                         >
                           <span className="nav-chevron">
                             {emailConfigMenuExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
@@ -9602,14 +9517,13 @@ export default function CRMContainer({
                           <span>Email</span>
                         </button>
 
-                        <div className={`submenu-list ${emailConfigMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': '#3b82f6' }}>
+                        <div className={`submenu-list [--nav-item-color:#3b82f6] ${emailConfigMenuExpanded ? 'expanded' : ''}`}>
                           <div className="submenu-inner">
                             {getSubItemPermissions(moduleAccess, userRole, 'email_config', 'smtp', ssrSafePlatformKey).view && (
                               <button
                                 onClick={() => handleEmailSubTabChange('smtp')}
-                                className="submenu-item"
+                                className="submenu-item flex items-center gap-2.5"
                                 data-active={activeTab === 'email_config' && (emailSubTab === 'smtp' || !emailSubTab)}
-                                style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}
                               >
                                 {renderMiniSubBadge(<Settings2 />, '#3b82f6')}
                                 <span>SMTP Server Settings</span>
@@ -9619,9 +9533,8 @@ export default function CRMContainer({
                             {getSubItemPermissions(moduleAccess, userRole, 'email_config', 'templates', ssrSafePlatformKey).view && (
                               <button
                                 onClick={() => handleEmailSubTabChange('templates')}
-                                className="submenu-item"
+                                className="submenu-item flex items-center gap-2.5"
                                 data-active={activeTab === 'email_config' && emailSubTab === 'templates'}
-                                style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}
                               >
                                 {renderMiniSubBadge(<FileText />, '#0284c7')}
                                 <span>Email Templates</span>
@@ -9631,9 +9544,8 @@ export default function CRMContainer({
                             {getSubItemPermissions(moduleAccess, userRole, 'email_config', 'automations', ssrSafePlatformKey).view && (
                               <button
                                 onClick={() => handleEmailSubTabChange('automations')}
-                                className="submenu-item"
+                                className="submenu-item flex items-center gap-2.5"
                                 data-active={activeTab === 'email_config' && emailSubTab === 'automations'}
-                                style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}
                               >
                                 {renderMiniSubBadge(<Repeat />, '#10b981')}
                                 <span>Stage Automations</span>
@@ -9643,9 +9555,8 @@ export default function CRMContainer({
                             {getSubItemPermissions(moduleAccess, userRole, 'email_config', 'campaigns', ssrSafePlatformKey).view && (
                               <button
                                 onClick={() => handleEmailSubTabChange('campaigns')}
-                                className="submenu-item"
+                                className="submenu-item flex items-center gap-2.5"
                                 data-active={activeTab === 'email_config' && emailSubTab === 'campaigns'}
-                                style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}
                               >
                                 {renderMiniSubBadge(<Megaphone />, '#2563eb')}
                                 <span>Broadcast Campaigns</span>
@@ -9655,9 +9566,8 @@ export default function CRMContainer({
                             {getSubItemPermissions(moduleAccess, userRole, 'email_config', 'daily_digest', ssrSafePlatformKey).view && (
                               <button
                                 onClick={() => handleEmailSubTabChange('daily_digest')}
-                                className="submenu-item"
+                                className="submenu-item flex items-center gap-2.5"
                                 data-active={activeTab === 'email_config' && emailSubTab === 'daily_digest'}
-                                style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}
                               >
                                 {renderMiniSubBadge(<Calendar />, '#0ea5e9')}
                                 <span>Daily Work Digest</span>
@@ -9667,9 +9577,8 @@ export default function CRMContainer({
                             {getSubItemPermissions(moduleAccess, userRole, 'email_config', 'test', ssrSafePlatformKey).view && (
                               <button
                                 onClick={() => handleEmailSubTabChange('test')}
-                                className="submenu-item"
+                                className="submenu-item flex items-center gap-2.5"
                                 data-active={activeTab === 'email_config' && emailSubTab === 'test'}
-                                style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}
                               >
                                 {renderMiniSubBadge(<Send />, '#f59e0b')}
                                 <span>Live Email Test</span>
@@ -9679,9 +9588,8 @@ export default function CRMContainer({
                             {getSubItemPermissions(moduleAccess, userRole, 'email_config', 'logs', ssrSafePlatformKey).view && (
                               <button
                                 onClick={() => handleEmailSubTabChange('logs')}
-                                className="submenu-item"
+                                className="submenu-item flex items-center gap-2.5"
                                 data-active={activeTab === 'email_config' && emailSubTab === 'logs'}
-                                style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}
                               >
                                 {renderMiniSubBadge(<Clock />, '#8b5cf6')}
                                 <span>Sent History</span>
@@ -9718,10 +9626,9 @@ export default function CRMContainer({
                     {canShowSidebarModule('team', (userRole === 'admin' || userRole === 'Admin') || moduleAccess['team']?.view) && (
                       <button 
                         onClick={() => handleTabChange('team')}
-                        className="nav-item" 
+                        className="nav-item [--nav-item-color:#475569] w-full text-left cursor-pointer font-[inherit] flex items-center" 
                         data-active={activeTab === 'team'}
                         title={isSidebarCollapsed ? "Team Management" : undefined}
-                        style={{ '--nav-item-color': '#475569', width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
                       >
                         <span className="nav-chevron nav-chevron-spacer" aria-hidden="true" />
                         {renderNavIconBadge(<Shield />, '#475569')}
@@ -9777,10 +9684,10 @@ export default function CRMContainer({
                           <button
                             key={group.id}
                             onClick={() => handleSettingSubTabChange(standaloneItem.id)}
-                            className="nav-item"
+                            className="nav-item w-full text-left cursor-pointer font-[inherit] flex items-center"
                             data-active={isItemActive}
                             title={isSidebarCollapsed ? standaloneItem.label : undefined}
-                            style={{ '--nav-item-color': group.color, width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
+                            style={{ '--nav-item-color': group.color }}
                           >
                             <span className="nav-chevron nav-chevron-spacer" aria-hidden="true" />
                             {renderNavIconBadge(<IconComponent />, group.color)}
@@ -9808,11 +9715,11 @@ export default function CRMContainer({
                                 setExpandedSettingsGroups(prev => ({ ...prev, [group.id]: !prev[group.id] }));
                               }
                             }}
-                            className="nav-item"
+                            className="nav-item w-full text-left cursor-pointer font-[inherit] flex items-center"
                             data-active={isGroupActive}
                             data-expanded={isGroupExpanded ? 'true' : undefined}
                             title={isSidebarCollapsed ? group.label : undefined}
-                            style={{ '--nav-item-color': group.color, width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center' }}
+                            style={{ '--nav-item-color': group.color }}
                           >
                             <span className="nav-chevron">
                               {isGroupExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
@@ -9834,9 +9741,8 @@ export default function CRMContainer({
                                   <button
                                     key={item.id}
                                     onClick={() => handleSettingSubTabChange(item.id)}
-                                    className="submenu-item"
+                                    className="submenu-item flex items-center gap-2.5"
                                     data-active={isItemActive}
-                                    style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}
                                   >
                                     {renderMiniSubBadge(<ItemIcon />, item.color)}
                                     <span>{item.label}</span>
@@ -9861,46 +9767,18 @@ export default function CRMContainer({
         <SubscriptionExpiryBanner subscription={tenantSubscription} isMasterAdmin={isMasterAdmin} canManageBilling={canManageSaaSBilling} />
         {/* Impersonation Floating Notification Banner */}
         {impersonationInfo && (
-          <div style={{
-            background: 'linear-gradient(90deg, #4f46e5 0%, #7c3aed 100%)',
-            color: '#ffffff',
-            padding: '0.45rem 1.25rem',
-            fontSize: '0.82rem',
-            fontWeight: 600,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '1rem',
-            zIndex: 45,
-            boxShadow: '0 2px 8px rgba(79, 70, 229, 0.3)',
-            flexShrink: 0
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-              <span style={{ fontSize: '1rem' }}>🕶️</span>
+          <div className="bg-gradient-to-r from-indigo-600 to-violet-600 text-white py-2 px-5 text-[0.82rem] font-semibold flex items-center justify-between gap-4 z-[45] shadow-[0_2px_8px_rgba(79,70,229,0.3)] shrink-0">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <span className="text-base">🕶️</span>
               <span>
-                <strong>Impersonation Mode:</strong> Currently logged in as <span style={{ textDecoration: 'underline' }}>{userName}</span> ({userRole})
+                <strong>Impersonation Mode:</strong> Currently logged in as <span className="underline">{userName}</span> ({userRole})
               </span>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'nowrap' }}>
+            <div className="flex items-center gap-2 flex-nowrap">
               <button
                 type="button"
                 onClick={handleReturnToAdmin}
-                style={{
-                  backgroundColor: '#ffffff',
-                  color: '#4338ca',
-                  border: 'none',
-                  padding: '0.25rem 0.75rem',
-                  borderRadius: '6px',
-                  fontSize: '0.78rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  boxShadow: '0 1px 3px rgba(0,0,0,0.15)',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  whiteSpace: 'nowrap',
-                  transition: 'all 0.15s ease'
-                }}
+                className="bg-white hover:bg-slate-50 text-indigo-700 border-0 py-1 px-3 rounded-md text-[0.78rem] font-bold cursor-pointer shadow-sm inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
               >
                 <span>🔄</span>
                 Return to Admin Account
@@ -9908,21 +9786,7 @@ export default function CRMContainer({
               <button
                 type="button"
                 onClick={handleExitImpersonation}
-                style={{
-                  backgroundColor: 'rgba(255, 255, 255, 0.18)',
-                  color: '#ffffff',
-                  border: '1px solid rgba(255, 255, 255, 0.35)',
-                  padding: '0.25rem 0.65rem',
-                  borderRadius: '6px',
-                  fontSize: '0.78rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  whiteSpace: 'nowrap',
-                  transition: 'all 0.15s ease'
-                }}
+                className="bg-white/20 hover:bg-white/30 text-white border border-solid border-white/35 py-1 px-2.5 rounded-md text-[0.78rem] font-semibold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
               >
                 <LogOut size={13} />
                 Sign Out
@@ -9933,9 +9797,8 @@ export default function CRMContainer({
 
         {/* Top Header */}
         <header
-          className="top-header spc-header"
-          data-task-planner-active={activeTab === 'task_planner' ? true : undefined}
-          style={{ position: 'sticky', top: 0, zIndex: (showNotifications && !showNotificationPreferencesModal) ? 9500 : 40, flexShrink: 0 }}>
+          className={`top-header spc-header ${shellStyles.header} sticky top-0 shrink-0 ${showNotifications && !showNotificationPreferencesModal ? 'z-[9500]' : 'z-40'}`}
+          data-task-planner-active={activeTab === 'task_planner' ? true : undefined}>
           {isSyncing && (
             <div 
               className="sync-progress-bar" 
@@ -9945,216 +9808,42 @@ export default function CRMContainer({
               title={`Syncing Leads: ${syncLoadedCount}/${syncTotalCount}`}
             />
           )}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-secondary)', minWidth: 0, flex: 1, overflow: 'hidden' }}>
-            <button className="mobile-menu-toggle" onClick={() => setIsSidebarOpen(true)} style={{ padding: '0.35rem', flexShrink: 0, background: 'transparent' }}>
+          <div className={shellStyles.leading}>
+            <button type="button" className="mobile-menu-toggle" aria-label="Open navigation" onClick={() => setIsSidebarOpen(true)}>
               <Menu size={22} />
             </button>
 
-            {activeTab === 'ai' && (
-              <div className="mobile-only" style={{ alignItems: 'center', gap: '0.4rem', minWidth: 0, flexShrink: 1, overflow: 'hidden' }}>
-                <h1 className="spc-header-title" style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', margin: 0 }}>
-                  AI Chatbot
-                </h1>
-              </div>
-            )}
-            
-            {activeTab !== 'ai' && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0, flexShrink: 1, overflow: 'hidden' }}>
-                <h1 className="spc-header-title" suppressHydrationWarning style={{ fontSize: '0.96rem', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%', margin: 0, minWidth: 0, flexShrink: 1, letterSpacing: '-0.015em' }}>
-                  {activeTab === 'home' && 'Home Workspace'}
-                  {activeTab === 'dashboard' && (
-                    activeAnalyticsChannelPage ? `Analytics Dashboard • ${activeAnalyticsChannelPage.label}` : 'Analytics Dashboard'
-                  )}
-                  {activeTab === 'leads' && (
-                    leadsFilterStage === 'hourly_work' 
-                      ? 'Hourly Work Report'
-                      : (leadsFilterStage === 'lead_dashboard' || leadsFilterStage === 'dashboard' 
-                        ? 'Lead Dashboard' 
-                        : (leadsFilterStage ? `Lead Data — ${leadsFilterStage}` : 'Lead Data — All Leads'))
-                  )}
-                  {activeTab === 'orders' && 'Order Management'}
-                  {activeTab === 'mrp' && 'MRP System'}
-                  {activeTab === 'mrp_against' && 'MRP Against'}
-                  {activeTab === 'recruiter' && (
-                    recruiterFilterStage === 'dashboard' ? 'Recruiter Dashboard' :
-                    recruiterFilterStage === 'all_stages' ? 'Recruiter — All Stages' :
-                    recruiterFilterStage ? `Recruiter — ${(() => {
-                      if (recruiterPipelineStages && Array.isArray(recruiterPipelineStages)) {
-                        const found = recruiterPipelineStages.find(s => s.id === recruiterFilterStage);
-                        if (found?.name) return found.name;
-                      }
-                      return recruiterFilterStage;
-                    })()}` : 'Recruiter'
-                  )}
-                  {activeTab === 'joining' && 'Joining Process'}
-                  {activeTab === 'attendance' && 'Smart Attendance & Regularization'}
-                  {activeTab === 'checklist' && 'Smart Checklist Management'}
-                  {activeTab === 'delegation' && (
-                    delegationSubTab === 'to_me' ? 'Delegation — Tasks To Me' :
-                    delegationSubTab === 'by_me' ? 'Delegation — Tasks By Me' :
-                    delegationSubTab === 'all' ? 'Delegation — Team Task Board' :
-                    'Delegation — Executive Dashboard'
-                  )}
-                  {activeTab === 'field_force' && 'Field Force System'}
-                  {activeTab === 'registration' && 'Lead Registration'}
-                  {activeTab === 'report' && 'Lead Registered Report'}
-                  {activeTab === 'aiadmin' && 'AI Admin'}
-                  {activeTab === 'aiknowledgebase' && 'AI Knowledge Base'}
-                  {activeTab === 'callcenter' && 'Telecalling'}
-                  {activeTab === 'calladmin' && 'Call Admin'}
-                  {activeTab === 'aicallcenter' && 'AI Voice Call Center'}
-                  {activeTab === 'team' && 'Team Management'}
-                  {activeTab === 'user_management_new' && 'User Management'}
-                  {activeTab === 'client_registration' && 'Lead Registration'}
-                  {activeTab === 'client_report' && 'Lead Registered Report'}
-                  {activeTab === 'workplace' && (
-                    workflowSubTab === 'tracker'
-                      ? 'Workflow Builder • Live Working Tracker'
-                      : workflowSubTab === 'trash'
-                        ? 'Workflow Builder • Trash Bin'
-                        : 'Workflow Builder • Active Workflows'
-                  )}
-                  {activeTab === 'public_users' && 'Public Applicants'}
-                  {activeTab === 'party' && (PARTY_SUBTAB_TITLES[partySubTab] ? `Party Master • ${PARTY_SUBTAB_TITLES[partySubTab]}` : 'Fully Managed Party Master')}
-                  {(activeTab === 'channel_ops' || activeTab === 'channel-operations') && (CHANNEL_OPS_SUBTAB_TITLES[channelOpsSubTab] ? `Daily Order Follow-up • ${CHANNEL_OPS_SUBTAB_TITLES[channelOpsSubTab]}` : 'Daily Order Follow-up')}
-                  {activeTab === 'location_territory' && 'Universal Location & Territory Master'}
-                  {activeTab === 'location_master' && 'Central Location Master'}
-                  {activeTab === 'sales_target_locations' && 'Sales Target & Locations'}
-                  {(activeTab === 'finance_gst' || activeTab === 'finance-gst') && (
-                    FINANCE_GST_SUBTAB_TITLES[financeGstSubTab]
-                      ? `Billing & GST Book • ${FINANCE_GST_SUBTAB_TITLES[financeGstSubTab]}`
-                      : 'Billing & GST Book'
-                  )}
-                  {activeTab === 'payroll' && (
-                    PAYROLL_SUBTAB_TITLES[payrollSubTab]
-                      ? `Payroll & Salary • ${PAYROLL_SUBTAB_TITLES[payrollSubTab]}`
-                      : 'Payroll & Salary'
-                  )}
-                  {(activeTab === 'compliance_assets' || activeTab === 'compliance-assets') && (
-                    COMPLIANCE_ASSETS_SUBTAB_TITLES[complianceAssetsSubTab]
-                      ? `Compliance & Assets • ${COMPLIANCE_ASSETS_SUBTAB_TITLES[complianceAssetsSubTab]}`
-                      : 'Compliance & Assets'
-                  )}
-                  {activeTab === 'whatsapp_official' && 'WhatsApp Official'}
-                  {activeTab === 'whatsapp_unofficial' && 'WhatsApp UnOfficial'}
-                  {activeTab === 'sms_config' && 'SMS Config'}
-                  {activeTab === 'rcs_config' && 'RCS Config'}
-                  {activeTab === 'email_config' && 'Email Config'}
-                  {activeTab === 'admin_message_config' && 'Admin Messaging Config'}
-                  {activeTab === 'settings' && 'Enterprise Settings'}
-                  {(activeTab === 'saas_master' || activeTab === 'saas_studio') && (
-                    saasSubTab === 'pricing' ? 'SaaS Master — Dynamic Pricing & Catalog' :
-                    saasSubTab === 'modules' ? 'SaaS Master — Workspace 360° (Modules)' :
-                    saasSubTab === 'telephony' ? 'SaaS Master — Workspace 360° (Telephony & SMTP)' :
-                    saasSubTab === 'billing' ? 'SaaS Master — Master Invoices & Billing Ledger' :
-                    saasSubTab === 'requests' ? 'SaaS Master — Pending Approvals & Requests' :
-                    saasSubTab === 'trials' ? 'SaaS Master — Trials, Renewals & Expiry Audit' :
-                    saasSubTab === 'analytics' ? 'SaaS Master — Client Module Matrix & Usage Quotas' :
-                    'SaaS Master — Client Workspaces 360°'
-                  )}
-                  {activeTab === 'config_master' && (
-                    configMasterSubTab === 'notifications' ? 'Config Master — User Notifications' :
-                    configMasterSubTab === 'messages' ? 'Config Master — Platform Messaging & OTPs' :
-                    configMasterSubTab === 'status' ? 'Config Master — System Health & Server Logs' :
-                    configMasterSubTab === 'automation' ? 'Config Master — Automation & Webhook API' :
-                    configMasterSubTab === 'tenant_integrations' ? 'Config Master — Tenant API & Integrations' :
-                    configMasterSubTab === 'navigation' ? 'Config Master — Page Navigation Rules' :
-                    configMasterSubTab === 'offline_rule' ? 'Config Master — Offline Rules & Sync Policy' :
-                    'Config Master — Public User Management'
-                  )}
-                  {!['home', 'dashboard', 'leads', 'orders', 'mrp', 'mrp_against', 'finance_gst', 'finance-gst', 'payroll', 'compliance_assets', 'compliance-assets', 'recruiter', 'joining', 'attendance', 'checklist', 'delegation', 'field_force', 'registration', 'report', 'aiadmin', 'aiknowledgebase', 'callcenter', 'calladmin', 'aicallcenter', 'team', 'user_management_new', 'client_registration', 'client_report', 'workplace', 'public_users', 'party', 'channel_ops', 'channel-operations', 'location_territory', 'location_master', 'sales_target_locations', 'whatsapp_official', 'whatsapp_unofficial', 'sms_config', 'rcs_config', 'email_config', 'admin_message_config', 'settings', 'saas_master', 'saas_studio', 'config_master'].includes(activeTab) && (
-                    activeTab === 'call_contacts' ? 'Contact List' : activeTab ? activeTab.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()) : 'Dashboard'
-                  )}
-                </h1>
-              </div>
-            )}
+            <ShellHeading key={activeTab} {...heading} mounted={isMounted && visitedTabs.has(activeTab)} />
 
-            {activeTab !== 'ai' && (
-              <div className="desktop-only" style={{ width: '1px', height: '18px', backgroundColor: 'var(--border-light)', margin: '0 0.4rem', flexShrink: 0 }}></div>
-            )}
-
-            {/* Desktop Intelligent Global Spotlight Search Trigger */}
-            <button
-              type="button"
-              onClick={() => setIsGlobalSearchOpen(true)}
-              className="global-search-trigger-btn spc-header-search desktop-only"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.45rem',
-                backgroundColor: 'var(--bg-surface)',
-                border: '1px solid var(--border-light)',
-                borderRadius: '10px',
-                padding: '0.36rem 0.65rem',
-                cursor: 'pointer',
-                color: 'var(--text-secondary)',
-                transition: 'all 0.18s cubic-bezier(0.16, 1, 0.3, 1)',
-                boxShadow: 'var(--shadow-xs)',
-                flexShrink: 0
-              }}
-              title="Quick Spotlight Search (Ctrl + K)"
-            >
-              <Search size={14} style={{ color: 'var(--accent-color)', flexShrink: 0 }} />
-              <span className="desktop-only-text" style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 500, whiteSpace: 'nowrap' }}>
-                Search CRM...
-              </span>
-              <kbd className="desktop-only" style={{
-                fontSize: '0.68rem',
-                padding: '0.12rem 0.38rem',
-                borderRadius: '6px',
-                background: 'var(--bg-primary)',
-                border: '1px solid var(--border-light)',
-                color: 'var(--text-secondary)',
-                fontWeight: 700,
-                lineHeight: 1,
-                boxShadow: '0 1px 1px rgba(0,0,0,0.05)',
-                flexShrink: 0
-              }}>
-                ⌘K
-              </kbd>
-            </button>
             {isSyncing && (
-              <span className="desktop-only skeleton-glow" style={{ 
-                fontSize: '0.75rem', 
-                color: 'var(--accent-color)', 
-                display: 'flex', 
-                alignItems: 'center', 
-                gap: '0.4rem',
-                backgroundColor: 'var(--nav-active-bg)',
-                padding: '0.2rem 0.65rem',
-                borderRadius: '9999px',
-                border: '1px solid rgba(37, 99, 235, 0.2)',
-                fontWeight: '600'
-              }}>
-                <svg className="animate-spin" style={{ width: '12px', height: '12px' }} xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                  <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" style={{ opacity: 0.25 }}></circle>
-                  <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" style={{ opacity: 0.75 }}></path>
+              <span className={`desktop-only skeleton-glow tabular-nums ${shellStyles.progress}`}>
+                <svg className="animate-spin w-3 h-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" className="opacity-25"></circle>
+                  <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" className="opacity-75"></path>
                 </svg>
                 Syncing: {syncLoadedCount} / {syncTotalCount || '...'}
               </span>
             )}
+            <button
+              type="button"
+              onClick={() => setIsGlobalSearchOpen(true)}
+              className={`global-search-trigger-btn spc-header-search desktop-only ${shellStyles.search}`}
+              aria-label="Search CRM"
+              aria-keyshortcuts="Control+k Meta+k"
+              title={`Search CRM (${searchShortcut})`}
+            >
+              <Search size={16} aria-hidden="true" />
+              <span>Search CRM</span>
+              <kbd>{searchShortcut}</kbd>
+            </button>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', position: 'relative', flexShrink: 0 }}>
+          <div className={shellStyles.actions}>
             {/* Mobile Global Spotlight Search Trigger */}
             <button
               type="button"
               onClick={() => setIsGlobalSearchOpen(true)}
-              className="header-icon-btn spc-header-search mobile-only"
-              style={{
-                width: '34px',
-                height: '34px',
-                borderRadius: '8px',
-                border: '1px solid var(--border-light)',
-                backgroundColor: 'var(--bg-surface)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer',
-                color: 'var(--accent-color)',
-                transition: 'all 0.2s',
-                boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
-                flexShrink: 0
-              }}
+              className={`header-icon-btn spc-header-search mobile-only ${shellStyles.iconButton}`}
+              aria-label="Search CRM"
               title="Search CRM"
             >
               <Search size={16} />
@@ -10162,8 +9851,9 @@ export default function CRMContainer({
 
             {/* Admin / Multi-Branch Company Filter */}
             {(userRole === 'admin' || userRole === 'Admin' || userBranchAccess.isAllBranches || userBranchAccess.isMultiBranch) && (
-              <div className="desktop-only" style={{ display: 'flex', alignItems: 'center', marginRight: '0.25rem', flexShrink: 0 }}>
+              <div className={`desktop-only ${shellStyles.branch}`}>
                 <HeaderBranchFilter
+                  triggerClassName={shellStyles.branchButton}
                   value={adminCompanyFilter}
                   onChange={(val) => setAdminCompanyFilter(val || 'All')}
                   branches={liveTenantBranches}
@@ -10191,7 +9881,7 @@ export default function CRMContainer({
             )}
 
             {/* Notifications Button (Square Button Box) */}
-            <div style={{ position: 'relative', flexShrink: 0 }} ref={notificationMenuRef}>
+            <div className="relative shrink-0" ref={notificationMenuRef}>
               {(() => {
                 const totalAlertCount = isMounted
                   ? ((dueFollowUps?.length || 0) + (userChecklistSlots?.length || 0) + (userDelegationTasks?.length || 0) + (userRecruiterAlerts?.length || 0) + (userComplaintAlerts?.length || 0) + (userBroadcastAlerts?.length || 0) + (userTaskPlannerAlerts?.length || 0) + (userOrderDeskAlerts?.length || 0) + (userAttendanceApprovals?.length || 0) + (userOrderPipelineAlerts?.length || 0) + (userWorkflowSlaAlerts?.length || 0) + (userComplianceAlerts?.length || 0))
@@ -10206,51 +9896,17 @@ export default function CRMContainer({
                       }
                       setShowNotifications(prev => !prev);
                     }}
-                    className="header-icon-btn"
+                    className={`header-icon-btn ${shellStyles.iconButton}`}
+                    aria-label={totalAlertCount > 0 ? `Notifications and alerts (${totalAlertCount})` : 'Notifications and alerts'}
+                    aria-expanded={showNotifications}
                     data-open={showNotifications ? 'true' : undefined}
-                    style={{
-                      width: '36px',
-                      height: '36px',
-                      borderRadius: '10px',
-                      border: '1px solid var(--border-light)',
-                      backgroundColor: showNotifications ? 'var(--nav-active-bg)' : 'var(--bg-surface)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      cursor: 'pointer',
-                      color: showNotifications ? 'var(--accent-color)' : 'var(--text-primary)',
-                      transition: 'all 0.18s cubic-bezier(0.16, 1, 0.3, 1)',
-                      boxShadow: 'var(--shadow-xs)',
-                      position: 'relative'
-                    }}
                     title={`Notifications & Alerts${totalAlertCount > 0 ? ` (${totalAlertCount})` : ''}`}
                   >
                     <Bell size={17} />
                     {totalAlertCount > 0 && (
-                      <div style={{
-                        position: 'absolute',
-                        top: '-5px',
-                        right: totalAlertCount > 999 ? '-7px' : '-5px',
-                        backgroundColor: '#ef4444',
-                        color: '#ffffff',
-                        fontSize: totalAlertCount > 999 ? '0.54rem' : '0.58rem',
-                        fontWeight: 800,
-                        minWidth: '16px',
-                        height: '16px',
-                        padding: '0 4.5px',
-                        borderRadius: '9999px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        border: '2px solid var(--bg-surface)',
-                        boxShadow: '0 0 10px rgba(239, 68, 68, 0.45)',
-                        pointerEvents: 'none',
-                        lineHeight: 1,
-                        whiteSpace: 'nowrap',
-                        zIndex: 2
-                      }}>
+                      <span className={`${shellStyles.badge} tabular-nums`} aria-hidden="true">
                         {totalAlertCount}
-                      </div>
+                      </span>
                     )}
                   </button>
                 );
@@ -10259,56 +9915,32 @@ export default function CRMContainer({
               {showNotifications && (
                 <div
                   data-bell-popover="true"
+                  className="crm-saas-modal fixed z-[var(--z-modal,10000)] flex flex-col overflow-hidden animate-[fadeIn_0.15s_ease-out]"
                   style={{
-                    position: 'fixed',
                     top: `${notifPopoverPos.top}px`,
                     left: notifPopoverPos.isMobile ? `${notifPopoverPos.left}px` : 'auto',
                     right: `${notifPopoverPos.right}px`,
                     width: notifPopoverPos.isMobile ? 'auto' : `${notifPopoverPos.width}px`,
                     maxWidth: notifPopoverPos.isMobile ? 'none' : 'calc(100vw - 24px)',
                     maxHeight: `${notifPopoverPos.maxHeight}px`,
-                    backgroundColor: 'var(--bg-surface)',
-                    border: '1px solid var(--border-light)',
-                    borderRadius: '16px',
-                    boxShadow: '0 25px 50px -12px rgba(0,0,0,0.35), 0 0 0 1px rgba(0,0,0,0.08)',
-                    zIndex: 'var(--z-modal, 10000)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    overflow: 'hidden',
-                    animation: 'fadeIn 0.15s ease-out'
                   }}
                 >
                   {/* Header */}
-                  <div style={{
-                    padding: '0.8rem 1rem',
-                    borderBottom: '1px solid var(--border-light)',
-                    backgroundColor: 'var(--bg-primary)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    flexShrink: 0
-                  }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                      <span style={{ fontWeight: 800, fontSize: '0.98rem', color: 'var(--text-primary)' }}>
+                  <div className="py-3 px-4 border-b border-solid border-line bg-canvas flex items-center justify-between shrink-0">
+                    <div className="flex items-center gap-2.5">
+                      <span className="font-extrabold text-[0.98rem] text-ink">
                         Notifications & Alerts
                       </span>
-                      <span style={{
-                        fontSize: '0.74rem',
-                        fontWeight: 700,
-                        backgroundColor: 'var(--accent-color)',
-                        color: '#fff',
-                        padding: '0.2rem 0.6rem',
-                        borderRadius: '9999px'
-                      }}>
+                      <span className="text-[0.74rem] font-bold bg-accent text-white py-0.5 px-2.5 rounded-full tabular-nums">
                         {(dueFollowUps?.length || 0) + (userChecklistSlots?.length || 0) + (userDelegationTasks?.length || 0) + (userRecruiterAlerts?.length || 0) + (userComplaintAlerts?.length || 0) + (userBroadcastAlerts?.length || 0) + (userTaskPlannerAlerts?.length || 0) + (userOrderDeskAlerts?.length || 0) + (userAttendanceApprovals?.length || 0) + (userOrderPipelineAlerts?.length || 0) + (userWorkflowSlaAlerts?.length || 0) + (userComplianceAlerts?.length || 0)} Total
                       </span>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                    <div className="flex items-center gap-1.5">
                       <button
                         type="button"
                         data-flat="true"
                         onClick={() => setShowNotificationPreferencesModal(true)}
-                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', padding: '0.3rem', display: 'flex', alignItems: 'center', borderRadius: '6px' }}
+                        className="bg-transparent hover:bg-raised border-0 cursor-pointer text-muted hover:text-ink p-1.5 flex items-center rounded-md transition-colors"
                         title="Alert & Notification Preferences"
                       >
                         <Settings size={18} />
@@ -10317,7 +9949,7 @@ export default function CRMContainer({
                         type="button"
                         data-flat="true"
                         onClick={() => setShowNotifications(false)}
-                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', padding: '0.3rem', display: 'flex', alignItems: 'center', borderRadius: '6px' }}
+                        className="bg-transparent hover:bg-raised border-0 cursor-pointer text-muted hover:text-ink p-1.5 flex items-center rounded-md transition-colors"
                         title="Close"
                       >
                         <X size={20} />
@@ -10327,41 +9959,23 @@ export default function CRMContainer({
 
                   {/* One-time Smart Permission Banner (Auto-dismisses on Allow or Dismiss) */}
                   {browserPermission !== 'granted' && !isDesktopPromptDismissed && (
-                    <div style={{
-                      padding: '0.55rem 0.9rem',
-                      backgroundColor: 'rgba(59, 130, 246, 0.09)',
-                      borderBottom: '1px solid rgba(59, 130, 246, 0.22)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '0.5rem',
-                      flexShrink: 0
-                    }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.78rem', color: 'var(--text-primary)' }}>
-                        <Bell size={14} style={{ color: '#3b82f6', flexShrink: 0 }} />
+                    <div className="py-2 px-3.5 bg-blue-500/10 border-b border-solid border-blue-500/25 flex items-center justify-between gap-2 shrink-0">
+                      <div className="flex items-center gap-2 text-[0.78rem] text-ink">
+                        <Bell size={14} className="text-blue-500 shrink-0" />
                         <span>Get desktop popups even when CRM is minimized.</span>
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}>
+                      <div className="flex items-center gap-1.5 shrink-0">
                         <button
                           type="button"
                           onClick={handleRequestDesktopPermission}
-                          style={{
-                            padding: '0.22rem 0.55rem',
-                            borderRadius: '6px',
-                            border: 'none',
-                            background: 'var(--accent-color)',
-                            color: '#ffffff',
-                            fontSize: '0.72rem',
-                            fontWeight: 700,
-                            cursor: 'pointer'
-                          }}
+                          className="crm-saas-btn-primary border-0 py-1 px-2.5 text-[0.72rem] font-bold cursor-pointer"
                         >
                           Enable
                         </button>
                         <button
                           type="button"
                           onClick={handleDismissDesktopPrompt}
-                          style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', padding: '0.15rem 0.3rem', fontSize: '0.78rem' }}
+                          className="bg-transparent border-0 text-muted hover:text-ink cursor-pointer py-0.5 px-1.5 text-[0.78rem]"
                           title="Don't ask again"
                         >
                           ✕
@@ -10371,16 +9985,7 @@ export default function CRMContainer({
                   )}
 
                   {/* Main Category Tabs (All | Checklists | Delegated Tasks | Leads) */}
-                  <div style={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                    padding: '0.45rem 0.7rem',
-                    gap: '0.3rem',
-                    backgroundColor: 'var(--bg-surface)',
-                    borderBottom: '1px solid var(--border-light)',
-                    flexShrink: 0
-                  }}>
+                  <div className="flex flex-wrap items-center py-2 px-3 gap-1.5 bg-surface border-b border-solid border-line shrink-0">
                     {[
                       { id: 'all', label: 'All', Icon: Bell, count: (dueFollowUps?.length || 0) + (userChecklistSlots?.length || 0) + (userDelegationTasks?.length || 0) + (userRecruiterAlerts?.length || 0) + (userComplaintAlerts?.length || 0) + (userBroadcastAlerts?.length || 0) + (userTaskPlannerAlerts?.length || 0) + (userOrderDeskAlerts?.length || 0) + (userAttendanceApprovals?.length || 0) + (userOrderPipelineAlerts?.length || 0) + (userWorkflowSlaAlerts?.length || 0) + (userComplianceAlerts?.length || 0) },
                       { id: 'compliance', label: 'Compliance', Icon: Shield, count: userComplianceAlerts.length },
@@ -10403,33 +10008,12 @@ export default function CRMContainer({
                           key={tab.id}
                           type="button"
                           onClick={() => setNotifMainTab(tab.id)}
-                          style={{
-                            padding: '0.24rem 0.5rem',
-                            borderRadius: '7px',
-                            border: isActive ? '1.5px solid var(--accent-color)' : '1px solid var(--border-light)',
-                            backgroundColor: isActive ? 'var(--accent-color)' : 'var(--bg-primary)',
-                            color: isActive ? '#ffffff' : 'var(--text-primary)',
-                            fontSize: '0.71rem',
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '0.3rem',
-                            whiteSpace: 'nowrap',
-                            transition: 'all 0.15s'
-                          }}
+                          className={`py-1 px-2 rounded-[7px] border border-solid text-[0.71rem] font-semibold cursor-pointer flex items-center gap-1 whitespace-nowrap transition-all ${isActive ? 'border-accent bg-accent text-white shadow-xs' : 'border-line bg-canvas text-ink hover:bg-raised hover:border-line-strong'}`}
                         >
-                          <TabIcon size={13} style={{ flexShrink: 0 }} />
+                          <TabIcon size={13} className="shrink-0" />
                           <span>{tab.label}</span>
                           {tab.count > 0 && (
-                            <span style={{
-                              fontSize: '0.68rem',
-                              fontWeight: 700,
-                              padding: '0.05rem 0.35rem',
-                              borderRadius: '6px',
-                              backgroundColor: isActive ? 'rgba(255,255,255,0.25)' : 'var(--th-bg)',
-                              color: isActive ? '#ffffff' : 'var(--text-secondary)'
-                            }}>
+                            <span className={`text-[0.68rem] font-bold py-px px-1.5 rounded-md tabular-nums ${isActive ? 'bg-white/25 text-white' : 'bg-raised text-muted'}`}>
                               {tab.count}
                             </span>
                           )}
@@ -10440,78 +10024,39 @@ export default function CRMContainer({
 
                   {/* TAB CONTENT: CHECKLISTS */}
                   {notifMainTab === 'checklist' && (
-                    <div style={{ flex: 1, overflowY: 'auto', padding: '0.6rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', minHeight: '180px' }}>
+                    <div className="flex-1 overflow-y-auto p-2.5 flex flex-col gap-2 min-h-[180px]">
                       {userChecklistSlots.length === 0 ? (
-                        <div style={{ padding: '2.5rem 1rem', color: 'var(--text-secondary)', textAlign: 'center', fontSize: '0.85rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
-                          <CheckSquare size={28} style={{ opacity: 0.4, color: '#10b981' }} />
-                          <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>All Checklists Submitted!</span>
-                          <span style={{ fontSize: '0.78rem' }}>You have no pending checklist slots for today.</span>
+                        <div className="py-10 px-4 text-muted text-center text-[0.85rem] flex flex-col items-center gap-2">
+                          <CheckSquare size={28} className="opacity-40 text-emerald-500" />
+                          <span className="font-semibold text-ink">All Checklists Submitted!</span>
+                          <span className="text-[0.78rem]">You have no pending checklist slots for today.</span>
                         </div>
                       ) : (
                         userChecklistSlots.map((slot, idx) => (
                           <div
                             key={`${slot.templateId}_${slot.slotId}_${idx}`}
                             onClick={() => handleNavigateToChecklistSlot(slot)}
-                            style={{
-                              padding: '0.75rem 0.85rem',
-                              borderRadius: '10px',
-                              border: '1px solid var(--border-light)',
-                              backgroundColor: 'var(--bg-primary)',
-                              display: 'flex',
-                              flexDirection: 'column',
-                              gap: '0.4rem',
-                              boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
-                              cursor: 'pointer',
-                              transition: 'all 0.15s'
-                            }}
-                            onMouseOver={(e) => {
-                              e.currentTarget.style.backgroundColor = 'var(--nav-active-bg)';
-                              e.currentTarget.style.borderColor = 'var(--accent-color)';
-                            }}
-                            onMouseOut={(e) => {
-                              e.currentTarget.style.backgroundColor = 'var(--bg-primary)';
-                              e.currentTarget.style.borderColor = 'var(--border-light)';
-                            }}
+                            className="crm-saas-card-interactive py-3 px-3.5 rounded-[10px] border border-solid border-line bg-canvas hover:bg-[var(--nav-active-bg)] hover:border-accent flex flex-col gap-1.5 shadow-xs cursor-pointer transition-all"
                           >
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                              <span style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                            <div className="flex justify-between items-center gap-2">
+                              <span className="text-[0.86rem] font-bold text-ink">
                                 📋 {slot.baseTitle}
                               </span>
-                              <span style={{
-                                fontSize: '0.7rem',
-                                fontWeight: 700,
-                                padding: '0.15rem 0.45rem',
-                                borderRadius: '6px',
-                                backgroundColor: slot.isDelayed ? 'rgba(239, 68, 68, 0.12)' : 'rgba(59, 130, 246, 0.12)',
-                                color: slot.isDelayed ? '#ef4444' : '#3b82f6',
-                                border: `1px solid ${slot.isDelayed ? 'rgba(239, 68, 68, 0.25)' : 'rgba(59, 130, 246, 0.25)'}`
-                              }}>
+                              <span className={`text-[0.7rem] font-bold py-0.5 px-2 rounded-md border border-solid tabular-nums ${slot.isDelayed ? 'bg-red-500/12 text-red-500 border-red-500/25' : 'bg-blue-500/12 text-blue-500 border-blue-500/25'}`}>
                                 {slot.isDelayed ? `Delayed (${slot.delayMinutes}m)` : `Due: ${slot.dueTime}`}
                               </span>
                             </div>
-                            <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                              Slot: <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{slot.slotLabel}</span> (Cutoff: {slot.dueTime})
+                            <div className="text-[0.78rem] text-muted tabular-nums">
+                              Slot: <span className="font-semibold text-ink">{slot.slotLabel}</span> (Cutoff: {slot.dueTime})
                             </div>
-                            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.2rem' }}>
+                            <div className="flex justify-end mt-1">
                               <button
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   handleNavigateToChecklistSlot(slot);
                                 }}
-                                style={{
-                                  padding: '0.35rem 0.8rem',
-                                  borderRadius: '6px',
-                                  border: 'none',
-                                  background: 'var(--accent-color)',
-                                  color: '#ffffff',
-                                  fontSize: '0.76rem',
-                                  fontWeight: 700,
-                                  cursor: 'pointer',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '0.25rem'
-                                }}
+                                className="crm-saas-btn-primary border-0 py-1.5 px-3 text-[0.76rem] font-bold cursor-pointer inline-flex items-center gap-1"
                               >
                                 <span>Fill Checklist</span>
                                 <ChevronRight size={13} />
@@ -10525,68 +10070,44 @@ export default function CRMContainer({
 
                   {/* TAB CONTENT: DELEGATION TASKS */}
                   {notifMainTab === 'delegation' && (
-                    <div style={{ flex: 1, overflowY: 'auto', padding: '0.6rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', minHeight: '180px' }}>
+                    <div className="flex-1 overflow-y-auto p-2.5 flex flex-col gap-2 min-h-[180px]">
                       {userDelegationTasks.length === 0 ? (
-                        <div style={{ padding: '2.5rem 1rem', color: 'var(--text-secondary)', textAlign: 'center', fontSize: '0.85rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
-                          <Sparkles size={28} style={{ opacity: 0.4, color: '#3b82f6' }} />
-                          <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>No Delegated Tasks Pending!</span>
-                          <span style={{ fontSize: '0.78rem' }}>You have no open tasks assigned to you right now.</span>
+                        <div className="py-10 px-4 text-muted text-center text-[0.85rem] flex flex-col items-center gap-2">
+                          <Sparkles size={28} className="opacity-40 text-blue-500" />
+                          <span className="font-semibold text-ink">No Delegated Tasks Pending!</span>
+                          <span className="text-[0.78rem]">You have no open tasks assigned to you right now.</span>
                         </div>
                       ) : (
                         userDelegationTasks.map(task => {
-                          const priorityColor = task.priority === 'URGENT' ? '#ef4444' : (task.priority === 'HIGH' ? '#f59e0b' : '#3b82f6');
-                          const priorityBg = task.priority === 'URGENT' ? 'rgba(239, 68, 68, 0.12)' : (task.priority === 'HIGH' ? 'rgba(245, 158, 11, 0.12)' : 'rgba(59, 130, 246, 0.12)');
+                          const priorityClass = task.priority === 'URGENT'
+                            ? 'bg-red-500/12 text-red-500 border-red-500/30'
+                            : (task.priority === 'HIGH'
+                              ? 'bg-amber-500/12 text-amber-500 border-amber-500/30'
+                              : 'bg-blue-500/12 text-blue-500 border-blue-500/30');
                           const deadlineStr = task.deadline ? new Date(task.deadline).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'short', timeStyle: 'short' }) : 'No deadline';
 
                           return (
                             <div
                               key={task.id}
                               onClick={() => handleNavigateToDelegationTask(task)}
-                              style={{
-                                padding: '0.75rem 0.85rem',
-                                borderRadius: '10px',
-                                border: '1px solid var(--border-light)',
-                                backgroundColor: 'var(--bg-primary)',
-                                display: 'flex',
-                                flexDirection: 'column',
-                                gap: '0.35rem',
-                                boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
-                                cursor: 'pointer',
-                                transition: 'all 0.15s'
-                              }}
-                              onMouseOver={(e) => {
-                                e.currentTarget.style.backgroundColor = 'var(--nav-active-bg)';
-                                e.currentTarget.style.borderColor = 'var(--accent-color)';
-                              }}
-                              onMouseOut={(e) => {
-                                e.currentTarget.style.backgroundColor = 'var(--bg-primary)';
-                                e.currentTarget.style.borderColor = 'var(--border-light)';
-                              }}
+                              className="crm-saas-card-interactive py-3 px-3.5 rounded-[10px] border border-solid border-line bg-canvas hover:bg-[var(--nav-active-bg)] hover:border-accent flex flex-col gap-1.5 shadow-xs cursor-pointer transition-all"
                             >
-                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                                <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--accent-color)', fontFamily: 'monospace' }}>
+                              <div className="flex justify-between items-center gap-2">
+                                <span className="text-[0.72rem] font-bold text-accent font-mono tabular-nums">
                                   #{task.task_code}
                                 </span>
-                                <span style={{
-                                  fontSize: '0.68rem',
-                                  fontWeight: 700,
-                                  padding: '0.12rem 0.45rem',
-                                  borderRadius: '6px',
-                                  backgroundColor: priorityBg,
-                                  color: priorityColor,
-                                  border: `1px solid ${priorityColor}40`
-                                }}>
+                                <span className={`text-[0.68rem] font-bold py-0.5 px-2 rounded-md border border-solid ${priorityClass}`}>
                                   {task.priority}
                                 </span>
                               </div>
-                              <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-primary)' }}>
+                              <div className="font-bold text-[0.88rem] text-ink">
                                 {task.title}
                               </div>
-                              <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-                                Delegated by: <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{task.delegated_by_name}</span>
+                              <div className="text-[0.76rem] text-muted">
+                                Delegated by: <span className="font-semibold text-ink">{task.delegated_by_name}</span>
                               </div>
-                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.2rem' }}>
-                                <span style={{ fontSize: '0.72rem', color: task.is_overdue ? '#ef4444' : 'var(--text-secondary)', fontWeight: task.is_overdue ? 700 : 500 }}>
+                              <div className="flex justify-between items-center mt-1">
+                                <span className={`text-[0.72rem] tabular-nums ${task.is_overdue ? 'text-red-500 font-bold' : 'text-muted font-medium'}`}>
                                   ⏰ {task.is_overdue ? 'Overdue: ' : 'Due: '}{deadlineStr}
                                 </span>
                                 <button
@@ -10595,19 +10116,7 @@ export default function CRMContainer({
                                     e.stopPropagation();
                                     handleNavigateToDelegationTask(task);
                                   }}
-                                  style={{
-                                    padding: '0.35rem 0.8rem',
-                                    borderRadius: '6px',
-                                    border: 'none',
-                                    background: 'var(--accent-color)',
-                                    color: '#ffffff',
-                                    fontSize: '0.76rem',
-                                    fontWeight: 700,
-                                    cursor: 'pointer',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '0.25rem'
-                                  }}
+                                  className="crm-saas-btn-primary border-0 py-1.5 px-3 text-[0.76rem] font-bold cursor-pointer inline-flex items-center gap-1"
                                 >
                                   <span>View Task</span>
                                   <ChevronRight size={13} />
@@ -10624,30 +10133,21 @@ export default function CRMContainer({
                   {notifMainTab === 'leads' && (
                     <>
                       {/* Search input */}
-                      <div style={{ padding: '0.65rem 0.9rem 0.45rem 0.9rem', backgroundColor: 'var(--bg-surface)' }}>
-                        <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                          <Search size={15} style={{ position: 'absolute', left: '10px', color: 'var(--text-secondary)', pointerEvents: 'none' }} />
+                      <div className="pt-2.5 px-3.5 pb-2 bg-surface">
+                        <div className="relative flex items-center">
+                          <Search size={15} className="absolute left-2.5 text-muted pointer-events-none" />
                           <input
                             type="text"
                             value={notifSearch}
                             onChange={(e) => setNotifSearch(e.target.value)}
                             placeholder="Search name, phone, company, ID..."
-                            style={{
-                              width: '100%',
-                              padding: '0.5rem 2rem 0.5rem 2.1rem',
-                              borderRadius: '8px',
-                              border: '1px solid var(--border-light)',
-                              backgroundColor: 'var(--bg-primary)',
-                              fontSize: '0.82rem',
-                              color: 'var(--text-primary)',
-                              outline: 'none'
-                            }}
+                            className="crm-saas-input w-full py-2 pr-8 pl-8 rounded-lg border border-solid border-line bg-canvas text-[0.82rem] text-ink outline-none"
                           />
                           {notifSearch && (
                             <button
                               type="button"
                               onClick={() => setNotifSearch('')}
-                              style={{ position: 'absolute', right: '8px', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', fontSize: '0.8rem', padding: '0.2rem' }}
+                              className="absolute right-2 bg-transparent border-0 cursor-pointer text-muted hover:text-ink text-[0.8rem] p-1"
                             >
                               ✕
                             </button>
@@ -10656,14 +10156,7 @@ export default function CRMContainer({
                       </div>
 
                       {/* Filter Tabs Grid (Spacious 3x2 Layout with Yesterday) */}
-                      <div style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'repeat(3, 1fr)',
-                        gap: '0.4rem',
-                        padding: '0.45rem 0.9rem 0.65rem 0.9rem',
-                        borderBottom: '1px solid var(--border-light)',
-                        backgroundColor: 'var(--bg-surface)'
-                      }}>
+                      <div className="grid grid-cols-3 gap-1.5 pt-2 px-3.5 pb-2.5 border-b border-solid border-line bg-surface">
                         {[
                           { id: 'all', label: 'All Tasks', count: categorizedFollowUps.all.length },
                           { id: 'yesterday', label: '🔴 Yesterday', count: categorizedFollowUps.yesterday.length },
@@ -10678,31 +10171,10 @@ export default function CRMContainer({
                               key={tab.id}
                               type="button"
                               onClick={() => setNotifFilter(tab.id)}
-                              style={{
-                                padding: '0.4rem 0.5rem',
-                                borderRadius: '8px',
-                                border: isActive ? '1.5px solid var(--accent-color)' : '1px solid var(--border-light)',
-                                backgroundColor: isActive ? 'var(--accent-color)' : 'var(--bg-primary)',
-                                color: isActive ? '#ffffff' : 'var(--text-primary)',
-                                fontSize: '0.73rem',
-                                fontWeight: 600,
-                                cursor: 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                                transition: 'all 0.15s',
-                                boxShadow: isActive ? '0 2px 5px rgba(0,0,0,0.12)' : 'none'
-                              }}
+                              className={`py-1.5 px-2 rounded-lg border border-solid text-[0.73rem] font-semibold cursor-pointer flex items-center justify-between transition-all ${isActive ? 'border-accent bg-accent text-white shadow-xs' : 'border-line bg-canvas text-ink hover:bg-raised hover:border-line-strong'}`}
                             >
-                              <span style={{ whiteSpace: 'nowrap' }}>{tab.label}</span>
-                              <span style={{
-                                fontSize: '0.7rem',
-                                fontWeight: 700,
-                                padding: '0.08rem 0.35rem',
-                                borderRadius: '6px',
-                                backgroundColor: isActive ? 'rgba(255,255,255,0.25)' : 'var(--bg-surface)',
-                                color: isActive ? '#ffffff' : 'var(--text-secondary)'
-                              }}>
+                              <span className="whitespace-nowrap">{tab.label}</span>
+                              <span className={`text-[0.7rem] font-bold py-px px-1.5 rounded-md tabular-nums ${isActive ? 'bg-white/25 text-white' : 'bg-surface text-muted'}`}>
                                 {tab.count}
                               </span>
                             </button>
@@ -10711,40 +10183,30 @@ export default function CRMContainer({
                       </div>
 
                       {/* List of Notification Items (Direct Rich Cards) */}
-                      <div style={{ flex: 1, overflowY: 'auto', padding: '0.6rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', minHeight: '180px' }}>
+                      <div className="flex-1 overflow-y-auto p-2.5 flex flex-col gap-2 min-h-[180px]">
                         {filteredNotificationList.length === 0 ? (
-                          <div style={{ padding: '2.5rem 1rem', color: 'var(--text-secondary)', textAlign: 'center', fontSize: '0.85rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
-                            <Clock size={28} style={{ opacity: 0.4 }} />
+                          <div className="py-10 px-4 text-muted text-center text-[0.85rem] flex flex-col items-center gap-2">
+                            <Clock size={28} className="opacity-40" />
                             <span>No follow-up tasks found for this filter</span>
                           </div>
                         ) : (
                           filteredNotificationList.map(lead => {
                             const formatted = formatFollowUpDateTime(lead.follow_up_date);
                             
-                            let badgeBg = 'rgba(59, 130, 246, 0.12)';
-                            let badgeColor = '#3b82f6';
-                            let badgeBorder = 'rgba(59, 130, 246, 0.25)';
+                            let badgeClass = 'bg-blue-500/12 text-blue-500 border-blue-500/25';
                             let badgeText = formatted.fullStr;
 
                             if (lead.followUpCategory === 'yesterday') {
-                              badgeBg = 'rgba(239, 68, 68, 0.12)';
-                              badgeColor = '#ef4444';
-                              badgeBorder = 'rgba(239, 68, 68, 0.25)';
+                              badgeClass = 'bg-red-500/12 text-red-500 border-red-500/25';
                               badgeText = `Yesterday: ${formatted.fullStr}`;
                             } else if (lead.followUpCategory === 'overdue') {
-                              badgeBg = 'rgba(239, 68, 68, 0.12)';
-                              badgeColor = '#ef4444';
-                              badgeBorder = 'rgba(239, 68, 68, 0.25)';
+                              badgeClass = 'bg-red-500/12 text-red-500 border-red-500/25';
                               badgeText = `Overdue: ${formatted.fullStr}`;
                             } else if (lead.followUpCategory === 'today') {
-                              badgeBg = 'rgba(234, 179, 8, 0.15)';
-                              badgeColor = '#d97706';
-                              badgeBorder = 'rgba(234, 179, 8, 0.3)';
+                              badgeClass = 'bg-amber-500/15 text-amber-500 border-amber-500/30';
                               badgeText = `Today: ${formatted.fullStr}`;
                             } else if (lead.followUpCategory === 'tomorrow') {
-                              badgeBg = 'rgba(16, 185, 129, 0.12)';
-                              badgeColor = '#059669';
-                              badgeBorder = 'rgba(16, 185, 129, 0.25)';
+                              badgeClass = 'bg-emerald-500/12 text-emerald-500 border-emerald-500/25';
                               badgeText = `Tomorrow: ${formatted.fullStr}`;
                             }
 
@@ -10754,68 +10216,40 @@ export default function CRMContainer({
                             return (
                               <div
                                 key={lead.id}
-                                style={{
-                                  padding: '0.65rem 0.8rem',
-                                  borderRadius: '10px',
-                                  border: '1px solid var(--border-light)',
-                                  backgroundColor: 'var(--bg-primary)',
-                                  cursor: 'pointer',
-                                  transition: 'all 0.15s',
-                                  display: 'flex',
-                                  flexDirection: 'column',
-                                  gap: '0.35rem',
-                                  boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
-                                }}
-                                onMouseOver={(e) => {
-                                  e.currentTarget.style.backgroundColor = 'var(--nav-active-bg)';
-                                  e.currentTarget.style.borderColor = 'var(--accent-color)';
-                                }}
-                                onMouseOut={(e) => {
-                                  e.currentTarget.style.backgroundColor = 'var(--bg-primary)';
-                                  e.currentTarget.style.borderColor = 'var(--border-light)';
-                                }}
+                                className="crm-saas-card-interactive py-2.5 px-3 rounded-[10px] border border-solid border-line bg-canvas hover:bg-[var(--nav-active-bg)] hover:border-accent cursor-pointer transition-all flex flex-col gap-1.5 shadow-xs"
                                 onClick={() => handleNavigateToLead(lead)}
                               >
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                                <div className="flex justify-between items-center gap-2">
+                                  <div className="flex items-center gap-1.5">
                                     {lead.lead_ref_id && (
-                                      <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--accent-color)', fontFamily: 'monospace' }}>
+                                      <span className="text-[0.72rem] font-bold text-accent font-mono tabular-nums">
                                         #{lead.lead_ref_id}
                                       </span>
                                     )}
-                                    <span style={{ fontSize: '0.68rem', padding: '0.1rem 0.4rem', borderRadius: '4px', backgroundColor: 'var(--th-bg)', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                                    <span className="text-[0.68rem] py-0.5 px-1.5 rounded bg-raised text-muted font-semibold">
                                       {cleanStatus}
                                     </span>
                                   </div>
-                                  <span style={{
-                                    fontSize: '0.68rem',
-                                    fontWeight: 700,
-                                    padding: '0.15rem 0.5rem',
-                                    borderRadius: '6px',
-                                    backgroundColor: badgeBg,
-                                    color: badgeColor,
-                                    border: `1px solid ${badgeBorder}`,
-                                    whiteSpace: 'nowrap'
-                                  }}>
+                                  <span className={`text-[0.68rem] font-bold py-0.5 px-2 rounded-md border border-solid whitespace-nowrap tabular-nums ${badgeClass}`}>
                                     {badgeText}
                                   </span>
                                 </div>
 
-                                <div style={{ fontWeight: 700, fontSize: '0.86rem', color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                <div className="font-bold text-[0.86rem] text-ink overflow-hidden text-ellipsis whitespace-nowrap">
                                   {lead.company || lead.name || 'Unnamed Client'}
                                   {lead.company && lead.name && lead.company !== lead.name && (
-                                    <span style={{ fontWeight: 400, fontSize: '0.78rem', color: 'var(--text-secondary)', marginLeft: '0.35rem' }}>
+                                    <span className="font-normal text-[0.78rem] text-muted ml-1.5">
                                       ({lead.name})
                                     </span>
                                   )}
                                 </div>
 
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                                <div className="flex justify-between items-center text-[0.75rem] text-muted">
+                                  <div className="flex items-center gap-1.5 tabular-nums">
                                     {phone ? (
                                       <span>📞 {phone}</span>
                                     ) : (
-                                      <span style={{ fontStyle: 'italic', opacity: 0.7 }}>No phone</span>
+                                      <span className="italic opacity-70">No phone</span>
                                     )}
                                     {(lead.district_name || lead.city_name) && (
                                       <span>• 📍 {lead.district_name || lead.city_name}</span>
@@ -10823,23 +10257,11 @@ export default function CRMContainer({
                                   </div>
 
                                   {phone && (
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }} onClick={(e) => e.stopPropagation()}>
+                                    <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                                       <a
                                         href={`tel:${phone}`}
                                         title="Call"
-                                        style={{
-                                          display: 'inline-flex',
-                                          alignItems: 'center',
-                                          justifyContent: 'center',
-                                          width: '24px',
-                                          height: '24px',
-                                          borderRadius: '4px',
-                                          backgroundColor: 'rgba(59, 130, 246, 0.15)',
-                                          color: '#3b82f6',
-                                          textDecoration: 'none',
-                                          fontSize: '11px',
-                                          fontWeight: 'bold'
-                                        }}
+                                        className="inline-flex items-center justify-center w-6 h-6 rounded bg-blue-500/15 hover:bg-blue-500/25 text-blue-500 no-underline text-[11px] font-bold transition-colors"
                                       >
                                         📞
                                       </a>
@@ -10848,19 +10270,7 @@ export default function CRMContainer({
                                         target="_blank"
                                         rel="noreferrer"
                                         title="WhatsApp"
-                                        style={{
-                                          display: 'inline-flex',
-                                          alignItems: 'center',
-                                          justifyContent: 'center',
-                                          width: '24px',
-                                          height: '24px',
-                                          borderRadius: '4px',
-                                          backgroundColor: '#25D366',
-                                          color: '#ffffff',
-                                          textDecoration: 'none',
-                                          fontSize: '10px',
-                                          fontWeight: 'bold'
-                                        }}
+                                        className="inline-flex items-center justify-center w-6 h-6 rounded bg-[#25D366] hover:bg-[#1ebe5d] text-white no-underline text-[10px] font-bold transition-colors"
                                       >
                                         WA
                                       </a>
@@ -10874,16 +10284,8 @@ export default function CRMContainer({
                       </div>
 
                       {/* Footer */}
-                      <div style={{
-                        padding: '0.65rem 1rem',
-                        borderTop: '1px solid var(--border-light)',
-                        backgroundColor: 'var(--bg-primary)',
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        fontSize: '0.78rem'
-                      }}>
-                        <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>
+                      <div className="py-2.5 px-4 border-t border-solid border-line bg-canvas flex justify-between items-center text-[0.78rem]">
+                        <span className="text-muted font-medium tabular-nums">
                           Showing {filteredNotificationList.length} of {categorizedFollowUps[notifFilter]?.length || categorizedFollowUps.all.length} tasks
                         </span>
                         <button
@@ -10892,17 +10294,7 @@ export default function CRMContainer({
                             setActiveTab('leads');
                             setShowNotifications(false);
                           }}
-                          style={{
-                            background: 'none',
-                            border: 'none',
-                            color: 'var(--accent-color)',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '0.25rem',
-                            fontSize: '0.78rem'
-                          }}
+                          className="bg-transparent border-0 text-accent hover:underline font-bold cursor-pointer flex items-center gap-1 text-[0.78rem]"
                         >
                           <span>Open Leads Table</span>
                           <ChevronRight size={14} />
@@ -10913,12 +10305,12 @@ export default function CRMContainer({
 
                   {/* TAB CONTENT: RECRUITER */}
                   {notifMainTab === 'recruiter' && (
-                    <div style={{ flex: 1, overflowY: 'auto', padding: '0.6rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', minHeight: '180px' }}>
+                    <div className="flex-1 overflow-y-auto p-2.5 flex flex-col gap-2 min-h-[180px]">
                       {userRecruiterAlerts.length === 0 ? (
-                        <div style={{ padding: '2.5rem 1rem', color: 'var(--text-secondary)', textAlign: 'center', fontSize: '0.85rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
-                          <Users size={28} style={{ opacity: 0.4, color: '#3b82f6' }} />
-                          <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>No Recruiter Alerts Today!</span>
-                          <span style={{ fontSize: '0.78rem' }}>No interviews or candidate joinings scheduled for today.</span>
+                        <div className="py-10 px-4 text-muted text-center text-[0.85rem] flex flex-col items-center gap-2">
+                          <Users size={28} className="opacity-40 text-blue-500" />
+                          <span className="font-semibold text-ink">No Recruiter Alerts Today!</span>
+                          <span className="text-[0.78rem]">No interviews or candidate joinings scheduled for today.</span>
                         </div>
                       ) : (
                         userRecruiterAlerts.map(item => (
@@ -10932,31 +10324,20 @@ export default function CRMContainer({
                               });
                               navigateFromRawUrlRef.current?.(url);
                             }}
-                            style={{
-                              padding: '0.75rem 0.85rem',
-                              borderRadius: '10px',
-                              border: item.type === 'sla_breached' ? '1px solid rgba(239, 68, 68, 0.35)' : '1px solid var(--border-light)',
-                              backgroundColor: 'var(--bg-primary)',
-                              display: 'flex',
-                              flexDirection: 'column',
-                              gap: '0.35rem',
-                              boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
-                              cursor: 'pointer',
-                              transition: 'all 0.15s'
-                            }}
+                            className={`crm-saas-card-interactive py-3 px-3.5 rounded-[10px] border border-solid bg-canvas hover:bg-raised flex flex-col gap-1.5 shadow-xs cursor-pointer transition-all ${
+                              item.type === 'sla_breached' ? 'border-red-500/35' : 'border-line'
+                            }`}
                           >
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                              <span style={{
-                                fontSize: '0.75rem',
-                                fontWeight: 800,
-                                color: item.type === 'joining'
-                                  ? '#10b981'
+                            <div className="flex justify-between items-center gap-2">
+                              <span className={`text-xs font-extrabold ${
+                                item.type === 'joining'
+                                  ? 'text-emerald-500'
                                   : item.type === 'sla_breached'
-                                    ? '#ef4444'
+                                    ? 'text-red-500'
                                     : item.type === 'sla_warning'
-                                      ? '#d97706'
-                                      : '#3b82f6'
-                              }}>
+                                      ? 'text-amber-600 dark:text-amber-400'
+                                      : 'text-blue-500'
+                              }`}>
                                 {item.type === 'joining'
                                   ? '🎉 JOINING DUE'
                                   : item.type === 'sla_breached'
@@ -10965,23 +10346,23 @@ export default function CRMContainer({
                                       ? `⏳ ${item.current_stage || ''} SLA DUE SOON`
                                       : '👥 INTERVIEW DUE'}
                               </span>
-                              <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.12rem 0.45rem', borderRadius: '6px', backgroundColor: 'var(--th-bg)', color: 'var(--text-secondary)' }}>
+                              <span className="text-[0.68rem] font-bold py-0.5 px-2 rounded-md bg-raised text-muted tabular-nums">
                                 {item.current_stage || ''} • #{item.candidate_code}
                               </span>
                             </div>
-                            <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-primary)' }}>
+                            <div className="font-bold text-[0.88rem] text-ink">
                               {item.name}
                             </div>
-                            <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-                              Position: <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{item.position_title}</span>
+                            <div className="text-[0.76rem] text-muted">
+                              Position: <span className="font-semibold text-ink">{item.position_title}</span>
                             </div>
                             {item.interviewer_name && (
-                              <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
+                              <div className="text-[0.74rem] text-muted">
                                 Owner: {item.interviewer_name}
                               </div>
                             )}
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.2rem' }}>
-                              <span style={{ fontSize: '0.72rem', color: 'var(--accent-color)', fontWeight: 600 }}>
+                            <div className="flex justify-between items-center mt-1">
+                              <span className="text-[0.72rem] text-accent font-semibold tabular-nums">
                                 📅 {item.scheduled_date ? new Date(item.scheduled_date).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : 'Scheduled'}
                               </span>
                               <button
@@ -10995,19 +10376,7 @@ export default function CRMContainer({
                                   });
                                   navigateFromRawUrlRef.current?.(url);
                                 }}
-                                style={{
-                                  padding: '0.35rem 0.8rem',
-                                  borderRadius: '6px',
-                                  border: 'none',
-                                  background: 'var(--accent-color)',
-                                  color: '#ffffff',
-                                  fontSize: '0.76rem',
-                                  fontWeight: 700,
-                                  cursor: 'pointer',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '0.25rem'
-                                }}
+                                className="crm-saas-btn-primary border-0 py-1.5 px-3 text-[0.76rem] font-bold cursor-pointer inline-flex items-center gap-1"
                               >
                                 <span>{item.position_id ? 'Open Position' : 'View Candidate'}</span>
                                 <ChevronRight size={13} />
@@ -11021,12 +10390,12 @@ export default function CRMContainer({
 
                   {/* TAB CONTENT: COMPLAINTS */}
                   {notifMainTab === 'complaints' && (
-                    <div style={{ flex: 1, overflowY: 'auto', padding: '0.6rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', minHeight: '180px' }}>
+                    <div className="flex-1 overflow-y-auto p-2.5 flex flex-col gap-2 min-h-[180px]">
                       {userComplaintAlerts.length === 0 ? (
-                        <div style={{ padding: '2.5rem 1rem', color: 'var(--text-secondary)', textAlign: 'center', fontSize: '0.85rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
-                          <CheckCircle2 size={28} style={{ opacity: 0.4, color: '#10b981' }} />
-                          <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>No SLA Breaches!</span>
-                          <span style={{ fontSize: '0.78rem' }}>All customer complaint tickets are resolved or within SLA.</span>
+                        <div className="py-10 px-4 text-muted text-center text-[0.85rem] flex flex-col items-center gap-2">
+                          <CheckCircle2 size={28} className="opacity-40 text-emerald-500" />
+                          <span className="font-semibold text-ink">No SLA Breaches!</span>
+                          <span className="text-[0.78rem]">All customer complaint tickets are resolved or within SLA.</span>
                         </div>
                       ) : (
                         userComplaintAlerts.map(ticket => (
@@ -11042,43 +10411,30 @@ export default function CRMContainer({
                               });
                               navigateFromRawUrlRef.current?.(url);
                             }}
-                            style={{
-                              padding: '0.75rem 0.85rem',
-                              borderRadius: '10px',
-                              border: ticket.is_breached ? '1px solid rgba(239, 68, 68, 0.4)' : '1px solid var(--border-light)',
-                              backgroundColor: ticket.is_breached ? 'rgba(239, 68, 68, 0.04)' : 'var(--bg-primary)',
-                              display: 'flex',
-                              flexDirection: 'column',
-                              gap: '0.35rem',
-                              boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
-                              cursor: 'pointer',
-                              transition: 'all 0.15s'
-                            }}
+                            className={`crm-saas-card-interactive py-3 px-3.5 rounded-[10px] border border-solid flex flex-col gap-1.5 shadow-xs cursor-pointer transition-all ${
+                              ticket.is_breached ? 'border-red-500/40 bg-red-500/5 hover:bg-red-500/10' : 'border-line bg-canvas hover:bg-raised'
+                            }`}
                           >
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                              <span style={{
-                                fontSize: '0.68rem',
-                                fontWeight: 800,
-                                padding: '0.12rem 0.45rem',
-                                borderRadius: '6px',
-                                backgroundColor: ticket.is_breached ? 'rgba(239, 68, 68, 0.15)' : 'rgba(59, 130, 246, 0.15)',
-                                color: ticket.is_breached ? '#ef4444' : '#3b82f6',
-                                border: `1px solid ${ticket.is_breached ? '#ef4444' : '#3b82f6'}40`
-                              }}>
+                            <div className="flex justify-between items-center gap-2">
+                              <span className={`text-[0.68rem] font-extrabold py-0.5 px-2 rounded-md border border-solid ${
+                                ticket.is_breached
+                                  ? 'bg-red-500/15 text-red-500 border-red-500/25'
+                                  : 'bg-blue-500/15 text-blue-500 border-blue-500/25'
+                              }`}>
                                 {ticket.is_breached ? '🚨 SLA BREACHED' : '🛠️ ACTION REQUIRED'}
                               </span>
-                              <span style={{ fontSize: '0.72rem', fontWeight: 700, fontFamily: 'monospace', color: 'var(--text-secondary)' }}>
+                              <span className="text-[0.72rem] font-bold font-mono text-muted tabular-nums">
                                 #{ticket.ticket_number}
                               </span>
                             </div>
-                            <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-primary)' }}>
+                            <div className="font-bold text-[0.88rem] text-ink">
                               {ticket.party_name}
                             </div>
-                            <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-                              Category: <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{ticket.category}</span>
+                            <div className="text-[0.76rem] text-muted">
+                              Category: <span className="font-semibold text-ink">{ticket.category}</span>
                             </div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.2rem' }}>
-                              <span style={{ fontSize: '0.72rem', color: ticket.is_breached ? '#ef4444' : 'var(--text-secondary)', fontWeight: 600 }}>
+                            <div className="flex justify-between items-center mt-1">
+                              <span className={`text-[0.72rem] font-semibold tabular-nums ${ticket.is_breached ? 'text-red-500' : 'text-muted'}`}>
                                 ⏰ SLA: {ticket.sla_deadline ? new Date(ticket.sla_deadline).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }) : 'Action needed'}
                               </span>
                               <button
@@ -11094,19 +10450,9 @@ export default function CRMContainer({
                                   });
                                   navigateFromRawUrlRef.current?.(url);
                                 }}
-                                style={{
-                                  padding: '0.35rem 0.8rem',
-                                  borderRadius: '6px',
-                                  border: 'none',
-                                  background: ticket.is_breached ? '#ef4444' : 'var(--accent-color)',
-                                  color: '#ffffff',
-                                  fontSize: '0.76rem',
-                                  fontWeight: 700,
-                                  cursor: 'pointer',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '0.25rem'
-                                }}
+                                className={`py-1.5 px-3 rounded-md border-0 text-white text-[0.76rem] font-bold cursor-pointer inline-flex items-center gap-1 transition-opacity hover:opacity-90 ${
+                                  ticket.is_breached ? 'bg-red-500' : 'bg-accent'
+                                }`}
                               >
                                 <span>Open Ticket</span>
                                 <ChevronRight size={13} />
@@ -11120,12 +10466,12 @@ export default function CRMContainer({
 
                   {/* TAB CONTENT: TASK PLANNER */}
                   {notifMainTab === 'task_planner' && (
-                    <div style={{ flex: 1, overflowY: 'auto', padding: '0.6rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', minHeight: '180px' }}>
+                    <div className="flex-1 overflow-y-auto p-2.5 flex flex-col gap-2 min-h-[180px]">
                       {userTaskPlannerAlerts.length === 0 ? (
-                        <div style={{ padding: '2.5rem 1rem', color: 'var(--text-secondary)', textAlign: 'center', fontSize: '0.85rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
-                          <CheckCircle2 size={28} style={{ opacity: 0.4, color: '#10b981' }} />
-                          <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>No Pending Planner Tasks!</span>
-                          <span style={{ fontSize: '0.78rem' }}>All scheduled Task Planner items up to today are complete.</span>
+                        <div className="py-10 px-4 text-muted text-center text-[0.85rem] flex flex-col items-center gap-2">
+                          <CheckCircle2 size={28} className="opacity-40 text-emerald-500" />
+                          <span className="font-semibold text-ink">No Pending Planner Tasks!</span>
+                          <span className="text-[0.78rem]">All scheduled Task Planner items up to today are complete.</span>
                         </div>
                       ) : (
                         userTaskPlannerAlerts.map(tp => (
@@ -11141,37 +10487,25 @@ export default function CRMContainer({
                               });
                               navigateFromRawUrlRef.current?.(url);
                             }}
-                            style={{
-                              padding: '0.75rem 0.85rem',
-                              borderRadius: '10px',
-                              border: tp.is_overdue ? '1px solid rgba(239, 68, 68, 0.4)' : '1px solid var(--border-light)',
-                              backgroundColor: tp.is_overdue ? 'rgba(239, 68, 68, 0.04)' : 'var(--bg-primary)',
-                              display: 'flex',
-                              flexDirection: 'column',
-                              gap: '0.35rem',
-                              cursor: 'pointer'
-                            }}
+                            className={`crm-saas-card-interactive py-3 px-3.5 rounded-[10px] border border-solid flex flex-col gap-1.5 cursor-pointer transition-all ${
+                              tp.is_overdue ? 'border-red-500/40 bg-red-500/5 hover:bg-red-500/10' : 'border-line bg-canvas hover:bg-raised'
+                            }`}
                           >
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                              <span style={{
-                                fontSize: '0.68rem',
-                                fontWeight: 800,
-                                padding: '0.12rem 0.45rem',
-                                borderRadius: '6px',
-                                backgroundColor: tp.is_overdue ? 'rgba(239, 68, 68, 0.15)' : 'rgba(99, 102, 241, 0.15)',
-                                color: tp.is_overdue ? '#ef4444' : '#6366f1'
-                              }}>
+                            <div className="flex justify-between items-center gap-2">
+                              <span className={`text-[0.68rem] font-extrabold py-0.5 px-2 rounded-md ${
+                                tp.is_overdue ? 'bg-red-500/15 text-red-500' : 'bg-indigo-500/15 text-indigo-500'
+                              }`}>
                                 {tp.is_overdue ? '⏰ OVERDUE PLANNER' : '🗓️ PLANNED TODAY'}
                               </span>
-                              <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                              <span className="text-[0.72rem] font-bold text-muted tabular-nums">
                                 {tp.planned_date}{tp.time_slot_start ? ` • ${tp.time_slot_start}` : ''}
                               </span>
                             </div>
-                            <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-primary)' }}>
+                            <div className="font-bold text-[0.88rem] text-ink">
                               {tp.title}
                             </div>
                             {tp.description && (
-                              <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                              <div className="text-[0.76rem] text-muted">
                                 {tp.description}
                               </div>
                             )}
@@ -11183,12 +10517,12 @@ export default function CRMContainer({
 
                   {/* TAB CONTENT: ORDER DESK CALLING */}
                   {notifMainTab === 'order_desk' && (
-                    <div style={{ flex: 1, overflowY: 'auto', padding: '0.6rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', minHeight: '180px' }}>
+                    <div className="flex-1 overflow-y-auto p-2.5 flex flex-col gap-2 min-h-[180px]">
                       {userOrderDeskAlerts.length === 0 ? (
-                        <div style={{ padding: '2.5rem 1rem', color: 'var(--text-secondary)', textAlign: 'center', fontSize: '0.85rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
-                          <CheckCircle2 size={28} style={{ opacity: 0.4, color: '#10b981' }} />
-                          <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>Order Desk Queue Clear!</span>
-                          <span style={{ fontSize: '0.78rem' }}>All due daily order follow-up calls have been completed.</span>
+                        <div className="py-10 px-4 text-muted text-center text-[0.85rem] flex flex-col items-center gap-2">
+                          <CheckCircle2 size={28} className="opacity-40 text-emerald-500" />
+                          <span className="font-semibold text-ink">Order Desk Queue Clear!</span>
+                          <span className="text-[0.78rem]">All due daily order follow-up calls have been completed.</span>
                         </div>
                       ) : (
                         userOrderDeskAlerts.map(ord => (
@@ -11203,37 +10537,25 @@ export default function CRMContainer({
                               });
                               navigateFromRawUrlRef.current?.(url);
                             }}
-                            style={{
-                              padding: '0.75rem 0.85rem',
-                              borderRadius: '10px',
-                              border: ord.is_overdue ? '1px solid rgba(245, 158, 11, 0.4)' : '1px solid var(--border-light)',
-                              backgroundColor: 'var(--bg-primary)',
-                              display: 'flex',
-                              flexDirection: 'column',
-                              gap: '0.35rem',
-                              cursor: 'pointer'
-                            }}
+                            className={`crm-saas-card-interactive py-3 px-3.5 rounded-[10px] border border-solid bg-canvas hover:bg-raised flex flex-col gap-1.5 cursor-pointer transition-all ${
+                              ord.is_overdue ? 'border-amber-500/40' : 'border-line'
+                            }`}
                           >
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                              <span style={{
-                                fontSize: '0.68rem',
-                                fontWeight: 800,
-                                padding: '0.12rem 0.45rem',
-                                borderRadius: '6px',
-                                backgroundColor: ord.is_overdue ? 'rgba(245, 158, 11, 0.15)' : 'rgba(16, 185, 129, 0.15)',
-                                color: ord.is_overdue ? '#d97706' : '#10b981'
-                              }}>
+                            <div className="flex justify-between items-center gap-2">
+                              <span className={`text-[0.68rem] font-extrabold py-0.5 px-2 rounded-md ${
+                                ord.is_overdue ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400' : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                              }`}>
                                 📦 {ord.frequency_type || 'ORDER CALL'}
                               </span>
-                              <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                              <span className="text-[0.72rem] font-bold text-muted tabular-nums">
                                 Due: {ord.next_due_date}
                               </span>
                             </div>
-                            <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-primary)' }}>
+                            <div className="font-bold text-[0.88rem] text-ink">
                               {ord.party_name}
                             </div>
                             {ord.party_mobile && (
-                              <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                              <div className="text-[0.76rem] text-muted tabular-nums">
                                 📞 {ord.party_mobile}
                               </div>
                             )}
@@ -11245,46 +10567,36 @@ export default function CRMContainer({
 
                   {/* TAB CONTENT: ATTENDANCE APPROVALS */}
                   {notifMainTab === 'approvals' && (
-                    <div style={{ flex: 1, overflowY: 'auto', padding: '0.6rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', minHeight: '180px' }}>
+                    <div className="flex-1 overflow-y-auto p-2.5 flex flex-col gap-2 min-h-[180px]">
                       {userAttendanceApprovals.length === 0 ? (
-                        <div style={{ padding: '2.5rem 1rem', color: 'var(--text-secondary)', textAlign: 'center', fontSize: '0.85rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
-                          <UserCheck size={28} style={{ opacity: 0.4, color: '#10b981' }} />
-                          <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>No Pending Approvals!</span>
-                          <span style={{ fontSize: '0.78rem' }}>All team Leave &amp; Missing Punch requests are clear.</span>
+                        <div className="py-10 px-4 text-muted text-center text-[0.85rem] flex flex-col items-center gap-2">
+                          <UserCheck size={28} className="opacity-40 text-emerald-500" />
+                          <span className="font-semibold text-ink">No Pending Approvals!</span>
+                          <span className="text-[0.78rem]">All team Leave &amp; Missing Punch requests are clear.</span>
                         </div>
                       ) : (
                         userAttendanceApprovals.map(apr => (
                           <div
                             key={apr.id}
                             onClick={() => navigateFromRawUrlRef.current?.(apr.url)}
-                            style={{
-                              padding: '0.75rem 0.85rem',
-                              borderRadius: '10px',
-                              border: '1px solid var(--border-light)',
-                              backgroundColor: 'var(--bg-primary)',
-                              display: 'flex',
-                              flexDirection: 'column',
-                              gap: '0.35rem',
-                              cursor: 'pointer',
-                              boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
-                            }}
+                            className="crm-saas-card-interactive py-3 px-3.5 rounded-[10px] border border-solid border-line bg-canvas hover:bg-raised flex flex-col gap-1.5 cursor-pointer shadow-xs transition-all"
                           >
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                              <span style={{ fontSize: '0.74rem', fontWeight: 800, color: apr.type === 'leave' ? '#7c3aed' : '#d97706' }}>
+                            <div className="flex justify-between items-center gap-2">
+                              <span className={`text-[0.74rem] font-extrabold ${apr.type === 'leave' ? 'text-violet-600 dark:text-violet-400' : 'text-amber-600 dark:text-amber-400'}`}>
                                 {apr.type === 'leave' ? '🏖️ LEAVE APPROVAL' : '⏱️ MISSING PUNCH'}
                               </span>
-                              <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.12rem 0.45rem', borderRadius: '6px', backgroundColor: 'var(--th-bg)', color: 'var(--text-secondary)' }}>
+                              <span className="text-[0.68rem] font-bold py-0.5 px-2 rounded-md bg-raised text-muted tabular-nums">
                                 {apr.date_label}
                               </span>
                             </div>
-                            <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-primary)' }}>
+                            <div className="font-bold text-[0.88rem] text-ink">
                               {apr.emp_name}
                             </div>
-                            <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                            <div className="text-[0.76rem] text-muted">
                               {apr.subtitle}
                             </div>
-                            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.15rem' }}>
-                              <span style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--accent-color)', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}>
+                            <div className="flex justify-end mt-0.5">
+                              <span className="text-[0.74rem] font-bold text-accent inline-flex items-center gap-0.5">
                                 Review Request <ChevronRight size={13} />
                               </span>
                             </div>
@@ -11296,42 +10608,34 @@ export default function CRMContainer({
 
                   {/* TAB CONTENT: ORDER PIPELINE SLA */}
                   {notifMainTab === 'order_sla' && (
-                    <div style={{ flex: 1, overflowY: 'auto', padding: '0.6rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', minHeight: '180px' }}>
+                    <div className="flex-1 overflow-y-auto p-2.5 flex flex-col gap-2 min-h-[180px]">
                       {userOrderPipelineAlerts.length === 0 ? (
-                        <div style={{ padding: '2.5rem 1rem', color: 'var(--text-secondary)', textAlign: 'center', fontSize: '0.85rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
-                          <Truck size={28} style={{ opacity: 0.4, color: '#10b981' }} />
-                          <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>Order Pipeline On Track!</span>
-                          <span style={{ fontSize: '0.78rem' }}>No S01–S12 order stages are near or past SLA.</span>
+                        <div className="py-10 px-4 text-muted text-center text-[0.85rem] flex flex-col items-center gap-2">
+                          <Truck size={28} className="opacity-40 text-emerald-500" />
+                          <span className="font-semibold text-ink">Order Pipeline On Track!</span>
+                          <span className="text-[0.78rem]">No S01–S12 order stages are near or past SLA.</span>
                         </div>
                       ) : (
                         userOrderPipelineAlerts.map(ord => (
                           <div
                             key={`ord_sla_${ord.id}`}
                             onClick={() => navigateFromRawUrlRef.current?.(ord.url)}
-                            style={{
-                              padding: '0.75rem 0.85rem',
-                              borderRadius: '10px',
-                              border: ord.is_breached ? '1px solid rgba(239, 68, 68, 0.35)' : '1px solid var(--border-light)',
-                              backgroundColor: 'var(--bg-primary)',
-                              display: 'flex',
-                              flexDirection: 'column',
-                              gap: '0.35rem',
-                              cursor: 'pointer',
-                              boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
-                            }}
+                            className={`crm-saas-card-interactive py-3 px-3.5 rounded-[10px] border border-solid bg-canvas hover:bg-raised flex flex-col gap-1.5 cursor-pointer shadow-xs transition-all ${
+                              ord.is_breached ? 'border-red-500/35' : 'border-line'
+                            }`}
                           >
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                              <span style={{ fontSize: '0.74rem', fontWeight: 800, color: ord.is_breached ? '#ef4444' : '#d97706' }}>
+                            <div className="flex justify-between items-center gap-2">
+                              <span className={`text-[0.74rem] font-extrabold ${ord.is_breached ? 'text-red-500' : 'text-amber-600 dark:text-amber-400'}`}>
                                 {ord.is_breached ? `🚨 ${ord.stage_id} SLA BREACHED` : `⏳ ${ord.stage_id} SLA DUE SOON`}
                               </span>
-                              <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.12rem 0.45rem', borderRadius: '6px', backgroundColor: 'var(--th-bg)', color: 'var(--text-secondary)' }}>
+                              <span className="text-[0.68rem] font-bold py-0.5 px-2 rounded-md bg-raised text-muted tabular-nums font-mono">
                                 #{ord.order_number}
                               </span>
                             </div>
-                            <div style={{ fontWeight: 700, fontSize: '0.86rem', color: 'var(--text-primary)' }}>
+                            <div className="font-bold text-[0.86rem] text-ink">
                               {ord.title}
                             </div>
-                            <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                            <div className="text-[0.76rem] text-muted">
                               {ord.subtitle}
                             </div>
                           </div>
@@ -11342,12 +10646,12 @@ export default function CRMContainer({
 
                   {/* TAB CONTENT: COMPLIANCE & ASSETS */}
                   {notifMainTab === 'compliance' && (
-                    <div style={{ flex: 1, overflowY: 'auto', padding: '0.6rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', minHeight: '180px' }}>
+                    <div className="flex-1 overflow-y-auto p-2.5 flex flex-col gap-2 min-h-[180px]">
                       {userComplianceAlerts.length === 0 ? (
-                        <div style={{ padding: '2.5rem 1rem', color: 'var(--text-secondary)', textAlign: 'center', fontSize: '0.85rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
-                          <Shield size={28} style={{ opacity: 0.4, color: '#10b981' }} />
-                          <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>Compliance &amp; Assets Clear!</span>
-                          <span style={{ fontSize: '0.78rem' }}>No pending handovers or due renewals right now.</span>
+                        <div className="py-10 px-4 text-muted text-center text-[0.85rem] flex flex-col items-center gap-2">
+                          <Shield size={28} className="opacity-40 text-emerald-500" />
+                          <span className="font-semibold text-ink">Compliance &amp; Assets Clear!</span>
+                          <span className="text-[0.78rem]">No pending handovers or due renewals right now.</span>
                         </div>
                       ) : (
                         userComplianceAlerts.map(ca => (
@@ -11357,30 +10661,26 @@ export default function CRMContainer({
                               setShowNotifications(false);
                               navigateFromRawUrlRef.current?.(ca.url);
                             }}
-                            style={{
-                              padding: '0.75rem 0.85rem',
-                              borderRadius: '10px',
-                              border: ca.is_overdue ? '1px solid rgba(239, 68, 68, 0.35)' : '1px solid var(--border-light)',
-                              backgroundColor: 'var(--bg-primary)',
-                              display: 'flex',
-                              flexDirection: 'column',
-                              gap: '0.3rem',
-                              cursor: 'pointer',
-                              boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
-                            }}
+                            className={`crm-saas-card-interactive py-3 px-3.5 rounded-[10px] border border-solid bg-canvas hover:bg-raised flex flex-col gap-1 cursor-pointer shadow-xs transition-all ${
+                              ca.is_overdue ? 'border-red-500/35' : 'border-line'
+                            }`}
                           >
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                              <span style={{ fontSize: '0.72rem', fontWeight: 800, color: ca.is_overdue ? '#ef4444' : '#d97706' }}>
+                            <div className="flex justify-between items-center gap-2">
+                              <span className={`text-[0.72rem] font-extrabold ${ca.is_overdue ? 'text-red-500' : 'text-amber-600 dark:text-amber-400'}`}>
                                 {ca.kind === 'asset_ack' ? '✍️ ASSET HANDOVER ACK' : ca.is_overdue ? '🚨 EXPIRED / OVERDUE' : '🛡️ RENEWAL DUE'}
                               </span>
-                              <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.12rem 0.45rem', borderRadius: '6px', backgroundColor: ca.is_overdue ? '#fee2e2' : '#fef3c7', color: ca.is_overdue ? '#b91c1c' : '#b45309' }}>
+                              <span className={`text-[0.68rem] font-bold py-0.5 px-2 rounded-md tabular-nums ${
+                                ca.is_overdue
+                                  ? 'bg-red-500/15 text-red-700 dark:text-red-300'
+                                  : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                              }`}>
                                 {ca.badge}
                               </span>
                             </div>
-                            <div style={{ fontWeight: 700, fontSize: '0.86rem', color: 'var(--text-primary)' }}>
+                            <div className="font-bold text-[0.86rem] text-ink">
                               {ca.title}
                             </div>
-                            <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                            <div className="text-[0.76rem] text-muted">
                               {ca.subtitle}
                             </div>
                           </div>
@@ -11391,42 +10691,34 @@ export default function CRMContainer({
 
                   {/* TAB CONTENT: WORKFLOWS SLA */}
                   {notifMainTab === 'workflows' && (
-                    <div style={{ flex: 1, overflowY: 'auto', padding: '0.6rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', minHeight: '180px' }}>
+                    <div className="flex-1 overflow-y-auto p-2.5 flex flex-col gap-2 min-h-[180px]">
                       {userWorkflowSlaAlerts.length === 0 ? (
-                        <div style={{ padding: '2.5rem 1rem', color: 'var(--text-secondary)', textAlign: 'center', fontSize: '0.85rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
-                          <GitMerge size={28} style={{ opacity: 0.4, color: '#10b981' }} />
-                          <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>Workflows On Schedule!</span>
-                          <span style={{ fontSize: '0.78rem' }}>No custom workflow instances are overdue.</span>
+                        <div className="py-10 px-4 text-muted text-center text-[0.85rem] flex flex-col items-center gap-2">
+                          <GitMerge size={28} className="opacity-40 text-emerald-500" />
+                          <span className="font-semibold text-ink">Workflows On Schedule!</span>
+                          <span className="text-[0.78rem]">No custom workflow instances are overdue.</span>
                         </div>
                       ) : (
                         userWorkflowSlaAlerts.map(wf => (
                           <div
                             key={`wf_sla_${wf.id}`}
                             onClick={() => navigateFromRawUrlRef.current?.(wf.url)}
-                            style={{
-                              padding: '0.75rem 0.85rem',
-                              borderRadius: '10px',
-                              border: wf.is_breached ? '1px solid rgba(239, 68, 68, 0.35)' : '1px solid var(--border-light)',
-                              backgroundColor: 'var(--bg-primary)',
-                              display: 'flex',
-                              flexDirection: 'column',
-                              gap: '0.35rem',
-                              cursor: 'pointer',
-                              boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
-                            }}
+                            className={`crm-saas-card-interactive py-3 px-3.5 rounded-[10px] border border-solid bg-canvas hover:bg-raised flex flex-col gap-1.5 cursor-pointer shadow-xs transition-all ${
+                              wf.is_breached ? 'border-red-500/35' : 'border-line'
+                            }`}
                           >
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                              <span style={{ fontSize: '0.74rem', fontWeight: 800, color: wf.is_breached ? '#ef4444' : '#d97706' }}>
+                            <div className="flex justify-between items-center gap-2">
+                              <span className={`text-[0.74rem] font-extrabold ${wf.is_breached ? 'text-red-500' : 'text-amber-600 dark:text-amber-400'}`}>
                                 {wf.is_breached ? '🚨 WORKFLOW OVERDUE' : '⏳ WORKFLOW DUE SOON'}
                               </span>
-                              <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.12rem 0.45rem', borderRadius: '6px', backgroundColor: 'var(--th-bg)', color: 'var(--text-secondary)' }}>
+                              <span className="text-[0.68rem] font-bold py-0.5 px-2 rounded-md bg-raised text-muted font-mono tabular-nums">
                                 {wf.instance_code}
                               </span>
                             </div>
-                            <div style={{ fontWeight: 700, fontSize: '0.86rem', color: 'var(--text-primary)' }}>
+                            <div className="font-bold text-[0.86rem] text-ink">
                               {wf.stage_name}
                             </div>
-                            <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                            <div className="text-[0.76rem] text-muted">
                               {wf.subtitle}
                             </div>
                           </div>
@@ -11437,40 +10729,31 @@ export default function CRMContainer({
 
                   {/* TAB CONTENT: NOTICES */}
                   {notifMainTab === 'notices' && (
-                    <div style={{ flex: 1, overflowY: 'auto', padding: '0.6rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', minHeight: '180px' }}>
+                    <div className="flex-1 overflow-y-auto p-2.5 flex flex-col gap-2 min-h-[180px]">
                       {userBroadcastAlerts.length === 0 ? (
-                        <div style={{ padding: '2.5rem 1rem', color: 'var(--text-secondary)', textAlign: 'center', fontSize: '0.85rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
-                          <Bell size={28} style={{ opacity: 0.4, color: '#3b82f6' }} />
-                          <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>No Active Notices!</span>
-                          <span style={{ fontSize: '0.78rem' }}>No company-wide circulars published recently.</span>
+                        <div className="py-10 px-4 text-muted text-center text-[0.85rem] flex flex-col items-center gap-2">
+                          <Bell size={28} className="opacity-40 text-blue-500" />
+                          <span className="font-semibold text-ink">No Active Notices!</span>
+                          <span className="text-[0.78rem]">No company-wide circulars published recently.</span>
                         </div>
                       ) : (
                         userBroadcastAlerts.map(notice => (
                           <div
                             key={notice.id}
-                            style={{
-                              padding: '0.75rem 0.85rem',
-                              borderRadius: '10px',
-                              border: '1px solid var(--border-light)',
-                              backgroundColor: 'var(--bg-primary)',
-                              display: 'flex',
-                              flexDirection: 'column',
-                              gap: '0.35rem',
-                              boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
-                            }}
+                            className="py-3 px-3.5 rounded-[10px] border border-solid border-line bg-canvas flex flex-col gap-1.5 shadow-xs"
                           >
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                              <span style={{ fontSize: '0.72rem', fontWeight: 800, color: notice.priority === 'critical' ? '#ef4444' : '#3b82f6', textTransform: 'uppercase' }}>
+                            <div className="flex justify-between items-center gap-2">
+                              <span className={`text-[0.72rem] font-extrabold uppercase ${notice.priority === 'critical' ? 'text-red-500' : 'text-blue-500'}`}>
                                 📢 {notice.type || 'Notice'}
                               </span>
-                              <span style={{ fontSize: '0.68rem', color: 'var(--text-secondary)' }}>
+                              <span className="text-[0.68rem] text-muted tabular-nums">
                                 {notice.created_at ? new Date(notice.created_at).toLocaleDateString('en-IN') : ''}
                               </span>
                             </div>
-                            <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-primary)' }}>
+                            <div className="font-bold text-[0.88rem] text-ink">
                               {notice.title}
                             </div>
-                            <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+                            <div className="text-[0.76rem] text-muted leading-snug">
                               {notice.message ? (notice.message.length > 140 ? notice.message.substring(0, 140) + '...' : notice.message) : ''}
                             </div>
                           </div>
@@ -11481,43 +10764,34 @@ export default function CRMContainer({
 
                   {/* TAB CONTENT: ALL (COMBINED VIEW) */}
                   {notifMainTab === 'all' && (
-                    <div style={{ flex: 1, overflowY: 'auto', padding: '0.6rem', display: 'flex', flexDirection: 'column', gap: '0.75rem', minHeight: '180px' }}>
+                    <div className="flex-1 overflow-y-auto p-2.5 flex flex-col gap-3 min-h-[180px]">
                       {/* Section 1: Checklists Due */}
                       {userChecklistSlots.length > 0 && (
                         <div>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem', padding: '0 0.2rem' }}>
-                            <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#3b82f6', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                          <div className="flex items-center justify-between mb-1.5 px-1">
+                            <span className="text-[0.78rem] font-extrabold text-blue-500 uppercase tracking-wide tabular-nums">
                               📋 Checklists Due ({userChecklistSlots.length})
                             </span>
                             <button
                               type="button"
                               onClick={() => { setChecklistSubTab('my_checklists'); handleTabChange('checklist'); setShowNotifications(false); }}
-                              style={{ background: 'none', border: 'none', color: 'var(--accent-color)', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}
+                              className="bg-transparent border-0 text-accent hover:underline text-[0.74rem] font-bold cursor-pointer inline-flex items-center gap-0.5"
                             >
                               <span>Go to Checklist</span>
                               <ChevronRight size={13} />
                             </button>
                           </div>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                          <div className="flex flex-col gap-1.5">
                             {userChecklistSlots.slice(0, 3).map((slot, idx) => (
                               <div
                                 key={`all_chk_${idx}`}
                                 onClick={() => handleNavigateToChecklistSlot(slot)}
-                                style={{
-                                  padding: '0.5rem 0.75rem',
-                                  borderRadius: '8px',
-                                  backgroundColor: 'var(--bg-primary)',
-                                  border: '1px solid var(--border-light)',
-                                  cursor: 'pointer',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'space-between'
-                                }}
+                                className="py-2 px-3 rounded-lg bg-canvas hover:bg-raised border border-solid border-line cursor-pointer flex items-center justify-between transition-colors"
                               >
-                                <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                                <span className="text-[0.82rem] font-semibold text-ink">
                                   {slot.baseTitle} ({slot.slotLabel})
                                 </span>
-                                <span style={{ fontSize: '0.72rem', fontWeight: 700, color: slot.isDelayed ? '#ef4444' : '#3b82f6' }}>
+                                <span className={`text-[0.72rem] font-bold tabular-nums ${slot.isDelayed ? 'text-red-500' : 'text-blue-500'}`}>
                                   {slot.dueTime}
                                 </span>
                               </div>
@@ -11529,44 +10803,35 @@ export default function CRMContainer({
                       {/* Section 2: Delegated Tasks */}
                       {userDelegationTasks.length > 0 && (
                         <div>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem', padding: '0 0.2rem' }}>
-                            <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#10b981', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                          <div className="flex items-center justify-between mb-1.5 px-1">
+                            <span className="text-[0.78rem] font-extrabold text-emerald-500 uppercase tracking-wide tabular-nums">
                               🎯 Delegated Tasks ({userDelegationTasks.length})
                             </span>
                             <button
                               type="button"
                               onClick={() => { setDelegationSubTab('to_me'); handleTabChange('delegation'); setShowNotifications(false); }}
-                              style={{ background: 'none', border: 'none', color: 'var(--accent-color)', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}
+                              className="bg-transparent border-0 text-accent hover:underline text-[0.74rem] font-bold cursor-pointer inline-flex items-center gap-0.5"
                             >
                               <span>Go to Delegation</span>
                               <ChevronRight size={13} />
                             </button>
                           </div>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                          <div className="flex flex-col gap-1.5">
                             {userDelegationTasks.slice(0, 3).map(task => (
                               <div
                                 key={`all_del_${task.id}`}
                                 onClick={() => handleNavigateToDelegationTask(task)}
-                                style={{
-                                  padding: '0.5rem 0.75rem',
-                                  borderRadius: '8px',
-                                  backgroundColor: 'var(--bg-primary)',
-                                  border: '1px solid var(--border-light)',
-                                  cursor: 'pointer',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'space-between'
-                                }}
+                                className="py-2 px-3 rounded-lg bg-canvas hover:bg-raised border border-solid border-line cursor-pointer flex items-center justify-between gap-2 transition-colors"
                               >
-                                <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                  <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                                <div className="truncate">
+                                  <span className="text-[0.82rem] font-semibold text-ink">
                                     {task.title}
                                   </span>
-                                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginLeft: '0.4rem' }}>
+                                  <span className="text-[0.72rem] text-muted ml-1.5">
                                     by {task.delegated_by_name}
                                   </span>
                                 </div>
-                                <span style={{ fontSize: '0.7rem', fontWeight: 700, padding: '0.1rem 0.35rem', borderRadius: '4px', backgroundColor: 'var(--th-bg)' }}>
+                                <span className="text-[0.7rem] font-bold py-0.5 px-1.5 rounded bg-raised text-ink shrink-0">
                                   {task.priority}
                                 </span>
                               </div>
@@ -11577,46 +10842,37 @@ export default function CRMContainer({
 
                       {/* Section 3: Follow-up Leads */}
                       <div>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem', padding: '0 0.2rem' }}>
-                          <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#f59e0b', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                        <div className="flex items-center justify-between mb-1.5 px-1">
+                          <span className="text-[0.78rem] font-extrabold text-amber-500 uppercase tracking-wide tabular-nums">
                             📞 Lead Follow-ups ({dueFollowUps.length})
                           </span>
                           <button
                             type="button"
                             onClick={() => setNotifMainTab('leads')}
-                            style={{ background: 'none', border: 'none', color: 'var(--accent-color)', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}
+                            className="bg-transparent border-0 text-accent hover:underline text-[0.74rem] font-bold cursor-pointer inline-flex items-center gap-0.5"
                           >
                             <span>View Filter Grid</span>
                             <ChevronRight size={13} />
                           </button>
                         </div>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                        <div className="flex flex-col gap-1.5">
                           {dueFollowUps.slice(0, 5).map(lead => (
                             <div
                               key={`all_lead_${lead.id}`}
                               onClick={() => handleNavigateToLead(lead)}
-                              style={{
-                                padding: '0.5rem 0.75rem',
-                                borderRadius: '8px',
-                                backgroundColor: 'var(--bg-primary)',
-                                border: '1px solid var(--border-light)',
-                                cursor: 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between'
-                              }}
+                              className="py-2 px-3 rounded-lg bg-canvas hover:bg-raised border border-solid border-line cursor-pointer flex items-center justify-between gap-2 transition-colors"
                             >
-                              <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                              <div className="truncate">
+                                <span className="text-[0.82rem] font-semibold text-ink">
                                   {lead.company || lead.name}
                                 </span>
                                 {lead.phone && (
-                                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginLeft: '0.4rem' }}>
+                                  <span className="text-[0.72rem] text-muted ml-1.5 tabular-nums">
                                     {lead.phone}
                                   </span>
                                 )}
                               </div>
-                              <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
+                              <span className="text-[0.7rem] text-muted shrink-0 tabular-nums">
                                 {lead.follow_up_date ? new Date(lead.follow_up_date).toLocaleDateString('en-IN') : ''}
                               </span>
                             </div>
@@ -11627,20 +10883,20 @@ export default function CRMContainer({
                       {/* Section 4: Recruiter Due */}
                       {userRecruiterAlerts.length > 0 && (
                         <div>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem', padding: '0 0.2rem' }}>
-                            <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#8b5cf6', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
-                              👥 Recruiter Interviews & Joining ({userRecruiterAlerts.length})
+                          <div className="flex items-center justify-between mb-1.5 px-1">
+                            <span className="text-[0.78rem] font-extrabold text-violet-500 uppercase tracking-wide tabular-nums">
+                              👥 Recruiter Interviews &amp; Joining ({userRecruiterAlerts.length})
                             </span>
                             <button
                               type="button"
                               onClick={() => { setActiveTab('recruiter'); setShowNotifications(false); }}
-                              style={{ background: 'none', border: 'none', color: 'var(--accent-color)', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}
+                              className="bg-transparent border-0 text-accent hover:underline text-[0.74rem] font-bold cursor-pointer inline-flex items-center gap-0.5"
                             >
                               <span>Go to Recruiter</span>
                               <ChevronRight size={13} />
                             </button>
                           </div>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                          <div className="flex flex-col gap-1.5">
                             {userRecruiterAlerts.slice(0, 3).map(item => (
                               <div
                                 key={`all_rec_${item.id}`}
@@ -11652,45 +10908,27 @@ export default function CRMContainer({
                                   });
                                   navigateFromRawUrlRef.current?.(url);
                                 }}
-                                style={{
-                                  padding: '0.5rem 0.75rem',
-                                  borderRadius: '8px',
-                                  backgroundColor: 'var(--bg-primary)',
-                                  border: item.type === 'sla_breached' ? '1px solid rgba(239, 68, 68, 0.3)' : '1px solid var(--border-light)',
-                                  cursor: 'pointer',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'space-between'
-                                }}
+                                className={`py-2 px-3 rounded-lg bg-canvas hover:bg-raised border border-solid cursor-pointer flex items-center justify-between gap-2 transition-colors ${
+                                  item.type === 'sla_breached' ? 'border-red-500/30' : 'border-line'
+                                }`}
                               >
-                                <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                  <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                                <div className="truncate">
+                                  <span className="text-[0.82rem] font-semibold text-ink">
                                     {item.name}
                                   </span>
-                                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginLeft: '0.4rem' }}>
+                                  <span className="text-[0.72rem] text-muted ml-1.5">
                                     ({item.position_title})
                                   </span>
                                 </div>
-                                <span style={{
-                                  fontSize: '0.7rem',
-                                  fontWeight: 700,
-                                  padding: '0.1rem 0.35rem',
-                                  borderRadius: '4px',
-                                  backgroundColor: item.type === 'joining'
-                                    ? 'rgba(16, 185, 129, 0.15)'
+                                <span className={`text-[0.7rem] font-bold py-0.5 px-1.5 rounded shrink-0 ${
+                                  item.type === 'joining'
+                                    ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                                     : item.type === 'sla_breached'
-                                      ? 'rgba(239, 68, 68, 0.15)'
+                                      ? 'bg-red-500/15 text-red-500'
                                       : item.type === 'sla_warning'
-                                        ? 'rgba(245, 158, 11, 0.15)'
-                                        : 'rgba(59, 130, 246, 0.15)',
-                                  color: item.type === 'joining'
-                                    ? '#10b981'
-                                    : item.type === 'sla_breached'
-                                      ? '#ef4444'
-                                      : item.type === 'sla_warning'
-                                        ? '#d97706'
-                                        : '#3b82f6'
-                                }}>
+                                        ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                                        : 'bg-blue-500/15 text-blue-500'
+                                }`}>
                                   {item.type === 'joining'
                                     ? 'Joining'
                                     : item.type === 'sla_breached'
@@ -11708,20 +10946,20 @@ export default function CRMContainer({
                       {/* Section 5: Complaints Action */}
                       {userComplaintAlerts.length > 0 && (
                         <div>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem', padding: '0 0.2rem' }}>
-                            <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#ef4444', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                          <div className="flex items-center justify-between mb-1.5 px-1">
+                            <span className="text-[0.78rem] font-extrabold text-red-500 uppercase tracking-wide tabular-nums">
                               🛠️ Complaint Alerts ({userComplaintAlerts.length})
                             </span>
                             <button
                               type="button"
                               onClick={() => { setActiveTab('channel_ops'); setChannelOpsSubTab('complaints'); setShowNotifications(false); }}
-                              style={{ background: 'none', border: 'none', color: 'var(--accent-color)', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}
+                              className="bg-transparent border-0 text-accent hover:underline text-[0.74rem] font-bold cursor-pointer inline-flex items-center gap-0.5"
                             >
                               <span>Go to Complaints</span>
                               <ChevronRight size={13} />
                             </button>
                           </div>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                          <div className="flex flex-col gap-1.5">
                             {userComplaintAlerts.slice(0, 3).map(ticket => (
                               <div
                                 key={`all_cmp_${ticket.id}`}
@@ -11735,26 +10973,19 @@ export default function CRMContainer({
                                   });
                                   navigateFromRawUrlRef.current?.(url);
                                 }}
-                                style={{
-                                  padding: '0.5rem 0.75rem',
-                                  borderRadius: '8px',
-                                  backgroundColor: 'var(--bg-primary)',
-                                  border: ticket.is_breached ? '1px solid rgba(239, 68, 68, 0.3)' : '1px solid var(--border-light)',
-                                  cursor: 'pointer',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'space-between'
-                                }}
+                                className={`py-2 px-3 rounded-lg bg-canvas hover:bg-raised border border-solid cursor-pointer flex items-center justify-between gap-2 transition-colors ${
+                                  ticket.is_breached ? 'border-red-500/30' : 'border-line'
+                                }`}
                               >
-                                <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                  <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                                <div className="truncate">
+                                  <span className="text-[0.82rem] font-semibold text-ink tabular-nums">
                                     #{ticket.ticket_number} - {ticket.party_name}
                                   </span>
-                                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginLeft: '0.4rem' }}>
+                                  <span className="text-[0.72rem] text-muted ml-1.5">
                                     ({ticket.category})
                                   </span>
                                 </div>
-                                <span style={{ fontSize: '0.68rem', fontWeight: 700, color: ticket.is_breached ? '#ef4444' : '#3b82f6' }}>
+                                <span className={`text-[0.68rem] font-bold shrink-0 ${ticket.is_breached ? 'text-red-500' : 'text-blue-500'}`}>
                                   {ticket.is_breached ? 'SLA Breached' : 'Open'}
                                 </span>
                               </div>
@@ -11766,20 +10997,20 @@ export default function CRMContainer({
                       {/* Section 6: Task Planner Due */}
                       {userTaskPlannerAlerts.length > 0 && (
                         <div>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem', padding: '0 0.2rem' }}>
-                            <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#6366f1', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                          <div className="flex items-center justify-between mb-1.5 px-1">
+                            <span className="text-[0.78rem] font-extrabold text-indigo-500 uppercase tracking-wide tabular-nums">
                               🗓️ Task Planner Due ({userTaskPlannerAlerts.length})
                             </span>
                             <button
                               type="button"
                               onClick={() => { setActiveTab('task_planner'); setShowNotifications(false); }}
-                              style={{ background: 'none', border: 'none', color: 'var(--accent-color)', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}
+                              className="bg-transparent border-0 text-accent hover:underline text-[0.74rem] font-bold cursor-pointer inline-flex items-center gap-0.5"
                             >
                               <span>Go to Planner</span>
                               <ChevronRight size={13} />
                             </button>
                           </div>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                          <div className="flex flex-col gap-1.5">
                             {userTaskPlannerAlerts.slice(0, 3).map(tp => (
                               <div
                                 key={`all_tp_${tp.id}`}
@@ -11793,26 +11024,19 @@ export default function CRMContainer({
                                   });
                                   navigateFromRawUrlRef.current?.(url);
                                 }}
-                                style={{
-                                  padding: '0.5rem 0.75rem',
-                                  borderRadius: '8px',
-                                  backgroundColor: 'var(--bg-primary)',
-                                  border: tp.is_overdue ? '1px solid rgba(239, 68, 68, 0.3)' : '1px solid var(--border-light)',
-                                  cursor: 'pointer',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'space-between'
-                                }}
+                                className={`py-2 px-3 rounded-lg bg-canvas hover:bg-raised border border-solid cursor-pointer flex items-center justify-between gap-2 transition-colors ${
+                                  tp.is_overdue ? 'border-red-500/30' : 'border-line'
+                                }`}
                               >
-                                <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                  <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                                <div className="truncate">
+                                  <span className="text-[0.82rem] font-semibold text-ink">
                                     {tp.title}
                                   </span>
-                                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginLeft: '0.4rem' }}>
+                                  <span className="text-[0.72rem] text-muted ml-1.5 tabular-nums">
                                     {tp.planned_date}{tp.time_slot_start ? ` • ${tp.time_slot_start}` : ''}
                                   </span>
                                 </div>
-                                <span style={{ fontSize: '0.68rem', fontWeight: 700, color: tp.is_overdue ? '#ef4444' : '#6366f1' }}>
+                                <span className={`text-[0.68rem] font-bold shrink-0 ${tp.is_overdue ? 'text-red-500' : 'text-indigo-500'}`}>
                                   {tp.is_overdue ? 'Overdue' : tp.status}
                                 </span>
                               </div>
@@ -11824,20 +11048,20 @@ export default function CRMContainer({
                       {/* Section 7: Order Desk Calling */}
                       {userOrderDeskAlerts.length > 0 && (
                         <div>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem', padding: '0 0.2rem' }}>
-                            <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#059669', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                          <div className="flex items-center justify-between mb-1.5 px-1">
+                            <span className="text-[0.78rem] font-extrabold text-emerald-600 dark:text-emerald-400 uppercase tracking-wide tabular-nums">
                               📦 Order Desk Calling ({userOrderDeskAlerts.length})
                             </span>
                             <button
                               type="button"
                               onClick={() => { setActiveTab('channel_ops'); setChannelOpsSubTab('order_followup'); setShowNotifications(false); }}
-                              style={{ background: 'none', border: 'none', color: 'var(--accent-color)', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}
+                              className="bg-transparent border-0 text-accent hover:underline text-[0.74rem] font-bold cursor-pointer inline-flex items-center gap-0.5"
                             >
                               <span>Go to Order Desk</span>
                               <ChevronRight size={13} />
                             </button>
                           </div>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                          <div className="flex flex-col gap-1.5">
                             {userOrderDeskAlerts.slice(0, 3).map(ord => (
                               <div
                                 key={`all_ord_${ord.id}`}
@@ -11850,28 +11074,21 @@ export default function CRMContainer({
                                   });
                                   navigateFromRawUrlRef.current?.(url);
                                 }}
-                                style={{
-                                  padding: '0.5rem 0.75rem',
-                                  borderRadius: '8px',
-                                  backgroundColor: 'var(--bg-primary)',
-                                  border: ord.is_overdue ? '1px solid rgba(245, 158, 11, 0.3)' : '1px solid var(--border-light)',
-                                  cursor: 'pointer',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'space-between'
-                                }}
+                                className={`py-2 px-3 rounded-lg bg-canvas hover:bg-raised border border-solid cursor-pointer flex items-center justify-between gap-2 transition-colors ${
+                                  ord.is_overdue ? 'border-amber-500/30' : 'border-line'
+                                }`}
                               >
-                                <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                  <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                                <div className="truncate">
+                                  <span className="text-[0.82rem] font-semibold text-ink">
                                     {ord.party_name}
                                   </span>
                                   {ord.party_mobile && (
-                                    <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginLeft: '0.4rem' }}>
+                                    <span className="text-[0.72rem] text-muted ml-1.5 tabular-nums">
                                       {ord.party_mobile}
                                     </span>
                                   )}
                                 </div>
-                                <span style={{ fontSize: '0.68rem', fontWeight: 700, color: ord.is_overdue ? '#d97706' : '#059669' }}>
+                                <span className={`text-[0.68rem] font-bold shrink-0 ${ord.is_overdue ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
                                   {ord.frequency_type}
                                 </span>
                               </div>
@@ -11883,44 +11100,35 @@ export default function CRMContainer({
                       {/* Section 8: Attendance HOD Approvals */}
                       {userAttendanceApprovals.length > 0 && (
                         <div>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem', padding: '0 0.2rem' }}>
-                            <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#7c3aed', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                          <div className="flex items-center justify-between mb-1.5 px-1">
+                            <span className="text-[0.78rem] font-extrabold text-violet-600 dark:text-violet-400 uppercase tracking-wide tabular-nums">
                               ⏱️ Attendance Approvals ({userAttendanceApprovals.length})
                             </span>
                             <button
                               type="button"
                               onClick={() => navigateFromRawUrlRef.current?.('/attendance?tab=approvals')}
-                              style={{ background: 'none', border: 'none', color: 'var(--accent-color)', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}
+                              className="bg-transparent border-0 text-accent hover:underline text-[0.74rem] font-bold cursor-pointer inline-flex items-center gap-0.5"
                             >
                               <span>Review</span>
                               <ChevronRight size={13} />
                             </button>
                           </div>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                          <div className="flex flex-col gap-1.5">
                             {userAttendanceApprovals.slice(0, 3).map(apr => (
                               <div
                                 key={`all_apr_${apr.id}`}
                                 onClick={() => navigateFromRawUrlRef.current?.(apr.url)}
-                                style={{
-                                  padding: '0.5rem 0.75rem',
-                                  borderRadius: '8px',
-                                  backgroundColor: 'var(--bg-primary)',
-                                  border: '1px solid var(--border-light)',
-                                  cursor: 'pointer',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'space-between'
-                                }}
+                                className="py-2 px-3 rounded-lg bg-canvas hover:bg-raised border border-solid border-line cursor-pointer flex items-center justify-between gap-2 transition-colors"
                               >
-                                <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                  <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                                <div className="truncate">
+                                  <span className="text-[0.82rem] font-semibold text-ink">
                                     {apr.emp_name}
                                   </span>
-                                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginLeft: '0.4rem' }}>
+                                  <span className="text-[0.72rem] text-muted ml-1.5">
                                     {apr.subtitle}
                                   </span>
                                 </div>
-                                <span style={{ fontSize: '0.68rem', fontWeight: 700, color: apr.type === 'leave' ? '#7c3aed' : '#d97706' }}>
+                                <span className={`text-[0.68rem] font-bold shrink-0 ${apr.type === 'leave' ? 'text-violet-600 dark:text-violet-400' : 'text-amber-600 dark:text-amber-400'}`}>
                                   {apr.type === 'leave' ? 'Leave' : 'Punch'}
                                 </span>
                               </div>
@@ -11932,44 +11140,37 @@ export default function CRMContainer({
                       {/* Section 9: Order Pipeline SLA */}
                       {userOrderPipelineAlerts.length > 0 && (
                         <div>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem', padding: '0 0.2rem' }}>
-                            <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#ef4444', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                          <div className="flex items-center justify-between mb-1.5 px-1">
+                            <span className="text-[0.78rem] font-extrabold text-red-500 uppercase tracking-wide tabular-nums">
                               🚚 Order Pipeline SLA ({userOrderPipelineAlerts.length})
                             </span>
                             <button
                               type="button"
                               onClick={() => navigateFromRawUrlRef.current?.('/channel_ops?tab=order_pipeline')}
-                              style={{ background: 'none', border: 'none', color: 'var(--accent-color)', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}
+                              className="bg-transparent border-0 text-accent hover:underline text-[0.74rem] font-bold cursor-pointer inline-flex items-center gap-0.5"
                             >
                               <span>Go to Pipeline</span>
                               <ChevronRight size={13} />
                             </button>
                           </div>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                          <div className="flex flex-col gap-1.5">
                             {userOrderPipelineAlerts.slice(0, 3).map(ord => (
                               <div
                                 key={`all_ord_sla_${ord.id}`}
                                 onClick={() => navigateFromRawUrlRef.current?.(ord.url)}
-                                style={{
-                                  padding: '0.5rem 0.75rem',
-                                  borderRadius: '8px',
-                                  backgroundColor: 'var(--bg-primary)',
-                                  border: ord.is_breached ? '1px solid rgba(239, 68, 68, 0.3)' : '1px solid var(--border-light)',
-                                  cursor: 'pointer',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'space-between'
-                                }}
+                                className={`py-2 px-3 rounded-lg bg-canvas hover:bg-raised border border-solid cursor-pointer flex items-center justify-between gap-2 transition-colors ${
+                                  ord.is_breached ? 'border-red-500/30' : 'border-line'
+                                }`}
                               >
-                                <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                  <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                                <div className="truncate">
+                                  <span className="text-[0.82rem] font-semibold text-ink font-mono tabular-nums">
                                     #{ord.order_number}
                                   </span>
-                                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginLeft: '0.4rem' }}>
+                                  <span className="text-[0.72rem] text-muted ml-1.5">
                                     {ord.subtitle}
                                   </span>
                                 </div>
-                                <span style={{ fontSize: '0.68rem', fontWeight: 700, color: ord.is_breached ? '#ef4444' : '#d97706' }}>
+                                <span className={`text-[0.68rem] font-bold shrink-0 ${ord.is_breached ? 'text-red-500' : 'text-amber-600 dark:text-amber-400'}`}>
                                   {ord.is_breached ? 'Breached' : 'Due Soon'}
                                 </span>
                               </div>
@@ -11981,44 +11182,37 @@ export default function CRMContainer({
                       {/* Section 10: Custom Workflows SLA */}
                       {userWorkflowSlaAlerts.length > 0 && (
                         <div>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem', padding: '0 0.2rem' }}>
-                            <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0284c7', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                          <div className="flex items-center justify-between mb-1.5 px-1">
+                            <span className="text-[0.78rem] font-extrabold text-sky-600 dark:text-sky-400 uppercase tracking-wide tabular-nums">
                               ⚙️ Workflow SLA ({userWorkflowSlaAlerts.length})
                             </span>
                             <button
                               type="button"
                               onClick={() => navigateFromRawUrlRef.current?.('/workplace?tab=tracker')}
-                              style={{ background: 'none', border: 'none', color: 'var(--accent-color)', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}
+                              className="bg-transparent border-0 text-accent hover:underline text-[0.74rem] font-bold cursor-pointer inline-flex items-center gap-0.5"
                             >
                               <span>Go to Tracker</span>
                               <ChevronRight size={13} />
                             </button>
                           </div>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                          <div className="flex flex-col gap-1.5">
                             {userWorkflowSlaAlerts.slice(0, 3).map(wf => (
                               <div
                                 key={`all_wf_${wf.id}`}
                                 onClick={() => navigateFromRawUrlRef.current?.(wf.url)}
-                                style={{
-                                  padding: '0.5rem 0.75rem',
-                                  borderRadius: '8px',
-                                  backgroundColor: 'var(--bg-primary)',
-                                  border: wf.is_breached ? '1px solid rgba(239, 68, 68, 0.3)' : '1px solid var(--border-light)',
-                                  cursor: 'pointer',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'space-between'
-                                }}
+                                className={`py-2 px-3 rounded-lg bg-canvas hover:bg-raised border border-solid cursor-pointer flex items-center justify-between gap-2 transition-colors ${
+                                  wf.is_breached ? 'border-red-500/30' : 'border-line'
+                                }`}
                               >
-                                <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                  <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                                <div className="truncate">
+                                  <span className="text-[0.82rem] font-semibold text-ink font-mono tabular-nums">
                                     {wf.instance_code}
                                   </span>
-                                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginLeft: '0.4rem' }}>
+                                  <span className="text-[0.72rem] text-muted ml-1.5">
                                     {wf.stage_name}
                                   </span>
                                 </div>
-                                <span style={{ fontSize: '0.68rem', fontWeight: 700, color: wf.is_breached ? '#ef4444' : '#d97706' }}>
+                                <span className={`text-[0.68rem] font-bold shrink-0 ${wf.is_breached ? 'text-red-500' : 'text-amber-600 dark:text-amber-400'}`}>
                                   {wf.is_breached ? 'Overdue' : 'Due Soon'}
                                 </span>
                               </div>
@@ -12030,8 +11224,8 @@ export default function CRMContainer({
                       {/* Section 11: Compliance, Contracts & Asset Alerts */}
                       {userComplianceAlerts.length > 0 && (
                         <div>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem', padding: '0 0.2rem' }}>
-                            <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0f766e', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                          <div className="flex items-center justify-between mb-1.5 px-1">
+                            <span className="text-[0.78rem] font-extrabold text-teal-700 dark:text-teal-400 uppercase tracking-wide tabular-nums">
                               🛡️ Compliance &amp; Assets ({userComplianceAlerts.length})
                             </span>
                             <button
@@ -12040,13 +11234,13 @@ export default function CRMContainer({
                                 setShowNotifications(false);
                                 navigateFromRawUrlRef.current?.('/compliance-assets/alerts_calendar');
                               }}
-                              style={{ background: 'none', border: 'none', color: 'var(--accent-color)', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}
+                              className="bg-transparent border-0 text-accent hover:underline text-[0.74rem] font-bold cursor-pointer inline-flex items-center gap-0.5"
                             >
                               <span>Open Vault</span>
                               <ChevronRight size={13} />
                             </button>
                           </div>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                          <div className="flex flex-col gap-1.5">
                             {userComplianceAlerts.slice(0, 4).map(ca => (
                               <div
                                 key={`all_comp_${ca.id}`}
@@ -12054,27 +11248,19 @@ export default function CRMContainer({
                                   setShowNotifications(false);
                                   navigateFromRawUrlRef.current?.(ca.url);
                                 }}
-                                style={{
-                                  padding: '0.5rem 0.75rem',
-                                  borderRadius: '8px',
-                                  backgroundColor: 'var(--bg-primary)',
-                                  border: ca.is_overdue ? '1px solid rgba(239, 68, 68, 0.3)' : '1px solid var(--border-light)',
-                                  cursor: 'pointer',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'space-between',
-                                  gap: '0.5rem'
-                                }}
+                                className={`py-2 px-3 rounded-lg bg-canvas hover:bg-raised border border-solid cursor-pointer flex items-center justify-between gap-2 transition-colors ${
+                                  ca.is_overdue ? 'border-red-500/30' : 'border-line'
+                                }`}
                               >
-                                <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                  <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                                <div className="truncate">
+                                  <span className="text-[0.82rem] font-semibold text-ink">
                                     {ca.title}
                                   </span>
-                                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginLeft: '0.4rem' }}>
+                                  <span className="text-[0.72rem] text-muted ml-1.5">
                                     {ca.subtitle}
                                   </span>
                                 </div>
-                                <span style={{ fontSize: '0.68rem', fontWeight: 700, color: ca.is_overdue ? '#ef4444' : '#d97706', flexShrink: 0 }}>
+                                <span className={`text-[0.68rem] font-bold shrink-0 tabular-nums ${ca.is_overdue ? 'text-red-500' : 'text-amber-600 dark:text-amber-400'}`}>
                                   {ca.badge}
                                 </span>
                               </div>
@@ -12090,11 +11276,11 @@ export default function CRMContainer({
             </div>
 
             {/* Global Offline Mode Status & Sync Center Pill */}
-            <OfflineSyncCenter onSyncComplete={handleOfflineSyncComplete} />
+            <OfflineSyncCenter onSyncComplete={handleOfflineSyncComplete} triggerClassName={shellStyles.syncButton} />
 
             {/* Live Session Inactivity Expiry Countdown & Mouse Tracker (Desktop) */}
             {!isThemePreview && (
-              <div className="desktop-only">
+              <div className={`desktop-only ${shellStyles.session}`}>
                 <SessionExpiryTracker 
                   userEmail={userEmail} 
                   userName={userName} 
@@ -12104,81 +11290,42 @@ export default function CRMContainer({
             )}
 
             {/* Theme Switcher Button (Desktop) */}
-            <div className="spc-header-theme desktop-only" style={{ position: 'relative' }} ref={themeMenuRef}>
+            <div className="spc-header-theme desktop-only relative" ref={themeMenuRef}>
               <button
                 type="button"
                 onClick={() => setShowThemeMenu(!showThemeMenu)}
-                className="header-icon-btn"
+                className={`header-icon-btn ${shellStyles.iconButton}`}
                 data-open={showThemeMenu ? 'true' : undefined}
                 aria-label="Change color theme"
                 aria-expanded={showThemeMenu}
-                style={{
-                  width: '36px',
-                  height: '36px',
-                  borderRadius: '10px',
-                  border: '1px solid var(--border-light)',
-                  backgroundColor: showThemeMenu ? 'var(--nav-active-bg)' : 'var(--bg-surface)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  color: showThemeMenu ? 'var(--accent-color)' : 'var(--text-primary)',
-                  transition: 'all 0.18s cubic-bezier(0.16, 1, 0.3, 1)',
-                  boxShadow: 'var(--shadow-xs)'
-                }}
                 title="Change Color Theme"
               >
                 <Palette size={17} />
               </button>
 
               {showThemeMenu && (
-                <div style={{
-                  position: 'absolute',
-                  top: 'calc(100% + 8px)',
-                  right: 0,
-                  width: '220px',
-                  maxWidth: 'calc(100vw - 32px)',
-                  backgroundColor: 'color-mix(in srgb, var(--bg-surface) 94%, transparent)',
-                  backdropFilter: 'blur(16px)',
-                  WebkitBackdropFilter: 'blur(16px)',
-                  border: '1px solid var(--border-light)',
-                  borderRadius: '12px',
-                  boxShadow: 'var(--shadow-xl)',
-                  zIndex: 'var(--z-modal, 10000)',
-                  overflow: 'hidden'
-                }}>
-                  <div style={{ padding: '0.75rem 1rem', borderBottom: '1px solid var(--border-light)', fontWeight: '700', backgroundColor: 'var(--bg-primary)', color: 'var(--text-primary)', fontSize: '0.86rem', letterSpacing: '-0.01em' }}>
+                <div className="absolute top-[calc(100%+8px)] right-0 w-[220px] max-w-[calc(100vw-32px)] bg-surface/95 backdrop-blur-lg border border-solid border-line rounded-xl shadow-xl z-[var(--z-modal,10000)] overflow-hidden">
+                  <div className="py-3 px-4 border-b border-solid border-line font-bold bg-canvas text-ink text-[0.86rem] tracking-tight">
                     🎨 Color Theme
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', maxHeight: '360px', overflowY: 'auto' }}>
+                  <div className="flex flex-col max-h-[360px] overflow-y-auto">
                     {THEMES.map(theme => (
                       <button
+                        type="button"
                         key={theme.id}
                         data-flat="true"
-                        className="theme-menu-item"
+                        className={`theme-menu-item flex items-center justify-between py-2.5 px-4 border-0 border-b border-solid border-line cursor-pointer text-left font-[inherit] text-[0.82rem] transition-colors ${
+                          currentTheme === theme.id
+                            ? 'bg-[var(--nav-active-bg)] text-accent font-bold'
+                            : 'bg-transparent text-ink font-medium hover:bg-canvas'
+                        }`}
                         aria-pressed={currentTheme === theme.id}
                         onClick={() => {
                           applyTheme(theme.id);
                           setShowThemeMenu(false);
                         }}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          padding: '0.65rem 1rem',
-                          background: currentTheme === theme.id ? 'var(--nav-active-bg)' : 'transparent',
-                          border: 'none',
-                          borderBottom: '1px solid var(--border-light)',
-                          cursor: 'pointer',
-                          textAlign: 'left',
-                          fontFamily: 'inherit',
-                          fontSize: '0.82rem',
-                          color: currentTheme === theme.id ? 'var(--accent-color)' : 'var(--text-primary)',
-                          fontWeight: currentTheme === theme.id ? '700' : '500',
-                          transition: 'background 0.15s'
-                        }}
                       >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                        <div className="flex items-center gap-2">
                           <span>{theme.icon}</span>
                           <span>{theme.name}</span>
                         </div>
@@ -12191,124 +11338,53 @@ export default function CRMContainer({
             </div>
 
             {/* Unified User Profile Button with Photo & Dropdown */}
-            <div style={{ position: 'relative', flexShrink: 0 }} ref={profileMenuRef}>
+            <div className="relative shrink-0" ref={profileMenuRef}>
               <button
                 type="button"
                 onClick={() => setShowProfileMenu(!showProfileMenu)}
-                className="spc-header-profile header-profile-btn"
+                className={`spc-header-profile header-profile-btn ${shellStyles.profile}`}
+                aria-label={`User profile, ${userName || 'User'}`}
+                aria-expanded={showProfileMenu}
                 data-open={showProfileMenu ? 'true' : undefined}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.45rem',
-                  padding: '3px 8px 3px 4px',
-                  borderRadius: '10px',
-                  border: '1px solid var(--border-light)',
-                  backgroundColor: showProfileMenu ? 'var(--nav-active-bg)' : 'var(--bg-surface)',
-                  cursor: 'pointer',
-                  color: 'var(--text-primary)',
-                  transition: 'all 0.18s cubic-bezier(0.16, 1, 0.3, 1)',
-                  boxShadow: 'var(--shadow-xs)',
-                  minHeight: '36px'
-                }}
-                title="User Profile"
+                title={`${userName || 'User'} · ${isMasterAdmin ? 'Master Admin' : userRole || 'User profile'}`}
               >
                 {/* Avatar / Photo with Online Presence Indicator */}
-                <div style={{ position: 'relative', width: '28px', height: '28px', flexShrink: 0 }}>
-                  <div style={{
-                    width: '28px',
-                    height: '28px',
-                    borderRadius: '8px',
-                    backgroundColor: 'var(--accent-color)',
-                    color: 'white',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontWeight: 'bold',
-                    fontSize: '0.85rem',
-                    overflow: 'hidden',
-                    flexShrink: 0,
-                    boxShadow: '0 1px 3px rgba(0,0,0,0.1)'
-                  }}>
+                <div className="relative w-7 h-7 shrink-0">
+                  <div className="w-7 h-7 rounded-lg bg-accent text-white flex items-center justify-center font-bold text-[0.85rem] overflow-hidden shrink-0 shadow-xs">
                     {userAvatar ? (
-                      <img src={userAvatar} alt="Profile" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      <img src={userAvatar} alt="Profile" className="w-full h-full object-cover" />
                     ) : (
                       userName ? userName.charAt(0).toUpperCase() : 'U'
                     )}
                   </div>
-                  <span style={{
-                    position: 'absolute',
-                    bottom: '-1px',
-                    right: '-1px',
-                    width: '7px',
-                    height: '7px',
-                    borderRadius: '50%',
-                    backgroundColor: '#10b981',
-                    border: '1.5px solid var(--bg-surface)'
-                  }} />
+                  <span className="absolute -bottom-px -right-px w-[7px] h-[7px] rounded-full bg-emerald-500 border-[1.5px] border-solid border-surface" />
                 </div>
 
                 {/* User Details (Desktop) */}
-                <div className="desktop-only" style={{ display: 'flex', flexDirection: 'column', textAlign: 'left', margin: '0 0.15rem' }}>
-                  <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.15 }}>{userName || 'User'}</span>
-                  <span style={{ fontSize: '0.66rem', color: isMasterAdmin ? '#d97706' : 'var(--text-secondary)', textTransform: 'capitalize', fontWeight: isMasterAdmin ? 700 : 500 }}>
+                <div className={`desktop-only ${shellStyles.identity}`}>
+                  <span>{userName || 'User'}</span>
+                  <span className={`text-[0.66rem] capitalize ${isMasterAdmin ? 'text-amber-600 dark:text-amber-400 font-bold' : 'text-muted font-medium'}`}>
                     {isMasterAdmin ? '👑 Master Admin' : userRole}
                   </span>
                 </div>
-                <ChevronDown size={13} className="desktop-only" style={{ color: 'var(--text-secondary)', marginLeft: '1px' }} />
+                <ChevronDown size={13} className="desktop-only text-muted ml-px" />
               </button>
-              
+
               {/* Profile Dropdown Menu */}
               {showProfileMenu && (
-                <div style={{
-                  position: 'absolute',
-                  top: 'calc(100% + 8px)',
-                  right: 0,
-                  width: '280px',
-                  maxWidth: 'calc(100vw - 20px)',
-                  backgroundColor: 'color-mix(in srgb, var(--bg-surface) 94%, transparent)',
-                  backdropFilter: 'blur(16px)',
-                  WebkitBackdropFilter: 'blur(16px)',
-                  border: '1px solid var(--border-light)',
-                  borderRadius: '14px',
-                  boxShadow: 'var(--shadow-xl)',
-                  zIndex: 'var(--z-modal, 10000)',
-                  overflow: 'hidden'
-                }}>
+                <div className="absolute top-[calc(100%+8px)] right-0 w-[280px] max-w-[calc(100vw-20px)] bg-surface/95 backdrop-blur-lg border border-solid border-line rounded-[14px] shadow-xl z-[var(--z-modal,10000)] overflow-hidden">
                   {/* Avatar Upload Card */}
-                  <div style={{ padding: '1.25rem 1rem', borderBottom: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
-                    <div style={{ position: 'relative', width: '64px', height: '64px', marginBottom: '0.75rem' }}>
-                      <div style={{
-                        width: '100%',
-                        height: '100%',
-                        borderRadius: '50%',
-                        backgroundColor: 'var(--accent-color)',
-                        color: '#ffffff',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: '1.5rem',
-                        fontWeight: 'bold',
-                        overflow: 'hidden',
-                        boxShadow: '0 4px 10px rgba(0,0,0,0.15)',
-                        border: '3px solid var(--bg-surface)',
-                        position: 'relative'
-                      }}>
+                  <div className="py-5 px-4 border-b border-solid border-line bg-canvas flex flex-col items-center text-center">
+                    <div className="relative w-16 h-16 mb-3">
+                      <div className="w-full h-full rounded-full bg-accent text-white flex items-center justify-center text-2xl font-bold overflow-hidden shadow-md border-[3px] border-solid border-surface relative">
                         {userAvatar ? (
-                          <img src={userAvatar} alt="Profile" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                          <img src={userAvatar} alt="Profile" className="w-full h-full object-cover" />
                         ) : (
                           userName ? userName.charAt(0).toUpperCase() : 'U'
                         )}
                         {isUploadingAvatar && (
-                          <div style={{
-                            position: 'absolute',
-                            inset: 0,
-                            backgroundColor: 'rgba(0,0,0,0.55)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center'
-                          }}>
-                            <Loader2 size={24} className="animate-spin" style={{ color: '#ffffff' }} />
+                          <div className="absolute inset-0 bg-black/55 flex items-center justify-center">
+                            <Loader2 size={24} className="animate-spin text-white" />
                           </div>
                         )}
                       </div>
@@ -12318,41 +11394,25 @@ export default function CRMContainer({
                         type="button"
                         disabled={isUploadingAvatar}
                         onClick={() => avatarInputRef.current?.click()}
-                        style={{
-                          position: 'absolute',
-                          bottom: '-2px',
-                          right: '-2px',
-                          width: '24px',
-                          height: '24px',
-                          borderRadius: '50%',
-                          backgroundColor: 'var(--accent-color)',
-                          color: '#ffffff',
-                          border: '2px solid var(--bg-surface)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          cursor: isUploadingAvatar ? 'not-allowed' : 'pointer',
-                          boxShadow: '0 2px 4px rgba(0,0,0,0.2)',
-                          opacity: isUploadingAvatar ? 0.7 : 1
-                        }}
+                        className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-accent text-white border-2 border-solid border-surface flex items-center justify-center cursor-pointer shadow-sm disabled:cursor-not-allowed disabled:opacity-70"
                         title="Upload Photo"
                       >
                         {isUploadingAvatar ? <Loader2 size={12} className="animate-spin" /> : <Camera size={13} />}
                       </button>}
-                      <input 
-                        type="file" 
-                        ref={avatarInputRef} 
-                        onChange={handleAvatarUpload} 
-                        accept="image/*" 
+                      <input
+                        type="file"
+                        ref={avatarInputRef}
+                        onChange={handleAvatarUpload}
+                        accept="image/*"
                         disabled={!canChangePhoto || isUploadingAvatar}
-                        style={{ display: 'none' }} 
+                        className="hidden"
                       />
                     </div>
 
-                    <div style={{ fontWeight: 700, fontSize: '0.98rem', color: 'var(--text-primary)', marginBottom: '0.15rem' }}>{userName || 'User Profile'}</div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', wordBreak: 'break-all' }}>{userEmail || 'employee@supujacreations.com'}</div>
-                    
-                    {!canChangePhoto && <p role="status" style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', margin: '0.6rem 0 0' }}>
+                    <div className="font-bold text-[0.98rem] text-ink mb-0.5">{userName || 'User Profile'}</div>
+                    <div className="text-[0.78rem] text-muted break-all">{userEmail || 'employee@supujacreations.com'}</div>
+
+                    {!canChangePhoto && <p role="status" className="text-xs text-muted mt-2.5 mb-0">
                       {isImpersonating ? 'Photo changes are disabled in View As.' : profilePhoto?.identity === photoIdentity && profilePhoto.shared
                         ? 'Your administrator manages this shared profile photo.'
                         : profilePhoto?.identity === photoIdentity && !profilePhoto.ready
@@ -12361,27 +11421,14 @@ export default function CRMContainer({
                             ? 'Photo changes are unavailable for this account.'
                           : 'Loading profile photo settings…'}
                     </p>}
-                    {canChangePhoto && <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginTop: '0.6rem' }}>
+                    {canChangePhoto && <div className="flex items-center gap-1.5 mt-2.5">
                       <button
                         type="button"
                         disabled={isUploadingAvatar}
                         onClick={() => avatarInputRef.current?.click()}
-                        style={{
-                          background: 'var(--bg-surface)',
-                          border: '1px solid var(--border-light)',
-                          borderRadius: '6px',
-                          padding: '0.35rem 0.75rem',
-                          fontSize: '0.75rem',
-                          fontWeight: 600,
-                          color: 'var(--accent-color)',
-                          cursor: isUploadingAvatar ? 'not-allowed' : 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.35rem',
-                          opacity: isUploadingAvatar ? 0.7 : 1
-                        }}
+                        className="bg-surface hover:bg-raised border border-solid border-line rounded-md py-1.5 px-3 text-xs font-semibold text-accent cursor-pointer flex items-center gap-1.5 disabled:cursor-not-allowed disabled:opacity-70 transition-colors"
                       >
-                        {isUploadingAvatar ? <Loader2 size={12} className="animate-spin" /> : <Upload size={12} />} 
+                        {isUploadingAvatar ? <Loader2 size={12} className="animate-spin" /> : <Upload size={12} />}
                         {isUploadingAvatar ? 'Uploading...' : (userAvatar ? 'Change Photo' : 'Upload Photo')}
                       </button>
                       {profilePhoto.personalAvatarUrl && (
@@ -12389,19 +11436,7 @@ export default function CRMContainer({
                           type="button"
                           disabled={isUploadingAvatar}
                           onClick={handleRemoveAvatar}
-                          style={{
-                            background: 'var(--bg-surface)',
-                            border: '1px solid rgba(239, 68, 68, 0.25)',
-                            borderRadius: '6px',
-                            padding: '0.35rem 0.6rem',
-                            fontSize: '0.75rem',
-                            fontWeight: 600,
-                            color: '#ef4444',
-                            cursor: isUploadingAvatar ? 'not-allowed' : 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '0.3rem'
-                          }}
+                          className="bg-surface hover:bg-red-500/10 border border-solid border-red-500/25 rounded-md py-1.5 px-2.5 text-xs font-semibold text-red-500 cursor-pointer flex items-center gap-1 disabled:cursor-not-allowed disabled:opacity-70 transition-colors"
                           title="Remove Photo"
                         >
                           <Trash2 size={12} /> Remove
@@ -12411,30 +11446,29 @@ export default function CRMContainer({
                   </div>
 
                   {/* Profile Details */}
-                  <div style={{ padding: '0.5rem 0' }}>
-                    <div style={{ padding: '0.5rem 1rem', display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem' }}>
-                      <span style={{ color: 'var(--text-secondary)' }}>Role</span>
-                      <span style={{ fontWeight: 700, color: isMasterAdmin ? '#854d0e' : 'var(--text-primary)', textTransform: 'capitalize' }}>
+                  <div className="py-2">
+                    <div className="py-2 px-4 flex justify-between text-[0.82rem]">
+                      <span className="text-muted">Role</span>
+                      <span className={`font-bold capitalize ${isMasterAdmin ? 'text-amber-700 dark:text-amber-400' : 'text-ink'}`}>
                         {isMasterAdmin ? '👑 Master Admin' : userRole}
                       </span>
                     </div>
                     {userCompany && (
-                      <div style={{ padding: '0.5rem 1rem', display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem' }}>
-                        <span style={{ color: 'var(--text-secondary)' }}>Company</span>
-                        <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{userCompany}</span>
+                      <div className="py-2 px-4 flex justify-between text-[0.82rem]">
+                        <span className="text-muted">Company</span>
+                        <span className="font-semibold text-ink">{userCompany}</span>
                       </div>
                     )}
 
                     {/* Mobile Quick Theme Switcher */}
-                    <div className="mobile-only" style={{ padding: '0.5rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.4rem', borderTop: '1px solid var(--border-light)' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem' }}>
-                        <span style={{ color: 'var(--text-secondary)' }}>Theme</span>
+                    <div className="mobile-only py-2 px-4 flex flex-col gap-1.5 border-t border-solid border-line">
+                      <div className="flex justify-between items-center text-[0.82rem]">
+                        <span className="text-muted">Theme</span>
                         <select
-                          className="spc-header-mobile-theme"
+                          className="spc-header-mobile-theme crm-saas-input py-1 px-2 rounded-md border border-solid border-line bg-surface text-ink text-[0.8rem] outline-none"
                           aria-label="Color theme"
                           value={currentTheme}
                           onChange={(e) => applyTheme(e.target.value)}
-                          style={{ padding: '0.3rem 0.5rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.8rem', outline: 'none' }}
                         >
                           {THEMES.map(t => (
                             <option key={t.id} value={t.id}>{t.icon} {t.name}</option>
@@ -12443,38 +11477,23 @@ export default function CRMContainer({
                       </div>
                     </div>
 
-                    <div style={{ borderTop: '1px solid var(--border-light)', marginTop: '0.5rem', paddingTop: '0.25rem' }}>
+                    <div className="border-t border-solid border-line mt-2 pt-1">
                       <button
                         type="button"
                         data-flat="true"
-                        className="profile-menu-item"
+                        className="profile-menu-item w-full flex items-center gap-2 py-2.5 px-4 bg-transparent hover:bg-canvas border-0 cursor-pointer text-ink text-[0.84rem] font-semibold text-left transition-colors"
                         onClick={() => {
                           setShowProfileMenu(false);
                           setShowNotificationPreferencesModal(true);
                         }}
-                        style={{
-                          width: '100%',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.5rem',
-                          padding: '0.65rem 1rem',
-                          background: 'transparent',
-                          border: 'none',
-                          cursor: 'pointer',
-                          color: 'var(--text-primary)',
-                          fontSize: '0.84rem',
-                          fontWeight: 600,
-                          textAlign: 'left',
-                          transition: 'background 0.15s'
-                        }}
                       >
-                        <Bell size={16} style={{ color: 'var(--accent-color)' }} /> Notification Preferences
+                        <Bell size={16} className="text-accent" /> Notification Preferences
                       </button>
-                      <button 
+                      <button
+                        type="button"
                         data-flat="true"
-                        className="profile-menu-item profile-menu-item-danger"
+                        className="profile-menu-item profile-menu-item-danger w-full flex items-center gap-2 py-3 px-4 bg-transparent hover:bg-red-500/10 border-0 cursor-pointer text-red-500 text-[0.85rem] font-semibold text-left transition-colors"
                         onClick={handleLogout}
-                        style={{ width: '100%', display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.75rem 1rem', background: 'transparent', border: 'none', cursor: 'pointer', color: '#ef4444', fontSize: '0.85rem', fontWeight: 600, textAlign: 'left', transition: 'background 0.15s' }}
                       >
                         <LogOut size={16} /> Logout
                       </button>
@@ -12488,20 +11507,9 @@ export default function CRMContainer({
 
         {/* Global Floating Field Visit in Progress Banner */}
         {activeFieldVisit && activeTab !== 'field_force' && (
-          <div style={{
-            background: 'linear-gradient(90deg, #1e3a8a 0%, #2563eb 100%)',
-            color: '#ffffff',
-            padding: '8px 20px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            fontSize: '0.825rem',
-            boxShadow: '0 2px 6px rgba(37,99,235,0.25)',
-            zIndex: 45,
-            flexShrink: 0
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span style={{ fontSize: '1rem' }}>⏱️</span>
+          <div className="bg-gradient-to-r from-blue-900 to-blue-600 text-white py-2 px-5 flex items-center justify-between text-[0.825rem] shadow-md z-45 shrink-0 gap-3 flex-wrap">
+            <div className="flex items-center gap-2.5 tabular-nums">
+              <span className="text-base">⏱️</span>
               <span>
                 <strong>Field Visit in Progress:</strong> {activeFieldVisit.partyName} (<strong>{activeFieldVisitMins} mins</strong> elapsed) • {activeFieldVisit.connectivityMode?.replace('_', ' ')}
               </span>
@@ -12512,17 +11520,7 @@ export default function CRMContainer({
                 handleTabChange('field_force');
                 setFieldForceSubTab('mobile_dashboard');
               }}
-              style={{
-                backgroundColor: '#ffffff',
-                color: '#1d4ed8',
-                border: 'none',
-                padding: '4px 14px',
-                borderRadius: '6px',
-                fontWeight: 700,
-                fontSize: '0.78rem',
-                cursor: 'pointer',
-                boxShadow: '0 1px 3px rgba(0,0,0,0.15)'
-              }}
+              className="bg-white hover:bg-blue-50 text-blue-700 border-0 py-1 px-3.5 rounded-md font-bold text-[0.78rem] cursor-pointer shadow-xs transition-colors"
             >
               Return to Active Visit →
             </button>
@@ -12530,36 +11528,21 @@ export default function CRMContainer({
         )}
 
         {/* Page Content */}
-        <div 
-          className="page-content" 
+        <div
+          className={`page-content flex flex-col flex-1 min-h-0 h-full overflow-hidden ${activeTab === 'ai' ? 'p-0' : 'p-[var(--content-padding,0.5rem)]'}`}
           data-crm-theme-content={activeTab === 'field_force' && fieldForceSubTab === 'live_radar' ? undefined : true}
+          data-crm-tables={enableTableFormatting || undefined}
+          onClick={enableTableFormatting ? handleCrmTableRowClick : undefined}
           data-spc-home={activeTab === 'home' ? 'true' : undefined}
           data-task-planner-active={activeTab === 'task_planner' ? true : undefined}
-          style={{ 
-            padding: activeTab === 'ai' ? '0' : 'var(--content-padding, 0.5rem)', 
-            display: 'flex', 
-            flexDirection: 'column', 
-            flex: 1,
-            minHeight: 0,
-            height: '100%',
-            overflow: 'hidden'
-          }}
         >
-          
-        <div 
-          style={{ 
-            flex: 1, 
-            minHeight: 0, 
-            overflowY: (activeTab === 'ai' || activeTab === 'leads') ? 'hidden' : 'auto', 
-            overflowX: 'hidden', 
-            display: 'flex', 
-            flexDirection: 'column',
-            height: '100%'
-          }}
+
+        <div
+          className={`flex-1 min-h-0 overflow-x-hidden flex flex-col h-full ${(activeTab === 'ai' || activeTab === 'leads') ? 'overflow-y-hidden' : 'overflow-y-auto'}`}
         >
           {(!canRead && activeTab === 'leads') ? (
-            <div className="card" style={{ padding: '3rem', textAlign: 'center' }}>
-              <h2 style={{ color: 'var(--text-secondary)' }}>You do not have permission to view leads.</h2>
+            <div className="crm-saas-card p-12 text-center">
+              <h2 className="text-muted m-0 text-lg font-bold">You do not have permission to view leads.</h2>
             </div>
           ) : !isMounted ? (
             <WorkspaceSkeleton variant={activeTab === 'leads' ? 'table' : 'default'} />
@@ -12758,7 +11741,7 @@ export default function CRMContainer({
                 <div
                   data-spc-module-theme
                   role="status"
-                  style={{ margin: '1rem', padding: '1.25rem', background: 'var(--spc-view-surface)', border: '1px solid var(--spc-view-border)', borderRadius: '12px' }}
+                  className="m-4 p-5 bg-[var(--spc-view-surface)] border border-solid border-[var(--spc-view-border)] rounded-xl text-ink"
                 >
                   You do not have access to this page.
                 </div>
@@ -12958,21 +11941,12 @@ export default function CRMContainer({
               >
                 <ErrorBoundary>
                   {/* Top Subpage Navigation Bar for Field Force System */}
-                  <div role="navigation" aria-label="Field Force System subpages"
+                  <div
+                    role="navigation"
+                    aria-label="Field Force System subpages"
                     data-spc-module-theme={['mobile_dashboard', 'task_manager', 'form_studio', 'device_health'].includes(fieldForceSubTab) ? true : undefined}
-                    style={{
-                    display: 'flex',
-                    flexShrink: 0,
-                    minHeight: '60px',
-                    alignItems: 'center',
-                    gap: '8px',
-                    padding: '10px 20px',
-                    background: 'var(--spc-view-surface, #ffffff)',
-                    borderBottom: '1px solid var(--spc-view-border, #e2e8f0)',
-                    overflowX: 'auto',
-                    flexWrap: 'nowrap',
-                    boxShadow: '0 1px 2px rgba(0,0,0,0.03)'
-                  }}>
+                    className="flex shrink-0 min-h-[60px] items-center gap-2 py-2.5 px-5 bg-[var(--spc-view-surface,#ffffff)] border-b border-solid border-[var(--spc-view-border,#e2e8f0)] overflow-x-auto flex-nowrap shadow-xs"
+                  >
                     {[
                       { id: 'mobile_dashboard', label: '📱 Field Executive App' },
                       { id: 'task_manager', label: '📋 Field Tasks Manager' },
@@ -12989,23 +11963,11 @@ export default function CRMContainer({
                           type="button"
                           onClick={() => handleFieldForceSubTabChange(sub.id)}
                           aria-current={isActive ? 'page' : undefined}
-                          style={{
-                            flexShrink: 0,
-                            minHeight: '38px',
-                            padding: '6px 14px',
-                            borderRadius: '6px',
-                            border: isActive ? '1px solid var(--spc-view-info-border, #2563eb)' : '1px solid var(--spc-view-border, #cbd5e1)',
-                            background: isActive ? 'var(--spc-view-info-bg, #eff6ff)' : 'var(--spc-view-surface, #ffffff)',
-                            color: isActive ? 'var(--spc-view-info, #1d4ed8)' : 'var(--spc-view-muted, #475569)',
-                            fontWeight: isActive ? 700 : 500,
-                            fontSize: '0.82rem',
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            whiteSpace: 'nowrap',
-                            transition: 'all 0.15s ease'
-                          }}
+                          className={`shrink-0 min-h-[38px] py-1.5 px-3.5 rounded-md border border-solid text-[0.82rem] cursor-pointer flex items-center gap-1.5 whitespace-nowrap transition-all ${
+                            isActive
+                              ? 'border-[var(--spc-view-info-border,#2563eb)] bg-[var(--spc-view-info-bg,#eff6ff)] text-[var(--spc-view-info,#1d4ed8)] font-bold'
+                              : 'border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#ffffff)] text-[var(--spc-view-muted,#475569)] font-medium hover:bg-canvas'
+                          }`}
                         >
                           {sub.label}
                         </button>
@@ -13140,6 +12102,7 @@ export default function CRMContainer({
 
               {/* AI Admin */}
               <KeepAliveTab 
+                headingSource="aiadmin"
                 isActive={activeTab === 'aiadmin'} 
                 isVisited={isTabPermitted('aiadmin', moduleAccess, userRole) && visitedTabs.has('aiadmin')}
               >
@@ -13336,6 +12299,7 @@ export default function CRMContainer({
 
               {/* Location Management */}
               <KeepAliveTab 
+                headingSource="location_master"
                 isActive={activeTab === 'location_master' || activeTab === 'location_territory' || activeTab === 'location-master'} 
                 isVisited={isTabPermitted('location_master', moduleAccess, userRole) && (visitedTabs.has('location_master') || visitedTabs.has('location_territory') || visitedTabs.has('location-master'))}
               >
@@ -13346,6 +12310,7 @@ export default function CRMContainer({
 
               {/* Sales Target & Locations */}
               <KeepAliveTab
+                headingSource="sales_target_locations"
                 isActive={activeTab === 'sales_target_locations' || activeTab === 'sales-target-locations'}
                 isVisited={isTabPermitted('sales_target_locations', moduleAccess, userRole) && (visitedTabs.has('sales_target_locations') || visitedTabs.has('sales-target-locations'))}
               >
@@ -13454,6 +12419,7 @@ export default function CRMContainer({
 
               {/* WhatsApp Unofficial */}
               <KeepAliveTab 
+                headingSource="whatsapp_unofficial"
                 isActive={activeTab === 'whatsapp_unofficial'} 
                 isVisited={isTabPermitted('whatsapp_unofficial', moduleAccess, userRole) && visitedTabs.has('whatsapp_unofficial')}
               >
@@ -13509,6 +12475,7 @@ export default function CRMContainer({
 
               {/* Admin Message Config */}
               <KeepAliveTab 
+                headingSource="admin_message_config"
                 isActive={activeTab === 'admin_message_config'} 
                 isVisited={isTabPermitted('admin_message_config', moduleAccess, userRole) && visitedTabs.has('admin_message_config')}
               >
@@ -13650,34 +12617,18 @@ export default function CRMContainer({
 
       {/* Dynamic Screen Popup: Corner Floating Toast Card */}
       {activeCornerToast && (
-        <div style={{
-          position: 'fixed',
-          top: '68px',
-          right: '18px',
-          width: '380px',
-          maxWidth: 'calc(100vw - 36px)',
-          backgroundColor: 'var(--bg-surface)',
-          borderRadius: '14px',
-          border: '2px solid var(--accent-color)',
-          boxShadow: '0 20px 30px -8px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(0,0,0,0.06)',
-          zIndex: 'var(--z-toast, 11000)',
-          padding: '1.1rem',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '0.65rem',
-          animation: 'fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '0.5rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-              <span style={{ fontSize: '1.4rem' }}>
+        <div className="fixed top-[68px] right-[18px] w-[380px] max-w-[calc(100vw-36px)] bg-surface rounded-[14px] border-2 border-solid border-accent shadow-2xl z-[var(--z-toast,11000)] p-4.5 flex flex-col gap-2.5 animate-[fadeIn_0.2s_cubic-bezier(0.16,1,0.3,1)]">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <span className="text-[1.4rem] leading-none">
                 {activeCornerToast.type === 'checklist' ? '📋' : (activeCornerToast.type === 'delegation' ? '🎯' : '🔔')}
               </span>
               <div>
-                <div style={{ fontWeight: 800, fontSize: '0.94rem', color: 'var(--text-primary)', lineHeight: 1.25 }}>
+                <div className="font-extrabold text-[0.94rem] text-ink leading-snug">
                   {activeCornerToast.title}
                 </div>
                 {activeCornerToast.subtitle && (
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
+                  <div className="text-[0.78rem] text-muted mt-0.5">
                     {activeCornerToast.subtitle}
                   </div>
                 )}
@@ -13687,7 +12638,7 @@ export default function CRMContainer({
               type="button"
               data-flat="true"
               onClick={() => setActiveCornerToast(null)}
-              style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', padding: '0.2rem', borderRadius: '4px' }}
+              className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-1 rounded flex items-center"
               title="Close"
             >
               <X size={16} />
@@ -13695,39 +12646,22 @@ export default function CRMContainer({
           </div>
 
           {activeCornerToast.details && (
-            <div style={{
-              fontSize: '0.8rem',
-              color: 'var(--text-primary)',
-              backgroundColor: 'var(--bg-primary)',
-              padding: '0.5rem 0.75rem',
-              borderRadius: '8px',
-              border: '1px solid var(--border-light)',
-              lineHeight: 1.4
-            }}>
+            <div className="text-[0.8rem] text-ink bg-canvas py-2 px-3 rounded-lg border border-solid border-line leading-snug">
               {activeCornerToast.details}
             </div>
           )}
 
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '0.15rem' }}>
+          <div className="flex items-center justify-between mt-0.5">
             {activeCornerToast.dueTime ? (
-              <span style={{ fontSize: '0.73rem', fontWeight: 600, color: 'var(--accent-color)' }}>
+              <span className="text-[0.73rem] font-semibold text-accent tabular-nums">
                 ⏰ {activeCornerToast.dueTime}
               </span>
             ) : <span />}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setActiveCornerToast(null)}
-                style={{
-                  padding: '0.35rem 0.75rem',
-                  borderRadius: '6px',
-                  border: '1px solid var(--border-light)',
-                  background: 'transparent',
-                  color: 'var(--text-secondary)',
-                  fontSize: '0.78rem',
-                  fontWeight: 600,
-                  cursor: 'pointer'
-                }}
+                className="crm-saas-btn-secondary py-1.5 px-3 text-[0.78rem] font-semibold"
               >
                 Dismiss
               </button>
@@ -13757,20 +12691,7 @@ export default function CRMContainer({
                   }
                   setActiveCornerToast(null);
                 }}
-                style={{
-                  padding: '0.35rem 0.85rem',
-                  borderRadius: '6px',
-                  border: 'none',
-                  background: 'var(--accent-color)',
-                  color: '#ffffff',
-                  fontSize: '0.78rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  boxShadow: '0 2px 6px rgba(0,0,0,0.15)',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.25rem'
-                }}
+                className="crm-saas-btn-primary border-0 py-1.5 px-3.5 text-[0.78rem] font-bold inline-flex items-center gap-1"
               >
                 <span>{activeCornerToast.type === 'checklist' ? 'Fill Checklist' : (activeCornerToast.type === 'delegation' ? 'View Task' : 'Open')}</span>
                 <ChevronRight size={13} />
@@ -13782,48 +12703,17 @@ export default function CRMContainer({
 
       {/* Dynamic Screen Popup: High-Priority Center Alert Modal */}
       {activeCenterModal && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          backgroundColor: 'rgba(0, 0, 0, 0.65)',
-          backdropFilter: 'blur(5px)',
-          zIndex: 'var(--z-critical-modal, 12000)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '1rem'
-        }}>
-          <div style={{
-            width: '100%',
-            maxWidth: '460px',
-            backgroundColor: 'var(--bg-surface)',
-            borderRadius: '16px',
-            border: '2px solid var(--accent-color)',
-            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
-            padding: '1.5rem',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '1rem',
-            animation: 'fadeIn 0.2s ease-out'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{
-                width: '46px',
-                height: '46px',
-                borderRadius: '12px',
-                backgroundColor: 'rgba(59, 130, 246, 0.15)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '1.6rem'
-              }}>
+        <div className="crm-saas-modal-backdrop fixed inset-0 z-[var(--z-critical-modal,12000)] flex items-center justify-center p-4">
+          <div className="crm-saas-modal w-full max-w-[460px] border-2 border-solid border-accent p-6 flex flex-col gap-4 animate-[fadeIn_0.2s_ease-out]">
+            <div className="flex items-center justify-between">
+              <div className="w-[46px] h-[46px] rounded-xl bg-blue-500/15 flex items-center justify-center text-[1.6rem]">
                 {activeCenterModal.type === 'checklist' ? '📋' : (activeCenterModal.type === 'delegation' ? '🎯' : '🔔')}
               </div>
               <button
                 type="button"
                 data-flat="true"
                 onClick={() => setActiveCenterModal(null)}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', padding: '0.4rem', borderRadius: '6px' }}
+                className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-1.5 rounded-md flex items-center"
                 title="Close"
               >
                 <X size={20} />
@@ -13831,49 +12721,32 @@ export default function CRMContainer({
             </div>
 
             <div>
-              <div style={{ fontSize: '1.18rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '0.25rem' }}>
+              <div className="text-[1.18rem] font-extrabold text-ink mb-1">
                 {activeCenterModal.title}
               </div>
               {activeCenterModal.subtitle && (
-                <div style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
+                <div className="text-[0.88rem] text-muted font-medium">
                   {activeCenterModal.subtitle}
                 </div>
               )}
             </div>
 
             {activeCenterModal.details && (
-              <div style={{
-                padding: '0.85rem 1rem',
-                borderRadius: '10px',
-                backgroundColor: 'var(--bg-primary)',
-                border: '1px solid var(--border-light)',
-                fontSize: '0.86rem',
-                color: 'var(--text-primary)',
-                lineHeight: 1.5
-              }}>
+              <div className="py-3.5 px-4 rounded-[10px] bg-canvas border border-solid border-line text-[0.86rem] text-ink leading-relaxed">
                 {activeCenterModal.details}
                 {activeCenterModal.dueTime && (
-                  <div style={{ marginTop: '0.5rem', fontSize: '0.82rem', fontWeight: 700, color: 'var(--accent-color)' }}>
+                  <div className="mt-2 text-[0.82rem] font-bold text-accent tabular-nums">
                     ⏰ Scheduled Time: {activeCenterModal.dueTime}
                   </div>
                 )}
               </div>
             )}
 
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.4rem' }}>
+            <div className="flex items-center justify-end gap-3 mt-1.5">
               <button
                 type="button"
                 onClick={() => setActiveCenterModal(null)}
-                style={{
-                  padding: '0.6rem 1.1rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light)',
-                  background: 'transparent',
-                  color: 'var(--text-secondary)',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  cursor: 'pointer'
-                }}
+                className="crm-saas-btn-secondary py-2.5 px-4.5 text-[0.85rem] font-semibold"
               >
                 Snooze / Dismiss
               </button>
@@ -13903,20 +12776,7 @@ export default function CRMContainer({
                   }
                   setActiveCenterModal(null);
                 }}
-                style={{
-                  padding: '0.6rem 1.4rem',
-                  borderRadius: '8px',
-                  border: 'none',
-                  background: 'var(--accent-color)',
-                  color: '#ffffff',
-                  fontSize: '0.88rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  boxShadow: '0 4px 12px rgba(59, 130, 246, 0.3)',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.3rem'
-                }}
+                className="crm-saas-btn-primary border-0 py-2.5 px-5.5 text-[0.88rem] font-bold inline-flex items-center gap-1.5"
               >
                 <span>{activeCenterModal.type === 'checklist' ? 'Fill Checklist Now' : (activeCenterModal.type === 'delegation' ? 'Open Delegated Task' : 'View Now')}</span>
                 <ChevronRight size={15} />
@@ -13931,62 +12791,19 @@ export default function CRMContainer({
         <div
           role="dialog"
           aria-modal="true"
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 'var(--z-critical-modal, 12000)',
-            backgroundColor: 'rgba(15, 23, 42, 0.72)',
-            backdropFilter: 'blur(5px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '1.25rem',
-            animation: 'fadeIn 0.2s ease-out'
-          }}
+          className="fixed inset-0 z-[var(--z-critical-modal,12000)] bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-5 animate-[fadeIn_0.2s_ease-out]"
         >
-          <div
-            style={{
-              position: 'relative',
-              width: '100%',
-              maxWidth: '460px',
-              backgroundColor: 'var(--bg-surface, #ffffff)',
-              borderRadius: '16px',
-              boxShadow: '0 25px 60px rgba(220, 38, 38, 0.28), 0 0 0 2px rgba(239, 68, 68, 0.4)',
-              overflow: 'hidden',
-              border: '1px solid #fecaca'
-            }}
-          >
+          <div className="relative w-full max-w-[460px] bg-surface rounded-2xl shadow-2xl overflow-hidden border border-solid border-red-200 dark:border-red-500/40 ring-2 ring-red-500/40">
             {/* Header with pulsing alert badge */}
-            <div
-              style={{
-                background: 'linear-gradient(135deg, #dc2626, #b91c1c)',
-                color: '#ffffff',
-                padding: '1.1rem 1.25rem',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.85rem'
-              }}
-            >
-              <div
-                style={{
-                  width: '42px',
-                  height: '42px',
-                  borderRadius: '12px',
-                  backgroundColor: 'rgba(255, 255, 255, 0.2)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: '1.5rem',
-                  flexShrink: 0
-                }}
-              >
+            <div className="bg-gradient-to-br from-red-600 to-red-700 text-white py-4.5 px-5 flex items-center gap-3.5">
+              <div className="w-[42px] h-[42px] rounded-xl bg-white/20 flex items-center justify-center text-2xl shrink-0">
                 ⚠️
               </div>
-              <div style={{ flex: 1 }}>
-                <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, letterSpacing: '-0.01em', color: '#ffffff' }}>
+              <div className="flex-1 min-w-0">
+                <h3 className="m-0 text-[1.1rem] font-extrabold tracking-tight text-white">
                   Field GPS Disconnected Alert
                 </h3>
-                <div style={{ fontSize: '0.78rem', opacity: 0.9, marginTop: '2px', fontWeight: 500 }}>
+                <div className="text-[0.78rem] opacity-90 mt-0.5 font-medium tabular-nums">
                   Active duty tracking interrupted • IST {fieldGpsTamperAlert.timeIST || 'Real-time'}
                 </div>
               </div>
@@ -13994,82 +12811,40 @@ export default function CRMContainer({
                 type="button"
                 data-flat="true"
                 onClick={() => setFieldGpsTamperAlert(null)}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  color: '#ffffff',
-                  cursor: 'pointer',
-                  padding: '4px',
-                  borderRadius: '6px',
-                  opacity: 0.8
-                }}
+                className="bg-transparent border-0 text-white cursor-pointer p-1 rounded-md opacity-80 hover:opacity-100 flex items-center"
               >
                 <X size={20} />
               </button>
             </div>
 
             {/* Content Body */}
-            <div style={{ padding: '1.25rem', color: 'var(--text-primary, #0f172a)' }}>
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.75rem',
-                  padding: '0.75rem 0.9rem',
-                  backgroundColor: 'color-mix(in srgb, #ef4444 12%, var(--bg-surface, #ffffff))',
-                  border: '1px solid color-mix(in srgb, #ef4444 35%, transparent)',
-                  borderRadius: '10px',
-                  marginBottom: '1rem'
-                }}
-              >
-                <div
-                  style={{
-                    width: '38px',
-                    height: '38px',
-                    borderRadius: '50%',
-                    backgroundColor: '#dc2626',
-                    color: '#ffffff',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontWeight: 700,
-                    fontSize: '0.95rem',
-                    flexShrink: 0
-                  }}
-                >
+            <div className="p-5 text-ink">
+              <div className="flex items-center gap-3 py-3 px-3.5 bg-red-500/12 border border-solid border-red-500/35 rounded-[10px] mb-4">
+                <div className="w-[38px] h-[38px] rounded-full bg-red-600 text-white flex items-center justify-center font-bold text-[0.95rem] shrink-0">
                   {(fieldGpsTamperAlert.userName || 'FE').charAt(0).toUpperCase()}
                 </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary, #991b1b)', wordBreak: 'break-word' }}>
+                <div className="flex-1 min-w-0">
+                  <div className="font-bold text-[0.95rem] text-ink break-words">
                     {fieldGpsTamperAlert.userName}
                   </div>
-                  <div style={{ fontSize: '0.76rem', color: '#ef4444', marginTop: '1px' }}>
+                  <div className="text-[0.76rem] text-red-500 mt-0.5">
                     {fieldGpsTamperAlert.alertType === 'GPS_TOGGLE_OFF' ? '📴 Device GPS Turned OFF' : '🚫 Location Permission Revoked'}
                   </div>
                 </div>
               </div>
 
-              <p style={{ margin: '0 0 1.25rem', fontSize: '0.88rem', lineHeight: 1.55, color: 'var(--text-secondary, #475569)' }}>
+              <p className="mt-0 mb-5 text-[0.88rem] leading-relaxed text-muted">
                 {fieldGpsTamperAlert.message || `${fieldGpsTamperAlert.userName} stopped location tracking during active duty hours.`}
               </p>
 
               {/* Action Buttons */}
-              <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end' }}>
+              <div className="flex gap-3 justify-end">
                 <button
                   type="button"
                   onClick={() => setFieldGpsTamperAlert(null)}
-                  style={{
-                    padding: '0.6rem 1rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light, #e2e8f0)',
-                    background: 'transparent',
-                    color: 'var(--text-secondary, #64748b)',
-                    fontSize: '0.85rem',
-                    fontWeight: 600,
-                    cursor: 'pointer'
-                  }}
+                  className="crm-saas-btn-secondary py-2.5 px-4 text-[0.85rem] font-semibold"
                 >
-                  Acknowledge & Close
+                  Acknowledge &amp; Close
                 </button>
                 <button
                   type="button"
@@ -14083,20 +12858,7 @@ export default function CRMContainer({
                     handleFieldForceSubTabChange('live_radar');
                     setFieldGpsTamperAlert(null);
                   }}
-                  style={{
-                    padding: '0.6rem 1.25rem',
-                    borderRadius: '8px',
-                    border: 'none',
-                    background: '#dc2626',
-                    color: '#ffffff',
-                    fontSize: '0.86rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    boxShadow: '0 4px 12px rgba(220, 38, 38, 0.35)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.4rem'
-                  }}
+                  className="py-2.5 px-5 rounded-lg border-0 bg-red-600 hover:bg-red-700 text-white text-[0.86rem] font-bold cursor-pointer shadow-md flex items-center gap-1.5 transition-colors"
                 >
                   <span>Inspect on Live Radar</span>
                   <span>🛰️</span>

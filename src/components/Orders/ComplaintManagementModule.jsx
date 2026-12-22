@@ -7,7 +7,8 @@ import {
   LayoutGrid, List, Users, Wrench, ShieldAlert, Sparkles, Building2, MapPin, Eye, FileText, X,
   ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight
 } from 'lucide-react';
-import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
+import WorkspaceDataTable from '@/components/common/WorkspaceDataTable';
+import { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import { COMPLAINT_DATE_PRESETS, COMPLAINT_STATUSES, filterComplaintTickets, getComplaintDateRange, getComplaintISTDay, getComplaintStatus, isComplaintSlaBreached } from '@/utils/complaintFilters';
 import {
   getComplaintsTickets,
@@ -145,19 +146,7 @@ export default function ComplaintManagementModule({
   });
   const [submitting, setSubmitting] = useState(false);
 
-  // Table Column Resizer
-  const defaultCols = {
-    ticket_id: 170,
-    source_target: 240,
-    category_dept: 220,
-    stage_sla: 200,
-    technician: 180,
-    actions: 260
-  };
-  const minCols = { ticket_id: 110, source_target: 150, category_dept: 140, stage_sla: 160, technician: 110, actions: 250 };
-  const { columnWidths, handleResizeStart, resetColWidth, resizingCol } = useTableColumnResize('complaints_table_v2', defaultCols, minCols);
-  const tableWidths = Object.fromEntries(Object.keys(defaultCols).map(key => [key, Math.max(minCols[key], Number(columnWidths[key]) || defaultCols[key])]));
-  const tableWidth = Object.values(tableWidths).reduce((sum, width) => sum + width, 0);
+  const [ticketView, setTicketView] = useTableViewPreference('complaints_table_v2');
   const updateFilter = (setter, value) => { setter(value); setCurrentPage(1); };
   const todayIST = getComplaintISTDay(new Date());
   const dateRange = useMemo(() => getComplaintDateRange(datePreset, customStartDate, customEndDate, `${todayIST}T00:00:00+05:30`), [datePreset, customStartDate, customEndDate, todayIST]);
@@ -390,252 +379,125 @@ export default function ComplaintManagementModule({
 
   const renderStatus = (ticket) => {
     const status = COMPLAINT_STATUSES[getComplaintStatus(ticket)];
-    return <span style={{ display: 'inline-flex', alignItems: 'center', whiteSpace: 'nowrap', fontSize: '0.72rem', fontWeight: 700, padding: '0.18rem 0.45rem', borderRadius: '5px', background: `color-mix(in srgb, ${status.color} 13%, var(--spc-view-surface))`, color: `color-mix(in srgb, ${status.color} 30%, var(--spc-view-text))` }}>{status.label}</span>;
+    return (
+      <span
+        style={{
+          background: `color-mix(in srgb, ${status.color} 13%, var(--spc-view-surface))`,
+          color: `color-mix(in srgb, ${status.color} 30%, var(--spc-view-text))`
+        }}
+        className="inline-flex items-center whitespace-nowrap text-[0.72rem] font-bold px-2 py-0.5 rounded-[5px]"
+      >
+        {status.label}
+      </span>
+    );
   };
   const renderActions = (ticket, nextStage) => (
-    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'nowrap', gap: '0.4rem', whiteSpace: 'nowrap' }}>
+    <div className="flex items-center flex-nowrap gap-1.5 whitespace-nowrap">
       {nextStage && getComplaintStatus(ticket) === 'PENDING' && (
-        <button type="button" onClick={() => handleOpenAdvanceStage(ticket, nextStage)} title={`Advance to ${nextStage.id}: ${nextStage.name}`} aria-label={`Advance ${ticket.ticket_number} to ${nextStage.id}`}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', flexShrink: 0, whiteSpace: 'nowrap', minHeight: '32px', padding: '0.35rem 0.6rem', borderRadius: '6px', background: `color-mix(in srgb, ${nextStage.color} 13%, var(--spc-view-surface))`, border: `1px solid ${nextStage.color}`, color: `color-mix(in srgb, ${nextStage.color} 30%, var(--spc-view-text))`, cursor: 'pointer', fontSize: '0.72rem', fontWeight: 700 }}>
+        <button
+          type="button"
+          onClick={() => handleOpenAdvanceStage(ticket, nextStage)}
+          title={`Advance to ${nextStage.id}: ${nextStage.name}`}
+          aria-label={`Advance ${ticket.ticket_number} to ${nextStage.id}`}
+          style={{
+            background: `color-mix(in srgb, ${nextStage.color} 13%, var(--spc-view-surface))`,
+            borderColor: nextStage.color,
+            color: `color-mix(in srgb, ${nextStage.color} 30%, var(--spc-view-text))`
+          }}
+          className="inline-flex items-center gap-1 shrink-0 whitespace-nowrap min-h-[32px] px-2.5 py-1.5 rounded-md border border-solid cursor-pointer text-[0.72rem] font-bold transition hover:opacity-90"
+        >
           Advance {nextStage.id}<ArrowRight size={13} />
         </button>
       )}
-      <button type="button" onClick={() => setStageHistoryModal({ isOpen: true, ticket })} title="View History" aria-label={`View history for ${ticket.ticket_number}`}
-        style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, width: '32px', height: '32px', padding: 0, background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '6px', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+      <button
+        type="button"
+        onClick={() => setStageHistoryModal({ isOpen: true, ticket })}
+        title="View History"
+        aria-label={`View history for ${ticket.ticket_number}`}
+        className="inline-flex items-center justify-center shrink-0 w-8 h-8 p-0 bg-surface hover:bg-raised border border-solid border-line rounded-md text-muted hover:text-ink cursor-pointer transition-colors"
+      >
         <Clock size={16} />
       </button>
     </div>
   );
 
+  const SHORT_STAGE_LABELS = {
+    C01: 'Logged',
+    C02: 'RCA',
+    C03: 'Tech',
+    C04: 'On-Site',
+    C05: 'OTP',
+    C06: 'Closed',
+  };
+
   return (
-    <div className="flex flex-col gap-3.5">
-      {/* KPI Ribbon */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-surface border border-line rounded-xl px-4 py-3.5 flex items-center gap-3 shadow-xs">
-          <div style={{ background: 'var(--spc-view-danger-bg)', color: 'var(--spc-view-danger)' }} className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0">
-            <AlertTriangle size={20} />
+    <div className="flex flex-col gap-2">
+      {/* Bar 1: Single Unified Command Header (Title + Inline KPIs + Clear View Switcher + Actions) */}
+      <div className="crm-saas-card px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center flex-wrap gap-2 min-w-0">
+          <div className="w-7 h-7 rounded-lg bg-red-500/12 text-red-600 dark:text-red-400 border border-solid border-red-500/25 flex items-center justify-center shrink-0">
+            <AlertTriangle size={14} />
           </div>
-          <div className="min-w-0">
-            <div style={{ color: 'var(--spc-view-danger)' }} className="text-[11px] font-semibold uppercase tracking-wide">Active Complaints</div>
-            <div style={{ color: 'var(--spc-view-danger)' }} className="text-xl font-extrabold tabular-nums">{kpis.open}</div>
-          </div>
-        </div>
-
-        <div className="bg-surface border border-line rounded-xl px-4 py-3.5 flex items-center gap-3 shadow-xs">
-          <div style={{ background: 'var(--spc-view-warning-bg)', color: 'var(--spc-view-warning)' }} className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0">
-            <Wrench size={20} />
-          </div>
-          <div className="min-w-0">
-            <div style={{ color: 'var(--spc-view-warning)' }} className="text-[11px] font-semibold uppercase tracking-wide">Field Service / Tech</div>
-            <div style={{ color: 'var(--spc-view-warning)' }} className="text-xl font-extrabold tabular-nums">{kpis.underService}</div>
-          </div>
-        </div>
-
-        <div className="bg-surface border border-line rounded-xl px-4 py-3.5 flex items-center gap-3 shadow-xs">
-          <div style={{ background: 'var(--spc-view-success-bg)', color: 'var(--spc-view-success)' }} className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0">
-            <CheckCircle2 size={20} />
-          </div>
-          <div className="min-w-0">
-            <div style={{ color: 'var(--spc-view-success)' }} className="text-[11px] font-semibold uppercase tracking-wide">Verified &amp; Closed</div>
-            <div style={{ color: 'var(--spc-view-success)' }} className="text-xl font-extrabold tabular-nums">{kpis.closed}</div>
+          <h1 className="m-0 text-[15px] font-bold text-ink leading-tight whitespace-nowrap">
+            Complaint Management
+          </h1>
+          <div className="pl-2 border-0 border-l border-solid border-line flex items-center flex-wrap gap-1.5 text-[11.5px] tabular-nums">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-500/10 border border-solid border-red-500/25 text-red-600 dark:text-red-400 font-semibold">
+              Active: <strong>{kpis.open}</strong>
+            </span>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/10 border border-solid border-amber-500/25 text-amber-700 dark:text-amber-300 font-semibold">
+              Tech: <strong>{kpis.underService}</strong>
+            </span>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/10 border border-solid border-emerald-500/25 text-emerald-700 dark:text-emerald-300 font-semibold">
+              Closed: <strong>{kpis.closed}</strong>
+            </span>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-500/12 border border-solid border-red-500/30 text-red-600 dark:text-red-400 font-bold">
+              SLA: <strong>{kpis.breached}</strong>
+            </span>
           </div>
         </div>
 
-        <div className="bg-surface border border-line rounded-xl px-4 py-3.5 flex items-center gap-3 shadow-xs">
-          <div style={{ background: 'var(--spc-view-danger-bg)', color: 'var(--spc-view-danger)' }} className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0">
-            <ShieldAlert size={20} />
-          </div>
-          <div className="min-w-0">
-            <div style={{ color: 'var(--spc-view-danger)' }} className="text-[11px] font-semibold uppercase tracking-wide">SLA Breached</div>
-            <div style={{ color: 'var(--spc-view-danger)' }} className="text-xl font-extrabold tabular-nums">{kpis.breached}</div>
-          </div>
-        </div>
-      </div>
-
-      {/* Visual 6-Stage Progress Strip */}
-      <div className="bg-surface border border-line rounded-xl px-4 py-3 overflow-x-auto flex items-center gap-2">
-        {/* All Tab */}
-        <div
-          onClick={() => updateFilter(setStageFilter, 'ALL')}
-          style={{
-            background: stageFilter === 'ALL' ? 'var(--channel-action-fill)' : 'var(--bg-primary)',
-            color: stageFilter === 'ALL' ? '#ffffff' : 'var(--text-primary)'
-          }}
-          className="px-3.5 py-2 rounded-lg border border-line cursor-pointer text-xs font-extrabold whitespace-nowrap flex items-center gap-1.5 transition"
-        >
-          <span>All Complaints</span>
-          <span
-            style={{
-              background: stageFilter === 'ALL' ? 'rgba(255,255,255,0.16)' : 'var(--spc-view-raised)',
-              color: stageFilter === 'ALL' ? '#ffffff' : 'var(--text-primary)'
-            }}
-            className="text-[11px] px-1.5 py-0.5 rounded-full tabular-nums"
-          >
-            {stageCounts.ALL}
-          </span>
-        </div>
-
-        {/* Stages C01 to C06 */}
-        {stages.map(st => {
-          const count = stageCounts[st.id] || 0;
-          const isSelected = stageFilter === st.id;
-          return (
-            <div
-              key={st.id}
-              onClick={() => updateFilter(setStageFilter, isSelected ? 'ALL' : st.id)}
-              style={{
-                background: isSelected ? `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 13%, var(--spc-view-surface))` : 'var(--bg-primary)',
-                border: isSelected ? `2px solid ${st.color}` : '1px solid var(--border-light)'
-              }}
-              className="px-3 py-2 rounded-lg cursor-pointer whitespace-nowrap flex items-center gap-1.5 transition"
-            >
-              <span
-                style={{
-                  color: `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 30%, var(--spc-view-text))`,
-                  background: `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 13%, var(--spc-view-surface))`
-                }}
-                className="text-[11px] font-extrabold px-1.5 py-0.5 rounded tabular-nums"
-              >
-                {st.id}
-              </span>
-              <span
-                style={{
-                  color: isSelected ? 'var(--text-primary)' : 'var(--text-secondary)'
-                }}
-                className={`text-xs ${isSelected ? 'font-extrabold' : 'font-semibold'}`}
-              >
-                {st.name}
-              </span>
-              <span
-                style={{
-                  background: isSelected ? `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 18%, var(--spc-view-surface))` : 'var(--spc-view-raised)',
-                  color: isSelected ? `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 30%, var(--spc-view-text))` : 'var(--text-primary)'
-                }}
-                className="text-[11px] font-bold px-1.5 py-0.5 rounded-full tabular-nums"
-              >
-                {count}
-              </span>
-            </div>
-          );
-        })}
-
-        {/* Breached Tab */}
-        <div
-          onClick={() => updateFilter(setStageFilter, stageFilter === 'BREACHED' ? 'ALL' : 'BREACHED')}
-          style={{
-            background: stageFilter === 'BREACHED' ? 'var(--spc-view-danger-bg)' : 'var(--bg-primary)',
-            border: stageFilter === 'BREACHED' ? '2px solid var(--spc-view-danger-border)' : '1px solid var(--border-light)',
-            color: 'var(--spc-view-danger)'
-          }}
-          className="px-3 py-2 rounded-lg cursor-pointer whitespace-nowrap flex items-center gap-1.5 ml-auto transition"
-        >
-          <span className="inline-flex items-center gap-1 text-xs font-extrabold">
-            <AlertTriangle size={13} className="shrink-0" />
-            <span>SLA Breached</span>
-          </span>
-          <span
-            style={{
-              background: 'var(--spc-view-danger-bg)',
-              color: 'var(--spc-view-danger)'
-            }}
-            className="text-[11px] font-extrabold px-1.5 py-0.5 rounded-full tabular-nums"
-          >
-            {stageCounts.BREACHED}
-          </span>
-        </div>
-      </div>
-
-      {/* Control Bar (Search, Category Filter, View Switcher & Log Ticket) */}
-      <div className="bg-surface px-4 py-3.5 rounded-xl border border-line flex justify-between items-center flex-wrap gap-3">
-        <div className="w-full flex items-end flex-wrap gap-3">
-          <div className="flex flex-col gap-1 text-xs font-semibold text-muted">
-            <span>Quick Date Presets</span>
-            <DateRangePicker preset={datePreset} startDate={dateRange.startDate} endDate={dateRange.endDate}
-              onChange={handleDateRangeChange} allowAllTime title="Filter Complaints by Date (IST)"
-              presetOptions={COMPLAINT_PICKER_OPTIONS} rangeResolver={resolveComplaintPickerRange} />
-          </div>
-          <label htmlFor="complaint-status-filter" className="flex flex-col gap-1 text-xs font-semibold text-muted">
-            <span>Complaint Status</span>
-            <select id="complaint-status-filter" value={statusFilter} onChange={e => updateFilter(setStatusFilter, e.target.value)}
-              className="px-2.5 py-2 min-w-[160px] bg-canvas text-ink border border-line rounded-lg text-[13px] outline-none focus:border-accent transition">
-              <option value="ALL">All Statuses</option>
-              {Object.entries(COMPLAINT_STATUSES).map(([id, status]) => <option key={id} value={id}>{status.label}</option>)}
-            </select>
-          </label>
-          <button type="button" onClick={clearFilters} className="px-3 py-2 rounded-lg bg-canvas border border-line text-muted hover:text-ink text-xs font-semibold transition cursor-pointer">
-            Reset Filters
-          </button>
-          <span className="pb-2 text-xs text-muted tabular-nums">
-            Ticket created date (IST): {dateRange.startDate ? `${dateRange.startDate} → ${dateRange.endDate}` : 'All Time'}
-          </span>
-        </div>
-        {dateRange.error && <div role="alert" style={{ color: 'var(--spc-view-danger)' }} className="w-full text-xs font-medium">{dateRange.error}</div>}
-        {/* Search */}
-        <div className="flex items-center gap-2.5 flex-1 min-w-[260px] max-w-[380px]">
-          <div className="relative w-full">
-            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={e => updateFilter(setSearchTerm, e.target.value)}
-              placeholder="Search Ticket #, Customer, Dealer, Technician..."
-              className="w-full py-2 pr-3 pl-9 bg-canvas border border-line rounded-lg text-ink text-[13px] outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"
-            />
-          </div>
-        </div>
-
-        {/* Filters and View Switcher */}
-        <div className="flex items-center gap-2.5 flex-wrap">
-          {/* Category Filter (8 Categories) */}
-          <select
-            aria-label="Complaint category"
-            value={categoryFilter}
-            onChange={e => updateFilter(setCategoryFilter, e.target.value)}
-            className="px-3 py-2 bg-canvas border border-line rounded-lg text-ink text-[13px] outline-none focus:border-accent transition"
-          >
-            <option value="ALL">All 8 Categories</option>
-            {DEFAULT_CATEGORIES.map(c => (
-              <option key={c.id} value={c.id}>{c.label}</option>
-            ))}
-          </select>
-
-          {/* View Mode Buttons */}
-          <div className="flex items-center bg-canvas rounded-lg border border-line p-0.5">
+        {/* Right: View Switcher (List | Board | Customers) + Refresh + Table/Tiles + Log Complaint */}
+        <div className="flex items-center flex-wrap gap-1.5 ml-auto shrink-0">
+          <div className="inline-flex items-center gap-0.5 bg-raised p-0.5 rounded-lg border border-solid border-line">
             <button
               type="button"
+              aria-pressed={viewMode === 'table'}
               onClick={() => updateFilter(setViewMode, 'table')}
-              style={{
-                background: viewMode === 'table' ? 'var(--channel-action-fill)' : 'transparent',
-                color: viewMode === 'table' ? '#fff' : 'var(--text-secondary)'
-              }}
-              className="px-2.5 py-1.5 rounded-md border-none cursor-pointer flex items-center gap-1.5 text-xs font-bold transition"
+              className={`px-2.5 py-1 rounded-md border-0 cursor-pointer flex items-center gap-1 text-xs font-semibold transition ${
+                viewMode === 'table'
+                  ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs'
+                  : 'bg-transparent text-muted hover:text-ink'
+              }`}
             >
-              <List size={13} />
-              <span>Table</span>
+              <List size={12} />
+              <span>List</span>
             </button>
             <button
               type="button"
+              aria-pressed={viewMode === 'pipeline'}
               onClick={() => updateFilter(setViewMode, 'pipeline')}
-              style={{
-                background: viewMode === 'pipeline' ? 'var(--channel-action-fill)' : 'transparent',
-                color: viewMode === 'pipeline' ? '#fff' : 'var(--text-secondary)'
-              }}
-              className="px-2.5 py-1.5 rounded-md border-none cursor-pointer flex items-center gap-1.5 text-xs font-bold transition"
+              className={`px-2.5 py-1 rounded-md border-0 cursor-pointer flex items-center gap-1 text-xs font-semibold transition ${
+                viewMode === 'pipeline'
+                  ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs'
+                  : 'bg-transparent text-muted hover:text-ink'
+              }`}
             >
-              <LayoutGrid size={13} />
-              <span>Pipeline</span>
+              <LayoutGrid size={12} />
+              <span>Board</span>
             </button>
             <button
               type="button"
+              aria-pressed={viewMode === 'customers'}
               onClick={() => updateFilter(setViewMode, 'customers')}
-              style={{
-                background: viewMode === 'customers' ? 'var(--channel-action-fill)' : 'transparent',
-                color: viewMode === 'customers' ? '#fff' : 'var(--text-secondary)'
-              }}
-              className="px-2.5 py-1.5 rounded-md border-none cursor-pointer flex items-center gap-1.5 text-xs font-bold transition tabular-nums"
+              className={`px-2.5 py-1 rounded-md border-0 cursor-pointer flex items-center gap-1 text-xs font-semibold transition tabular-nums ${
+                viewMode === 'customers'
+                  ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs'
+                  : 'bg-transparent text-muted hover:text-ink'
+              }`}
             >
-              <Users size={13} />
-              <span>End Customers ({endCustomers.length})</span>
+              <Users size={12} />
+              <span>Customers ({endCustomers.length})</span>
             </button>
           </div>
 
@@ -643,34 +505,194 @@ export default function ComplaintManagementModule({
             type="button"
             onClick={loadTickets}
             disabled={loading}
-            className="px-3.5 py-2 bg-canvas border border-line rounded-lg text-ink hover:border-accent/50 inline-flex items-center gap-1.5 text-[13px] font-semibold transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            className="px-2.5 py-1 bg-surface border border-solid border-line rounded-lg text-ink hover:bg-raised inline-flex items-center gap-1 text-xs font-semibold transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
-            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
+            <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
             <span>Refresh</span>
           </button>
+
+          {viewMode === 'table' && (<TableViewToggle view={ticketView} onChange={setTicketView} style={{ marginLeft: 0 }} />)}
 
           <button
             type="button"
             onClick={() => setShowCreateModal(true)}
-            style={{ background: 'var(--spc-view-danger-fill)' }}
-            className="px-3.5 py-2 rounded-lg text-white inline-flex items-center gap-1.5 cursor-pointer text-[13px] font-bold shadow-xs hover:opacity-95 transition"
+            className="border-0 px-3 py-1 rounded-lg bg-[var(--spc-view-danger-fill,#dc2626)] text-white inline-flex items-center gap-1 cursor-pointer text-xs font-semibold shadow-xs hover:opacity-95 transition"
           >
-            <Plus size={14} />
-            <span>Log Complaint Ticket</span>
+            <Plus size={13} />
+            <span>Log Complaint</span>
           </button>
         </div>
       </div>
 
+      {/* Bar 2: Row 1 = Single Crisp Row of 8 Stage Pills, Row 2 = Search FIRST + Filters */}
+      {viewMode !== 'customers' && (
+        <div className="crm-saas-card px-2.5 py-1.5 flex flex-col gap-1.5">
+          {/* Row 1: All + C01–C06 (short labels + full-name hover tooltip) + SLA */}
+          <div className="flex flex-wrap items-center gap-0.5 bg-raised p-[3px] rounded-xl border border-solid border-line">
+            <button
+              type="button"
+              aria-pressed={stageFilter === 'ALL'}
+              onClick={() => updateFilter(setStageFilter, 'ALL')}
+              className={`flex-1 justify-center px-2 py-1 rounded-lg border-0 cursor-pointer text-xs font-semibold whitespace-nowrap flex items-center gap-1 transition ${
+                stageFilter === 'ALL'
+                  ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs'
+                  : 'bg-transparent text-muted hover:text-ink hover:bg-surface'
+              }`}
+            >
+              <span>All</span>
+              <span
+                className={`text-[10.5px] px-1.5 py-0.5 rounded-full tabular-nums leading-none whitespace-nowrap shrink-0 ${
+                  stageFilter === 'ALL' ? 'bg-white/25 text-white' : 'bg-surface text-ink'
+                }`}
+              >
+                {stageCounts.ALL}
+              </span>
+            </button>
+
+            {stages.map(st => {
+              const count = stageCounts[st.id] || 0;
+              const isSelected = stageFilter === st.id;
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  title={`${st.id} — ${st.name}`}
+                  aria-pressed={isSelected}
+                  onClick={() => updateFilter(setStageFilter, isSelected ? 'ALL' : st.id)}
+                  style={isSelected ? {
+                    background: `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 14%, var(--spc-view-surface))`,
+                    borderColor: st.color
+                  } : undefined}
+                  className={`flex-1 justify-center px-2 py-1 rounded-lg cursor-pointer whitespace-nowrap flex items-center gap-1 transition text-xs ${
+                    isSelected ? 'border border-solid font-bold text-ink shadow-xs' : 'border border-solid border-transparent bg-transparent hover:bg-surface font-medium text-muted hover:text-ink'
+                  }`}
+                >
+                  <span
+                    style={{
+                      color: `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 35%, var(--spc-view-text))`,
+                      background: `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 14%, var(--spc-view-surface))`
+                    }}
+                    className="text-[10.5px] font-bold px-1.5 py-0.5 rounded tabular-nums leading-none whitespace-nowrap shrink-0"
+                  >
+                    {st.id}
+                  </span>
+                  <span>{SHORT_STAGE_LABELS[st.id] || st.name}</span>
+                  <span
+                    style={isSelected ? {
+                      background: `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 18%, var(--spc-view-surface))`,
+                      color: `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 35%, var(--spc-view-text))`
+                    } : undefined}
+                    className={`text-[10.5px] font-bold px-1.5 py-0.5 rounded-full tabular-nums leading-none whitespace-nowrap shrink-0 ${isSelected ? '' : 'bg-surface text-ink'}`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+
+            <button
+              type="button"
+              title="SLA Breached"
+              aria-pressed={stageFilter === 'BREACHED'}
+              onClick={() => updateFilter(setStageFilter, stageFilter === 'BREACHED' ? 'ALL' : 'BREACHED')}
+              className={`flex-1 justify-center px-2 py-1 rounded-lg cursor-pointer whitespace-nowrap flex items-center gap-1 transition text-xs text-red-600 dark:text-red-400 ${
+                stageFilter === 'BREACHED'
+                  ? 'bg-red-500/12 border border-solid border-red-500/45 font-bold shadow-xs'
+                  : 'bg-transparent border border-solid border-transparent hover:bg-surface font-semibold'
+              }`}
+            >
+              <AlertTriangle size={12} className="shrink-0" />
+              <span>SLA</span>
+              <span className="bg-red-500/15 text-red-600 dark:text-red-400 text-[10.5px] font-bold px-1.5 py-0.5 rounded-full tabular-nums leading-none whitespace-nowrap shrink-0">
+                {stageCounts.BREACHED}
+              </span>
+            </button>
+          </div>
+
+          {/* Row 2: Search FIRST → Date, Status, Category, Reset */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-0 border-t border-solid border-line">
+            <div className="relative flex items-center flex-1 min-w-[200px] max-w-[340px]">
+              <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={e => updateFilter(setSearchTerm, e.target.value)}
+                placeholder="Search Ticket #, Customer, Dealer, Tech..."
+                className="crm-saas-input w-full py-1 pr-6 pl-7 bg-canvas border border-solid border-line rounded-lg text-ink text-xs outline-none focus:border-accent transition"
+              />
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={() => updateFilter(setSearchTerm, '')}
+                  title="Clear search"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 bg-transparent border-0 cursor-pointer p-0.5 flex items-center text-muted hover:text-ink transition"
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center flex-wrap gap-1.5 shrink-0">
+              <DateRangePicker
+                preset={datePreset}
+                startDate={dateRange.startDate}
+                endDate={dateRange.endDate}
+                onChange={handleDateRangeChange}
+                allowAllTime
+                title="Filter Complaints by Date (IST)"
+                presetOptions={COMPLAINT_PICKER_OPTIONS}
+                rangeResolver={resolveComplaintPickerRange}
+                style={{
+                  padding: '0.22rem 0.55rem',
+                  fontSize: '0.74rem',
+                  fontWeight: 600,
+                  borderRadius: '6px'
+                }}
+              />
+
+              <select
+                id="complaint-status-filter"
+                aria-label="Complaint status"
+                value={statusFilter}
+                onChange={e => updateFilter(setStatusFilter, e.target.value)}
+                className="px-2 py-1 bg-canvas text-ink border border-solid border-line rounded-lg text-xs outline-none focus:border-accent transition"
+              >
+                <option value="ALL">All Statuses</option>
+                {Object.entries(COMPLAINT_STATUSES).map(([id, status]) => <option key={id} value={id}>{status.label}</option>)}
+              </select>
+
+              <select
+                aria-label="Complaint category"
+                value={categoryFilter}
+                onChange={e => updateFilter(setCategoryFilter, e.target.value)}
+                className="px-2 py-1 bg-canvas border border-solid border-line rounded-lg text-ink text-xs outline-none focus:border-accent transition"
+              >
+                <option value="ALL">All 8 Categories</option>
+                {DEFAULT_CATEGORIES.map(c => (
+                  <option key={c.id} value={c.id}>{c.label}</option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="px-2.5 py-1 rounded-lg bg-surface border border-solid border-line text-muted hover:text-ink hover:bg-raised text-xs font-semibold transition cursor-pointer"
+              >
+                Reset
+              </button>
+            </div>
+          </div>
+
+          {dateRange.error && <div role="alert" className="w-full text-xs font-medium text-red-600 dark:text-red-400">{dateRange.error}</div>}
+        </div>
+      )}
+
       {/* VIEW 1: KANBAN PIPELINE BOARD */}
       {viewMode === 'pipeline' && (
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: `repeat(${stages.length}, minmax(260px, 1fr))`,
-          gap: '0.75rem',
-          overflowX: 'auto',
-          paddingBottom: '0.75rem',
-          minHeight: '480px'
-        }}>
+        <div
+          style={{ gridTemplateColumns: `repeat(${stages.length}, minmax(260px, 1fr))` }}
+          className="grid gap-2.5 overflow-x-auto pb-2 min-h-[420px]"
+        >
           {stages.map(st => {
             const columnTickets = filteredTickets.filter(t => resolveTicketStage(t).id === st.id);
             const nextSt = getNextStage(st.id);
@@ -678,85 +700,67 @@ export default function ComplaintManagementModule({
             return (
               <div
                 key={st.id}
-                style={{
-                  background: 'var(--bg-surface)',
-                  border: '1px solid var(--border-light)',
-                  borderRadius: '12px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  overflow: 'hidden'
-                }}
+                className="crm-saas-card flex flex-col overflow-hidden"
               >
                 {/* Column Header */}
-                <div style={{
-                  padding: '0.75rem 0.9rem',
-                  borderBottom: `2px solid ${st.color}`,
-                  background: 'var(--bg-primary)',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center'
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                    <span style={{
-                      fontSize: '0.72rem',
-                      fontWeight: 800,
-                      color: `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 30%, var(--spc-view-text))`,
-                      background: `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 13%, var(--spc-view-surface))`,
-                      padding: '0.1rem 0.35rem',
-                      borderRadius: '4px'
-                    }}>
+                <div
+                  style={{ borderBottomColor: st.color }}
+                  className="px-3 py-2 border-0 border-b-2 border-solid bg-canvas flex justify-between items-center"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      style={{
+                        color: `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 30%, var(--spc-view-text))`,
+                        background: `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 13%, var(--spc-view-surface))`
+                      }}
+                      className="text-[0.72rem] font-extrabold px-1.5 py-0.5 rounded tabular-nums whitespace-nowrap shrink-0"
+                    >
                       {st.id}
                     </span>
-                    <strong style={{ fontSize: '0.82rem', color: 'var(--text-primary)' }}>{st.name}</strong>
+                    <strong className="text-[0.82rem] text-ink">{st.name}</strong>
                   </div>
-                  <span style={{
-                    fontSize: '0.74rem',
-                    fontWeight: 800,
-                    padding: '0.1rem 0.45rem',
-                    borderRadius: '10px',
-                    background: `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 18%, var(--spc-view-surface))`,
-                    color: `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 30%, var(--spc-view-text))`
-                  }}>
+                  <span
+                    style={{
+                      background: `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 18%, var(--spc-view-surface))`,
+                      color: `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 30%, var(--spc-view-text))`
+                    }}
+                    className="text-[0.74rem] font-extrabold px-2 py-0.5 rounded-full tabular-nums"
+                  >
                     {columnTickets.length}
                   </span>
                 </div>
 
                 {/* Cards List */}
-                <div style={{ padding: '0.65rem', overflowY: 'auto', maxHeight: 'calc(100vh - 350px)', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                <div className="p-2 overflow-y-auto max-h-[calc(100vh-240px)] flex flex-col gap-2">
                   {columnTickets.length === 0 ? (
-                    <div style={{ padding: '2rem 1rem', textAlign: 'center', color: 'var(--text-secondary)', fontSize: '0.78rem' }}>
+                    <div className="py-6 px-3 text-center text-muted text-[0.76rem]">
                       No tickets in {st.id}
                     </div>
                   ) : (
                     columnTickets.map(ticket => {
                       const catObj = DEFAULT_CATEGORIES.find(c => c.id === ticket.category) || {};
+                      const breached = isComplaintSlaBreached(ticket);
                       return (
                         <div
                           key={ticket.id}
-                          style={{
-                            background: 'var(--bg-primary)',
-                            border: isComplaintSlaBreached(ticket) ? '1px solid var(--spc-view-danger-border)' : '1px solid var(--border-light)',
-                            borderRadius: '8px',
-                            padding: '0.75rem',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: '0.45rem',
-                            boxShadow: isComplaintSlaBreached(ticket) ? '0 0 10px rgba(239,68,68,0.2)' : 'none',
-                            transition: 'all 0.15s ease'
-                          }}
+                          className={`bg-canvas border border-solid rounded-lg p-2.5 flex flex-col gap-1.5 transition ${
+                            breached
+                              ? 'border-red-500/50 shadow-[0_0_10px_rgba(239,68,68,0.2)]'
+                              : 'border-line'
+                          }`}
                         >
                           {/* Ticket Number & Urgency */}
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <span style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--spc-view-accent)' }}>
+                          <div className="flex justify-between items-center gap-1.5">
+                            <span className="text-[0.78rem] font-extrabold text-accent tabular-nums">
                               #{ticket.ticket_number}
                             </span>
 
-                            {getComplaintStatus(ticket) !== 'PENDING' ? renderStatus(ticket) : isComplaintSlaBreached(ticket) ? (
-                              <span style={{ fontSize: '0.68rem', fontWeight: 800, background: 'var(--spc-view-danger-bg)', color: 'var(--spc-view-danger)', padding: '0.1rem 0.4rem', borderRadius: '4px' }}>
+                            {getComplaintStatus(ticket) !== 'PENDING' ? renderStatus(ticket) : breached ? (
+                              <span className="text-[0.68rem] font-extrabold bg-red-500/15 text-red-600 dark:text-red-400 px-1.5 py-0.5 rounded">
                                 Breached
                               </span>
                             ) : (
-                              <span style={{ fontSize: '0.68rem', fontWeight: 700, background: 'var(--spc-view-success-bg)', color: 'var(--spc-view-success)', padding: '0.1rem 0.4rem', borderRadius: '4px' }}>
+                              <span className="text-[0.68rem] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 px-1.5 py-0.5 rounded tabular-nums">
                                 {ticket.slaHoursRemaining ? `${ticket.slaHoursRemaining}h left` : 'On Time'}
                               </span>
                             )}
@@ -765,17 +769,17 @@ export default function ComplaintManagementModule({
                           {/* Target Person / Party */}
                           {getComplaintStatus(ticket) === 'PENDING' && <div>{renderStatus(ticket)}</div>}
                           <div>
-                            <div style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                            <div className="text-[0.84rem] font-bold text-ink">
                               {ticket.customer_name ? (
-                                <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                                  <User size={12} style={{ color: 'var(--spc-view-info)' }} />
+                                <span className="flex items-center gap-1">
+                                  <User size={12} className="text-sky-600 dark:text-sky-400 shrink-0" />
                                   {ticket.customer_name}
                                 </span>
                               ) : (
                                 <span>{ticket.party?.firm_name || 'Dealer Partner'}</span>
                               )}
                             </div>
-                            <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
+                            <div className="text-[0.7rem] text-muted tabular-nums">
                               {ticket.customer_phone ? (
                                 <MaskedPhoneDisplay phone={ticket.customer_phone} />
                               ) : ticket.party?.primary_mobile ? (
@@ -785,31 +789,30 @@ export default function ComplaintManagementModule({
                           </div>
 
                           {/* Category Badge */}
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
-                            <span style={{
-                              fontSize: '0.68rem',
-                              fontWeight: 700,
-                              background: `color-mix(in srgb, ${catObj.color || 'var(--spc-view-violet)'} 13%, var(--spc-view-surface))`,
-                              color: `color-mix(in srgb, ${catObj.color || 'var(--spc-view-violet)'} 30%, var(--spc-view-text))`,
-                              padding: '0.1rem 0.35rem',
-                              borderRadius: '4px'
-                            }}>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span
+                              style={{
+                                background: `color-mix(in srgb, ${catObj.color || 'var(--spc-view-violet)'} 13%, var(--spc-view-surface))`,
+                                color: `color-mix(in srgb, ${catObj.color || 'var(--spc-view-violet)'} 30%, var(--spc-view-text))`
+                              }}
+                              className="text-[0.68rem] font-bold px-1.5 py-0.5 rounded"
+                            >
                               {catObj.label || ticket.category}
                             </span>
-                            <span style={{ fontSize: '0.66rem', color: 'var(--text-secondary)' }}>
+                            <span className="text-[0.66rem] text-muted">
                               • {ticket.priority || 'NORMAL'}
                             </span>
                           </div>
 
                           {/* Issue Description Snippet */}
-                          <p style={{ margin: 0, fontSize: '0.74rem', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
+                          <p className="m-0 text-[0.74rem] text-muted line-clamp-2">
                             {ticket.issue_description || 'No description'}
                           </p>
 
                           {/* Technician Assigned Badge (if C03+) */}
                           {ticket.technician_name && (
-                            <div style={{ fontSize: '0.7rem', background: 'var(--spc-view-violet-bg)', color: 'var(--spc-view-violet)', padding: '0.2rem 0.4rem', borderRadius: '4px', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                              <Wrench size={11} />
+                            <div className="text-[0.7rem] bg-violet-500/12 text-violet-600 dark:text-violet-400 px-1.5 py-0.5 rounded flex items-center gap-1">
+                              <Wrench size={11} className="shrink-0" />
                               <span>Tech: <strong>{ticket.technician_name}</strong></span>
                             </div>
                           )}
@@ -829,49 +832,20 @@ export default function ComplaintManagementModule({
 
       {/* VIEW 2: TABULAR GRID VIEW */}
       {viewMode === 'table' && (
-        <div style={{
-          background: 'var(--bg-surface)',
-          borderRadius: '12px',
-          border: '1px solid var(--border-light)',
-          overflow: 'hidden',
-          display: 'flex',
-          flexDirection: 'column'
-        }}>
-          <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 310px)', minHeight: '380px', width: '100%' }}>
-            <table style={{ width: tableWidth, minWidth: '100%', tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.84rem' }}>
-              <colgroup>{Object.entries(tableWidths).map(([key, width]) => <col key={key} style={{ width }} />)}</colgroup>
-              <thead style={{ position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                <tr style={{ background: 'var(--bg-surface)', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)' }}>
-                  <th style={{ width: `${tableWidths.ticket_id}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                    Ticket # &amp; Priority
-                    <ColumnResizer columnKey="ticket_id" onResizeStart={handleResizeStart} onReset={resetColWidth} isResizing={resizingCol === 'ticket_id'} />
-                  </th>
-                  <th style={{ width: `${tableWidths.source_target}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                    Raised By / Customer / Dealer
-                    <ColumnResizer columnKey="source_target" onResizeStart={handleResizeStart} onReset={resetColWidth} isResizing={resizingCol === 'source_target'} />
-                  </th>
-                  <th style={{ width: `${tableWidths.category_dept}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                    Category &amp; Department
-                    <ColumnResizer columnKey="category_dept" onResizeStart={handleResizeStart} onReset={resetColWidth} isResizing={resizingCol === 'category_dept'} />
-                  </th>
-                  <th style={{ width: `${tableWidths.stage_sla}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                    Current Stage &amp; SLA Status
-                    <ColumnResizer columnKey="stage_sla" onResizeStart={handleResizeStart} onReset={resetColWidth} isResizing={resizingCol === 'stage_sla'} />
-                  </th>
-                  <th style={{ width: `${tableWidths.technician}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                    Assigned Technician
-                    <ColumnResizer columnKey="technician" onResizeStart={handleResizeStart} onReset={resetColWidth} isResizing={resizingCol === 'technician'} />
-                  </th>
-                  <th style={{ width: `${tableWidths.actions}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                    Actions
-                    <ColumnResizer columnKey="actions" onResizeStart={handleResizeStart} onReset={resetColWidth} isResizing={resizingCol === 'actions'} />
-                  </th>
-                </tr>
-              </thead>
+        <div className="crm-saas-card overflow-hidden flex flex-col">
+          <WorkspaceDataTable id="complaints_table_v2" label="Complaint tickets" view={ticketView}
+            columns={[
+              ['ticket_id', 'Ticket # & Priority', 170, 110],
+              ['source_target', 'Raised By / Customer / Dealer', 240, 150],
+              ['category_dept', 'Category & Department', 220, 140],
+              ['stage_sla', 'Current Stage & SLA Status', 200, 160],
+              ['technician', 'Assigned Technician', 180, 110],
+              ['actions', 'Actions', 260, 250]
+            ]}>
               <tbody>
                 {paginatedTickets.length === 0 ? (
                   <tr>
-                    <td colSpan={6} style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                    <td colSpan={6} className="p-12 text-center text-muted">
                       No complaint tickets found matching criteria.
                     </td>
                   </tr>
@@ -882,67 +856,81 @@ export default function ComplaintManagementModule({
                     const nextSt = getNextStage(st.id);
 
                     return (
-                      <tr key={ticket.id} style={{ borderBottom: '1px solid var(--border-light)' }}>
-                        <td style={{ padding: '0.85rem 1rem' }}>
-                          <strong style={{ color: 'var(--spc-view-accent)' }}>#{ticket.ticket_number}</strong>
-                          <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                      <tr key={ticket.id} className="border-0 border-b border-solid border-line hover:bg-raised/50 transition-colors">
+                        <td className="px-3 py-2">
+                          <strong className="text-accent tabular-nums">#{ticket.ticket_number}</strong>
+                          <div className="text-[0.72rem] text-muted tabular-nums">
                             {formatIST(ticket.created_at)}
                           </div>
                         </td>
 
-                        <td style={{ padding: '0.85rem 1rem' }}>
-                          <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
+                        <td className="px-3 py-2">
+                          <div className="font-bold text-ink">
                             {ticket.customer_name ? (
-                              <span style={{ color: 'var(--spc-view-info)' }}>👤 {ticket.customer_name}</span>
+                              <span className="text-sky-600 dark:text-sky-400">👤 {ticket.customer_name}</span>
                             ) : (
                               <span>🏢 {ticket.party?.firm_name || 'Dealer Partner'}</span>
                             )}
                           </div>
-                          <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                          <div className="text-[0.72rem] text-muted tabular-nums">
                             {ticket.customer_phone || ticket.party?.primary_mobile || '-'}
                           </div>
                         </td>
 
-                        <td style={{ padding: '0.85rem 1rem' }}>
-                          <span style={{ fontSize: '0.72rem', fontWeight: 700, background: `color-mix(in srgb, ${catObj.color || 'var(--spc-view-violet)'} 13%, var(--spc-view-surface))`, color: `color-mix(in srgb, ${catObj.color || 'var(--spc-view-violet)'} 30%, var(--spc-view-text))`, padding: '0.15rem 0.4rem', borderRadius: '4px' }}>
+                        <td className="px-3 py-2">
+                          <span
+                            style={{
+                              background: `color-mix(in srgb, ${catObj.color || 'var(--spc-view-violet)'} 13%, var(--spc-view-surface))`,
+                              color: `color-mix(in srgb, ${catObj.color || 'var(--spc-view-violet)'} 30%, var(--spc-view-text))`
+                            }}
+                            className="inline-block text-[0.72rem] font-bold px-1.5 py-0.5 rounded"
+                          >
                             {catObj.label || ticket.category}
                           </span>
-                          <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                          <div className="text-[0.7rem] text-muted mt-0.5">
                             {ticket.assigned_department}
                           </div>
                         </td>
 
-                        <td style={{ padding: '0.85rem 1rem' }}>
-                          <div style={{ marginBottom: '0.35rem' }}>{renderStatus(ticket)}</div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                            <span style={{ fontSize: '0.72rem', fontWeight: 800, color: `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 30%, var(--spc-view-text))`, background: `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 13%, var(--spc-view-surface))`, padding: '0.1rem 0.35rem', borderRadius: '4px' }}>
+                        <td className="px-3 py-2">
+                          <div className="mb-1.5">{renderStatus(ticket)}</div>
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              style={{
+                                color: `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 30%, var(--spc-view-text))`,
+                                background: `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 13%, var(--spc-view-surface))`
+                              }}
+                              className="text-[0.72rem] font-extrabold px-1.5 py-0.5 rounded tabular-nums whitespace-nowrap shrink-0"
+                            >
                               {st.id}
                             </span>
-                            <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                            <span className="text-[0.78rem] font-semibold text-ink">
                               {st.name}
                             </span>
                           </div>
-                          {getComplaintStatus(ticket) === 'PENDING' && <div style={{ fontSize: '0.7rem', marginTop: '2px' }}>
-                            {isComplaintSlaBreached(ticket) ? (
-                              <span style={{ color: 'var(--spc-view-danger)', fontWeight: 700 }}>⚠️ SLA Breached</span>
-                            ) : (
-                              <span style={{ color: 'var(--spc-view-success)' }}>✓ On Time</span>
-                            )}
-                          </div>}
-                        </td>
-
-                        <td style={{ padding: '0.85rem 1rem' }}>
-                          {ticket.technician_name ? (
-                            <div>
-                              <strong style={{ fontSize: '0.78rem', color: 'var(--spc-view-violet)' }}>{ticket.technician_name}</strong>
-                              <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>{ticket.technician_phone || '-'}</div>
+                          {getComplaintStatus(ticket) === 'PENDING' && (
+                            <div className="text-[0.7rem] mt-0.5">
+                              {isComplaintSlaBreached(ticket) ? (
+                                <span className="text-red-600 dark:text-red-400 font-bold">⚠️ SLA Breached</span>
+                              ) : (
+                                <span className="text-emerald-600 dark:text-emerald-400">✓ On Time</span>
+                              )}
                             </div>
-                          ) : (
-                            <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>Not Deputed</span>
                           )}
                         </td>
 
-                        <td style={{ padding: '0.85rem 1rem', minWidth: tableWidths.actions }}>
+                        <td className="px-3 py-2">
+                          {ticket.technician_name ? (
+                            <div>
+                              <strong className="text-[0.78rem] text-violet-600 dark:text-violet-400">{ticket.technician_name}</strong>
+                              <div className="text-[0.7rem] text-muted tabular-nums">{ticket.technician_phone || '-'}</div>
+                            </div>
+                          ) : (
+                            <span className="text-[0.74rem] text-muted">Not Deputed</span>
+                          )}
+                        </td>
+
+                        <td className="px-3 py-2">
                           {renderActions(ticket, nextSt)}
                         </td>
                       </tr>
@@ -950,12 +938,11 @@ export default function ComplaintManagementModule({
                   })
                 )}
               </tbody>
-            </table>
-          </div>
+          </WorkspaceDataTable>
 
           {/* Standard Bottom Page Navigation */}
           <StandardTablePagination
-            style={{ '--accent-color': 'var(--channel-action-fill)' }}
+            style={{ '--accent-color': 'var(--spc-view-action, var(--accent-color))' }}
             currentPage={displayPage}
             totalRecords={filteredTickets.length}
             pageSize={pageSize === 'All' ? 100000 : Number(pageSize)}
@@ -990,64 +977,48 @@ export default function ComplaintManagementModule({
 
       {/* MODAL 1: Log Complaint Ticket Modal */}
       {showCreateModal && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(0,0,0,0.7)',
-          zIndex: 9999,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '1rem'
-        }}>
-          <div style={{
-            background: 'var(--bg-surface)',
-            border: '1px solid var(--border-light)',
-            borderRadius: '14px',
-            width: '100%',
-            maxWidth: '620px',
-            maxHeight: '90vh',
-            display: 'flex',
-            flexDirection: 'column',
-            overflow: 'hidden'
-          }}>
-            <div style={{ padding: '1rem 1.25rem', borderBottom: '1px solid var(--border-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <AlertTriangle size={18} style={{ color: 'var(--spc-view-danger)' }} />
-                <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+        <div className="crm-saas-modal-backdrop z-[9999]">
+          <div className="crm-saas-modal w-full max-w-[620px] max-h-[90vh] flex flex-col overflow-hidden">
+            <div className="px-5 py-4 border-0 border-b border-solid border-line flex justify-between items-center">
+              <div className="flex items-center gap-2">
+                <AlertTriangle size={18} className="text-red-600 dark:text-red-400 shrink-0" />
+                <h3 className="m-0 text-base font-extrabold text-ink">
                   Log New Complaint Ticket (C01)
                 </h3>
               </div>
-              <button onClick={() => setShowCreateModal(false)} style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+              <button
+                type="button"
+                onClick={() => setShowCreateModal(false)}
+                className="bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-1 rounded-lg hover:bg-raised transition-colors"
+              >
                 <X size={18} />
               </button>
             </div>
 
-            <form onSubmit={handleCreateTicket} style={{ padding: '1.25rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <form onSubmit={handleCreateTicket} className="p-5 overflow-y-auto flex flex-col gap-4">
               {/* Dual Selector: Channel Partner vs End Customer */}
-              <div style={{ background: 'var(--bg-primary)', padding: '0.75rem', borderRadius: '8px', border: '1px solid var(--border-light)' }}>
-                <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.45rem' }}>
+              <div className="bg-canvas p-3 rounded-lg border border-solid border-line">
+                <label className="block text-[0.74rem] font-bold text-muted mb-2">
                   Complaint Raised By:
                 </label>
-                <div style={{ display: 'flex', gap: '1.25rem' }}>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.82rem', color: 'var(--text-primary)', cursor: 'pointer' }}>
+                <div className="flex gap-5 flex-wrap">
+                  <label className="flex items-center gap-1.5 text-[0.82rem] text-ink cursor-pointer">
                     <input
                       type="radio"
                       name="comp_type"
                       checked={createForm.complaint_type === 'CHANNEL_PARTNER'}
                       onChange={() => setCreateForm({ ...createForm, complaint_type: 'CHANNEL_PARTNER' })}
+                      className="border-0"
                     />
                     <span>🏢 Channel Partner (Dealer / Distributor)</span>
                   </label>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.82rem', color: 'var(--text-primary)', cursor: 'pointer' }}>
+                  <label className="flex items-center gap-1.5 text-[0.82rem] text-ink cursor-pointer">
                     <input
                       type="radio"
                       name="comp_type"
                       checked={createForm.complaint_type === 'END_CUSTOMER'}
                       onChange={() => setCreateForm({ ...createForm, complaint_type: 'END_CUSTOMER' })}
+                      className="border-0"
                     />
                     <span>👤 End Customer</span>
                   </label>
@@ -1069,21 +1040,14 @@ export default function ComplaintManagementModule({
               ) : (
                 /* End Customer Select / Register */
                 <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.25rem' }}>
-                    <label style={{ fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                      Select Registered End Customer <span style={{ color: 'var(--spc-view-danger)' }}>*</span>
+                  <div className="flex justify-between items-center mb-1">
+                    <label className="text-[0.74rem] font-semibold text-muted">
+                      Select Registered End Customer <span className="text-red-500">*</span>
                     </label>
                     <button
                       type="button"
                       onClick={() => setShowRegisterCustomerModal(true)}
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        color: 'var(--spc-view-accent)',
-                        fontSize: '0.75rem',
-                        fontWeight: 700,
-                        cursor: 'pointer'
-                      }}
+                      className="bg-transparent border-0 text-accent hover:underline text-[0.75rem] font-bold cursor-pointer p-0"
                     >
                       + Register New Customer
                     </button>
@@ -1102,7 +1066,7 @@ export default function ComplaintManagementModule({
                         }));
                       }
                     }}
-                    style={{ width: '100%', padding: '0.5rem 0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '6px', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                    className="w-full px-2.5 py-2 bg-canvas border border-solid border-line rounded-md text-ink text-[0.82rem] outline-none focus:border-accent transition"
                   >
                     <option value="">-- Choose End Customer --</option>
                     {endCustomers.map(c => (
@@ -1116,8 +1080,8 @@ export default function ComplaintManagementModule({
 
               {/* 8 Categories */}
               <div>
-                <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
-                  Complaint Category (8 Categories) <span style={{ color: 'var(--spc-view-danger)' }}>*</span>
+                <label className="block text-[0.74rem] font-semibold text-muted mb-1">
+                  Complaint Category (8 Categories) <span className="text-red-500">*</span>
                 </label>
                 <select
                   value={createForm.category}
@@ -1129,7 +1093,7 @@ export default function ComplaintManagementModule({
                       assigned_department: catObj?.dept || prev.assigned_department
                     }));
                   }}
-                  style={{ width: '100%', padding: '0.5rem 0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '6px', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                  className="w-full px-2.5 py-2 bg-canvas border border-solid border-line rounded-md text-ink text-[0.82rem] outline-none focus:border-accent transition"
                 >
                   {DEFAULT_CATEGORIES.map(c => (
                     <option key={c.id} value={c.id}>{c.label} (SLA: {c.sla})</option>
@@ -1138,15 +1102,15 @@ export default function ComplaintManagementModule({
               </div>
 
               {/* Priority & Assigned Department */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                  <label className="block text-[0.74rem] font-semibold text-muted mb-1">
                     Priority
                   </label>
                   <select
                     value={createForm.priority}
                     onChange={e => setCreateForm({ ...createForm, priority: e.target.value })}
-                    style={{ width: '100%', padding: '0.5rem 0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '6px', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                    className="w-full px-2.5 py-2 bg-canvas border border-solid border-line rounded-md text-ink text-[0.82rem] outline-none focus:border-accent transition"
                   >
                     <option value="CRITICAL">🔴 Critical (P1)</option>
                     <option value="HIGH">🟠 High (P2)</option>
@@ -1156,13 +1120,13 @@ export default function ComplaintManagementModule({
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                  <label className="block text-[0.74rem] font-semibold text-muted mb-1">
                     Assigned Department
                   </label>
                   <select
                     value={createForm.assigned_department}
                     onChange={e => setCreateForm({ ...createForm, assigned_department: e.target.value })}
-                    style={{ width: '100%', padding: '0.5rem 0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '6px', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                    className="w-full px-2.5 py-2 bg-canvas border border-solid border-line rounded-md text-ink text-[0.82rem] outline-none focus:border-accent transition"
                   >
                     {DEPARTMENTS.map(d => (
                       <option key={d.id} value={d.id}>{d.label}</option>
@@ -1173,8 +1137,8 @@ export default function ComplaintManagementModule({
 
               {/* Issue Description */}
               <div>
-                <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
-                  Issue Description &amp; Problem Details <span style={{ color: 'var(--spc-view-danger)' }}>*</span>
+                <label className="block text-[0.74rem] font-semibold text-muted mb-1">
+                  Issue Description &amp; Problem Details <span className="text-red-500">*</span>
                 </label>
                 <textarea
                   rows={3}
@@ -1182,23 +1146,23 @@ export default function ComplaintManagementModule({
                   placeholder="Describe the complaint in detail..."
                   value={createForm.issue_description}
                   onChange={e => setCreateForm({ ...createForm, issue_description: e.target.value })}
-                  style={{ width: '100%', padding: '0.5rem 0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '6px', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                  className="w-full px-2.5 py-2 bg-canvas border border-solid border-line rounded-md text-ink text-[0.82rem] outline-none focus:border-accent transition resize-y"
                 />
               </div>
 
               {/* Footer */}
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', paddingTop: '0.75rem', borderTop: '1px solid var(--border-light)' }}>
+              <div className="flex justify-end gap-3 pt-3 border-0 border-t border-solid border-line">
                 <button
                   type="button"
                   onClick={() => setShowCreateModal(false)}
-                  style={{ padding: '0.5rem 1rem', borderRadius: '6px', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', color: 'var(--text-primary)', cursor: 'pointer', fontSize: '0.82rem' }}
+                  className="px-4 py-2 rounded-md bg-canvas hover:bg-raised border border-solid border-line text-ink cursor-pointer text-[0.82rem] font-semibold transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  style={{ padding: '0.5rem 1.25rem', borderRadius: '6px', background: 'var(--spc-view-danger-fill)', border: 'none', color: '#fff', fontWeight: 700, cursor: submitting ? 'not-allowed' : 'pointer', fontSize: '0.84rem' }}
+                  className="px-5 py-2 rounded-md bg-[var(--spc-view-danger-fill)] border-0 text-white font-bold text-[0.84rem] cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 hover:opacity-95 transition"
                 >
                   {submitting ? 'Logging...' : 'Create Ticket'}
                 </button>

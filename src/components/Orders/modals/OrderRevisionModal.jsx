@@ -138,81 +138,37 @@ export default function OrderRevisionModal({
   };
 
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      background: 'rgba(0,0,0,0.65)',
-      backdropFilter: 'blur(4px)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 1100,
-      padding: '1rem'
-    }}>
-      <div style={{
-        background: 'var(--bg-surface)',
-        border: '1px solid var(--border-light)',
-        borderRadius: '14px',
-        width: '96%',
-        maxWidth: '1200px',
-        maxHeight: '90vh',
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden',
-        boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.4)'
-      }}>
+    <div className="crm-saas-modal-backdrop z-[1100]">
+      <div className="crm-saas-modal w-[96%] max-w-[1200px] max-h-[90vh] flex flex-col overflow-hidden">
         {/* Header */}
-        <div style={{
-          padding: '1.25rem 1.5rem',
-          borderBottom: '1px solid var(--border-light)',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center'
-        }}>
+        <div className="px-6 py-5 border-0 border-b border-solid border-line flex justify-between items-center">
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <span style={{
-                fontSize: '0.74rem',
-                fontWeight: 800,
-                padding: '0.2rem 0.5rem',
-                borderRadius: '6px',
-                background: 'rgba(56, 189, 248, 0.15)',
-                color: '#0284c7'
-              }}>
+            <div className="flex items-center gap-2">
+              <span className="text-[0.74rem] font-extrabold px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-500 border border-solid border-sky-500/30">
                 STAGE S01
               </span>
-              <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+              <h3 className="m-0 text-[1.15rem] font-extrabold text-ink tabular-nums">
                 Modify Order Items — {order.order_number}
               </h3>
             </div>
-            <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-              Channel Partner: <strong style={{ color: 'var(--text-primary)' }}>{order.party?.firm_name || 'Channel Partner'}</strong>
+            <p className="m-0 mt-1 text-[0.8rem] text-muted">
+              Channel Partner: <strong className="text-ink">{order.party?.firm_name || 'Channel Partner'}</strong>
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer' }}
+            className="bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-1 rounded-lg hover:bg-raised transition-colors"
           >
             <X size={20} />
           </button>
         </div>
 
         {/* Body Form */}
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
-          <div style={{ padding: '1.25rem 1.5rem', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
+          <div className="px-6 py-5 overflow-y-auto flex-1 flex flex-col gap-4">
             {errorMsg && (
-              <div style={{
-                padding: '0.65rem 0.85rem',
-                background: 'rgba(239, 68, 68, 0.1)',
-                border: '1px solid #ef4444',
-                borderRadius: '8px',
-                color: '#ef4444',
-                fontSize: '0.82rem',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem'
-              }}>
+              <div className="px-3.5 py-2.5 bg-red-500/10 border border-solid border-red-500/40 rounded-lg text-red-500 text-[0.82rem] flex items-center gap-2">
                 <AlertCircle size={15} />
                 {errorMsg}
               </div>
@@ -220,26 +176,14 @@ export default function OrderRevisionModal({
 
             {/* Line Items List */}
             <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
-                <label style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+              <div className="flex justify-between items-center mb-2.5">
+                <label className="text-[0.86rem] font-bold text-ink">
                   Ordered Products &amp; Quantities:
                 </label>
                 <button
                   type="button"
                   onClick={handleAddItem}
-                  style={{
-                    padding: '0.35rem 0.65rem',
-                    background: 'rgba(37, 99, 235, 0.1)',
-                    border: '1px solid #2563eb',
-                    borderRadius: '6px',
-                    color: '#2563eb',
-                    fontSize: '0.78rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.3rem'
-                  }}
+                  className="px-2.5 py-1.5 bg-accent/10 hover:bg-accent/20 border border-solid border-accent/40 rounded-lg text-accent text-[0.78rem] font-bold cursor-pointer flex items-center gap-1 transition-colors"
                 >
                   <Plus size={13} />
                   Add Product
@@ -247,40 +191,19 @@ export default function OrderRevisionModal({
               </div>
 
               {/* Column Titles Header */}
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: '1fr 95px 135px 135px 38px',
-                  gap: '0.65rem',
-                  padding: '0.35rem 0.75rem',
-                  fontSize: '0.72rem',
-                  fontWeight: 700,
-                  color: 'var(--text-secondary)',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.04em'
-                }}
-              >
+              <div className="grid grid-cols-[1fr_95px_135px_135px_38px] gap-2.5 px-3 py-1.5 text-[0.72rem] font-bold text-muted uppercase tracking-wider">
                 <div>Product</div>
-                <div style={{ textAlign: 'center' }}>Qty</div>
-                <div style={{ textAlign: 'right' }}>Rate (₹)</div>
-                <div style={{ textAlign: 'right' }}>Total (₹)</div>
+                <div className="text-center">Qty</div>
+                <div className="text-right">Rate (₹)</div>
+                <div className="text-right">Total (₹)</div>
                 <div></div>
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+              <div className="flex flex-col gap-2.5">
                 {items.map((item, idx) => (
                   <div
                     key={idx}
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: '1fr 95px 135px 135px 38px',
-                      gap: '0.65rem',
-                      alignItems: 'center',
-                      background: 'var(--bg-primary)',
-                      padding: '0.6rem 0.75rem',
-                      borderRadius: '8px',
-                      border: '1px solid var(--border-light)'
-                    }}
+                    className="grid grid-cols-[1fr_95px_135px_135px_38px] gap-2.5 items-center bg-raised px-3 py-2.5 rounded-lg border border-solid border-line"
                   >
                     {/* Searchable Product Select */}
                     <div>
@@ -300,16 +223,7 @@ export default function OrderRevisionModal({
                         value={item.qty}
                         onChange={e => handleItemChange(idx, 'qty', Math.max(1, Number(e.target.value) || 1))}
                         placeholder="Qty"
-                        style={{
-                          width: '100%',
-                          padding: '0.45rem',
-                          background: 'var(--bg-surface)',
-                          border: '1px solid var(--border-light)',
-                          borderRadius: '6px',
-                          color: 'var(--text-primary)',
-                          fontSize: '0.82rem',
-                          textAlign: 'center'
-                        }}
+                        className="crm-saas-input w-full p-1.5 border border-solid border-line-strong text-[0.82rem] text-center tabular-nums"
                       />
                     </div>
 
@@ -321,21 +235,12 @@ export default function OrderRevisionModal({
                         value={item.rate}
                         onChange={e => handleItemChange(idx, 'rate', Math.max(0, Number(e.target.value) || 0))}
                         placeholder="Rate ₹"
-                        style={{
-                          width: '100%',
-                          padding: '0.45rem',
-                          background: 'var(--bg-surface)',
-                          border: '1px solid var(--border-light)',
-                          borderRadius: '6px',
-                          color: 'var(--text-primary)',
-                          fontSize: '0.82rem',
-                          textAlign: 'right'
-                        }}
+                        className="crm-saas-input w-full p-1.5 border border-solid border-line-strong text-[0.82rem] text-right tabular-nums"
                       />
                     </div>
 
                     {/* Line Amount */}
-                    <div style={{ textAlign: 'right', fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.84rem' }}>
+                    <div className="text-right font-bold text-ink text-[0.84rem] tabular-nums">
                       ₹{((Number(item.qty) || 0) * (Number(item.rate) || 0)).toLocaleString('en-IN')}
                     </div>
 
@@ -344,14 +249,7 @@ export default function OrderRevisionModal({
                       <button
                         type="button"
                         onClick={() => handleRemoveItem(idx)}
-                        style={{
-                          background: 'transparent',
-                          border: 'none',
-                          color: '#ef4444',
-                          cursor: 'pointer',
-                          padding: '0.25rem',
-                          display: 'flex'
-                        }}
+                        className="bg-transparent border-0 text-red-500 hover:bg-red-500/10 cursor-pointer p-1 flex rounded-md transition-colors"
                       >
                         <Trash2 size={16} />
                       </button>
@@ -362,28 +260,20 @@ export default function OrderRevisionModal({
             </div>
 
             {/* Totals Summary Card */}
-            <div style={{
-              background: 'var(--bg-primary)',
-              borderRadius: '8px',
-              padding: '0.85rem 1rem',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              border: '1px solid var(--border-light)'
-            }}>
+            <div className="bg-raised rounded-lg px-4 py-3.5 flex justify-between items-center border border-solid border-line">
               <div>
-                <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                <span className="text-[0.8rem] text-muted">
                   Total Revised Units:
                 </span>
-                <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                <div className="text-[1.1rem] font-extrabold text-ink tabular-nums">
                   {totalUnits} Unit(s)
                 </div>
               </div>
-              <div style={{ textAlign: 'right' }}>
-                <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+              <div className="text-right">
+                <span className="text-[0.8rem] text-muted">
                   Total Revised Amount:
                 </span>
-                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#10b981' }}>
+                <div className="text-[1.25rem] font-extrabold text-emerald-500 tabular-nums">
                   ₹{totalAmount.toLocaleString('en-IN')}
                 </div>
               </div>
@@ -391,7 +281,7 @@ export default function OrderRevisionModal({
 
             {/* Revision Reason / Notes */}
             <div>
-              <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+              <label className="text-[0.8rem] font-semibold text-muted block mb-1">
                 Modification Note / Reason
               </label>
               <textarea
@@ -399,61 +289,25 @@ export default function OrderRevisionModal({
                 onChange={e => setRevisionReason(e.target.value)}
                 rows={2}
                 placeholder="e.g. Dealer updated order quantity after phone confirmation."
-                style={{
-                  width: '100%',
-                  padding: '0.5rem',
-                  background: 'var(--bg-surface)',
-                  border: '1px solid var(--border-light)',
-                  borderRadius: '6px',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.82rem',
-                  marginTop: '0.25rem'
-                }}
+                className="crm-saas-input w-full p-2 border border-solid border-line-strong text-[0.82rem] resize-y"
               />
             </div>
           </div>
 
           {/* Footer */}
-          <div style={{
-            padding: '1rem 1.5rem',
-            borderTop: '1px solid var(--border-light)',
-            display: 'flex',
-            justifyContent: 'flex-end',
-            gap: '0.75rem',
-            background: 'var(--bg-surface)'
-          }}>
+          <div className="px-6 py-4 border-0 border-t border-solid border-line flex justify-end gap-3 bg-surface">
             <button
               type="button"
               onClick={onClose}
               disabled={saving}
-              style={{
-                padding: '0.5rem 1rem',
-                background: 'var(--bg-primary)',
-                border: '1px solid var(--border-light)',
-                borderRadius: '6px',
-                color: 'var(--text-secondary)',
-                fontSize: '0.84rem',
-                cursor: 'pointer'
-              }}
+              className="crm-saas-btn-secondary border border-solid border-line-strong px-4 py-2 text-[0.84rem] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              style={{
-                padding: '0.5rem 1.25rem',
-                background: '#2563eb',
-                border: 'none',
-                borderRadius: '6px',
-                color: '#ffffff',
-                fontSize: '0.84rem',
-                fontWeight: 700,
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                cursor: saving ? 'not-allowed' : 'pointer'
-              }}
+              className={`crm-saas-btn-primary border-0 px-5 py-2 text-[0.84rem] flex items-center gap-1.5 ${saving ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'}`}
             >
               <Save size={15} />
               {saving ? 'Saving Changes...' : 'Save & Update Items'}

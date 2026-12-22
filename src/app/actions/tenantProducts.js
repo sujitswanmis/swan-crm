@@ -4,6 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 import fs from 'fs/promises';
 import path from 'path';
 import { requireAuthenticatedOrTrustedJob, requireAdminUser } from '@/lib/serverAuthGuard';
+import { expandCompanyAliases } from '@/utils/branchAccess';
 
 const PRODUCT_ADMIN_MODULES = ['settings', 'config_master', 'product_master'];
 const DEFAULT_SWAN_CONFIG_TENANT_ID = '00000000-0000-0000-0000-000000000001';
@@ -143,6 +144,14 @@ async function writeLocalProducts(data) {
   }
 }
 
+const BRANCHES_FILE_PATH = path.join(process.cwd(), 'src', 'config', 'tenant_branches.json');
+
+const KNOWN_TENANT_META = {
+  'New Swan Group': { tenantId: '00000000-0000-0000-0000-000000000001', tenantCode: 'TNT00002' },
+  'SuPuja Creations': { tenantId: '0a37b8e8-1c28-4e19-8891-951fc3f8f8af', tenantCode: 'TNT00001' },
+  'Testing New Swan Group': { tenantId: '922d3e72-6588-457f-a562-4f1bdbf10d98', tenantCode: 'TNT00003' }
+};
+
 function resolveTenantKey(companyOrTenantId) {
   const rawKey = String(companyOrTenantId || 'Default').trim();
   let key = rawKey;
@@ -152,6 +161,7 @@ function resolveTenantKey(companyOrTenantId) {
     'new_swan_group',
     'new swan',
     'new swan group',
+    'nsg',
     'nstl',
     'nstlp',
     'nsmlr',
@@ -161,6 +171,7 @@ function resolveTenantKey(companyOrTenantId) {
 
   const SUPUJA_ALIASES = [
     '0a37b8e8-1c28-4e19-8891-951fc3f8f8af',
+    'e7d483b2-3fcb-4eb2-9d39-e932b7bb5ff4',
     'supuja_creations',
     'supuja creations',
     'supuja creation',
@@ -183,7 +194,120 @@ function resolveTenantKey(companyOrTenantId) {
     key = 'Testing New Swan Group';
   }
 
-  return { key, rawKey };
+  const meta = KNOWN_TENANT_META[key] || {};
+  return {
+    key,
+    rawKey,
+    tenantId: meta.tenantId || (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawKey) ? rawKey : null),
+    tenantCode: meta.tenantCode || null
+  };
+}
+
+async function loadTenantBranchesForProducts(admin, key, rawKey, tenantId, tenantCode) {
+  const byKey = new Map();
+  const addBranch = (b) => {
+    if (!b) return;
+    const k = b.id || b.branch_code || b.branch_name;
+    if (k) byKey.set(k, b);
+  };
+
+  try {
+    const raw = await fs.readFile(BRANCHES_FILE_PATH, 'utf-8');
+    const localMap = JSON.parse(raw || '{}');
+    const matched = localMap[key] || localMap[rawKey] || Object.entries(localMap).find(
+      ([k]) => k.toLowerCase() === key.toLowerCase() || k.toLowerCase() === rawKey.toLowerCase()
+    )?.[1];
+    if (Array.isArray(matched)) matched.forEach(addBranch);
+  } catch (_) {}
+
+  if (admin) {
+    try {
+      const orParts = [];
+      if (tenantCode) orParts.push(`tenant_code.eq.${tenantCode}`);
+      if (key) orParts.push(`company.ilike.${key}`);
+      if (rawKey && rawKey !== key) orParts.push(`company.ilike.${rawKey}`);
+      if (tenantId) orParts.push(`tenant_id.eq.${tenantId}`);
+      if (orParts.length > 0) {
+        const { data } = await admin.from('tenant_branches').select('*').or(orParts.join(','));
+        if (Array.isArray(data)) data.forEach(addBranch);
+      }
+    } catch (_) {}
+  }
+
+  return Array.from(byKey.values());
+}
+
+function getBranchTokens(branch) {
+  if (!branch) return [];
+  const rawTokens = [branch.id, branch.branch_code, branch.custom_code, branch.legacy_code, branch.branch_name]
+    .map(v => String(v || '').trim())
+    .filter(Boolean);
+  const expanded = new Set();
+  for (const tok of rawTokens) {
+    expanded.add(tok.toLowerCase());
+    for (const alias of expandCompanyAliases(tok)) {
+      if (alias) expanded.add(String(alias).trim().toLowerCase());
+    }
+  }
+  return Array.from(expanded);
+}
+
+function resolveBranchRecord(rawBranch, tenantBranches = [], explicitBranchId = null) {
+  const cleanBranch = String(rawBranch || '').trim();
+  const cleanId = String(explicitBranchId || '').trim();
+  if ((!cleanBranch || cleanBranch.toLowerCase() === 'all branches' || cleanBranch.toLowerCase() === 'all') && (!cleanId || cleanId.toUpperCase() === 'ALL')) {
+    return { branchId: 'ALL', branchName: 'All Branches' };
+  }
+
+  const probeTokens = new Set();
+  for (const candidate of [cleanId, cleanBranch].filter(Boolean)) {
+    probeTokens.add(candidate.toLowerCase());
+    for (const alias of expandCompanyAliases(candidate)) {
+      if (alias) probeTokens.add(String(alias).trim().toLowerCase());
+    }
+  }
+
+  const matched = tenantBranches.find(b => getBranchTokens(b).some(t => probeTokens.has(t)));
+  if (matched) {
+    return {
+      branchId: matched.id || matched.branch_code || cleanId || null,
+      branchName: matched.branch_name || cleanBranch || 'All Branches'
+    };
+  }
+
+  return {
+    branchId: cleanId || null,
+    branchName: cleanBranch || 'All Branches'
+  };
+}
+
+function productMatchesBranchFilter(product, branchFilter, tenantBranches = []) {
+  if (!branchFilter || branchFilter === 'ALL') return true;
+  const pName = String(product?.branch_name || '').trim();
+  const pId = String(product?.branch_id || '').trim();
+  if (!pName || pName.toLowerCase() === 'all branches' || pId.toUpperCase() === 'ALL') {
+    return true;
+  }
+
+  const targetTokens = new Set();
+  targetTokens.add(String(branchFilter).trim().toLowerCase());
+  for (const alias of expandCompanyAliases(branchFilter)) {
+    if (alias) targetTokens.add(String(alias).trim().toLowerCase());
+  }
+
+  const matchedBranch = tenantBranches.find(b => getBranchTokens(b).some(t => targetTokens.has(t)));
+  if (matchedBranch) {
+    for (const t of getBranchTokens(matchedBranch)) targetTokens.add(t);
+  }
+
+  const productTokens = [pName, pId].filter(Boolean).map(v => v.toLowerCase());
+  for (const pt of productTokens) {
+    if (targetTokens.has(pt)) return true;
+    for (const alias of expandCompanyAliases(pt)) {
+      if (targetTokens.has(String(alias).trim().toLowerCase())) return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -192,11 +316,14 @@ function resolveTenantKey(companyOrTenantId) {
 export async function getTenantProducts(companyOrTenantId = 'Default', branchFilter = 'ALL') {
   await requireAuthenticatedOrTrustedJob();
   try {
-    const { key, rawKey } = resolveTenantKey(companyOrTenantId);
+    const { key, rawKey, tenantId, tenantCode } = resolveTenantKey(companyOrTenantId);
+    const admin = getAdminClient();
+    const tenantBranches = (branchFilter && branchFilter !== 'ALL')
+      ? await loadTenantBranchesForProducts(admin, key, rawKey, tenantId, tenantCode)
+      : [];
 
     let dbProducts = [];
     try {
-      const admin = getAdminClient();
       if (admin) {
         let query = admin
           .from('tenant_products')
@@ -207,10 +334,6 @@ export async function getTenantProducts(companyOrTenantId = 'Default', branchFil
           query = query.or(`company.ilike.${key},tenant_id.eq.${rawKey}`);
         } else {
           query = query.ilike('company', key);
-        }
-
-        if (branchFilter && branchFilter !== 'ALL') {
-          query = query.in('branch_name', [branchFilter, 'All Branches']);
         }
 
         const { data, error } = await query;
@@ -234,14 +357,7 @@ export async function getTenantProducts(companyOrTenantId = 'Default', branchFil
     }
     localProducts = localProducts || [];
 
-    // Filter local products by branch if requested
-    if (branchFilter && branchFilter !== 'ALL') {
-      localProducts = localProducts.filter(
-        p => !p.branch_name || p.branch_name === 'All Branches' || p.branch_name.toLowerCase() === branchFilter.toLowerCase()
-      );
-    }
-
-    // Merge DB & Local products (Deduplicate strictly by company + SKU, then Name fallback, then ID)
+    // Merge Local & DB products: DB records ALWAYS take priority over stale local JSON fallback
     const mergedMap = new Map();
     const getDedupeKey = (p) => {
       const c = p.company || key;
@@ -250,8 +366,8 @@ export async function getTenantProducts(companyOrTenantId = 'Default', branchFil
       return p.id;
     };
 
-    dbProducts.forEach(p => mergedMap.set(getDedupeKey(p), p));
-    localProducts.forEach(p => {
+    localProducts.forEach(p => mergedMap.set(getDedupeKey(p), p));
+    dbProducts.forEach(p => {
       const k = getDedupeKey(p);
       const existing = mergedMap.get(k);
       if (existing) {
@@ -260,7 +376,7 @@ export async function getTenantProducts(companyOrTenantId = 'Default', branchFil
           ...p,
           sub_category: p.sub_category || existing.sub_category || '',
           coverage_type: p.coverage_type || existing.coverage_type || '',
-          coverage_period: p.coverage_period !== undefined ? p.coverage_period : existing.coverage_period,
+          coverage_period: p.coverage_period !== undefined && p.coverage_period !== null ? p.coverage_period : existing.coverage_period,
           coverage_period_unit: p.coverage_period_unit || existing.coverage_period_unit || 'Months',
           coverage_terms: p.coverage_terms || existing.coverage_terms || ''
         });
@@ -270,6 +386,9 @@ export async function getTenantProducts(companyOrTenantId = 'Default', branchFil
     });
 
     let finalProducts = Array.from(mergedMap.values());
+    if (branchFilter && branchFilter !== 'ALL') {
+      finalProducts = finalProducts.filter(p => productMatchesBranchFilter(p, branchFilter, tenantBranches));
+    }
 
     // If completely empty for New Swan Group, seed default products for ease of initial use
     if (finalProducts.length === 0 && (key === 'New Swan Group' || key === 'Swan Agro')) {
@@ -402,7 +521,10 @@ export async function saveTenantProduct({
       return { success: false, error: 'Product Name is required.' };
     }
 
-    const { key } = resolveTenantKey(company);
+    const { key, rawKey, tenantId: resolvedTenantId, tenantCode } = resolveTenantKey(company);
+    const admin = getAdminClient();
+    const tenantBranches = await loadTenantBranchesForProducts(admin, key, rawKey, tenantId || resolvedTenantId, tenantCode);
+    const resolvedBranch = resolveBranchRecord(branchName, tenantBranches, branchId);
     const cleanName = name.trim();
     const cleanSku = (sku || `PRD-${cleanName.replace(/[^a-zA-Z0-9]/g, '').slice(0, 4).toUpperCase()}-${Date.now().toString().slice(-4)}`).trim().toUpperCase();
     const prodId = id || `prod_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
@@ -423,9 +545,9 @@ export async function saveTenantProduct({
     const productRecord = {
       id: prodId,
       company: key,
-      tenant_id: tenantId || null,
-      branch_id: branchId || null,
-      branch_name: branchName || 'All Branches',
+      tenant_id: tenantId || resolvedTenantId || null,
+      branch_id: resolvedBranch.branchId,
+      branch_name: resolvedBranch.branchName,
       name: cleanName,
       sku: cleanSku,
       category: (category || 'General').trim(),
@@ -655,7 +777,9 @@ export async function importTenantProducts(productsList = [], company = 'Default
       return { success: false, error: 'No products provided for import.' };
     }
 
-    const { key } = resolveTenantKey(company);
+    const { key, rawKey, tenantId: resolvedTenantId, tenantCode } = resolveTenantKey(company);
+    const admin = getAdminClient();
+    const tenantBranches = await loadTenantBranchesForProducts(admin, key, rawKey, resolvedTenantId, tenantCode);
     const istTime = getISTTimestamp();
 
     // 1. Pre-lookup existing products for this company to prevent duplicate entries
@@ -670,7 +794,6 @@ export async function importTenantProducts(productsList = [], company = 'Default
     });
 
     try {
-      const admin = getAdminClient();
       if (admin) {
         const { data: dbRows } = await admin.from('tenant_products').select('id, name, sku, company').ilike('company', key);
         if (Array.isArray(dbRows)) {
@@ -691,6 +814,11 @@ export async function importTenantProducts(productsList = [], company = 'Default
 
         const matchedId = p.id || existing?.id || `prod_${Date.now()}_${idx}_${Math.random().toString(36).substring(2, 6)}`;
         const cleanSku = rawSku || existing?.sku || `PRD-${cleanName.replace(/[^a-zA-Z0-9]/g, '').slice(0, 4).toUpperCase()}-${(Date.now() + idx).toString().slice(-4)}`;
+        const resolvedBranch = resolveBranchRecord(
+          p.branch_name || targetBranch || existing?.branch_name || 'All Branches',
+          tenantBranches,
+          p.branch_id || existing?.branch_id || null
+        );
 
         const rawCoveragePeriod = p.coverage_period !== undefined && p.coverage_period !== null && p.coverage_period !== ''
           ? p.coverage_period
@@ -704,7 +832,9 @@ export async function importTenantProducts(productsList = [], company = 'Default
         return {
           id: matchedId,
           company: key,
-          branch_name: p.branch_name || targetBranch || existing?.branch_name || 'All Branches',
+          tenant_id: p.tenant_id || resolvedTenantId || existing?.tenant_id || null,
+          branch_id: resolvedBranch.branchId,
+          branch_name: resolvedBranch.branchName,
           name: cleanName,
           sku: cleanSku,
           category: (p.category || existing?.category || 'General').trim(),

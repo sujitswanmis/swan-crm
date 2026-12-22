@@ -200,8 +200,8 @@ function SearchableEntryByDropdown({ value, onChange, teamMembers }) {
   }, [search, activeTeamMembers]);
 
   return (
-    <div ref={dropdownRef} style={{ position: 'relative', width: '100%' }}>
-      <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+    <div ref={dropdownRef} className="relative w-full">
+      <div className="relative flex items-center">
         <input
           type="text"
           autoComplete="off"
@@ -213,61 +213,23 @@ function SearchableEntryByDropdown({ value, onChange, teamMembers }) {
             setIsOpen(true);
           }}
           placeholder="Search or type entry by name..."
-          style={{
-            width: '100%',
-            padding: '0.6rem 2.2rem 0.6rem 0.8rem',
-            borderRadius: '6px',
-            border: '1px solid var(--border-light)',
-            fontSize: '0.9rem',
-            outline: 'none',
-            background: 'var(--bg-surface)',
-            color: 'var(--text-primary)'
-          }}
+          className="crm-saas-input w-full py-2.5 pr-9 pl-3 text-sm box-border"
         />
         <ChevronDown 
           size={16} 
           onClick={() => setIsOpen(!isOpen)}
-          style={{ 
-            position: 'absolute', 
-            right: '0.75rem', 
-            color: 'var(--text-secondary)', 
-            pointerEvents: 'auto',
-            cursor: 'pointer' 
-          }} 
+          className="absolute right-3 text-muted pointer-events-auto cursor-pointer"
         />
       </div>
       {isOpen && (
-        <div style={{
-          position: 'absolute',
-          top: '105%',
-          left: 0,
-          minWidth: 'max(100%, 280px)',
-          maxWidth: '360px',
-          maxHeight: '230px',
-          overflowY: 'auto',
-          overflowX: 'hidden',
-          background: 'var(--bg-surface, #ffffff)',
-          border: '1px solid var(--border-light, #e2e8f0)',
-          borderRadius: '8px',
-          boxShadow: '0 10px 25px rgba(0,0,0,0.18)',
-          zIndex: 9999
-        }}>
+        <div className="crm-saas-card absolute top-[105%] left-0 min-w-[max(100%,280px)] max-w-[360px] max-h-[230px] overflow-y-auto overflow-x-hidden shadow-xl z-[9999]">
           {search.trim() && (
             <div
               onClick={() => {
                 onChange(search.trim());
                 setIsOpen(false);
               }}
-              style={{
-                padding: '0.65rem 0.8rem',
-                cursor: 'pointer',
-                fontWeight: 600,
-                color: '#2563eb',
-                borderBottom: '1px solid var(--border-light, #e2e8f0)',
-                background: '#eff6ff',
-                fontSize: '0.88rem',
-                wordBreak: 'break-word'
-              }}
+              className="px-3 py-2.5 cursor-pointer font-semibold text-blue-700 dark:text-blue-300 border-0 border-b border-solid border-line bg-blue-500/10 text-sm break-words"
             >
               ➕ Manual Entry: "{search.trim()}"
             </div>
@@ -283,27 +245,17 @@ function SearchableEntryByDropdown({ value, onChange, teamMembers }) {
                   onChange(val);
                   setIsOpen(false);
                 }}
-                style={{
-                  padding: '0.6rem 0.88rem',
-                  cursor: 'pointer',
-                  fontSize: '0.88rem',
-                  borderBottom: '1px solid rgba(0,0,0,0.04)',
-                  color: 'var(--text-primary)',
-                  wordBreak: 'break-word',
-                  whiteSpace: 'normal'
-                }}
-                onMouseEnter={(e) => e.currentTarget.style.background = 'var(--bg-primary, #f8fafc)'}
-                onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
+                className="px-3.5 py-2.5 cursor-pointer text-sm border-0 border-b border-solid border-line/50 text-ink break-words whitespace-normal bg-transparent hover:bg-raised transition-colors"
               >
-                <div style={{ fontWeight: 600, fontSize: '0.88rem', color: 'var(--text-primary)' }}>{m.emp_name || m.email}</div>
+                <div className="font-semibold text-sm text-ink">{m.emp_name || m.email}</div>
                 {m.emp_department && (
-                  <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>{m.emp_department}</div>
+                  <div className="text-xs text-muted mt-0.5">{m.emp_department}</div>
                 )}
               </div>
             ))
           ) : (
             !search.trim() && (
-              <div style={{ padding: '0.65rem 0.8rem', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+              <div className="px-3 py-2.5 text-sm text-muted">
                 No team members found
               </div>
             )
@@ -370,8 +322,8 @@ function SearchableAssignToDropdown({ value, onChange, teamMembers }) {
   }, [search, selectedMemberName, activeMembers]);
 
   return (
-    <div ref={dropdownRef} style={{ position: 'relative', width: '100%' }}>
-      <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+    <div ref={dropdownRef} className="relative w-full">
+      <div className="relative flex items-center">
         <input
           type="text"
           autoComplete="off"
@@ -385,45 +337,16 @@ function SearchableAssignToDropdown({ value, onChange, teamMembers }) {
             setIsOpen(true);
           }}
           placeholder="Search agent to assign..."
-          style={{
-            width: '100%',
-            padding: '0.6rem 2.2rem 0.6rem 0.8rem',
-            borderRadius: '6px',
-            border: '1px solid var(--border-light)',
-            fontSize: '0.9rem',
-            outline: 'none',
-            background: 'var(--bg-surface)',
-            color: 'var(--text-primary)'
-          }}
+          className="crm-saas-input w-full py-2.5 pr-9 pl-3 text-sm box-border"
         />
         <ChevronDown 
           size={16} 
           onClick={() => setIsOpen(!isOpen)}
-          style={{ 
-            position: 'absolute', 
-            right: '0.75rem', 
-            color: 'var(--text-secondary)', 
-            pointerEvents: 'auto',
-            cursor: 'pointer' 
-          }} 
+          className="absolute right-3 text-muted pointer-events-auto cursor-pointer"
         />
       </div>
       {isOpen && (
-        <div style={{
-          position: 'absolute',
-          top: '105%',
-          left: 0,
-          minWidth: 'max(100%, 280px)',
-          maxWidth: '360px',
-          maxHeight: '230px',
-          overflowY: 'auto',
-          overflowX: 'hidden',
-          background: 'var(--bg-surface, #ffffff)',
-          border: '1px solid var(--border-light, #e2e8f0)',
-          borderRadius: '8px',
-          boxShadow: '0 10px 25px rgba(0,0,0,0.18)',
-          zIndex: 9999
-        }}>
+        <div className="crm-saas-card absolute top-[105%] left-0 min-w-[max(100%,280px)] max-w-[360px] max-h-[230px] overflow-y-auto overflow-x-hidden shadow-xl z-[9999]">
           {/* Unassigned Option */}
           <div
             onClick={() => {
@@ -431,15 +354,9 @@ function SearchableAssignToDropdown({ value, onChange, teamMembers }) {
               setSearch('');
               setIsOpen(false);
             }}
-            style={{
-              padding: '0.65rem 0.8rem',
-              cursor: 'pointer',
-              fontWeight: 500,
-              color: '#64748b',
-              borderBottom: '1px solid var(--border-light, #e2e8f0)',
-              background: !value ? '#f1f5f9' : 'transparent',
-              fontSize: '0.88rem'
-            }}
+            className={`px-3 py-2.5 cursor-pointer font-medium text-muted border-0 border-b border-solid border-line text-sm transition-colors ${
+              !value ? 'bg-raised' : 'bg-transparent hover:bg-raised'
+            }`}
           >
             ⚪ Open Lead (Unassigned)
           </div>
@@ -455,32 +372,21 @@ function SearchableAssignToDropdown({ value, onChange, teamMembers }) {
                     onChange(memberId);
                     setIsOpen(false);
                   }}
-                  style={{
-                    padding: '0.6rem 0.88rem',
-                    cursor: 'pointer',
-                    fontSize: '0.88rem',
-                    background: isSelected ? '#eef2ff' : 'transparent',
-                    color: isSelected ? '#4338ca' : 'var(--text-primary)',
-                    borderBottom: '1px solid rgba(0,0,0,0.04)',
-                    wordBreak: 'break-word',
-                    whiteSpace: 'normal'
-                  }}
-                  onMouseEnter={(e) => {
-                    if (!isSelected) e.currentTarget.style.background = 'var(--bg-primary, #f8fafc)';
-                  }}
-                  onMouseLeave={(e) => {
-                    if (!isSelected) e.currentTarget.style.background = 'transparent';
-                  }}
+                  className={`px-3.5 py-2.5 cursor-pointer text-sm border-0 border-b border-solid border-line/50 break-words whitespace-normal transition-colors ${
+                    isSelected
+                      ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
+                      : 'bg-transparent text-ink hover:bg-raised'
+                  }`}
                 >
-                  <div style={{ fontWeight: 600, fontSize: '0.88rem', color: isSelected ? '#4338ca' : 'var(--text-primary)' }}>
+                  <div className={`font-semibold text-sm ${isSelected ? 'text-indigo-700 dark:text-indigo-300' : 'text-ink'}`}>
                     {m.emp_name} {m.emp_department ? `(${m.emp_department})` : ''}
                   </div>
-                  {m.email && <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>{m.email}</div>}
+                  {m.email && <div className="text-xs text-muted mt-0.5">{m.email}</div>}
                 </div>
               );
             })
           ) : (
-            <div style={{ padding: '0.65rem 0.8rem', fontSize: '0.85rem', color: '#ef4444' }}>
+            <div className="px-3 py-2.5 text-sm text-red-600 dark:text-red-400">
               No registered active team member found
             </div>
           )}
@@ -3054,9 +2960,9 @@ export default function ClientRegistration({
     const isCompanyDup = Boolean(!isEditMode && name === 'company' && companyDuplicateInfo);
 
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-        <label style={{ fontSize: '0.85rem', color: isPhoneOrGstDup ? '#be123c' : 'var(--text-secondary)', fontWeight: isPhoneOrGstDup ? 700 : 500 }}>
-          {displayLabel} {isReq && <span style={{color: 'red'}}>*</span>}
+      <div className="flex flex-col gap-1">
+        <label className={`text-sm ${isPhoneOrGstDup ? 'text-rose-700 dark:text-rose-400 font-bold' : 'text-muted font-medium'}`}>
+          {displayLabel} {isReq && <span className="text-red-500">*</span>}
         </label>
         <input 
           type={type} 
@@ -3069,40 +2975,22 @@ export default function ClientRegistration({
             }
           }}
           required={isReq}
-          style={{
-            padding: '0.6rem 0.8rem',
-            borderRadius: '6px',
-            border: isPhoneOrGstDup ? '1.5px solid #e11d48' : isCompanyDup ? '1.5px solid #d97706' : '1px solid var(--border-light)',
-            backgroundColor: isPhoneOrGstDup ? 'rgba(225, 29, 72, 0.05)' : undefined,
-            fontSize: '0.9rem'
-          }}
+          className={`crm-saas-input px-3 py-2 text-sm tabular-nums ${
+            isPhoneOrGstDup
+              ? '!border-rose-600 bg-rose-500/5'
+              : isCompanyDup
+                ? '!border-amber-600'
+                : ''
+          }`}
         />
         {isPhoneOrGstDup && (
-          <div style={{
-            marginTop: '0.2rem',
-            padding: '0.45rem 0.65rem',
-            borderRadius: '6px',
-            backgroundColor: '#fff1f2',
-            border: '1px solid #fecdd3',
-            color: '#9f1239',
-            fontSize: '0.76rem',
-            lineHeight: 1.35
-          }}>
+          <div className="mt-1 px-2.5 py-2 rounded-lg bg-rose-500/10 border border-solid border-rose-500/35 text-rose-700 dark:text-rose-300 text-xs leading-snug tabular-nums">
             <strong>🚨 Already Registered (#{duplicateInfo.lead_ref_id || duplicateInfo.id}):</strong>{' '}
             {duplicateInfo.company || duplicateInfo.name || 'Existing Lead'} • Status: <strong>{duplicateInfo.status || 'Active'}</strong> • Assigned: <strong>{duplicateInfo.assigned_to}</strong>
           </div>
         )}
         {isCompanyDup && !isPhoneOrGstDup && (
-          <div style={{
-            marginTop: '0.2rem',
-            padding: '0.45rem 0.65rem',
-            borderRadius: '6px',
-            backgroundColor: '#fffbeb',
-            border: '1px solid #fde68a',
-            color: '#92400e',
-            fontSize: '0.76rem',
-            lineHeight: 1.35
-          }}>
+          <div className="mt-1 px-2.5 py-2 rounded-lg bg-amber-500/10 border border-solid border-amber-500/35 text-amber-700 dark:text-amber-300 text-xs leading-snug tabular-nums">
             <strong>⚠️ Matching Business Name Found (#{companyDuplicateInfo.lead_ref_id}):</strong>{' '}
             <strong>{companyDuplicateInfo.company}</strong>{companyDuplicateInfo.location ? ` (${companyDuplicateInfo.location})` : ''} • Status: <strong>{companyDuplicateInfo.status}</strong> • Assigned: <strong>{companyDuplicateInfo.assigned_to}</strong>
           </div>
@@ -3264,73 +3152,53 @@ export default function ClientRegistration({
               notifyRegistrationChanged({ id: ids[0], _removed: true });
             }}
           />
-        ) : !isEditMode && activeView === 'denied' ? <p>You do not have access to registration tabs.</p> : activeView === 'drafts' && !isEditMode ? (
+        ) : !isEditMode && activeView === 'denied' ? <p className="m-0 text-sm text-muted">You do not have access to registration tabs.</p> : activeView === 'drafts' && !isEditMode ? (
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+            <div className="flex justify-between items-center mb-4 flex-wrap gap-3">
               <div>
-                <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <FileText size={20} color="var(--accent-color)" /> Saved Registration Drafts
+                <h3 className="m-0 text-lg font-bold text-ink flex items-center gap-2">
+                  <FileText size={20} className="text-accent shrink-0" /> Saved Registration Drafts
                 </h3>
-                <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                <p className="m-0 mt-1 text-sm text-muted">
                   Incomplete/adhoore client forms saved for data entry completion. Resume any draft to verify and register to report.
                 </p>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+              <div className="flex items-center gap-2.5 flex-wrap">
                 {/* Search Bar */}
-                <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                  <Search size={14} style={{ position: 'absolute', left: '0.6rem', color: 'var(--text-secondary)' }} />
+                <div className="relative flex items-center">
+                  <Search size={14} className="absolute left-2.5 text-muted pointer-events-none" />
                   <input
                     type="text"
                     value={draftSearch}
                     onChange={(e) => { setDraftSearch(e.target.value); setDraftPage(1); }}
                     placeholder="Search drafts by Name, Phone, City, GST..."
-                    style={{
-                      padding: '0.45rem 0.6rem 0.45rem 1.9rem',
-                      fontSize: '0.85rem',
-                      borderRadius: '6px',
-                      border: '1px solid var(--border-light)',
-                      background: 'var(--bg-surface)',
-                      color: 'var(--text-primary)',
-                      width: '240px'
-                    }}
+                    className="crm-saas-input py-2 pr-2.5 pl-8 text-sm w-[240px]"
                   />
                 </div>
 
                 {/* Tarika A vs Tarika B Scope Toggle (for authorized users with can_view_all_drafts power) */}
                 {canViewAllDrafts && (
-                  <div style={{ display: 'flex', gap: '0.2rem', background: 'var(--bg-primary)', padding: '0.2rem', borderRadius: '8px', border: '1px solid var(--border-light)' }}>
+                  <div className="crm-saas-pill-track">
                     <button
                       type="button"
                       onClick={() => { setDraftViewFilter('all'); setDraftPage(1); }}
-                      style={{
-                        padding: '0.35rem 0.7rem',
-                        borderRadius: '6px',
-                        border: 'none',
-                        fontSize: '0.8rem',
-                        fontWeight: draftViewFilter === 'all' ? 700 : 500,
-                        backgroundColor: draftViewFilter === 'all' ? 'var(--bg-surface)' : 'transparent',
-                        color: draftViewFilter === 'all' ? 'var(--accent-color)' : 'var(--text-secondary)',
-                        boxShadow: draftViewFilter === 'all' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-                        cursor: 'pointer'
-                      }}
+                      className={`px-3 py-1.5 rounded-lg border-0 text-xs cursor-pointer tabular-nums transition-colors ${
+                        draftViewFilter === 'all'
+                          ? 'font-bold bg-surface text-accent shadow-xs'
+                          : 'font-medium bg-transparent text-muted hover:text-ink'
+                      }`}
                     >
                       📋 All Drafts ({draftsList.length})
                     </button>
                     <button
                       type="button"
                       onClick={() => { setDraftViewFilter('my'); setDraftPage(1); }}
-                      style={{
-                        padding: '0.35rem 0.7rem',
-                        borderRadius: '6px',
-                        border: 'none',
-                        fontSize: '0.8rem',
-                        fontWeight: draftViewFilter === 'my' ? 700 : 500,
-                        backgroundColor: draftViewFilter === 'my' ? 'var(--bg-surface)' : 'transparent',
-                        color: draftViewFilter === 'my' ? 'var(--accent-color)' : 'var(--text-secondary)',
-                        boxShadow: draftViewFilter === 'my' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-                        cursor: 'pointer'
-                      }}
+                      className={`px-3 py-1.5 rounded-lg border-0 text-xs cursor-pointer tabular-nums transition-colors ${
+                        draftViewFilter === 'my'
+                          ? 'font-bold bg-surface text-accent shadow-xs'
+                          : 'font-medium bg-transparent text-muted hover:text-ink'
+                      }`}
                     >
                       👤 My Drafts ({draftsList.filter(d => (d.entry_by || d.created_by || '').toLowerCase().includes((currentActor || '').toLowerCase())).length})
                     </button>
@@ -3343,32 +3211,20 @@ export default function ClientRegistration({
                     setCurrentDraftId(null);
                     setActiveView('form');
                   }}
-                  style={{
-                    padding: '0.5rem 1rem',
-                    background: 'var(--accent-color)',
-                    color: '#fff',
-                    border: 'none',
-                    borderRadius: '6px',
-                    fontWeight: 600,
-                    fontSize: '0.85rem',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.4rem'
-                  }}
+                  className="crm-saas-btn-primary px-4 py-2 text-sm cursor-pointer flex items-center gap-1.5"
                 >
                   <UserPlus size={15} /> Start New Client Form
                 </button>
               </div>
             </div>
 
-            {registrationErrors.drafts && <p role="alert">{registrationErrors.drafts} <button type="button" onClick={loadDrafts}>Retry</button></p>}
-            {isLoadingDrafts && <p role="status">Updating drafts…</p>}
+            {registrationErrors.drafts && <p role="alert" className="m-0 mb-3 text-sm text-red-600 dark:text-red-400">{registrationErrors.drafts} <button type="button" onClick={loadDrafts} className="crm-saas-btn-secondary px-2 py-0.5 text-xs ml-2 cursor-pointer">Retry</button></p>}
+            {isLoadingDrafts && <p role="status" className="m-0 mb-3 text-xs text-muted">Updating drafts…</p>}
             {filteredDraftsList.length === 0 ? (
-              <div style={{ padding: '3rem 1.5rem', textAlign: 'center', background: 'var(--bg-primary)', borderRadius: '10px', border: '1px dashed var(--border-light)' }}>
-                <Clock size={36} color="var(--text-secondary)" style={{ margin: '0 auto 0.75rem auto', opacity: 0.6 }} />
-                <h4 style={{ margin: 0, color: 'var(--text-primary)', fontSize: '1rem' }}>No Matching Saved Drafts</h4>
-                <p style={{ margin: '0.5rem 0 1.25rem 0', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
+              <div className="py-12 px-6 text-center bg-raised rounded-xl border border-dashed border-line">
+                <Clock size={36} className="text-muted mx-auto mb-3 opacity-60" />
+                <h4 className="m-0 text-ink text-base font-bold">No Matching Saved Drafts</h4>
+                <p className="mt-2 mb-5 text-muted text-sm">
                   {draftSearch ? 'Aapki search query se koi draft match nahi hua.' : 'Aapka koi saved draft nahi hai. Jab aap form bharte waqt "Save as Draft" ya CSV se adhoora data upload karenge, tab wo yahan aayega.'}
                 </p>
                 <button
@@ -3378,27 +3234,18 @@ export default function ClientRegistration({
                     setDraftSearch('');
                     setActiveView('form');
                   }}
-                  style={{
-                    padding: '0.5rem 1.2rem',
-                    background: 'var(--accent-color)',
-                    color: '#fff',
-                    border: 'none',
-                    borderRadius: '6px',
-                    fontWeight: 600,
-                    fontSize: '0.85rem',
-                    cursor: 'pointer'
-                  }}
+                  className="crm-saas-btn-primary px-5 py-2 text-sm cursor-pointer"
                 >
                   Fill Lead Registration Form
                 </button>
               </div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 350px)', minHeight: 380, border: '1px solid var(--border-light)', borderRadius: '8px' }}>
-                  <table style={{ width: draftWidths.getTotalTableWidth(), minWidth: '100%', tableLayout: 'fixed', borderCollapse: 'separate', borderSpacing: 0, textAlign: 'left', fontSize: '0.88rem' }}>
-                    <thead style={{ position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)' }}>
-                      <tr style={{ background: 'var(--bg-primary)', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)' }}>
-                        {[['company', 'Business / Lead Name'], ['contact', 'Contact Person & Phone'], ['location', 'City / State'], ['missing', 'Missing Information'], ['saved', 'Last Saved'], ['actor', 'Saved By'], ['actions', 'Actions']].map(([key, label]) => <th key={key} style={{ padding: '0.75rem 1rem', fontWeight: 600, position: 'sticky', top: 0, zIndex: 10, width: draftWidths.colWidths[key], backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
+              <div className="flex flex-col gap-3">
+                <div className="overflow-auto max-h-[calc(100vh-350px)] min-h-[380px] border border-solid border-line rounded-xl">
+                  <table className="min-w-full table-fixed border-separate border-spacing-0 text-left text-sm" style={{ width: draftWidths.getTotalTableWidth() }}>
+                    <thead className="sticky top-0 z-10 bg-surface">
+                      <tr className="bg-raised border-0 border-b border-solid border-line text-muted">
+                        {[['company', 'Business / Lead Name'], ['contact', 'Contact Person & Phone'], ['location', 'City / State'], ['missing', 'Missing Information'], ['saved', 'Last Saved'], ['actor', 'Saved By'], ['actions', 'Actions']].map(([key, label]) => <th key={key} className="py-3 px-4 font-semibold sticky top-0 z-10 bg-raised border-0 border-b border-solid border-line text-muted" style={{ width: draftWidths.colWidths[key] }}>
                           {label}<ColumnResizer colKey={key} isResizing={draftWidths.resizingCol === key} onResizeStart={draftWidths.handleResizeStart} onReset={draftWidths.resetColWidth} />
                         </th>)}
                       </tr>
@@ -3412,68 +3259,56 @@ export default function ClientRegistration({
                         if (!draft.email) missing.push('Email');
 
                         return (
-                          <tr key={draft.id} style={{ borderBottom: '1px solid var(--border-light)', background: 'var(--bg-surface)' }}>
-                            <td style={{ padding: '0.75rem 1rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                          <tr key={draft.id} className="bg-surface hover:bg-raised transition-colors">
+                            <td className="py-3 px-4 font-semibold text-ink border-0 border-b border-solid border-line">
+                              <div className="flex items-center gap-1.5 flex-wrap">
                                 <span>{draft.company || draft.name || 'Unnamed Client'}</span>
                                 {draft.lead_ref_id && (
-                                  <span style={{ fontSize: '0.7rem', padding: '0.1rem 0.35rem', borderRadius: '3px', background: 'var(--bg-primary)', color: 'var(--text-secondary)', fontFamily: 'monospace' }}>
+                                  <span className="text-[0.7rem] px-1.5 py-0.5 rounded bg-raised text-muted font-mono tabular-nums">
                                     #{draft.lead_ref_id}
                                   </span>
                                 )}
                               </div>
                               {draft.business_gst && (
-                                <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 400, marginTop: '2px' }}>
+                                <span className="block text-xs text-muted font-normal mt-0.5 tabular-nums">
                                   GST: {draft.business_gst}
                                 </span>
                               )}
                             </td>
-                            <td style={{ padding: '0.75rem 1rem', color: 'var(--text-primary)' }}>
+                            <td className="py-3 px-4 text-ink border-0 border-b border-solid border-line">
                               <div>{draft.name || '-'}</div>
-                              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{draft.phone || '-'}</div>
+                              <div className="text-xs text-muted tabular-nums">{draft.phone || '-'}</div>
                             </td>
-                            <td style={{ padding: '0.75rem 1rem', color: 'var(--text-secondary)' }}>
+                            <td className="py-3 px-4 text-muted border-0 border-b border-solid border-line">
                               {[draft.city_name, draft.state_name].filter(Boolean).join(', ') || '-'}
                             </td>
-                            <td style={{ padding: '0.75rem 1rem' }}>
+                            <td className="py-3 px-4 border-0 border-b border-solid border-line">
                               {missing.length > 0 ? (
-                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.25rem' }}>
+                                <div className="flex flex-wrap gap-1">
                                   {missing.map(m => (
-                                    <span key={m} style={{ fontSize: '0.7rem', padding: '0.1rem 0.4rem', borderRadius: '4px', background: '#fef3c7', color: '#92400e', fontWeight: 600, border: '1px solid #fde68a' }}>
+                                    <span key={m} className="text-[0.7rem] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-700 dark:text-amber-300 font-semibold border border-solid border-amber-500/30">
                                       {m}
                                     </span>
                                   ))}
                                 </div>
                               ) : (
-                                <span style={{ fontSize: '0.75rem', color: '#059669', fontWeight: 600 }}>All Core Info Filled</span>
+                                <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">All Core Info Filled</span>
                               )}
                             </td>
-                            <td style={{ padding: '0.75rem 1rem', color: 'var(--text-secondary)', fontSize: '0.82rem' }}>
+                            <td className="py-3 px-4 text-muted text-xs border-0 border-b border-solid border-line tabular-nums">
                               {draft.updated_at || draft.created_at ? (
                                 new Date(draft.updated_at || draft.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'short', timeStyle: 'short' })
                               ) : '-'}
                             </td>
-                            <td style={{ padding: '0.75rem 1rem', color: 'var(--text-secondary)', fontSize: '0.82rem' }}>
+                            <td className="py-3 px-4 text-muted text-xs border-0 border-b border-solid border-line">
                               {draft.entry_by || draft.created_by || '-'}
                             </td>
-                            <td style={{ padding: '0.75rem 1rem', textAlign: 'center' }}>
-                              <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center' }}>
+                            <td className="py-3 px-4 text-center border-0 border-b border-solid border-line">
+                              <div className="flex gap-2 justify-center">
                                 <button
                                   type="button"
                                   onClick={() => handleResumeDraft(draft)}
-                                  style={{
-                                    padding: '0.35rem 0.75rem',
-                                    background: 'var(--accent-color)',
-                                    color: '#fff',
-                                    border: 'none',
-                                    borderRadius: '5px',
-                                    fontSize: '0.8rem',
-                                    fontWeight: 600,
-                                    cursor: 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '0.3rem'
-                                  }}
+                                  className="crm-saas-btn-primary px-3 py-1.5 text-xs cursor-pointer flex items-center gap-1"
                                   title="Resume & Complete Registration"
                                 >
                                   <Edit3 size={13} /> Complete &amp; Register
@@ -3481,19 +3316,7 @@ export default function ClientRegistration({
                                 <button
                                   type="button"
                                   onClick={() => { setDeleteDraft(draft); setDeleteReason(''); }}
-                                  style={{
-                                    padding: '0.35rem 0.65rem',
-                                    background: '#fee2e2',
-                                    color: '#b91c1c',
-                                    border: '1px solid #fca5a5',
-                                    borderRadius: '5px',
-                                    fontSize: '0.8rem',
-                                    fontWeight: 600,
-                                    cursor: 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '0.3rem'
-                                  }}
+                                  className="px-2.5 py-1.5 bg-red-500/10 hover:bg-red-500/20 text-red-700 dark:text-red-300 border border-solid border-red-500/35 rounded-lg text-xs font-semibold cursor-pointer flex items-center gap-1 transition-colors"
                                   title="Delete Draft"
                                 >
                                   <Trash2 size={13} />
@@ -3569,68 +3392,58 @@ export default function ClientRegistration({
               </div>
             )}
 
-            {/* Real-Time Compact Sticky Duplicate Alert Banner */}
+        {/* Real-Time Compact Sticky Duplicate Alert Banner */}
         {duplicateInfo && (
-          <div style={{
-            position: 'sticky',
-            top: '0.35rem',
-            zIndex: 30,
-            backgroundColor: duplicateInfo.isRegisteredReport ? '#fff1f2' : '#fef2f2',
-            border: `1.5px solid ${duplicateInfo.isRegisteredReport ? '#fecdd3' : '#fecaca'}`,
-            borderRadius: '10px',
-            padding: '0.6rem 0.9rem',
-            marginBottom: '1rem',
-            boxShadow: '0 6px 16px -4px rgba(15, 23, 42, 0.14)',
-            display: 'flex',
-            alignItems: 'flex-start',
-            gap: '0.65rem'
-          }}>
-            <AlertTriangle size={18} color={duplicateInfo.isRegisteredReport ? '#be123c' : '#ef4444'} style={{ flexShrink: 0, marginTop: '2px' }} />
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontWeight: 800, fontSize: '0.84rem', color: duplicateInfo.isRegisteredReport ? '#9f1239' : '#b91c1c', display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', lineHeight: 1.3 }}>
+          <div className={`sticky top-1.5 z-30 rounded-xl px-3.5 py-2.5 mb-4 shadow-md flex items-start gap-2.5 border border-solid ${
+            duplicateInfo.isRegisteredReport
+              ? 'bg-rose-500/10 border-rose-500/40'
+              : 'bg-red-500/10 border-red-500/35'
+          }`}>
+            <AlertTriangle size={18} className={`shrink-0 mt-0.5 ${duplicateInfo.isRegisteredReport ? 'text-rose-600 dark:text-rose-400' : 'text-red-600 dark:text-red-400'}`} />
+            <div className="flex-1 min-w-0">
+              <div className={`font-extrabold text-xs sm:text-sm flex items-center gap-2 flex-wrap leading-snug ${duplicateInfo.isRegisteredReport ? 'text-rose-700 dark:text-rose-300' : 'text-red-700 dark:text-red-300'}`}>
                 <span>{duplicateInfo.isRegisteredReport ? '🚨 ALREADY REGISTERED IN LEAD REGISTERED REPORT!' : '⚠️ Duplicate Lead Found in Database!'}</span>
                 {duplicateInfo.lead_ref_id && (
-                  <span style={{ fontSize: '0.73rem', padding: '0.08rem 0.42rem', borderRadius: '4px', backgroundColor: '#fee2e2', color: duplicateInfo.isRegisteredReport ? '#9f1239' : '#991b1b', fontFamily: 'monospace', fontWeight: 700 }}>
+                  <span className="text-xs px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-700 dark:text-rose-300 font-mono font-bold tabular-nums">
                     #{duplicateInfo.lead_ref_id}
                   </span>
                 )}
               </div>
-              <div style={{ fontSize: '0.78rem', color: '#1e293b', marginTop: '0.2rem', lineHeight: 1.35 }}>
-                Matching <strong>{duplicateInfo.matchedOn}</strong> (<code>{duplicateInfo.matchVal}</code>) • <strong>{duplicateInfo.company || duplicateInfo.name || 'Unnamed Lead'}</strong>{duplicateInfo.name && duplicateInfo.company ? ` (${duplicateInfo.name})` : ''} • Status: <strong style={{ color: duplicateInfo.isRegisteredReport ? '#be123c' : '#991b1b' }}>{duplicateInfo.status || 'Active'}</strong>
+              <div className="text-xs text-ink mt-1 leading-snug tabular-nums">
+                Matching <strong>{duplicateInfo.matchedOn}</strong> (<code>{duplicateInfo.matchVal}</code>) • <strong>{duplicateInfo.company || duplicateInfo.name || 'Unnamed Lead'}</strong>{duplicateInfo.name && duplicateInfo.company ? ` (${duplicateInfo.name})` : ''} • Status: <strong className={duplicateInfo.isRegisteredReport ? 'text-rose-700 dark:text-rose-300' : 'text-red-700 dark:text-red-300'}>{duplicateInfo.status || 'Active'}</strong>
               </div>
 
               {/* Ownership & Assignment Meta Badges */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginTop: '0.35rem', flexWrap: 'wrap', fontSize: '0.72rem' }}>
-                <span style={{ padding: '0.12rem 0.45rem', borderRadius: '5px', backgroundColor: '#ffffff', border: '1px solid #fecdd3', color: '#475569' }}>
-                  👤 <strong>Created:</strong> <span style={{ color: '#0f172a', fontWeight: 600 }}>{duplicateInfo.created_by}</span>
+              <div className="flex items-center gap-1.5 mt-1.5 flex-wrap text-xs">
+                <span className="px-2 py-0.5 rounded-md bg-surface border border-solid border-rose-500/30 text-muted">
+                  👤 <strong>Created:</strong> <span className="text-ink font-semibold">{duplicateInfo.created_by}</span>
                 </span>
-                <span style={{ padding: '0.12rem 0.45rem', borderRadius: '5px', backgroundColor: '#ffffff', border: '1px solid #fecdd3', color: '#475569' }}>
-                  ✍️ <strong>Entry:</strong> <span style={{ color: '#0f172a', fontWeight: 600 }}>{duplicateInfo.entry_by}</span>
+                <span className="px-2 py-0.5 rounded-md bg-surface border border-solid border-rose-500/30 text-muted">
+                  ✍️ <strong>Entry:</strong> <span className="text-ink font-semibold">{duplicateInfo.entry_by}</span>
                 </span>
-                <span style={{ padding: '0.12rem 0.45rem', borderRadius: '5px', backgroundColor: '#ffffff', border: '1px solid #fecdd3', color: '#475569' }}>
-                  🎯 <strong>Assigned:</strong> <span style={{ color: '#9f1239', fontWeight: 700 }}>{duplicateInfo.assigned_to}</span>
+                <span className="px-2 py-0.5 rounded-md bg-surface border border-solid border-rose-500/30 text-muted">
+                  🎯 <strong>Assigned:</strong> <span className="text-rose-700 dark:text-rose-300 font-bold">{duplicateInfo.assigned_to}</span>
                 </span>
               </div>
             </div>
           </div>
         )}
         
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           {/* GROUP 1: Lead Info */}
-          <div style={{ border: '1px solid var(--border-light)', borderRadius: '8px', overflow: 'visible', position: 'relative', zIndex: 10 }}>
-            <button type="button" onClick={() => toggleSection('leadInfo')} style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1rem', background: 'var(--bg-primary)', border: 'none', cursor: 'pointer', fontWeight: 600, color: 'var(--text-primary)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}><FileText size={18} /> 01 - Lead Information</div>
-              {expandedSections.leadInfo ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
+          <div className="border border-solid border-line rounded-xl overflow-visible relative z-10">
+            <button type="button" onClick={() => toggleSection('leadInfo')} className="w-full flex justify-between items-center p-4 bg-raised hover:bg-surface border-0 rounded-t-xl cursor-pointer font-semibold text-ink transition-colors">
+              <div className="flex items-center gap-2"><FileText size={18} className="text-accent" /> 01 - Lead Information</div>
+              {expandedSections.leadInfo ? <ChevronUp size={20} className="text-muted" /> : <ChevronDown size={20} className="text-muted" />}
             </button>
             {expandedSections.leadInfo && (
-              <div style={{ padding: '1.5rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', background: 'var(--bg-surface)' }}>
+              <div className="p-6 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4 bg-surface rounded-b-xl">
                 {renderInput('Lead Date', 'lead_date', 'date', true)}
 
                 {(!clientFormFields?.our_company || clientFormFields.our_company.enabled !== false) && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                      {clientFormFields?.our_company?.label || 'Our Company Name'} <span style={{color: 'red'}}>*</span>
+                  <div className="flex flex-col gap-1">
+                    <label className="text-sm text-muted font-medium">
+                      {clientFormFields?.our_company?.label || 'Our Company Name'} <span className="text-red-500">*</span>
                     </label>
                     <UniversalBranchSelect
                       name="our_company"
@@ -3639,8 +3452,8 @@ export default function ClientRegistration({
                       branches={availableBranches}
                       placeholder="Select Company / Branch"
                       triggerStyle={{
-                        borderRadius: '6px',
-                        border: '1px solid var(--border-light)',
+                        borderRadius: '10px',
+                        border: '1px solid var(--border-strong)',
                         padding: '0.5rem 0.75rem',
                         minHeight: '38px',
                         fontSize: '0.86rem'
@@ -3650,16 +3463,16 @@ export default function ClientRegistration({
                 )}
 
                 {(!clientFormFields?.source || clientFormFields.source.enabled !== false) && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                      {clientFormFields?.source?.label || 'Lead Source'} {Boolean(clientFormFields?.source?.required) && <span style={{color: 'red'}}>*</span>}
+                  <div className="flex flex-col gap-1">
+                    <label className="text-sm text-muted font-medium">
+                      {clientFormFields?.source?.label || 'Lead Source'} {Boolean(clientFormFields?.source?.required) && <span className="text-red-500">*</span>}
                     </label>
                     <select 
                       name="source" 
                       value={formData.source} 
                       onChange={handleChange} 
                       required={Boolean(clientFormFields?.source?.required)}
-                      style={{ padding: '0.6rem 0.8rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.9rem' }}
+                      className="crm-saas-input px-3 py-2 text-sm"
                     >
                       <option value="">Select Lead Source</option>
                       {sources.map(src => (
@@ -3673,9 +3486,9 @@ export default function ClientRegistration({
 
                 {/* Lead Entry By - Custom Search & Dropdown (Top Manual Entry Allowed) */}
                 {(!clientFormFields?.entry_by || clientFormFields.entry_by.enabled !== false) && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                      {clientFormFields?.entry_by?.label || 'Lead Entry By'} {Boolean(clientFormFields?.entry_by?.required) && <span style={{color: 'red'}}>*</span>}
+                  <div className="flex flex-col gap-1">
+                    <label className="text-sm text-muted font-medium">
+                      {clientFormFields?.entry_by?.label || 'Lead Entry By'} {Boolean(clientFormFields?.entry_by?.required) && <span className="text-red-500">*</span>}
                     </label>
                     <SearchableEntryByDropdown
                       value={formData.entry_by || ''}
@@ -3687,9 +3500,9 @@ export default function ClientRegistration({
 
                 {/* Assigned To Row - Strict Custom Search & Dropdown ONLY (No Manual Option) */}
                 {(!clientFormFields?.assigned_to || clientFormFields.assigned_to.enabled !== false) && (
-                  <div className="form-group" style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                      {clientFormFields?.assigned_to?.label || 'Assign To (Agent)'} {Boolean(clientFormFields?.assigned_to?.required) && <span style={{color: 'red'}}>*</span>}
+                  <div className="form-group flex flex-col gap-1">
+                    <label className="text-sm text-muted font-medium">
+                      {clientFormFields?.assigned_to?.label || 'Assign To (Agent)'} {Boolean(clientFormFields?.assigned_to?.required) && <span className="text-red-500">*</span>}
                     </label>
                     <SearchableAssignToDropdown
                       value={formData.assigned_to || ''}
@@ -3700,16 +3513,16 @@ export default function ClientRegistration({
                 )}
 
                 {(!clientFormFields?.status || clientFormFields.status.enabled !== false) && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                      {clientFormFields?.status?.label || 'Client Status'} {Boolean(clientFormFields?.status?.required) && <span style={{color: 'red'}}>*</span>}
+                  <div className="flex flex-col gap-1">
+                    <label className="text-sm text-muted font-medium">
+                      {clientFormFields?.status?.label || 'Client Status'} {Boolean(clientFormFields?.status?.required) && <span className="text-red-500">*</span>}
                     </label>
                     <select 
                       name="status" 
                       value={formData.status} 
                       onChange={handleChange} 
                       required={Boolean(clientFormFields?.status?.required)}
-                      style={{ padding: '0.6rem 0.8rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.9rem' }}
+                      className="crm-saas-input px-3 py-2 text-sm"
                     >
                       {clientStatuses.map(st => (
                         <option key={st} value={st}>{st}</option>
@@ -3719,16 +3532,16 @@ export default function ClientRegistration({
                 )}
 
                 {(!clientFormFields?.priority || clientFormFields.priority.enabled !== false) && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                      {clientFormFields?.priority?.label || 'Lead Priority Type'} {Boolean(clientFormFields?.priority?.required) && <span style={{color: 'red'}}>*</span>}
+                  <div className="flex flex-col gap-1">
+                    <label className="text-sm text-muted font-medium">
+                      {clientFormFields?.priority?.label || 'Lead Priority Type'} {Boolean(clientFormFields?.priority?.required) && <span className="text-red-500">*</span>}
                     </label>
                     <select 
                       name="priority" 
                       value={formData.priority} 
                       onChange={handleChange} 
                       required={Boolean(clientFormFields?.priority?.required)}
-                      style={{ padding: '0.6rem 0.8rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.9rem' }}
+                      className="crm-saas-input px-3 py-2 text-sm"
                     >
                       <option value="">Select Priority</option>
                       {priorities.map(p => (
@@ -3742,25 +3555,25 @@ export default function ClientRegistration({
           </div>
 
           {/* GROUP 2: Business Info */}
-          <div style={{ border: '1px solid var(--border-light)', borderRadius: '8px', overflow: 'hidden' }}>
-            <button type="button" onClick={() => toggleSection('businessInfo')} style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1rem', background: 'var(--bg-primary)', border: 'none', cursor: 'pointer', fontWeight: 600, color: 'var(--text-primary)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}><Briefcase size={18} /> 02 - Business Details</div>
-              {expandedSections.businessInfo ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
+          <div className="border border-solid border-line rounded-xl overflow-hidden">
+            <button type="button" onClick={() => toggleSection('businessInfo')} className="w-full flex justify-between items-center p-4 bg-raised hover:bg-surface border-0 cursor-pointer font-semibold text-ink transition-colors">
+              <div className="flex items-center gap-2"><Briefcase size={18} className="text-accent" /> 02 - Business Details</div>
+              {expandedSections.businessInfo ? <ChevronUp size={20} className="text-muted" /> : <ChevronDown size={20} className="text-muted" />}
             </button>
             {expandedSections.businessInfo && (
-              <div style={{ padding: '1.5rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', background: 'var(--bg-surface)' }}>
+              <div className="p-6 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4 bg-surface">
                 {renderInput('Business Name', 'company', 'text', true)}
                 {(!clientFormFields?.business_type || clientFormFields.business_type.enabled !== false) && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                      {clientFormFields?.business_type?.label || 'Business Type'} {Boolean(clientFormFields?.business_type?.required) && <span style={{color: 'red'}}>*</span>}
+                  <div className="flex flex-col gap-1">
+                    <label className="text-sm text-muted font-medium">
+                      {clientFormFields?.business_type?.label || 'Business Type'} {Boolean(clientFormFields?.business_type?.required) && <span className="text-red-500">*</span>}
                     </label>
                     <select 
                       name="business_type" 
                       value={formData.business_type} 
                       onChange={handleChange} 
                       required={Boolean(clientFormFields?.business_type?.required)}
-                      style={{ padding: '0.6rem 0.8rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.9rem' }}
+                      className="crm-saas-input px-3 py-2 text-sm"
                     >
                       <option value="">Select Business Type</option>
                       {businessTypes.map(bt => (
@@ -3786,13 +3599,13 @@ export default function ClientRegistration({
           </div>
 
           {/* GROUP 3: Contact Person 1 */}
-          <div style={{ border: '1px solid var(--border-light)', borderRadius: '8px', overflow: 'hidden' }}>
-            <button type="button" onClick={() => toggleSection('cp1')} style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1rem', background: 'var(--bg-primary)', border: 'none', cursor: 'pointer', fontWeight: 600, color: 'var(--text-primary)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}><User size={18} /> 03 - Contact Person 1 (Primary)</div>
-              {expandedSections.cp1 ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
+          <div className="border border-solid border-line rounded-xl overflow-hidden">
+            <button type="button" onClick={() => toggleSection('cp1')} className="w-full flex justify-between items-center p-4 bg-raised hover:bg-surface border-0 cursor-pointer font-semibold text-ink transition-colors">
+              <div className="flex items-center gap-2"><User size={18} className="text-accent" /> 03 - Contact Person 1 (Primary)</div>
+              {expandedSections.cp1 ? <ChevronUp size={20} className="text-muted" /> : <ChevronDown size={20} className="text-muted" />}
             </button>
             {expandedSections.cp1 && (
-              <div style={{ padding: '1.5rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', background: 'var(--bg-surface)' }}>
+              <div className="p-6 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4 bg-surface">
                 {renderInput('Name', 'name', 'text', true)}
                 {renderInput('Mobile Number 1', 'phone', 'text', true)}
                 {renderInput('Mobile Number 2', 'cp1_mobile_2')}
@@ -3805,13 +3618,13 @@ export default function ClientRegistration({
           </div>
 
           {/* GROUP 4: Contact Person 2 */}
-          <div style={{ border: '1px solid var(--border-light)', borderRadius: '8px', overflow: 'hidden' }}>
-            <button type="button" onClick={() => toggleSection('cp2')} style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1rem', background: 'var(--bg-primary)', border: 'none', cursor: 'pointer', fontWeight: 600, color: 'var(--text-primary)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}><User size={18} /> 04 - Contact Person 2</div>
-              {expandedSections.cp2 ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
+          <div className="border border-solid border-line rounded-xl overflow-hidden">
+            <button type="button" onClick={() => toggleSection('cp2')} className="w-full flex justify-between items-center p-4 bg-raised hover:bg-surface border-0 cursor-pointer font-semibold text-ink transition-colors">
+              <div className="flex items-center gap-2"><User size={18} className="text-accent" /> 04 - Contact Person 2</div>
+              {expandedSections.cp2 ? <ChevronUp size={20} className="text-muted" /> : <ChevronDown size={20} className="text-muted" />}
             </button>
             {expandedSections.cp2 && (
-              <div style={{ padding: '1.5rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', background: 'var(--bg-surface)' }}>
+              <div className="p-6 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4 bg-surface">
                 {renderInput('Name', 'cp2_name')}
                 {renderInput('Mobile Number 1', 'cp2_mobile_1')}
                 {renderInput('Mobile Number 2', 'cp2_mobile_2')}
@@ -3824,13 +3637,13 @@ export default function ClientRegistration({
           </div>
 
           {/* GROUP 5: Contact Person 3 */}
-          <div style={{ border: '1px solid var(--border-light)', borderRadius: '8px', overflow: 'hidden' }}>
-            <button type="button" onClick={() => toggleSection('cp3')} style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1rem', background: 'var(--bg-primary)', border: 'none', cursor: 'pointer', fontWeight: 600, color: 'var(--text-primary)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}><User size={18} /> 05 - Contact Person 3</div>
-              {expandedSections.cp3 ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
+          <div className="border border-solid border-line rounded-xl overflow-hidden">
+            <button type="button" onClick={() => toggleSection('cp3')} className="w-full flex justify-between items-center p-4 bg-raised hover:bg-surface border-0 cursor-pointer font-semibold text-ink transition-colors">
+              <div className="flex items-center gap-2"><User size={18} className="text-accent" /> 05 - Contact Person 3</div>
+              {expandedSections.cp3 ? <ChevronUp size={20} className="text-muted" /> : <ChevronDown size={20} className="text-muted" />}
             </button>
             {expandedSections.cp3 && (
-              <div style={{ padding: '1.5rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', background: 'var(--bg-surface)' }}>
+              <div className="p-6 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4 bg-surface">
                 {renderInput('Name', 'cp3_name')}
                 {renderInput('Mobile Number 1', 'cp3_mobile_1')}
                 {renderInput('Mobile Number 2', 'cp3_mobile_2')}
@@ -3843,18 +3656,18 @@ export default function ClientRegistration({
           </div>
 
           {/* GROUP 6: Location */}
-          <div style={{ border: '1px solid var(--border-light)', borderRadius: '8px', overflow: 'hidden' }}>
-            <button type="button" onClick={() => toggleSection('location')} style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1rem', background: 'var(--bg-primary)', border: 'none', cursor: 'pointer', fontWeight: 600, color: 'var(--text-primary)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}><MapPin size={18} /> 06 - Location Details</div>
-              {expandedSections.location ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
+          <div className="border border-solid border-line rounded-xl overflow-hidden">
+            <button type="button" onClick={() => toggleSection('location')} className="w-full flex justify-between items-center p-4 bg-raised hover:bg-surface border-0 cursor-pointer font-semibold text-ink transition-colors">
+              <div className="flex items-center gap-2"><MapPin size={18} className="text-accent" /> 06 - Location Details</div>
+              {expandedSections.location ? <ChevronUp size={20} className="text-muted" /> : <ChevronDown size={20} className="text-muted" />}
             </button>
             {expandedSections.location && (
-              <div style={{ padding: '1.5rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', background: 'var(--bg-surface)' }}>
+              <div className="p-6 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4 bg-surface">
                 {/* State Dropdown */}
                 {(!clientFormFields?.state_name || clientFormFields.state_name.enabled !== false) && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                      {clientFormFields?.state_name?.label || 'State Name'} {Boolean(clientFormFields?.state_name?.required) && <span style={{color: 'red'}}>*</span>}
+                  <div className="flex flex-col gap-1">
+                    <label className="text-sm text-muted font-medium">
+                      {clientFormFields?.state_name?.label || 'State Name'} {Boolean(clientFormFields?.state_name?.required) && <span className="text-red-500">*</span>}
                     </label>
                     <select
                       name="state_name"
@@ -3864,7 +3677,7 @@ export default function ClientRegistration({
                         const newSt = e.target.value;
                         setFormData(prev => ({ ...prev, state_name: newSt, district_name: '' }));
                       }}
-                      style={{ padding: '0.6rem 0.8rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.9rem', outline: 'none' }}
+                      className="crm-saas-input px-3 py-2 text-sm"
                     >
                       <option value="">Select State / UT ({statesList.length})</option>
                       {statesList.map((st) => (
@@ -3881,9 +3694,9 @@ export default function ClientRegistration({
 
                 {/* District Dropdown */}
                 {(!clientFormFields?.district_name || clientFormFields.district_name.enabled !== false) && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                      {clientFormFields?.district_name?.label || 'District Name'} {Boolean(clientFormFields?.district_name?.required) && <span style={{color: 'red'}}>*</span>}
+                  <div className="flex flex-col gap-1">
+                    <label className="text-sm text-muted font-medium">
+                      {clientFormFields?.district_name?.label || 'District Name'} {Boolean(clientFormFields?.district_name?.required) && <span className="text-red-500">*</span>}
                     </label>
                     <select
                       name="district_name"
@@ -3891,7 +3704,7 @@ export default function ClientRegistration({
                       onChange={handleChange}
                       disabled={!formData.state_name}
                       required={Boolean(clientFormFields?.district_name?.required)}
-                      style={{ padding: '0.6rem 0.8rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: !formData.state_name ? 'var(--bg-secondary)' : 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.9rem', outline: 'none' }}
+                      className={`crm-saas-input px-3 py-2 text-sm ${!formData.state_name ? 'bg-raised opacity-70 cursor-not-allowed' : ''}`}
                     >
                       <option value="">
                         {formData.state_name 
@@ -3912,10 +3725,10 @@ export default function ClientRegistration({
 
                 {renderInput('PIN Code', 'pin_code')}
                 {(!clientFormFields?.city_name || clientFormFields.city_name.enabled !== false) && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
+                  <div className="flex flex-col gap-1">
+                    <label className="text-sm text-muted font-medium">
                       {clientFormFields?.city_name?.label === 'City Name' ? 'Location Name' : (clientFormFields?.city_name?.label || 'Location Name')}{' '}
-                      {Boolean(clientFormFields?.city_name?.required) && <span style={{ color: 'red' }}>*</span>}
+                      {Boolean(clientFormFields?.city_name?.required) && <span className="text-red-500">*</span>}
                     </label>
                     <LocationNameSelect
                       value={formData.city_name || ''}
@@ -3940,7 +3753,7 @@ export default function ClientRegistration({
                 )}
                 {renderInput('Tehsil Name', 'tehsil_name')}
                 {renderInput('Block Name', 'block_name')}
-                <div style={{ gridColumn: '1 / -1' }}>
+                <div className="col-span-full">
                   {renderInput('Full Address', 'address')}
                 </div>
               </div>
@@ -3948,28 +3761,27 @@ export default function ClientRegistration({
           </div>
 
           {/* GROUP 7: Requirements */}
-          <div style={{ border: '1px solid var(--border-light)', borderRadius: '8px', overflow: 'hidden' }}>
-            <button type="button" onClick={() => toggleSection('requirements')} style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1rem', background: 'var(--bg-primary)', border: 'none', cursor: 'pointer', fontWeight: 600, color: 'var(--text-primary)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}><FileText size={18} /> 07 - Requirement & Timeline</div>
-              {expandedSections.requirements ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
+          <div className="border border-solid border-line rounded-xl overflow-hidden">
+            <button type="button" onClick={() => toggleSection('requirements')} className="w-full flex justify-between items-center p-4 bg-raised hover:bg-surface border-0 cursor-pointer font-semibold text-ink transition-colors">
+              <div className="flex items-center gap-2"><FileText size={18} className="text-accent" /> 07 - Requirement & Timeline</div>
+              {expandedSections.requirements ? <ChevronUp size={20} className="text-muted" /> : <ChevronDown size={20} className="text-muted" />}
             </button>
             {expandedSections.requirements && (
-              <div style={{ padding: '1.5rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', background: 'var(--bg-surface)' }}>
-                <div style={{ gridColumn: '1 / -1' }}>
+              <div className="p-6 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4 bg-surface">
+                <div className="col-span-full">
                   {renderInput('Detailed Requirement', 'requirement')}
                 </div>
-                
                 {(!clientFormFields?.investment || clientFormFields.investment.enabled !== false) && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                      {clientFormFields?.investment?.label || 'Investment Size'} {Boolean(clientFormFields?.investment?.required) && <span style={{color: 'red'}}>*</span>}
+                  <div className="flex flex-col gap-1">
+                    <label className="text-sm text-muted font-medium">
+                      {clientFormFields?.investment?.label || 'Investment Size'} {Boolean(clientFormFields?.investment?.required) && <span className="text-red-500">*</span>}
                     </label>
                     <select 
                       name="investment" 
                       value={formData.investment} 
                       onChange={handleChange} 
                       required={Boolean(clientFormFields?.investment?.required)}
-                      style={{ padding: '0.6rem 0.8rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.9rem' }}
+                      className="crm-saas-input px-3 py-2 text-sm"
                     >
                       <option value="">Select Investment</option>
                       <option value="Below 1 Lakh">Below 1 Lakh</option>
@@ -3981,18 +3793,17 @@ export default function ClientRegistration({
                     </select>
                   </div>
                 )}
-                
                 {(!clientFormFields?.buying_timeline || clientFormFields.buying_timeline.enabled !== false) && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                      {clientFormFields?.buying_timeline?.label || 'Buying Timeline'} {Boolean(clientFormFields?.buying_timeline?.required) && <span style={{color: 'red'}}>*</span>}
+                  <div className="flex flex-col gap-1">
+                    <label className="text-sm text-muted font-medium">
+                      {clientFormFields?.buying_timeline?.label || 'Buying Timeline'} {Boolean(clientFormFields?.buying_timeline?.required) && <span className="text-red-500">*</span>}
                     </label>
                     <select 
                       name="buying_timeline" 
                       value={formData.buying_timeline} 
                       onChange={handleChange} 
                       required={Boolean(clientFormFields?.buying_timeline?.required)}
-                      style={{ padding: '0.6rem 0.8rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.9rem' }}
+                      className="crm-saas-input px-3 py-2 text-sm"
                     >
                       <option value="">Select Buying Timeline</option>
                       <option value="Immediate">Immediate</option>
@@ -4010,26 +3821,15 @@ export default function ClientRegistration({
           </div>
 
           {/* Action Buttons: Save Draft vs Final Submit */}
-          <div style={{ marginTop: '1.25rem', display: 'flex', justifyContent: 'flex-end', gap: '1rem', flexWrap: 'wrap' }}>
+          <div className="mt-5 flex justify-end gap-4 flex-wrap">
             {!isEditMode && (
               <button 
                 type="button" 
                 onClick={handleSaveDraft}
                 disabled={isSavingDraft || isSubmitting}
-                style={{ 
-                  padding: '0.75rem 1.5rem', 
-                  backgroundColor: 'var(--bg-primary)', 
-                  color: 'var(--text-primary)', 
-                  border: '1px solid var(--border-light)', 
-                  borderRadius: '8px', 
-                  fontSize: '0.95rem', 
-                  fontWeight: 600, 
-                  cursor: isSavingDraft ? 'not-allowed' : 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.5rem',
-                  boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
-                }}
+                className={`crm-saas-btn-secondary px-6 py-3 text-sm sm:text-base flex items-center gap-2 ${
+                  isSavingDraft ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
+                }`}
               >
                 <Save size={18} />
                 {isSavingDraft ? 'Saving Draft...' : 'Save as Draft (Adhoora Form)'}
@@ -4040,19 +3840,13 @@ export default function ClientRegistration({
               type="submit" 
               disabled={isSubmitting || isSavingDraft || Boolean(!isEditMode && duplicateInfo?.isRegisteredReport && !isRegistrationAdmin)}
               title={(!isEditMode && duplicateInfo?.isRegisteredReport && !isRegistrationAdmin) ? `Duplicate Lead Blocked (#${duplicateInfo.lead_ref_id || duplicateInfo.id})` : undefined}
-              style={{ 
-                padding: '0.75rem 2rem', 
-                backgroundColor: (!isEditMode && duplicateInfo?.isRegisteredReport && !isRegistrationAdmin) ? '#94a3b8' : 'var(--accent-color)', 
-                color: 'white', 
-                border: 'none', 
-                borderRadius: '8px', 
-                fontSize: '1rem', 
-                fontWeight: 600, 
-                cursor: (isSubmitting || isSavingDraft || (!isEditMode && duplicateInfo?.isRegisteredReport && !isRegistrationAdmin)) ? 'not-allowed' : 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem'
-              }}
+              className={`px-8 py-3 rounded-xl border-0 text-white text-base font-semibold flex items-center gap-2 transition-colors ${
+                (!isEditMode && duplicateInfo?.isRegisteredReport && !isRegistrationAdmin)
+                  ? 'bg-slate-400 cursor-not-allowed'
+                  : (isSubmitting || isSavingDraft)
+                    ? 'crm-saas-btn-primary opacity-70 cursor-not-allowed'
+                    : 'crm-saas-btn-primary cursor-pointer'
+              }`}
             >
               <CheckCircle2 size={20} />
               {(!isEditMode && duplicateInfo?.isRegisteredReport && !isRegistrationAdmin)
@@ -4068,53 +3862,52 @@ export default function ClientRegistration({
 
       {/* Bulk Importer Modal */}
       {showImporter && (
-        <div style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', backgroundColor: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(8px)', zIndex: 1000, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '1rem' }}>
-          <div style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '16px', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)', width: '96vw', maxWidth: '1400px', height: '92vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <div className="crm-saas-modal-backdrop z-[1000]">
+          <div className="crm-saas-modal w-[96vw] max-w-[1400px] h-[92vh] flex flex-col overflow-hidden">
             {/* Modal Header */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1rem 1.5rem', borderBottom: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                <Upload size={20} color="var(--accent-color)" />
-                <h3 style={{ margin: 0, fontSize: '1.15rem', color: 'var(--text-primary)', fontWeight: 700 }}>
+            <div className="flex justify-between items-center px-6 py-4 border-0 border-b border-solid border-line bg-raised">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <Upload size={20} className="text-accent shrink-0" />
+                <h3 className="m-0 text-lg text-ink font-bold">
                   CSV / Excel Bulk Importer
                 </h3>
                 {importFile && (
-                  <span style={{ fontSize: '0.75rem', padding: '0.15rem 0.5rem', borderRadius: '4px', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-light)', color: 'var(--text-secondary)' }}>
+                  <span className="text-xs px-2 py-0.5 rounded bg-surface border border-solid border-line text-muted">
                     📄 {importFile.name}
                   </span>
                 )}
               </div>
-              <button onClick={() => setShowImporter(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '0.4rem', borderRadius: '50%', backgroundColor: 'var(--th-bg)' }}><X size={18} color="var(--text-secondary)" /></button>
+              <button type="button" onClick={() => setShowImporter(false)} className="border-0 cursor-pointer p-1.5 rounded-full bg-surface hover:bg-canvas text-muted hover:text-ink transition-colors"><X size={18} /></button>
             </div>
-            
             {/* Progress Bar / Steps */}
-            <div style={{ display: 'flex', justifyContent: 'center', gap: '2rem', padding: '0.75rem', background: 'var(--bg-surface)', borderBottom: '1px solid var(--border-light)', fontSize: '0.85rem' }}>
-              <span style={{ fontWeight: importerStep === 'mapping' ? 700 : 500, color: importerStep === 'mapping' ? 'var(--accent-color)' : 'var(--text-secondary)' }}>
+            <div className="flex justify-center gap-8 py-3 bg-surface border-0 border-b border-solid border-line text-sm">
+              <span className={importerStep === 'mapping' ? 'font-bold text-accent' : 'font-medium text-muted'}>
                 1. Map File Columns
               </span>
-              <span style={{ color: 'var(--text-secondary)' }}>➔</span>
-              <span style={{ fontWeight: importerStep === 'preview' ? 700 : 500, color: importerStep === 'preview' ? 'var(--accent-color)' : 'var(--text-secondary)' }}>
+              <span className="text-muted">➔</span>
+              <span className={`tabular-nums ${importerStep === 'preview' ? 'font-bold text-accent' : 'font-medium text-muted'}`}>
                 2. Full Preview & Verify ({allMappedData.length || csvRows.length} Rows)
               </span>
             </div>
 
             {/* Modal Content */}
-            <div style={{ flex: 1, overflowY: 'auto', padding: '1.25rem', display: 'flex', flexDirection: 'column' }}>
+            <div className="flex-1 overflow-y-auto p-5 flex flex-col">
               {importerStep === 'mapping' ? (
                 <div>
                   {/* Default Data Status Selector (for files without Data Status column) */}
-                  <div style={{ padding: '0.85rem 1rem', background: 'var(--bg-primary)', border: '1.5px solid var(--border-light)', borderRadius: '10px', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
+                  <div className="px-4 py-3.5 bg-raised border border-solid border-line rounded-xl mb-5 flex items-center justify-between flex-wrap gap-3">
                     <div>
-                      <div style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                        🎯 Default Data Status <span style={{ fontSize: '0.75rem', fontWeight: 500, color: 'var(--text-secondary)' }}>(When &quot;Data Status&quot; column is not in CSV)</span>
+                      <div className="font-bold text-sm text-ink flex items-center gap-1.5 flex-wrap">
+                        🎯 Default Data Status <span className="text-xs font-medium text-muted">(When &quot;Data Status&quot; column is not in CSV)</span>
                       </div>
-                      <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
+                      <div className="text-xs text-muted mt-0.5">
                         Decides where records will go: <strong>Saved Drafts</strong> (New Lead Registration queue) or <strong>Report</strong> (Registered)
                       </div>
                     </div>
                     <select
                       value={defaultDataStatus}
                       onChange={(e) => setDefaultDataStatus(e.target.value)}
-                      style={{ padding: '0.5rem 0.85rem', borderRadius: '6px', border: '1.5px solid var(--accent-color)', fontWeight: 600, fontSize: '0.85rem', background: 'var(--bg-surface)', color: 'var(--text-primary)', cursor: 'pointer' }}
+                      className="crm-saas-input px-3.5 py-2 !border-accent font-semibold text-sm cursor-pointer"
                     >
                       <option value="Verified Data">✅ Verified Data (Lead Registered Report)</option>
                       <option value="Partial Confirmed">⏳ Partial Confirmed (Lead Registered Report)</option>
@@ -4122,24 +3915,23 @@ export default function ClientRegistration({
                     </select>
                   </div>
 
-                  <p style={{ margin: '0 0 1rem 0', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
+                  <p className="m-0 mb-4 text-sm text-muted">
                     Select which column from your CSV/Excel file corresponds to each client registration field. If a field matches automatically, we've preselected it for you.
                   </p>
-                  
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', padding: '0.5rem', fontWeight: 600, borderBottom: '2px solid var(--border-light)', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                  <div className="flex flex-col gap-3">
+                    <div className="grid grid-cols-2 p-2 font-semibold border-0 border-b-2 border-solid border-line text-sm text-muted">
                       <span>System Field Name</span>
                       <span>Your File Column Header</span>
                     </div>
                     {IMPORT_FIELDS.map(field => (
-                      <div key={field.key} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', alignItems: 'center', padding: '0.4rem 0.5rem', borderRadius: '6px', borderBottom: '1px solid var(--border-light)', fontSize: '0.9rem' }}>
-                        <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>
-                          {field.label} {field.key === 'phone' && <span style={{ color: 'red' }}>*</span>}
+                      <div key={field.key} className="grid grid-cols-2 items-center py-1.5 px-2 rounded-md border-0 border-b border-solid border-line text-sm">
+                        <span className="font-medium text-ink">
+                          {field.label} {field.key === 'phone' && <span className="text-red-500">*</span>}
                         </span>
                         <select 
                           value={mapping[field.key] || ''} 
                           onChange={(e) => setMapping(prev => ({ ...prev, [field.key]: e.target.value }))}
-                          style={{ padding: '0.4rem', borderRadius: '6px', border: '1px solid var(--border-light)', outline: 'none', background: 'var(--bg-surface)', fontSize: '0.85rem' }}
+                          className="crm-saas-input px-2.5 py-1.5 text-sm"
                         >
                           <option value="">-- Don't Map --</option>
                           {csvHeaders.map(h => (
@@ -4151,131 +3943,96 @@ export default function ClientRegistration({
                   </div>
                 </div>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', flex: 1, gap: '1rem', minHeight: 0 }}>
+                <div className="flex flex-col flex-1 gap-4 min-h-0">
                   {/* Summary Stats Cards: Clean 4-Card System (Non-Repeating Interactive Filters) */}
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem' }}>
+                  <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
                     {/* Card 1: Total Rows in File */}
                     <div 
                       onClick={() => { setPreviewFilterTab('all'); setPreviewPage(1); }}
-                      style={{ 
-                        padding: '0.75rem 1rem', 
-                        borderRadius: '10px', 
-                        background: previewFilterTab === 'all' ? 'var(--nav-active-bg, #eff6ff)' : 'var(--bg-primary)', 
-                        border: `2px solid ${previewFilterTab === 'all' ? 'var(--accent-color, #2563eb)' : 'var(--border-light)'}`, 
-                        boxShadow: previewFilterTab === 'all' ? '0 2px 8px rgba(37,99,235,0.18)' : 'none',
-                        textAlign: 'center',
-                        cursor: 'pointer',
-                        transition: 'all 0.15s'
-                      }}
+                      className={`px-4 py-3 rounded-xl border-2 border-solid text-center cursor-pointer transition-all ${
+                        previewFilterTab === 'all'
+                          ? 'bg-accent/10 border-accent shadow-sm'
+                          : 'bg-raised border-line hover:border-line-strong'
+                      }`}
                     >
-                      <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-primary)' }}>{allMappedData.length}</div>
-                      <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600 }}>📋 Total Rows in File</div>
+                      <div className="text-xl font-extrabold text-ink tabular-nums">{allMappedData.length}</div>
+                      <div className="text-xs text-muted font-semibold">📋 Total Rows in File</div>
                     </div>
 
                     {/* Card 2: 100% Clean Leads */}
                     <div 
                       onClick={() => { setPreviewFilterTab('clean'); setPreviewPage(1); }}
-                      style={{ 
-                        padding: '0.75rem 1rem', 
-                        borderRadius: '10px', 
-                        background: previewFilterTab === 'clean' ? '#d1fae5' : '#ecfdf5', 
-                        border: `2px solid ${previewFilterTab === 'clean' ? '#059669' : '#a7f3d0'}`, 
-                        boxShadow: previewFilterTab === 'clean' ? '0 2px 8px rgba(5,150,105,0.18)' : 'none',
-                        textAlign: 'center',
-                        cursor: 'pointer',
-                        transition: 'all 0.15s'
-                      }}
+                      className={`px-4 py-3 rounded-xl border-2 border-solid text-center cursor-pointer transition-all ${
+                        previewFilterTab === 'clean'
+                          ? 'bg-emerald-500/20 border-emerald-600 shadow-sm'
+                          : 'bg-emerald-500/10 border-emerald-500/30 hover:border-emerald-500/50'
+                      }`}
                     >
-                      <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#047857' }}>{cleanImportData.length}</div>
-                      <div style={{ fontSize: '0.78rem', color: '#065f46', fontWeight: 600 }}>🟢 100% Clean Leads</div>
+                      <div className="text-xl font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums">{cleanImportData.length}</div>
+                      <div className="text-xs text-emerald-700 dark:text-emerald-300 font-semibold">🟢 100% Clean Leads</div>
                     </div>
 
                     {/* Card 3: Potential Matches */}
                     <div 
                       onClick={() => { setPreviewFilterTab('potentialMatches'); setPreviewPage(1); }}
-                      style={{ 
-                        padding: '0.75rem 1rem', 
-                        borderRadius: '10px', 
-                        background: previewFilterTab === 'potentialMatches' ? '#ffedd5' : '#fff7ed', 
-                        border: `2px solid ${previewFilterTab === 'potentialMatches' ? '#ea580c' : '#fed7aa'}`, 
-                        boxShadow: previewFilterTab === 'potentialMatches' ? '0 2px 8px rgba(234,88,12,0.18)' : 'none',
-                        textAlign: 'center',
-                        cursor: 'pointer',
-                        transition: 'all 0.15s'
-                      }}
+                      className={`px-4 py-3 rounded-xl border-2 border-solid text-center cursor-pointer transition-all ${
+                        previewFilterTab === 'potentialMatches'
+                          ? 'bg-orange-500/20 border-orange-600 shadow-sm'
+                          : 'bg-orange-500/10 border-orange-500/30 hover:border-orange-500/50'
+                      }`}
                     >
-                      <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#c2410c' }}>{potentialMatchesImportData.length}</div>
-                      <div style={{ fontSize: '0.78rem', color: '#9a3412', fontWeight: 600 }}>🔍 Potential Matches (50–99%)</div>
+                      <div className="text-xl font-extrabold text-orange-700 dark:text-orange-300 tabular-nums">{potentialMatchesImportData.length}</div>
+                      <div className="text-xs text-orange-700 dark:text-orange-300 font-semibold">🔍 Potential Matches (50–99%)</div>
                     </div>
 
                     {/* Card 4: Blocked Duplicates */}
                     <div 
                       onClick={() => { setPreviewFilterTab('blocked'); setPreviewPage(1); }}
-                      style={{ 
-                        padding: '0.75rem 1rem', 
-                        borderRadius: '10px', 
-                        background: previewFilterTab === 'blocked' ? '#fee2e2' : '#fff1f2', 
-                        border: `2px solid ${previewFilterTab === 'blocked' ? '#e11d48' : '#fecdd3'}`, 
-                        boxShadow: previewFilterTab === 'blocked' ? '0 2px 8px rgba(225,29,72,0.18)' : 'none',
-                        textAlign: 'center',
-                        cursor: 'pointer',
-                        transition: 'all 0.15s'
-                      }}
+                      className={`px-4 py-3 rounded-xl border-2 border-solid text-center cursor-pointer transition-all ${
+                        previewFilterTab === 'blocked'
+                          ? 'bg-rose-500/20 border-rose-600 shadow-sm'
+                          : 'bg-rose-500/10 border-rose-500/30 hover:border-rose-500/50'
+                      }`}
                     >
-                      <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#be123c' }}>{blockedDuplicatesImportData.length}</div>
-                      <div style={{ fontSize: '0.78rem', color: '#9f1239', fontWeight: 600 }}>🚨 Blocked Duplicates</div>
+                      <div className="text-xl font-extrabold text-rose-700 dark:text-rose-300 tabular-nums">{blockedDuplicatesImportData.length}</div>
+                      <div className="text-xs text-rose-700 dark:text-rose-300 font-semibold">🚨 Blocked Duplicates</div>
                     </div>
                   </div>
 
                   {/* Informational Alert Banners (Clean, Non-Repeating) */}
                   {blockedDuplicatesImportData.length > 0 && (
-                    <div style={{ padding: '0.6rem 1rem', background: '#fff1f2', border: '1px solid #fecdd3', borderRadius: '8px', color: '#9f1239', fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <AlertTriangle size={16} color="#e11d48" style={{ flexShrink: 0 }} />
+                    <div className="px-4 py-2.5 bg-rose-500/10 border border-solid border-rose-500/35 rounded-lg text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2 tabular-nums">
+                      <AlertTriangle size={16} className="text-rose-600 dark:text-rose-400 shrink-0" />
                       <span><strong>Notice:</strong> {blockedDuplicatesImportData.length} client(s) are 100% duplicate or already exist in Lead Registered Report and are safely excluded from import.</span>
                     </div>
                   )}
 
                   {potentialMatchesImportData.length > 0 && (
-                    <div style={{ padding: '0.6rem 1rem', background: '#fff7ed', border: '1px solid #fed7aa', borderRadius: '8px', color: '#9a3412', fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <Search size={16} color="#ea580c" style={{ flexShrink: 0 }} />
+                    <div className="px-4 py-2.5 bg-orange-500/10 border border-solid border-orange-500/35 rounded-lg text-orange-700 dark:text-orange-300 text-xs flex items-center gap-2 tabular-nums">
+                      <Search size={16} className="text-orange-600 dark:text-orange-400 shrink-0" />
                       <span><strong>Similarity Notice:</strong> {potentialMatchesImportData.length} row(s) match 50%–99% with existing leads. Click the <strong>Potential Matches</strong> card above to review them before importing.</span>
                     </div>
                   )}
 
                   {/* Compact Toolbar: Live Search & Rows Per Page */}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
-                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                      <Search size={14} style={{ position: 'absolute', left: '0.6rem', color: 'var(--text-secondary)' }} />
+                  <div className="flex justify-between items-center flex-wrap gap-3">
+                    <div className="relative flex items-center">
+                      <Search size={14} className="absolute left-2.5 text-muted pointer-events-none" />
                       <input
                         type="text"
                         value={previewSearch}
                         onChange={(e) => { setPreviewSearch(e.target.value); setPreviewPage(1); }}
                         placeholder="Search in preview..."
-                        style={{
-                          padding: '0.35rem 0.6rem 0.35rem 1.9rem',
-                          fontSize: '0.8rem',
-                          borderRadius: '6px',
-                          border: '1px solid var(--border-light)',
-                          background: 'var(--bg-surface)',
-                          color: 'var(--text-primary)',
-                          width: '240px'
-                        }}
+                        className="crm-saas-input py-1.5 pr-2.5 pl-8 text-xs w-[240px]"
                       />
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                    <div className="flex items-center gap-1.5 text-xs text-muted">
                       <span>Rows:</span>
                       <select
                         value={previewPageSize}
                         onChange={(e) => { setPreviewPageSize(Number(e.target.value)); setPreviewPage(1); }}
-                        style={{
-                          padding: '0.3rem 0.5rem',
-                          borderRadius: '6px',
-                          border: '1px solid var(--border-light)',
-                          background: 'var(--bg-surface)',
-                          color: 'var(--text-primary)',
-                          fontSize: '0.78rem'
-                        }}
+                        className="crm-saas-input px-2 py-1 text-xs tabular-nums"
                       >
                         <option value={20}>20</option>
                         <option value={25}>25</option>
@@ -4288,53 +4045,19 @@ export default function ClientRegistration({
                   </div>
 
                   {/* Full Dynamic Mapped Table */}
-                  <div style={{ 
-                    flex: 1, 
-                    overflow: 'auto', 
-                    border: '1px solid var(--border-light)', 
-                    borderRadius: '8px', 
-                    background: 'var(--bg-surface)',
-                    minHeight: '220px',
-                    maxHeight: 'calc(92vh - 350px)'
-                  }}>
+                  <div className="flex-1 overflow-auto border border-solid border-line rounded-xl bg-surface min-h-[220px] max-h-[calc(92vh-350px)]">
                     {searchedPreviewList.length === 0 ? (
-                      <div style={{ padding: '3rem 1rem', textAlign: 'center', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
+                      <div className="py-12 px-4 text-center text-muted text-sm">
                         No records match your selected filter or search query.
                       </div>
                     ) : (
-                      <table style={{ width: 'max-content', minWidth: '100%', borderCollapse: 'separate', borderSpacing: 0, fontSize: '0.8rem', textAlign: 'left' }}>
-                        <thead style={{ background: 'var(--bg-primary)' }}>
+                      <table className="w-max min-w-full border-separate border-spacing-0 text-xs text-left">
+                        <thead className="bg-raised">
                           <tr>
-                            <th 
-                              className="bulk-preview-sticky-col-1"
-                              style={{ 
-                                padding: '0.6rem 0.3rem', 
-                                fontWeight: 700, 
-                                textAlign: 'center', 
-                                borderBottom: '2px solid var(--border-light)', 
-                                borderRight: '1px solid var(--border-light)' 
-                              }}>#</th>
-                            <th 
-                              className="bulk-preview-sticky-col-2"
-                              style={{ 
-                                padding: '0.6rem 0.5rem', 
-                                fontWeight: 700, 
-                                textAlign: 'center', 
-                                borderBottom: '2px solid var(--border-light)', 
-                                borderRight: '2px solid var(--border-light)' 
-                              }}>Duplication Status %</th>
+                            <th className="bulk-preview-sticky-col-1 py-2.5 px-1.5 font-bold text-center border-0 border-b-2 border-r border-solid border-line bg-raised text-muted">#</th>
+                            <th className="bulk-preview-sticky-col-2 py-2.5 px-2 font-bold text-center border-0 border-b-2 border-r-2 border-solid border-line bg-raised text-muted">Duplication Status %</th>
                             {mappedDisplayFields.map(field => (
-                              <th key={field.key} style={{ 
-                                position: 'sticky',
-                                top: 0,
-                                zIndex: 10,
-                                padding: '0.6rem 0.75rem', 
-                                fontWeight: 700, 
-                                whiteSpace: 'nowrap', 
-                                borderBottom: '2px solid var(--border-light)', 
-                                borderRight: '1px solid var(--border-light)',
-                                background: 'var(--bg-primary)'
-                              }}>
+                              <th key={field.key} className="sticky top-0 z-10 py-2.5 px-3 font-bold whitespace-nowrap border-0 border-b-2 border-r border-solid border-line bg-raised text-muted">
                                 {field.label}
                               </th>
                             ))}
@@ -4343,97 +4066,60 @@ export default function ClientRegistration({
                         <tbody>
                           {paginatedPreviewRows.map((row, idx) => {
                             const isDup = row._isDuplicate;
-                            const rowBg = isDup ? '#fff1f2' : (row._matchScore >= 75 ? '#fff7ed' : (idx % 2 === 0 ? 'var(--bg-surface)' : 'var(--bg-primary)'));
+                            const rowBgClass = isDup
+                              ? 'bg-rose-50 dark:bg-rose-950/60'
+                              : row._matchScore >= 75
+                                ? 'bg-orange-50 dark:bg-orange-950/60'
+                                : idx % 2 === 0
+                                  ? 'bg-surface'
+                                  : 'bg-canvas';
                             return (
                               <tr 
                                 key={idx} 
-                                style={{ 
-                                  backgroundColor: rowBg
-                                }}
+                                className={rowBgClass}
                               >
-                                <td 
-                                  className="bulk-preview-sticky-col-1"
-                                  style={{ 
-                                    padding: '0.5rem 0.3rem', 
-                                    textAlign: 'center', 
-                                    color: 'var(--text-secondary)', 
-                                    fontSize: '0.75rem', 
-                                    fontFamily: 'monospace', 
-                                    backgroundColor: rowBg, 
-                                    borderBottom: '1px solid var(--border-light)', 
-                                    borderRight: '1px solid var(--border-light)' 
-                                  }}>
+                                <td className={`bulk-preview-sticky-col-1 py-2 px-1.5 text-center text-muted text-xs font-mono tabular-nums border-0 border-b border-r border-solid border-line ${rowBgClass}`}>
                                   {row._rowNum || idx + 1}
                                 </td>
-                                <td 
-                                  className="bulk-preview-sticky-col-2"
-                                  style={{ 
-                                    padding: '0.4rem 0.5rem', 
-                                    textAlign: 'left', 
-                                    backgroundColor: rowBg, 
-                                    borderBottom: '1px solid var(--border-light)', 
-                                    borderRight: '2px solid var(--border-light)',
-                                    boxSizing: 'border-box',
-                                    overflow: 'hidden'
-                                  }}>
+                                <td className={`bulk-preview-sticky-col-2 py-1.5 px-2 text-left border-0 border-b border-r-2 border-solid border-line box-border overflow-hidden ${rowBgClass}`}>
                                   {row._isAlreadyInReport ? (
-                                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.2rem' }}>
-                                      <span style={{ fontSize: '0.7rem', fontWeight: 800, padding: '0.15rem 0.5rem', borderRadius: '4px', backgroundColor: '#fee2e2', color: '#be123c', border: '1px solid #fecdd3', whiteSpace: 'nowrap' }}>
+                                    <div className="flex flex-col items-center gap-0.5">
+                                      <span className="text-[0.7rem] font-extrabold px-2 py-0.5 rounded bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-solid border-rose-500/35 whitespace-nowrap">
                                         🚨 100% In Report
                                       </span>
                                       {row._dupReason && (
-                                        <span style={{ fontSize: '0.65rem', color: '#9f1239', fontWeight: 600, maxWidth: '100%', lineHeight: 1.2 }}>
+                                        <span className="text-[0.65rem] text-rose-700 dark:text-rose-300 font-semibold max-w-full leading-tight">
                                           {row._dupReason}
                                         </span>
                                       )}
                                     </div>
                                   ) : isDup ? (
-                                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.2rem' }}>
-                                      <span style={{ fontSize: '0.7rem', fontWeight: 700, padding: '0.15rem 0.5rem', borderRadius: '4px', backgroundColor: '#fef3c7', color: '#92400e', border: '1px solid #fde68a', whiteSpace: 'nowrap' }}>
+                                    <div className="flex flex-col items-center gap-0.5">
+                                      <span className="text-[0.7rem] font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-solid border-amber-500/35 whitespace-nowrap">
                                         ⚠️ 100% Duplicate
                                       </span>
                                       {row._dupReason && (
-                                        <span style={{ fontSize: '0.65rem', color: '#b45309', fontWeight: 500, maxWidth: '100%', lineHeight: 1.2 }}>
+                                        <span className="text-[0.65rem] text-amber-700 dark:text-amber-300 font-medium max-w-full leading-tight">
                                           {row._dupReason}
                                         </span>
                                       )}
                                     </div>
                                   ) : (row._matchScore && row._matchScore >= 50) ? (
-                                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: '0.25rem', width: '100%', maxWidth: '100%', boxSizing: 'border-box', overflow: 'hidden' }}>
+                                    <div className="flex flex-col items-stretch gap-1 w-full max-w-full box-border overflow-hidden">
                                       {/* 1. Header Pill: Match Badge + Location Tag */}
-                                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.3rem', width: '100%', boxSizing: 'border-box' }}>
-                                        <span style={{ 
-                                          fontSize: '0.72rem', 
-                                          fontWeight: 800, 
-                                          padding: '0.18rem 0.55rem', 
-                                          borderRadius: '6px', 
-                                          backgroundColor: row._matchScore >= 95 ? '#fee2e2' : (row._matchScore >= 80 ? '#ffedd5' : '#fef9c3'), 
-                                          color: row._matchScore >= 95 ? '#be123c' : (row._matchScore >= 80 ? '#c2410c' : '#854d0e'), 
-                                          border: `1px solid ${row._matchScore >= 95 ? '#fecdd3' : (row._matchScore >= 80 ? '#fed7aa' : '#fef08a')}`,
-                                          display: 'inline-flex',
-                                          alignItems: 'center',
-                                          gap: '0.3rem',
-                                          whiteSpace: 'nowrap',
-                                          flexShrink: 0,
-                                          boxShadow: '0 1px 2px rgba(0,0,0,0.04)'
-                                        }}>
+                                      <div className="flex items-center justify-between gap-1 w-full box-border">
+                                        <span className={`text-[0.72rem] font-extrabold px-2 py-0.5 rounded-md border border-solid inline-flex items-center gap-1 whitespace-nowrap shrink-0 shadow-xs tabular-nums ${
+                                          row._matchScore >= 95
+                                            ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/35'
+                                            : row._matchScore >= 80
+                                              ? 'bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/35'
+                                              : 'bg-yellow-500/15 text-yellow-700 dark:text-yellow-300 border-yellow-500/35'
+                                        }`}>
                                           {row._matchScore >= 95 ? '🔴' : (row._matchScore >= 80 ? '🟠' : '🟡')} {row._matchScore}% Match
                                         </span>
 
                                         {(row.district_name || row.district || row.state_name || row.state) && (
-                                          <span style={{
-                                            fontSize: '0.62rem',
-                                            fontWeight: 700,
-                                            padding: '0.15rem 0.4rem',
-                                            borderRadius: '4px',
-                                            background: 'var(--bg-primary, #f1f5f9)',
-                                            color: 'var(--text-secondary, #475569)',
-                                            border: '1px solid var(--border-light, #cbd5e1)',
-                                            whiteSpace: 'nowrap',
-                                            overflow: 'hidden',
-                                            textOverflow: 'ellipsis',
-                                            maxWidth: '120px'
-                                          }} title={row.district_name || row.district || row.state_name || row.state}>
+                                          <span className="text-[0.62rem] font-bold px-1.5 py-0.5 rounded bg-raised text-muted border border-solid border-line whitespace-nowrap truncate max-w-[120px]" title={row.district_name || row.district || row.state_name || row.state}>
                                             📍 {row.district_name || row.district || row.state_name || row.state}
                                           </span>
                                         )}
@@ -4444,15 +4130,13 @@ export default function ClientRegistration({
                                         const cleanReason = row._simDetails?.reason || (row._matchReason ? row._matchReason.replace(/^\d+%\s*Similarity:\s*/i, '').replace(/\s*with\s*#\d+.*$/i, '') : '');
                                         if (!cleanReason) return null;
                                         return (
-                                          <div style={{
-                                            fontSize: '0.66rem',
-                                            color: row._matchScore >= 95 ? '#9f1239' : (row._matchScore >= 80 ? '#9a3412' : '#713f12'),
-                                            fontWeight: 600,
-                                            lineHeight: 1.25,
-                                            width: '100%',
-                                            wordBreak: 'break-word',
-                                            overflowWrap: 'break-word'
-                                          }}>
+                                          <div className={`text-[0.66rem] font-semibold leading-tight w-full break-words ${
+                                            row._matchScore >= 95
+                                              ? 'text-rose-700 dark:text-rose-300'
+                                              : row._matchScore >= 80
+                                                ? 'text-orange-700 dark:text-orange-300'
+                                                : 'text-yellow-700 dark:text-yellow-300'
+                                          }`}>
                                             ⚡ {cleanReason}
                                           </div>
                                         );
@@ -4460,58 +4144,33 @@ export default function ClientRegistration({
 
                                       {/* 3. Existing Matched Lead Mini-Card Box */}
                                       {row._matchedRecord && (
-                                        <div style={{
-                                          width: '100%',
-                                          boxSizing: 'border-box',
-                                          backgroundColor: 'rgba(255, 255, 255, 0.75)',
-                                          border: `1px dashed ${row._matchScore >= 95 ? '#fca5a5' : (row._matchScore >= 80 ? '#fdba74' : '#fde047')}`,
-                                          borderRadius: '6px',
-                                          padding: '0.25rem 0.45rem',
-                                          display: 'flex',
-                                          flexDirection: 'column',
-                                          gap: '0.12rem',
-                                          boxShadow: '0 1px 2px rgba(0,0,0,0.02)',
-                                          overflow: 'hidden'
-                                        }}>
-                                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.3rem', width: '100%' }}>
-                                            <span style={{ fontSize: '0.58rem', color: 'var(--text-secondary, #64748b)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.3px', flexShrink: 0 }}>
+                                        <div className={`w-full box-border bg-surface/80 border border-dashed rounded-md px-2 py-1 flex flex-col gap-0.5 shadow-xs overflow-hidden ${
+                                          row._matchScore >= 95
+                                            ? 'border-rose-500/45'
+                                            : row._matchScore >= 80
+                                              ? 'border-orange-500/45'
+                                              : 'border-yellow-500/45'
+                                        }`}>
+                                          <div className="flex items-center justify-between gap-1 w-full">
+                                            <span className="text-[0.58rem] text-muted font-bold uppercase tracking-wide shrink-0">
                                               Existing Lead
                                             </span>
-                                            <span style={{
-                                              fontSize: '0.62rem',
-                                              fontWeight: 800,
-                                              fontFamily: 'monospace',
-                                              color: 'var(--accent-color, #2563eb)',
-                                              background: '#eff6ff',
-                                              padding: '0.05rem 0.35rem',
-                                              borderRadius: '3px',
-                                              border: '1px solid #bfdbfe',
-                                              flexShrink: 0
-                                            }}>
+                                            <span className="text-[0.62rem] font-extrabold font-mono text-accent bg-blue-500/10 px-1.5 py-0.5 rounded border border-solid border-blue-500/30 shrink-0 tabular-nums">
                                               #{row._matchedRecord.lead_ref_id || row._matchedRecord.id}
                                             </span>
                                           </div>
-                                          <div style={{
-                                            fontSize: '0.72rem',
-                                            fontWeight: 700,
-                                            color: 'var(--text-primary, #1e293b)',
-                                            whiteSpace: 'nowrap',
-                                            overflow: 'hidden',
-                                            textOverflow: 'ellipsis',
-                                            width: '100%',
-                                            boxSizing: 'border-box'
-                                          }} title={row._matchedRecord.company || row._matchedRecord.name}>
+                                          <div className="text-[0.72rem] font-bold text-ink truncate w-full box-border" title={row._matchedRecord.company || row._matchedRecord.name}>
                                             🏢 {row._matchedRecord.company || row._matchedRecord.name}
                                           </div>
                                         </div>
                                       )}
                                     </div>
                                   ) : (
-                                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.2rem' }}>
-                                      <span style={{ fontSize: '0.7rem', fontWeight: 700, padding: '0.15rem 0.5rem', borderRadius: '4px', backgroundColor: '#d1fae5', color: '#065f46', border: '1px solid #a7f3d0', whiteSpace: 'nowrap' }}>
+                                    <div className="flex flex-col items-center gap-0.5">
+                                      <span className="text-[0.7rem] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-solid border-emerald-500/35 whitespace-nowrap">
                                         🟢 0% Clean
                                       </span>
-                                      <span style={{ fontSize: '0.65rem', fontWeight: 600, color: row.data_status === 'Saved Drafts' ? 'var(--text-secondary)' : '#059669' }}>
+                                      <span className={`text-[0.65rem] font-semibold ${row.data_status === 'Saved Drafts' ? 'text-muted' : 'text-emerald-600 dark:text-emerald-400'}`}>
                                         {row.data_status || 'Saved Drafts'}
                                       </span>
                                     </div>
@@ -4524,8 +4183,8 @@ export default function ClientRegistration({
                                     if (member) cellVal = member.emp_name || member.email;
                                   }
                                   return (
-                                    <td key={field.key} style={{ padding: '0.5rem 0.75rem', borderBottom: '1px solid var(--border-light)', borderRight: '1px solid var(--border-light)', whiteSpace: 'nowrap', maxWidth: '240px', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                      {cellVal ? String(cellVal) : <span style={{ color: 'var(--text-secondary)', opacity: 0.5 }}>-</span>}
+                                    <td key={field.key} className="py-2 px-3 border-0 border-b border-r border-solid border-line whitespace-nowrap max-w-[240px] truncate text-ink tabular-nums">
+                                      {cellVal ? String(cellVal) : <span className="text-muted opacity-50">-</span>}
                                     </td>
                                   );
                                 })}
@@ -4556,37 +4215,32 @@ export default function ClientRegistration({
             </div>
 
             {/* Modal Footer */}
-            <div style={{ padding: '0.85rem 1.5rem', borderTop: '1px solid var(--border-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--bg-primary)' }}>
+            <div className="px-6 py-3.5 border-0 border-t border-solid border-line flex justify-between items-center bg-raised">
               {importerStep === 'mapping' ? (
                 <>
-                  <button onClick={() => setShowImporter(false)} style={{ padding: '0.5rem 1.25rem', border: '1px solid var(--border-light)', borderRadius: '6px', cursor: 'pointer', background: 'var(--bg-surface)', fontWeight: 500 }}>
+                  <button type="button" onClick={() => setShowImporter(false)} className="crm-saas-btn-secondary px-5 py-2 text-sm cursor-pointer">
                     Cancel
                   </button>
-                  <button onClick={handleProceedToPreview} disabled={isSubmitting} style={{ padding: '0.5rem 1.25rem', border: 'none', borderRadius: '6px', cursor: 'pointer', background: 'var(--accent-color)', color: 'white', fontWeight: 600 }}>
+                  <button type="button" onClick={handleProceedToPreview} disabled={isSubmitting} className="crm-saas-btn-primary px-5 py-2 text-sm cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed">
                     {isSubmitting ? 'Checking duplicates...' : 'Next: Preview & Confirm'}
                   </button>
                 </>
               ) : (
                 <>
-                  <button onClick={() => setImporterStep('mapping')} style={{ padding: '0.5rem 1.25rem', border: '1px solid var(--border-light)', borderRadius: '6px', cursor: 'pointer', background: 'var(--bg-surface)', fontWeight: 600 }}>
+                  <button type="button" onClick={() => setImporterStep('mapping')} className="crm-saas-btn-secondary px-5 py-2 text-sm cursor-pointer">
                     ‹ Back to Mapping
                   </button>
                   <button
+                    type="button"
                     onClick={handleConfirmImport}
                     disabled={isSubmitting || (filteredImportData.length === 0 && blockedDuplicatesImportData.length === 0)}
-                    style={{
-                      padding: '0.5rem 1.5rem',
-                      border: 'none',
-                      borderRadius: '6px',
-                      cursor: (isSubmitting || (filteredImportData.length === 0 && blockedDuplicatesImportData.length === 0)) ? 'not-allowed' : 'pointer',
-                      background: filteredImportData.length > 0 ? '#10b981' : (blockedDuplicatesImportData.length > 0 ? '#d97706' : '#a7f3d0'),
-                      color: 'white',
-                      fontWeight: 700,
-                      fontSize: '0.92rem',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.4rem'
-                    }}
+                    className={`px-6 py-2 border-0 rounded-xl text-white font-bold text-sm flex items-center gap-1.5 tabular-nums transition-colors ${
+                      (isSubmitting || (filteredImportData.length === 0 && blockedDuplicatesImportData.length === 0))
+                        ? 'bg-emerald-500/40 cursor-not-allowed'
+                        : filteredImportData.length > 0
+                          ? 'bg-emerald-600 hover:bg-emerald-700 cursor-pointer'
+                          : 'bg-amber-600 hover:bg-amber-700 cursor-pointer'
+                    }`}
                   >
                     <CheckCircle2 size={18} />
                     {isSubmitting
@@ -4607,60 +4261,24 @@ export default function ClientRegistration({
       {/* Centered In-App Notification / Success Modal */}
       {uploadModal && (
         <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(15, 23, 42, 0.72)',
-            backdropFilter: 'blur(5px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 999999,
-            padding: '1.25rem',
-            animation: 'fadeIn 0.15s ease-out'
-          }}
+          className="crm-saas-modal-backdrop z-[999999] p-5"
           onClick={() => {
             if (uploadModal.onPrimaryClick) uploadModal.onPrimaryClick();
             else setUploadModal(null);
           }}
         >
           <div
-            style={{
-              backgroundColor: 'var(--bg-surface, #ffffff)',
-              borderRadius: '16px',
-              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(0, 0, 0, 0.08)',
-              maxWidth: '460px',
-              width: '100%',
-              padding: '2rem 1.75rem',
-              textAlign: 'center',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: '1rem',
-              position: 'relative'
-            }}
+            className="crm-saas-modal max-w-[460px] w-full py-8 px-7 text-center flex flex-col items-center gap-4 relative"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Close Button */}
             <button
+              type="button"
               onClick={() => {
                 if (uploadModal.onPrimaryClick) uploadModal.onPrimaryClick();
                 else setUploadModal(null);
               }}
-              style={{
-                position: 'absolute',
-                top: '1rem',
-                right: '1rem',
-                background: 'transparent',
-                border: 'none',
-                cursor: 'pointer',
-                color: 'var(--text-secondary, #64748b)',
-                padding: '0.35rem',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderRadius: '6px'
-              }}
+              className="absolute top-4 right-4 bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-1.5 flex items-center justify-center rounded-md transition-colors"
               title="Close"
             >
               <X size={18} />
@@ -4668,154 +4286,98 @@ export default function ClientRegistration({
 
             {/* Icon */}
             {uploadModal.type === 'error' ? (
-              <div
-                style={{
-                  width: '64px',
-                  height: '64px',
-                  borderRadius: '50%',
-                  backgroundColor: '#fee2e2',
-                  color: '#dc2626',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  boxShadow: '0 0 0 8px rgba(239, 68, 68, 0.12)',
-                  marginBottom: '0.25rem'
-                }}
-              >
+              <div className="w-16 h-16 rounded-full bg-red-500/15 text-red-600 dark:text-red-400 flex items-center justify-center ring-8 ring-red-500/10 mb-1">
                 <AlertCircle size={36} strokeWidth={2.3} />
               </div>
             ) : (
-              <div
-                style={{
-                  width: '64px',
-                  height: '64px',
-                  borderRadius: '50%',
-                  backgroundColor: '#dcfce7',
-                  color: '#16a34a',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  boxShadow: '0 0 0 8px rgba(34, 197, 94, 0.15)',
-                  marginBottom: '0.25rem'
-                }}
-              >
+              <div className="w-16 h-16 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center ring-8 ring-emerald-500/10 mb-1">
                 <CheckCircle2 size={36} strokeWidth={2.4} />
               </div>
             )}
 
             {/* Title */}
-            <h3
-              style={{
-                margin: 0,
-                fontSize: '1.35rem',
-                fontWeight: 700,
-                color: 'var(--text-primary, #0f172a)'
-              }}
-            >
+            <h3 className="m-0 text-xl font-bold text-ink">
               {uploadModal.title}
             </h3>
 
             {/* Details Box */}
-            <div
-              style={{
-                width: '100%',
-                backgroundColor: 'var(--bg-subtle, #f8fafc)',
-                border: '1px solid var(--border-light, #e2e8f0)',
-                borderRadius: '10px',
-                padding: '0.9rem 1rem',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.5rem',
-                textAlign: 'left'
-              }}
-            >
+            <div className="w-full bg-raised border border-solid border-line rounded-xl py-3.5 px-4 flex flex-col gap-2 text-left box-border">
               {uploadModal.fileName && (
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.84rem', gap: '0.5rem' }}>
-                  <span style={{ color: 'var(--text-secondary, #64748b)' }}>📄 File Name:</span>
-                  <strong style={{ color: 'var(--text-primary, #0f172a)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '240px' }} title={uploadModal.fileName}>
+                <div className="flex items-center justify-between text-xs sm:text-sm gap-2">
+                  <span className="text-muted">📄 File Name:</span>
+                  <strong className="text-ink truncate max-w-[240px]" title={uploadModal.fileName}>
                     {uploadModal.fileName}
                   </strong>
                 </div>
               )}
               {uploadModal.uploaderName && (
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.84rem' }}>
-                  <span style={{ color: 'var(--text-secondary, #64748b)' }}>👤 Uploaded By:</span>
-                  <strong style={{ color: 'var(--text-primary, #0f172a)' }}>{uploadModal.uploaderName}</strong>
+                <div className="flex items-center justify-between text-xs sm:text-sm">
+                  <span className="text-muted">👤 Uploaded By:</span>
+                  <strong className="text-ink">{uploadModal.uploaderName}</strong>
                 </div>
               )}
               {uploadModal.batchRef && (
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.84rem' }}>
-                  <span style={{ color: 'var(--text-secondary, #64748b)' }}>🏷️ Batch Ref ID:</span>
-                  <strong style={{ fontFamily: 'monospace', color: '#2563eb' }}>{uploadModal.batchRef}</strong>
+                <div className="flex items-center justify-between text-xs sm:text-sm tabular-nums">
+                  <span className="text-muted">🏷️ Batch Ref ID:</span>
+                  <strong className="font-mono text-accent">{uploadModal.batchRef}</strong>
                 </div>
               )}
               {Number(uploadModal.totalRows || 0) > 0 && (
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.84rem' }}>
-                  <span style={{ color: 'var(--text-secondary, #64748b)' }}>📊 Total Rows in File:</span>
-                  <strong style={{ color: 'var(--text-primary, #0f172a)' }}>{Number(uploadModal.totalRows).toLocaleString()} rows</strong>
+                <div className="flex items-center justify-between text-xs sm:text-sm tabular-nums">
+                  <span className="text-muted">📊 Total Rows in File:</span>
+                  <strong className="text-ink">{Number(uploadModal.totalRows).toLocaleString()} rows</strong>
                 </div>
               )}
               {uploadModal.draftsCount > 0 && (
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.9rem' }}>
-                  <span style={{ color: 'var(--text-secondary, #64748b)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                <div className="flex items-center justify-between text-sm tabular-nums">
+                  <span className="text-muted flex items-center gap-1.5">
                     📋 Saved as Drafts:
                   </span>
-                  <strong style={{ color: '#d97706', fontSize: '1rem', fontWeight: 700 }}>
+                  <strong className="text-amber-600 dark:text-amber-400 text-base font-bold">
                     {uploadModal.draftsCount.toLocaleString()} rows
                   </strong>
                 </div>
               )}
               {uploadModal.registeredCount > 0 && (
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.9rem' }}>
-                  <span style={{ color: 'var(--text-secondary, #64748b)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                <div className="flex items-center justify-between text-sm tabular-nums">
+                  <span className="text-muted flex items-center gap-1.5">
                     ✅ Registered in Report:
                   </span>
-                  <strong style={{ color: '#16a34a', fontSize: '1rem', fontWeight: 700 }}>
+                  <strong className="text-emerald-600 dark:text-emerald-400 text-base font-bold">
                     {uploadModal.registeredCount.toLocaleString()} rows
                   </strong>
                 </div>
               )}
               {Number(uploadModal.duplicatesCount || 0) > 0 && (
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.84rem' }}>
-                  <span style={{ color: 'var(--text-secondary, #64748b)' }}>⚠️ Duplicates Skipped:</span>
-                  <strong style={{ color: '#b45309' }}>{Number(uploadModal.duplicatesCount).toLocaleString()} rows</strong>
+                <div className="flex items-center justify-between text-xs sm:text-sm tabular-nums">
+                  <span className="text-muted">⚠️ Duplicates Skipped:</span>
+                  <strong className="text-amber-600 dark:text-amber-400">{Number(uploadModal.duplicatesCount).toLocaleString()} rows</strong>
                 </div>
               )}
               {Number(uploadModal.failedCount || 0) > 0 && (
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.84rem' }}>
-                  <span style={{ color: 'var(--text-secondary, #64748b)' }}>❌ Failed Rows:</span>
-                  <strong style={{ color: '#dc2626' }}>{Number(uploadModal.failedCount).toLocaleString()} rows</strong>
+                <div className="flex items-center justify-between text-xs sm:text-sm tabular-nums">
+                  <span className="text-muted">❌ Failed Rows:</span>
+                  <strong className="text-red-600 dark:text-red-400">{Number(uploadModal.failedCount).toLocaleString()} rows</strong>
                 </div>
               )}
-              <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary, #64748b)', marginTop: '0.2rem', lineHeight: 1.5 }}>
+              <div className="text-xs sm:text-sm text-muted mt-1 leading-relaxed">
                 {uploadModal.message}
               </div>
             </div>
 
             {/* Action Buttons */}
-            <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+            <div className="w-full flex flex-col gap-2">
               <button
+                type="button"
                 onClick={() => {
                   if (uploadModal.onPrimaryClick) uploadModal.onPrimaryClick();
                   else setUploadModal(null);
                 }}
-                style={{
-                  width: '100%',
-                  padding: '0.85rem 1.25rem',
-                  borderRadius: '8px',
-                  border: 'none',
-                  backgroundColor: uploadModal.type === 'error' ? '#ef4444' : '#2563eb',
-                  color: '#ffffff',
-                  fontSize: '0.95rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.5rem',
-                  boxShadow: uploadModal.type === 'error' ? '0 4px 12px rgba(239, 68, 68, 0.25)' : '0 4px 12px rgba(37, 99, 235, 0.25)',
-                  transition: 'all 0.15s ease'
-                }}
+                className={`w-full py-3 px-5 rounded-xl border-0 text-white text-sm font-semibold cursor-pointer flex items-center justify-center gap-2 transition-colors ${
+                  uploadModal.type === 'error'
+                    ? 'bg-red-600 hover:bg-red-700 shadow-md shadow-red-500/20'
+                    : 'crm-saas-btn-primary'
+                }`}
               >
                 {uploadModal.primaryBtnText || 'OK'}
               </button>
@@ -4828,21 +4390,7 @@ export default function ClientRegistration({
                     setSelectedUploadBatchId(targetBatchId);
                     setShowUploadHistory(true);
                   }}
-                  style={{
-                    width: '100%',
-                    padding: '0.65rem 1rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light, #cbd5e1)',
-                    backgroundColor: 'var(--bg-surface, #ffffff)',
-                    color: 'var(--text-primary, #0f172a)',
-                    fontSize: '0.88rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '0.45rem'
-                  }}
+                  className="crm-saas-btn-secondary w-full py-2.5 px-4 text-sm cursor-pointer flex items-center justify-center gap-2"
                 >
                   <History size={16} /> View in Upload History
                 </button>

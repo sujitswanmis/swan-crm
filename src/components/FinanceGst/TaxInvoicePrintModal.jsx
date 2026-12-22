@@ -49,99 +49,60 @@ export default function TaxInvoicePrintModal({ document, gstinProfile, counterpa
     }, 250);
   };
 
+  const statusBadgeCls =
+    document.status === 'PAID'
+      ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-solid border-emerald-500/25'
+      : document.status === 'PARTIALLY_PAID'
+        ? 'bg-amber-500/12 text-amber-700 dark:text-amber-400 border border-solid border-amber-500/25'
+        : document.status === 'CANCELLED' || document.status === 'REVERSED'
+          ? 'bg-rose-500/12 text-rose-700 dark:text-rose-400 border border-solid border-rose-500/25'
+          : 'bg-blue-500/12 text-blue-700 dark:text-blue-400 border border-solid border-blue-500/25';
+
   return (
     <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 9999,
-        background: 'rgba(15, 23, 42, 0.65)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 16,
-      }}
+      className="crm-saas-modal-backdrop z-[9999]"
       onClick={onClose}
     >
       <div
-        style={{
-          background: '#ffffff',
-          width: '100%',
-          maxWidth: 920,
-          maxHeight: '92vh',
-          borderRadius: 14,
-          overflow: 'hidden',
-          display: 'flex',
-          flexDirection: 'column',
-          boxShadow: '0 24px 60px rgba(15, 23, 42, 0.35)',
-        }}
+        className="crm-saas-modal w-full max-w-[920px] max-h-[92vh] overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Action Bar */}
-        <div
-          style={{
-            padding: '12px 18px',
-            background: '#0f172a',
-            color: '#fff',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12,
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <Building2 size={18} />
-            <strong>{meta.label} — {document.doc_number}</strong>
-            <span
-              style={{
-                fontSize: 11,
-                padding: '2px 8px',
-                borderRadius: 999,
-                background: document.status === 'PAID' ? '#16a34a' : '#2563eb',
-              }}
-            >
+        <div className="px-5 py-3.5 bg-surface border-b border-solid border-line flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <Building2 size={18} className="text-accent shrink-0" />
+            <strong className="text-sm font-bold text-ink tabular-nums">
+              {meta.label} — {document.doc_number}
+            </strong>
+            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${statusBadgeCls}`}>
               {document.status}
             </span>
           </div>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={handlePrint}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '7px 14px',
-                borderRadius: 8,
-                border: 'none',
-                background: '#22c55e',
-                color: '#fff',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-0 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[13px] cursor-pointer shadow-xs transition-colors"
             >
               <Printer size={15} /> Print / Save PDF
             </button>
             <button
               type="button"
               onClick={onClose}
-              style={{
-                padding: '7px 10px',
-                borderRadius: 8,
-                border: '1px solid rgba(255,255,255,0.25)',
-                background: 'transparent',
-                color: '#fff',
-                cursor: 'pointer',
-              }}
+              className="crm-saas-btn-secondary inline-flex items-center justify-center p-2 border border-solid border-line-strong text-muted hover:text-ink cursor-pointer"
+              title="Close"
             >
               <X size={16} />
             </button>
           </div>
         </div>
 
-        {/* Printable A4 Sheet */}
-        <div style={{ padding: 24, overflowY: 'auto', color: '#0f172a', fontSize: 13 }}>
-          <div id="spc-gst-invoice-print-sheet">
+        {/* Printable A4 Sheet (White paper preview & standalone print HTML) */}
+        <div className="p-5 overflow-y-auto bg-canvas/70">
+          <div
+            id="spc-gst-invoice-print-sheet"
+            className="bg-white text-slate-900 text-[13px] rounded-xl border border-solid border-slate-200 p-6 shadow-sm tabular-nums"
+          >
             <div className="hdr" style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '2px solid #0f172a', paddingBottom: 12, marginBottom: 14 }}>
               <div>
                 <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: '0.3px' }}>

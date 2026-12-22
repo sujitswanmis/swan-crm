@@ -77,13 +77,14 @@ const AGENT_DIRECTIONS = {
 };
 
 const AGENT_STATUSES = {
-  active: { label: 'Active', color: 'var(--spc-view-success)', background: 'var(--spc-view-success-bg)' },
-  paused: { label: 'Paused', color: 'var(--spc-view-warning)', background: 'var(--spc-view-warning-bg)' },
-  archived: { label: 'Archived', color: 'var(--spc-view-muted)', background: 'var(--spc-view-canvas)' },
+  active: { label: 'Active', badgeClass: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-solid border-emerald-500/25' },
+  paused: { label: 'Paused', badgeClass: 'bg-amber-500/12 text-amber-700 dark:text-amber-400 border border-solid border-amber-500/25' },
+  archived: { label: 'Archived', badgeClass: 'bg-raised text-view-muted border border-solid border-view-border' },
 };
 
 const UNKNOWN_AGENT_STATUS = {
-  label: 'Status unavailable', color: 'var(--spc-view-muted)', background: 'var(--spc-view-canvas)',
+  label: 'Status unavailable',
+  badgeClass: 'bg-raised text-view-muted border border-solid border-view-border',
 };
 
 const EMPTY_AGENT_DATA = {
@@ -373,14 +374,13 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
 
   if (editingId) {
     return (
-      <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-5 sm:p-7 rounded-xl border max-w-[960px]">
+      <div className="crm-saas-card p-5 sm:p-7 max-w-[960px]">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <button
             type="button"
             onClick={() => setEditingId(null)}
             disabled={saving}
-            style={{ color: 'var(--spc-view-muted)' }}
-            className="flex items-center gap-1.5 bg-transparent border-none cursor-pointer text-sm font-semibold hover:opacity-80 disabled:opacity-60"
+            className="flex items-center gap-1.5 bg-transparent border-0 p-0 text-view-muted hover:text-view-text cursor-pointer text-sm font-semibold transition disabled:opacity-60"
           >
             <ArrowLeft size={16} /> Back to AI Agents
           </button>
@@ -390,16 +390,14 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
                 <button
                   type="button"
                   onClick={() => onNavigateTab('aiknowledgebase')}
-                  style={{ borderColor: 'var(--spc-view-border)', color: 'var(--spc-view-text)' }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
+                  className="crm-saas-btn-secondary border border-solid border-view-border inline-flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer"
                 >
                   <BookOpen size={14} /> Manage Knowledge Base <ExternalLink size={12} />
                 </button>
                 <button
                   type="button"
                   onClick={() => onNavigateTab('aiadmin')}
-                  style={{ borderColor: 'var(--spc-view-border)', color: 'var(--spc-view-text)' }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
+                  className="crm-saas-btn-secondary border border-solid border-view-border inline-flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer"
                 >
                   <Cpu size={14} /> Manage AI Models <ExternalLink size={12} />
                 </button>
@@ -408,34 +406,34 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
           </div>
         </div>
 
-        <h3 style={{ color: 'var(--spc-view-text)' }} className="text-lg font-bold m-0 mb-4 break-words">
+        <h3 className="text-lg font-bold text-view-text m-0 mb-4 break-words tracking-tight">
           {editingId === 'new' ? 'Create AI Voice Agent' : `Edit AI Voice Agent: ${form.name}`}
         </h3>
 
         {statusMsg && (
           <div
             role="alert"
-            style={{
-              background: statusMsg.type === 'error' ? 'var(--spc-view-danger-bg)' : 'var(--spc-view-success-bg)',
-              color: 'var(--spc-view-text)',
-            }}
-            className="p-3 rounded-lg text-sm mb-4 font-medium"
+            className={`p-3 rounded-xl border border-solid text-sm mb-4 font-medium ${
+              statusMsg.type === 'error'
+                ? 'bg-red-500/12 text-red-700 dark:text-red-400 border-red-500/25'
+                : 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/25'
+            }`}
           >
             {statusMsg.text}
           </div>
         )}
 
-        <fieldset style={{ borderColor: 'var(--spc-view-border)' }} className="min-w-0 p-4 rounded-xl border mb-5" disabled={saving}>
-          <legend className="px-1 text-sm font-bold">Identity</legend>
-          <div className="flex items-center gap-2 mb-4 text-xs text-muted">
+        <fieldset className="min-w-0 p-4 sm:p-5 rounded-xl border border-solid border-view-border bg-view-surface mb-5" disabled={saving}>
+          <legend className="px-1.5 text-sm font-bold text-view-text">Identity</legend>
+          <div className="flex items-center gap-2 mb-4 text-xs text-view-muted">
             <span>Status</span>
-            <span style={{ color: editingStatus.color, background: editingStatus.background }} className="rounded-full px-2 py-0.5 font-semibold">
+            <span className={`rounded-full px-2.5 py-0.5 font-semibold ${editingStatus.badgeClass}`}>
               {editingStatus.label}
             </span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label htmlFor={`${fieldId}-name`} className="block text-xs font-semibold mb-1.5">Agent Name *</label>
+              <label htmlFor={`${fieldId}-name`} className="block text-xs font-semibold text-view-text mb-1.5">Agent Name *</label>
               <input
                 id={`${fieldId}-name`}
                 value={form.name}
@@ -443,18 +441,16 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
                 aria-invalid={statusMsg?.text === 'Agent name is required.' || undefined}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
                 placeholder="e.g., Swan Product Sales Hindi Agent"
-                style={{ borderColor: 'var(--spc-view-border)' }}
-                className="w-full p-2.5 rounded-lg border bg-canvas text-ink text-sm"
+                className="crm-saas-input border border-solid border-view-border w-full px-3 py-2.5 text-sm"
               />
             </div>
             <div>
-              <label htmlFor={`${fieldId}-direction`} className="block text-xs font-semibold mb-1.5">Direction</label>
+              <label htmlFor={`${fieldId}-direction`} className="block text-xs font-semibold text-view-text mb-1.5">Direction</label>
               <select
                 id={`${fieldId}-direction`}
                 value={form.direction}
                 onChange={(e) => setForm({ ...form, direction: e.target.value })}
-                style={{ borderColor: 'var(--spc-view-border)' }}
-                className="w-full p-2.5 rounded-lg border bg-canvas text-ink text-sm"
+                className="crm-saas-input border border-solid border-view-border w-full px-3 py-2.5 text-sm"
               >
                 <option value="both">Both Incoming &amp; Outgoing</option>
                 <option value="inbound">Incoming Calls Only</option>
@@ -464,17 +460,16 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
           </div>
         </fieldset>
 
-        <fieldset style={{ borderColor: 'var(--spc-view-border)' }} className="min-w-0 p-4 rounded-xl border mb-5" disabled={saving}>
-          <legend className="px-1 text-sm font-bold">Voice</legend>
+        <fieldset className="min-w-0 p-4 sm:p-5 rounded-xl border border-solid border-view-border bg-view-surface mb-5" disabled={saving}>
+          <legend className="px-1.5 text-sm font-bold text-view-text">Voice</legend>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
             <div>
-              <label htmlFor={`${fieldId}-voice-mode`} className="block text-xs font-semibold mb-1.5">Voice Transport Mode</label>
+              <label htmlFor={`${fieldId}-voice-mode`} className="block text-xs font-semibold text-view-text mb-1.5">Voice Transport Mode</label>
               <select
                 id={`${fieldId}-voice-mode`}
                 value={form.voice_mode}
                 onChange={(e) => setForm({ ...form, voice_mode: e.target.value })}
-                style={{ borderColor: 'var(--spc-view-border)' }}
-                className="w-full p-2.5 rounded-lg border bg-canvas text-ink text-sm"
+                className="crm-saas-input border border-solid border-view-border w-full px-3 py-2.5 text-sm"
               >
                 {VOICE_MODE_OPTIONS.map((mode) => (
                   <option key={mode.id} value={mode.id}>{mode.label}</option>
@@ -482,36 +477,34 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
               </select>
             </div>
             <div>
-              <label htmlFor={`${fieldId}-language`} className="block text-xs font-semibold mb-1.5">Primary Language</label>
+              <label htmlFor={`${fieldId}-language`} className="block text-xs font-semibold text-view-text mb-1.5">Primary Language</label>
               <select
                 id={`${fieldId}-language`}
                 aria-describedby={`${fieldId}-language-help`}
                 value={form.language}
                 onChange={(e) => setForm({ ...form, language: e.target.value })}
-                style={{ borderColor: 'var(--spc-view-border)' }}
-                className="w-full p-2.5 rounded-lg border bg-canvas text-ink text-sm"
+                className="crm-saas-input border border-solid border-view-border w-full px-3 py-2.5 text-sm"
               >
                 {VOICE_LANGUAGE_OPTIONS.map((lang) => (
                   <option key={lang.id} value={lang.id}>{lang.label}</option>
                 ))}
               </select>
-              <div id={`${fieldId}-language-help`} className="text-[11px] text-muted mt-1">
+              <div id={`${fieldId}-language-help`} className="text-[11px] text-view-muted mt-1">
                 Regional Indian languages &amp; Auto work best with WebSocket Stream (stream_ws) or Sarvam Bulbul TTS.
               </div>
             </div>
           </div>
 
-          <div style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-canvas)' }} className="p-3 rounded-lg border">
-            <h4 className="text-xs font-semibold m-0 mb-3">Model and speech providers</h4>
+          <div className="p-3.5 sm:p-4 rounded-xl border border-solid border-view-border bg-view-canvas">
+            <h4 className="text-xs font-semibold text-view-text uppercase tracking-wider m-0 mb-3">Model and speech providers</h4>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div>
-                <label htmlFor={`${fieldId}-llm-provider`} className="block text-xs font-semibold mb-1">LLM Provider</label>
+                <label htmlFor={`${fieldId}-llm-provider`} className="block text-xs font-semibold text-view-text mb-1">LLM Provider</label>
                 <select
                   id={`${fieldId}-llm-provider`}
                   value={form.llm_provider}
                   onChange={(e) => setForm({ ...form, llm_provider: e.target.value })}
-                  style={{ borderColor: 'var(--spc-view-border)' }}
-                  className="w-full p-2 rounded-lg border bg-surface text-xs"
+                  className="crm-saas-input border border-solid border-view-border w-full px-2.5 py-2 text-xs"
                 >
                   <option value="openai">OpenAI</option>
                   <option value="gemini">Google Gemini</option>
@@ -519,13 +512,12 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
                 </select>
               </div>
               <div>
-                <label htmlFor={`${fieldId}-llm-model`} className="block text-xs font-semibold mb-1">Voice-Optimized Model</label>
+                <label htmlFor={`${fieldId}-llm-model`} className="block text-xs font-semibold text-view-text mb-1">Voice-Optimized Model</label>
                 <select
                   id={`${fieldId}-llm-model`}
                   value={form.llm_model}
                   onChange={(e) => setForm({ ...form, llm_model: e.target.value })}
-                  style={{ borderColor: 'var(--spc-view-border)' }}
-                  className="w-full p-2 rounded-lg border bg-surface text-xs"
+                  className="crm-saas-input border border-solid border-view-border w-full px-2.5 py-2 text-xs"
                 >
                   {(voiceMeta.voiceCapabilities.length > 0
                     ? voiceMeta.voiceCapabilities.filter((m) => m.provider === form.llm_provider)
@@ -538,13 +530,12 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
                 </select>
               </div>
               <div>
-                <label htmlFor={`${fieldId}-stt-provider`} className="block text-xs font-semibold mb-1">Streaming STT</label>
+                <label htmlFor={`${fieldId}-stt-provider`} className="block text-xs font-semibold text-view-text mb-1">Streaming STT</label>
                 <select
                   id={`${fieldId}-stt-provider`}
                   value={form.stt_provider}
                   onChange={(e) => setForm({ ...form, stt_provider: e.target.value })}
-                  style={{ borderColor: 'var(--spc-view-border)' }}
-                  className="w-full p-2 rounded-lg border bg-surface text-xs"
+                  className="crm-saas-input border border-solid border-view-border w-full px-2.5 py-2 text-xs"
                 >
                   {(voiceMeta.sttProviders.length > 0
                     ? voiceMeta.sttProviders
@@ -555,7 +546,7 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
                 </select>
               </div>
               <div>
-                <label htmlFor={`${fieldId}-tts-provider`} className="block text-xs font-semibold mb-1">Voice Output TTS</label>
+                <label htmlFor={`${fieldId}-tts-provider`} className="block text-xs font-semibold text-view-text mb-1">Voice Output TTS</label>
                 <select
                   id={`${fieldId}-tts-provider`}
                   value={form.tts_provider}
@@ -564,8 +555,7 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
                     const meta = agentTtsProviders.find((p) => p.id === prov);
                     setForm({ ...form, tts_provider: prov, voice_id: meta?.voices?.[0] || form.voice_id });
                   }}
-                  style={{ borderColor: 'var(--spc-view-border)' }}
-                  className="w-full p-2 rounded-lg border bg-surface text-xs"
+                  className="crm-saas-input border border-solid border-view-border w-full px-2.5 py-2 text-xs"
                 >
                   {agentTtsProviders.map((t) => (
                     <option key={t.id} value={t.id}>{t.label}</option>
@@ -576,13 +566,12 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
               <div>
-                <label htmlFor={`${fieldId}-voice-id`} className="block text-xs font-semibold mb-1">Voice ID ({form.tts_provider})</label>
+                <label htmlFor={`${fieldId}-voice-id`} className="block text-xs font-semibold text-view-text mb-1">Voice ID ({form.tts_provider})</label>
                 <select
                   id={`${fieldId}-voice-id`}
                   value={form.voice_id}
                   onChange={(e) => setForm({ ...form, voice_id: e.target.value })}
-                  style={{ borderColor: 'var(--spc-view-border)' }}
-                  className="w-full p-2 rounded-lg border bg-surface text-xs"
+                  className="crm-saas-input border border-solid border-view-border w-full px-2.5 py-2 text-xs"
                 >
                   {(selectedTtsProviderObj?.voices || [
                     '6uWzc4xFj31t4jNJUaED',
@@ -599,18 +588,19 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
                     return <option key={v} value={v}>{label}</option>;
                   })}
                 </select>
-                <div className="text-[10px] text-muted mt-1 leading-tight">
+                <div className="text-[10px] text-view-muted mt-1 leading-tight">
                   {form.tts_provider === 'openai_realtime'
                     ? 'Speaks greeting & full call in this OpenAI voice (~0.4s).'
                     : 'Uses exact Meera/Koyal Indian voice even inside WebSocket Stream.'}
                 </div>
               </div>
               <div className="flex items-end pb-1">
-                <label className="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                <label className="flex items-center gap-2 text-xs font-semibold text-view-text cursor-pointer">
                   <input
                     type="checkbox"
                     checked={!!form.india_only_enforced}
                     onChange={(e) => setForm({ ...form, india_only_enforced: e.target.checked })}
+                    className="border-0 accent-accent cursor-pointer"
                   />
                   Enforce India-Region Processing
                 </label>
@@ -619,9 +609,9 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
           </div>
         </fieldset>
 
-        <fieldset style={{ borderColor: 'var(--spc-view-border)' }} className="min-w-0 p-4 rounded-xl border mb-5" disabled={saving}>
-          <legend className="px-1 text-sm font-bold">Knowledge</legend>
-          <p style={{ color: 'var(--spc-view-muted)' }} className="text-xs m-0 mb-3">
+        <fieldset className="min-w-0 p-4 sm:p-5 rounded-xl border border-solid border-view-border bg-view-surface mb-5" disabled={saving}>
+          <legend className="px-1.5 text-sm font-bold text-view-text">Knowledge</legend>
+          <p className="text-xs text-view-muted m-0 mb-3 tabular-nums">
             Callers can hear answers from active, indexed public documents with external voice approval.
             {' '}{voiceEligibleDocs.length} of {docs.length} documents are active, public and approved for voice.
           </p>
@@ -630,22 +620,22 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
             {KNOWLEDGE_MODE_OPTIONS.map((opt) => (
               <label
                 key={opt.id}
-                style={{
-                  borderColor: form.knowledge_mode === opt.id ? 'var(--spc-view-action)' : 'var(--spc-view-border)',
-                  background: form.knowledge_mode === opt.id ? 'var(--spc-view-info-bg)' : 'var(--spc-view-surface)',
-                }}
-                className="p-3 rounded-lg border cursor-pointer flex items-start gap-2.5"
+                className={`p-3 rounded-xl border border-solid cursor-pointer flex items-start gap-2.5 transition ${
+                  form.knowledge_mode === opt.id
+                    ? 'border-accent bg-accent/10 shadow-xs'
+                    : 'border-view-border bg-view-surface hover:border-line-strong'
+                }`}
               >
                 <input
                   type="radio"
                   name={`${fieldId}-knowledge-mode`}
                   checked={form.knowledge_mode === opt.id}
                   onChange={() => setForm({ ...form, knowledge_mode: opt.id })}
-                  className="mt-0.5"
+                  className="mt-0.5 border-0 accent-accent cursor-pointer"
                 />
                 <div>
-                  <div className="text-xs font-bold">{opt.label}</div>
-                  <div style={{ color: 'var(--spc-view-muted)' }} className="text-[11px] mt-0.5">{opt.desc}</div>
+                  <div className="text-xs font-bold text-view-text">{opt.label}</div>
+                  <div className="text-[11px] text-view-muted mt-0.5">{opt.desc}</div>
                 </div>
               </label>
             ))}
@@ -653,15 +643,16 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
 
           {form.knowledge_mode === 'selected_categories' && (
             <div className="mb-3">
-              <div className="text-xs font-semibold mb-1.5">Allowed Categories</div>
+              <div className="text-xs font-semibold text-view-text mb-1.5">Allowed Categories</div>
               <div className="flex flex-wrap gap-2">
-                {uniqueCategories.length === 0 && <p className="text-xs text-muted m-0">No knowledge categories are available.</p>}
+                {uniqueCategories.length === 0 && <p className="text-xs text-view-muted m-0">No knowledge categories are available.</p>}
                 {uniqueCategories.map((cat) => (
-                  <label key={cat} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs bg-surface cursor-pointer">
+                  <label key={cat} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-solid border-view-border text-xs bg-view-surface text-view-text cursor-pointer">
                     <input
                       type="checkbox"
                       checked={form.selected_categories.includes(cat)}
                       onChange={() => toggleArrayValue('selected_categories', cat)}
+                      className="border-0 accent-accent cursor-pointer"
                     />
                     <span className="capitalize">{cat}</span>
                   </label>
@@ -672,14 +663,14 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
 
           {(form.knowledge_mode === 'selected_documents' || form.knowledge_mode === 'agent_specific') && (
             <div className="mb-3">
-              <div className="text-xs font-semibold mb-1.5">
+              <div className="text-xs font-semibold text-view-text mb-1.5">
                 {form.knowledge_mode === 'agent_specific'
                   ? 'Grant Agent-Specific Approved Knowledge Documents'
                   : 'Select Voice-Approved Documents'}
               </div>
-              <div className="max-h-52 overflow-y-auto border rounded-lg p-2 bg-surface flex flex-col gap-1.5">
+              <div className="max-h-52 overflow-y-auto border border-solid border-view-border rounded-xl p-2 bg-view-surface flex flex-col gap-1.5">
                 {voiceEligibleDocs.length === 0 ? (
-                  <div className="text-xs text-muted p-2">
+                  <div className="text-xs text-view-muted p-2">
                     No documents currently have Public + External Voice Approval enabled in Knowledge Base (/aiknowledgebase).
                   </div>
                 ) : (
@@ -687,12 +678,12 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
                     const targetField = form.knowledge_mode === 'agent_specific' ? 'agent_approved_document_ids' : 'selected_document_ids';
                     const checked = (form[targetField] || []).includes(d.id);
                     return (
-                      <label key={d.id} className="flex items-center justify-between gap-2 text-xs p-1.5 rounded hover:bg-canvas cursor-pointer">
+                      <label key={d.id} className="flex items-center justify-between gap-2 text-xs p-1.5 rounded-lg hover:bg-view-canvas cursor-pointer transition">
                         <span className="flex items-center gap-2 min-w-0">
-                          <input type="checkbox" checked={checked} onChange={() => toggleArrayValue(targetField, d.id)} />
-                          <span className="font-medium truncate">{d.title}</span>
+                          <input type="checkbox" checked={checked} onChange={() => toggleArrayValue(targetField, d.id)} className="border-0 accent-accent cursor-pointer" />
+                          <span className="font-medium text-view-text truncate">{d.title}</span>
                         </span>
-                        <span className="text-[11px] px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 shrink-0">
+                        <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-solid border-emerald-500/25 shrink-0 font-medium">
                           {d.category} • {d.indexingStatus || 'indexed'}
                         </span>
                       </label>
@@ -705,17 +696,17 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
 
           {form.knowledge_mode === 'product_specific' && (
             <div className="mb-3">
-              <div className="text-xs font-semibold mb-1.5">Link Tenant Catalog Products</div>
-              <div className="max-h-44 overflow-y-auto border rounded-lg p-2 bg-surface flex flex-wrap gap-2">
+              <div className="text-xs font-semibold text-view-text mb-1.5">Link Tenant Catalog Products</div>
+              <div className="max-h-44 overflow-y-auto border border-solid border-view-border rounded-xl p-2 bg-view-surface flex flex-wrap gap-2">
                 {products.length === 0 ? (
-                  <span className="text-xs text-muted">No catalog products loaded.</span>
+                  <span className="text-xs text-view-muted">No catalog products loaded.</span>
                 ) : (
                   products.map((p) => {
                     const pid = String(p.id || p.code || p.name);
                     const checked = form.selected_product_ids.includes(pid);
                     return (
-                      <label key={pid} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border text-xs cursor-pointer">
-                        <input type="checkbox" checked={checked} onChange={() => toggleArrayValue('selected_product_ids', pid)} />
+                      <label key={pid} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-solid border-view-border bg-view-canvas text-xs text-view-text cursor-pointer">
+                        <input type="checkbox" checked={checked} onChange={() => toggleArrayValue('selected_product_ids', pid)} className="border-0 accent-accent cursor-pointer" />
                         <span>{p.name}</span>
                       </label>
                     );
@@ -726,14 +717,14 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
           )}
         </fieldset>
 
-        <fieldset style={{ borderColor: 'var(--spc-view-border)' }} className="min-w-0 p-4 rounded-xl border mb-5" disabled={saving}>
-          <legend className="px-1 text-sm font-bold">Script &amp; Handoff</legend>
+        <fieldset className="min-w-0 p-4 sm:p-5 rounded-xl border border-solid border-view-border bg-view-surface mb-5" disabled={saving}>
+          <legend className="px-1.5 text-sm font-bold text-view-text">Script &amp; Handoff</legend>
           <div className="grid grid-cols-1 gap-4">
-            <div style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-canvas)' }} className="p-3.5 rounded-xl border">
-              <div className="text-xs font-bold mb-1.5 flex items-center gap-1.5">
-                <Sparkles size={14} className="text-indigo-600" /> Script templates
+            <div className="p-3.5 rounded-xl border border-solid border-view-border bg-view-canvas">
+              <div className="text-xs font-bold text-view-text mb-1.5 flex items-center gap-1.5">
+                <Sparkles size={14} className="text-view-accent" /> Script templates
               </div>
-              <p style={{ color: 'var(--spc-view-muted)' }} className="text-[11px] m-0 mb-2.5">
+              <p className="text-[11px] text-view-muted m-0 mb-2.5">
                 Applying a template replaces the greeting and instructions below. You can edit both before saving.
               </p>
               <div className="flex flex-wrap gap-2">
@@ -746,8 +737,7 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
                       greeting_message: preset.greeting,
                       system_prompt: preset.prompt,
                     }))}
-                    style={{ borderColor: 'var(--spc-view-border)', color: 'var(--spc-view-text)' }}
-                    className="px-2.5 py-1.5 rounded-lg border bg-surface text-[11px] font-semibold cursor-pointer hover:opacity-85"
+                    className="crm-saas-btn-secondary border border-solid border-view-border px-2.5 py-1.5 text-[11px] cursor-pointer"
                   >
                     {preset.label}
                   </button>
@@ -756,40 +746,37 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
             </div>
 
             <div>
-              <label htmlFor={`${fieldId}-greeting`} className="block text-xs font-semibold mb-1.5">Opening Spoken Greeting</label>
+              <label htmlFor={`${fieldId}-greeting`} className="block text-xs font-semibold text-view-text mb-1.5">Opening Spoken Greeting</label>
               <input
                 id={`${fieldId}-greeting`}
                 value={form.greeting_message}
                 onChange={(e) => setForm({ ...form, greeting_message: e.target.value })}
-                style={{ borderColor: 'var(--spc-view-border)' }}
-                className="w-full p-2.5 rounded-lg border bg-canvas text-ink text-sm"
+                className="crm-saas-input border border-solid border-view-border w-full px-3 py-2.5 text-sm"
               />
               {(/मीरा|meera/i.test(form.greeting_message || '') && /\bAditi\b/i.test(form.system_prompt || '')) && (
-                <div className="mt-1 text-[11px] text-amber-700">
+                <div className="mt-1 text-[11px] text-amber-700 dark:text-amber-400">
                   Note: Your Greeting uses &quot;Meera&quot; while System Instructions mention &quot;Aditi&quot; — keep the persona name consistent (the voice prompt automatically prefers your Greeting name).
                 </div>
               )}
             </div>
             <div>
-              <label htmlFor={`${fieldId}-system-prompt`} className="block text-xs font-semibold mb-1.5">Agent System Instructions, Qualification Steps &amp; Rules</label>
+              <label htmlFor={`${fieldId}-system-prompt`} className="block text-xs font-semibold text-view-text mb-1.5">Agent System Instructions, Qualification Steps &amp; Rules</label>
               <textarea
                 id={`${fieldId}-system-prompt`}
                 value={form.system_prompt}
                 onChange={(e) => setForm({ ...form, system_prompt: e.target.value })}
-                style={{ borderColor: 'var(--spc-view-border)' }}
-                className="w-full h-56 p-3 rounded-lg border bg-canvas text-ink text-sm font-mono leading-relaxed"
+                className="crm-saas-input border border-solid border-view-border w-full h-56 p-3 text-sm font-mono leading-relaxed"
               />
             </div>
             <div>
-              <label htmlFor={`${fieldId}-escalation`} className="block text-xs font-semibold mb-1.5">Escalation Target</label>
+              <label htmlFor={`${fieldId}-escalation`} className="block text-xs font-semibold text-view-text mb-1.5">Escalation Target</label>
               <input
                 id={`${fieldId}-escalation`}
                 type="tel"
                 value={form.escalation_number || ''}
                 onChange={(e) => setForm({ ...form, escalation_number: e.target.value })}
                 placeholder="+91... (Telecalling Desk fallback)"
-                style={{ borderColor: 'var(--spc-view-border)' }}
-                className="w-full p-2.5 rounded-lg border bg-canvas text-ink text-sm sm:max-w-sm"
+                className="crm-saas-input border border-solid border-view-border w-full px-3 py-2.5 text-sm sm:max-w-sm"
               />
             </div>
           </div>
@@ -800,8 +787,7 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
           onClick={handleSaveAgent}
           disabled={saving}
           aria-busy={saving}
-          style={{ background: 'var(--spc-view-action)' }}
-          className="inline-flex items-center gap-2 px-5 py-2.5 text-white rounded-lg font-semibold text-sm cursor-pointer disabled:opacity-60"
+          className="crm-saas-btn-primary border-0 inline-flex items-center gap-2 px-5 py-2.5 text-sm cursor-pointer disabled:opacity-60"
         >
           <Save size={16} /> {saving ? 'Saving Agent...' : 'Save AI Agent'}
         </button>
@@ -812,10 +798,10 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
   return (
     <div className="flex flex-col gap-5">
       {/* Header Banner */}
-      <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-5 rounded-xl border flex flex-wrap justify-between items-center gap-4">
+      <div className="crm-saas-card p-5 flex flex-wrap justify-between items-center gap-4">
         <div>
-          <h2 style={{ color: 'var(--spc-view-text)' }} className="text-lg font-bold m-0">AI Voice Agents</h2>
-          <p style={{ color: 'var(--spc-view-muted)' }} className="text-xs sm:text-sm mt-1 mb-0">
+          <h2 className="text-lg font-bold text-view-text m-0 tracking-tight">AI Voice Agents</h2>
+          <p className="text-xs sm:text-sm text-view-muted mt-1 mb-0">
             Configure how each agent speaks, which knowledge it can use, and where it hands off calls.
           </p>
         </div>
@@ -825,16 +811,14 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
               <button
                 type="button"
                 onClick={() => onNavigateTab('aiknowledgebase')}
-                style={{ borderColor: 'var(--spc-view-border)', color: 'var(--spc-view-text)' }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer hover:opacity-90"
+                className="crm-saas-btn-secondary border border-solid border-view-border inline-flex items-center gap-1.5 px-3.5 py-2 text-xs cursor-pointer"
               >
                 <BookOpen size={15} /> Manage Knowledge Base <ExternalLink size={12} />
               </button>
               <button
                 type="button"
                 onClick={() => onNavigateTab('aiadmin')}
-                style={{ borderColor: 'var(--spc-view-border)', color: 'var(--spc-view-text)' }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer hover:opacity-90"
+                className="crm-saas-btn-secondary border border-solid border-view-border inline-flex items-center gap-1.5 px-3.5 py-2 text-xs cursor-pointer"
               >
                 <Cpu size={15} /> Manage AI Models <ExternalLink size={12} />
               </button>
@@ -843,8 +827,7 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
           <button
             type="button"
             onClick={openCreate}
-            style={{ background: 'var(--spc-view-action)' }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-white rounded-lg text-xs font-semibold cursor-pointer"
+            className="crm-saas-btn-primary border-0 inline-flex items-center gap-1.5 px-4 py-2 text-xs cursor-pointer"
           >
             <Plus size={15} /> New AI Agent
           </button>
@@ -852,23 +835,23 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
       </div>
 
       {statusMsg?.type === 'success' && statusMsg.workspaceKey === workspaceKey && (
-        <div role="status" style={{ background: 'var(--spc-view-success-bg)', color: 'var(--spc-view-success)' }} className="flex items-center gap-2 p-3 rounded-lg text-sm font-medium">
+        <div role="status" className="flex items-center gap-2 p-3 rounded-xl border border-solid border-emerald-500/25 bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 text-sm font-medium">
           <CheckCircle2 size={16} aria-hidden="true" /> {statusMsg.text}
         </div>
       )}
 
       {loadError && (
-        <div role="alert" style={{ background: 'var(--spc-view-danger-bg)', color: 'var(--spc-view-text)' }} className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl text-sm">
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl border border-solid border-red-500/25 bg-red-500/12 text-view-text text-sm">
           <span>{loadError}</span>
-          <button type="button" onClick={() => setLoadRevision((revision) => revision + 1)} className="px-3 py-1.5 rounded-lg border bg-surface text-xs font-semibold cursor-pointer">
+          <button type="button" onClick={() => setLoadRevision((revision) => revision + 1)} className="crm-saas-btn-secondary border border-solid border-view-border px-3 py-1.5 text-xs cursor-pointer">
             Retry
           </button>
         </div>
       )}
 
       {migrationPending && (
-        <div role="status" style={{ background: 'var(--spc-view-warning-bg)', borderColor: 'var(--spc-view-border)' }} className="p-4 rounded-xl border flex items-start gap-3">
-          <AlertTriangle size={18} className="shrink-0 mt-0.5 text-amber-600" />
+        <div role="status" className="p-4 rounded-xl border border-solid border-amber-500/30 bg-amber-500/12 text-view-text flex items-start gap-3">
+          <AlertTriangle size={18} className="shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
           <div className="text-xs">
             <strong>Database Migration 69 Pending:</strong> Run{' '}
             <code>migrations/69_shared_rag_permissions_and_ai_voice_center.sql</code> in Supabase SQL Editor to persist custom AI Voice Agents and channel permission columns.
@@ -886,15 +869,15 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
           const direction = Object.hasOwn(AGENT_DIRECTIONS, ag.direction) ? AGENT_DIRECTIONS[ag.direction] : 'Unspecified';
 
           return (
-            <div key={ag.id} style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="min-w-0 p-4 sm:p-5 rounded-xl border flex flex-col gap-3">
+            <div key={ag.id} className="crm-saas-card crm-saas-card-interactive min-w-0 p-4 sm:p-5 flex flex-col gap-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div style={{ background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)' }} className="p-2 rounded-lg shrink-0">
+                  <div className="p-2 rounded-xl bg-accent/12 text-view-accent border border-solid border-accent/20 shrink-0">
                     <Bot size={20} aria-hidden="true" />
                   </div>
                   <div className="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <h3 style={{ color: 'var(--spc-view-text)' }} className="text-base font-bold m-0 break-words min-w-0">{ag.name}</h3>
-                    <span style={{ color: status.color, background: status.background }} className="rounded-full px-2 py-0.5 text-[11px] font-semibold">
+                    <h3 className="text-base font-bold text-view-text m-0 break-words min-w-0">{ag.name}</h3>
+                    <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${status.badgeClass}`}>
                       {status.label}
                     </span>
                   </div>
@@ -903,8 +886,7 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
                   <button
                     type="button"
                     onClick={() => openEdit(ag)}
-                    style={{ borderColor: 'var(--spc-view-border)' }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
+                    className="crm-saas-btn-secondary border border-solid border-view-border inline-flex items-center gap-1 px-2.5 py-1.5 text-xs cursor-pointer"
                   >
                     <Edit3 size={13} /> Edit
                   </button>
@@ -914,8 +896,7 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
                       setSelectedAgentId(ag.id);
                       setRagResult(null);
                     }}
-                    style={{ background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)' }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border-none cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-solid border-accent/25 bg-accent/12 text-view-accent hover:bg-accent/18 cursor-pointer transition"
                   >
                     <Search size={13} /> Test RAG
                   </button>
@@ -924,47 +905,47 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
 
               <dl className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-x-4 gap-y-2 text-xs m-0">
                 <div className="min-w-0">
-                  <dt className="text-muted">Language</dt>
-                  <dd className="font-semibold m-0 break-words">{language}</dd>
+                  <dt className="text-view-muted">Language</dt>
+                  <dd className="font-semibold text-view-text m-0 break-words">{language}</dd>
                 </div>
                 <div className="min-w-0">
-                  <dt className="text-muted">Voice mode</dt>
-                  <dd className="font-semibold m-0 break-words">{mode}</dd>
+                  <dt className="text-view-muted">Voice mode</dt>
+                  <dd className="font-semibold text-view-text m-0 break-words">{mode}</dd>
                 </div>
                 <div className="min-w-0">
-                  <dt className="text-muted">Knowledge scope</dt>
-                  <dd className="font-semibold m-0 break-words">{knowledge}</dd>
+                  <dt className="text-view-muted">Knowledge scope</dt>
+                  <dd className="font-semibold text-view-text m-0 break-words">{knowledge}</dd>
                 </div>
                 <div className="min-w-0">
-                  <dt className="text-muted">Direction</dt>
-                  <dd className="font-semibold m-0">{direction}</dd>
+                  <dt className="text-view-muted">Direction</dt>
+                  <dd className="font-semibold text-view-text m-0">{direction}</dd>
                 </div>
               </dl>
 
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-view-muted">
                 <span className="break-all">Model: {ag.llm_model || 'Unspecified'}</span>
                 <span className="break-all">TTS: {ag.tts_provider || 'Unspecified'}{ag.voice_id ? ` (${ag.voice_id})` : ''}</span>
-                <span style={{ color: 'var(--spc-view-success)' }} className="inline-flex items-center gap-1 font-semibold">
+                <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
                   <ShieldCheck size={12} aria-hidden="true" /> {ag.authorized_docs_count || 0} authorized documents
                 </span>
               </div>
 
               {/* Selected Source Preview */}
               {Array.isArray(ag.authorized_docs_preview) && ag.authorized_docs_preview.length > 0 ? (
-                <div style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-canvas)' }} className="p-2.5 rounded-lg border text-xs">
-                  <div className="font-semibold mb-1.5 text-[11px] text-muted">Authorized sources</div>
+                <div className="p-2.5 rounded-xl border border-solid border-view-border bg-view-canvas text-xs">
+                  <div className="font-semibold mb-1.5 text-[11px] text-view-muted">Authorized sources</div>
                   <div className="flex flex-wrap gap-1.5">
                     {ag.authorized_docs_preview.map((doc) => (
-                      <span key={doc.id} className="inline-flex items-center min-w-0 gap-1 px-2 py-0.5 rounded bg-surface border text-[11px]">
-                        <CheckCircle2 size={11} className="shrink-0 text-emerald-600" aria-hidden="true" />
-                        <span className="min-w-0 break-words">{doc.title} <span className="text-muted">({doc.indexingStatus || 'indexed'})</span></span>
+                      <span key={doc.id} className="inline-flex items-center min-w-0 gap-1 px-2 py-0.5 rounded-md bg-view-surface border border-solid border-view-border text-[11px] text-view-text">
+                        <CheckCircle2 size={11} className="shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                        <span className="min-w-0 break-words">{doc.title} <span className="text-view-muted">({doc.indexingStatus || 'indexed'})</span></span>
                       </span>
                     ))}
                   </div>
                 </div>
               ) : (
-                <div className="text-xs text-muted flex items-center gap-1.5">
-                  <ShieldAlert size={13} className="text-amber-600" />
+                <div className="text-xs text-view-muted flex items-center gap-1.5">
+                  <ShieldAlert size={13} className="text-amber-600 dark:text-amber-400" />
                   {ag.knowledge_mode === 'none'
                     ? 'Knowledge Base disabled for this agent.'
                     : 'Zero external-voice-approved documents match this agent yet.'}
@@ -974,7 +955,7 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
           );
         })}
         {agents.length === 0 && !migrationPending && !loadError && (
-          <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="col-span-full p-8 rounded-xl border text-center text-muted text-sm">
+          <div className="crm-saas-card col-span-full p-8 text-center text-view-muted text-sm">
             No custom AI Voice Agents created yet. Click <strong>New AI Agent</strong> to bind models, Plivo Koyal voice, and approved Knowledge Base sources.
           </div>
         )}
@@ -982,12 +963,12 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
 
       {/* Inline Knowledge Retrieval Tester */}
       {selectedAgentDetail && (
-        <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-action)' }} className="p-5 rounded-xl border">
+        <div className="crm-saas-card p-5 border-accent/40">
           <div className="flex justify-between items-center mb-3">
-            <h4 className="m-0 text-sm font-bold flex items-center gap-2">
-              <Sparkles size={16} className="text-indigo-600" /> Knowledge Retrieval Test — {selectedAgentDetail.name}
+            <h4 className="m-0 text-sm font-bold text-view-text flex items-center gap-2">
+              <Sparkles size={16} className="text-view-accent" /> Knowledge Retrieval Test — {selectedAgentDetail.name}
             </h4>
-            <button type="button" onClick={() => setSelectedAgentId(null)} className="text-xs text-muted bg-transparent border-none cursor-pointer">
+            <button type="button" onClick={() => setSelectedAgentId(null)} className="text-xs font-semibold text-view-muted hover:text-view-text bg-transparent border-0 cursor-pointer">
               Close
             </button>
           </div>
@@ -1000,39 +981,37 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
               onChange={(e) => setTestQuery(e.target.value)}
               aria-label="Knowledge retrieval question"
               placeholder="Ask a customer question from this agent's approved Knowledge Base..."
-              style={{ borderColor: 'var(--spc-view-border)' }}
-              className="flex-1 min-w-0 p-2.5 rounded-lg border bg-canvas text-sm"
+              className="crm-saas-input border border-solid border-view-border flex-1 min-w-0 px-3 py-2 text-sm"
             />
             <button
               type="submit"
               disabled={testingRag || !testQuery.trim()}
-              style={{ background: 'var(--spc-view-action)' }}
-              className="px-4 py-2 text-white rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-60"
+              className="crm-saas-btn-primary border-0 px-4 py-2 text-xs cursor-pointer disabled:opacity-60"
             >
               {testingRag ? 'Testing...' : 'Test Retrieval'}
             </button>
           </form>
-          {testingRag && <p role="status" className="text-xs text-muted m-0">Searching this agent’s approved knowledge…</p>}
+          {testingRag && <p role="status" className="text-xs text-view-muted m-0">Searching this agent’s approved knowledge…</p>}
           {retrievalResult && (
-            <div style={{ background: 'var(--spc-view-canvas)', borderColor: 'var(--spc-view-border)' }} className="p-3 rounded-lg border text-xs">
+            <div className="p-3.5 rounded-xl border border-solid border-view-border bg-view-canvas text-xs">
               {retrievalResult.error ? (
-                <div role="alert" style={{ color: 'var(--spc-view-danger)' }} className="font-semibold">{retrievalResult.error}</div>
+                <div role="alert" className="font-semibold text-red-600 dark:text-red-400">{retrievalResult.error}</div>
               ) : (
                 <>
-                  <div role="status" className="flex flex-wrap gap-3 mb-2 font-semibold">
+                  <div role="status" className="flex flex-wrap gap-3 mb-2 font-semibold text-view-text tabular-nums">
                     <span>Matched sources: {retrievalResult.totalMatched ?? retrievalResult.citations?.length ?? 0}</span>
                     <span>Latency: {retrievalResult.latencyMs || 0} ms</span>
                     <span>Cache hit: {retrievalResult.cacheHit ? 'Yes' : 'No'}</span>
-                    {retrievalResult.blockedReason && <span className="text-amber-700">{retrievalResult.blockedReason}</span>}
+                    {retrievalResult.blockedReason && <span className="text-amber-700 dark:text-amber-400">{retrievalResult.blockedReason}</span>}
                   </div>
                   {(retrievalResult.citations || []).map((citation) => (
-                    <div key={citation.ref} className="p-2 rounded border bg-surface mb-2">
-                      <div className="font-bold mb-1 break-words">{citation.title}</div>
-                      {citation.snippet && <div className="text-ink whitespace-pre-wrap break-words">{citation.snippet}</div>}
+                    <div key={citation.ref} className="p-2.5 rounded-lg border border-solid border-view-border bg-view-surface mb-2">
+                      <div className="font-bold text-view-text mb-1 break-words">{citation.title}</div>
+                      {citation.snippet && <div className="text-view-text whitespace-pre-wrap break-words">{citation.snippet}</div>}
                     </div>
                   ))}
                   {(retrievalResult.totalMatched ?? retrievalResult.citations?.length ?? 0) === 0 && (
-                    <div className="text-muted">No approved knowledge sources matched this question.</div>
+                    <div className="text-view-muted">No approved knowledge sources matched this question.</div>
                   )}
                 </>
               )}
@@ -1042,20 +1021,20 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
       )}
 
       {/* Knowledge Availability Status Summary */}
-      <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-5 rounded-xl border">
-        <h4 className="text-sm font-bold m-0 mb-2">Shared Knowledge Base Availability for Voice Calls</h4>
+      <div className="crm-saas-card p-5">
+        <h4 className="text-sm font-bold text-view-text m-0 mb-3">Shared Knowledge Base Availability for Voice Calls</h4>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-          <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900">
-            <div className="font-bold text-base tabular-nums">{voiceEligibleDocs.length}</div>
-            <div>Active, Public &amp; Voice-Approved Docs</div>
+          <div className="p-3.5 rounded-xl bg-emerald-500/12 border border-solid border-emerald-500/25 text-emerald-700 dark:text-emerald-400">
+            <div className="font-bold text-lg tabular-nums">{voiceEligibleDocs.length}</div>
+            <div className="mt-0.5 font-medium">Active, Public &amp; Voice-Approved Docs</div>
           </div>
-          <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900">
-            <div className="font-bold text-base tabular-nums">{internalOrUnapprovedDocs.length}</div>
-            <div>Protected / Internal Docs (Blocked from External Callers)</div>
+          <div className="p-3.5 rounded-xl bg-amber-500/12 border border-solid border-amber-500/25 text-amber-700 dark:text-amber-400">
+            <div className="font-bold text-lg tabular-nums">{internalOrUnapprovedDocs.length}</div>
+            <div className="mt-0.5 font-medium">Protected / Internal Docs (Blocked from External Callers)</div>
           </div>
-          <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-slate-900">
-            <div className="font-bold text-base tabular-nums">{docs.filter((d) => (d.indexingStatus || 'indexed') === 'indexed').length}</div>
-            <div>Total Indexed Docs Shared Across Chat &amp; Voice</div>
+          <div className="p-3.5 rounded-xl bg-raised border border-solid border-line text-ink">
+            <div className="font-bold text-lg tabular-nums">{docs.filter((d) => (d.indexingStatus || 'indexed') === 'indexed').length}</div>
+            <div className="mt-0.5 font-medium text-muted">Total Indexed Docs Shared Across Chat &amp; Voice</div>
           </div>
         </div>
       </div>

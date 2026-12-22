@@ -177,80 +177,43 @@ export default function GlobalRecordingDownloader() {
   // Minimized Compact Floating Pill
   if (downloadState.isMinimized) {
     return (
-      <div 
+      <div
         onClick={toggleMinimize}
-        style={{
-          position: 'fixed',
-          bottom: '24px',
-          right: '24px',
-          zIndex: 99999,
-          background: 'linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%)',
-          color: 'white',
-          padding: '0.6rem 1.1rem',
-          borderRadius: '50px',
-          boxShadow: '0 10px 25px rgba(37, 99, 235, 0.4)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.6rem',
-          cursor: 'pointer',
-          fontWeight: 600,
-          fontSize: '0.85rem',
-          border: '1px solid rgba(255, 255, 255, 0.2)',
-          transition: 'all 0.2s ease'
-        }}
+        className="fixed bottom-6 right-6 z-[99999] flex cursor-pointer items-center gap-[0.6rem] rounded-full border border-solid border-white/20 bg-[var(--spc-view-action,var(--accent-color))] px-[1.1rem] py-[0.6rem] text-[0.85rem] font-semibold text-[var(--crm-theme-on-accent,#ffffff)] shadow-[0_10px_25px_rgba(37,99,235,0.4)] transition-all duration-200 ease-out hover:bg-[var(--spc-view-action-hover,var(--accent-hover))]"
         title="Click to expand recordings downloader"
       >
         <Loader2 size={16} className="animate-spin" />
-        <span>{downloadState.current}/{downloadState.total} ({percent}%) • {downloadState.phase === 'compressing' ? 'Packing...' : downloadState.eta}</span>
-        <Maximize2 size={14} style={{ opacity: 0.8, marginLeft: '0.2rem' }} />
+        <span className="tabular-nums">{downloadState.current}/{downloadState.total} ({percent}%) • {downloadState.phase === 'compressing' ? 'Packing...' : downloadState.eta}</span>
+        <Maximize2 size={14} className="ml-[0.2rem] opacity-80" />
       </div>
     );
   }
 
   // Expanded Floating Card
   return (
-    <div style={{
-      position: 'fixed',
-      bottom: '24px',
-      right: '24px',
-      zIndex: 99999,
-      width: '390px',
-      maxWidth: 'calc(100vw - 48px)',
-      background: 'white',
-      borderRadius: '16px',
-      boxShadow: '0 12px 35px rgba(15, 23, 42, 0.2), 0 2px 8px rgba(15, 23, 42, 0.08)',
-      border: '1px solid #e2e8f0',
-      overflow: 'hidden',
-      fontFamily: 'inherit',
-      animation: 'slideUp 0.3s ease-out'
-    }}>
+    <div className="crm-saas-card fixed bottom-6 right-6 z-[99999] w-[390px] max-w-[calc(100vw-48px)] animate-[slideUp_0.3s_ease-out] overflow-hidden rounded-2xl border border-solid border-line bg-surface font-[inherit] shadow-[0_12px_35px_rgba(15,23,42,0.2),0_2px_8px_rgba(15,23,42,0.08)]">
       {/* Header */}
-      <div style={{
-        background: downloadState.phase === 'error' ? '#ef4444' : (downloadState.phase === 'completed' ? '#10b981' : '#1e3a8a'),
-        color: 'white',
-        padding: '0.85rem 1.1rem',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, fontSize: '0.9rem' }}>
+      <div
+        className={`flex items-center justify-between px-[1.1rem] py-[0.85rem] text-[var(--crm-theme-on-accent,#ffffff)] ${downloadState.phase === 'error' ? 'bg-[var(--spc-view-danger-fill,#ef4444)]' : downloadState.phase === 'completed' ? 'bg-[var(--spc-view-success-fill,#10b981)]' : 'bg-[var(--spc-view-action,var(--accent-color))]'}`}
+      >
+        <div className="flex items-center gap-2 text-[0.9rem] font-bold">
           <Download size={18} />
           <span>
             {downloadState.phase === 'completed' ? 'Download Complete!' : (downloadState.phase === 'compressing' ? 'Compiling ZIP Archive...' : 'Downloading Recordings')}
           </span>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-          <button 
-            onClick={toggleMinimize} 
-            style={{ background: 'none', border: 'none', color: 'white', cursor: 'pointer', padding: '4px', borderRadius: '4px', display: 'flex', alignItems: 'center' }}
+        <div className="flex items-center gap-[0.3rem]">
+          <button
+            onClick={toggleMinimize}
+            className="flex cursor-pointer items-center rounded border-0 bg-transparent p-1 text-[var(--crm-theme-on-accent,#ffffff)] transition-colors hover:bg-white/15"
             title="Minimize to pill"
           >
             <Minus size={16} />
           </button>
           {downloadState.phase !== 'completed' && (
-            <button 
-              onClick={handleCancel} 
-              style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.85)', cursor: 'pointer', padding: '4px', borderRadius: '4px', display: 'flex', alignItems: 'center' }}
+            <button
+              onClick={handleCancel}
+              className="flex cursor-pointer items-center rounded border-0 bg-transparent p-1 text-white/85 transition-colors hover:bg-white/15 hover:text-white"
               title="Cancel download"
             >
               <XCircle size={16} />
@@ -260,86 +223,72 @@ export default function GlobalRecordingDownloader() {
       </div>
 
       {/* Body */}
-      <div style={{ padding: '1.1rem 1.25rem' }}>
+      <div className="px-5 py-[1.1rem]">
         {downloadState.phase === 'completed' ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', color: '#059669' }}>
-            <CheckCircle size={24} color="#10b981" />
+          <div className="flex items-center gap-3 text-[var(--spc-view-success,#059669)]">
+            <CheckCircle size={24} className="shrink-0 text-[var(--spc-view-success,#10b981)]" />
             <div>
-              <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>ZIP Saved Successfully!</div>
-              <div style={{ fontSize: '0.78rem', color: '#64748b' }}>
+              <div className="text-[0.9rem] font-bold">ZIP Saved Successfully!</div>
+              <div className="text-[0.78rem] text-muted">
                 {downloadState.total} recordings ({downloadState.dateRangeLabel || 'Call Recordings'}) packed.
               </div>
             </div>
           </div>
         ) : downloadState.phase === 'error' ? (
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem', color: '#dc2626' }}>
-            <AlertCircle size={22} color="#ef4444" style={{ flexShrink: 0, marginTop: '2px' }} />
+          <div className="flex items-start gap-3 text-[var(--spc-view-danger,#dc2626)]">
+            <AlertCircle size={22} className="mt-0.5 shrink-0 text-[var(--spc-view-danger,#ef4444)]" />
             <div>
-              <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>Download Failed</div>
-              <div style={{ fontSize: '0.78rem', color: '#64748b' }}>{downloadState.errorMsg || 'Failed to download recordings.'}</div>
+              <div className="text-[0.88rem] font-bold">Download Failed</div>
+              <div className="text-[0.78rem] text-muted">{downloadState.errorMsg || 'Failed to download recordings.'}</div>
             </div>
           </div>
         ) : (
           <div>
             {/* Speed & Progress text */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.45rem' }}>
-              <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#2563eb', background: '#eff6ff', padding: '0.2rem 0.55rem', borderRadius: '6px' }}>
+            <div className="mb-[0.45rem] flex items-center justify-between gap-2">
+              <span className="rounded-md bg-[var(--spc-view-info-bg,#eff6ff)] px-[0.55rem] py-[0.2rem] text-[0.78rem] font-bold text-[var(--spc-view-info,#2563eb)]">
                 ⚡ {downloadState.speedLabel} ({downloadState.concurrency} Streams)
               </span>
-              <span style={{ fontSize: '0.88rem', fontWeight: 800, color: '#1e293b' }}>
+              <span className="text-[0.88rem] font-extrabold text-ink tabular-nums">
                 {downloadState.phase === 'compressing' ? 'Packing ZIP...' : `${downloadState.current} / ${downloadState.total} (${percent}%)`}
               </span>
             </div>
 
             {/* Date Range Period Badge */}
             {downloadState.dateRangeLabel && (
-              <div style={{ fontSize: '0.74rem', color: '#64748b', fontWeight: 600, marginBottom: '0.45rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+              <div className="mb-[0.45rem] flex items-center gap-[0.35rem] text-[0.74rem] font-semibold text-muted">
                 <span>📅 Period:</span>
-                <span style={{ color: '#0f172a', background: '#f1f5f9', padding: '1px 6px', borderRadius: '4px' }}>
+                <span className="rounded bg-raised px-1.5 py-[1px] text-ink">
                   {downloadState.dateRangeLabel}
                 </span>
               </div>
             )}
 
             {/* ETA Countdown Timer Badge */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.6rem', fontSize: '0.78rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 600, color: '#0369a1', background: '#f0f9ff', padding: '0.2rem 0.6rem', borderRadius: '5px' }}>
-                <Clock size={13} color="#0284c7" />
+            <div className="mb-[0.6rem] flex items-center justify-between text-[0.78rem]">
+              <div className="flex items-center gap-[0.35rem] rounded-[5px] bg-[var(--spc-view-info-bg,#f0f9ff)] px-[0.6rem] py-[0.2rem] font-semibold text-[var(--spc-view-info,#0369a1)] tabular-nums">
+                <Clock size={13} className="text-[var(--spc-view-info,#0284c7)]" />
                 <span>{downloadState.phase === 'compressing' ? 'Almost ready (~1-2s)' : downloadState.eta}</span>
               </div>
-              <span style={{ fontSize: '0.74rem', color: '#64748b' }}>
+              <span className="text-[0.74rem] text-muted tabular-nums">
                 {downloadState.phase === 'compressing' ? 'Finalizing ZIP' : `${Math.max(0, downloadState.total - downloadState.current)} remaining`}
               </span>
             </div>
 
             {/* Progress Bar */}
-            <div style={{ width: '100%', height: '8px', background: '#e2e8f0', borderRadius: '6px', overflow: 'hidden', marginBottom: '0.75rem' }}>
-              <div style={{
-                width: downloadState.phase === 'compressing' ? '100%' : `${percent}%`,
-                height: '100%',
-                background: downloadState.phase === 'compressing' 
-                  ? 'linear-gradient(90deg, #10b981, #3b82f6)' 
-                  : 'linear-gradient(90deg, #2563eb, #3b82f6)',
-                borderRadius: '6px',
-                transition: 'width 0.2s ease-out'
-              }} />
+            <div className="mb-3 h-2 w-full overflow-hidden rounded-md bg-raised">
+              <div
+                style={{ width: downloadState.phase === 'compressing' ? '100%' : `${percent}%` }}
+                className={`h-full rounded-md bg-gradient-to-r transition-[width] duration-200 ease-out ${downloadState.phase === 'compressing' ? 'from-[#10b981] to-[#3b82f6]' : 'from-[#2563eb] to-[#3b82f6]'}`}
+              />
             </div>
 
             {/* Background Notice */}
-            <div style={{ fontSize: '0.76rem', color: '#64748b', lineHeight: 1.4, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div className="flex items-center justify-between text-[0.76rem] leading-[1.4] text-muted">
               <span>🚀 Running in background. You can navigate freely.</span>
               <button
                 onClick={handleCancel}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: '#ef4444',
-                  fontWeight: 600,
-                  fontSize: '0.76rem',
-                  cursor: 'pointer',
-                  padding: '2px 6px',
-                  textDecoration: 'underline'
-                }}
+                className="cursor-pointer border-0 bg-transparent px-1.5 py-0.5 text-[0.76rem] font-semibold text-[var(--spc-view-danger,#ef4444)] underline transition-opacity hover:opacity-80"
               >
                 Cancel
               </button>

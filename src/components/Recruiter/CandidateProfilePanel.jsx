@@ -235,26 +235,22 @@ export default function CandidateProfilePanel({
       const text = note.note_text || '';
       let actionType = 'Note Logged';
       let stageMatch = null;
-      let badgeColor = '#64748b';
-      let badgeBg = '#f1f5f9';
+      let badgeClass = 'bg-raised text-muted border border-solid border-line';
 
       if (text.includes('applied online') || text.includes('Application Reference ID')) {
         actionType = 'Online Application';
         stageMatch = 'S02';
-        badgeColor = '#0369a1';
-        badgeBg = '#e0f2fe';
+        badgeClass = 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-solid border-sky-500/25';
       } else if (text.startsWith('Stage changed from')) {
         actionType = 'Stage Advancement';
-        badgeColor = '#15803d';
-        badgeBg = '#dcfce7';
+        badgeClass = 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-solid border-emerald-500/25';
         const parts = text.match(/Stage changed from (S\d{2}) to (S\d{2})/);
         if (parts && parts[2]) {
           stageMatch = parts[2];
         }
       } else if (text.includes('ADMIN STAGE OVERRIDE')) {
         actionType = 'Admin Override';
-        badgeColor = '#b91c1c';
-        badgeBg = '#fee2e2';
+        badgeClass = 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-solid border-rose-500/25';
         const parts = text.match(/from (S\d{2}) to (S\d{2})/);
         if (parts && parts[2]) {
           stageMatch = parts[2];
@@ -262,8 +258,7 @@ export default function CandidateProfilePanel({
       } else if (text.startsWith('Candidate registered in S00') || text.startsWith('Candidate added')) {
         actionType = 'Manual Registration';
         stageMatch = 'S02';
-        badgeColor = '#7e22ce';
-        badgeBg = '#f3e8ff';
+        badgeClass = 'bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-solid border-purple-500/25';
       }
 
       entries.push({
@@ -271,8 +266,7 @@ export default function CandidateProfilePanel({
         timestamp: note.created_at,
         stage: stageMatch || editForm.current_stage || candidate?.current_stage || 'S02',
         actionType,
-        badgeColor,
-        badgeBg,
+        badgeClass,
         actor: note.created_by || 'System',
         details: text
       });
@@ -284,8 +278,7 @@ export default function CandidateProfilePanel({
         timestamp: candidate?.created_at,
         stage: 'S02',
         actionType: 'Candidate Registered',
-        badgeColor: '#0369a1',
-        badgeBg: '#e0f2fe',
+        badgeClass: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-solid border-sky-500/25',
         actor: candidate?.created_by || 'Recruiter Desk',
         details: `Candidate profile created for "${candidate?.recruitment_positions?.title || 'Job Position'}".`
       });
@@ -673,126 +666,71 @@ export default function CandidateProfilePanel({
   if (!isOpen || !candidate) return null;
 
   return (
-    <div 
-      style={{ 
-        position: 'fixed', 
-        top: 0, 
-        left: 0, 
-        right: 0, 
-        bottom: 0, 
-        backgroundColor: 'rgba(9, 13, 22, 0.65)', 
-        backdropFilter: 'blur(5px)',
-        zIndex: 9999,
-        display: 'flex',
-        justifyContent: 'center',
-        alignItems: 'center',
-        padding: '1rem'
-      }} 
+    <div
+      className="crm-saas-modal-backdrop z-[9999] p-2"
       onClick={onClose}
     >
-      <div 
-        className="card"
+      <div
+        className="crm-saas-modal w-[1180px] max-w-[96vw] max-h-[92vh] h-[90vh] flex flex-col overflow-hidden p-0"
         onClick={e => e.stopPropagation()}
-        style={{ 
-          width: '1180px', 
-          maxWidth: '96vw', 
-          maxHeight: '92vh', 
-          height: '90vh',
-          backgroundColor: 'var(--bg-surface)', 
-          borderRadius: '16px', 
-          boxShadow: '0 25px 60px rgba(0,0,0,0.35)', 
-          display: 'flex', 
-          flexDirection: 'column',
-          overflow: 'hidden',
-          padding: 0
-        }}
       >
         {/* Pinned Sticky Header */}
-        <div style={{ padding: '0.85rem 1.5rem', borderBottom: '1px solid var(--border-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--bg-surface)', flexShrink: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'var(--bg-surface-variant)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-color)' }}>
+        <div className="px-3 py-2 border-b border-solid border-line flex flex-wrap gap-2 justify-between items-center bg-surface shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-accent/10 border border-solid border-accent/20 flex items-center justify-center text-accent shrink-0">
               <User size={18} />
             </div>
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <h2 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>Candidate Profile</h2>
-                <span style={{ 
-                  fontSize: '0.7rem', fontWeight: 700, 
-                  padding: '0.15rem 0.5rem', borderRadius: '12px',
-                  background: 'var(--accent-color)', color: '#fff'
-                }}>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="m-0 text-base font-bold text-ink tracking-tight">Candidate Profile</h2>
+                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-accent text-white">
                   {editForm.current_stage || candidate.current_stage || 'S02'}
                 </span>
-                <span style={{ 
-                  fontSize: '0.7rem', fontWeight: 600,
-                  padding: '0.15rem 0.5rem', borderRadius: '12px',
-                  background: 'var(--bg-surface-variant)', border: '1px solid var(--border-light)',
-                  color: 'var(--text-secondary)'
-                }}>
+                <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-raised border border-solid border-line text-muted">
                   {editForm.candidate_status || candidate.candidate_status || 'Pending'}
                 </span>
               </div>
             </div>
           </div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '0.35rem', color: 'var(--text-secondary)', borderRadius: '6px' }} title="Close">
+          <button
+            onClick={onClose}
+            className="bg-transparent border-0 cursor-pointer p-1.5 text-muted hover:text-ink hover:bg-raised rounded-lg transition-colors"
+            title="Close"
+          >
             <X size={20} />
           </button>
         </div>
 
         {/* Top 1-Line Compact Summary Bar */}
-        <div style={{
-          padding: '0.65rem 1.5rem',
-          background: 'var(--bg-surface-variant, #f8fafc)',
-          borderBottom: '1px solid var(--border-light)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '0.75rem',
-          flexShrink: 0,
-          fontSize: '0.8rem'
-        }}>
+        <div className="px-6 py-2.5 bg-raised/70 border-b border-solid border-line flex items-center justify-between flex-wrap gap-3 shrink-0 text-[13px]">
           {/* Left: Name, Code & Position */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-              <span style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.92rem' }}>
+          <div className="flex items-center gap-3 flex-wrap">
+            <div className="flex items-center gap-1.5">
+              <span className="font-bold text-ink text-sm">
                 {editForm.name || candidate.name || 'Candidate'}
               </span>
               {candidate.candidate_code && (
-                <span style={{ 
-                  fontSize: '0.68rem', fontFamily: 'monospace', 
-                  padding: '0.1rem 0.4rem', borderRadius: '4px',
-                  background: 'var(--bg-surface)', border: '1px solid var(--border-light)',
-                  color: 'var(--text-secondary)', fontWeight: 600
-                }}>
+                <span className="text-[11px] font-mono px-1.5 py-0.5 rounded-md bg-surface border border-solid border-line text-muted font-semibold tabular-nums">
                   {candidate.candidate_code}
                 </span>
               )}
             </div>
 
-            <div style={{ color: 'var(--border-light)', display: 'inline-block' }}>|</div>
+            <div className="text-line-strong inline-block">|</div>
 
             {/* Position & Dept */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--text-secondary)' }}>
-              <Briefcase size={14} style={{ color: 'var(--accent-color)' }} />
-              <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+            <div className="flex items-center gap-1.5 text-muted flex-wrap">
+              <Briefcase size={14} className="text-accent shrink-0" />
+              <span className="font-semibold text-ink">
                 {candidate.recruitment_positions?.title || 'Position'}
               </span>
               {candidate.recruitment_positions?.department && (
-                <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                <span className="text-xs text-muted">
                   ({candidate.recruitment_positions.department})
                 </span>
               )}
               {(candidate.position_id || candidate.recruitment_positions?.id) && (
-                <span style={{ 
-                  fontSize: '0.7rem', 
-                  padding: '0.1rem 0.4rem', 
-                  borderRadius: '4px', 
-                  background: '#eff6ff', 
-                  border: '1px solid #bfdbfe', 
-                  color: '#1d4ed8', 
-                  fontWeight: 600 
-                }}>
+                <span className="text-[11px] px-1.5 py-0.5 rounded-md bg-blue-500/15 border border-solid border-blue-500/25 text-blue-700 dark:text-blue-300 font-semibold tabular-nums">
                   {`POS-${String(candidate.position_id || candidate.recruitment_positions?.id).substring(0, 8).toUpperCase()}`}
                 </span>
               )}
@@ -800,33 +738,23 @@ export default function CandidateProfilePanel({
           </div>
 
           {/* Right: Phone, Click-to-call, Email, Contact Info toggle */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap' }}>
+          <div className="flex items-center gap-2.5 flex-wrap">
             {/* Phone & Click-to-Call */}
             {editForm.phone && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <a 
+              <div className="flex items-center gap-1.5">
+                <a
                   href={`tel:${editForm.phone}`}
-                  style={{ 
-                    display: 'inline-flex', alignItems: 'center', gap: '0.3rem', 
-                    color: '#0284c7', textDecoration: 'none', fontWeight: 600,
-                    padding: '0.2rem 0.5rem', borderRadius: '6px',
-                    background: '#e0f2fe', border: '1px solid #bae6fd'
-                  }}
+                  className="inline-flex items-center gap-1.5 text-sky-700 dark:text-sky-300 no-underline font-semibold text-xs px-2.5 py-1 rounded-lg bg-sky-500/15 border border-solid border-sky-500/25 hover:bg-sky-500/20 transition-colors tabular-nums"
                   title="Click to dial"
                 >
                   <Phone size={12} />
                   <span>{editForm.phone}</span>
                 </a>
-                <a 
+                <a
                   href={`https://wa.me/91${String(editForm.phone).replace(/[^0-9]/g, '').slice(-10)}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  style={{ 
-                    display: 'inline-flex', alignItems: 'center', gap: '0.2rem',
-                    color: '#15803d', textDecoration: 'none', fontWeight: 600,
-                    fontSize: '0.72rem', padding: '0.2rem 0.45rem', borderRadius: '6px',
-                    background: '#dcfce7', border: '1px solid #bbf7d0'
-                  }}
+                  className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300 no-underline font-semibold text-xs px-2 py-1 rounded-lg bg-emerald-500/15 border border-solid border-emerald-500/25 hover:bg-emerald-500/20 transition-colors"
                   title="Open WhatsApp chat"
                 >
                   💬 WA
@@ -836,18 +764,13 @@ export default function CandidateProfilePanel({
 
             {/* Email */}
             {editForm.email && (
-              <a 
+              <a
                 href={`mailto:${editForm.email}`}
-                style={{ 
-                  display: 'inline-flex', alignItems: 'center', gap: '0.3rem',
-                  color: 'var(--text-secondary)', textDecoration: 'none',
-                  padding: '0.2rem 0.5rem', borderRadius: '6px',
-                  background: 'var(--bg-surface)', border: '1px solid var(--border-light)'
-                }}
+                className="inline-flex items-center gap-1.5 text-muted hover:text-ink no-underline text-xs px-2.5 py-1 rounded-lg bg-surface border border-solid border-line transition-colors"
                 title="Send Email"
               >
                 <Mail size={12} />
-                <span style={{ maxWidth: '160px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <span className="max-w-[160px] overflow-hidden text-ellipsis whitespace-nowrap">
                   {editForm.email}
                 </span>
               </a>
@@ -855,16 +778,11 @@ export default function CandidateProfilePanel({
 
             {/* Resume button if exists */}
             {editForm.resume_url && (
-              <a 
-                href={editForm.resume_url} 
-                target="_blank" 
+              <a
+                href={editForm.resume_url}
+                target="_blank"
                 rel="noopener noreferrer"
-                style={{ 
-                  display: 'inline-flex', alignItems: 'center', gap: '0.25rem',
-                  color: 'var(--accent-color)', textDecoration: 'none', fontWeight: 600,
-                  fontSize: '0.75rem', padding: '0.2rem 0.5rem', borderRadius: '6px',
-                  background: 'var(--bg-surface)', border: '1px solid var(--border-light)'
-                }}
+                className="inline-flex items-center gap-1 text-accent no-underline font-semibold text-xs px-2.5 py-1 rounded-lg bg-surface border border-solid border-line hover:border-accent/40 transition-colors"
               >
                 <FileText size={12} /> Resume
               </a>
@@ -874,15 +792,11 @@ export default function CandidateProfilePanel({
             <button
               type="button"
               onClick={() => setShowFullBio(prev => !prev)}
-              style={{
-                display: 'inline-flex', alignItems: 'center', gap: '0.25rem',
-                fontSize: '0.72rem', fontWeight: 600,
-                padding: '0.25rem 0.6rem', borderRadius: '6px',
-                border: '1px solid var(--border-light)',
-                background: showFullBio ? 'var(--accent-color)' : 'var(--bg-surface)',
-                color: showFullBio ? '#fff' : 'var(--text-secondary)',
-                cursor: 'pointer'
-              }}
+              className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg border border-solid cursor-pointer transition-colors ${
+                showFullBio
+                  ? 'border-accent bg-accent text-white'
+                  : 'border-line bg-surface text-muted hover:text-ink hover:bg-raised'
+              }`}
               title="Toggle full candidate contact & personal information"
             >
               {showFullBio ? (
@@ -895,115 +809,203 @@ export default function CandidateProfilePanel({
         </div>
 
         {/* 2-Column Main Workspace */}
-        <div style={{
-          flex: 1,
-          display: 'grid',
-          gridTemplateColumns: isMobile ? '1fr' : 'minmax(0, 1.15fr) minmax(0, 0.85fr)',
-          gap: '1.25rem',
-          padding: '1.25rem 1.5rem',
-          overflow: isMobile ? 'auto' : 'hidden',
-          minHeight: 0
-        }}>
+        <div
+          className={`flex-1 grid gap-5 px-6 py-5 min-h-0 bg-canvas/30 ${
+            isMobile
+              ? 'grid-cols-1 overflow-auto'
+              : 'grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] overflow-hidden'
+          }`}
+        >
           {/* COLUMN 1: Stage Status & Actions (Left) */}
-          <div style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '1rem',
-            overflowY: 'auto',
-            paddingRight: isMobile ? 0 : '0.5rem',
-            minHeight: 0
-          }}>
+          <div className={`flex flex-col gap-4 overflow-y-auto min-h-0 ${isMobile ? 'pr-0' : 'pr-2'}`}>
             {/* Collapsible Candidate Contact & Profile Details (if toggled) */}
             {showFullBio && (
-              <div className="card" style={{ padding: '1.15rem', display: 'flex', flexDirection: 'column', gap: '0.75rem', border: '1px solid var(--accent-color)', background: 'var(--bg-surface)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <h3 style={{ fontSize: '0.85rem', fontWeight: 700, margin: 0, color: 'var(--accent-color)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <div className="crm-saas-card p-5 flex flex-col gap-3 border border-solid border-accent/40">
+                <div className="flex justify-between items-center">
+                  <h3 className="m-0 text-sm font-bold text-accent flex items-center gap-1.5">
                     <User size={15} /> Candidate Contact &amp; Bio Details
                   </h3>
-                  <button 
-                    type="button" 
+                  <button
+                    type="button"
                     onClick={() => setShowFullBio(false)}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', fontSize: '0.75rem' }}
+                    className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink text-xs font-medium"
                   >
                     Close ✕
                   </button>
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', width: '100%' }}>
-                  <label style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Candidate Name</label>
-                  <input name="name" value={editForm.name || ''} onChange={handleInputChange} disabled={!canEdit} style={{ width: '100%', boxSizing: 'border-box', padding: '0.45rem', borderRadius: '8px', border: '1px solid var(--border-light)' }} />
+                <div className="flex flex-col gap-1 w-full">
+                  <label className="text-xs font-semibold text-muted">Candidate Name</label>
+                  <input
+                    name="name"
+                    value={editForm.name || ''}
+                    onChange={handleInputChange}
+                    disabled={!canEdit}
+                    className="crm-saas-input w-full box-border px-3 py-2 text-[13px] border border-solid border-line focus:border-accent disabled:opacity-60 disabled:cursor-not-allowed"
+                  />
                 </div>
 
-                <div style={{ display: 'flex', gap: '0.75rem', width: '100%' }}>
-                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                    <label style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Contact Mobile Number</label>
-                    <input name="phone" value={editForm.phone || ''} onChange={handleInputChange} disabled={!canEdit} type="tel" maxLength={10} style={{ width: '100%', boxSizing: 'border-box', padding: '0.45rem', borderRadius: '8px', border: '1px solid var(--border-light)' }} />
+                <div className="flex gap-3 w-full">
+                  <div className="flex-1 flex flex-col gap-1 min-w-0">
+                    <label className="text-xs font-semibold text-muted">Contact Mobile Number</label>
+                    <input
+                      name="phone"
+                      value={editForm.phone || ''}
+                      onChange={handleInputChange}
+                      disabled={!canEdit}
+                      type="tel"
+                      maxLength={10}
+                      className="crm-saas-input w-full box-border px-3 py-2 text-[13px] border border-solid border-line focus:border-accent tabular-nums disabled:opacity-60 disabled:cursor-not-allowed"
+                    />
                   </div>
-                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                    <label style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Alternate Mobile Number</label>
-                    <input name="alternate_phone" value={editForm.alternate_phone || ''} onChange={handleInputChange} disabled={!canEdit} type="tel" maxLength={10} placeholder="Optional 10-digit" style={{ width: '100%', boxSizing: 'border-box', padding: '0.45rem', borderRadius: '8px', border: '1px solid var(--border-light)' }} />
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', gap: '0.75rem', width: '100%' }}>
-                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                    <label style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Email</label>
-                    <input name="email" value={editForm.email || ''} onChange={handleInputChange} disabled={!canEdit} type="email" style={{ width: '100%', boxSizing: 'border-box', padding: '0.45rem', borderRadius: '8px', border: '1px solid var(--border-light)' }} />
-                  </div>
-                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                    <label style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)' }}>City / Location</label>
-                    <input name="current_city" value={editForm.current_city || ''} onChange={handleInputChange} disabled={!canEdit} placeholder="e.g. Ludhiana, Punjab" style={{ width: '100%', boxSizing: 'border-box', padding: '0.45rem', borderRadius: '8px', border: '1px solid var(--border-light)' }} />
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', gap: '0.75rem', width: '100%' }}>
-                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                    <label style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Total Experience</label>
-                    <input name="total_experience" value={editForm.total_experience || ''} onChange={handleInputChange} disabled={!canEdit} placeholder="e.g. 2 - 3 Years" style={{ width: '100%', boxSizing: 'border-box', padding: '0.45rem', borderRadius: '8px', border: '1px solid var(--border-light)' }} />
-                  </div>
-                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                    <label style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Highest Qualification</label>
-                    <input name="highest_qualification" value={editForm.highest_qualification || ''} onChange={handleInputChange} disabled={!canEdit} placeholder="e.g. B.Tech / MBA" style={{ width: '100%', boxSizing: 'border-box', padding: '0.45rem', borderRadius: '8px', border: '1px solid var(--border-light)' }} />
+                  <div className="flex-1 flex flex-col gap-1 min-w-0">
+                    <label className="text-xs font-semibold text-muted">Alternate Mobile Number</label>
+                    <input
+                      name="alternate_phone"
+                      value={editForm.alternate_phone || ''}
+                      onChange={handleInputChange}
+                      disabled={!canEdit}
+                      type="tel"
+                      maxLength={10}
+                      placeholder="Optional 10-digit"
+                      className="crm-saas-input w-full box-border px-3 py-2 text-[13px] border border-solid border-line focus:border-accent tabular-nums disabled:opacity-60 disabled:cursor-not-allowed"
+                    />
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', gap: '0.75rem', width: '100%' }}>
-                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                    <label style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Current Salary (₹/month)</label>
-                    <input name="current_salary" value={editForm.current_salary || ''} onChange={handleInputChange} disabled={!canEdit} type="number" placeholder="Current Salary" style={{ width: '100%', boxSizing: 'border-box', padding: '0.45rem', borderRadius: '8px', border: '1px solid var(--border-light)' }} />
+                <div className="flex gap-3 w-full">
+                  <div className="flex-1 flex flex-col gap-1 min-w-0">
+                    <label className="text-xs font-semibold text-muted">Email</label>
+                    <input
+                      name="email"
+                      value={editForm.email || ''}
+                      onChange={handleInputChange}
+                      disabled={!canEdit}
+                      type="email"
+                      className="crm-saas-input w-full box-border px-3 py-2 text-[13px] border border-solid border-line focus:border-accent disabled:opacity-60 disabled:cursor-not-allowed"
+                    />
                   </div>
-                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                    <label style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Expected Salary Min - Max</label>
-                    <div style={{ display: 'flex', gap: '0.4rem' }}>
-                      <input name="expected_salary_min" value={editForm.expected_salary_min || ''} onChange={handleInputChange} disabled={!canEdit} type="number" placeholder="Min" style={{ width: '50%', boxSizing: 'border-box', padding: '0.45rem', borderRadius: '8px', border: '1px solid var(--border-light)' }} />
-                      <input name="expected_salary_max" value={editForm.expected_salary_max || ''} onChange={handleInputChange} disabled={!canEdit} type="number" placeholder="Max" style={{ width: '50%', boxSizing: 'border-box', padding: '0.45rem', borderRadius: '8px', border: '1px solid var(--border-light)' }} />
+                  <div className="flex-1 flex flex-col gap-1 min-w-0">
+                    <label className="text-xs font-semibold text-muted">City / Location</label>
+                    <input
+                      name="current_city"
+                      value={editForm.current_city || ''}
+                      onChange={handleInputChange}
+                      disabled={!canEdit}
+                      placeholder="e.g. Ludhiana, Punjab"
+                      className="crm-saas-input w-full box-border px-3 py-2 text-[13px] border border-solid border-line focus:border-accent disabled:opacity-60 disabled:cursor-not-allowed"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex gap-3 w-full">
+                  <div className="flex-1 flex flex-col gap-1 min-w-0">
+                    <label className="text-xs font-semibold text-muted">Total Experience</label>
+                    <input
+                      name="total_experience"
+                      value={editForm.total_experience || ''}
+                      onChange={handleInputChange}
+                      disabled={!canEdit}
+                      placeholder="e.g. 2 - 3 Years"
+                      className="crm-saas-input w-full box-border px-3 py-2 text-[13px] border border-solid border-line focus:border-accent disabled:opacity-60 disabled:cursor-not-allowed"
+                    />
+                  </div>
+                  <div className="flex-1 flex flex-col gap-1 min-w-0">
+                    <label className="text-xs font-semibold text-muted">Highest Qualification</label>
+                    <input
+                      name="highest_qualification"
+                      value={editForm.highest_qualification || ''}
+                      onChange={handleInputChange}
+                      disabled={!canEdit}
+                      placeholder="e.g. B.Tech / MBA"
+                      className="crm-saas-input w-full box-border px-3 py-2 text-[13px] border border-solid border-line focus:border-accent disabled:opacity-60 disabled:cursor-not-allowed"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex gap-3 w-full">
+                  <div className="flex-1 flex flex-col gap-1 min-w-0">
+                    <label className="text-xs font-semibold text-muted">Current Salary (₹/month)</label>
+                    <input
+                      name="current_salary"
+                      value={editForm.current_salary || ''}
+                      onChange={handleInputChange}
+                      disabled={!canEdit}
+                      type="number"
+                      placeholder="Current Salary"
+                      className="crm-saas-input w-full box-border px-3 py-2 text-[13px] border border-solid border-line focus:border-accent tabular-nums disabled:opacity-60 disabled:cursor-not-allowed"
+                    />
+                  </div>
+                  <div className="flex-1 flex flex-col gap-1 min-w-0">
+                    <label className="text-xs font-semibold text-muted">Expected Salary Min - Max</label>
+                    <div className="flex gap-1.5">
+                      <input
+                        name="expected_salary_min"
+                        value={editForm.expected_salary_min || ''}
+                        onChange={handleInputChange}
+                        disabled={!canEdit}
+                        type="number"
+                        placeholder="Min"
+                        className="crm-saas-input w-1/2 box-border px-3 py-2 text-[13px] border border-solid border-line focus:border-accent tabular-nums disabled:opacity-60 disabled:cursor-not-allowed"
+                      />
+                      <input
+                        name="expected_salary_max"
+                        value={editForm.expected_salary_max || ''}
+                        onChange={handleInputChange}
+                        disabled={!canEdit}
+                        type="number"
+                        placeholder="Max"
+                        className="crm-saas-input w-1/2 box-border px-3 py-2 text-[13px] border border-solid border-line focus:border-accent tabular-nums disabled:opacity-60 disabled:cursor-not-allowed"
+                      />
                     </div>
                   </div>
                 </div>
 
                 {editForm.cover_note && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <label style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Key Skills &amp; Remarks</label>
-                    <div style={{ padding: '0.5rem 0.65rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface-variant, #f1f5f9)', fontSize: '0.8rem', color: 'var(--text-primary)', whiteSpace: 'pre-wrap', lineHeight: 1.4 }}>
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-semibold text-muted">Key Skills &amp; Remarks</label>
+                    <div className="px-3 py-2 rounded-xl border border-solid border-line bg-raised/70 text-[13px] text-ink whitespace-pre-wrap leading-relaxed">
                       {editForm.cover_note}
                     </div>
                   </div>
                 )}
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                  <label style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between' }}>
+                <div className="flex flex-col gap-1">
+                  <label className="text-xs font-semibold text-muted flex justify-between items-center">
                     <span>Resume URL / CV Link</span>
                     {editForm.resume_url && (
-                      <a href={editForm.resume_url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent-color)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.7rem' }}>
+                      <a
+                        href={editForm.resume_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-accent no-underline hover:underline inline-flex items-center gap-1 text-[11px]"
+                      >
                         <FileText size={12} /> Open Link
                       </a>
                     )}
                   </label>
-                  <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                    <input name="resume_url" value={editForm.resume_url || ''} onChange={handleInputChange} disabled={!canEdit} placeholder="https://drive.google.com/... or upload" style={{ flex: 1, padding: '0.45rem', borderRadius: '8px', border: '1px solid var(--border-light)', minWidth: 0 }} />
-                    <label className="btn-secondary" style={{ display: 'inline-flex', padding: '0.45rem 0.85rem', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg-surface-variant)', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', cursor: !canEdit ? 'not-allowed' : 'pointer', opacity: !canEdit ? 0.6 : 1, whiteSpace: 'nowrap', userSelect: 'none' }}>
+                  <div className="flex gap-2 items-center">
+                    <input
+                      name="resume_url"
+                      value={editForm.resume_url || ''}
+                      onChange={handleInputChange}
+                      disabled={!canEdit}
+                      placeholder="https://drive.google.com/... or upload"
+                      className="crm-saas-input flex-1 min-w-0 box-border px-3 py-2 text-[13px] border border-solid border-line focus:border-accent disabled:opacity-60 disabled:cursor-not-allowed"
+                    />
+                    <label
+                      className={`crm-saas-btn-secondary border border-solid border-line inline-flex items-center px-3.5 py-2 text-xs whitespace-nowrap select-none ${
+                        !canEdit ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
+                      }`}
+                    >
                       {uploadingResume ? 'Uploading...' : 'Upload'}
-                      <input type="file" accept=".pdf,.doc,.docx,.rtf,.txt" onChange={handleResumeUpload} style={{ display: 'none' }} disabled={uploadingResume || !canEdit} />
+                      <input
+                        type="file"
+                        accept=".pdf,.doc,.docx,.rtf,.txt"
+                        onChange={handleResumeUpload}
+                        className="hidden"
+                        disabled={uploadingResume || !canEdit}
+                      />
                     </label>
                   </div>
                 </div>
@@ -1011,16 +1013,16 @@ export default function CandidateProfilePanel({
             )}
 
             {/* Main Stage & Status Card */}
-            <div className="card" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.85rem', background: 'var(--bg-surface)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <h3 style={{ fontSize: '0.9rem', fontWeight: 700, margin: 0, color: 'var(--accent-color)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+            <div className="crm-saas-card p-5 flex flex-col gap-3.5">
+              <div className="flex justify-between items-center">
+                <h3 className="m-0 text-sm font-bold text-accent flex items-center gap-1.5">
                   <Briefcase size={16} /> Recruitment Stage &amp; Status
                 </h3>
                 {!showFullBio && (
-                  <button 
-                    type="button" 
+                  <button
+                    type="button"
                     onClick={() => setShowFullBio(true)}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--accent-color)', fontSize: '0.72rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.2rem' }}
+                    className="bg-transparent border-0 cursor-pointer text-accent text-xs font-semibold inline-flex items-center gap-1 hover:underline"
                   >
                     View / Edit Candidate Bio ▾
                   </button>
@@ -1028,9 +1030,15 @@ export default function CandidateProfilePanel({
               </div>
 
               {/* Current Stage */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Current Stage</label>
-                <select name="current_stage" value={editForm.current_stage || 'S02'} onChange={handleInputChange} disabled={!canEdit} style={{ padding: '0.55rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontWeight: 600 }}>
+              <div className="flex flex-col gap-1">
+                <label className="text-xs font-semibold text-muted">Current Stage</label>
+                <select
+                  name="current_stage"
+                  value={editForm.current_stage || 'S02'}
+                  onChange={handleInputChange}
+                  disabled={!canEdit}
+                  className="crm-saas-input w-full box-border px-3 py-2 text-[13px] font-semibold border border-solid border-line focus:border-accent disabled:opacity-60 disabled:cursor-not-allowed"
+                >
                   {STAGES.map(s => {
                     const currentStageNum = getStageNumber(candidate?.current_stage || 'S02');
                     const stageNum = getStageNumber(s.id);
@@ -1054,9 +1062,15 @@ export default function CandidateProfilePanel({
               </div>
 
               {/* Candidate Status */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Candidate Status</label>
-                <select name="candidate_status" value={editForm.candidate_status || ''} onChange={handleInputChange} disabled={!canEdit} style={{ padding: '0.55rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontWeight: 600 }}>
+              <div className="flex flex-col gap-1">
+                <label className="text-xs font-semibold text-muted">Candidate Status</label>
+                <select
+                  name="candidate_status"
+                  value={editForm.candidate_status || ''}
+                  onChange={handleInputChange}
+                  disabled={!canEdit}
+                  className="crm-saas-input w-full box-border px-3 py-2 text-[13px] font-semibold border border-solid border-line focus:border-accent disabled:opacity-60 disabled:cursor-not-allowed"
+                >
                   {resolveStatusOptions(editForm.current_stage || 'S02').map(opt => (
                     <option key={opt} value={opt}>{opt}</option>
                   ))}
@@ -1065,27 +1079,18 @@ export default function CandidateProfilePanel({
 
               {/* Conditional No Response Sub-Status & Notes */}
               {editForm.candidate_status === 'No Response' && (
-                <div style={{
-                  padding: '0.75rem',
-                  borderRadius: '8px',
-                  backgroundColor: '#fff7ed',
-                  border: '1px solid #fed7aa',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '0.5rem',
-                  marginTop: '0.15rem'
-                }}>
-                  <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#c2410c', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <div className="p-3.5 rounded-xl bg-orange-500/10 border border-solid border-orange-500/25 flex flex-col gap-2 mt-0.5">
+                  <div className="text-xs font-bold text-orange-700 dark:text-orange-300 flex items-center gap-1.5">
                     📵 No Response Reason / Sub-Status
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                    <label style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Select Sub-Status *</label>
+                  <div className="flex flex-col gap-1">
+                    <label className="text-[11px] font-semibold text-muted">Select Sub-Status *</label>
                     <select
                       name="no_response_substatus"
                       value={editForm.no_response_substatus || 'Call Not Picked / Ringing'}
                       onChange={handleInputChange}
                       disabled={!canEdit}
-                      style={{ padding: '0.45rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.78rem', backgroundColor: 'var(--bg-surface)', fontWeight: 600 }}
+                      className="crm-saas-input w-full box-border px-3 py-2 text-xs font-semibold border border-solid border-line focus:border-accent disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                       {NO_RESPONSE_SUBSTATUS_OPTIONS.map(opt => (
                         <option key={opt} value={opt}>{opt}</option>
@@ -1097,69 +1102,50 @@ export default function CandidateProfilePanel({
 
               {/* Conditional ReSchedule Details Input */}
               {editForm.candidate_status === 'ReSchedule' && (
-                <div style={{
-                  padding: '0.75rem',
-                  borderRadius: '8px',
-                  backgroundColor: '#fffbeb',
-                  border: '1px solid #fde68a',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '0.5rem',
-                  marginTop: '0.15rem'
-                }}>
-                  <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#b45309', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <div className="p-3.5 rounded-xl bg-amber-500/10 border border-solid border-amber-500/25 flex flex-col gap-2 mt-0.5">
+                  <div className="text-xs font-bold text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
                     <Calendar size={13} /> 📅 Rescheduled Follow-Up Details (IST)
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                    <label style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Rescheduled Date & Time (IST) *</label>
-                    <input 
-                      type="datetime-local" 
-                      name="reschedule_date" 
-                      value={editForm.reschedule_date || ''} 
-                      onChange={handleInputChange} 
-                      disabled={!canEdit} 
-                      style={{ padding: '0.45rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.78rem', backgroundColor: 'var(--bg-surface)', fontWeight: 600 }} 
+                  <div className="flex flex-col gap-1">
+                    <label className="text-[11px] font-semibold text-muted">Rescheduled Date & Time (IST) *</label>
+                    <input
+                      type="datetime-local"
+                      name="reschedule_date"
+                      value={editForm.reschedule_date || ''}
+                      onChange={handleInputChange}
+                      disabled={!canEdit}
+                      className="crm-saas-input w-full box-border px-3 py-2 text-xs font-semibold border border-solid border-line focus:border-accent tabular-nums disabled:opacity-60 disabled:cursor-not-allowed"
                     />
                   </div>
                 </div>
               )}
 
               {/* Planned vs Actual TAT SLA Timeline Widget (Models 1 & 2) */}
-              <div style={{
-                background: 'var(--bg-surface-variant, #f8fafc)',
-                border: '1px solid var(--border-light)',
-                borderRadius: '8px',
-                padding: '0.85rem',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.5rem',
-                marginTop: '0.25rem'
-              }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+              <div className="bg-raised/70 border border-solid border-line rounded-xl p-3.5 flex flex-col gap-2.5 mt-1">
+                <div className="flex justify-between items-center gap-2 flex-wrap">
+                  <span className="text-xs font-bold text-muted inline-flex items-center gap-1.5">
                     <Clock size={13} /> Stage TAT SLA &amp; Timeline (IST)
                   </span>
-                  <span style={{
-                    fontSize: '0.72rem',
-                    fontWeight: 700,
-                    padding: '0.15rem 0.5rem',
-                    borderRadius: '10px',
-                    background: timelineData.isOverdue ? '#fee2e2' : '#dcfce7',
-                    color: timelineData.isOverdue ? '#991b1b' : '#166534'
-                  }}>
+                  <span
+                    className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border border-solid tabular-nums ${
+                      timelineData.isOverdue
+                        ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/25'
+                        : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
+                    }`}
+                  >
                     {timelineData.isOverdue ? `⚠️ Delayed by ${timelineData.diffHours}h` : `✓ On Track (TAT: ${timelineData.currentTatHours}h)`}
                   </span>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', fontSize: '0.75rem' }}>
-                  <div style={{ background: 'var(--bg-surface)', padding: '0.4rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-light)' }}>
-                    <div style={{ color: 'var(--text-secondary)', fontSize: '0.68rem', fontWeight: 600 }}>Planned Stage Target</div>
-                    <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{timelineData.plannedTargetStr}</div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs tabular-nums">
+                  <div className="bg-surface px-3 py-2 rounded-lg border border-solid border-line">
+                    <div className="text-muted text-[11px] font-semibold">Planned Stage Target</div>
+                    <div className="font-bold text-ink mt-0.5">{timelineData.plannedTargetStr}</div>
                   </div>
                   {nextStageObj && (
-                    <div style={{ background: 'var(--bg-surface)', padding: '0.4rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-light)' }}>
-                      <div style={{ color: 'var(--text-secondary)', fontSize: '0.68rem', fontWeight: 600 }}>Next Stage Target ({nextStageObj.id})</div>
-                      <div style={{ fontWeight: 700, color: 'var(--accent-color)' }}>{timelineData.nextStagePlannedStr}</div>
+                    <div className="bg-surface px-3 py-2 rounded-lg border border-solid border-line">
+                      <div className="text-muted text-[11px] font-semibold">Next Stage Target ({nextStageObj.id})</div>
+                      <div className="font-bold text-accent mt-0.5">{timelineData.nextStagePlannedStr}</div>
                     </div>
                   )}
                 </div>
@@ -1167,15 +1153,28 @@ export default function CandidateProfilePanel({
 
               {/* S03 Details */}
               {editForm.current_stage >= 'S03' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', borderTop: '1px solid var(--border-light)', paddingTop: '0.85rem' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Interviewer Name (S03)</label>
-                    <input name="interviewer_name" value={editForm.interviewer_name || ''} onChange={handleInputChange} disabled={!canEdit} placeholder="Enter interviewer name..." style={{ padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)' }} />
+                <div className="flex flex-col gap-3.5 border-t border-solid border-line pt-3.5">
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-semibold text-muted">Interviewer Name (S03)</label>
+                    <input
+                      name="interviewer_name"
+                      value={editForm.interviewer_name || ''}
+                      onChange={handleInputChange}
+                      disabled={!canEdit}
+                      placeholder="Enter interviewer name..."
+                      className="crm-saas-input w-full box-border px-3 py-2 text-[13px] border border-solid border-line focus:border-accent disabled:opacity-60 disabled:cursor-not-allowed"
+                    />
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                      <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>⭐ Interview Rating (1 - 5)</label>
-                      <select name="interview_rating" value={editForm.interview_rating || ''} onChange={handleInputChange} disabled={!canEdit} style={{ padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)' }}>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="flex flex-col gap-1">
+                      <label className="text-xs font-semibold text-muted">⭐ Interview Rating (1 - 5)</label>
+                      <select
+                        name="interview_rating"
+                        value={editForm.interview_rating || ''}
+                        onChange={handleInputChange}
+                        disabled={!canEdit}
+                        className="crm-saas-input w-full box-border px-3 py-2 text-[13px] border border-solid border-line focus:border-accent tabular-nums disabled:opacity-60 disabled:cursor-not-allowed"
+                      >
                         <option value="">Select Rating...</option>
                         <option value="5">⭐⭐⭐⭐⭐ 5.0 (Exceptional)</option>
                         <option value="4.5">⭐⭐⭐⭐½ 4.5 (Very Strong)</option>
@@ -1186,9 +1185,15 @@ export default function CandidateProfilePanel({
                         <option value="1">⭐ 1.0 (Unsuitable)</option>
                       </select>
                     </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                      <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Evaluation Outcome</label>
-                      <select name="recommendation" value={editForm.recommendation || ''} onChange={handleInputChange} disabled={!canEdit} style={{ padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)' }}>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-xs font-semibold text-muted">Evaluation Outcome</label>
+                      <select
+                        name="recommendation"
+                        value={editForm.recommendation || ''}
+                        onChange={handleInputChange}
+                        disabled={!canEdit}
+                        className="crm-saas-input w-full box-border px-3 py-2 text-[13px] border border-solid border-line focus:border-accent disabled:opacity-60 disabled:cursor-not-allowed"
+                      >
                         <option value="">Select Decision...</option>
                         <option value="Strong Hire">🟢 Strong Hire (Top Match)</option>
                         <option value="Hire">🟢 Hire (Recommended)</option>
@@ -1197,25 +1202,51 @@ export default function CandidateProfilePanel({
                       </select>
                     </div>
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.3rem' }}><ClipboardList size={14} /> Interview Feedback (S03)</label>
-                    <textarea name="interview_feedback" value={editForm.interview_feedback || ''} onChange={handleInputChange} disabled={!canEdit} rows={2} placeholder="Log interview comments, strengths, weaknesses..." style={{ padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)', resize: 'vertical' }} />
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-semibold text-muted flex items-center gap-1.5">
+                      <ClipboardList size={14} /> Interview Feedback (S03)
+                    </label>
+                    <textarea
+                      name="interview_feedback"
+                      value={editForm.interview_feedback || ''}
+                      onChange={handleInputChange}
+                      disabled={!canEdit}
+                      rows={2}
+                      placeholder="Log interview comments, strengths, weaknesses..."
+                      className="crm-saas-input w-full box-border px-3 py-2 text-[13px] border border-solid border-line focus:border-accent resize-y disabled:opacity-60 disabled:cursor-not-allowed"
+                    />
                   </div>
                 </div>
               )}
 
               {/* S04 Details */}
               {editForm.current_stage >= 'S04' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', borderTop: '1px solid var(--border-light)', paddingTop: '0.85rem' }}>
-                  <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.3rem' }}><FileText size={14} /> Test &amp; Skill Evaluation (S04)</label>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                      <label style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Test Marks / %</label>
-                      <input name="technical_score" value={editForm.technical_score || ''} onChange={handleInputChange} disabled={!canEdit} placeholder="e.g. 85% or 45/50" style={{ padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)' }} />
+                <div className="flex flex-col gap-3 border-t border-solid border-line pt-3.5">
+                  <label className="text-xs font-semibold text-muted flex items-center gap-1.5">
+                    <FileText size={14} /> Test &amp; Skill Evaluation (S04)
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[11px] font-medium text-muted">Test Marks / %</label>
+                      <input
+                        name="technical_score"
+                        value={editForm.technical_score || ''}
+                        onChange={handleInputChange}
+                        disabled={!canEdit}
+                        placeholder="e.g. 85% or 45/50"
+                        className="crm-saas-input w-full box-border px-3 py-2 text-[13px] border border-solid border-line focus:border-accent tabular-nums disabled:opacity-60 disabled:cursor-not-allowed"
+                      />
                     </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                      <label style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Remarks / Test Status</label>
-                      <input name="test_results" value={editForm.test_results || ''} onChange={handleInputChange} disabled={!canEdit} placeholder="e.g. Test Passed / Machine Test Done" style={{ padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)' }} />
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[11px] font-medium text-muted">Remarks / Test Status</label>
+                      <input
+                        name="test_results"
+                        value={editForm.test_results || ''}
+                        onChange={handleInputChange}
+                        disabled={!canEdit}
+                        placeholder="e.g. Test Passed / Machine Test Done"
+                        className="crm-saas-input w-full box-border px-3 py-2 text-[13px] border border-solid border-line focus:border-accent disabled:opacity-60 disabled:cursor-not-allowed"
+                      />
                     </div>
                   </div>
                 </div>
@@ -1223,9 +1254,17 @@ export default function CandidateProfilePanel({
 
               {/* S05 Details */}
               {editForm.current_stage >= 'S05' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', borderTop: '1px solid var(--border-light)', paddingTop: '0.85rem' }}>
-                  <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.3rem' }}><ShieldCheck size={14} /> S05 — Final Confirmation / Approval</label>
-                  <select name="ed_approval_status" value={editForm.ed_approval_status || 'Pending'} onChange={handleInputChange} disabled={!canEdit} style={{ padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)' }}>
+                <div className="flex flex-col gap-1 border-t border-solid border-line pt-3.5">
+                  <label className="text-xs font-semibold text-muted flex items-center gap-1.5">
+                    <ShieldCheck size={14} /> S05 — Final Confirmation / Approval
+                  </label>
+                  <select
+                    name="ed_approval_status"
+                    value={editForm.ed_approval_status || 'Pending'}
+                    onChange={handleInputChange}
+                    disabled={!canEdit}
+                    className="crm-saas-input w-full box-border px-3 py-2 text-[13px] border border-solid border-line focus:border-accent disabled:opacity-60 disabled:cursor-not-allowed"
+                  >
                     <option value="Pending">Final Confirmation Pending</option>
                     <option value="Approved">Approved &amp; Confirmed</option>
                     <option value="Rejected">Rejected</option>
@@ -1235,72 +1274,139 @@ export default function CandidateProfilePanel({
 
               {/* S06 Details */}
               {editForm.current_stage >= 'S06' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', borderTop: '1px solid var(--border-light)', paddingTop: '0.85rem' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.3rem' }}><DollarSign size={14} /> Salary Negotiation (S06)</label>
-                    <textarea name="salary_negotiation_details" value={editForm.salary_negotiation_details || ''} onChange={handleInputChange} disabled={!canEdit} rows={2} placeholder="Offered salary, perks, notice period discussion..." style={{ width: '100%', boxSizing: 'border-box', padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)', resize: 'vertical' }} />
+                <div className="flex flex-col gap-3.5 border-t border-solid border-line pt-3.5">
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-semibold text-muted flex items-center gap-1.5">
+                      <DollarSign size={14} /> Salary Negotiation (S06)
+                    </label>
+                    <textarea
+                      name="salary_negotiation_details"
+                      value={editForm.salary_negotiation_details || ''}
+                      onChange={handleInputChange}
+                      disabled={!canEdit}
+                      rows={2}
+                      placeholder="Offered salary, perks, notice period discussion..."
+                      className="crm-saas-input w-full box-border px-3 py-2 text-[13px] border border-solid border-line focus:border-accent resize-y disabled:opacity-60 disabled:cursor-not-allowed"
+                    />
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', width: '100%' }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Actual Negotiated Salary (₹/month)</label>
-                    <input name="actual_salary" value={editForm.actual_salary || ''} onChange={handleInputChange} disabled={!canEdit} type="number" placeholder="Enter actual negotiated salary..." style={{ width: '100%', boxSizing: 'border-box', padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)' }} />
+                  <div className="flex flex-col gap-1 w-full">
+                    <label className="text-xs font-semibold text-muted">Actual Negotiated Salary (₹/month)</label>
+                    <input
+                      name="actual_salary"
+                      value={editForm.actual_salary || ''}
+                      onChange={handleInputChange}
+                      disabled={!canEdit}
+                      type="number"
+                      placeholder="Enter actual negotiated salary..."
+                      className="crm-saas-input w-full box-border px-3 py-2 text-[13px] border border-solid border-line focus:border-accent tabular-nums disabled:opacity-60 disabled:cursor-not-allowed"
+                    />
                   </div>
                 </div>
               )}
 
               {/* S07 Details */}
               {editForm.current_stage >= 'S07' && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', borderTop: '1px solid var(--border-light)', paddingTop: '0.85rem' }}>
-                  <input type="checkbox" id="formal_structure_approved" name="formal_structure_approved" checked={editForm.formal_structure_approved || false} onChange={handleInputChange} disabled={!canEdit} style={{ width: '16px', height: '16px' }} />
-                  <label htmlFor="formal_structure_approved" style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', cursor: !canEdit ? 'not-allowed' : 'pointer' }}>Formal Structure Approved for Shortlist (S07)</label>
+                <div className="flex items-center gap-2 border-t border-solid border-line pt-3.5">
+                  <input
+                    type="checkbox"
+                    id="formal_structure_approved"
+                    name="formal_structure_approved"
+                    checked={editForm.formal_structure_approved || false}
+                    onChange={handleInputChange}
+                    disabled={!canEdit}
+                    className="w-4 h-4 border border-solid border-line rounded accent-accent cursor-pointer disabled:cursor-not-allowed"
+                  />
+                  <label
+                    htmlFor="formal_structure_approved"
+                    className={`text-[13px] font-semibold text-ink ${!canEdit ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'}`}
+                  >
+                    Formal Structure Approved for Shortlist (S07)
+                  </label>
                 </div>
               )}
 
               {/* S08 Details */}
               {editForm.current_stage >= 'S08' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', borderTop: '1px solid var(--border-light)', paddingTop: '0.85rem', width: '100%' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', width: '100%' }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.3rem' }}><Mail size={14} /> LOI / Offer Letter Status (S08)</label>
-                    <select name="loi_status" value={editForm.loi_status || 'Not Offered'} onChange={handleInputChange} disabled={!canEdit} style={{ width: '100%', boxSizing: 'border-box', padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)' }}>
+                <div className="flex flex-col gap-3.5 border-t border-solid border-line pt-3.5 w-full">
+                  <div className="flex flex-col gap-1 w-full">
+                    <label className="text-xs font-semibold text-muted flex items-center gap-1.5">
+                      <Mail size={14} /> LOI / Offer Letter Status (S08)
+                    </label>
+                    <select
+                      name="loi_status"
+                      value={editForm.loi_status || 'Not Offered'}
+                      onChange={handleInputChange}
+                      disabled={!canEdit}
+                      className="crm-saas-input w-full box-border px-3 py-2 text-[13px] border border-solid border-line focus:border-accent disabled:opacity-60 disabled:cursor-not-allowed"
+                    >
                       <option value="Not Offered">LOI Not Offered</option>
                       <option value="Sent">LOI Sent to Candidate</option>
                       <option value="Accepted">LOI Accepted</option>
                       <option value="Declined">LOI Declined</option>
                     </select>
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', width: '100%' }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.3rem' }}><Calendar size={14} /> Expected Joining Date (S08)</label>
-                    <input type="date" name="joining_date" value={editForm.joining_date || ''} onChange={handleInputChange} disabled={!canEdit} style={{ width: '100%', boxSizing: 'border-box', padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }} />
+                  <div className="flex flex-col gap-1 w-full">
+                    <label className="text-xs font-semibold text-muted flex items-center gap-1.5">
+                      <Calendar size={14} /> Expected Joining Date (S08)
+                    </label>
+                    <input
+                      type="date"
+                      name="joining_date"
+                      value={editForm.joining_date || ''}
+                      onChange={handleInputChange}
+                      disabled={!canEdit}
+                      className="crm-saas-input w-full box-border px-3 py-2 text-[13px] border border-solid border-line focus:border-accent tabular-nums disabled:opacity-60 disabled:cursor-not-allowed"
+                    />
                   </div>
                 </div>
               )}
 
               {/* S09 Details */}
               {editForm.current_stage >= 'S09' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', borderTop: '1px solid var(--border-light)', paddingTop: '0.85rem', width: '100%' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', width: '100%' }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.3rem' }}><Calendar size={14} /> Actual Joined Date (S09)</label>
-                    <input type="date" name="actual_joining_date" value={editForm.actual_joining_date || ''} onChange={handleInputChange} disabled={!canEdit} style={{ width: '100%', boxSizing: 'border-box', padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }} />
+                <div className="flex flex-col gap-3.5 border-t border-solid border-line pt-3.5 w-full">
+                  <div className="flex flex-col gap-1 w-full">
+                    <label className="text-xs font-semibold text-muted flex items-center gap-1.5">
+                      <Calendar size={14} /> Actual Joined Date (S09)
+                    </label>
+                    <input
+                      type="date"
+                      name="actual_joining_date"
+                      value={editForm.actual_joining_date || ''}
+                      onChange={handleInputChange}
+                      disabled={!canEdit}
+                      className="crm-saas-input w-full box-border px-3 py-2 text-[13px] border border-solid border-line focus:border-accent tabular-nums disabled:opacity-60 disabled:cursor-not-allowed"
+                    />
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', width: '100%' }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.3rem' }}><CheckCircle2 size={14} /> Joining Details &amp; Formalities (S09)</label>
-                    <textarea name="joining_details" value={editForm.joining_details || ''} onChange={handleInputChange} disabled={!canEdit} rows={2} placeholder="Document checklist, induction status..." style={{ width: '100%', boxSizing: 'border-box', padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)', resize: 'vertical' }} />
+                  <div className="flex flex-col gap-1 w-full">
+                    <label className="text-xs font-semibold text-muted flex items-center gap-1.5">
+                      <CheckCircle2 size={14} /> Joining Details &amp; Formalities (S09)
+                    </label>
+                    <textarea
+                      name="joining_details"
+                      value={editForm.joining_details || ''}
+                      onChange={handleInputChange}
+                      disabled={!canEdit}
+                      rows={2}
+                      placeholder="Document checklist, induction status..."
+                      className="crm-saas-input w-full box-border px-3 py-2 text-[13px] border border-solid border-line focus:border-accent resize-y disabled:opacity-60 disabled:cursor-not-allowed"
+                    />
                   </div>
                 </div>
               )}
 
               {/* S10 Details - Document Collection */}
               {getStageNumber(editForm.current_stage) >= 10 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', borderTop: '1px solid var(--border-light)', paddingTop: '0.85rem', width: '100%' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <label style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <div className="flex flex-col gap-3.5 border-t border-solid border-line pt-3.5 w-full">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-xs font-bold text-ink flex items-center gap-1.5">
                       📁 S10 — Document Collection Checklist
                     </label>
-                    <span style={{ fontSize: '0.72rem', color: '#ea580c', fontWeight: 700, background: '#fff7ed', padding: '0.15rem 0.5rem', borderRadius: '10px', border: '1px solid #ffedd5' }}>
+                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-orange-500/15 text-orange-700 dark:text-orange-300 border border-solid border-orange-500/25 tabular-nums">
                       {Object.values(editForm.doc_checklist || {}).filter(Boolean).length} / 8 Collected
                     </span>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.45rem', background: 'var(--bg-surface-variant, #f8fafc)', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-light)' }}>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-raised/70 p-3 rounded-xl border border-solid border-line">
                     {[
                       { id: 'aadhar', label: 'Aadhar Card (UIDAI)' },
                       { id: 'pan', label: 'PAN Card' },
@@ -1311,7 +1417,10 @@ export default function CandidateProfilePanel({
                       { id: 'photos', label: 'Passport Photos (4)' },
                       { id: 'medical', label: 'Medical Fitness Cert' }
                     ].map(doc => (
-                      <label key={doc.id} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.72rem', cursor: canEdit ? 'pointer' : 'default', color: 'var(--text-primary)' }}>
+                      <label
+                        key={doc.id}
+                        className={`flex items-center gap-2 text-xs text-ink ${canEdit ? 'cursor-pointer' : 'cursor-default opacity-75'}`}
+                      >
                         <input
                           type="checkbox"
                           checked={Boolean(editForm.doc_checklist?.[doc.id])}
@@ -1323,21 +1432,21 @@ export default function CandidateProfilePanel({
                               doc_checklist: { ...(prev.doc_checklist || {}), [doc.id]: checked }
                             }));
                           }}
-                          style={{ width: '14px', height: '14px' }}
+                          className="w-3.5 h-3.5 border border-solid border-line rounded accent-accent shrink-0"
                         />
                         <span>{doc.label}</span>
                       </label>
                     ))}
                   </div>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', width: '100%' }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Verification Status (S10)</label>
+                  <div className="flex flex-col gap-1 w-full">
+                    <label className="text-xs font-semibold text-muted">Verification Status (S10)</label>
                     <select
                       name="doc_collection_status"
                       value={editForm.doc_collection_status || 'Pending Documents'}
                       onChange={handleInputChange}
                       disabled={!canEdit}
-                      style={{ width: '100%', boxSizing: 'border-box', padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)' }}
+                      className="crm-saas-input w-full box-border px-3 py-2 text-[13px] border border-solid border-line focus:border-accent disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                       <option value="Pending Documents">Pending Documents</option>
                       <option value="Documents Submitted">Documents Submitted</option>
@@ -1347,8 +1456,8 @@ export default function CandidateProfilePanel({
                     </select>
                   </div>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', width: '100%' }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Document Remarks &amp; Notes</label>
+                  <div className="flex flex-col gap-1 w-full">
+                    <label className="text-xs font-semibold text-muted">Document Remarks &amp; Notes</label>
                     <textarea
                       name="doc_remarks"
                       value={editForm.doc_remarks || ''}
@@ -1356,7 +1465,7 @@ export default function CandidateProfilePanel({
                       disabled={!canEdit}
                       rows={2}
                       placeholder="Missing documents, verification notes, or pending items..."
-                      style={{ width: '100%', boxSizing: 'border-box', padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)', resize: 'vertical' }}
+                      className="crm-saas-input w-full box-border px-3 py-2 text-[13px] border border-solid border-line focus:border-accent resize-y disabled:opacity-60 disabled:cursor-not-allowed"
                     />
                   </div>
                 </div>
@@ -1364,63 +1473,63 @@ export default function CandidateProfilePanel({
 
               {/* S11 Details - Employee ID & Final Mapping */}
               {getStageNumber(editForm.current_stage) >= 11 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', borderTop: '1px solid var(--border-light)', paddingTop: '0.85rem', width: '100%' }}>
-                  <label style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <div className="flex flex-col gap-3.5 border-t border-solid border-line pt-3.5 w-full">
+                  <label className="text-xs font-bold text-ink flex items-center gap-1.5">
                     🆔 S11 — Employee ID &amp; Final Mapping
                   </label>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                      <label style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Official Employee ID *</label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="flex flex-col gap-1">
+                      <label className="text-xs font-semibold text-muted">Official Employee ID *</label>
                       <input
                         name="employee_id"
                         value={editForm.employee_id || ''}
                         onChange={handleInputChange}
                         disabled={!canEdit}
                         placeholder="e.g. 50761 or EMP-010"
-                        style={{ padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)', fontWeight: 700, color: '#312e81' }}
+                        className="crm-saas-input w-full box-border px-3 py-2 text-[13px] border border-solid border-line focus:border-accent font-bold text-indigo-700 dark:text-indigo-300 tabular-nums disabled:opacity-60 disabled:cursor-not-allowed"
                       />
                     </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                      <label style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Biometric Device / Punch ID</label>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-xs font-semibold text-muted">Biometric Device / Punch ID</label>
                       <input
                         name="biometric_id"
                         value={editForm.biometric_id || ''}
                         onChange={handleInputChange}
                         disabled={!canEdit}
                         placeholder="e.g. BIO-50761"
-                        style={{ padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)' }}
+                        className="crm-saas-input w-full box-border px-3 py-2 text-[13px] border border-solid border-line focus:border-accent tabular-nums disabled:opacity-60 disabled:cursor-not-allowed"
                       />
                     </div>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                      <label style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Reporting Manager / HOD</label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="flex flex-col gap-1">
+                      <label className="text-xs font-semibold text-muted">Reporting Manager / HOD</label>
                       <input
                         name="reporting_manager"
                         value={editForm.reporting_manager || ''}
                         onChange={handleInputChange}
                         disabled={!canEdit}
                         placeholder="e.g. Rajesh Sharma"
-                        style={{ padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)' }}
+                        className="crm-saas-input w-full box-border px-3 py-2 text-[13px] border border-solid border-line focus:border-accent disabled:opacity-60 disabled:cursor-not-allowed"
                       />
                     </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                      <label style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Assigned Branch / Location</label>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-xs font-semibold text-muted">Assigned Branch / Location</label>
                       <input
                         name="assigned_branch"
                         value={editForm.assigned_branch || ''}
                         onChange={handleInputChange}
                         disabled={!canEdit}
                         placeholder="e.g. TNT00002-B0002 Raian"
-                        style={{ padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)' }}
+                        className="crm-saas-input w-full box-border px-3 py-2 text-[13px] border border-solid border-line focus:border-accent disabled:opacity-60 disabled:cursor-not-allowed"
                       />
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', width: '100%' }}>
-                    <label style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Official Company Email</label>
+                  <div className="flex flex-col gap-1 w-full">
+                    <label className="text-xs font-semibold text-muted">Official Company Email</label>
                     <input
                       name="official_email"
                       type="email"
@@ -1428,7 +1537,7 @@ export default function CandidateProfilePanel({
                       onChange={handleInputChange}
                       disabled={!canEdit}
                       placeholder="e.g. employee@newswangroup.com"
-                      style={{ padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)' }}
+                      className="crm-saas-input w-full box-border px-3 py-2 text-[13px] border border-solid border-line focus:border-accent disabled:opacity-60 disabled:cursor-not-allowed"
                     />
                   </div>
                 </div>
@@ -1436,20 +1545,20 @@ export default function CandidateProfilePanel({
 
               {/* S12 Details - Employee Working Rating */}
               {getStageNumber(editForm.current_stage) >= 12 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', borderTop: '1px solid var(--border-light)', paddingTop: '0.85rem', width: '100%' }}>
-                  <label style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <div className="flex flex-col gap-3.5 border-t border-solid border-line pt-3.5 w-full">
+                  <label className="text-xs font-bold text-ink flex items-center gap-1.5">
                     ⭐ S12 — Employee Working Rating &amp; Probation Evaluation
                   </label>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                      <label style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)' }}>⭐ Working Rating (1 - 5 Stars)</label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="flex flex-col gap-1">
+                      <label className="text-xs font-semibold text-muted">⭐ Working Rating (1 - 5 Stars)</label>
                       <select
                         name="working_rating"
                         value={editForm.working_rating || ''}
                         onChange={handleInputChange}
                         disabled={!canEdit}
-                        style={{ padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)' }}
+                        className="crm-saas-input w-full box-border px-3 py-2 text-[13px] border border-solid border-line focus:border-accent tabular-nums disabled:opacity-60 disabled:cursor-not-allowed"
                       >
                         <option value="">Select Star Rating...</option>
                         <option value="5">⭐⭐⭐⭐⭐ 5.0 (Outstanding)</option>
@@ -1462,14 +1571,14 @@ export default function CandidateProfilePanel({
                       </select>
                     </div>
 
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                      <label style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Review Milestone</label>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-xs font-semibold text-muted">Review Milestone</label>
                       <select
                         name="review_period"
                         value={editForm.review_period || '30-Day Review'}
                         onChange={handleInputChange}
                         disabled={!canEdit}
-                        style={{ padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)' }}
+                        className="crm-saas-input w-full box-border px-3 py-2 text-[13px] border border-solid border-line focus:border-accent disabled:opacity-60 disabled:cursor-not-allowed"
                       >
                         <option value="30-Day Review">30-Day Review</option>
                         <option value="60-Day Review">60-Day Review</option>
@@ -1478,14 +1587,14 @@ export default function CandidateProfilePanel({
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', width: '100%' }}>
-                    <label style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Probation Decision</label>
+                  <div className="flex flex-col gap-1 w-full">
+                    <label className="text-xs font-semibold text-muted">Probation Decision</label>
                     <select
                       name="probation_status"
                       value={editForm.probation_status || 'Under Probation'}
                       onChange={handleInputChange}
                       disabled={!canEdit}
-                      style={{ padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)' }}
+                      className="crm-saas-input w-full box-border px-3 py-2 text-[13px] border border-solid border-line focus:border-accent disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                       <option value="Under Probation">Under Probation</option>
                       <option value="Confirmed (Good)">Confirmed (Good / Permanent)</option>
@@ -1495,8 +1604,8 @@ export default function CandidateProfilePanel({
                     </select>
                   </div>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', width: '100%' }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>HOD Working Review &amp; Feedback</label>
+                  <div className="flex flex-col gap-1 w-full">
+                    <label className="text-xs font-semibold text-muted">HOD Working Review &amp; Feedback</label>
                     <textarea
                       name="hod_working_remarks"
                       value={editForm.hod_working_remarks || ''}
@@ -1504,7 +1613,7 @@ export default function CandidateProfilePanel({
                       disabled={!canEdit}
                       rows={2}
                       placeholder="Work performance, punctuality, machine skill, team collaboration..."
-                      style={{ width: '100%', boxSizing: 'border-box', padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)', resize: 'vertical' }}
+                      className="crm-saas-input w-full box-border px-3 py-2 text-[13px] border border-solid border-line focus:border-accent resize-y disabled:opacity-60 disabled:cursor-not-allowed"
                     />
                   </div>
                 </div>
@@ -1513,119 +1622,72 @@ export default function CandidateProfilePanel({
 
             {/* Save Profile Button inside Column 1 */}
             {canEdit ? (
-              <button onClick={handleSave} disabled={isSaving} className="btn-primary" style={{ justifyContent: 'center', width: '100%', padding: '0.75rem', borderRadius: '8px', fontWeight: 600 }}>
+              <button
+                onClick={handleSave}
+                disabled={isSaving}
+                className="crm-saas-btn-primary border-0 w-full py-3 px-4 text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              >
                 {isSaving ? <Loader2 size={18} className="animate-spin" /> : "Save Profile Updates"}
               </button>
             ) : (
-              <div style={{ 
-                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem',
-                padding: '0.75rem', borderRadius: '8px', backgroundColor: 'var(--bg-surface-variant)',
-                border: '1px solid var(--border-light)', color: 'var(--text-secondary)',
-                fontSize: '0.85rem', fontWeight: 600, width: '100%', boxSizing: 'border-box'
-              }}>
+              <div className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-raised border border-solid border-line text-muted text-[13px] font-semibold w-full box-border">
                 🔒 Read-Only (Stage View Access Only)
               </div>
             )}
           </div>
 
           {/* COLUMN 2: Stage History & Activity Log + Bottom Note Input (Right) */}
-          <div style={{
-            display: 'flex',
-            flexDirection: 'column',
-            background: 'var(--bg-surface)',
-            border: '1px solid var(--border-light)',
-            borderRadius: '12px',
-            overflow: 'hidden',
-            minHeight: 0,
-            height: '100%'
-          }}>
+          <div className="crm-saas-card flex flex-col overflow-hidden min-h-0 h-full">
             {/* Column 2 Header */}
-            <div style={{
-              padding: '0.85rem 1rem',
-              borderBottom: '1px solid var(--border-light)',
-              background: 'var(--bg-surface-variant, #f8fafc)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexShrink: 0
-            }}>
+            <div className="px-4 py-3.5 border-b border-solid border-line bg-raised/70 flex items-center justify-between gap-2 shrink-0">
               <div>
-                <h3 style={{ fontSize: '0.88rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <History size={15} style={{ color: 'var(--accent-color)' }} /> Stage History &amp; Activity Log
+                <h3 className="m-0 text-sm font-bold text-ink flex items-center gap-1.5">
+                  <History size={15} className="text-accent" /> Stage History &amp; Activity Log
                 </h3>
-                <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
+                <span className="text-[11px] text-muted">
                   Chronological trail &amp; remarks (Strict IST)
                 </span>
               </div>
-              <span style={{
-                fontSize: '0.72rem', fontWeight: 700,
-                padding: '0.15rem 0.5rem', borderRadius: '10px',
-                background: 'var(--accent-color)', color: '#fff'
-              }}>
+              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-accent text-white tabular-nums shrink-0">
                 {timelineEntries.length} Events
               </span>
             </div>
 
             {/* Column 2 Scrollable Timeline Content */}
-            <div style={{
-              flex: 1,
-              overflowY: 'auto',
-              padding: '1rem',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '0.75rem',
-              minHeight: 0
-            }}>
+            <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-3 min-h-0">
               {timelineEntries.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '2rem 1rem', color: 'var(--text-secondary)', fontSize: '0.82rem' }}>
-                  <History size={28} style={{ opacity: 0.3, margin: '0 auto 0.5rem auto' }} />
-                  <p style={{ margin: 0, fontStyle: 'italic' }}>No stage movements or notes recorded yet.</p>
+                <div className="text-center py-8 px-4 text-muted text-[13px]">
+                  <History size={28} className="opacity-30 mx-auto mb-2" />
+                  <p className="m-0 italic">No stage movements or notes recorded yet.</p>
                 </div>
               ) : (
                 timelineEntries.map((entry, idx) => (
-                  <div 
+                  <div
                     key={entry.id || idx}
-                    style={{
-                      padding: '0.75rem 0.85rem',
-                      background: 'var(--bg-surface-variant, #f8fafc)',
-                      borderRadius: '8px',
-                      border: '1px solid var(--border-light)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '0.35rem'
-                    }}
+                    className="p-3.5 bg-raised/50 rounded-xl border border-solid border-line flex flex-col gap-1.5"
                   >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.35rem' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                        <span style={{
-                          fontSize: '0.68rem', fontWeight: 700,
-                          padding: '0.1rem 0.45rem', borderRadius: '6px',
-                          background: entry.badgeBg, color: entry.badgeColor
-                        }}>
+                    <div className="flex justify-between items-center flex-wrap gap-1.5">
+                      <div className="flex items-center gap-1.5">
+                        <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${entry.badgeClass}`}>
                           {entry.actionType}
                         </span>
                         {entry.stage && (
-                          <span style={{
-                            fontSize: '0.65rem', fontWeight: 600,
-                            padding: '0.08rem 0.35rem', borderRadius: '4px',
-                            background: 'var(--bg-surface)', border: '1px solid var(--border-light)',
-                            color: 'var(--text-secondary)'
-                          }}>
+                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-surface border border-solid border-line text-muted">
                             {entry.stage}
                           </span>
                         )}
                       </div>
-                      <span style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                      <span className="text-[11px] text-muted inline-flex items-center gap-1 tabular-nums">
                         <Clock size={11} /> {formatIST(entry.timestamp)}
                       </span>
                     </div>
 
-                    <p style={{ margin: '0.15rem 0 0 0', fontSize: '0.8rem', color: 'var(--text-primary)', lineHeight: 1.4, whiteSpace: 'pre-wrap' }}>
+                    <p className="m-0 mt-0.5 text-[13px] text-ink leading-relaxed whitespace-pre-wrap break-words">
                       {entry.details}
                     </p>
 
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', fontSize: '0.68rem', color: 'var(--text-secondary)', marginTop: '0.1rem' }}>
-                      <span>By: <strong style={{ color: 'var(--text-primary)' }}>{entry.actor}</strong></span>
+                    <div className="flex justify-end text-[11px] text-muted mt-0.5">
+                      <span>By: <strong className="text-ink">{entry.actor}</strong></span>
                     </div>
                   </div>
                 ))
@@ -1633,44 +1695,20 @@ export default function CandidateProfilePanel({
             </div>
 
             {/* Column 2 Pinned Footer: Note Box & Add Note Button */}
-            <div style={{
-              padding: '0.75rem 1rem',
-              borderTop: '1px solid var(--border-light)',
-              background: 'var(--bg-surface-variant, #f8fafc)',
-              flexShrink: 0
-            }}>
-              <form onSubmit={handleAddNote} style={{ display: 'flex', gap: '0.5rem' }}>
-                <input 
-                  type="text" 
-                  value={newNote} 
-                  onChange={e => setNewNote(e.target.value)} 
+            <div className="px-4 py-3 border-t border-solid border-line bg-raised/70 shrink-0">
+              <form onSubmit={handleAddNote} className="flex gap-2">
+                <input
+                  type="text"
+                  value={newNote}
+                  onChange={e => setNewNote(e.target.value)}
                   disabled={!canEdit}
-                  placeholder={canEdit ? "Write candidate remark / note..." : "Read-only access"} 
-                  style={{ 
-                    flex: 1, 
-                    padding: '0.5rem 0.75rem', 
-                    borderRadius: '8px', 
-                    border: '1px solid var(--border-light)', 
-                    fontSize: '0.82rem', 
-                    backgroundColor: !canEdit ? 'var(--bg-surface-variant)' : 'var(--bg-surface)',
-                    color: 'var(--text-primary)'
-                  }} 
+                  placeholder={canEdit ? "Write candidate remark / note..." : "Read-only access"}
+                  className="crm-saas-input flex-1 box-border px-3 py-2 text-[13px] border border-solid border-line focus:border-accent disabled:opacity-60 disabled:cursor-not-allowed"
                 />
-                <button 
-                  type="submit" 
-                  disabled={!canEdit || !newNote.trim()} 
-                  className="btn-primary"
-                  style={{ 
-                    padding: '0.5rem 0.85rem', 
-                    borderRadius: '8px',
-                    display: 'flex', 
-                    alignItems: 'center', 
-                    gap: '0.35rem',
-                    fontSize: '0.8rem',
-                    fontWeight: 600,
-                    opacity: !canEdit || !newNote.trim() ? 0.6 : 1,
-                    cursor: !canEdit || !newNote.trim() ? 'not-allowed' : 'pointer'
-                  }}
+                <button
+                  type="submit"
+                  disabled={!canEdit || !newNote.trim()}
+                  className="crm-saas-btn-primary border-0 px-3.5 py-2 text-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed shrink-0"
                 >
                   <Send size={13} />
                   <span>Add Note</span>
@@ -1681,37 +1719,26 @@ export default function CandidateProfilePanel({
         </div>
 
         {/* Modal Pinned Sticky Footer */}
-        <div style={{ 
-          padding: '0.75rem 1.5rem', 
-          borderTop: '1px solid var(--border-light)', 
-          background: 'var(--bg-surface)', 
-          display: 'flex', 
-          justifyContent: 'space-between', 
-          alignItems: 'center', 
-          flexShrink: 0, 
-          gap: '1rem', 
-          flexWrap: 'wrap' 
-        }}>
-          <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <span>Current Stage: <strong style={{ color: 'var(--text-primary)' }}>{candidate?.current_stage || 'S02'}</strong></span>
-            <span>•</span>
-            <span>Status: <strong style={{ color: 'var(--accent-color)' }}>{candidate?.candidate_status || 'Pending'}</strong></span>
+        <div className="px-6 py-3 border-t border-solid border-line bg-surface flex justify-between items-center shrink-0 gap-4 flex-wrap">
+          <div className="text-[13px] text-muted flex items-center gap-2">
+            <span>Current Stage: <strong className="text-ink">{candidate?.current_stage || 'S02'}</strong></span>
+            <span className="opacity-50">•</span>
+            <span>Status: <strong className="text-accent">{candidate?.candidate_status || 'Pending'}</strong></span>
           </div>
-          <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
-            <button 
-              type="button" 
-              onClick={onClose} 
-              style={{ padding: '0.45rem 1.15rem', border: '1px solid var(--border-light)', borderRadius: '8px', background: 'var(--bg-primary)', color: 'var(--text-primary)', cursor: 'pointer', fontWeight: 600, fontSize: '0.82rem' }}
+          <div className="flex gap-3 items-center">
+            <button
+              type="button"
+              onClick={onClose}
+              className="crm-saas-btn-secondary border border-solid border-line px-4 py-2 text-[13px] cursor-pointer"
             >
               Cancel
             </button>
             {canEdit && (
-              <button 
-                type="button" 
-                onClick={handleSave} 
-                disabled={isSaving} 
-                className="btn-primary" 
-                style={{ padding: '0.45rem 1.4rem', borderRadius: '8px', fontWeight: 600, fontSize: '0.82rem' }}
+              <button
+                type="button"
+                onClick={handleSave}
+                disabled={isSaving}
+                className="crm-saas-btn-primary border-0 px-5 py-2 text-[13px] inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {isSaving ? <Loader2 size={16} className="animate-spin" /> : "Save Profile Updates"}
               </button>

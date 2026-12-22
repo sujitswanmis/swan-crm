@@ -140,10 +140,10 @@ function PublicHandoverSignContent() {
 
   if (loading) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f1f5f9', padding: 20, fontFamily: 'system-ui, sans-serif' }}>
-        <div style={{ background: '#fff', padding: '28px 36px', borderRadius: 16, boxShadow: '0 10px 30px rgba(15,23,42,0.08)', textAlign: 'center', maxWidth: 420 }}>
-          <div style={{ fontSize: 15, fontWeight: 700, color: '#0f172a' }}>Loading Handover Receipt...</div>
-          <div style={{ fontSize: 12, color: '#64748b', marginTop: 6 }}>Verifying temporary signing token</div>
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 p-5 font-sans">
+        <div className="bg-white border border-solid border-slate-200 px-10 py-8 rounded-2xl shadow-lg text-center max-w-[420px]">
+          <div className="text-[15px] font-bold text-slate-900">Loading Handover Receipt...</div>
+          <div className="text-xs text-slate-500 mt-1.5">Verifying temporary signing token</div>
         </div>
       </div>
     );
@@ -151,11 +151,13 @@ function PublicHandoverSignContent() {
 
   if (errorMsg || !receipt) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f8fafc', padding: 20, fontFamily: 'system-ui, sans-serif' }}>
-        <div style={{ background: '#fff', padding: 28, borderRadius: 16, border: '1px solid #fecaca', boxShadow: '0 12px 32px rgba(15,23,42,0.08)', textAlign: 'center', maxWidth: 440 }}>
-          <AlertTriangle size={34} color="#dc2626" style={{ margin: '0 auto 10px' }} />
-          <h2 style={{ margin: '0 0 8px', fontSize: 17, fontWeight: 800, color: '#991b1b' }}>Temporary Signing Link Unavailable</h2>
-          <p style={{ margin: 0, fontSize: 13, color: '#475569', lineHeight: 1.5 }}>{errorMsg}</p>
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 p-5 font-sans">
+        <div className="bg-white p-8 rounded-2xl border border-solid border-red-200 shadow-lg text-center max-w-[440px]">
+          <span className="w-12 h-12 rounded-2xl bg-red-50 text-red-600 inline-flex items-center justify-center mb-3">
+            <AlertTriangle size={26} />
+          </span>
+          <h2 className="m-0 mb-2 text-[17px] font-extrabold text-red-900">Temporary Signing Link Unavailable</h2>
+          <p className="m-0 text-[13px] text-slate-600 leading-relaxed">{errorMsg}</p>
         </div>
       </div>
     );
@@ -169,41 +171,51 @@ function PublicHandoverSignContent() {
   const activePhotoSrc = photoDraft || urls.photoUrl;
 
   return (
-    <div style={{ minHeight: '100vh', background: '#f1f5f9', padding: '16px 12px 40px', fontFamily: 'system-ui, -apple-system, sans-serif', color: '#0f172a' }}>
-      <div style={{ maxWidth: 780, margin: '0 auto', background: '#fff', borderRadius: 16, boxShadow: '0 14px 40px rgba(15,23,42,0.1)', overflow: 'hidden' }}>
-        <div style={{ padding: '16px 20px', background: isReturnMode ? 'linear-gradient(135deg, #b45309, #92400e)' : 'linear-gradient(135deg, #0f766e, #115e59)', color: '#fff', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+    <div className="min-h-screen bg-slate-50 px-3 pt-6 pb-12 font-sans text-slate-900">
+      <div className="max-w-[800px] mx-auto bg-white border border-solid border-slate-200 rounded-2xl shadow-xl overflow-hidden">
+        <div
+          className={`px-6 py-5 text-white flex justify-between items-center flex-wrap gap-3 ${
+            isReturnMode ? 'bg-gradient-to-br from-amber-700 to-amber-900' : 'bg-gradient-to-br from-teal-700 to-teal-900'
+          }`}
+        >
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 11, fontWeight: 700, opacity: 0.9, letterSpacing: '0.05em' }}>
+            <div className="flex items-center gap-2 text-[11px] font-semibold opacity-90 tracking-wider uppercase">
               <ShieldCheck size={14} /> {String(receipt.companyName || 'SPC Workspace').toUpperCase()} · {isReturnMode ? 'NO-LOGIN RETURN CLEARANCE PORTAL' : 'NO-LOGIN HANDOVER PORTAL'}
             </div>
-            <h1 style={{ margin: '4px 0 0', fontSize: 17, fontWeight: 800 }}>
+            <h1 className="m-0 mt-1.5 text-lg font-extrabold tracking-tight">
               {isReturnMode ? 'Digital Asset Return & Clearance Receipt' : 'Digital Asset Handover Receipt'} ({assets.length === 1 ? assets[0].asset_tag : `${assets.length} Items`})
             </h1>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 10px', borderRadius: 99, background: 'rgba(255,255,255,0.18)', fontSize: 11, fontWeight: 700 }}>
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-sm text-[11px] font-semibold tabular-nums">
               <Clock size={12} /> Valid till {formatISTDateTime(receipt.expiresAt)}
             </span>
             <button
               type="button"
               onClick={() => window.print()}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '6px 11px', borderRadius: 8, border: 'none', background: '#fff', color: '#0f766e', fontSize: 11, fontWeight: 800, cursor: 'pointer' }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-0 bg-white hover:bg-slate-50 text-teal-800 text-xs font-bold cursor-pointer shadow-sm transition-colors"
             >
               <Printer size={13} /> Print
             </button>
           </div>
         </div>
 
-        <div style={{ padding: '16px 18px' }}>
+        <div className="p-6">
           {toast && (
-            <div style={{ marginBottom: 14, padding: '10px 14px', borderRadius: 10, background: toast.type === 'error' ? '#fef2f2' : '#ecfdf5', border: `1px solid ${toast.type === 'error' ? '#fecaca' : '#86efac'}`, color: toast.type === 'error' ? '#991b1b' : '#166534', fontSize: 12, fontWeight: 700 }}>
+            <div
+              className={`mb-4 px-4 py-3 rounded-xl border border-solid text-xs font-semibold ${
+                toast.type === 'error'
+                  ? 'bg-red-50 border-red-200 text-red-800'
+                  : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              }`}
+            >
               {toast.msg}
             </div>
           )}
 
           {linkLocked && (
-            <div style={{ marginBottom: 14, padding: '11px 14px', borderRadius: 10, background: '#ecfdf5', border: '1px solid #86efac', color: '#14532d', display: 'flex', alignItems: 'flex-start', gap: 9, fontSize: 12, lineHeight: 1.45 }}>
-              <CheckCircle2 size={17} color="#16a34a" style={{ flexShrink: 0, marginTop: 1 }} />
+            <div className="mb-4 px-4 py-3 rounded-xl bg-emerald-50 border border-solid border-emerald-200 text-emerald-900 flex items-start gap-2.5 text-xs leading-relaxed">
+              <CheckCircle2 size={17} className="shrink-0 mt-0.5 text-emerald-600" />
               <div>
                 <strong>Signature Submitted &amp; Link Locked (Single-Use):</strong>{' '}
                 Yeh temporary signing link pehle hi submit ho chuka hai, isliye reset / re-sign ab locked hai. Agar sign me koi change karwana ho to Admin / IT se naya link mangwayein. Aap upar <strong>Print</strong> button se receipt download kar sakte hain.
@@ -212,46 +224,50 @@ function PublicHandoverSignContent() {
           )}
 
           {/* Employee Summary */}
-          <div style={{ padding: 12, borderRadius: 10, background: '#f8fafc', border: '1px solid #e2e8f0', marginBottom: 14 }}>
-            <div style={{ fontSize: 12, fontWeight: 800, color: '#0f172a' }}>
+          <div className="p-4 rounded-xl bg-slate-50 border border-solid border-slate-200 mb-4">
+            <div className="text-sm font-bold text-slate-900">
               {isReturnMode ? 'Returning Employee' : 'Employee'}: {receipt.empName} {receipt.empCode ? `(Emp ID: ${receipt.empCode})` : ''}
             </div>
-            <div style={{ fontSize: 11, color: '#475569', marginTop: 2 }}>
+            <div className="text-xs text-slate-500 mt-1 tabular-nums">
               Branch: {assets[0]?.branch_name || 'Head Office'} · {isReturnMode ? `Status: ${assets[0]?.status || 'RETURNED'}` : `Issued: ${assets[0]?.assigned_at ? formatISTDateTime(assets[0].assigned_at) : '—'}`}
             </div>
           </div>
 
           {/* Assets Table */}
-          <div style={{ overflowX: 'auto', marginBottom: 16 }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+          <div className="overflow-x-auto mb-5 rounded-xl border border-solid border-slate-200">
+            <table className="w-full border-collapse text-xs">
               <thead>
-                <tr>
-                  <th style={{ border: '1px solid #cbd5e1', padding: '7px 9px', background: '#f1f5f9', textAlign: 'left' }}>Tag &amp; Asset</th>
-                  <th style={{ border: '1px solid #cbd5e1', padding: '7px 9px', background: '#f1f5f9', textAlign: 'left' }}>Serial / IMEI / Specs</th>
-                  <th style={{ border: '1px solid #cbd5e1', padding: '7px 9px', background: '#f1f5f9', textAlign: 'left' }}>Accessories &amp; Value</th>
-                  <th style={{ border: '1px solid #cbd5e1', padding: '7px 9px', background: '#f1f5f9', textAlign: 'left' }}>{isReturnMode ? 'Clearance' : 'Ack'}</th>
+                <tr className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500 border-0 border-b border-solid border-slate-200">
+                  <th className="px-3 py-2.5 text-left">Tag &amp; Asset</th>
+                  <th className="px-3 py-2.5 text-left">Serial / IMEI / Specs</th>
+                  <th className="px-3 py-2.5 text-left">Accessories &amp; Value</th>
+                  <th className="px-3 py-2.5 text-left">{isReturnMode ? 'Clearance' : 'Ack'}</th>
                 </tr>
               </thead>
               <tbody>
                 {assets.map((a) => (
-                  <tr key={a.id}>
-                    <td style={{ border: '1px solid #cbd5e1', padding: '7px 9px', fontWeight: 700 }}>
-                      {a.asset_tag} · {a.asset_name}
-                      <div style={{ fontSize: 10, fontWeight: 500, color: '#64748b' }}>{a.asset_category}{a.brand_model ? ` · ${a.brand_model}` : ''}</div>
+                  <tr key={a.id} className="border-0 border-b border-solid border-slate-100 last:border-b-0">
+                    <td className="px-3 py-2.5 font-semibold text-slate-900">
+                      <span className="font-mono text-indigo-600">{a.asset_tag}</span> · {a.asset_name}
+                      <div className="text-[11px] font-normal text-slate-500 mt-0.5">{a.asset_category}{a.brand_model ? ` · ${a.brand_model}` : ''}</div>
                     </td>
-                    <td style={{ border: '1px solid #cbd5e1', padding: '7px 9px' }}>
+                    <td className="px-3 py-2.5 font-mono text-[11px] text-slate-700">
                       {a.serial_or_imei || a.registration_no || '—'}
                       {a.custom_fields_json && Object.keys(a.custom_fields_json).length > 0 && (
-                        <div style={{ fontSize: 10, color: '#334155', marginTop: 2 }}>
+                        <div className="font-sans text-[10px] text-slate-500 mt-0.5">
                           {Object.entries(a.custom_fields_json).map(([k, v]) => `${k}: ${v}`).join(' · ')}
                         </div>
                       )}
                     </td>
-                    <td style={{ border: '1px solid #cbd5e1', padding: '7px 9px' }}>
+                    <td className="px-3 py-2.5">
                       {Array.isArray(a.accessories_json) && a.accessories_json.length > 0 ? a.accessories_json.join(', ') : 'Standard'}
-                      <div style={{ fontSize: 10, color: '#475569' }}>{formatINR(a.purchase_cost)}</div>
+                      <div className="text-[11px] text-slate-500 tabular-nums mt-0.5">{formatINR(a.purchase_cost)}</div>
                     </td>
-                    <td style={{ border: '1px solid #cbd5e1', padding: '7px 9px', fontSize: 11, fontWeight: 700, color: isReturnMode ? (urls.employeeUrl ? '#15803d' : '#b45309') : (a.acknowledged_at || urls.employeeUrl ? '#15803d' : '#b45309') }}>
+                    <td
+                      className={`px-3 py-2.5 text-[11px] font-bold ${
+                        (isReturnMode ? urls.employeeUrl : (a.acknowledged_at || urls.employeeUrl)) ? 'text-emerald-700' : 'text-amber-700'
+                      }`}
+                    >
                       {isReturnMode ? (urls.employeeUrl ? 'Return Signed' : 'Pending Sign') : (a.acknowledged_at ? `Signed ${formatISTDate(a.acknowledged_at)}` : urls.employeeUrl ? 'Signed' : 'Pending')}
                     </td>
                   </tr>
@@ -261,14 +277,14 @@ function PublicHandoverSignContent() {
           </div>
 
           {/* Signature Pads (Landscape supported) */}
-          <div style={{ marginBottom: 14 }}>
-            <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 4 }}>Digital Signatures &amp; Condition Proof</div>
-            <div style={{ fontSize: 11, color: '#475569', marginBottom: 10 }}>
+          <div className="mb-4">
+            <div className="text-sm font-bold text-slate-900 mb-1">Digital Signatures &amp; Condition Proof</div>
+            <div className="text-xs text-slate-500 mb-3">
               {linkLocked
                 ? 'Signed receipt permanently locked for this link.'
                 : <>Phone par aaram se sign karne ke liye har box par <strong>Landscape Sign</strong> button tap karein.</>}
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-3.5">
               <SignaturePadBox
                 key={`pub_issuer:${receipt.receiptMode || 'handover'}:${urls.issuerUrl || 'none'}`}
                 label={isReturnMode ? 'Received By (Admin / IT)' : 'Issued By (Admin / IT)'}
@@ -292,14 +308,14 @@ function PublicHandoverSignContent() {
 
           {/* Condition Photo + Submit (Hidden once single-use link is submitted & locked) */}
           {!linkLocked && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, padding: 12, borderRadius: 10, border: '1px dashed #cbd5e1', background: '#f8fafc', marginBottom: 14 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 12px', borderRadius: 8, background: '#fff', border: '1px solid #cbd5e1', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+          <div className="flex justify-between items-center flex-wrap gap-3 p-3.5 rounded-xl border border-dashed border-slate-300 bg-slate-50 mb-4">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 border border-solid border-slate-200 text-slate-700 text-xs font-semibold cursor-pointer transition-colors">
                 <Camera size={14} /> {activePhotoSrc ? 'Retake Condition Photo' : 'Capture / Upload Condition Photo'}
-                <input type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={(e) => handlePhotoSelect(e.target.files?.[0])} />
+                <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => handlePhotoSelect(e.target.files?.[0])} />
               </label>
               {activePhotoSrc && (
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, color: '#15803d', fontWeight: 700 }}>
+                <span className="inline-flex items-center gap-1 text-xs text-emerald-700 font-semibold">
                   <CheckCircle2 size={13} /> Photo Ready
                 </span>
               )}
@@ -309,20 +325,9 @@ function PublicHandoverSignContent() {
               type="button"
               disabled={saving || (!issuerDraft && !employeeDraft && !photoDraft)}
               onClick={handleSave}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '9px 18px',
-                borderRadius: 9,
-                border: 'none',
-                background: '#0f766e',
-                color: '#fff',
-                fontSize: 13,
-                fontWeight: 800,
-                cursor: 'pointer',
-                opacity: saving || (!issuerDraft && !employeeDraft && !photoDraft) ? 0.5 : 1,
-              }}
+              className={`inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl border-0 bg-teal-700 hover:bg-teal-800 text-white text-[13px] font-bold cursor-pointer shadow-sm transition-colors ${
+                saving || (!issuerDraft && !employeeDraft && !photoDraft) ? 'opacity-50' : 'opacity-100'
+              }`}
             >
               <Save size={14} /> {saving ? 'Saving...' : isReturnMode ? 'Submit Return Signature' : 'Submit Signature & Ack'}
             </button>
@@ -330,11 +335,11 @@ function PublicHandoverSignContent() {
           )}
 
           {activePhotoSrc && (
-            <div style={{ padding: 10, borderRadius: 10, border: '1px solid #e2e8f0', background: '#f8fafc' }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#475569', marginBottom: 6 }}>
+            <div className="p-3.5 rounded-xl border border-solid border-slate-200 bg-slate-50">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">
                 {isReturnMode ? 'RETURN CONDITION PHOTO' : 'HANDOVER CONDITION PHOTO'}
               </div>
-              <img src={activePhotoSrc} alt="Handover Condition" style={{ maxHeight: 200, borderRadius: 8, border: '1px solid #cbd5e1' }} />
+              <img src={activePhotoSrc} alt="Handover Condition" className="max-h-[220px] rounded-xl border border-solid border-slate-200" />
             </div>
           )}
         </div>
@@ -345,7 +350,7 @@ function PublicHandoverSignContent() {
 
 export default function PublicHandoverSignPage() {
   return (
-    <Suspense fallback={<div style={{ padding: 40, textAlign: 'center', fontFamily: 'system-ui, sans-serif' }}>Loading signing portal...</div>}>
+    <Suspense fallback={<div className="p-10 text-center font-sans">Loading signing portal...</div>}>
       <PublicHandoverSignContent />
     </Suspense>
   );

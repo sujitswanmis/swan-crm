@@ -36,15 +36,9 @@ const MAINT_MIN_WIDTHS = {
   actions: 110,
 };
 
-const inputStyle = {
-  width: '100%',
-  padding: '7px 10px',
-  borderRadius: 8,
-  border: '1px solid var(--spc-view-border, #cbd5e1)',
-  fontSize: 13,
-  background: 'var(--spc-view-surface, #fff)',
-  color: 'var(--spc-view-ink, #0f172a)',
-};
+const inputClass =
+  'px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] text-[13px] bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 placeholder:text-[var(--spc-view-muted,#94a3b8)]';
+const fullInputClass = `w-full ${inputClass}`;
 
 export default function MaintenanceLogsTab({
   tenantId,
@@ -199,21 +193,28 @@ export default function MaintenanceLogsTab({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 16 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Wrench size={18} color="#b45309" />
-            <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>Asset Service, Repair &amp; AMC Maintenance Logs ({filteredLogs.length})</h3>
+    <div className="flex flex-col gap-4">
+      <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <div className="flex justify-between items-center pb-4 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)] flex-wrap gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="w-9 h-9 rounded-xl bg-amber-50 text-amber-700 inline-flex items-center justify-center shrink-0">
+              <Wrench size={18} />
+            </span>
+            <h3 className="m-0 text-[15px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">
+              Asset Service, Repair &amp; AMC Maintenance Logs
+              <span className="ml-2 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#475569)] tabular-nums">
+                {filteredLogs.length}
+              </span>
+            </h3>
           </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <div className="flex gap-2 flex-wrap items-center">
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search asset tag, vendor, inv..."
-              style={{ ...inputStyle, width: 200 }}
+              className={`${inputClass} w-[210px]`}
             />
-            <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} style={{ ...inputStyle, width: 155 }}>
+            <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className={`${inputClass} w-[160px]`}>
               <option value="ALL">All Service Types</option>
               <option value="PREVENTIVE">Preventive</option>
               <option value="REPAIR">Repair</option>
@@ -222,7 +223,7 @@ export default function MaintenanceLogsTab({
               <option value="VEHICLE_SERVICE">Vehicle Service</option>
               <option value="INSURANCE_RENEWAL">Insurance Renewal</option>
             </select>
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ ...inputStyle, width: 140 }}>
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={`${inputClass} w-[145px]`}>
               <option value="ALL">All Statuses</option>
               <option value="COMPLETED">Completed</option>
               <option value="IN_PROGRESS">In Progress</option>
@@ -235,7 +236,7 @@ export default function MaintenanceLogsTab({
                   await exportMaintenanceLogsExcel({ maintenanceLogs: filteredLogs, assets });
                   onToast(`Exported ${filteredLogs.length} Maintenance Log(s) to Excel.`, 'success');
                 }}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '8px 12px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', background: 'transparent', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] text-xs font-semibold cursor-pointer transition-colors"
               >
                 <Download size={14} /> Export Excel
               </button>
@@ -244,13 +245,13 @@ export default function MaintenanceLogsTab({
               <button
                 type="button"
                 onClick={onOpenImport}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '8px 12px', borderRadius: 8, border: '1px solid #0f766e', background: '#f0fdfa', color: '#0f766e', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold cursor-pointer transition-colors"
               >
                 <Upload size={14} /> Import Excel
               </button>
             )}
             {canWrite && (
-              <button type="button" disabled={!assets.length} title={assets.length ? 'Log service' : 'Register an asset first'} onClick={openCreateModal} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 8, border: 'none', background: '#b45309', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+              <button type="button" disabled={!assets.length} title={assets.length ? 'Log service' : 'Register an asset first'} onClick={openCreateModal} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-0 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors disabled:opacity-50">
                 <Plus size={14} /> Log Service / Repair
               </button>
             )}
@@ -259,42 +260,42 @@ export default function MaintenanceLogsTab({
         </div>
 
         {filteredLogs.length === 0 ? (
-          <div style={{ padding: 28, textAlign: 'center', color: 'var(--spc-view-muted, #64748b)', fontSize: 13 }}>{assets.length ? 'No matching maintenance logs.' : 'Register a company asset before logging service.'}</div>
+          <div className="p-10 text-center rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 text-[var(--spc-view-muted,#64748b)] text-[13px]">{assets.length ? 'No matching maintenance logs.' : 'Register a company asset before logging service.'}</div>
         ) : (
-          <div style={{ border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10, overflow: 'hidden' }}>
-            <div style={serviceView.props.view === 'tiles' ? { overflow: 'visible' } : { overflow: 'auto', maxHeight: 'calc(100vh - 330px)', minHeight: 200 }}>
+          <div className="border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl overflow-hidden">
+            <div className={serviceView.props.view === 'tiles' ? 'overflow-visible' : 'overflow-auto max-h-[calc(100vh-330px)] min-h-[200px]'}>
               <MobileTableView {...serviceView.props}>
-              <table data-column-resize-managed="true" style={{ tableLayout: 'fixed', width: '100%', minWidth: totalTableMinWidth, borderCollapse: 'collapse', fontSize: 12 }}>
+              <table data-column-resize-managed="true" className="table-fixed w-full border-collapse text-xs" style={{ minWidth: totalTableMinWidth }}>
                 <thead>
-                  <tr style={{ textAlign: 'left', color: 'var(--spc-view-muted, #64748b)' }}>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.date, minWidth: MAINT_MIN_WIDTHS.date }}>
+                  <tr className="bg-[var(--spc-view-raised,#f8fafc)] text-left text-[11px] font-semibold uppercase tracking-wider text-[var(--spc-view-muted,#64748b)]">
+                    <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: colWidths.date, minWidth: MAINT_MIN_WIDTHS.date }}>
                       Date
                       <ColumnResizer colKey="date" isResizing={resizingCol === 'date'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.asset, minWidth: MAINT_MIN_WIDTHS.asset }}>
+                    <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: colWidths.asset, minWidth: MAINT_MIN_WIDTHS.asset }}>
                       Asset
                       <ColumnResizer colKey="asset" isResizing={resizingCol === 'asset'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.service, minWidth: MAINT_MIN_WIDTHS.service }}>
+                    <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: colWidths.service, minWidth: MAINT_MIN_WIDTHS.service }}>
                       Service Type / Vendor
                       <ColumnResizer colKey="service" isResizing={resizingCol === 'service'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', textAlign: 'right', width: colWidths.cost, minWidth: MAINT_MIN_WIDTHS.cost }}>
+                    <th className="px-3 py-2.5 text-right" style={{ ...STICKY_TH_BASE_STYLE, width: colWidths.cost, minWidth: MAINT_MIN_WIDTHS.cost }}>
                       Cost
                       <ColumnResizer colKey="cost" isResizing={resizingCol === 'cost'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.next_due, minWidth: MAINT_MIN_WIDTHS.next_due }}>
+                    <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: colWidths.next_due, minWidth: MAINT_MIN_WIDTHS.next_due }}>
                       Next Service Due
                       <ColumnResizer colKey="next_due" isResizing={resizingCol === 'next_due'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', ...(canWrite ? { width: colWidths.status } : {}), minWidth: MAINT_MIN_WIDTHS.status }}>
+                    <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, ...(canWrite ? { width: colWidths.status } : {}), minWidth: MAINT_MIN_WIDTHS.status }}>
                       Status
                       {canWrite && (
                         <ColumnResizer colKey="status" isResizing={resizingCol === 'status'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                       )}
                     </th>
                     {canWrite && (
-                      <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', textAlign: 'right', minWidth: MAINT_MIN_WIDTHS.actions }}>
+                      <th className="px-3 py-2.5 text-right" style={{ ...STICKY_TH_BASE_STYLE, minWidth: MAINT_MIN_WIDTHS.actions }}>
                         Actions
                       </th>
                     )}
@@ -304,32 +305,44 @@ export default function MaintenanceLogsTab({
                   {pagedLogs.map((m) => {
                   const asset = assetById.get(m.asset_id);
                   return (
-                    <tr key={m.id} style={{ borderBottom: '1px solid var(--spc-view-border, #e2e8f0)' }}>
-                      <td style={{ padding: '9px 10px', fontWeight: 600 }}>{formatISTDate(m.service_date)}</td>
-                      <td style={{ padding: '9px 10px' }}>
-                        <div style={{ fontWeight: 700 }}>{asset ? `${asset.asset_tag} · ${asset.asset_name}` : 'Asset'}</div>
-                        {m.invoice_doc_path && <button type="button" onClick={async () => {
-                          const result = await getComplianceAssetSignedUrl(m.invoice_doc_path, tenantId);
-                          if (result.success) window.open(result.url, '_blank', 'noopener,noreferrer');
-                          else onToast(result.error, 'error');
-                        }}>View invoice</button>}
-                        {m.odometer_km && <div style={{ fontSize: 10, color: '#64748b' }}>Odometer: {m.odometer_km} km</div>}
+                    <tr key={m.id} className="border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)] hover:bg-[var(--spc-view-info-bg,#f8fafc)] transition-colors">
+                      <td className="px-3 py-2.5 font-semibold tabular-nums whitespace-nowrap">{formatISTDate(m.service_date)}</td>
+                      <td className="px-3 py-2.5">
+                        <div className="font-semibold text-[var(--spc-view-text,#0f172a)]">{asset ? `${asset.asset_tag} · ${asset.asset_name}` : 'Asset'}</div>
+                        {m.invoice_doc_path && (
+                          <button type="button" onClick={async () => {
+                            const result = await getComplianceAssetSignedUrl(m.invoice_doc_path, tenantId);
+                            if (result.success) window.open(result.url, '_blank', 'noopener,noreferrer');
+                            else onToast(result.error, 'error');
+                          }} className="mt-0.5 text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 bg-transparent border-0 p-0 underline cursor-pointer">View invoice</button>
+                        )}
+                        {m.odometer_km && <div className="text-[10px] text-[var(--spc-view-muted,#64748b)] tabular-nums">Odometer: {m.odometer_km} km</div>}
                       </td>
-                      <td style={{ padding: '9px 10px' }}>
-                        <div style={{ fontWeight: 600 }}>{String(m.service_type || '').replace(/_/g, ' ')}</div>
-                        <div style={{ fontSize: 11, color: '#64748b' }}>{m.vendor_name || '—'} {m.invoice_ref ? `· Inv ${m.invoice_ref}` : ''}</div>
+                      <td className="px-3 py-2.5">
+                        <div className="font-semibold text-[var(--spc-view-text,#0f172a)]">{String(m.service_type || '').replace(/_/g, ' ')}</div>
+                        <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-0.5">{m.vendor_name || '—'} {m.invoice_ref ? `· Inv ${m.invoice_ref}` : ''}</div>
                       </td>
-                      <td style={{ padding: '9px 10px', textAlign: 'right', fontWeight: 800 }}>{formatINR(m.cost_amount)}</td>
-                      <td style={{ padding: '9px 10px' }}>{formatISTDate(m.next_due_date)}</td>
-                      <td style={{ padding: '9px 10px', fontWeight: 700 }}>{m.status}</td>
+                      <td className="px-3 py-2.5 text-right font-bold tabular-nums">{formatINR(m.cost_amount)}</td>
+                      <td className="px-3 py-2.5 tabular-nums whitespace-nowrap">{formatISTDate(m.next_due_date)}</td>
+                      <td className="px-3 py-2.5">
+                        <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                          m.status === 'COMPLETED'
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : m.status === 'IN_PROGRESS'
+                              ? 'bg-amber-50 text-amber-700'
+                              : 'bg-blue-50 text-blue-700'
+                        }`}>
+                          {m.status}
+                        </span>
+                      </td>
                       {canWrite && (
-                        <td style={{ padding: '9px 10px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                        <td className="px-3 py-2.5 text-right whitespace-nowrap">
                           {m.status !== 'COMPLETED' && (
                             <button
                               type="button"
                               disabled={updatingId === m.id}
                               onClick={() => handleMarkCompleted(m)}
-                              style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 10px', borderRadius: 7, border: '1px solid #0f766e', background: '#f0fdfa', color: '#0f766e', fontSize: 11, fontWeight: 700, cursor: 'pointer', marginRight: 5 }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-[11px] font-semibold cursor-pointer mr-1.5 transition-colors"
                             >
                               <CheckCircle2 size={11} /> {updatingId === m.id ? 'Updating...' : 'Mark Completed'}
                             </button>
@@ -338,7 +351,7 @@ export default function MaintenanceLogsTab({
                             type="button"
                             onClick={() => openEditModal(m)}
                             title="Edit Log"
-                            style={{ padding: '4px 7px', borderRadius: 6, border: '1px solid #cbd5e1', background: 'transparent', cursor: 'pointer' }}
+                            className="px-2 py-1 rounded-lg border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] cursor-pointer transition-colors"
                           >
                             <Edit3 size={12} />
                           </button>
@@ -351,36 +364,38 @@ export default function MaintenanceLogsTab({
               </table>
               </MobileTableView>
             </div>
-            <StandardTablePagination
-              currentPage={currentPage}
-              totalRecords={totalRecords}
-              pageSize={pageSize}
-              onPageChange={onPageChange}
-              onPageSizeChange={onPageSizeChange}
-            />
+            <div className="border-0 border-t border-solid border-[var(--spc-view-border,#e2e8f0)] px-3 py-1">
+              <StandardTablePagination
+                currentPage={currentPage}
+                totalRecords={totalRecords}
+                pageSize={pageSize}
+                onPageChange={onPageChange}
+                onPageSizeChange={onPageSizeChange}
+              />
+            </div>
           </div>
         )}
       </div>
 
       {showAdd && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <form onSubmit={handleSave} style={{ background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)', borderRadius: 14, width: '100%', maxWidth: 500, padding: 20 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800 }}>{form.id ? 'Edit Asset Service / Repair' : 'Log Asset Service / Repair'}</h3>
-              <button type="button" onClick={() => setShowAdd(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
+        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px] z-[1000] flex items-center justify-center p-4">
+          <form onSubmit={handleSave} className="bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl shadow-2xl w-full max-w-[520px] p-6">
+            <div className="flex justify-between items-center pb-3.5 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)]">
+              <h3 className="m-0 text-base font-extrabold tracking-tight">{form.id ? 'Edit Asset Service / Repair' : 'Log Asset Service / Repair'}</h3>
+              <button type="button" onClick={() => setShowAdd(false)} className="w-8 h-8 rounded-lg inline-flex items-center justify-center bg-transparent hover:bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#64748b)] border-0 cursor-pointer"><X size={18} /></button>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div className="flex flex-col gap-3">
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Select Asset *</label>
-                <select required disabled={Boolean(form.id)} value={form.asset_id} onChange={(e) => setForm((p) => ({ ...p, asset_id: e.target.value }))} style={inputStyle}>
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Select Asset *</label>
+                <select required disabled={Boolean(form.id)} value={form.asset_id} onChange={(e) => setForm((p) => ({ ...p, asset_id: e.target.value }))} className={fullInputClass}>
                   <option value="">-- Select Company Asset --</option>
                   {assets.map((a) => <option key={a.id} value={a.id}>{a.asset_tag} · {a.asset_name}</option>)}
                 </select>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 700 }}>Service Type</label>
-                  <select value={form.service_type} onChange={(e) => setForm((p) => ({ ...p, service_type: e.target.value }))} style={inputStyle}>
+                  <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Service Type</label>
+                  <select value={form.service_type} onChange={(e) => setForm((p) => ({ ...p, service_type: e.target.value }))} className={fullInputClass}>
                     <option value="PREVENTIVE">Preventive Service</option>
                     <option value="REPAIR">Breakdown / Repair</option>
                     <option value="AMC_VISIT">AMC Visit</option>
@@ -390,49 +405,49 @@ export default function MaintenanceLogsTab({
                   </select>
                 </div>
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 700 }}>Status</label>
-                  <select value={form.status} onChange={(e) => setForm((p) => ({ ...p, status: e.target.value }))} style={inputStyle}>
+                  <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Status</label>
+                  <select value={form.status} onChange={(e) => setForm((p) => ({ ...p, status: e.target.value }))} className={fullInputClass}>
                     <option value="COMPLETED">Completed</option>
                     <option value="IN_PROGRESS">In Progress</option>
                     <option value="SCHEDULED">Scheduled</option>
                   </select>
                 </div>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 700 }}>Service Date</label>
-                  <input type="date" value={form.service_date} onChange={(e) => setForm((p) => ({ ...p, service_date: e.target.value }))} style={inputStyle} />
+                  <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Service Date</label>
+                  <input type="date" value={form.service_date} onChange={(e) => setForm((p) => ({ ...p, service_date: e.target.value }))} className={fullInputClass} />
                 </div>
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 700 }}>Next Due Date</label>
-                  <input type="date" value={form.next_due_date} onChange={(e) => setForm((p) => ({ ...p, next_due_date: e.target.value }))} style={inputStyle} />
-                </div>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                <div>
-                  <label style={{ fontSize: 11, fontWeight: 700 }}>Vendor / Workshop</label>
-                  <input value={form.vendor_name} onChange={(e) => setForm((p) => ({ ...p, vendor_name: e.target.value }))} style={inputStyle} />
-                </div>
-                <div>
-                  <label style={{ fontSize: 11, fontWeight: 700 }}>Cost Amount (₹)</label>
-                  <input type="number" min="0" value={form.cost_amount} onChange={(e) => setForm((p) => ({ ...p, cost_amount: Number(e.target.value || 0) }))} style={inputStyle} />
+                  <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Next Due Date</label>
+                  <input type="date" value={form.next_due_date} onChange={(e) => setForm((p) => ({ ...p, next_due_date: e.target.value }))} className={fullInputClass} />
                 </div>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 700 }}>Invoice / Bill Ref</label>
-                  <input type="file" aria-label="Invoice attachment" accept=".pdf,.png,.jpeg,.jpg,.webp" onChange={e => setInvoiceFile(e.target.files?.[0] || null)} />
-                <input value={form.invoice_ref} onChange={(e) => setForm((p) => ({ ...p, invoice_ref: e.target.value }))} style={inputStyle} />
+                  <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Vendor / Workshop</label>
+                  <input value={form.vendor_name} onChange={(e) => setForm((p) => ({ ...p, vendor_name: e.target.value }))} className={fullInputClass} />
                 </div>
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 700 }}>Odometer km (Vehicles)</label>
-                  <input type="number" min="0" value={form.odometer_km} onChange={(e) => setForm((p) => ({ ...p, odometer_km: e.target.value }))} style={inputStyle} />
+                  <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Cost Amount (₹)</label>
+                  <input type="number" min="0" value={form.cost_amount} onChange={(e) => setForm((p) => ({ ...p, cost_amount: Number(e.target.value || 0) }))} className={fullInputClass} />
                 </div>
               </div>
-              <textarea rows={2} placeholder="Work performed / parts replaced..." value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} style={inputStyle} />
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-                <button type="button" onClick={() => setShowAdd(false)} style={{ padding: '7px 12px', borderRadius: 8, border: '1px solid #cbd5e1', background: 'transparent', cursor: 'pointer', fontSize: 12 }}>Cancel</button>
-                <button type="submit" disabled={saving} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '7px 14px', borderRadius: 8, border: 'none', background: '#b45309', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Invoice / Bill Ref</label>
+                  <input type="file" aria-label="Invoice attachment" accept=".pdf,.png,.jpeg,.jpg,.webp" onChange={e => setInvoiceFile(e.target.files?.[0] || null)} className="text-[11px] mb-1.5 block w-full" />
+                  <input value={form.invoice_ref} onChange={(e) => setForm((p) => ({ ...p, invoice_ref: e.target.value }))} className={fullInputClass} />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Odometer km (Vehicles)</label>
+                  <input type="number" min="0" value={form.odometer_km} onChange={(e) => setForm((p) => ({ ...p, odometer_km: e.target.value }))} className={fullInputClass} />
+                </div>
+              </div>
+              <textarea rows={2} placeholder="Work performed / parts replaced..." value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} className={fullInputClass} />
+              <div className="flex justify-end gap-2.5 pt-3 border-0 border-t border-solid border-[var(--spc-view-border,#e2e8f0)]">
+                <button type="button" onClick={() => setShowAdd(false)} className="px-4 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] cursor-pointer text-xs font-semibold">Cancel</button>
+                <button type="submit" disabled={saving} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border-0 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors">
                   <Save size={13} /> {saving ? 'Saving...' : 'Save Log'}
                 </button>
               </div>

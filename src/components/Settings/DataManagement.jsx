@@ -3,36 +3,39 @@ import { Database, Download, Upload, Trash2, AlertTriangle } from 'lucide-react'
 
 export default function DataManagement() {
   return (
-    <div style={{ width: '100%', boxSizing: 'border-box' }}>
-      <div style={{ marginBottom: '2rem' }}>
-        <h2 style={{ color: 'var(--text-primary)', marginTop: 0, display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <Database size={24} color="var(--accent-color)" />
+    <div data-settings-page="" className="min-w-0 w-full box-border space-y-6">
+      <div>
+        <h2 className="m-0 flex items-center gap-3 text-xl font-bold tracking-tight text-ink">
+          <Database size={22} className="text-accent shrink-0" />
           Data Management & Backup
         </h2>
-        <p style={{ color: 'var(--text-secondary)', margin: 0 }}>Import, export, and clean up your CRM database.</p>
+        <p className="m-0 mt-1 text-sm text-muted">Import, export, and clean up your CRM database.</p>
       </div>
 
-      <div style={{ display: 'flex', gap: '2rem', flexDirection: 'column' }}>
-        
+      <div className="flex flex-col gap-6">
         {/* Export / Import */}
-        <div style={{ background: 'var(--bg-primary)', padding: '1.5rem', borderRadius: '12px', border: '1px solid var(--border-light)' }}>
-          <h3 style={{ marginTop: 0, fontSize: '1.1rem', color: 'var(--text-primary)', marginBottom: '1.5rem' }}>Data Portability</h3>
-          
-          <div style={{ display: 'flex', gap: '1.5rem' }}>
-            <div style={{ flex: 1, padding: '1.5rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '8px', textAlign: 'center' }}>
-              <Download size={32} color="var(--accent-color)" style={{ marginBottom: '1rem' }} />
-              <h4 style={{ margin: '0 0 0.5rem 0', color: 'var(--text-primary)' }}>Export Database</h4>
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1.5rem' }}>Download a complete CSV backup of all leads, contacts, and stages.</p>
-              <button style={{ padding: '0.6rem 1.5rem', background: 'var(--accent-color)', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600 }}>
+        <div className="crm-saas-card p-6 bg-view-surface">
+          <h3 className="m-0 mb-5 text-base font-semibold text-ink">Data Portability</h3>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="crm-saas-card crm-saas-card-interactive flex flex-col items-center p-6 text-center bg-view-surface">
+              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-accent/10 text-accent">
+                <Download size={24} />
+              </div>
+              <h4 className="m-0 mb-2 text-sm font-semibold text-ink">Export Database</h4>
+              <p className="m-0 mb-5 text-xs leading-relaxed text-muted">Download a complete CSV backup of all leads, contacts, and stages.</p>
+              <button className="crm-saas-btn-primary border-0 cursor-pointer px-5 py-2.5 text-sm">
                 Generate Full Backup
               </button>
             </div>
 
-            <div style={{ flex: 1, padding: '1.5rem', background: 'var(--bg-surface)', border: '1px dashed var(--border-light)', borderRadius: '8px', textAlign: 'center' }}>
-              <Upload size={32} color="#94a3b8" style={{ marginBottom: '1rem' }} />
-              <h4 style={{ margin: '0 0 0.5rem 0', color: 'var(--text-primary)' }}>Import Leads</h4>
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1.5rem' }}>Upload an Excel or CSV file to bulk add leads into the CRM.</p>
-              <button style={{ padding: '0.6rem 1.5rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', color: 'var(--text-primary)', borderRadius: '6px', cursor: 'pointer', fontWeight: 600 }}>
+            <div className="flex flex-col items-center rounded-2xl border border-dashed border-line-strong bg-surface p-6 text-center transition-colors hover:border-accent/50 hover:bg-raised/40">
+              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-raised text-muted">
+                <Upload size={24} />
+              </div>
+              <h4 className="m-0 mb-2 text-sm font-semibold text-ink">Import Leads</h4>
+              <p className="m-0 mb-5 text-xs leading-relaxed text-muted">Upload an Excel or CSV file to bulk add leads into the CRM.</p>
+              <button className="crm-saas-btn-secondary border border-solid border-line-strong cursor-pointer px-5 py-2.5 text-sm">
                 Choose CSV File
               </button>
             </div>
@@ -40,38 +43,37 @@ export default function DataManagement() {
         </div>
 
         {/* Data Cleanup */}
-        <div style={{ background: '#fef2f2', padding: '1.5rem', borderRadius: '12px', border: '1px solid #fecaca' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
-            <AlertTriangle size={20} color="#ef4444" />
-            <h3 style={{ margin: 0, fontSize: '1.1rem', color: '#b91c1c' }}>Data Cleanup (Danger Zone)</h3>
+        <div className="rounded-2xl border border-solid border-[var(--spc-view-danger-border)] bg-[var(--spc-view-danger-bg)] p-6">
+          <div className="mb-2 flex items-center gap-2.5">
+            <AlertTriangle size={20} className="text-[var(--spc-view-danger)] shrink-0" />
+            <h3 className="m-0 text-base font-semibold text-[var(--spc-view-danger)]">Data Cleanup (Danger Zone)</h3>
           </div>
-          <p style={{ color: '#991b1b', fontSize: '0.85rem', marginBottom: '1.5rem' }}>
+          <p className="m-0 mb-5 text-xs leading-relaxed text-[var(--spc-view-danger)] opacity-90">
             These actions are irreversible. Deleted data cannot be recovered unless you have a recent backup.
           </p>
-          
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1rem', background: 'white', borderRadius: '8px', border: '1px solid #fecaca' }}>
+
+          <div className="flex flex-col gap-3">
+            <div data-panel-toolbar="" className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-solid border-[var(--spc-view-danger-border)] bg-view-surface p-4">
               <div>
-                <div style={{ fontWeight: 600, color: '#7f1d1d', fontSize: '0.95rem' }}>Delete Junk Leads</div>
-                <div style={{ fontSize: '0.8rem', color: '#991b1b' }}>Permanently remove all leads marked as "Junk" or "Dead".</div>
+                <div className="text-sm font-semibold text-[var(--spc-view-danger)]">Delete Junk Leads</div>
+                <div className="mt-0.5 text-xs text-muted">Permanently remove all leads marked as &quot;Junk&quot; or &quot;Dead&quot;.</div>
               </div>
-              <button style={{ padding: '0.5rem 1rem', background: 'white', border: '1px solid #ef4444', color: '#ef4444', borderRadius: '6px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 500 }}>
-                <Trash2 size={16} /> Delete Now
+              <button className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-solid border-[var(--spc-view-danger)] bg-view-surface px-4 py-2 text-xs font-semibold text-[var(--spc-view-danger)] transition-colors hover:bg-rose-500/10">
+                <Trash2 size={15} /> Delete Now
               </button>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1rem', background: 'white', borderRadius: '8px', border: '1px solid #fecaca' }}>
+            <div data-panel-toolbar="" className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-solid border-[var(--spc-view-danger-border)] bg-view-surface p-4">
               <div>
-                <div style={{ fontWeight: 600, color: '#7f1d1d', fontSize: '0.95rem' }}>Delete Old Leads (1+ Year)</div>
-                <div style={{ fontSize: '0.8rem', color: '#991b1b' }}>Remove leads that haven't been updated in over a year.</div>
+                <div className="text-sm font-semibold text-[var(--spc-view-danger)]">Delete Old Leads (1+ Year)</div>
+                <div className="mt-0.5 text-xs text-muted tabular-nums">Remove leads that haven&apos;t been updated in over a year.</div>
               </div>
-              <button style={{ padding: '0.5rem 1rem', background: 'white', border: '1px solid #ef4444', color: '#ef4444', borderRadius: '6px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 500 }}>
-                <Trash2 size={16} /> Delete Now
+              <button className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-solid border-[var(--spc-view-danger)] bg-view-surface px-4 py-2 text-xs font-semibold text-[var(--spc-view-danger)] transition-colors hover:bg-rose-500/10">
+                <Trash2 size={15} /> Delete Now
               </button>
             </div>
           </div>
         </div>
-
       </div>
     </div>
   );

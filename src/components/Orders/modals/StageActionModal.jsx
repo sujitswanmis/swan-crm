@@ -298,62 +298,33 @@ export default function StageActionModal({
   };
 
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      background: 'rgba(0,0,0,0.65)',
-      backdropFilter: 'blur(4px)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 1100,
-      padding: '1rem'
-    }}>
-      <div style={{
-        background: 'var(--bg-surface)',
-        border: '1px solid var(--border-light)',
-        borderRadius: '14px',
-        width: '100%',
-        maxWidth: '820px',
-        maxHeight: '90vh',
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden',
-        boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.4)'
-      }}>
+    <div className="crm-saas-modal-backdrop z-[1100]">
+      <div className="crm-saas-modal w-full max-w-[820px] max-h-[90vh] flex flex-col overflow-hidden">
         {/* Modal Header */}
-        <div style={{
-          padding: '1.25rem 1.5rem',
-          borderBottom: '1px solid var(--border-light)',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          background: 'var(--bg-surface)'
-        }}>
+        <div className="px-6 py-5 border-0 border-b border-solid border-line flex justify-between items-center bg-surface">
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-              <span style={{
-                fontSize: '0.76rem',
-                fontWeight: 800,
-                padding: '0.2rem 0.6rem',
-                borderRadius: '6px',
-                background: `${targetStage.color || '#3b82f6'}20`,
-                color: targetStage.color || '#3b82f6',
-                border: `1px solid ${targetStage.color || '#3b82f6'}40`
-              }}>
+            <div className="flex items-center gap-2.5">
+              <span
+                className="text-[0.76rem] font-extrabold px-2.5 py-0.5 rounded-md border border-solid tabular-nums"
+                style={{
+                  background: `${targetStage.color || '#3b82f6'}20`,
+                  color: targetStage.color || '#3b82f6',
+                  borderColor: `${targetStage.color || '#3b82f6'}40`
+                }}
+              >
                 STEP {targetStage.id}
               </span>
-              <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+              <h3 className="m-0 text-[1.15rem] font-extrabold text-ink">
                 {targetStage.name}
               </h3>
             </div>
-            <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+            <p className="m-0 mt-1 text-[0.8rem] text-muted tabular-nums">
               {targetStage.assigned_emp_name ? (
-                <span>Incharge: <strong style={{ color: '#10b981' }}>{targetStage.assigned_emp_name}</strong> • </span>
+                <span>Incharge: <strong className="text-emerald-500">{targetStage.assigned_emp_name}</strong> • </span>
               ) : (Array.isArray(targetStage.authorized_roles) && targetStage.authorized_roles.length > 0) ? (
-                <span>Roles: <strong style={{ color: '#38bdf8' }}>{targetStage.authorized_roles.join(', ')}</strong> • </span>
+                <span>Roles: <strong className="text-sky-500">{targetStage.authorized_roles.join(', ')}</strong> • </span>
               ) : (
-                <span>Dept / Access: <strong style={{ color: 'var(--text-primary)' }}>{targetStage.department || 'Open / Matrix'}</strong> • </span>
+                <span>Dept / Access: <strong className="text-ink">{targetStage.department || 'Open / Matrix'}</strong> • </span>
               )}
               Target TAT: <strong>{targetStage.tat_hours} Hours</strong>
             </p>
@@ -361,27 +332,17 @@ export default function StageActionModal({
           <button
             type="button"
             onClick={onClose}
-            style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer' }}
+            className="bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-1 rounded-lg hover:bg-raised transition-colors"
           >
             <X size={20} />
           </button>
         </div>
 
         {/* Modal Body */}
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
-          <div style={{ padding: '1.25rem 1.5rem', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
+          <div className="px-6 py-5 overflow-y-auto flex-1 flex flex-col gap-4">
             {errorMsg && (
-              <div style={{
-                padding: '0.65rem 0.85rem',
-                background: 'rgba(239, 68, 68, 0.1)',
-                border: '1px solid #ef4444',
-                borderRadius: '8px',
-                color: '#ef4444',
-                fontSize: '0.82rem',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.4rem'
-              }}>
+              <div className="px-3.5 py-2.5 bg-red-500/10 border border-solid border-red-500/40 rounded-lg text-red-500 text-[0.82rem] flex items-center gap-1.5">
                 <AlertTriangle size={15} />
                 {errorMsg}
               </div>
@@ -389,38 +350,25 @@ export default function StageActionModal({
 
             {/* SLA & TAT Status Banner */}
             {slaInfo && (
-              <div style={{
-                background: slaInfo.isBreached ? 'rgba(239, 68, 68, 0.08)' : 'rgba(16, 185, 129, 0.08)',
-                border: `1px solid ${slaInfo.isBreached ? '#ef4444' : '#10b981'}`,
-                borderRadius: '10px',
-                padding: '0.75rem 1rem',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: '0.5rem'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <Clock size={16} style={{ color: slaInfo.isBreached ? '#ef4444' : '#10b981' }} />
+              <div className={`rounded-[10px] px-4 py-3 flex justify-between items-center flex-wrap gap-2 border border-solid ${
+                slaInfo.isBreached ? 'bg-red-500/10 border-red-500/50' : 'bg-emerald-500/10 border-emerald-500/50'
+              }`}>
+                <div className="flex items-center gap-2">
+                  <Clock size={16} className={slaInfo.isBreached ? 'text-red-500' : 'text-emerald-500'} />
                   <div>
-                    <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                    <div className="text-[0.8rem] font-bold text-ink tabular-nums">
                       Planned TAT Deadline (IST): {slaInfo.plannedFormatted}
                     </div>
-                    <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
+                    <div className="text-[0.74rem] text-muted tabular-nums">
                       Target TAT: {targetStage.tat_hours} Hours from previous stage handover
                     </div>
                   </div>
                 </div>
 
                 <div>
-                  <span style={{
-                    fontSize: '0.74rem',
-                    fontWeight: 800,
-                    padding: '0.25rem 0.6rem',
-                    borderRadius: '6px',
-                    background: slaInfo.isBreached ? '#ef4444' : '#10b981',
-                    color: '#ffffff'
-                  }}>
+                  <span className={`text-[0.74rem] font-extrabold px-2.5 py-1 rounded-md text-white tabular-nums ${
+                    slaInfo.isBreached ? 'bg-red-500' : 'bg-emerald-500'
+                  }`}>
                     {slaInfo.isBreached ? `🔴 Overdue (${slaInfo.diffHours}h)` : '🟢 On Time (Within SLA)'}
                   </span>
                 </div>
@@ -428,52 +376,39 @@ export default function StageActionModal({
             )}
 
             {/* Order Reference Information Bar */}
-            <div style={{
-              background: 'var(--bg-primary)',
-              borderRadius: '8px',
-              padding: '0.75rem 1rem',
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
-              gap: '0.5rem',
-              border: '1px solid var(--border-light)',
-              fontSize: '0.8rem'
-            }}>
+            <div className="bg-raised rounded-lg px-4 py-3 grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2 border border-solid border-line text-[0.8rem]">
               <div>
-                <span style={{ color: 'var(--text-secondary)', fontSize: '0.74rem' }}>Order #</span>
-                <div style={{ fontWeight: 800, color: '#38bdf8' }}>{order.order_number}</div>
+                <span className="text-muted text-[0.74rem]">Order #</span>
+                <div className="font-extrabold text-sky-500 tabular-nums">{order.order_number}</div>
               </div>
               <div>
-                <span style={{ color: 'var(--text-secondary)', fontSize: '0.74rem' }}>Channel Partner</span>
-                <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{order.party?.firm_name || 'Direct Dealer'}</div>
+                <span className="text-muted text-[0.74rem]">Channel Partner</span>
+                <div className="font-bold text-ink">{order.party?.firm_name || 'Direct Dealer'}</div>
               </div>
               <div>
-                <span style={{ color: 'var(--text-secondary)', fontSize: '0.74rem' }}>Total Units</span>
-                <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{order.total_ordered_qty || 1} Unit(s)</div>
+                <span className="text-muted text-[0.74rem]">Total Units</span>
+                <div className="font-bold text-ink tabular-nums">{order.total_ordered_qty || 1} Unit(s)</div>
               </div>
               <div>
-                <span style={{ color: 'var(--text-secondary)', fontSize: '0.74rem' }}>Order Amount</span>
-                <div style={{ fontWeight: 800, color: '#10b981' }}>₹{Number(order.total_amount || 0).toLocaleString('en-IN')}</div>
+                <span className="text-muted text-[0.74rem]">Order Amount</span>
+                <div className="font-extrabold text-emerald-500 tabular-nums">₹{Number(order.total_amount || 0).toLocaleString('en-IN')}</div>
               </div>
             </div>
 
             {/* Dynamic Custom Fields Section */}
             {(targetStage.custom_fields || []).length > 0 && (
               <div>
-                <label style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.5rem', display: 'block' }}>
+                <label className="text-[0.82rem] font-bold text-ink mb-2 block">
                   Stage Data &amp; ERP Vouchers:
                 </label>
-                <div style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-                  gap: '0.75rem'
-                }}>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-3">
                   {(targetStage.custom_fields || []).map(f => {
                     const currentVal = customValues[f.id] ?? '';
 
                     return (
-                      <div key={f.id} style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                        <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                          {f.label} {f.required && <span style={{ color: '#ef4444' }}>*</span>}
+                      <div key={f.id} className="flex flex-col gap-1">
+                        <label className="text-[0.78rem] font-semibold text-muted">
+                          {f.label} {f.required && <span className="text-red-500">*</span>}
                         </label>
 
                         {/* Text */}
@@ -483,14 +418,7 @@ export default function StageActionModal({
                             value={currentVal}
                             placeholder={f.placeholder || `Enter ${f.label}`}
                             onChange={e => handleCustomChange(f.id, e.target.value)}
-                            style={{
-                              padding: '0.45rem 0.65rem',
-                              background: 'var(--bg-primary)',
-                              border: '1px solid var(--border-light)',
-                              borderRadius: '6px',
-                              color: 'var(--text-primary)',
-                              fontSize: '0.82rem'
-                            }}
+                            className="crm-saas-input px-2.5 py-2 border border-solid border-line-strong text-[0.82rem]"
                           />
                         )}
 
@@ -501,14 +429,7 @@ export default function StageActionModal({
                             value={currentVal}
                             placeholder={f.placeholder || '0'}
                             onChange={e => handleCustomChange(f.id, e.target.value)}
-                            style={{
-                              padding: '0.45rem 0.65rem',
-                              background: 'var(--bg-primary)',
-                              border: '1px solid var(--border-light)',
-                              borderRadius: '6px',
-                              color: 'var(--text-primary)',
-                              fontSize: '0.82rem'
-                            }}
+                            className="crm-saas-input px-2.5 py-2 border border-solid border-line-strong text-[0.82rem] tabular-nums"
                           />
                         )}
 
@@ -518,14 +439,7 @@ export default function StageActionModal({
                             type="date"
                             value={currentVal}
                             onChange={e => handleCustomChange(f.id, e.target.value)}
-                            style={{
-                              padding: '0.45rem 0.65rem',
-                              background: 'var(--bg-primary)',
-                              border: '1px solid var(--border-light)',
-                              borderRadius: '6px',
-                              color: 'var(--text-primary)',
-                              fontSize: '0.82rem'
-                            }}
+                            className="crm-saas-input px-2.5 py-2 border border-solid border-line-strong text-[0.82rem] tabular-nums"
                           />
                         )}
 
@@ -534,14 +448,7 @@ export default function StageActionModal({
                           <select
                             value={currentVal}
                             onChange={e => handleCustomChange(f.id, e.target.value)}
-                            style={{
-                              padding: '0.45rem 0.65rem',
-                              background: 'var(--bg-primary)',
-                              border: '1px solid var(--border-light)',
-                              borderRadius: '6px',
-                              color: 'var(--text-primary)',
-                              fontSize: '0.82rem'
-                            }}
+                            className="crm-saas-input px-2.5 py-2 border border-solid border-line-strong text-[0.82rem]"
                           >
                             <option value="">-- Select {f.label} --</option>
                             {(f.options || []).map(opt => (
@@ -552,14 +459,14 @@ export default function StageActionModal({
 
                         {/* Checkbox */}
                         {f.type === 'checkbox' && (
-                          <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', marginTop: '0.3rem' }}>
+                          <label className="flex items-center gap-2 cursor-pointer mt-1">
                             <input
                               type="checkbox"
                               checked={!!currentVal}
                               onChange={e => handleCustomChange(f.id, e.target.checked)}
-                              style={{ width: '16px', height: '16px' }}
+                              className="w-4 h-4 border-0 accent-accent"
                             />
-                            <span style={{ fontSize: '0.8rem', color: 'var(--text-primary)' }}>
+                            <span className="text-[0.8rem] text-ink">
                               {f.label}
                             </span>
                           </label>
@@ -572,14 +479,7 @@ export default function StageActionModal({
                             placeholder="Enter POD / Document URL or path"
                             value={currentVal}
                             onChange={e => handleCustomChange(f.id, e.target.value)}
-                            style={{
-                              padding: '0.45rem 0.65rem',
-                              background: 'var(--bg-primary)',
-                              border: '1px solid var(--border-light)',
-                              borderRadius: '6px',
-                              color: 'var(--text-primary)',
-                              fontSize: '0.82rem'
-                            }}
+                            className="crm-saas-input px-2.5 py-2 border border-solid border-line-strong text-[0.82rem]"
                           />
                         )}
                       </div>
@@ -591,37 +491,17 @@ export default function StageActionModal({
 
             {/* Special Policy Notice for S05 100% Payment */}
             {targetStage.id === 'S05' && customValues.is_100_percent_paid && (
-              <div style={{
-                padding: '0.65rem 0.85rem',
-                background: 'rgba(16, 185, 129, 0.1)',
-                border: '1px solid #10b981',
-                borderRadius: '8px',
-                color: '#10b981',
-                fontSize: '0.8rem',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.4rem'
-              }}>
-                <Sparkles size={15} />
-                <strong>100% Full Payment Credited:</strong> The pipeline will automatically fast-track through S08 directly to S11 (Ready for Dispatch), skipping S09 &amp; S10.
+              <div className="px-3.5 py-2.5 bg-emerald-500/10 border border-solid border-emerald-500/50 rounded-lg text-emerald-500 text-[0.8rem] flex items-center gap-2">
+                <Sparkles size={15} className="shrink-0" />
+                <span><strong>100% Full Payment Credited:</strong> The pipeline will automatically fast-track through S08 directly to S11 (Ready for Dispatch), skipping S09 &amp; S10.</span>
               </div>
             )}
 
             {/* Final Lot Info for Child Orders (Disables Re-Splitting) */}
             {isChildOrder && (targetStage.id === 'S07' || targetStage.id === 'S12') && (
-              <div style={{
-                background: 'rgba(245, 158, 11, 0.08)',
-                border: '1px solid rgba(245, 158, 11, 0.25)',
-                borderRadius: '8px',
-                padding: '0.75rem 1rem',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.65rem',
-                fontSize: '0.78rem',
-                color: '#b45309'
-              }}>
-                <Info size={16} style={{ flexShrink: 0, color: '#d97706' }} />
-                <div>
+              <div className="bg-amber-500/10 border border-solid border-amber-500/30 rounded-lg px-4 py-3 flex items-center gap-2.5 text-[0.78rem] text-amber-500">
+                <Info size={16} className="shrink-0 text-amber-500" />
+                <div className="tabular-nums">
                   <strong>Final Remaining Lot (Lot-B):</strong> All remaining assembly units ({order.total_ordered_qty || 1} Units) will be confirmed &amp; dispatched in full as a single final delivery. Further splitting is disabled on child orders.
                 </div>
               </div>
@@ -629,161 +509,103 @@ export default function StageActionModal({
 
             {/* Partial Split Lot Options (S07 and S12) */}
             {canSplitLot && (
-              <div style={{
-                background: 'var(--bg-primary)',
-                border: '1px solid var(--border-light)',
-                borderRadius: '8px',
-                padding: '0.75rem 1rem',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.5rem'
-              }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+              <div className="bg-raised border border-solid border-line rounded-lg px-4 py-3 flex flex-col gap-2">
+                <label className="flex items-center gap-2 cursor-pointer text-[0.82rem] font-bold text-ink">
                   <input
                     type="checkbox"
                     checked={isPartialLot}
                     onChange={e => setIsPartialLot(e.target.checked)}
+                    className="border-0 accent-accent"
                   />
                   <span>Partial Order Dispatch (Split Lot)</span>
                 </label>
 
                 {isPartialLot && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginTop: '0.35rem' }}>
+                  <div className="flex flex-col gap-3 mt-1.5">
                     {/* Top Total Summary Cards */}
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
-                      <div style={{
-                        padding: '0.6rem 0.85rem',
-                        background: 'rgba(37,99,235,0.08)',
-                        border: '1px solid rgba(37,99,235,0.25)',
-                        borderRadius: '8px'
-                      }}>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className="px-3.5 py-2.5 bg-blue-500/10 border border-solid border-blue-500/25 rounded-lg">
+                        <div className="text-[0.72rem] text-muted font-semibold">
                           Ready to Dispatch (Lot-A):
                         </div>
-                        <div style={{ fontSize: '1.15rem', fontWeight: 800, color: '#2563eb', marginTop: '0.15rem' }}>
+                        <div className="text-[1.15rem] font-extrabold text-blue-500 mt-0.5 tabular-nums">
                           {partialLotData.dispatched_qty} Unit(s)
                         </div>
                       </div>
 
-                      <div style={{
-                        padding: '0.6rem 0.85rem',
-                        background: partialLotData.remaining_qty > 0 ? 'rgba(245,158,11,0.08)' : 'rgba(16,185,129,0.08)',
-                        border: `1px solid ${partialLotData.remaining_qty > 0 ? 'rgba(245,158,11,0.25)' : 'rgba(16,185,129,0.25)'}`,
-                        borderRadius: '8px'
-                      }}>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                      <div className={`px-3.5 py-2.5 rounded-lg border border-solid ${
+                        partialLotData.remaining_qty > 0
+                          ? 'bg-amber-500/10 border-amber-500/25'
+                          : 'bg-emerald-500/10 border-emerald-500/25'
+                      }`}>
+                        <div className="text-[0.72rem] text-muted font-semibold">
                           Remaining in Assembly (Lot-B):
                         </div>
-                        <div style={{ fontSize: '1.15rem', fontWeight: 800, color: partialLotData.remaining_qty > 0 ? '#d97706' : '#10b981', marginTop: '0.15rem' }}>
+                        <div className={`text-[1.15rem] font-extrabold mt-0.5 tabular-nums ${
+                          partialLotData.remaining_qty > 0 ? 'text-amber-500' : 'text-emerald-500'
+                        }`}>
                           {partialLotData.remaining_qty} Unit(s)
                         </div>
                       </div>
                     </div>
 
                     {/* Product-Wise Dispatch Allocation Table */}
-                    <div style={{
-                      border: '1px solid var(--border-light)',
-                      borderRadius: '8px',
-                      overflow: 'hidden',
-                      background: 'var(--bg-surface)'
-                    }}>
-                      {/* Table Header */}
-                      <div style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'minmax(240px, 1fr) 85px 125px 150px',
-                        gap: '0.5rem',
-                        padding: '0.5rem 0.75rem',
-                        background: 'rgba(148,163,184,0.1)',
-                        fontSize: '0.72rem',
-                        fontWeight: 700,
-                        color: 'var(--text-secondary)',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.04em'
-                      }}>
-                        <div>Product Name</div>
-                        <div style={{ textAlign: 'center' }}>Ordered</div>
-                        <div style={{ textAlign: 'center' }}>Ready (Lot-A)</div>
-                        <div style={{ textAlign: 'center' }}>Remaining (Lot-B)</div>
-                      </div>
+                    <div className="border border-solid border-line rounded-lg overflow-x-auto bg-surface">
+                      <div className="min-w-[580px]">
+                        {/* Table Header */}
+                        <div className="grid grid-cols-[minmax(240px,1fr)_85px_125px_150px] gap-2 px-3 py-2 bg-raised text-[0.72rem] font-bold text-muted uppercase tracking-wider">
+                          <div>Product Name</div>
+                          <div className="text-center">Ordered</div>
+                          <div className="text-center">Ready (Lot-A)</div>
+                          <div className="text-center">Remaining (Lot-B)</div>
+                        </div>
 
-                      {/* Product Rows */}
-                      <div style={{ display: 'flex', flexDirection: 'column' }}>
-                        {productAllocations.map((item, idx) => (
-                          <div
-                            key={idx}
-                            style={{
-                              display: 'grid',
-                              gridTemplateColumns: 'minmax(240px, 1fr) 85px 125px 150px',
-                              gap: '0.5rem',
-                              alignItems: 'center',
-                              padding: '0.55rem 0.75rem',
-                              borderTop: idx > 0 ? '1px solid var(--border-light)' : 'none'
-                            }}
-                          >
-                            {/* Product Name */}
-                            <div style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)', wordBreak: 'break-word', lineHeight: 1.3 }}>
-                              {item.product}
-                            </div>
+                        {/* Product Rows */}
+                        <div className="flex flex-col">
+                          {productAllocations.map((item, idx) => (
+                            <div
+                              key={idx}
+                              className={`grid grid-cols-[minmax(240px,1fr)_85px_125px_150px] gap-2 items-center px-3 py-2.5 ${
+                                idx > 0 ? 'border-0 border-t border-solid border-line' : ''
+                              }`}
+                            >
+                              {/* Product Name */}
+                              <div className="text-[0.84rem] font-semibold text-ink break-words leading-snug">
+                                {item.product}
+                              </div>
 
-                            {/* Ordered Qty */}
-                            <div style={{ textAlign: 'center', fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
-                              {item.ordered_qty}
-                            </div>
+                              {/* Ordered Qty */}
+                              <div className="text-center text-[0.86rem] font-bold text-muted tabular-nums">
+                                {item.ordered_qty}
+                              </div>
 
-                            {/* Ready to Dispatch Input (Lot-A) */}
-                            <div style={{ display: 'flex', justifyContent: 'center' }}>
-                              <input
-                                type="number"
-                                min="0"
-                                max={item.ordered_qty}
-                                value={item.ready_qty}
-                                onChange={e => handleProductAllocChange(idx, e.target.value)}
-                                style={{
-                                  width: '85px',
-                                  padding: '0.35rem 0.5rem',
-                                  background: 'var(--bg-primary)',
-                                  border: '1.5px solid var(--accent-color, #2563eb)',
-                                  borderRadius: '6px',
-                                  color: 'var(--text-primary)',
-                                  fontSize: '0.86rem',
-                                  fontWeight: 700,
-                                  textAlign: 'center'
-                                }}
-                              />
-                            </div>
+                              {/* Ready to Dispatch Input (Lot-A) */}
+                              <div className="flex justify-center">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  max={item.ordered_qty}
+                                  value={item.ready_qty}
+                                  onChange={e => handleProductAllocChange(idx, e.target.value)}
+                                  className="crm-saas-input w-[85px] px-2 py-1.5 border border-solid border-accent text-[0.86rem] font-bold text-center tabular-nums"
+                                />
+                              </div>
 
-                            {/* Remaining in Assembly (Lot-B) */}
-                            <div style={{ textAlign: 'center' }}>
-                              {item.remaining_qty === 0 ? (
-                                <span style={{
-                                  fontSize: '0.74rem',
-                                  fontWeight: 700,
-                                  color: '#059669',
-                                  background: 'rgba(16,185,129,0.12)',
-                                  padding: '2px 8px',
-                                  borderRadius: '12px',
-                                  border: '1px solid rgba(16,185,129,0.25)',
-                                  whiteSpace: 'nowrap'
-                                }}>
-                                  Full Ready (0)
-                                </span>
-                              ) : (
-                                <span style={{
-                                  fontSize: '0.74rem',
-                                  fontWeight: 700,
-                                  color: '#d97706',
-                                  background: 'rgba(245,158,11,0.12)',
-                                  padding: '2px 8px',
-                                  borderRadius: '12px',
-                                  border: '1px solid rgba(245,158,11,0.25)',
-                                  whiteSpace: 'nowrap'
-                                }}>
-                                  {item.remaining_qty} in Assembly
-                                </span>
-                              )}
+                              {/* Remaining in Assembly (Lot-B) */}
+                              <div className="text-center">
+                                {item.remaining_qty === 0 ? (
+                                  <span className="text-[0.74rem] font-bold text-emerald-500 bg-emerald-500/15 px-2 py-0.5 rounded-full border border-solid border-emerald-500/30 whitespace-nowrap tabular-nums">
+                                    Full Ready (0)
+                                  </span>
+                                ) : (
+                                  <span className="text-[0.74rem] font-bold text-amber-500 bg-amber-500/15 px-2 py-0.5 rounded-full border border-solid border-amber-500/30 whitespace-nowrap tabular-nums">
+                                    {item.remaining_qty} in Assembly
+                                  </span>
+                                )}
+                              </div>
                             </div>
-                          </div>
-                        ))}
+                          ))}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -793,7 +615,7 @@ export default function StageActionModal({
 
             {/* Note Textarea */}
             <div>
-              <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+              <label className="text-[0.78rem] font-semibold text-muted block mb-1">
                 Action Note / Verification Remark
               </label>
               <textarea
@@ -801,60 +623,27 @@ export default function StageActionModal({
                 onChange={e => setNote(e.target.value)}
                 rows={2}
                 placeholder="Enter stage completion remarks..."
-                style={{
-                  width: '100%',
-                  padding: '0.5rem',
-                  background: 'var(--bg-primary)',
-                  border: '1px solid var(--border-light)',
-                  borderRadius: '6px',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.82rem',
-                  marginTop: '0.25rem'
-                }}
+                className="crm-saas-input w-full p-2 border border-solid border-line-strong text-[0.82rem] resize-y"
               />
             </div>
           </div>
 
           {/* Footer */}
-          <div style={{
-            padding: '1rem 1.5rem',
-            borderTop: '1px solid var(--border-light)',
-            display: 'flex',
-            justifyContent: 'flex-end',
-            gap: '0.75rem',
-            background: 'var(--bg-surface)'
-          }}>
+          <div className="px-6 py-4 border-0 border-t border-solid border-line flex justify-end gap-3 bg-surface">
             <button
               type="button"
               onClick={onClose}
               disabled={saving}
-              style={{
-                padding: '0.5rem 1rem',
-                background: 'var(--bg-primary)',
-                border: '1px solid var(--border-light)',
-                borderRadius: '6px',
-                color: 'var(--text-secondary)',
-                fontSize: '0.84rem',
-                cursor: 'pointer'
-              }}
+              className="crm-saas-btn-secondary border border-solid border-line-strong px-4 py-2 text-[0.84rem] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
+              className={`border-0 rounded-xl px-5 py-2 text-white text-[0.84rem] font-bold flex items-center gap-1.5 transition-opacity ${saving ? 'cursor-not-allowed opacity-70' : 'cursor-pointer hover:opacity-95'}`}
               style={{
-                padding: '0.5rem 1.25rem',
-                background: targetStage.color || '#2563eb',
-                border: 'none',
-                borderRadius: '6px',
-                color: '#ffffff',
-                fontSize: '0.84rem',
-                fontWeight: 700,
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                cursor: saving ? 'not-allowed' : 'pointer'
+                background: targetStage.color || '#2563eb'
               }}
             >
               <CheckCircle2 size={15} />

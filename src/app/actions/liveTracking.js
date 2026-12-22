@@ -227,10 +227,13 @@ function pushStoppageIfValid(currentStoppage, timeline) {
  */
 export async function getEmployee360Route(userId, dateStr, { rejectUnsupportedDetours = false, includeActivityDetails = false } = {}) {
   if (!isUuid(userId) || !dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr).trim())) return null;
+  const trackedOnly = rejectUnsupportedDetours === true && includeActivityDetails === true;
   userId = String(userId).trim();
   dateStr = String(dateStr).trim();
   const supabase = getAdminClient();
 
+  const attendanceColumns = 'id, user_id, email, in_time, out_time, in_location, out_location, in_method, shift_name, status'
+    + (trackedOnly ? ', remarks' : '');
   try {
     const startOfDay = `${dateStr}T00:00:00.000+05:30`;
     const endOfDay = `${dateStr}T23:59:59.999+05:30`;
@@ -260,7 +263,7 @@ export async function getEmployee360Route(userId, dateStr, { rejectUnsupportedDe
         .order('created_at', { ascending: true }),
       supabase
         .from('attendance_records')
-        .select('id, user_id, email, in_time, out_time, in_location, out_location, in_method, shift_name, status')
+        .select(attendanceColumns)
         .eq('attendance_date', dateStr)
         .or(`user_id.eq.${userId},id.eq.${userId}`)
         .maybeSingle(),
@@ -292,7 +295,7 @@ export async function getEmployee360Route(userId, dateStr, { rejectUnsupportedDe
       if (uRole?.email) {
         const { data: attByEmail } = await supabase
           .from('attendance_records')
-          .select('id, user_id, email, in_time, out_time, in_location, out_location, in_method, shift_name, status')
+          .select(attendanceColumns)
           .eq('attendance_date', dateStr)
           .ilike('email', uRole.email)
           .maybeSingle();
@@ -374,7 +377,7 @@ export async function getEmployee360Route(userId, dateStr, { rejectUnsupportedDe
     // Parse Punch-In coordinates from attendance (geocode deferred into parallel batch)
     let punchInPoint = null;
     let punchOutPoint = null;
-    if (attRecord?.in_location || effectiveStartSession) {
+    if (attRecord?.in_location || effectiveStartSession || (trackedOnly && effectiveInTimeIso)) {
       const nearStartPing = effectiveStartSession
         ? pings.find((p) => {
             const pt = p?.recorded_at ? Date.parse(p.recorded_at) : NaN;
@@ -430,11 +433,28 @@ export async function getEmployee360Route(userId, dateStr, { rejectUnsupportedDe
     const attInMs = effectiveInTimeIso ? new Date(effectiveInTimeIso).getTime() : null;
     const attOutMs = attRecord?.out_time ? new Date(attRecord.out_time).getTime() : null;
 
-    // Clamp breadcrumbs to duty window (and exclude off-duty breaks between multi-punches)
+    // Reuse the same non-overlapping duty windows for GPS selection and coverage.
+    // Only a recorded OUT followed by an IN establishes an off-duty break.
+    const dutyWindows = [];
+    if (trackedOnly) {
+      let start = attInMs;
+      for (let i = 1; i < activeMultiSessions.length; i++) {
+        const end = activeMultiSessions[i - 1].outMs;
+        const next = activeMultiSessions[i].inMs;
+        if (!Number.isFinite(end) || !Number.isFinite(next) || next <= end ||
+            (start != null && end < start) || (attOutMs != null && next > attOutMs)) continue;
+        dutyWindows.push({ inMs: start, outMs: end });
+        start = next;
+      }
+      dutyWindows.push({ inMs: start, outMs: attOutMs });
+    }
+    const sessionAt = t => dutyWindows.findIndex(({ inMs, outMs }) =>
+      (inMs == null || t >= inMs) && (outMs == null || t <= outMs));
     const dutyPings = attRecord
       ? pings.filter((p) => {
           const t = p?.recorded_at ? new Date(p.recorded_at).getTime() : NaN;
           if (isNaN(t)) return false;
+          if (trackedOnly) return sessionAt(t) >= 0;
           if (attInMs != null && !isNaN(attInMs) && t < attInMs - 60000) return false;
           if (attOutMs != null && !isNaN(attOutMs) && t > attOutMs + 10000) return false;
           if (activeMultiSessions.length >= 2) {
@@ -467,7 +487,7 @@ export async function getEmployee360Route(userId, dateStr, { rejectUnsupportedDe
       // If out_location was not GPS format, fallback to latest accurate duty ping or punchIn coordinates
       const usableOutPings = dutyPings.filter(p => p.accuracy_meters == null || Number(p.accuracy_meters) <= 300);
       const fallbackOutSource = usableOutPings.length > 0 ? usableOutPings : dutyPings;
-      if (oLat == null || oLng == null || isNaN(oLat) || isNaN(oLng)) {
+      if (!trackedOnly && (oLat == null || oLng == null || isNaN(oLat) || isNaN(oLng))) {
         if (fallbackOutSource.length > 0) {
           const lp = fallbackOutSource[fallbackOutSource.length - 1];
           oLat = Number(lp.latitude);
@@ -516,11 +536,13 @@ export async function getEmployee360Route(userId, dateStr, { rejectUnsupportedDe
     const accuratePings = dutyPings.filter(p => {
       const lat = Number(p.latitude);
       const lng = Number(p.longitude);
+      if (trackedOnly && (p.latitude == null || p.longitude == null || Math.abs(lat) > 90 || Math.abs(lng) > 180 ||
+          !Number.isFinite(Date.parse(p.recorded_at)))) return false;
       if (isNaN(lat) || isNaN(lng) || (Math.abs(lat) < 0.01 && Math.abs(lng) < 0.01)) return false;
       const acc = p.accuracy_meters != null ? Number(p.accuracy_meters) : null;
       return acc == null || isNaN(acc) || acc <= 300;
     });
-    const routePings = (accuratePings.length > 0 || punchInPoint || (visits || []).length > 0)
+    const routePings = (trackedOnly || accuratePings.length > 0 || punchInPoint || (visits || []).length > 0)
       ? accuratePings
       : dutyPings;
 
@@ -531,8 +553,9 @@ export async function getEmployee360Route(userId, dateStr, { rejectUnsupportedDe
         time: p.recorded_at,
         speed: p.speed_kmh != null ? Number(p.speed_kmh) : 0,
         accuracy_meters: p.accuracy_meters != null ? Number(p.accuracy_meters) : null,
-        isOffline: Boolean(p.is_offline_synced)
-      }))
+        isOffline: Boolean(p.is_offline_synced),
+        ...(dutyWindows.length > 1 ? { sessionIndex: sessionAt(Date.parse(p.recorded_at)) } : {})
+      })), { rejectUnsupportedDetours: trackedOnly, trackedOnly }
     );
 
     let lastValidPing = null;
@@ -552,12 +575,12 @@ export async function getEmployee360Route(userId, dateStr, { rejectUnsupportedDe
           isOffline = true;
         }
 
-        if (speedKmh <= 130) {
+        if (!trackedOnly && speedKmh <= 130) {
           totalMeters += dist;
         }
 
         // Stoppage Detection on noise-free pings: minimal distance (< 28m) and stationary speed (< 3 km/h)
-        if (dist < 28 && (p.speed || 0) < 3) {
+        if (!trackedOnly && dist < 28 && (p.speed || 0) < 3) {
           if (!currentStoppage) {
             currentStoppage = {
               type: 'stoppage',
@@ -588,6 +611,7 @@ export async function getEmployee360Route(userId, dateStr, { rejectUnsupportedDe
         time: p.time,
         speed: p.speed,
         accuracy_meters: p.accuracy_meters != null ? Number(p.accuracy_meters) : null,
+        ...(p.sessionIndex != null ? { sessionIndex: p.sessionIndex } : {}),
         isOffline,
         isBlindGap
       });
@@ -616,8 +640,9 @@ export async function getEmployee360Route(userId, dateStr, { rejectUnsupportedDe
       });
     });
 
-    // If no breadcrumbs were recorded in employee_live_locations, build polyline from visit waypoints
-    if (polyline.length === 0 && (visits || []).length > 0) {
+    // Keep attendance and visit markers on the timeline. Without GPS samples
+    // those markers alone do not establish a travelled path for Field Force.
+    if (!trackedOnly && polyline.length === 0 && (visits || []).length > 0) {
       (visits || []).forEach((v, idx) => {
         const vLat = Number(v.check_in_lat || v.check_out_lat);
         const vLng = Number(v.check_in_lng || v.check_out_lng);
@@ -638,7 +663,7 @@ export async function getEmployee360Route(userId, dateStr, { rejectUnsupportedDe
     }
 
     // Include Punch In & Punch Out points in polyline
-    if (punchInPoint) {
+    if (!trackedOnly && punchInPoint) {
       if (polyline.length === 0) {
         polyline.push(punchInPoint);
       } else {
@@ -651,7 +676,7 @@ export async function getEmployee360Route(userId, dateStr, { rejectUnsupportedDe
       }
     }
 
-    if (punchOutPoint) {
+    if (!trackedOnly && punchOutPoint) {
       if (polyline.length === 0) {
         polyline.push(punchOutPoint);
       } else {
@@ -668,7 +693,7 @@ export async function getEmployee360Route(userId, dateStr, { rejectUnsupportedDe
     if (attInMs != null && !isNaN(attInMs)) {
       for (const item of timeline) {
         if (item.type === 'stoppage' && item.startTime && new Date(item.startTime).getTime() < attInMs) {
-          item.startTime = attRecord.in_time;
+          item.startTime = trackedOnly ? effectiveInTimeIso : attRecord.in_time;
           item.durationMins = Math.max(
             1,
             Math.round((new Date(item.endTime).getTime() - new Date(item.startTime).getTime()) / 60000)
@@ -721,7 +746,7 @@ export async function getEmployee360Route(userId, dateStr, { rejectUnsupportedDe
       const sameSpot =
         prev?.type === 'stoppage' &&
         item.type === 'stoppage' &&
-        gapMs <= 12 * 3600 * 1000 &&
+        gapMs <= (trackedOnly ? 0 : 12 * 3600 * 1000) &&
         haversineMeters(prev.lat, prev.lng, item.lat, item.lng) <= 65;
 
       const leftBetween = sameSpot
@@ -767,7 +792,7 @@ export async function getEmployee360Route(userId, dateStr, { rejectUnsupportedDe
     let offlineGapMeters = 0;
     const snapPromise =
       polyline.length >= 2
-        ? snapRouteSegmentsToRoad(polyline, { rejectUnsupportedDetours: rejectUnsupportedDetours === true }).catch(snapErr => {
+        ? snapRouteSegmentsToRoad(polyline, { rejectUnsupportedDetours: rejectUnsupportedDetours === true, trackedOnly, precleaned: trackedOnly }).catch(snapErr => {
             console.warn('Road snapping step skipped:', snapErr?.message);
             return null;
           })
@@ -776,17 +801,22 @@ export async function getEmployee360Route(userId, dateStr, { rejectUnsupportedDe
     const [roadResult] = await Promise.all([snapPromise, ...geoJobs]);
     if (roadResult) {
       finalPolyline = roadResult.polyline;
-      totalMeters = roadResult.totalDistanceMeters;
+      totalMeters = trackedOnly ? roadResult.trackedRoadMeters : roadResult.totalDistanceMeters;
       trackedRoadMeters = roadResult.trackedRoadMeters || 0;
       offlineGapMeters = roadResult.offlineGapMeters || 0;
       isRoadSnapped = Boolean(roadResult.hasSnappedRoad);
       routeCleaned = Boolean(roadResult.routeCleaned);
+    } else if (trackedOnly) {
+      // A failed distance calculation must not produce a plausible but false
+      // zero or a sum across gaps. Ordinary OSRM outages use GPS geometry.
+      if (polyline.length >= 2) return null;
+      totalMeters = 0;
     }
 
     const totalKm = (totalMeters / 1000).toFixed(2);
     const trackedRoadKm = Number((trackedRoadMeters / 1000).toFixed(2));
     const offlineGapKm = Number((offlineGapMeters / 1000).toFixed(2));
-    const lastPing = accuratePings.length > 0
+    const lastPing = trackedOnly && !accuratePings.length ? null : accuratePings.length > 0
       ? accuratePings[accuratePings.length - 1]
       : (dutyPings.length > 0 ? dutyPings[dutyPings.length - 1] : (polyline.length > 0 ? polyline[polyline.length - 1] : null));
 
@@ -820,12 +850,24 @@ export async function getEmployee360Route(userId, dateStr, { rejectUnsupportedDe
 
     let activityTimeline;
     if (includeActivityDetails) {
+      const intervals = trackedOnly ? roadResult?.intervals ?? (polyline.length < 2 ? [] : undefined) : undefined;
+      if (intervals) {
+        for (const item of intervals) {
+          if (item.type !== 'stoppage') continue;
+          const { type, startTime, endTime, lat, lng } = item;
+          timeline.push({ type, startTime, endTime, lat, lng,
+            durationMins: (Date.parse(endTime) - Date.parse(startTime)) / 60000, locationName: null });
+        }
+        timeline.sort((a, b) => Date.parse(a.startTime || a.checkInTime) - Date.parse(b.startTime || b.checkInTime));
+      }
+      const activityInput = { date: dateStr, timeline, polyline: intervals ? cleanedRawPings : finalPolyline,
+        intervals, trackedRoadKm, dutyWindows };
       try {
-        activityTimeline = await enrichTrackingActivityTimeline({ date: dateStr, timeline, polyline: finalPolyline, trackedRoadKm,
+        activityTimeline = await enrichTrackingActivityTimeline({ ...activityInput,
           visits: visits || [], tasks: await activityTasks,
           resolveAddress: (lat, lng) => resolveLocationName(lat, lng, { fullAddress: true }) });
       } catch (_) {
-        activityTimeline = buildTrackingActivityTimeline({ date: dateStr, timeline, polyline: finalPolyline, trackedRoadKm });
+        activityTimeline = buildTrackingActivityTimeline(activityInput);
       }
     }
 
@@ -835,7 +877,7 @@ export async function getEmployee360Route(userId, dateStr, { rejectUnsupportedDe
       totalKm: Number(totalKm),
       trackedRoadKm,
       offlineGapKm,
-      totalPings: Math.max(dutyPings.length, finalPolyline.length),
+      totalPings: trackedOnly ? cleanedRawPings.length : Math.max(dutyPings.length, finalPolyline.length),
       lastPing,
       latestBattery,
       mobileSessionLastActive,
@@ -1814,7 +1856,8 @@ export async function reportFieldDeviceHeartbeat(token, snapshot = {}) {
     let persisted = false;
     if (admin) {
       try {
-        const { error } = await admin.from('employee_device_health').upsert(record, { onConflict: 'user_id,company' });
+        const { is_power_save_mode: _omitPowerSaveMode, ...dbRecord } = record;
+        const { error } = await admin.from('employee_device_health').upsert(dbRecord, { onConflict: 'user_id,company' });
         persisted = !error;
 
         // Realtime alert broadcast if on-duty field employee turns OFF GPS

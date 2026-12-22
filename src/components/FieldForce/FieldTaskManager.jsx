@@ -19,8 +19,6 @@ import {
   MapPin,
   Settings,
   FileSpreadsheet,
-  LayoutGrid,
-  List,
 } from 'lucide-react';
 import { createFieldTask, updateFieldTask } from '@/app/actions/fieldTasks';
 import { createClient as createBrowserSupabase } from '@/utils/supabase/client';
@@ -36,6 +34,8 @@ import {
   mergeFieldTasksDelta,
 } from '@/utils/fieldTasksLocalCache';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import { TableViewToggle } from '@/components/common/MobileTableView';
+import { ColumnResizer, useTableColumnResize } from '@/utils/tableColumnResize';
 import { subscribeModuleDeepLink } from '@/utils/notificationDeepLink';
 import tileStyles from '@/components/common/MobileTableView.module.css';
 import DateRangePicker from '@/components/common/DateRangePicker';
@@ -394,17 +394,9 @@ export default function FieldTaskManager({
   const [pageState, setPageState] = useState({ page: 1, key: '' });
   const [pageSize, setPageSize] = useState(() => readDefaultPageSize());
 
-  // Column Resizing State (persisted)
-  const [colWidths, setColWidths] = useState(() => {
-    if (typeof window === 'undefined') return DEFAULT_COL_WIDTHS;
-    try {
-      const saved = JSON.parse(localStorage.getItem(COL_WIDTHS_STORAGE_KEY) || '{}');
-      return { ...DEFAULT_COL_WIDTHS, ...(saved && typeof saved === 'object' ? saved : {}) };
-    } catch {
-      return DEFAULT_COL_WIDTHS;
-    }
-  });
-  const [activeResizeCol, setActiveResizeCol] = useState(null);
+  const { colWidths, resizingCol, handleResizeStart, resetColWidth } = useTableColumnResize(
+    COL_WIDTHS_STORAGE_KEY, DEFAULT_COL_WIDTHS, Object.fromEntries(Object.keys(DEFAULT_COL_WIDTHS).map(key => [key, 80]))
+  );
 
   // Column Visibility & Order State (persisted)
   const [visibleColumns, setVisibleColumns] = useState(() => {
@@ -802,44 +794,6 @@ export default function FieldTaskManager({
     };
   }, [scopeKey, fetchTasks]);
 
-  const startColumnResize = (colKey, e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const startX = e.clientX;
-    const startWidth = colWidths[colKey] || DEFAULT_COL_WIDTHS[colKey] || 140;
-    setActiveResizeCol(colKey);
-
-    const handleMouseMove = (moveEvent) => {
-      const nextWidth = Math.max(80, Math.min(520, startWidth + (moveEvent.clientX - startX)));
-      setColWidths((prev) => {
-        const updated = { ...prev, [colKey]: nextWidth };
-        try {
-          localStorage.setItem(COL_WIDTHS_STORAGE_KEY, JSON.stringify(updated));
-        } catch {}
-        return updated;
-      });
-    };
-
-    const handleMouseUp = () => {
-      setActiveResizeCol(null);
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
-    };
-
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
-  };
-
-  const resetColumnWidth = (colKey) => {
-    setColWidths((prev) => {
-      const updated = { ...prev, [colKey]: DEFAULT_COL_WIDTHS[colKey] };
-      try {
-        localStorage.setItem(COL_WIDTHS_STORAGE_KEY, JSON.stringify(updated));
-      } catch {}
-      return updated;
-    });
-  };
-
   const partyTaskCounts = useMemo(() => {
     const map = new Map();
     for (const t of tasks) {
@@ -935,6 +889,8 @@ export default function FieldTaskManager({
     map.forEach((c) => list.push(c));
     return list.filter((c) => c.alwaysVisible || visibleColumns.includes(c.key));
   }, [columnOrder, visibleColumns]);
+  const lastColumn = orderedColumns.at(-1)?.key;
+  const tableMinWidth = orderedColumns.reduce((sum, { key }) => sum + (colWidths[key] || DEFAULT_COL_WIDTHS[key]), 0);
 
   const filteredTasks = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
@@ -1041,7 +997,8 @@ export default function FieldTaskManager({
   }, [tasks, leadFilter, statusFilter, priorityFilter, purposeFilter, execFilter, dateFieldMode, dateFrom, dateTo, activeRuleCount, filterRules, filterConditionType, nowTimestamp, searchTerm]);
 
   const filterKey = `${viewScope}|${searchTerm}|${statusFilter}|${priorityFilter}|${purposeFilter}|${execFilter}|${dateFieldMode}|${dateFrom}|${dateTo}|${leadFilter?.id || ''}|${leadFilter?.name || ''}|${JSON.stringify(filterRules)}|${filterConditionType}|${pageSize}`;
-  const effectivePage = pageState.key === filterKey ? pageState.page : 1;
+  const effectivePage = pageState.key === filterKey
+    ? Math.min(pageState.page, Math.max(1, Math.ceil(filteredTasks.length / pageSize))) : 1;
 
   const paginatedTasks = useMemo(() => {
     if (pageSize >= 100000) return filteredTasks;
@@ -1290,105 +1247,40 @@ export default function FieldTaskManager({
   const renderResizableHeader = (colKey, label) => (
     <th
       key={colKey}
-      style={{
-        position: 'sticky',
-        top: 0,
-        zIndex: 10,
-        backgroundColor: 'var(--spc-view-canvas)',
-        color: 'var(--spc-view-text)',
-        fontSize: '0.73rem',
-        fontWeight: 700,
-        textTransform: 'uppercase',
-        letterSpacing: '0.03em',
-        padding: '0.7rem 0.75rem',
-        textAlign: 'left',
-        width: colWidths[colKey] || DEFAULT_COL_WIDTHS[colKey],
-        minWidth: colWidths[colKey] || DEFAULT_COL_WIDTHS[colKey],
-        boxShadow: 'inset 0 -1px 0 #e2e8f0',
-        whiteSpace: 'nowrap',
-        userSelect: 'none',
-      }}
+      className="sticky top-0 z-10 bg-canvas text-ink text-[0.73rem] font-bold uppercase tracking-[0.03em] p-2 text-left min-w-[80px] box-border border-b border-solid border-line [overflow-wrap:anywhere] select-none"
+      style={colKey === lastColumn ? undefined : { width: colWidths[colKey] }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: 6 }}>
+      <div className="flex items-center justify-between pr-1.5">
         <span>{label}</span>
       </div>
-      <div
-        onMouseDown={(e) => startColumnResize(colKey, e)}
-        onDoubleClick={() => resetColumnWidth(colKey)}
-        title="Drag to resize • Double-click to reset"
-        style={{
-          position: 'absolute',
-          right: 0,
-          top: 0,
-          bottom: 0,
-          width: 6,
-          cursor: 'col-resize',
-          userSelect: 'none',
-          touchAction: 'none',
-          backgroundColor: activeResizeCol === colKey ? 'var(--spc-view-action)' : 'transparent',
-          borderRight: activeResizeCol === colKey ? '2px solid var(--spc-view-info-border)' : '1px solid var(--spc-view-border)',
-        }}
-      />
+      {colKey !== lastColumn && (
+        <ColumnResizer colKey={colKey} isResizing={resizingCol === colKey}
+          onResizeStart={handleResizeStart} onReset={resetColWidth} />
+      )}
     </th>
   );
 
   return (
-    <div data-spc-module-theme className="p-4 sm:p-5 bg-canvas text-ink min-h-[calc(100vh-120px)]">
+    <div data-spc-module-theme className="min-w-0 w-full bg-canvas text-ink [&_input]:box-border [&_select]:box-border [&_select]:max-w-full [&_td]:[overflow-wrap:anywhere]">
       {/* Top Header */}
-      <div className="flex justify-between items-center flex-wrap gap-3 mb-4">
+      <div className="crm-saas-card flex justify-between items-center flex-wrap gap-2 mb-2 px-3 py-2">
         <div className="min-w-0">
-          <h2 style={{ color: 'var(--spc-view-text)' }} className="text-xl font-bold m-0 flex items-center gap-2">
+          <h2 className="text-xl font-bold m-0 text-ink flex items-center gap-2">
             <Calendar size={22} className="text-accent shrink-0" />
-            <span>Field Task Manager &amp; Visit Tracking</span>
+            <span>Field Tasks Manager</span>
           </h2>
-          <p style={{ color: 'var(--spc-view-muted)' }} className="mt-1 mb-0 text-[13px]">
-            Track every assigned visit task, inspect multiple tasks per lead/party, and edit/reassign active tasks.
+          <p className="mt-1 mb-0 text-[13px] text-muted hidden sm:block">
+            Track visits and reassign tasks by lead or party.
           </p>
         </div>
         {!isCreating && (
-          <div className="flex items-center gap-2 flex-wrap">
-            {/* View Mode Toggle: Table | Tiles */}
-            <div
-              style={{ background: 'var(--spc-view-raised)', borderColor: 'var(--spc-view-border)' }}
-              className="inline-flex border rounded-md p-0.5 gap-0.5"
-              title="Switch layout between Table view and Tiles view"
-            >
-              {[
-                { id: 'table', label: 'Table', Icon: List },
-                { id: 'tiles', label: 'Tiles', Icon: LayoutGrid },
-              ].map(({ id, label, Icon }) => {
-                const active = layoutMode === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => handleToggleLayout(id)}
-                    style={{
-                      background: active ? 'var(--spc-view-surface)' : 'transparent',
-                      color: active ? 'var(--spc-view-text)' : 'var(--spc-view-muted)'
-                    }}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-xs font-bold cursor-pointer transition ${
-                      active ? 'shadow-xs' : ''
-                    }`}
-                  >
-                    <Icon size={13} className={active ? 'text-blue-600' : 'text-muted'} />
-                    <span>{label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
+          <div className="flex items-center gap-2 flex-wrap max-sm:[&>button]:px-2">
             {/* Export Excel Button */}
             <button
               type="button"
               onClick={handleExportExcel}
               disabled={exportingExcel || filteredTasks.length === 0}
-              style={{
-                background: 'var(--spc-view-surface)',
-                color: 'var(--spc-view-success)',
-                borderColor: 'var(--spc-view-success-border)'
-              }}
-              className="px-3.5 py-2 border rounded-md cursor-pointer font-semibold text-[13px] inline-flex items-center gap-1.5 shadow-xs transition disabled:opacity-60 disabled:cursor-not-allowed"
+              className="px-3.5 py-2 bg-surface hover:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-solid border-emerald-500/35 rounded-md cursor-pointer font-semibold text-[13px] inline-flex items-center gap-1.5 shadow-xs transition disabled:opacity-60 disabled:cursor-not-allowed"
               title={`Export ${filteredTasks.length} filtered field tasks to Excel (.xlsx)`}
             >
               <FileSpreadsheet size={14} className="text-emerald-600 dark:text-emerald-400" />
@@ -1397,23 +1289,18 @@ export default function FieldTaskManager({
 
             <button
               type="button"
+              title="Refresh tasks"
               onClick={() => fetchTasks({ forceFull: true, includeMeta: true })}
               disabled={loading || syncing}
-              style={{
-                background: 'var(--spc-view-surface)',
-                color: 'var(--spc-view-text)',
-                borderColor: 'var(--spc-view-border)'
-              }}
-              className="px-3.5 py-2 border rounded-md cursor-pointer font-semibold text-[13px] inline-flex items-center gap-1.5 transition"
+              className="crm-saas-btn-secondary px-3.5 py-2 bg-surface text-ink border border-solid border-line rounded-md cursor-pointer font-semibold text-[13px] inline-flex items-center gap-1.5 transition"
             >
               <RefreshCw size={14} className={(loading || syncing) ? 'animate-spin' : ''} />
-              <span>Refresh</span>
+              <span className="max-sm:sr-only">Refresh</span>
             </button>
             <button
               type="button"
               onClick={() => setIsCreating(true)}
-              style={{ background: 'var(--accent-color, #2563eb)' }}
-              className="px-4 py-2 text-white rounded-md cursor-pointer font-semibold text-[13px] inline-flex items-center gap-1.5 shadow-xs hover:opacity-95 transition"
+              className="crm-saas-btn-primary border-0 px-4 py-2 bg-accent hover:bg-accent-hover text-white rounded-md cursor-pointer font-semibold text-[13px] inline-flex items-center gap-1.5 shadow-xs transition"
             >
               <Plus size={16} /> <span>Create Task</span>
             </button>
@@ -1423,27 +1310,27 @@ export default function FieldTaskManager({
 
       {/* CREATE TASK VIEW */}
       {isCreating ? (
-        <div style={{ background: 'var(--spc-view-surface)', borderRadius: '8px', border: '1px solid var(--spc-view-border)', boxShadow: '0 1px 3px rgba(0,0,0,0.05)', padding: '1.5rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.5rem', borderBottom: '1px solid var(--spc-view-border)', paddingBottom: '0.75rem' }}>
+        <div className="crm-saas-card bg-surface rounded-lg border border-solid border-line shadow-xs p-3">
+          <div className="flex items-center gap-3 mb-2 border-b border-solid border-line pb-3">
             <button
               type="button"
               onClick={() => setIsCreating(false)}
-              style={{ background: 'var(--spc-view-surface)', border: '1px solid var(--spc-view-border)', color: 'var(--spc-view-text)', padding: '0.4rem 0.6rem', borderRadius: '6px', cursor: 'pointer', display: 'flex', alignItems: 'center', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}
+              className="crm-saas-btn-secondary bg-surface border border-solid border-line text-ink px-2.5 py-1.5 rounded-md cursor-pointer flex items-center shadow-xs"
             >
               <ArrowLeft size={16} />
             </button>
-            <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: 'var(--spc-view-text)' }}>Tasks - Create Task</h3>
+            <h3 className="m-0 text-[1.1rem] font-bold text-ink">Tasks - Create Task</h3>
           </div>
 
           <form onSubmit={handleCreateTask}>
             {/* Row 1: Task Type & Customer */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,270px),1fr))] gap-2 mb-2">
               <div>
-                <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--spc-view-muted)', display: 'block', marginBottom: '0.35rem' }}>Task Type*</label>
+                <label className="text-[0.8rem] font-semibold text-muted block mb-1.5">Task Type*</label>
                 <select
                   value={selectedTaskType}
                   onChange={(e) => handleTaskTypeChange(e.target.value)}
-                  style={{ width: '100%', padding: '0.55rem 0.75rem', background: 'var(--spc-view-surface)', border: '1px solid var(--spc-view-border)', color: 'var(--spc-view-text)', borderRadius: '6px', fontSize: '0.875rem' }}
+                  className="crm-saas-input w-full px-3 py-2 bg-surface border border-solid border-line text-ink rounded-md text-[0.875rem]"
                   required
                 >
                   <option value="">-- Select Task Type --</option>
@@ -1457,51 +1344,51 @@ export default function FieldTaskManager({
               </div>
 
               <div>
-                <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--spc-view-muted)', display: 'block', marginBottom: '0.35rem' }}>Customer / Party Name*</label>
+                <label className="text-[0.8rem] font-semibold text-muted block mb-1.5">Customer / Party Name*</label>
                 <input
                   type="text"
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
                   placeholder="e.g. Sharma Traders, Noida"
-                  style={{ width: '100%', padding: '0.55rem 0.75rem', background: 'var(--spc-view-surface)', border: '1px solid var(--spc-view-border)', color: 'var(--spc-view-text)', borderRadius: '6px', fontSize: '0.875rem' }}
+                  className="crm-saas-input w-full px-3 py-2 bg-surface border border-solid border-line text-ink rounded-md text-[0.875rem]"
                   required
                 />
               </div>
             </div>
 
             {/* Row 2: Customer Address & Phone */}
-            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,270px),1fr))] gap-2 mb-2">
               <div>
-                <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--spc-view-muted)', display: 'block', marginBottom: '0.35rem' }}>Party Address</label>
+                <label className="text-[0.8rem] font-semibold text-muted block mb-1.5">Party Address</label>
                 <input
                   type="text"
                   value={customerAddress}
                   onChange={(e) => setCustomerAddress(e.target.value)}
                   placeholder="Street, City, PIN Code"
-                  style={{ width: '100%', padding: '0.55rem 0.75rem', background: 'var(--spc-view-surface)', border: '1px solid var(--spc-view-border)', color: 'var(--spc-view-text)', borderRadius: '6px', fontSize: '0.875rem' }}
+                  className="crm-saas-input w-full px-3 py-2 bg-surface border border-solid border-line text-ink rounded-md text-[0.875rem]"
                 />
               </div>
 
               <div>
-                <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--spc-view-muted)', display: 'block', marginBottom: '0.35rem' }}>Contact Mobile</label>
+                <label className="text-[0.8rem] font-semibold text-muted block mb-1.5">Contact Mobile</label>
                 <input
                   type="text"
                   value={customerPhone}
                   onChange={(e) => setCustomerPhone(e.target.value)}
                   placeholder="+91 XXXXX XXXXX"
-                  style={{ width: '100%', padding: '0.55rem 0.75rem', background: 'var(--spc-view-surface)', border: '1px solid var(--spc-view-border)', color: 'var(--spc-view-text)', borderRadius: '6px', fontSize: '0.875rem' }}
+                  className="crm-saas-input w-full px-3 py-2 bg-surface border border-solid border-line text-ink rounded-md text-[0.875rem] tabular-nums"
                 />
               </div>
             </div>
 
             {/* Row 3: Priority & Assign to Employee */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,270px),1fr))] gap-2 mb-2">
               <div>
-                <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--spc-view-muted)', display: 'block', marginBottom: '0.35rem' }}>Priority*</label>
+                <label className="text-[0.8rem] font-semibold text-muted block mb-1.5">Priority*</label>
                 <select
                   value={priority}
                   onChange={(e) => setPriority(e.target.value)}
-                  style={{ width: '100%', padding: '0.55rem 0.75rem', background: 'var(--spc-view-surface)', border: '1px solid var(--spc-view-border)', color: 'var(--spc-view-text)', borderRadius: '6px', fontSize: '0.875rem' }}
+                  className="crm-saas-input w-full px-3 py-2 bg-surface border border-solid border-line text-ink rounded-md text-[0.875rem]"
                 >
                   <option value="CRITICAL">🔴 Critical</option>
                   <option value="URGENT">🟠 Urgent</option>
@@ -1512,11 +1399,11 @@ export default function FieldTaskManager({
               </div>
 
               <div>
-                <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--spc-view-muted)', display: 'block', marginBottom: '0.35rem' }}>Assign to Employee*</label>
+                <label className="text-[0.8rem] font-semibold text-muted block mb-1.5">Assign to Employee*</label>
                 <select
                   value={assignedEmployeeId}
                   onChange={(e) => setAssignedEmployeeId(e.target.value)}
-                  style={{ width: '100%', padding: '0.55rem 0.75rem', background: 'var(--spc-view-surface)', border: '1px solid var(--spc-view-border)', color: 'var(--spc-view-text)', borderRadius: '6px', fontSize: '0.875rem' }}
+                  className="crm-saas-input w-full px-3 py-2 bg-surface border border-solid border-line text-ink rounded-md text-[0.875rem]"
                   required
                 >
                   <option value="">-- Select Field Person --</option>
@@ -1533,46 +1420,46 @@ export default function FieldTaskManager({
             </div>
 
             {/* Row 4: Start Time & End Time */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.25rem' }}>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,270px),1fr))] gap-2 mb-2">
               <div>
-                <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--spc-view-muted)', display: 'block', marginBottom: '0.35rem' }}>Start Time (IST)*</label>
+                <label className="text-[0.8rem] font-semibold text-muted block mb-1.5">Start Time (IST)*</label>
                 <input
                   type="datetime-local"
                   value={startTime}
                   onChange={(e) => setStartTime(e.target.value)}
-                  style={{ width: '100%', padding: '0.55rem 0.75rem', background: 'var(--spc-view-surface)', border: '1px solid var(--spc-view-border)', color: 'var(--spc-view-text)', borderRadius: '6px', fontSize: '0.875rem' }}
+                  className="crm-saas-input w-full px-3 py-2 bg-surface border border-solid border-line text-ink rounded-md text-[0.875rem] tabular-nums"
                   required
                 />
               </div>
 
               <div>
-                <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--spc-view-muted)', display: 'block', marginBottom: '0.35rem' }}>End Time (IST)</label>
+                <label className="text-[0.8rem] font-semibold text-muted block mb-1.5">End Time (IST)</label>
                 <input
                   type="datetime-local"
                   value={endTime}
                   onChange={(e) => setEndTime(e.target.value)}
-                  style={{ width: '100%', padding: '0.55rem 0.75rem', background: 'var(--spc-view-surface)', border: '1px solid var(--spc-view-border)', color: 'var(--spc-view-text)', borderRadius: '6px', fontSize: '0.875rem' }}
+                  className="crm-saas-input w-full px-3 py-2 bg-surface border border-solid border-line text-ink rounded-md text-[0.875rem] tabular-nums"
                 />
               </div>
             </div>
 
             {/* DYNAMIC CUSTOM FORM FIELDS */}
             {selectedForm && selectedForm.fields && selectedForm.fields.length > 0 && (
-              <div style={{ background: 'var(--spc-view-canvas)', padding: '1rem', borderRadius: '8px', border: '1px solid var(--spc-view-border)', marginBottom: '1.25rem' }}>
-                <h4 style={{ fontSize: '0.9rem', fontWeight: 600, margin: '0 0 0.75rem', color: 'var(--spc-view-info)' }}>
+              <div className="bg-canvas p-4 rounded-lg border border-solid border-line mb-2">
+                <h4 className="text-[0.9rem] font-semibold m-0 mb-3 text-blue-600 dark:text-blue-400">
                   | Custom Fields for {selectedForm.title}
                 </h4>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,270px),1fr))] gap-2">
                   {selectedForm.fields.filter((f) => f.stage === 'creator' || !f.stage).map((field) => (
                     <div key={field.id}>
-                      <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--spc-view-muted)', display: 'block', marginBottom: '0.35rem' }}>
+                      <label className="text-[0.8rem] font-semibold text-muted block mb-1.5">
                         {field.label} {field.required && '*'}
                       </label>
                       {field.type === 'list' ? (
                         <select
                           value={dynamicFormValues[field.id] || ''}
                           onChange={(e) => setDynamicFormValues({ ...dynamicFormValues, [field.id]: e.target.value })}
-                          style={{ width: '100%', padding: '0.55rem 0.75rem', background: 'var(--spc-view-surface)', border: '1px solid var(--spc-view-border)', color: 'var(--spc-view-text)', borderRadius: '6px', fontSize: '0.875rem' }}
+                          className="crm-saas-input w-full px-3 py-2 bg-surface border border-solid border-line text-ink rounded-md text-[0.875rem]"
                           required={field.required}
                         >
                           <option value="">-- Select --</option>
@@ -1584,7 +1471,7 @@ export default function FieldTaskManager({
                           placeholder={field.placeholder || `Please enter ${field.label}`}
                           value={dynamicFormValues[field.id] || ''}
                           onChange={(e) => setDynamicFormValues({ ...dynamicFormValues, [field.id]: e.target.value })}
-                          style={{ width: '100%', padding: '0.55rem 0.75rem', background: 'var(--spc-view-surface)', border: '1px solid var(--spc-view-border)', color: 'var(--spc-view-text)', borderRadius: '6px', fontSize: '0.875rem' }}
+                          className="crm-saas-input w-full px-3 py-2 bg-surface border border-solid border-line text-ink rounded-md text-[0.875rem]"
                         />
                       )}
                     </div>
@@ -1594,31 +1481,31 @@ export default function FieldTaskManager({
             )}
 
             {/* Description */}
-            <div style={{ marginBottom: '1.25rem' }}>
-              <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--spc-view-muted)', display: 'block', marginBottom: '0.35rem' }}>Description / Special Instructions</label>
+            <div className="mb-2">
+              <label className="text-[0.8rem] font-semibold text-muted block mb-1.5">Description / Special Instructions</label>
               <textarea
                 rows={3}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Please enter task description for field executive..."
-                style={{ width: '100%', padding: '0.55rem 0.75rem', background: 'var(--spc-view-surface)', border: '1px solid var(--spc-view-border)', color: 'var(--spc-view-text)', borderRadius: '6px', fontSize: '0.875rem', outline: 'none' }}
+                className="crm-saas-input w-full px-3 py-2 bg-surface border border-solid border-line text-ink rounded-md text-[0.875rem]"
               />
             </div>
 
             {/* Additional Fields */}
-            <div style={{ marginBottom: '1.5rem', borderTop: '1px solid var(--spc-view-border)', paddingTop: '1rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                <h4 style={{ fontSize: '0.9rem', fontWeight: 600, margin: 0, color: 'var(--spc-view-muted)' }}>| Additional Fields</h4>
+            <div className="mb-2 border-t border-solid border-line pt-4">
+              <div className="flex justify-between items-center mb-3">
+                <h4 className="text-[0.9rem] font-semibold m-0 text-muted">| Additional Fields</h4>
                 <button
                   type="button"
                   onClick={handleAddAdditionalField}
-                  style={{ padding: '0.35rem 0.75rem', fontSize: '0.75rem', background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)', border: '1px solid var(--spc-view-info-border)', borderRadius: '4px', cursor: 'pointer', fontWeight: 500 }}
+                  className="px-3 py-1.5 text-xs bg-blue-500/12 hover:bg-blue-500/20 text-blue-600 dark:text-blue-300 border border-solid border-blue-500/30 rounded cursor-pointer font-medium transition-colors"
                 >
                   Add More Fields
                 </button>
               </div>
               {additionalFields.map((field, idx) => (
-                <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '0.5rem' }}>
+                <div key={idx} className="grid grid-cols-2 gap-3 mb-2">
                   <input
                     type="text"
                     placeholder="Field Name"
@@ -1628,7 +1515,7 @@ export default function FieldTaskManager({
                       updated[idx].name = e.target.value;
                       setAdditionalFields(updated);
                     }}
-                    style={{ padding: '0.45rem 0.65rem', background: 'var(--spc-view-surface)', border: '1px solid var(--spc-view-border)', color: 'var(--spc-view-text)', borderRadius: '6px', fontSize: '0.825rem' }}
+                    className="crm-saas-input px-2.5 py-[7px] bg-surface border border-solid border-line text-ink rounded-md text-[0.825rem]"
                   />
                   <input
                     type="text"
@@ -1639,25 +1526,25 @@ export default function FieldTaskManager({
                       updated[idx].value = e.target.value;
                       setAdditionalFields(updated);
                     }}
-                    style={{ padding: '0.45rem 0.65rem', background: 'var(--spc-view-surface)', border: '1px solid var(--spc-view-border)', color: 'var(--spc-view-text)', borderRadius: '6px', fontSize: '0.825rem' }}
+                    className="crm-saas-input px-2.5 py-[7px] bg-surface border border-solid border-line text-ink rounded-md text-[0.825rem]"
                   />
                 </div>
               ))}
             </div>
 
             {/* Action Buttons */}
-            <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end' }}>
+            <div className="flex gap-3 justify-end">
               <button
                 type="button"
                 onClick={() => setIsCreating(false)}
-                style={{ padding: '0.5rem 1rem', background: 'var(--spc-view-surface)', border: '1px solid var(--spc-view-border)', color: 'var(--spc-view-text)', borderRadius: '6px', cursor: 'pointer', fontWeight: 500, boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}
+                className="crm-saas-btn-secondary px-4 py-2 bg-surface border border-solid border-line text-ink rounded-md cursor-pointer font-medium shadow-xs"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submitLoading}
-                style={{ padding: '0.5rem 1.5rem', background: 'var(--spc-view-action)', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600, boxShadow: '0 1px 3px rgba(37,99,235,0.2)' }}
+                className="crm-saas-btn-primary px-6 py-2 bg-accent hover:bg-accent-hover text-white border-0 rounded-md cursor-pointer font-semibold shadow-xs disabled:opacity-60"
               >
                 {submitLoading ? 'Creating Task...' : 'Create & Assign Task'}
               </button>
@@ -1666,66 +1553,51 @@ export default function FieldTaskManager({
         </div>
       ) : (
         /* TASK MANAGEMENT CONSOLE */
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+        <div className="flex min-w-0 flex-col gap-2">
           {/* Summary KPI Strip */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.75rem' }}>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
             {[
-              { key: 'total', label: 'Total Tasks', value: summaryStats.total, color: '#0f172a', bg: '#ffffff', border: '#e2e8f0', onClick: () => { setStatusFilter('ALL'); setPriorityFilter('ALL'); } },
-              { key: 'scheduled', label: 'Scheduled / Pending', value: summaryStats.scheduled, color: '#1d4ed8', bg: '#eff6ff', border: '#bfdbfe', onClick: () => { setStatusFilter('SCHEDULED'); setPriorityFilter('ALL'); } },
-              { key: 'in_progress', label: 'In Progress', value: summaryStats.inProgress, color: '#b45309', bg: '#fffbeb', border: '#fde68a', onClick: () => { setStatusFilter('IN_PROGRESS'); setPriorityFilter('ALL'); } },
-              { key: 'completed', label: 'Completed', value: summaryStats.completed, color: '#15803d', bg: '#f0fdf4', border: '#bbf7d0', onClick: () => { setStatusFilter('COMPLETED'); setPriorityFilter('ALL'); } },
-              { key: 'critical', label: '🔴 Critical / 🟠 Urgent', value: summaryStats.urgentCritical, color: '#dc2626', bg: '#fef2f2', border: '#fecaca', onClick: () => { setPriorityFilter('CRITICAL'); setStatusFilter('ALL'); } },
+              { key: 'total', label: 'Total Tasks', value: summaryStats.total, cls: 'bg-surface border-line text-ink hover:bg-raised', onClick: () => { setStatusFilter('ALL'); setPriorityFilter('ALL'); } },
+              { key: 'scheduled', label: 'Scheduled / Pending', value: summaryStats.scheduled, cls: 'bg-blue-500/10 border-blue-500/30 text-blue-700 dark:text-blue-300 hover:bg-blue-500/15', onClick: () => { setStatusFilter('SCHEDULED'); setPriorityFilter('ALL'); } },
+              { key: 'in_progress', label: 'In Progress', value: summaryStats.inProgress, cls: 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300 hover:bg-amber-500/15', onClick: () => { setStatusFilter('IN_PROGRESS'); setPriorityFilter('ALL'); } },
+              { key: 'completed', label: 'Completed', value: summaryStats.completed, cls: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15', onClick: () => { setStatusFilter('COMPLETED'); setPriorityFilter('ALL'); } },
+              { key: 'critical', label: 'Critical / Urgent', value: summaryStats.urgentCritical, cls: 'bg-red-500/10 border-red-500/30 text-red-700 dark:text-red-300 hover:bg-red-500/15', onClick: () => { setPriorityFilter('CRITICAL'); setStatusFilter('ALL'); } },
             ].map((kpi) => (
               <button
                 key={kpi.key}
                 type="button"
                 onClick={kpi.onClick}
-                style={{
-                  background: kpi.bg,
-                  border: `1px solid ${kpi.border}`,
-                  borderRadius: '8px',
-                  padding: '0.75rem 0.9rem',
-                  textAlign: 'left',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '0.2rem',
-                }}
+                className={`last:max-sm:col-span-2 border border-solid rounded-lg px-3 py-2.5 text-left cursor-pointer flex flex-wrap items-center justify-between gap-1 transition-colors ${kpi.cls}`}
               >
-                <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--spc-view-muted)', textTransform: 'uppercase' }}>{kpi.label}</span>
-                <span style={{ fontSize: '1.35rem', fontWeight: 800, color: kpi.color }}>{kpi.value}</span>
+                <span className="text-xs font-semibold text-muted">{kpi.label}</span>
+                <span className="text-[1.35rem] font-extrabold tabular-nums">{kpi.value}</span>
               </button>
             ))}
           </div>
 
           {/* Scope Tabs */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
-            <div style={{ display: 'inline-flex', background: 'var(--spc-view-surface)', padding: 4, borderRadius: 8, border: '1px solid var(--spc-view-border)', gap: 4 }}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="crm-saas-pill-track flex-wrap max-w-full box-border">
               {[
-                { id: 'assigned_by_me', label: '👤 My Assigned Tasks (Created By Me)' },
-                { id: 'all_team', label: '🏢 All Team Tasks' },
-                { id: 'assigned_to_me', label: '🏃 Assigned To Me' },
+                { id: 'assigned_by_me', label: 'Created by Me' },
+                { id: 'all_team', label: 'All Team Tasks' },
+                { id: 'assigned_to_me', label: 'Assigned to Me' },
               ].map((tab) => {
                 const active = viewScope === tab.id;
                 return (
                   <button
                     key={tab.id}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => {
-                      if (tab.id !== viewScope) setLoading(true);
                       setViewScope(tab.id);
                       setLeadFilter(null);
                     }}
-                    style={{
-                      padding: '0.45rem 0.85rem',
-                      borderRadius: 6,
-                      border: 'none',
-                      cursor: 'pointer',
-                      fontSize: '0.8rem',
-                      fontWeight: 700,
-                      background: active ? 'var(--spc-view-action)' : 'transparent',
-                      color: active ? '#ffffff' : 'var(--spc-view-muted)',
-                    }}
+                    className={`px-[9px] py-[7px] rounded-md border-0 cursor-pointer text-[0.8rem] font-bold transition-colors ${
+                      active
+                        ? 'bg-accent text-white shadow-xs'
+                        : 'bg-transparent text-muted hover:text-ink'
+                    }`}
                   >
                     {tab.label}
                   </button>
@@ -1734,23 +1606,12 @@ export default function FieldTaskManager({
             </div>
 
             {leadFilter && (
-              <div style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 8,
-                background: 'var(--spc-view-info-bg)',
-                border: '1px solid var(--spc-view-info-border)',
-                color: 'var(--spc-view-info)',
-                padding: '0.35rem 0.75rem',
-                borderRadius: 9999,
-                fontSize: '0.78rem',
-                fontWeight: 700,
-              }}>
+              <div className="inline-flex items-center gap-2 bg-blue-500/12 border border-solid border-blue-500/30 text-blue-700 dark:text-blue-300 px-3 py-1.5 rounded-full text-[0.78rem] font-bold">
                 <span>Showing all tasks for: {leadFilter.name || 'Selected Lead'}</span>
                 <button
                   type="button"
                   onClick={() => setLeadFilter(null)}
-                  style={{ background: 'none', border: 'none', color: 'var(--spc-view-info)', cursor: 'pointer', padding: 0, display: 'inline-flex', alignItems: 'center' }}
+                  className="bg-transparent border-0 text-blue-600 dark:text-blue-300 cursor-pointer p-0 inline-flex items-center hover:opacity-75"
                   title="Show all leads"
                 >
                   <X size={14} />
@@ -1760,31 +1621,24 @@ export default function FieldTaskManager({
           </div>
 
           {/* Filter Bar */}
-          <div style={{
-            background: 'var(--spc-view-surface)',
-            border: '1px solid var(--spc-view-border)',
-            borderRadius: '8px',
-            padding: '0.75rem',
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: '0.6rem',
-            alignItems: 'center',
-          }}>
-            <div style={{ position: 'relative', flex: '1 1 220px', minWidth: 200 }}>
-              <Search size={14} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--spc-view-muted)' }} />
+          <div className="crm-saas-card flex flex-wrap items-center gap-2 p-2.5 max-sm:[&>select]:flex-[1_1_42%] max-sm:[&>select]:min-w-0">
+            <div className="relative min-w-0 flex-[1_1_220px] max-sm:basis-full">
+              <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
               <input
+                aria-label="Search field tasks"
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Search Task ID, Party/Lead, Phone, Instructions, Executive..."
-                style={{ width: '100%', padding: '0.45rem 0.65rem 0.45rem 1.95rem', borderRadius: 6, border: '1px solid var(--spc-view-border)', fontSize: '0.8rem', boxSizing: 'border-box' }}
+                className="crm-saas-input w-full py-[0.45rem] pr-[0.65rem] pl-[1.95rem] rounded-md border border-solid border-line text-[0.8rem] bg-surface text-ink box-border"
               />
             </div>
 
             <select
+              aria-label="Task status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              style={{ padding: '0.45rem 0.6rem', borderRadius: 6, border: '1px solid var(--spc-view-border)', fontSize: '0.8rem', background: 'var(--spc-view-surface)' }}
+              className="crm-saas-input px-2.5 py-[0.45rem] rounded-md border border-solid border-line text-[0.8rem] bg-surface text-ink"
             >
               <option value="ALL">All Statuses</option>
               <option value="SCHEDULED">Scheduled</option>
@@ -1795,9 +1649,10 @@ export default function FieldTaskManager({
             </select>
 
             <select
+              aria-label="Task priority"
               value={priorityFilter}
               onChange={(e) => setPriorityFilter(e.target.value)}
-              style={{ padding: '0.45rem 0.6rem', borderRadius: 6, border: '1px solid var(--spc-view-border)', fontSize: '0.8rem', background: 'var(--spc-view-surface)' }}
+              className="crm-saas-input px-2.5 py-[0.45rem] rounded-md border border-solid border-line text-[0.8rem] bg-surface text-ink"
             >
               <option value="ALL">All Priorities</option>
               <option value="CRITICAL">🔴 Critical</option>
@@ -1808,9 +1663,10 @@ export default function FieldTaskManager({
             </select>
 
             <select
+              aria-label="Task type"
               value={purposeFilter}
               onChange={(e) => setPurposeFilter(e.target.value)}
-              style={{ padding: '0.45rem 0.6rem', borderRadius: 6, border: '1px solid var(--spc-view-border)', fontSize: '0.8rem', background: 'var(--spc-view-surface)', maxWidth: 185 }}
+              className="crm-saas-input px-2.5 py-[0.45rem] rounded-md border border-solid border-line text-[0.8rem] bg-surface text-ink max-w-[185px]"
             >
               <option value="ALL">All Task Types</option>
               {availablePurposes.map((p) => (
@@ -1819,9 +1675,10 @@ export default function FieldTaskManager({
             </select>
 
             <select
+              aria-label="Field executive"
               value={execFilter}
               onChange={(e) => setExecFilter(e.target.value)}
-              style={{ padding: '0.45rem 0.6rem', borderRadius: 6, border: '1px solid var(--spc-view-border)', fontSize: '0.8rem', background: 'var(--spc-view-surface)', maxWidth: 185 }}
+              className="crm-saas-input px-2.5 py-[0.45rem] rounded-md border border-solid border-line text-[0.8rem] bg-surface text-ink max-w-[185px]"
             >
               <option value="ALL">All Field Executives</option>
               {availableExecutives.map((ex) => (
@@ -1829,15 +1686,9 @@ export default function FieldTaskManager({
               ))}
             </select>
 
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <div className="inline-flex items-center gap-1.5 flex-wrap max-sm:basis-full max-sm:justify-between">
               <div
-                style={{
-                  display: 'inline-flex',
-                  background: 'var(--spc-view-raised)',
-                  border: '1px solid var(--spc-view-border)',
-                  borderRadius: 6,
-                  padding: 2,
-                }}
+                className="crm-saas-pill-track inline-flex bg-raised border border-solid border-line rounded-md p-0.5"
                 title="Choose whether the date filter checks Scheduled Date or Task Created Timestamp"
               >
                 {[
@@ -1850,16 +1701,11 @@ export default function FieldTaskManager({
                       key={opt.id}
                       type="button"
                       onClick={() => setDateFieldMode(opt.id)}
-                      style={{
-                        padding: '0.32rem 0.55rem',
-                        borderRadius: 4,
-                        border: 'none',
-                        background: active ? 'var(--spc-view-action)' : 'transparent',
-                        color: active ? '#ffffff' : 'var(--spc-view-muted)',
-                        fontSize: '0.74rem',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                      }}
+                      className={`px-[0.55rem] py-[0.32rem] rounded border-0 text-[0.74rem] font-bold cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-accent text-white'
+                          : 'bg-transparent text-muted hover:text-ink'
+                      }`}
                     >
                       {opt.label}
                     </button>
@@ -1881,7 +1727,7 @@ export default function FieldTaskManager({
                 style={{
                   padding: '0.42rem 0.7rem',
                   borderRadius: '6px',
-                  border: '1px solid var(--spc-view-border)',
+                  border: '1px solid var(--border-light)',
                   fontSize: '0.8rem',
                   fontWeight: 600,
                 }}
@@ -1889,46 +1735,31 @@ export default function FieldTaskManager({
             </div>
 
             {/* Advanced Multi-Column Filter Button */}
-            <div style={{ position: 'relative', flexShrink: 0 }}>
+            <div className="relative shrink-0">
               <button
                 type="button"
                 onClick={() => {
                   setShowFilterModal((prev) => !prev);
                   setShowColumnModal(false);
                 }}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 5,
-                  padding: '0.45rem 0.75rem',
-                  borderRadius: '6px',
-                  border: '1px solid var(--spc-view-border)',
-                  background: showFilterModal ? 'var(--spc-view-action)' : activeRuleCount > 0 ? 'var(--spc-view-info-bg)' : 'var(--spc-view-surface)',
-                  color: showFilterModal ? '#ffffff' : activeRuleCount > 0 ? 'var(--spc-view-info)' : 'var(--spc-view-text)',
-                  fontSize: '0.8rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  boxShadow: '0 1px 2px rgba(0,0,0,0.04)',
-                }}
+                className={`inline-flex items-center gap-[5px] px-3 py-[0.45rem] rounded-md border border-solid border-line text-[0.8rem] font-semibold cursor-pointer shadow-xs transition-colors ${
+                  showFilterModal
+                    ? 'bg-accent text-white'
+                    : activeRuleCount > 0
+                      ? 'bg-blue-500/12 text-blue-600 dark:text-blue-300'
+                      : 'bg-surface text-ink hover:bg-raised'
+                }`}
                 title="Advanced Multi-Column Filters"
               >
-                <Filter size={13} color={showFilterModal ? '#ffffff' : activeRuleCount > 0 ? '#1d4ed8' : '#64748b'} />
-                <span>Filters</span>
+                <Filter size={13} color="currentColor" />
+                <span className="max-sm:sr-only">Filters</span>
                 {activeRuleCount > 0 && (
                   <span
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      minWidth: 16,
-                      height: 16,
-                      padding: '0 4px',
-                      borderRadius: 9999,
-                      background: showFilterModal ? 'var(--spc-view-surface)' : 'var(--spc-view-action)',
-                      color: showFilterModal ? 'var(--spc-view-info)' : '#ffffff',
-                      fontSize: '0.68rem',
-                      fontWeight: 800,
-                    }}
+                    className={`inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full text-[0.68rem] font-extrabold tabular-nums ${
+                      showFilterModal
+                        ? 'bg-surface text-blue-600 dark:text-blue-300'
+                        : 'bg-accent text-white'
+                    }`}
                   >
                     {activeRuleCount}
                   </span>
@@ -1956,31 +1787,22 @@ export default function FieldTaskManager({
             </div>
 
             {/* Columns Show/Hide & Reorder Selector */}
-            <div style={{ position: 'relative', flexShrink: 0 }}>
+            <div className="relative shrink-0">
               <button
                 type="button"
                 onClick={() => {
                   setShowColumnModal((prev) => !prev);
                   setShowFilterModal(false);
                 }}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 5,
-                  padding: '0.45rem 0.75rem',
-                  borderRadius: '6px',
-                  border: '1px solid var(--spc-view-border)',
-                  background: showColumnModal ? 'var(--spc-view-action)' : 'var(--spc-view-surface)',
-                  color: showColumnModal ? '#ffffff' : 'var(--spc-view-text)',
-                  fontSize: '0.8rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  boxShadow: '0 1px 2px rgba(0,0,0,0.04)',
-                }}
+                className={`inline-flex items-center gap-[5px] px-3 py-[0.45rem] rounded-md border border-solid border-line text-[0.8rem] font-semibold cursor-pointer shadow-xs transition-colors ${
+                  showColumnModal
+                    ? 'bg-accent text-white'
+                    : 'bg-surface text-ink hover:bg-raised'
+                }`}
                 title="Choose visible columns & reorder"
               >
-                <Settings size={13} color={showColumnModal ? '#ffffff' : '#64748b'} />
-                <span>Columns</span>
+                <Settings size={13} color="currentColor" />
+                <span className="max-sm:sr-only">Columns</span>
               </button>
 
               <ErrorBoundary fallback={null}>
@@ -2032,47 +1854,35 @@ export default function FieldTaskManager({
                   setFilterRules({});
                   setFilterConditionType('AND');
                 }}
-                style={{
-                  padding: '0.42rem 0.7rem',
-                  borderRadius: 6,
-                  border: '1px solid var(--spc-view-danger-border)',
-                  background: 'var(--spc-view-danger-bg)',
-                  color: 'var(--spc-view-danger)',
-                  fontSize: '0.78rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
+                className="px-[0.7rem] py-[0.42rem] rounded-md border border-solid border-red-500/35 bg-red-500/10 hover:bg-red-500/20 text-red-700 dark:text-red-300 text-[0.78rem] font-semibold cursor-pointer transition-colors"
               >
                 Reset
               </button>
             )}
+            <TableViewToggle view={layoutMode} onChange={handleToggleLayout} />
           </div>
 
           {loadError && (
-            <div style={{ padding: '0.75rem 1rem', borderRadius: 8, background: 'var(--spc-view-danger-bg)', border: '1px solid var(--spc-view-danger-border)', color: 'var(--spc-view-danger)', fontSize: '0.84rem', fontWeight: 600 }}>
+            <div className="px-4 py-3 rounded-lg bg-red-500/10 border border-solid border-red-500/30 text-red-700 dark:text-red-300 text-[0.84rem] font-semibold">
               ⚠️ {loadError}
             </div>
           )}
 
           {/* Tasks Display Card (Table or Tiles) */}
-          <div style={{ background: 'var(--spc-view-surface)', borderRadius: '8px', border: '1px solid var(--spc-view-border)', boxShadow: '0 1px 3px rgba(0,0,0,0.04)', overflow: 'hidden' }}>
+          <div className="crm-saas-card min-w-0 overflow-hidden">
             {layoutMode === 'tiles' ? (
-              <div style={{ padding: '1rem', overflow: 'auto', maxHeight: 'calc(100vh - 380px)', minHeight: '320px' }}>
+              <div className="p-2 overflow-auto max-h-[clamp(16rem,60dvh,56rem)]">
                 {loading ? (
-                  <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--spc-view-muted)' }}>
+                  <div className="p-12 text-center text-muted">
                     Loading assigned field tasks...
                   </div>
                 ) : paginatedTasks.length === 0 ? (
-                  <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--spc-view-muted)' }}>
-                    <div style={{ fontWeight: 600, marginBottom: 4 }}>No field tasks found in this view.</div>
-                    <div style={{ fontSize: '0.78rem' }}>Try switching tabs/filters or click &quot;+ Create Task&quot; to assign a new field visit.</div>
+                  <div className="p-12 text-center text-muted">
+                    <div className="font-semibold mb-1">No field tasks found in this view.</div>
+                    <div className="text-[0.78rem]">Try switching tabs/filters or click &quot;+ Create Task&quot; to assign a new field visit.</div>
                   </div>
                 ) : (
-                  <div className={tileStyles.customGrid} style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
-                    gap: '1rem',
-                  }}>
+                  <div className={`${tileStyles.customGrid} grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-2`}>
                     {paginatedTasks.map((t) => {
                       const pMeta = getPriorityMeta(t.priority);
                       const sMeta = getStatusMeta(t.status);
@@ -2086,59 +1896,47 @@ export default function FieldTaskManager({
                       return (
                         <div
                           key={t.id}
-                          className={tileStyles.customCard}
-                          style={{
-                            background: 'var(--spc-view-surface)',
-                            border: '1px solid var(--spc-view-border)',
-                            borderRadius: 10,
-                            padding: '0.9rem',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: '0.65rem',
-                            boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
-                            transition: 'all 0.15s ease',
-                          }}
+                          className={`${tileStyles.customCard} crm-saas-card crm-saas-card-interactive bg-surface border border-solid border-line rounded-[10px] p-3 flex flex-col gap-2 transition-all`}
                         >
                           {/* Tile Header: Code, Priority, Status */}
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                            <div className={tileStyles.customWrap} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                              <span style={{
-                                fontFamily: 'monospace',
-                                fontWeight: 800,
-                                fontSize: '0.75rem',
-                                padding: '2px 7px',
-                                borderRadius: 5,
-                                background: isSelfCheckIn ? 'var(--spc-view-success-bg)' : 'var(--spc-view-info-bg)',
-                                color: isSelfCheckIn ? 'var(--spc-view-success)' : 'var(--spc-view-info)',
-                                border: `1px solid ${isSelfCheckIn ? 'var(--spc-view-success-border)' : 'var(--spc-view-info-border)'}`,
-                              }}>
+                          <div className="flex justify-between items-center gap-1.5 flex-wrap">
+                            <div className={`${tileStyles.customWrap} flex items-center gap-1.5`}>
+                              <span
+                                className={`font-mono font-extrabold text-[0.75rem] px-[7px] py-0.5 rounded-[5px] border border-solid tabular-nums ${
+                                  isSelfCheckIn
+                                    ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                                    : 'bg-blue-500/12 text-blue-700 dark:text-blue-300 border-blue-500/30'
+                                }`}
+                              >
                                 {t.task_code || 'TASK'}
                               </span>
-                              <span style={{ fontSize: '0.68rem', fontWeight: 600, color: isSelfCheckIn ? 'var(--spc-view-success)' : 'var(--spc-view-muted)' }}>
+                              <span
+                                className={`text-[0.68rem] font-semibold ${
+                                  isSelfCheckIn ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted'
+                                }`}
+                              >
                                 {isSelfCheckIn ? '🏃 Self Check-In' : '📋 Assigned Task'}
                               </span>
                             </div>
-                            <div className={tileStyles.customWrap} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                              <span style={{
-                                fontSize: '0.68rem',
-                                fontWeight: 700,
-                                padding: '1px 6px',
-                                borderRadius: 9999,
-                                background: pMeta.bg,
-                                color: pMeta.color,
-                                border: `1px solid ${pMeta.border}`,
-                              }}>
+                            <div className={`${tileStyles.customWrap} flex items-center gap-1`}>
+                              <span
+                                className="text-[0.68rem] font-bold px-1.5 py-px rounded-full border border-solid"
+                                style={{
+                                  background: pMeta.bg,
+                                  color: pMeta.color,
+                                  borderColor: pMeta.border,
+                                }}
+                              >
                                 {pMeta.emoji} {pMeta.label}
                               </span>
-                              <span style={{
-                                fontSize: '0.68rem',
-                                fontWeight: 700,
-                                padding: '1px 6px',
-                                borderRadius: 9999,
-                                background: sMeta.bg,
-                                color: sMeta.color,
-                                border: `1px solid ${sMeta.border}`,
-                              }}>
+                              <span
+                                className="text-[0.68rem] font-bold px-1.5 py-px rounded-full border border-solid"
+                                style={{
+                                  background: sMeta.bg,
+                                  color: sMeta.color,
+                                  borderColor: sMeta.border,
+                                }}
+                              >
                                 {sMeta.label}
                               </span>
                             </div>
@@ -2146,17 +1944,17 @@ export default function FieldTaskManager({
 
                           {/* Party / Customer */}
                           <div>
-                            <div style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--spc-view-text)' }}>{t.party_name || 'Lead Party'}</div>
+                            <div className="font-bold text-[0.92rem] text-ink">{t.party_name || 'Lead Party'}</div>
                             {t.party_phone && (
-                              <div style={{ fontSize: '0.74rem', color: 'var(--spc-view-muted)', marginTop: 3, display: 'flex', alignItems: 'center', gap: 4 }}>
-                                <Phone size={11} color="#2563eb" />
+                              <div className="text-[0.74rem] text-muted mt-[3px] flex items-center gap-1 tabular-nums">
+                                <Phone size={11} className="text-blue-500 shrink-0" />
                                 <span>{t.party_phone}</span>
                               </div>
                             )}
                             {t.party_address && (
-                              <div style={{ fontSize: '0.72rem', color: 'var(--spc-view-muted)', marginTop: 2, display: 'flex', alignItems: 'flex-start', gap: 4 }}>
-                                <MapPin size={11} color="#64748b" style={{ flexShrink: 0, marginTop: 2 }} />
-                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 1, WebkitBoxOrient: 'vertical' }}>
+                              <div className="text-[0.72rem] text-muted mt-0.5 flex items-start gap-1">
+                                <MapPin size={11} className="text-muted shrink-0 mt-0.5" />
+                                <span className="overflow-hidden text-ellipsis line-clamp-1">
                                   {t.party_address}
                                 </span>
                               </div>
@@ -2164,61 +1962,69 @@ export default function FieldTaskManager({
                           </div>
 
                           {/* Purpose & Stage */}
-                          <div style={{ background: 'var(--spc-view-canvas)', padding: '0.5rem 0.65rem', borderRadius: 6, border: '1px solid var(--spc-view-border)', fontSize: '0.75rem' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontWeight: 700, color: 'var(--spc-view-text)' }}>
-                              <Layers size={12} color="#2563eb" />
+                          <div className="bg-canvas px-[0.65rem] py-2 rounded-md border border-solid border-line text-[0.75rem]">
+                            <div className="flex items-center gap-1 font-bold text-ink">
+                              <Layers size={12} className="text-blue-500 shrink-0" />
                               <span>{t.task_type || 'Field Visit'}</span>
                             </div>
                             {stageVal && (
-                              <div style={{ marginTop: 3, color: 'var(--spc-view-info)', fontWeight: 600, fontSize: '0.7rem' }}>
+                              <div className="mt-[3px] text-blue-600 dark:text-blue-400 font-semibold text-[0.7rem]">
                                 {stageLabel}: {stageVal}
                               </div>
                             )}
                             {instructions && (
-                              <div style={{ marginTop: 4, color: 'var(--spc-view-muted)', fontSize: '0.72rem', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                              <div className="mt-1 text-muted text-[0.72rem] line-clamp-2 overflow-hidden">
                                 {instructions}
                               </div>
                             )}
                           </div>
 
                           {/* Execution & Assignment Grid */}
-                          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, fontSize: '0.72rem', borderTop: '1px solid var(--spc-view-border)', paddingTop: '0.45rem' }}>
+                          <div className="grid grid-cols-2 gap-1.5 text-[0.72rem] border-t border-solid border-line pt-[0.45rem]">
                             <div>
-                              <span style={{ color: 'var(--spc-view-muted)', display: 'block', fontSize: '0.66rem' }}>ASSIGNED TO</span>
-                              <strong style={{ color: 'var(--spc-view-text)' }}>{t.assigned_to_name}</strong>
+                              <span className="text-muted block text-[0.66rem] uppercase">ASSIGNED TO</span>
+                              <strong className="text-ink">{t.assigned_to_name}</strong>
                             </div>
                             <div>
-                              <span style={{ color: 'var(--spc-view-muted)', display: 'block', fontSize: '0.66rem' }}>SCHEDULED (IST)</span>
-                              <strong style={{ color: 'var(--spc-view-text)' }}>{formatISTDateTime(t.scheduled_start_time)}</strong>
+                              <span className="text-muted block text-[0.66rem] uppercase">SCHEDULED (IST)</span>
+                              <strong className="text-ink tabular-nums">{formatISTDateTime(t.scheduled_start_time)}</strong>
                             </div>
                           </div>
 
                           {/* Delay & Check Duration Badges */}
-                          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, fontSize: '0.72rem', background: 'var(--spc-view-canvas)', padding: '0.45rem', borderRadius: 6 }}>
+                          <div className="grid grid-cols-2 gap-1.5 text-[0.72rem] bg-canvas p-[0.45rem] rounded-md">
                             <div>
-                              <span style={{ color: 'var(--spc-view-muted)', display: 'block', fontSize: '0.65rem' }}>DELAY STATUS</span>
-                              <span style={{
-                                display: 'inline-block',
-                                fontSize: '0.68rem',
-                                fontWeight: 700,
-                                padding: '1px 6px',
-                                borderRadius: 4,
-                                marginTop: 2,
-                                background: delayInfo.bg,
-                                color: delayInfo.color,
-                                border: `1px solid ${delayInfo.border}`,
-                              }}>
+                              <span className="text-muted block text-[0.65rem] uppercase">DELAY STATUS</span>
+                              <span
+                                className="inline-block text-[0.68rem] font-bold px-1.5 py-px rounded mt-0.5 border border-solid"
+                                style={{
+                                  background: delayInfo.bg,
+                                  color: delayInfo.color,
+                                  borderColor: delayInfo.border,
+                                }}
+                              >
                                 {delayInfo.label}
                               </span>
                               {delayInfo.durationText !== '—' && (
-                                <span style={{ marginLeft: 3, fontWeight: 700, color: delayInfo.color }}>
+                                <span
+                                  className="ml-[3px] font-bold tabular-nums"
+                                  style={{ color: delayInfo.color }}
+                                >
                                   ({delayInfo.durationText})
                                 </span>
                               )}
                             </div>
                             <div>
-                              <span style={{ color: 'var(--spc-view-muted)', display: 'block', fontSize: '0.65rem' }}>CHECK DURATION</span>
-                              <span style={{ fontWeight: 700, color: checkDur.isActive ? 'var(--spc-view-success)' : (checkDur.text !== '—' ? 'var(--spc-view-text)' : 'var(--spc-view-muted)') }}>
+                              <span className="text-muted block text-[0.65rem] uppercase">CHECK DURATION</span>
+                              <span
+                                className={`font-bold tabular-nums ${
+                                  checkDur.isActive
+                                    ? 'text-emerald-600 dark:text-emerald-400'
+                                    : checkDur.text !== '—'
+                                      ? 'text-ink'
+                                      : 'text-muted'
+                                }`}
+                              >
                                 {checkDur.text}
                               </span>
                             </div>
@@ -2226,36 +2032,24 @@ export default function FieldTaskManager({
 
                           {/* Check-In / Check-Out Timestamps */}
                           {(t.actual_start_time || t.actual_end_time) && (
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, fontSize: '0.7rem', color: 'var(--spc-view-muted)' }}>
+                            <div className="grid grid-cols-2 gap-1.5 text-[0.7rem] text-muted tabular-nums">
                               <div>
                                 <span>In: </span>
-                                <strong style={{ color: 'var(--spc-view-success)' }}>{t.actual_start_time ? formatISTDateTime(t.actual_start_time) : '—'}</strong>
+                                <strong className="text-emerald-600 dark:text-emerald-400">{t.actual_start_time ? formatISTDateTime(t.actual_start_time) : '—'}</strong>
                               </div>
                               <div>
                                 <span>Out: </span>
-                                <strong style={{ color: 'var(--spc-view-violet)' }}>{t.actual_end_time ? formatISTDateTime(t.actual_end_time) : '—'}</strong>
+                                <strong className="text-violet-600 dark:text-violet-400">{t.actual_end_time ? formatISTDateTime(t.actual_end_time) : '—'}</strong>
                               </div>
                             </div>
                           )}
 
                           {/* Action Buttons */}
-                          <div className={tileStyles.customActions} style={{ display: 'flex', justifyContent: 'flex-end', gap: 6, borderTop: '1px solid var(--spc-view-border)', paddingTop: '0.5rem', marginTop: 'auto' }}>
+                          <div className={`${tileStyles.customActions} flex justify-end gap-1.5 border-t border-solid border-line pt-2 mt-auto`}>
                             <button
                               type="button"
                               onClick={() => setViewingTask(t)}
-                              style={{
-                                padding: '0.35rem 0.65rem',
-                                borderRadius: 5,
-                                border: '1px solid var(--spc-view-border)',
-                                background: 'var(--spc-view-surface)',
-                                color: 'var(--spc-view-text)',
-                                fontSize: '0.74rem',
-                                fontWeight: 600,
-                                cursor: 'pointer',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: 4,
-                              }}
+                              className="crm-saas-btn-secondary px-[0.65rem] py-[0.35rem] rounded-[5px] border border-solid border-line bg-surface text-ink text-[0.74rem] font-semibold cursor-pointer inline-flex items-center gap-1"
                             >
                               <Eye size={12} /> View
                             </button>
@@ -2263,19 +2057,7 @@ export default function FieldTaskManager({
                               <button
                                 type="button"
                                 onClick={() => openEditModal(t)}
-                                style={{
-                                  padding: '0.35rem 0.65rem',
-                                  borderRadius: 5,
-                                  border: '1px solid var(--spc-view-info-border)',
-                                  background: 'var(--spc-view-info-bg)',
-                                  color: 'var(--spc-view-info)',
-                                  fontSize: '0.74rem',
-                                  fontWeight: 700,
-                                  cursor: 'pointer',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: 4,
-                                }}
+                                className="px-[0.65rem] py-[0.35rem] rounded-[5px] border border-solid border-blue-500/35 bg-blue-500/12 hover:bg-blue-500/20 text-blue-600 dark:text-blue-300 text-[0.74rem] font-bold cursor-pointer inline-flex items-center gap-1 transition-colors"
                               >
                                 <Edit3 size={12} /> Edit
                               </button>
@@ -2288,9 +2070,14 @@ export default function FieldTaskManager({
                 )}
               </div>
             ) : (
-              <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 380px)', minHeight: '320px' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', fontSize: '0.82rem' }}>
-                  <thead>
+              <div className="overflow-auto max-h-[clamp(16rem,60dvh,56rem)]">
+                <table
+                  aria-label="Field tasks"
+                  data-column-resize-managed="true"
+                  className="w-full border-collapse table-fixed text-[0.82rem]"
+                  style={{ minWidth: tableMinWidth }}
+                >
+                  <thead className="sticky top-0 z-10">
                     <tr>
                       {orderedColumns.map((col) => renderResizableHeader(col.key, col.label))}
                     </tr>
@@ -2298,15 +2085,15 @@ export default function FieldTaskManager({
                   <tbody>
                     {loading ? (
                       <tr>
-                        <td colSpan={orderedColumns.length} style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--spc-view-muted)' }}>
+                        <td colSpan={orderedColumns.length} className="px-2 py-5 text-center text-muted">
                           Loading assigned field tasks...
                         </td>
                       </tr>
                     ) : paginatedTasks.length === 0 ? (
                       <tr>
-                        <td colSpan={orderedColumns.length} style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--spc-view-muted)' }}>
-                          <div style={{ fontWeight: 600, marginBottom: 4 }}>No field tasks found in this view.</div>
-                          <div style={{ fontSize: '0.78rem' }}>Try switching tabs/filters or click &quot;+ Create Task&quot; to assign a new field visit.</div>
+                        <td colSpan={orderedColumns.length} className="px-2 py-5 text-center text-muted">
+                          <div className="font-semibold mb-1">No field tasks found in this view.</div>
+                          <div className="text-[0.78rem]">Try switching tabs/filters or click &quot;+ Create Task&quot; to assign a new field visit.</div>
                         </td>
                       </tr>
                     ) : (
@@ -2325,41 +2112,32 @@ export default function FieldTaskManager({
                             case 'task_code': {
                               const isSelfCheckIn = String(t.task_code || '').toUpperCase().startsWith('CHK-');
                               return (
-                                <td key={colKey} style={{ padding: '0.65rem 0.75rem', overflow: 'hidden' }}>
-                                  <span style={{
-                                    display: 'inline-block',
-                                    fontFamily: 'monospace',
-                                    fontWeight: 800,
-                                    fontSize: '0.75rem',
-                                    padding: '2px 7px',
-                                    borderRadius: 5,
-                                    background: isSelfCheckIn ? 'var(--spc-view-success-bg)' : 'var(--spc-view-info-bg)',
-                                    color: isSelfCheckIn ? 'var(--spc-view-success)' : 'var(--spc-view-info)',
-                                    border: `1px solid ${isSelfCheckIn ? 'var(--spc-view-success-border)' : 'var(--spc-view-info-border)'}`,
-                                  }}>
+                                <td key={colKey} className="px-2 py-[7px] overflow-hidden">
+                                  <span
+                                    className={`inline-block font-mono font-extrabold text-[0.75rem] px-[7px] py-0.5 rounded-[5px] border border-solid tabular-nums ${
+                                      isSelfCheckIn
+                                        ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                                        : 'bg-blue-500/12 text-blue-700 dark:text-blue-300 border-blue-500/30'
+                                    }`}
+                                  >
                                     {t.task_code || 'TASK'}
                                   </span>
-                                  <div style={{ fontSize: '0.66rem', fontWeight: 700, color: isSelfCheckIn ? 'var(--spc-view-success)' : 'var(--spc-view-muted)', marginTop: 3 }}>
+                                  <div
+                                    className={`text-[0.66rem] font-bold mt-[3px] ${
+                                      isSelfCheckIn ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted'
+                                    }`}
+                                  >
                                     {isSelfCheckIn ? '🏃 Self Check-In' : '📋 Assigned Task'}
                                   </div>
                                   {samePartyCount > 1 && !leadFilter && (
-                                    <div style={{ marginTop: 4 }}>
+                                    <div className="mt-1">
                                       <button
                                         type="button"
                                         onClick={() => setLeadFilter({ id: t.lead_id || null, name: t.party_name })}
-                                        style={{
-                                          fontSize: '0.68rem',
-                                          fontWeight: 700,
-                                          color: 'var(--spc-view-info)',
-                                          background: 'var(--spc-view-info-bg)',
-                                          border: '1px solid var(--spc-view-info-border)',
-                                          borderRadius: 9999,
-                                          padding: '1px 6px',
-                                          cursor: 'pointer',
-                                        }}
+                                        className="text-[0.68rem] font-bold text-blue-600 dark:text-blue-300 bg-blue-500/12 hover:bg-blue-500/20 border border-solid border-blue-500/30 rounded-full px-1.5 py-px cursor-pointer inline-flex items-center gap-0.5 tabular-nums transition-colors"
                                         title="Click to see all tasks assigned to this Lead / Party"
                                       >
-                                        <Filter size={9} style={{ marginRight: 3, verticalAlign: 'middle' }} />
+                                        <Filter size={9} />
                                         {samePartyCount} tasks
                                       </button>
                                     </div>
@@ -2369,17 +2147,17 @@ export default function FieldTaskManager({
                             }
                             case 'party':
                               return (
-                                <td key={colKey} style={{ padding: '0.65rem 0.75rem', overflow: 'hidden' }}>
-                                  <div style={{ fontWeight: 700, color: 'var(--spc-view-text)', wordBreak: 'break-word' }}>{t.party_name || 'Lead Party'}</div>
+                                <td key={colKey} className="px-2 py-[7px] overflow-hidden">
+                                  <div className="font-bold text-ink break-words">{t.party_name || 'Lead Party'}</div>
                                   {t.party_phone && (
-                                    <div style={{ fontSize: '0.73rem', color: 'var(--spc-view-muted)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 4 }}>
-                                      <Phone size={11} color="#2563eb" />
+                                    <div className="text-[0.73rem] text-muted mt-0.5 flex items-center gap-1 tabular-nums">
+                                      <Phone size={11} className="text-blue-500 shrink-0" />
                                       <span>{t.party_phone}</span>
                                     </div>
                                   )}
                                   {t.party_address && (
-                                    <div style={{ fontSize: '0.71rem', color: 'var(--spc-view-muted)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={t.party_address}>
-                                      <MapPin size={10} style={{ marginRight: 3, verticalAlign: 'middle' }} />
+                                    <div className="text-[0.71rem] text-muted mt-0.5 overflow-hidden text-ellipsis whitespace-nowrap" title={t.party_address}>
+                                      <MapPin size={10} className="mr-[3px] inline align-middle" />
                                       {t.party_address}
                                     </div>
                                   )}
@@ -2387,40 +2165,21 @@ export default function FieldTaskManager({
                               );
                             case 'purpose':
                               return (
-                                <td key={colKey} style={{ padding: '0.65rem 0.75rem', overflow: 'hidden' }}>
-                                  <div style={{ fontWeight: 700, color: 'var(--spc-view-text)', display: 'flex', alignItems: 'center', gap: 4 }}>
-                                    <Layers size={12} color="#2563eb" />
+                                <td key={colKey} className="px-2 py-[7px] overflow-hidden">
+                                  <div className="font-bold text-ink flex items-center gap-1">
+                                    <Layers size={12} className="text-blue-500 shrink-0" />
                                     <span>{t.task_type || 'Field Visit'}</span>
                                   </div>
                                   {stageVal && (
-                                    <div style={{
-                                      marginTop: 4,
-                                      fontSize: '0.7rem',
-                                      fontWeight: 600,
-                                      color: 'var(--spc-view-info)',
-                                      background: 'var(--spc-view-info-bg)',
-                                      border: '1px solid var(--spc-view-info-border)',
-                                      borderRadius: 5,
-                                      padding: '2px 6px',
-                                      display: 'inline-block',
-                                      maxWidth: '100%',
-                                      overflow: 'hidden',
-                                      textOverflow: 'ellipsis',
-                                      whiteSpace: 'nowrap',
-                                    }} title={`${stageLabel}: ${stageVal}`}>
+                                    <div
+                                      className="mt-1 text-[0.7rem] font-semibold text-blue-600 dark:text-blue-300 bg-blue-500/10 border border-solid border-blue-500/25 rounded-[5px] px-1.5 py-0.5 inline-block max-w-full overflow-hidden text-ellipsis whitespace-nowrap"
+                                      title={`${stageLabel}: ${stageVal}`}
+                                    >
                                       {stageLabel}: {stageVal}
                                     </div>
                                   )}
                                   {instructions && (
-                                    <div style={{
-                                      marginTop: 4,
-                                      fontSize: '0.73rem',
-                                      color: 'var(--spc-view-muted)',
-                                      display: '-webkit-box',
-                                      WebkitLineClamp: 2,
-                                      WebkitBoxOrient: 'vertical',
-                                      overflow: 'hidden',
-                                    }} title={instructions}>
+                                    <div className="mt-1 text-[0.73rem] text-muted line-clamp-2 overflow-hidden" title={instructions}>
                                       {instructions}
                                     </div>
                                   )}
@@ -2428,79 +2187,82 @@ export default function FieldTaskManager({
                               );
                             case 'priority':
                               return (
-                                <td key={colKey} style={{ padding: '0.65rem 0.75rem' }}>
-                                  <span style={{
-                                    display: 'inline-block',
-                                    fontSize: '0.71rem',
-                                    fontWeight: 700,
-                                    padding: '2px 8px',
-                                    borderRadius: 9999,
-                                    background: pMeta.bg,
-                                    color: pMeta.color,
-                                    border: `1px solid ${pMeta.border}`,
-                                    whiteSpace: 'nowrap',
-                                  }}>
+                                <td key={colKey} className="px-2 py-[7px]">
+                                  <span
+                                    className="inline-block text-[0.71rem] font-bold px-2 py-0.5 rounded-full border border-solid whitespace-nowrap"
+                                    style={{
+                                      background: pMeta.bg,
+                                      color: pMeta.color,
+                                      borderColor: pMeta.border,
+                                    }}
+                                  >
                                     {pMeta.emoji} {pMeta.label.toUpperCase()}
                                   </span>
                                 </td>
                               );
                             case 'assigned_to':
                               return (
-                                <td key={colKey} style={{ padding: '0.65rem 0.75rem' }}>
-                                  <div style={{ fontWeight: 600, color: 'var(--spc-view-text)', display: 'flex', alignItems: 'center', gap: 4 }}>
-                                    <User size={12} color="#64748b" />
+                                <td key={colKey} className="px-2 py-[7px]">
+                                  <div className="font-semibold text-ink flex items-center gap-1">
+                                    <User size={12} className="text-muted shrink-0" />
                                     <span>{t.assigned_to_name}</span>
                                   </div>
                                 </td>
                               );
                             case 'assigned_by':
                               return (
-                                <td key={colKey} style={{ padding: '0.65rem 0.75rem', color: 'var(--spc-view-muted)' }}>
+                                <td key={colKey} className="px-2 py-[7px] text-muted">
                                   <div>{t.assigned_by_name}</div>
-                                  <div style={{ fontSize: '0.69rem', color: 'var(--spc-view-muted)', marginTop: 2 }}>
+                                  <div className="text-[0.69rem] text-muted mt-0.5 tabular-nums">
                                     {formatISTDateTime(t.created_at)}
                                   </div>
                                 </td>
                               );
                             case 'scheduled':
                               return (
-                                <td key={colKey} style={{ padding: '0.65rem 0.75rem', color: 'var(--spc-view-text)', fontWeight: 600 }}>
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                                    <Clock size={12} color="#2563eb" />
+                                <td key={colKey} className="px-2 py-[7px] text-ink font-semibold tabular-nums">
+                                  <div className="flex items-center gap-1">
+                                    <Clock size={12} className="text-blue-500 shrink-0" />
                                     <span>{formatISTDateTime(t.scheduled_start_time)}</span>
                                   </div>
                                 </td>
                               );
                             case 'delay_status':
                               return (
-                                <td key={colKey} style={{ padding: '0.65rem 0.75rem' }}>
-                                  <span style={{
-                                    display: 'inline-block',
-                                    fontSize: '0.71rem',
-                                    fontWeight: 700,
-                                    padding: '2px 8px',
-                                    borderRadius: 9999,
-                                    background: delayInfo.bg,
-                                    color: delayInfo.color,
-                                    border: `1px solid ${delayInfo.border}`,
-                                    whiteSpace: 'nowrap',
-                                  }}>
+                                <td key={colKey} className="px-2 py-[7px]">
+                                  <span
+                                    className="inline-block text-[0.71rem] font-bold px-2 py-0.5 rounded-full border border-solid whitespace-nowrap"
+                                    style={{
+                                      background: delayInfo.bg,
+                                      color: delayInfo.color,
+                                      borderColor: delayInfo.border,
+                                    }}
+                                  >
                                     {delayInfo.label}
                                   </span>
                                 </td>
                               );
                             case 'delay_duration':
                               return (
-                                <td key={colKey} style={{ padding: '0.65rem 0.75rem', fontWeight: 600, color: delayInfo.isDelayed ? delayInfo.color : 'var(--spc-view-muted)', fontSize: '0.75rem', whiteSpace: 'nowrap' }}>
-                                  {delayInfo.durationText}
+                                <td
+                                  key={colKey}
+                                  className="px-2 py-[7px] font-semibold text-[0.75rem] whitespace-nowrap tabular-nums"
+                                  style={delayInfo.isDelayed ? { color: delayInfo.color } : undefined}
+                                >
+                                  <span className={delayInfo.isDelayed ? '' : 'text-muted'}>{delayInfo.durationText}</span>
                                 </td>
                               );
                             case 'check_in':
                               return (
-                                <td key={colKey} style={{ padding: '0.65rem 0.75rem', color: t.actual_start_time ? 'var(--spc-view-success)' : 'var(--spc-view-muted)', fontSize: '0.75rem', whiteSpace: 'nowrap' }}>
+                                <td
+                                  key={colKey}
+                                  className={`px-2 py-[7px] text-[0.75rem] whitespace-nowrap tabular-nums ${
+                                    t.actual_start_time ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted'
+                                  }`}
+                                >
                                   {t.actual_start_time ? (
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                                      <Clock size={12} color="#059669" />
+                                    <div className="flex items-center gap-1">
+                                      <Clock size={12} className="text-emerald-500 shrink-0" />
                                       <span>{formatISTDateTime(t.actual_start_time)}</span>
                                     </div>
                                   ) : '—'}
@@ -2508,10 +2270,15 @@ export default function FieldTaskManager({
                               );
                             case 'check_out':
                               return (
-                                <td key={colKey} style={{ padding: '0.65rem 0.75rem', color: t.actual_end_time ? 'var(--spc-view-violet)' : 'var(--spc-view-muted)', fontSize: '0.75rem', whiteSpace: 'nowrap' }}>
+                                <td
+                                  key={colKey}
+                                  className={`px-2 py-[7px] text-[0.75rem] whitespace-nowrap tabular-nums ${
+                                    t.actual_end_time ? 'text-violet-600 dark:text-violet-400' : 'text-muted'
+                                  }`}
+                                >
                                   {t.actual_end_time ? (
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                                      <Clock size={12} color="#7c3aed" />
+                                    <div className="flex items-center gap-1">
+                                      <Clock size={12} className="text-violet-500 shrink-0" />
                                       <span>{formatISTDateTime(t.actual_end_time)}</span>
                                     </div>
                                   ) : '—'}
@@ -2520,49 +2287,43 @@ export default function FieldTaskManager({
                             case 'check_duration': {
                               const cDur = computeTaskCheckDuration(t, nowTimestamp);
                               return (
-                                <td key={colKey} style={{ padding: '0.65rem 0.75rem', fontWeight: 600, color: cDur.isActive ? 'var(--spc-view-success)' : (cDur.text !== '—' ? 'var(--spc-view-text)' : 'var(--spc-view-muted)'), fontSize: '0.75rem', whiteSpace: 'nowrap' }}>
+                                <td
+                                  key={colKey}
+                                  className={`px-2 py-[7px] font-semibold text-[0.75rem] whitespace-nowrap tabular-nums ${
+                                    cDur.isActive
+                                      ? 'text-emerald-600 dark:text-emerald-400'
+                                      : cDur.text !== '—'
+                                        ? 'text-ink'
+                                        : 'text-muted'
+                                  }`}
+                                >
                                   {cDur.text}
                                 </td>
                               );
                             }
                             case 'status':
                               return (
-                                <td key={colKey} style={{ padding: '0.65rem 0.75rem' }}>
-                                  <span style={{
-                                    display: 'inline-block',
-                                    fontSize: '0.71rem',
-                                    fontWeight: 700,
-                                    padding: '2px 8px',
-                                    borderRadius: 9999,
-                                    background: sMeta.bg,
-                                    color: sMeta.color,
-                                    border: `1px solid ${sMeta.border}`,
-                                    whiteSpace: 'nowrap',
-                                  }}>
+                                <td key={colKey} className="px-2 py-[7px]">
+                                  <span
+                                    className="inline-block text-[0.71rem] font-bold px-2 py-0.5 rounded-full border border-solid whitespace-nowrap"
+                                    style={{
+                                      background: sMeta.bg,
+                                      color: sMeta.color,
+                                      borderColor: sMeta.border,
+                                    }}
+                                  >
                                     {sMeta.label}
                                   </span>
                                 </td>
                               );
                             case 'actions':
                               return (
-                                <td key={colKey} style={{ padding: '0.65rem 0.75rem' }}>
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                <td key={colKey} className="px-2 py-[7px]">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
                                     <button
                                       type="button"
                                       onClick={() => setViewingTask(t)}
-                                      style={{
-                                        padding: '4px 8px',
-                                        borderRadius: 5,
-                                        border: '1px solid var(--spc-view-border)',
-                                        background: 'var(--spc-view-surface)',
-                                        color: 'var(--spc-view-text)',
-                                        fontSize: '0.73rem',
-                                        fontWeight: 600,
-                                        cursor: 'pointer',
-                                        display: 'inline-flex',
-                                        alignItems: 'center',
-                                        gap: 4,
-                                      }}
+                                      className="crm-saas-btn-secondary px-2 py-1 rounded-[5px] border border-solid border-line bg-surface text-ink text-[0.73rem] font-semibold cursor-pointer inline-flex items-center gap-1"
                                       title="View full task details"
                                     >
                                       <Eye size={12} /> View
@@ -2571,19 +2332,7 @@ export default function FieldTaskManager({
                                       <button
                                         type="button"
                                         onClick={() => openEditModal(t)}
-                                        style={{
-                                          padding: '4px 8px',
-                                          borderRadius: 5,
-                                          border: '1px solid var(--spc-view-info-border)',
-                                          background: 'var(--spc-view-info-bg)',
-                                          color: 'var(--spc-view-info)',
-                                          fontSize: '0.73rem',
-                                          fontWeight: 700,
-                                          cursor: 'pointer',
-                                          display: 'inline-flex',
-                                          alignItems: 'center',
-                                          gap: 4,
-                                        }}
+                                        className="px-2 py-1 rounded-[5px] border border-solid border-blue-500/35 bg-blue-500/12 hover:bg-blue-500/20 text-blue-600 dark:text-blue-300 text-[0.73rem] font-bold cursor-pointer inline-flex items-center gap-1 transition-colors"
                                         title="Edit, Reassign, Reschedule or Cancel task"
                                       >
                                         <Edit3 size={12} /> Edit
@@ -2598,7 +2347,7 @@ export default function FieldTaskManager({
                         };
 
                         return (
-                          <tr key={t.id} style={{ borderBottom: '1px solid var(--spc-view-border)', verticalAlign: 'top' }}>
+                          <tr key={t.id} className="border-b border-solid border-line align-top hover:bg-raised/60 transition-colors">
                             {orderedColumns.map((col) => renderCell(col.key))}
                           </tr>
                         );
@@ -2609,7 +2358,6 @@ export default function FieldTaskManager({
               </div>
             )}
 
-            <div style={{ padding: '0.65rem 0.9rem', borderTop: '1px solid var(--spc-view-border)', background: 'var(--spc-view-surface)' }}>
               <StandardTablePagination
                 currentPage={effectivePage}
                 totalRecords={filteredTasks.length}
@@ -2620,111 +2368,109 @@ export default function FieldTaskManager({
                   setPageState({ page: 1, key: '' });
                 }}
               />
-            </div>
           </div>
         </div>
       )}
 
       {/* VIEW TASK DETAILS MODAL */}
       {viewingTask && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.55)', zIndex: 10020, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ background: 'var(--spc-view-surface)', borderRadius: 12, width: 'min(520px, 94vw)', maxHeight: '88vh', overflowY: 'auto', padding: 20, boxShadow: '0 20px 40px rgba(0,0,0,0.25)', display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--spc-view-border)', paddingBottom: 10 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{
-                  fontFamily: 'monospace',
-                  fontWeight: 800,
-                  background: String(viewingTask.task_code || '').toUpperCase().startsWith('CHK-') ? 'var(--spc-view-success-bg)' : 'var(--spc-view-info-bg)',
-                  color: String(viewingTask.task_code || '').toUpperCase().startsWith('CHK-') ? 'var(--spc-view-success)' : 'var(--spc-view-info)',
-                  border: `1px solid ${String(viewingTask.task_code || '').toUpperCase().startsWith('CHK-') ? 'var(--spc-view-success-border)' : 'var(--spc-view-info-border)'}`,
-                  padding: '2px 8px',
-                  borderRadius: 6,
-                  fontSize: 13
-                }}>
+        <div className="crm-saas-modal-backdrop fixed inset-0 z-[10020] flex items-center justify-center p-4">
+          <div className="crm-saas-modal bg-surface rounded-xl w-[min(520px,94vw)] max-h-[88vh] overflow-y-auto p-3 box-border shadow-2xl flex flex-col gap-3 border border-solid border-line">
+            <div className="flex justify-between items-center border-b border-solid border-line pb-2.5">
+              <div className="flex items-center gap-2">
+                <span
+                  className={`font-mono font-extrabold px-2 py-0.5 rounded-md text-[13px] border border-solid tabular-nums ${
+                    String(viewingTask.task_code || '').toUpperCase().startsWith('CHK-')
+                      ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                      : 'bg-blue-500/12 text-blue-700 dark:text-blue-300 border-blue-500/30'
+                  }`}
+                >
                   {viewingTask.task_code || 'TASK'}
                 </span>
-                <strong style={{ fontSize: 15, color: 'var(--spc-view-text)' }}>{viewingTask.party_name}</strong>
+                <strong className="text-[15px] text-ink">{viewingTask.party_name}</strong>
               </div>
-              <button type="button" onClick={() => setViewingTask(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--spc-view-muted)' }}>
+              <button
+                type="button"
+                onClick={() => setViewingTask(null)}
+                className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-1 rounded"
+              >
                 <X size={18} />
               </button>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, fontSize: 12.5 }}>
-              <div><span style={{ color: 'var(--spc-view-muted)' }}>Status:</span> <strong>{getStatusMeta(viewingTask.status).label}</strong></div>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,210px),1fr))] gap-2 text-[12.5px]">
+              <div><span className="text-muted">Status:</span> <strong>{getStatusMeta(viewingTask.status).label}</strong></div>
               <div>
-                <span style={{ color: 'var(--spc-view-muted)' }}>Priority:</span>{' '}
+                <span className="text-muted">Priority:</span>{' '}
                 <strong>{getPriorityMeta(viewingTask.priority).emoji} {getPriorityMeta(viewingTask.priority).label.toUpperCase()}</strong>
               </div>
-              <div><span style={{ color: 'var(--spc-view-muted)' }}>Purpose / Type:</span> <strong>{viewingTask.task_type}</strong></div>
-              <div><span style={{ color: 'var(--spc-view-muted)' }}>Assigned To:</span> <strong>{viewingTask.assigned_to_name}</strong></div>
-              <div><span style={{ color: 'var(--spc-view-muted)' }}>Assigned By:</span> <strong>{viewingTask.assigned_by_name}</strong></div>
-              <div><span style={{ color: 'var(--spc-view-muted)' }}>Scheduled (IST):</span> <strong>{formatISTDateTime(viewingTask.scheduled_start_time)}</strong></div>
+              <div><span className="text-muted">Purpose / Type:</span> <strong>{viewingTask.task_type}</strong></div>
+              <div><span className="text-muted">Assigned To:</span> <strong>{viewingTask.assigned_to_name}</strong></div>
+              <div><span className="text-muted">Assigned By:</span> <strong>{viewingTask.assigned_by_name}</strong></div>
+              <div className="tabular-nums"><span className="text-muted">Scheduled (IST):</span> <strong>{formatISTDateTime(viewingTask.scheduled_start_time)}</strong></div>
               {(() => {
                 const dInfo = computeFieldTaskDelay(viewingTask, nowTimestamp);
                 return (
                   <>
                     <div>
-                      <span style={{ color: 'var(--spc-view-muted)' }}>Delay Status:</span>{' '}
-                      <span style={{
-                        display: 'inline-block',
-                        fontSize: '0.72rem',
-                        fontWeight: 700,
-                        padding: '1px 7px',
-                        borderRadius: 9999,
-                        background: dInfo.bg,
-                        color: dInfo.color,
-                        border: `1px solid ${dInfo.border}`,
-                      }}>
+                      <span className="text-muted">Delay Status:</span>{' '}
+                      <span
+                        className="inline-block text-[0.72rem] font-bold px-[7px] py-px rounded-full border border-solid"
+                        style={{
+                          background: dInfo.bg,
+                          color: dInfo.color,
+                          borderColor: dInfo.border,
+                        }}
+                      >
                         {dInfo.label}
                       </span>
                     </div>
-                    <div>
-                      <span style={{ color: 'var(--spc-view-muted)' }}>Delay Duration:</span>{' '}
-                      <strong style={{ color: dInfo.isDelayed ? dInfo.color : 'var(--spc-view-text)' }}>{dInfo.durationText}</strong>
+                    <div className="tabular-nums">
+                      <span className="text-muted">Delay Duration:</span>{' '}
+                      <strong style={dInfo.isDelayed ? { color: dInfo.color } : undefined}>{dInfo.durationText}</strong>
                     </div>
                   </>
                 );
               })()}
-              <div>
-                <span style={{ color: 'var(--spc-view-muted)' }}>Check-In (IST):</span>{' '}
-                <strong style={{ color: viewingTask.actual_start_time ? 'var(--spc-view-success)' : 'var(--spc-view-text)' }}>
+              <div className="tabular-nums">
+                <span className="text-muted">Check-In (IST):</span>{' '}
+                <strong className={viewingTask.actual_start_time ? 'text-emerald-600 dark:text-emerald-400' : 'text-ink'}>
                   {viewingTask.actual_start_time ? formatISTDateTime(viewingTask.actual_start_time) : 'Not Checked In'}
                 </strong>
               </div>
-              <div>
-                <span style={{ color: 'var(--spc-view-muted)' }}>Check-Out (IST):</span>{' '}
-                <strong style={{ color: viewingTask.actual_end_time ? 'var(--spc-view-violet)' : 'var(--spc-view-text)' }}>
+              <div className="tabular-nums">
+                <span className="text-muted">Check-Out (IST):</span>{' '}
+                <strong className={viewingTask.actual_end_time ? 'text-violet-600 dark:text-violet-400' : 'text-ink'}>
                   {viewingTask.actual_end_time ? formatISTDateTime(viewingTask.actual_end_time) : 'Not Checked Out'}
                 </strong>
               </div>
-              <div>
-                <span style={{ color: 'var(--spc-view-muted)' }}>Check Duration:</span>{' '}
+              <div className="tabular-nums">
+                <span className="text-muted">Check Duration:</span>{' '}
                 <strong>{computeTaskCheckDuration(viewingTask, nowTimestamp).text}</strong>
               </div>
-              {viewingTask.party_phone && <div><span style={{ color: 'var(--spc-view-muted)' }}>Phone:</span> <strong>{viewingTask.party_phone}</strong></div>}
-              <div><span style={{ color: 'var(--spc-view-muted)' }}>Created (IST):</span> <strong>{formatISTDateTime(viewingTask.created_at)}</strong></div>
+              {viewingTask.party_phone && <div className="tabular-nums"><span className="text-muted">Phone:</span> <strong>{viewingTask.party_phone}</strong></div>}
+              <div className="tabular-nums"><span className="text-muted">Created (IST):</span> <strong>{formatISTDateTime(viewingTask.created_at)}</strong></div>
             </div>
 
             {viewingTask.party_address && (
-              <div style={{ fontSize: 12.5, color: 'var(--spc-view-text)', background: 'var(--spc-view-canvas)', padding: 8, borderRadius: 6, border: '1px solid var(--spc-view-border)' }}>
+              <div className="text-[12.5px] text-ink bg-canvas p-2 rounded-md border border-solid border-line">
                 <strong>Address:</strong> {viewingTask.party_address}
               </div>
             )}
 
             {(viewingTask.form_details?.task_stage || viewingTask.form_details?.lead_status) && (
-              <div style={{ fontSize: 12.5, color: 'var(--spc-view-info)', background: 'var(--spc-view-info-bg)', padding: 8, borderRadius: 6, border: '1px solid var(--spc-view-info-border)' }}>
+              <div className="text-[12.5px] text-blue-700 dark:text-blue-300 bg-blue-500/10 p-2 rounded-md border border-solid border-blue-500/25">
                 <strong>{viewingTask.form_details?.task_stage_label || 'Stage'}:</strong>{' '}
                 {viewingTask.form_details?.task_stage || viewingTask.form_details?.lead_status}
               </div>
             )}
 
-            <div style={{ fontSize: 12.5, color: 'var(--spc-view-text)', background: 'var(--spc-view-warning-bg)', padding: 10, borderRadius: 6, border: '1px solid var(--spc-view-warning-border)', whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>
-              <strong style={{ display: 'block', marginBottom: 4, color: 'var(--spc-view-warning)' }}>Task Instructions / Description:</strong>
+            <div className="text-[12.5px] text-ink bg-amber-500/10 p-2.5 rounded-md border border-solid border-amber-500/25 whitespace-pre-wrap leading-normal">
+              <strong className="block mb-1 text-amber-700 dark:text-amber-300">Task Instructions / Description:</strong>
               {viewingTask.form_details?.description || viewingTask.form_details?.issue_description || 'No description provided.'}
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
+            <div className="flex justify-end gap-2 mt-1">
               {viewingTask.can_edit && (
                 <button
                   type="button"
@@ -2733,7 +2479,7 @@ export default function FieldTaskManager({
                     setViewingTask(null);
                     openEditModal(target);
                   }}
-                  style={{ padding: '7px 14px', borderRadius: 6, border: 'none', background: 'var(--spc-view-action)', color: '#fff', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' }}
+                  className="crm-saas-btn-primary px-3.5 py-[7px] rounded-md border-0 bg-accent hover:bg-accent-hover text-white text-[12.5px] font-bold cursor-pointer"
                 >
                   ✏️ Edit This Task
                 </button>
@@ -2741,7 +2487,7 @@ export default function FieldTaskManager({
               <button
                 type="button"
                 onClick={() => setViewingTask(null)}
-                style={{ padding: '7px 14px', borderRadius: 6, border: '1px solid var(--spc-view-border)', background: 'var(--spc-view-surface)', color: 'var(--spc-view-text)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer' }}
+                className="crm-saas-btn-secondary px-3.5 py-[7px] rounded-md border border-solid border-line bg-surface text-ink text-[12.5px] font-semibold cursor-pointer"
               >
                 Close
               </button>
@@ -2752,32 +2498,36 @@ export default function FieldTaskManager({
 
       {/* EDIT TASK MODAL */}
       {editingTask && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.6)', zIndex: 10030, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+        <div className="crm-saas-modal-backdrop fixed inset-0 z-[10030] flex items-center justify-center p-4">
           <form
             onSubmit={handleSaveTaskEdit}
-            style={{ background: 'var(--spc-view-surface)', borderRadius: 12, width: 'min(520px, 95vw)', maxHeight: '90vh', overflowY: 'auto', padding: 20, boxShadow: '0 25px 50px rgba(0,0,0,0.3)', display: 'flex', flexDirection: 'column', gap: 12 }}
+            className="crm-saas-modal bg-surface rounded-xl w-[min(520px,95vw)] max-h-[90vh] overflow-y-auto p-3 box-border shadow-2xl flex flex-col gap-3 border border-solid border-line"
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--spc-view-border)', paddingBottom: 10 }}>
+            <div className="flex justify-between items-center border-b border-solid border-line pb-2.5">
               <div>
-                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--spc-view-text)' }}>
+                <h3 className="m-0 text-base font-extrabold text-ink tabular-nums">
                   Edit Field Task ({editingTask.task_code || 'TASK'})
                 </h3>
-                <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--spc-view-muted)' }}>
+                <p className="m-0 mt-0.5 text-xs text-muted">
                   Party: <strong>{editingTask.party_name}</strong>
                 </p>
               </div>
-              <button type="button" onClick={() => setEditingTask(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--spc-view-muted)' }}>
+              <button
+                type="button"
+                onClick={() => setEditingTask(null)}
+                className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-1 rounded"
+              >
                 <X size={18} />
               </button>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,210px),1fr))] gap-2">
               <div>
-                <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--spc-view-muted)', display: 'block', marginBottom: 4 }}>Reassign Field Executive *</label>
+                <label className="text-xs font-semibold text-muted block mb-1">Reassign Field Executive *</label>
                 <select
                   value={editExecId}
                   onChange={(e) => setEditExecId(e.target.value)}
-                  style={{ width: '100%', padding: '7px 9px', borderRadius: 6, border: '1px solid var(--spc-view-border)', fontSize: 13 }}
+                  className="crm-saas-input w-full px-[9px] py-[7px] rounded-md border border-solid border-line text-[13px] bg-surface text-ink"
                   required
                 >
                   <option value="">-- Select Executive --</option>
@@ -2788,11 +2538,11 @@ export default function FieldTaskManager({
               </div>
 
               <div>
-                <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--spc-view-muted)', display: 'block', marginBottom: 4 }}>Task Priority *</label>
+                <label className="text-xs font-semibold text-muted block mb-1">Task Priority *</label>
                 <select
                   value={editPriority}
                   onChange={(e) => setEditPriority(e.target.value)}
-                  style={{ width: '100%', padding: '7px 9px', borderRadius: 6, border: '1px solid var(--spc-view-border)', fontSize: 13 }}
+                  className="crm-saas-input w-full px-[9px] py-[7px] rounded-md border border-solid border-line text-[13px] bg-surface text-ink"
                 >
                   <option value="CRITICAL">🔴 Critical</option>
                   <option value="URGENT">🟠 Urgent</option>
@@ -2803,13 +2553,13 @@ export default function FieldTaskManager({
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,210px),1fr))] gap-2">
               <div>
-                <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--spc-view-muted)', display: 'block', marginBottom: 4 }}>Visit Purpose / Task Type *</label>
+                <label className="text-xs font-semibold text-muted block mb-1">Visit Purpose / Task Type *</label>
                 <select
                   value={editPurpose}
                   onChange={(e) => setEditPurpose(e.target.value)}
-                  style={{ width: '100%', padding: '7px 9px', borderRadius: 6, border: '1px solid var(--spc-view-border)', fontSize: 13 }}
+                  className="crm-saas-input w-full px-[9px] py-[7px] rounded-md border border-solid border-line text-[13px] bg-surface text-ink"
                 >
                   {!availablePurposes.includes(editPurpose) && editPurpose && (
                     <option value={editPurpose}>{editPurpose}</option>
@@ -2821,11 +2571,11 @@ export default function FieldTaskManager({
               </div>
 
               <div>
-                <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--spc-view-muted)', display: 'block', marginBottom: 4 }}>Task Status</label>
+                <label className="text-xs font-semibold text-muted block mb-1">Task Status</label>
                 <select
                   value={editStatus}
                   onChange={(e) => setEditStatus(e.target.value)}
-                  style={{ width: '100%', padding: '7px 9px', borderRadius: 6, border: '1px solid var(--spc-view-border)', fontSize: 13 }}
+                  className="crm-saas-input w-full px-[9px] py-[7px] rounded-md border border-solid border-line text-[13px] bg-surface text-ink"
                 >
                   <option value="SCHEDULED">⏳ Scheduled</option>
                   <option value="PENDING">🕒 Pending</option>
@@ -2835,78 +2585,78 @@ export default function FieldTaskManager({
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,210px),1fr))] gap-2">
               <div>
-                <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--spc-view-muted)', display: 'block', marginBottom: 4 }}>Scheduled Visit Date &amp; Time (IST)</label>
+                <label className="text-xs font-semibold text-muted block mb-1">Scheduled Visit Date &amp; Time (IST)</label>
                 <input
                   type="datetime-local"
                   value={editDateLocal}
                   onChange={(e) => setEditDateLocal(e.target.value)}
-                  style={{ width: '100%', padding: '7px 9px', borderRadius: 6, border: '1px solid var(--spc-view-border)', fontSize: 13, boxSizing: 'border-box' }}
+                  className="crm-saas-input w-full px-[9px] py-[7px] rounded-md border border-solid border-line text-[13px] bg-surface text-ink box-border tabular-nums"
                 />
               </div>
               <div>
-                <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--spc-view-muted)', display: 'block', marginBottom: 4 }}>Stage / Status Note</label>
+                <label className="text-xs font-semibold text-muted block mb-1">Stage / Status Note</label>
                 <input
                   type="text"
                   value={editStage}
                   onChange={(e) => setEditStage(e.target.value)}
                   placeholder="Optional stage / status"
-                  style={{ width: '100%', padding: '7px 9px', borderRadius: 6, border: '1px solid var(--spc-view-border)', fontSize: 13, boxSizing: 'border-box' }}
+                  className="crm-saas-input w-full px-[9px] py-[7px] rounded-md border border-solid border-line text-[13px] bg-surface text-ink box-border"
                 />
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 10 }}>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,210px),1fr))] gap-2">
               <div>
-                <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--spc-view-muted)', display: 'block', marginBottom: 4 }}>Party Phone</label>
+                <label className="text-xs font-semibold text-muted block mb-1">Party Phone</label>
                 <input
                   type="text"
                   value={editPartyPhone}
                   onChange={(e) => setEditPartyPhone(e.target.value)}
-                  style={{ width: '100%', padding: '7px 9px', borderRadius: 6, border: '1px solid var(--spc-view-border)', fontSize: 13, boxSizing: 'border-box' }}
+                  className="crm-saas-input w-full px-[9px] py-[7px] rounded-md border border-solid border-line text-[13px] bg-surface text-ink box-border tabular-nums"
                 />
               </div>
               <div>
-                <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--spc-view-muted)', display: 'block', marginBottom: 4 }}>Party Address</label>
+                <label className="text-xs font-semibold text-muted block mb-1">Party Address</label>
                 <input
                   type="text"
                   value={editPartyAddress}
                   onChange={(e) => setEditPartyAddress(e.target.value)}
-                  style={{ width: '100%', padding: '7px 9px', borderRadius: 6, border: '1px solid var(--spc-view-border)', fontSize: 13, boxSizing: 'border-box' }}
+                  className="crm-saas-input w-full px-[9px] py-[7px] rounded-md border border-solid border-line text-[13px] bg-surface text-ink box-border"
                 />
               </div>
             </div>
 
             <div>
-              <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--spc-view-muted)', display: 'block', marginBottom: 4 }}>Task Description / Instructions *</label>
+              <label className="text-xs font-semibold text-muted block mb-1">Task Description / Instructions *</label>
               <textarea
                 rows={3}
                 value={editDesc}
                 onChange={(e) => setEditDesc(e.target.value)}
-                style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid var(--spc-view-border)', fontSize: 13, boxSizing: 'border-box', fontFamily: 'inherit' }}
+                className="crm-saas-input w-full px-2.5 py-2 rounded-md border border-solid border-line text-[13px] bg-surface text-ink box-border font-[inherit]"
                 required
               />
             </div>
 
             {editError && (
-              <div style={{ padding: '8px 10px', borderRadius: 6, background: 'var(--spc-view-danger-bg)', border: '1px solid var(--spc-view-danger-border)', color: 'var(--spc-view-danger)', fontSize: 12, fontWeight: 600 }}>
+              <div className="px-2.5 py-2 rounded-md bg-red-500/10 border border-solid border-red-500/30 text-red-700 dark:text-red-300 text-xs font-semibold">
                 ⚠️ {editError}
               </div>
             )}
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
+            <div className="flex justify-end gap-2 mt-1">
               <button
                 type="button"
                 onClick={() => setEditingTask(null)}
-                style={{ padding: '8px 14px', borderRadius: 6, border: '1px solid var(--spc-view-border)', background: 'var(--spc-view-surface)', fontSize: 12.5, cursor: 'pointer' }}
+                className="crm-saas-btn-secondary px-3.5 py-2 rounded-md border border-solid border-line bg-surface text-ink text-[12.5px] cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={editSaving}
-                style={{ padding: '8px 16px', borderRadius: 6, border: 'none', background: 'var(--spc-view-action)', color: '#fff', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                className="crm-saas-btn-primary px-4 py-2 rounded-md border-0 bg-accent hover:bg-accent-hover text-white text-[12.5px] font-bold cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-60"
               >
                 <Send size={13} />
                 {editSaving ? 'Saving...' : 'Save Task Updates'}

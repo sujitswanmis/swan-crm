@@ -247,3 +247,33 @@ test('range playback advances chronologically, waits for pending days and skips 
   entries[dates[3]] = { status: 'success', data: { ...route(dates[3]), polyline: [] } };
   assert.deepEqual(asJSON(ranges.nextTrackingPlaybackDay(dates, entries, dates[2])), { date: '', waiting: false });
 });
+
+test('range display uses only tracked distances and keeps synced records separate from true gaps', () => {
+  const day = route('2026-12-21', 26.06);
+  day.trackedRoadKm = 14.82;
+  day.offlineGapKm = 11.24;
+  const summary = ranges.summarizeTrackingRange({ [day.date]: { status: 'success', data: day } }, [day.date]);
+  assert.equal(ranges.trackedDistanceKm(summary), 14.82);
+  assert.equal(summary.offlineGapKm, 11.24);
+  assert.equal(ranges.trackedDistanceKm({ totalKm: 26.06, offlineGapKm: 11.24 }), null);
+  const polyline = [0, 1, 2, 3].map(i => ({ lat: 30, lng: 75 + i / 100, isOffline: true, isBlindGap: i === 2, offDutyBreak: i === 3 }));
+  assert.deepEqual(Array.from(ranges.getTrackingOverviewRuns({ polyline }), r => r.kind), ['offline', 'gap']);
+});
+
+test('a day without GPS is unavailable instead of a confirmed zero in the distance card', () => {
+  const day = { ...route('2026-12-20', 0), totalPings: 0, trackedRoadKm: 0, offlineGapKm: 0 };
+  const entries = { [day.date]: { status: 'success', data: day } };
+  assert.equal(ranges.trackedDistanceKm(day), null);
+  assert.equal(ranges.trackedDistanceKm(ranges.summarizeTrackingRange(entries, [day.date])), null);
+});
+
+test('range totals distinguish missing data, quiet periods and jumps to the second and ignore overlapping visits', () => {
+  const dates = ['2026-11-10', '2026-11-11'];
+  const entries = Object.fromEntries(dates.map(date => [date, { status: 'success', data: { ...route(date), activityTimeline: [
+    { type: 'travel', durationMins: 22 / 60 }, { type: 'low_movement', durationMins: 216 / 60 },
+    { type: 'gps_jump', durationMins: 1 / 60 }, { type: 'signal_gap', durationMins: 61 / 60 },
+    { type: 'visit', durationMins: 4 },
+  ] } }]));
+  assert.deepEqual(asJSON(ranges.summarizeTrackingRange(entries, dates).timeTotals),
+    { travel: 44000, stoppage: 0, low_movement: 432000, gps_jump: 2000, signal_gap: 122000 });
+});

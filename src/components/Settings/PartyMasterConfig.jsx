@@ -239,44 +239,27 @@ export default function PartyMasterConfig({
 
   if (isLoading) {
     return (
-      <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-        <RefreshCw size={28} className="animate-spin" style={{ margin: '0 auto 1rem auto', color: 'var(--accent-color, #2563eb)' }} />
-        <p style={{ fontSize: '0.95rem' }}>Loading Party Master configuration...</p>
+      <div className="p-12 text-center text-muted">
+        <RefreshCw size={28} className="animate-spin mx-auto mb-4 text-accent" />
+        <p className="m-0 text-[0.95rem]">Loading Party Master configuration...</p>
       </div>
     );
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', padding: '1.5rem', width: '100%', boxSizing: 'border-box' }}>
+    <div data-settings-page="" className="min-w-0 w-full box-border flex flex-col gap-5 p-0">
       {/* Header bar */}
-      <div style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        gap: '1rem',
-        paddingBottom: '1.25rem',
-        borderBottom: '1px solid var(--border-light, #e2e8f0)'
-      }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-            <div style={{
-              width: 38,
-              height: 38,
-              borderRadius: '8px',
-              backgroundColor: 'rgba(37, 99, 235, 0.1)',
-              color: '#2563eb',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}>
+      <div data-panel-toolbar="" className="flex flex-wrap justify-between items-center gap-4 pb-5 border-b border-solid border-line">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2.5">
+            <div className="h-[38px] w-[38px] rounded-xl bg-blue-500/10 text-accent flex items-center justify-center shrink-0">
               <Users size={20} />
             </div>
-            <div>
-              <h2 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                Party Master & Channel Network Config
+            <div className="min-w-0">
+              <h2 className="m-0 text-[1.25rem] font-semibold text-ink">
+                Party Master &amp; Channel Network Config
               </h2>
-              <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+              <p className="m-0 text-[0.85rem] text-muted">
                 Tenants aur branches ke anusar Partner numbering, tiers, onboarding stages, order frequency aur commercial terms configure karein
               </p>
             </div>
@@ -284,26 +267,17 @@ export default function PartyMasterConfig({
         </div>
 
         {/* Action Controls */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+        <div className="flex items-center gap-2.5 flex-wrap">
           {/* Tenant Selector */}
           {isMaster ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 500 }}>Tenant:</span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[0.8rem] text-muted font-medium">Tenant:</span>
               <select
+                className="crm-saas-input border border-solid bg-surface px-3 py-2 text-[0.85rem] font-medium text-ink cursor-pointer tabular-nums"
                 value={selectedTenant}
                 onChange={(e) => {
                   setSelectedTenant(e.target.value);
                   setSelectedBranch('All Branches');
-                }}
-                style={{
-                  padding: '0.45rem 0.75rem',
-                  fontSize: '0.85rem',
-                  borderRadius: '6px',
-                  border: '1px solid var(--border-light, #cbd5e1)',
-                  backgroundColor: 'var(--bg-surface)',
-                  color: 'var(--text-primary)',
-                  fontWeight: 500,
-                  cursor: 'pointer'
                 }}
               >
                 {availableTenants.map(t => (
@@ -312,34 +286,18 @@ export default function PartyMasterConfig({
               </select>
             </div>
           ) : (
-            <span style={{
-              padding: '0.35rem 0.75rem',
-              borderRadius: '6px',
-              backgroundColor: 'var(--bg-secondary, #f1f5f9)',
-              fontSize: '0.82rem',
-              fontWeight: 600,
-              color: 'var(--text-primary)'
-            }}>
+            <span className="rounded-lg bg-raised border border-solid border-line px-3 py-1.5 text-[0.82rem] font-semibold text-ink tabular-nums">
               {userTenant.name} ({userTenant.code})
             </span>
           )}
 
           {/* Branch Selector */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 500 }}>Branch Scope:</span>
+          <div className="flex items-center gap-1.5">
+            <span className="text-[0.8rem] text-muted font-medium">Branch Scope:</span>
             <select
+              className="crm-saas-input border border-solid bg-surface px-3 py-2 text-[0.85rem] font-medium text-ink cursor-pointer tabular-nums"
               value={selectedBranch}
               onChange={(e) => setSelectedBranch(e.target.value)}
-              style={{
-                padding: '0.45rem 0.75rem',
-                fontSize: '0.85rem',
-                borderRadius: '6px',
-                border: '1px solid var(--border-light, #cbd5e1)',
-                backgroundColor: 'var(--bg-surface)',
-                color: 'var(--text-primary)',
-                fontWeight: 500,
-                cursor: 'pointer'
-              }}
             >
               <option value="All Branches">🌐 All Branches (Tenant Default)</option>
               {tenantBranches.map(b => (
@@ -352,21 +310,10 @@ export default function PartyMasterConfig({
 
           {/* Reset Button */}
           <button
+            type="button"
             onClick={handleReset}
             disabled={isSaving}
-            className="btn"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              padding: '0.45rem 0.85rem',
-              fontSize: '0.85rem',
-              borderRadius: '6px',
-              border: '1px solid var(--border-light, #cbd5e1)',
-              backgroundColor: 'var(--bg-surface)',
-              color: 'var(--text-secondary)',
-              cursor: isSaving ? 'not-allowed' : 'pointer'
-            }}
+            className="btn crm-saas-btn-secondary border border-solid inline-flex items-center gap-1.5 px-3.5 py-2 text-[0.85rem] text-muted cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <RefreshCw size={14} />
             Reset Defaults
@@ -374,21 +321,10 @@ export default function PartyMasterConfig({
 
           {/* Save Button */}
           <button
+            type="button"
             onClick={handleSave}
             disabled={isSaving}
-            className="btn btn-primary"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.45rem',
-              padding: '0.45rem 1.1rem',
-              fontSize: '0.85rem',
-              borderRadius: '6px',
-              backgroundColor: '#2563eb',
-              color: '#ffffff',
-              fontWeight: 500,
-              cursor: isSaving ? 'not-allowed' : 'pointer'
-            }}
+            className="btn btn-primary crm-saas-btn-primary border-0 inline-flex items-center gap-1.5 px-4 py-2 text-[0.85rem] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {isSaving ? (
               <>
@@ -407,52 +343,32 @@ export default function PartyMasterConfig({
 
       {/* Alert Messages */}
       {message && (
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.6rem',
-          padding: '0.75rem 1rem',
-          borderRadius: '6px',
-          fontSize: '0.88rem',
-          backgroundColor: message.type === 'success' ? '#f0fdf4' : '#fef2f2',
-          border: `1px solid ${message.type === 'success' ? '#86efac' : '#fca5a5'}`,
-          color: message.type === 'success' ? '#166534' : '#991b1b'
-        }}>
-          {message.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
+        <div
+          className={`flex items-center gap-2.5 rounded-xl border border-solid px-4 py-3 text-[0.88rem] font-medium ${
+            message.type === 'success'
+              ? 'bg-emerald-500/10 border-[var(--spc-view-success-border)] text-[var(--spc-view-success)]'
+              : 'bg-rose-500/10 border-[var(--spc-view-danger-border)] text-[var(--spc-view-danger)]'
+          }`}
+        >
+          {message.type === 'success' ? <CheckCircle2 size={16} className="shrink-0" /> : <AlertCircle size={16} className="shrink-0" />}
           <span>{message.text}</span>
         </div>
       )}
 
       {/* Tabs navigation */}
-      <div style={{
-        display: 'flex',
-        gap: '0.5rem',
-        borderBottom: '1px solid var(--border-light, #e2e8f0)',
-        overflowX: 'auto',
-        paddingBottom: '0.25rem'
-      }}>
+      <div className="flex gap-1.5 border-b border-solid border-line overflow-x-auto pb-1">
         {CONFIG_TABS.map(tab => {
           const isActive = activeTab === tab.id;
           return (
             <button
               key={tab.id}
+              type="button"
               onClick={() => setActiveTab(tab.id)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-                padding: '0.6rem 1rem',
-                fontSize: '0.85rem',
-                fontWeight: isActive ? 600 : 500,
-                color: isActive ? '#2563eb' : 'var(--text-secondary)',
-                backgroundColor: isActive ? 'rgba(37, 99, 235, 0.08)' : 'transparent',
-                border: 'none',
-                borderBottom: isActive ? '2px solid #2563eb' : '2px solid transparent',
-                borderRadius: '6px 6px 0 0',
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-                transition: 'all 0.15s ease'
-              }}
+              className={`flex items-center gap-2 px-4 py-2.5 text-[0.85rem] border-0 border-b-2 border-solid rounded-t-lg cursor-pointer whitespace-nowrap transition-all ${
+                isActive
+                  ? 'font-semibold text-accent bg-blue-500/10 border-b-accent'
+                  : 'font-medium text-muted bg-transparent border-b-transparent hover:text-ink hover:bg-raised'
+              }`}
             >
               {tab.icon}
               {tab.label}
@@ -463,261 +379,180 @@ export default function PartyMasterConfig({
 
       {/* TAB 1: AUTO-NUMBERING & PARTY CODE */}
       {activeTab === 'numbering' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+        <div className="flex flex-col gap-5">
           {/* Live Preview Card */}
-          <div style={{
-            padding: '1.25rem',
-            borderRadius: '8px',
-            backgroundColor: '#0f172a',
-            color: '#f8fafc',
-            border: '1px solid #1e293b',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '0.75rem'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={{ fontSize: '0.78rem', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600 }}>
+          <div className="rounded-2xl border border-solid border-slate-800 bg-slate-950 p-5 text-slate-50 flex flex-col gap-3">
+            <div data-panel-toolbar="" className="flex items-center justify-between flex-wrap gap-2">
+              <span className="text-[0.75rem] text-slate-400 uppercase tracking-wider font-semibold">
                 Live Format Preview (Branch: NSMLR)
               </span>
-              <span style={{ fontSize: '0.75rem', backgroundColor: '#1e293b', color: '#38bdf8', padding: '0.2rem 0.5rem', borderRadius: '4px' }}>
+              <span className="rounded-md bg-slate-800 px-2 py-0.5 text-[0.75rem] font-medium text-sky-400">
                 Tenants Customized
               </span>
             </div>
 
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.5rem', alignItems: 'center' }}>
+            <div className="flex flex-wrap gap-6 items-center">
               <div>
-                <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginBottom: '0.25rem' }}>Universal Party Code:</div>
-                <div style={{ fontSize: '1.25rem', fontFamily: 'monospace', fontWeight: 700, color: '#4ade80', letterSpacing: '0.04em' }}>
+                <div className="text-[0.75rem] text-slate-400 mb-1">Universal Party Code:</div>
+                <div className="text-[1.25rem] font-mono font-bold text-emerald-400 tracking-wide tabular-nums">
                   {samplePartyCode}
                 </div>
               </div>
 
-              <div style={{ borderLeft: '1px solid #334155', paddingLeft: '1.5rem' }}>
-                <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginBottom: '0.25rem' }}>Channel Specific Codes:</div>
-                <div style={{ display: 'flex', gap: '1rem', fontSize: '0.85rem', fontFamily: 'monospace', color: '#cbd5e1' }}>
-                  <span>Distributor: <strong style={{ color: '#60a5fa' }}>{sampleChannelCodes.dst}</strong></span>
-                  <span>Dealer: <strong style={{ color: '#34d399' }}>{sampleChannelCodes.dlr}</strong></span>
-                  <span>Sub-Dealer: <strong style={{ color: '#c084fc' }}>{sampleChannelCodes.sub}</strong></span>
+              <div className="sm:border-l sm:border-solid sm:border-slate-700 sm:pl-6">
+                <div className="text-[0.75rem] text-slate-400 mb-1">Channel Specific Codes:</div>
+                <div className="flex flex-wrap gap-4 text-[0.85rem] font-mono text-slate-300 tabular-nums">
+                  <span>Distributor: <strong className="text-blue-400">{sampleChannelCodes.dst}</strong></span>
+                  <span>Dealer: <strong className="text-emerald-400">{sampleChannelCodes.dlr}</strong></span>
+                  <span>Sub-Dealer: <strong className="text-purple-400">{sampleChannelCodes.sub}</strong></span>
                 </div>
               </div>
             </div>
           </div>
 
           {/* Form Settings Grid */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-            gap: '1.25rem'
-          }}>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             {/* Universal Code Settings */}
-            <div style={{
-              padding: '1.25rem',
-              borderRadius: '8px',
-              border: '1px solid var(--border-light, #e2e8f0)',
-              backgroundColor: 'var(--bg-surface)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '1rem'
-            }}>
-              <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <Hash size={16} color="#2563eb" />
+            <div className="crm-saas-card bg-view-surface border border-solid border-line rounded-2xl p-5 flex flex-col gap-4 min-w-0">
+              <h4 className="m-0 text-[0.95rem] font-semibold text-ink flex items-center gap-2">
+                <Hash size={16} className="text-accent shrink-0" />
                 Universal Party Code Rules
               </h4>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 500, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                <label className="block text-[0.82rem] font-medium text-muted mb-1.5">
                   Party Code Prefix
                 </label>
                 <input
+                  className="crm-saas-input w-full box-border border border-solid bg-surface px-3 py-2 font-mono font-semibold text-ink"
                   type="text"
                   value={config?.general?.party_code_prefix || 'PTY-'}
                   onChange={(e) => updateGeneral('party_code_prefix', e.target.value.toUpperCase())}
                   placeholder="e.g. PTY-"
-                  style={{
-                    width: '100%',
-                    padding: '0.5rem 0.75rem',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-light, #cbd5e1)',
-                    backgroundColor: 'var(--bg-surface)',
-                    color: 'var(--text-primary)',
-                    fontFamily: 'monospace',
-                    fontWeight: 600
-                  }}
                 />
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>e.g. PTY-, VENDOR-, CLIENT-</span>
+                <span className="mt-1 block text-[0.75rem] text-muted">e.g. PTY-, VENDOR-, CLIENT-</span>
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 500, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                <label className="block text-[0.82rem] font-medium text-muted mb-1.5">
                   Sequence Number Padding Length (Zeroes)
                 </label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                <div className="flex items-center flex-wrap gap-3">
                   <input
+                    className="crm-saas-input w-20 box-border border border-solid bg-surface px-3 py-2 font-semibold text-ink tabular-nums"
                     type="number"
                     min="4"
                     max="12"
                     value={config?.general?.sequence_padding || 6}
                     onChange={(e) => updateGeneral('sequence_padding', parseInt(e.target.value, 10) || 6)}
-                    style={{
-                      width: '80px',
-                      padding: '0.5rem 0.75rem',
-                      borderRadius: '6px',
-                      border: '1px solid var(--border-light, #cbd5e1)',
-                      backgroundColor: 'var(--bg-surface)',
-                      color: 'var(--text-primary)',
-                      fontWeight: 600
-                    }}
                   />
-                  <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                  <span className="text-[0.8rem] text-muted tabular-nums">
                     Digits (e.g. 9 digits = <strong>000000001</strong>, 6 digits = <strong>000001</strong>)
                   </span>
                 </div>
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 500, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                <label className="block text-[0.82rem] font-medium text-muted mb-1.5">
                   Sequence Start Number
                 </label>
                 <input
+                  className="crm-saas-input w-full box-border border border-solid bg-surface px-3 py-2 font-semibold text-ink tabular-nums"
                   type="number"
                   min="1"
                   value={config?.general?.start_sequence || 1}
                   onChange={(e) => updateGeneral('start_sequence', parseInt(e.target.value, 10) || 1)}
-                  style={{
-                    width: '100%',
-                    padding: '0.5rem 0.75rem',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-light, #cbd5e1)',
-                    backgroundColor: 'var(--bg-surface)',
-                    color: 'var(--text-primary)',
-                    fontWeight: 600
-                  }}
                 />
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Sequence counter yahan se aage badhega</span>
+                <span className="mt-1 block text-[0.75rem] text-muted">Sequence counter yahan se aage badhega</span>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '0.5rem', borderTop: '1px solid var(--border-light, #f1f5f9)' }}>
+              <div data-panel-toolbar="" className="flex items-center justify-between pt-3 border-t border-solid border-line">
                 <div>
-                  <div style={{ fontSize: '0.85rem', fontWeight: 500, color: 'var(--text-primary)' }}>Include Branch Code</div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>e.g. PTY-<strong>NSMLR</strong>-000001</div>
+                  <div className="text-[0.85rem] font-medium text-ink">Include Branch Code</div>
+                  <div className="text-[0.75rem] text-muted font-mono">e.g. PTY-<strong>NSMLR</strong>-000001</div>
                 </div>
                 <input
                   type="checkbox"
                   checked={config?.general?.include_branch_code !== false}
                   onChange={(e) => updateGeneral('include_branch_code', e.target.checked)}
-                  style={{ width: 18, height: 18, cursor: 'pointer' }}
+                  className="h-[18px] w-[18px] cursor-pointer accent-accent border border-solid border-line-strong rounded shrink-0"
                 />
               </div>
             </div>
 
             {/* Channel Category Code Prefixes */}
-            <div style={{
-              padding: '1.25rem',
-              borderRadius: '8px',
-              border: '1px solid var(--border-light, #e2e8f0)',
-              backgroundColor: 'var(--bg-surface)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '1rem'
-            }}>
-              <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <Users size={16} color="#16a34a" />
+            <div className="crm-saas-card bg-view-surface border border-solid border-line rounded-2xl p-5 flex flex-col gap-4 min-w-0">
+              <h4 className="m-0 text-[0.95rem] font-semibold text-ink flex items-center gap-2">
+                <Users size={16} className="text-[var(--spc-view-success)] shrink-0" />
                 Channel Code Prefixes
               </h4>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 500, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                <label className="block text-[0.82rem] font-medium text-muted mb-1.5">
                   Distributor Code Prefix
                 </label>
                 <input
+                  className="crm-saas-input w-full box-border border border-solid bg-surface px-3 py-2 font-mono font-semibold text-ink"
                   type="text"
                   value={config?.general?.distributor_code_prefix || 'DST-'}
                   onChange={(e) => updateGeneral('distributor_code_prefix', e.target.value.toUpperCase())}
                   placeholder="e.g. DST- or DIS-"
-                  style={{
-                    width: '100%',
-                    padding: '0.5rem 0.75rem',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-light, #cbd5e1)',
-                    backgroundColor: 'var(--bg-surface)',
-                    color: 'var(--text-primary)',
-                    fontFamily: 'monospace',
-                    fontWeight: 600
-                  }}
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 500, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                <label className="block text-[0.82rem] font-medium text-muted mb-1.5">
                   Dealer Code Prefix
                 </label>
                 <input
+                  className="crm-saas-input w-full box-border border border-solid bg-surface px-3 py-2 font-mono font-semibold text-ink"
                   type="text"
                   value={config?.general?.dealer_code_prefix || 'DLR-'}
                   onChange={(e) => updateGeneral('dealer_code_prefix', e.target.value.toUpperCase())}
                   placeholder="e.g. DLR-"
-                  style={{
-                    width: '100%',
-                    padding: '0.5rem 0.75rem',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-light, #cbd5e1)',
-                    backgroundColor: 'var(--bg-surface)',
-                    color: 'var(--text-primary)',
-                    fontFamily: 'monospace',
-                    fontWeight: 600
-                  }}
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 500, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                <label className="block text-[0.82rem] font-medium text-muted mb-1.5">
                   Sub-Dealer Code Prefix
                 </label>
                 <input
+                  className="crm-saas-input w-full box-border border border-solid bg-surface px-3 py-2 font-mono font-semibold text-ink"
                   type="text"
                   value={config?.general?.subdealer_code_prefix || 'SUB-'}
                   onChange={(e) => updateGeneral('subdealer_code_prefix', e.target.value.toUpperCase())}
                   placeholder="e.g. SUB- or SDL-"
-                  style={{
-                    width: '100%',
-                    padding: '0.5rem 0.75rem',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-light, #cbd5e1)',
-                    backgroundColor: 'var(--bg-surface)',
-                    color: 'var(--text-primary)',
-                    fontFamily: 'monospace',
-                    fontWeight: 600
-                  }}
                 />
               </div>
 
               {/* Data Quality Toggles */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', paddingTop: '0.5rem', borderTop: '1px solid var(--border-light, #f1f5f9)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span style={{ fontSize: '0.82rem', color: 'var(--text-primary)' }}>GSTIN Mandatory for B2B Registration</span>
+              <div className="flex flex-col gap-2.5 pt-3 border-t border-solid border-line">
+                <div data-panel-toolbar="" className="flex items-center justify-between gap-3">
+                  <span className="text-[0.82rem] text-ink">GSTIN Mandatory for B2B Registration</span>
                   <input
                     type="checkbox"
                     checked={config?.general?.gstin_mandatory !== false}
                     onChange={(e) => updateGeneral('gstin_mandatory', e.target.checked)}
-                    style={{ width: 16, height: 16, cursor: 'pointer' }}
+                    className="h-4 w-4 cursor-pointer accent-accent border border-solid border-line-strong rounded shrink-0"
                   />
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span style={{ fontSize: '0.82rem', color: 'var(--text-primary)' }}>PAN Card Mandatory</span>
+                <div data-panel-toolbar="" className="flex items-center justify-between gap-3">
+                  <span className="text-[0.82rem] text-ink">PAN Card Mandatory</span>
                   <input
                     type="checkbox"
                     checked={config?.general?.pan_mandatory !== false}
                     onChange={(e) => updateGeneral('pan_mandatory', e.target.checked)}
-                    style={{ width: 16, height: 16, cursor: 'pointer' }}
+                    className="h-4 w-4 cursor-pointer accent-accent border border-solid border-line-strong rounded shrink-0"
                   />
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span style={{ fontSize: '0.82rem', color: 'var(--text-primary)' }}>Primary Mobile Duplicate Prevention</span>
+                <div data-panel-toolbar="" className="flex items-center justify-between gap-3">
+                  <span className="text-[0.82rem] text-ink">Primary Mobile Duplicate Prevention</span>
                   <input
                     type="checkbox"
                     checked={config?.general?.phone_duplicate_check !== false}
                     onChange={(e) => updateGeneral('phone_duplicate_check', e.target.checked)}
-                    style={{ width: 16, height: 16, cursor: 'pointer' }}
+                    className="h-4 w-4 cursor-pointer accent-accent border border-solid border-line-strong rounded shrink-0"
                   />
                 </div>
               </div>
@@ -728,116 +563,91 @@ export default function PartyMasterConfig({
 
       {/* TAB 2: PARTNER TIERS & CATEGORIES */}
       {activeTab === 'tiers' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-          <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-            Apne network ke operational tiers enable/disable karein aur unke default commercial & hierarchy rules set karein:
+        <div className="flex flex-col gap-5">
+          <div className="text-[0.85rem] text-muted">
+            Apne network ke operational tiers enable/disable karein aur unke default commercial &amp; hierarchy rules set karein:
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <div className="flex flex-col gap-4">
             {(config?.tiers || []).map(tier => (
               <div
                 key={tier.id}
-                style={{
-                  padding: '1.25rem',
-                  borderRadius: '8px',
-                  border: `1px solid ${tier.enabled ? 'var(--border-light, #cbd5e1)' : 'var(--border-light, #e2e8f0)'}`,
-                  backgroundColor: tier.enabled ? 'var(--bg-surface)' : 'var(--bg-secondary, #f8fafc)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '1rem'
-                }}
+                className={`crm-saas-card rounded-2xl border border-solid p-5 flex flex-col gap-4 ${
+                  tier.enabled
+                    ? 'border-line-strong bg-surface'
+                    : 'border-line bg-raised opacity-85'
+                }`}
               >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                    <span style={{
-                      padding: '0.25rem 0.65rem',
-                      borderRadius: '4px',
-                      fontSize: '0.82rem',
-                      fontWeight: 600,
-                      backgroundColor: tier.badge_bg || '#dbeafe',
-                      color: tier.badge_color || '#2563eb'
-                    }}>
+                <div data-panel-toolbar="" className="flex items-center justify-between flex-wrap gap-3">
+                  <div className="flex items-center flex-wrap gap-3">
+                    <span
+                      className="rounded-md px-2.5 py-1 text-[0.82rem] font-semibold"
+                      style={{
+                        backgroundColor: tier.badge_bg || '#dbeafe',
+                        color: tier.badge_color || '#2563eb'
+                      }}
+                    >
                       {tier.name}
                     </span>
-                    <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                      Identifier: <code>{tier.id}</code>
+                    <span className="text-[0.82rem] text-muted">
+                      Identifier: <code className="font-mono text-ink tabular-nums">{tier.id}</code>
                     </span>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <label style={{ fontSize: '0.82rem', fontWeight: 600, color: tier.enabled ? '#16a34a' : 'var(--text-secondary)', cursor: 'pointer' }}>
+                  <div className="flex items-center gap-2">
+                    <label className={`text-[0.82rem] font-semibold cursor-pointer ${tier.enabled ? 'text-[var(--spc-view-success)]' : 'text-muted'}`}>
                       {tier.enabled ? 'Enabled' : 'Disabled'}
                     </label>
                     <input
                       type="checkbox"
                       checked={tier.enabled}
                       onChange={(e) => updateTier(tier.id, { enabled: e.target.checked })}
-                      style={{ width: 18, height: 18, cursor: 'pointer' }}
+                      className="h-[18px] w-[18px] cursor-pointer accent-accent border border-solid border-line-strong rounded"
                     />
                   </div>
                 </div>
 
                 {tier.enabled && (
-                  <div style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                    gap: '1rem',
-                    paddingTop: '0.75rem',
-                    borderTop: '1px solid var(--border-light, #f1f5f9)'
-                  }}>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-3 border-t border-solid border-line">
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                      <label className="block text-[0.78rem] text-muted mb-1">
                         Default Credit Days
                       </label>
                       <input
+                        className="crm-saas-input w-full box-border border border-solid bg-surface px-3 py-2 text-[0.85rem] text-ink tabular-nums"
                         type="number"
                         min="0"
                         value={tier.default_credit_days || 0}
                         onChange={(e) => updateTier(tier.id, { default_credit_days: parseInt(e.target.value, 10) || 0 })}
-                        style={{
-                          width: '100%',
-                          padding: '0.45rem 0.65rem',
-                          borderRadius: '6px',
-                          border: '1px solid var(--border-light, #cbd5e1)',
-                          backgroundColor: 'var(--bg-surface)',
-                          fontSize: '0.85rem'
-                        }}
                       />
                     </div>
 
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                      <label className="block text-[0.78rem] text-muted mb-1">
                         Min Security Deposit (₹)
                       </label>
                       <input
+                        className="crm-saas-input w-full box-border border border-solid bg-surface px-3 py-2 text-[0.85rem] text-ink tabular-nums"
                         type="number"
                         min="0"
                         step="5000"
                         value={tier.default_min_security_deposit || 0}
                         onChange={(e) => updateTier(tier.id, { default_min_security_deposit: parseInt(e.target.value, 10) || 0 })}
-                        style={{
-                          width: '100%',
-                          padding: '0.45rem 0.65rem',
-                          borderRadius: '6px',
-                          border: '1px solid var(--border-light, #cbd5e1)',
-                          backgroundColor: 'var(--bg-surface)',
-                          fontSize: '0.85rem'
-                        }}
                       />
                     </div>
 
-                    <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-                      <label style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                    <div className="flex flex-col justify-center">
+                      <label className="text-[0.78rem] text-muted mb-1">
                         Parent Hub / Distributor Mapping
                       </label>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                      <div className="flex items-center gap-2">
                         <input
                           type="checkbox"
                           checked={tier.requires_parent_hub}
                           onChange={(e) => updateTier(tier.id, { requires_parent_hub: e.target.checked })}
-                          style={{ width: 16, height: 16, cursor: 'pointer' }}
+                          className="h-4 w-4 cursor-pointer accent-accent border border-solid border-line-strong rounded shrink-0"
                         />
-                        <span style={{ fontSize: '0.82rem', color: 'var(--text-primary)' }}>
+                        <span className="text-[0.82rem] text-ink">
                           Must select Parent Hub
                         </span>
                       </div>
@@ -852,84 +662,64 @@ export default function PartyMasterConfig({
 
       {/* TAB 3: ONBOARDING STAGES (S00 - S08) */}
       {activeTab === 'stages' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-          <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+        <div className="flex flex-col gap-5">
+          <div className="text-[0.85rem] text-muted">
             Party Onboarding Pipeline (S00 se lekar S08 Partner Activation) ke mandatory checkpoints configure karein:
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <div className="flex flex-col gap-3">
             {(config?.stages || []).map((stage, idx) => (
               <div
+                data-panel-toolbar=""
+                className="crm-saas-card bg-view-surface border border-solid border-line rounded-2xl px-5 py-4 flex items-center justify-between flex-wrap gap-4"
                 key={stage.id}
-                style={{
-                  padding: '1rem 1.25rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light, #e2e8f0)',
-                  backgroundColor: 'var(--bg-surface)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  flexWrap: 'wrap',
-                  gap: '1rem'
-                }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: '1 1 300px' }}>
-                  <span style={{
-                    width: 38,
-                    height: 38,
-                    borderRadius: '8px',
-                    backgroundColor: 'rgba(37, 99, 235, 0.1)',
-                    color: '#2563eb',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontWeight: 700,
-                    fontSize: '0.85rem'
-                  }}>
+                <div className="flex items-center gap-3 flex-[1_1_300px] min-w-0">
+                  <span className="h-[38px] w-[38px] rounded-xl bg-blue-500/10 text-accent flex items-center justify-center font-bold text-[0.85rem] tabular-nums shrink-0">
                     {stage.id}
                   </span>
-                  <div>
-                    <div style={{ fontSize: '0.92rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                  <div className="min-w-0">
+                    <div className="text-[0.92rem] font-semibold text-ink">
                       {stage.name}
                     </div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                    <div className="text-[0.78rem] text-muted">
                       {stage.description}
                     </div>
                   </div>
                 </div>
 
                 {/* Stage Specific Controls */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+                <div className="flex items-center gap-4 flex-wrap">
                   {stage.id === 'S00' ? (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <span style={{ fontSize: '0.8rem', color: 'var(--text-primary)' }}>Strict Admin Handoff Confirmation:</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[0.8rem] text-ink">Strict Admin Handoff Confirmation:</span>
                       <input
                         type="checkbox"
                         checked={stage.mandatory_confirmation !== false}
                         onChange={(e) => updateStage(stage.id, { mandatory_confirmation: e.target.checked })}
-                        style={{ width: 16, height: 16, cursor: 'pointer' }}
+                        className="h-4 w-4 cursor-pointer accent-accent border border-solid border-line-strong rounded"
                       />
                     </div>
                   ) : (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <span style={{ fontSize: '0.8rem', color: 'var(--text-primary)' }}>Mandatory Stage:</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[0.8rem] text-ink">Mandatory Stage:</span>
                       <input
                         type="checkbox"
                         checked={stage.mandatory !== false}
                         onChange={(e) => updateStage(stage.id, { mandatory: e.target.checked })}
-                        style={{ width: 16, height: 16, cursor: 'pointer' }}
+                        className="h-4 w-4 cursor-pointer accent-accent border border-solid border-line-strong rounded"
                       />
                     </div>
                   )}
 
                   {stage.id === 'S05' && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <span style={{ fontSize: '0.8rem', color: 'var(--text-primary)' }}>Require Security Cheque (PDC):</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[0.8rem] text-ink">Require Security Cheque (PDC):</span>
                       <input
                         type="checkbox"
                         checked={stage.require_security_cheques !== false}
                         onChange={(e) => updateStage(stage.id, { require_security_cheques: e.target.checked })}
-                        style={{ width: 16, height: 16, cursor: 'pointer' }}
+                        className="h-4 w-4 cursor-pointer accent-accent border border-solid border-line-strong rounded"
                       />
                     </div>
                   )}
@@ -942,46 +732,26 @@ export default function PartyMasterConfig({
 
       {/* TAB 4: COMMERCIAL & BILLING TERMS */}
       {activeTab === 'commercial' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-          <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+        <div className="flex flex-col gap-5">
+          <div className="text-[0.85rem] text-muted">
             Billing routing, payment terms aur grace period ke tenant defaults:
           </div>
 
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-            gap: '1.25rem'
-          }}>
-            <div style={{
-              padding: '1.25rem',
-              borderRadius: '8px',
-              border: '1px solid var(--border-light, #e2e8f0)',
-              backgroundColor: 'var(--bg-surface)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '1rem'
-            }}>
-              <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <Truck size={16} color="#2563eb" />
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div className="crm-saas-card bg-view-surface border border-solid border-line rounded-2xl p-5 flex flex-col gap-4 min-w-0">
+              <h4 className="m-0 text-[0.95rem] font-semibold text-ink flex items-center gap-2">
+                <Truck size={16} className="text-accent shrink-0" />
                 Default Billing Route
               </h4>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 500, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                <label className="block text-[0.82rem] font-medium text-muted mb-1.5">
                   Default Route for New Partners
                 </label>
                 <select
+                  className="crm-saas-input w-full box-border border border-solid bg-surface px-3 py-2 font-medium text-ink"
                   value={config?.commercial_defaults?.default_billing_route || 'DIRECT_COMPANY_BILLING'}
                   onChange={(e) => updateCommercialDefaults('default_billing_route', e.target.value)}
-                  style={{
-                    width: '100%',
-                    padding: '0.5rem 0.75rem',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-light, #cbd5e1)',
-                    backgroundColor: 'var(--bg-surface)',
-                    color: 'var(--text-primary)',
-                    fontWeight: 500
-                  }}
                 >
                   {BILLING_ROUTE_OPTIONS.map(r => (
                     <option key={r.id} value={r.id}>{r.label}</option>
@@ -990,48 +760,32 @@ export default function PartyMasterConfig({
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 500, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                <label className="block text-[0.82rem] font-medium text-muted mb-1.5">
                   Default Credit Days
                 </label>
                 <input
+                  className="crm-saas-input w-full box-border border border-solid bg-surface px-3 py-2 font-semibold text-ink tabular-nums"
                   type="number"
                   min="0"
                   max="180"
                   value={config?.commercial_defaults?.default_credit_days || 30}
                   onChange={(e) => updateCommercialDefaults('default_credit_days', parseInt(e.target.value, 10) || 30)}
-                  style={{
-                    width: '100%',
-                    padding: '0.5rem 0.75rem',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-light, #cbd5e1)',
-                    backgroundColor: 'var(--bg-surface)',
-                    color: 'var(--text-primary)',
-                    fontWeight: 600
-                  }}
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 500, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                <label className="block text-[0.82rem] font-medium text-muted mb-1.5">
                   Payment Overdue Grace Period (Days)
                 </label>
                 <input
+                  className="crm-saas-input w-full box-border border border-solid bg-surface px-3 py-2 font-semibold text-ink tabular-nums"
                   type="number"
                   min="0"
                   max="30"
                   value={config?.commercial_defaults?.grace_period_days || 7}
                   onChange={(e) => updateCommercialDefaults('grace_period_days', parseInt(e.target.value, 10) || 7)}
-                  style={{
-                    width: '100%',
-                    padding: '0.5rem 0.75rem',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-light, #cbd5e1)',
-                    backgroundColor: 'var(--bg-surface)',
-                    color: 'var(--text-primary)',
-                    fontWeight: 600
-                  }}
                 />
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Due date ke baad itne din tak dispatch lock hold nahi hoga</span>
+                <span className="mt-1 block text-[0.75rem] text-muted">Due date ke baad itne din tak dispatch lock hold nahi hoga</span>
               </div>
             </div>
           </div>

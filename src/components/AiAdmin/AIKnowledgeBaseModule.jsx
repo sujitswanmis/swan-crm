@@ -164,15 +164,15 @@ function BulkKnowledgeDialog({ documents, branches, tenantId, company, onCancel,
   };
 
   return (
-    <div className="kb-modal-overlay">
-      <form ref={form} className="kb-modal-content kb-bulk-modal" role="dialog" aria-modal="true"
+    <div className="kb-modal-overlay crm-saas-modal-backdrop z-[1000]">
+      <form ref={form} className="crm-saas-modal kb-bulk-modal w-full" role="dialog" aria-modal="true"
         aria-labelledby="kb-bulk-title" aria-busy={saving} onKeyDown={handleKeys} onSubmit={save}>
-        <div className="flex shrink-0 items-start justify-between gap-2 border-b border-line px-3 py-2.5 sm:px-4">
+        <div className="flex shrink-0 items-start justify-between gap-2 border-b border-solid border-line px-3 py-2.5 sm:px-4">
           <div>
             <h2 ref={heading} id="kb-bulk-title" tabIndex={-1} className="m-0 text-lg font-semibold text-ink outline-none">
               Bulk Update
             </h2>
-            <p className="mt-0.5 mb-0 text-xs text-muted">{pending.length} {docLabel} selected. Choose the settings to apply.</p>
+            <p className="mt-0.5 mb-0 text-xs text-muted tabular-nums">{pending.length} {docLabel} selected. Choose the settings to apply.</p>
           </div>
           <button type="button" aria-label="Close bulk update" className="kb-action-btn view" disabled={saving} onClick={onCancel}>×</button>
         </div>
@@ -180,7 +180,7 @@ function BulkKnowledgeDialog({ documents, branches, tenantId, company, onCancel,
         <div className="kb-bulk-body space-y-3 px-3 py-3 text-sm text-ink sm:px-4">
           <label className="block font-semibold">
             Document Visibility
-            <select className="kb-input mt-1" value={visibility} disabled={saving}
+            <select className="crm-saas-input mt-1 w-full min-h-[38px] px-2.5 py-1.5 text-sm" value={visibility} disabled={saving}
               onChange={event => change('visibility', event.target.value || undefined)}>
               <option value="">Keep current visibility</option>
               <option value="internal">Internal</option>
@@ -188,9 +188,9 @@ function BulkKnowledgeDialog({ documents, branches, tenantId, company, onCancel,
             </select>
           </label>
 
-          <fieldset className="m-0 min-w-0 rounded-lg border border-line p-2.5" disabled={saving || visibility === 'internal'}>
+          <fieldset className="m-0 min-w-0 rounded-lg border border-solid border-line p-2.5" disabled={saving || visibility === 'internal'}>
             <legend className="px-1 font-semibold">Allowed AI Channels</legend>
-            <label className="flex items-start gap-2">
+            <label className="flex items-start gap-2 cursor-pointer">
               <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0" checked={overwriteChannels}
                 onChange={event => change('allowedChannels', event.target.checked ? ['ai_assistant_chat'] : undefined)} />
               Replace channels for selected documents
@@ -198,7 +198,7 @@ function BulkKnowledgeDialog({ documents, branches, tenantId, company, onCancel,
             {overwriteChannels && (
               <div className="kb-bulk-fields mt-2 gap-1.5">
                 {CHANNEL_OPTIONS.map(({ id, label }) => (
-                  <label key={id} className="flex items-center gap-1.5 rounded border border-line px-2 py-1 text-xs">
+                  <label key={id} className="flex items-center gap-1.5 rounded-lg border border-solid border-line px-2 py-1 text-xs cursor-pointer">
                     <input type="checkbox" checked={changes.allowedChannels.includes(id)}
                       disabled={!externalAllowed && id !== 'ai_assistant_chat'}
                       onChange={event => change('allowedChannels', event.target.checked
@@ -221,7 +221,7 @@ function BulkKnowledgeDialog({ documents, branches, tenantId, company, onCancel,
           <div className="kb-bulk-fields">
             <label className="block font-semibold">
               Knowledge Category
-              <select className="kb-input mt-1" value={changes.category || ''} disabled={saving}
+              <select className="crm-saas-input mt-1 w-full min-h-[38px] px-2.5 py-1.5 text-sm" value={changes.category || ''} disabled={saving}
                 onChange={event => change('category', event.target.value || undefined)}>
                 <option value="">Keep current category</option>
                 {CATEGORY_OPTIONS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
@@ -229,7 +229,7 @@ function BulkKnowledgeDialog({ documents, branches, tenantId, company, onCancel,
             </label>
             <label className="block font-semibold">
               Retrieval Status
-              <select className="kb-input mt-1" value={String(changes.isActive ?? '')} disabled={saving}
+              <select className="crm-saas-input mt-1 w-full min-h-[38px] px-2.5 py-1.5 text-sm" value={String(changes.isActive ?? '')} disabled={saving}
                 onChange={event => change('isActive', event.target.value ? event.target.value === 'true' : undefined)}>
                 <option value="">Keep current status</option>
                 <option value="true">Active</option>
@@ -238,7 +238,7 @@ function BulkKnowledgeDialog({ documents, branches, tenantId, company, onCancel,
             </label>
             <label className="block font-semibold">
               External Voice Approval
-              <select className="kb-input mt-1" value={String(changes.externalVoiceApproved ?? '')} disabled={saving || visibility === 'internal'}
+              <select className="crm-saas-input mt-1 w-full min-h-[38px] px-2.5 py-1.5 text-sm" value={String(changes.externalVoiceApproved ?? '')} disabled={saving || visibility === 'internal'}
                 onChange={event => change('externalVoiceApproved', event.target.value ? event.target.value === 'true' : undefined)}>
                 <option value="">Keep current approval</option>
                 <option value="false">Block external voice</option>
@@ -249,7 +249,7 @@ function BulkKnowledgeDialog({ documents, branches, tenantId, company, onCancel,
               <div className="flex items-center justify-between gap-2 font-semibold">
                 <span>Target Branch</span>
                 {changes.branch && (
-                  <button type="button" disabled={saving} className="text-xs text-accent underline"
+                  <button type="button" disabled={saving} className="border-0 bg-transparent p-0 text-xs text-accent underline cursor-pointer"
                     onClick={() => change('branch', undefined)}>Keep current</button>
                 )}
               </div>
@@ -259,7 +259,7 @@ function BulkKnowledgeDialog({ documents, branches, tenantId, company, onCancel,
                     placeholder="Keep current branch" value={changes.branch || 'keep'}
                     onChange={value => change('branch', value)} disabled={saving} />
                 ) : (
-                  <button type="button" className="kb-input text-left" disabled={saving}
+                  <button type="button" className="crm-saas-input w-full min-h-[38px] px-2.5 py-1.5 text-left text-sm cursor-pointer" disabled={saving}
                     onClick={() => change('branch', changes.branch ? undefined : 'all')}>
                     {changes.branch ? 'All Branches' : 'Keep current branch'}
                   </button>
@@ -273,13 +273,13 @@ function BulkKnowledgeDialog({ documents, branches, tenantId, company, onCancel,
               ? 'Choose at least one channel or clear Replace channels.'
               : 'Choose Public visibility before applying external access.'}
           </p>}
-          {error && <p role="alert" className="m-0 rounded-lg border border-red-500/30 px-2.5 py-2 text-red-700 dark:text-red-400">{error}</p>}
+          {error && <p role="alert" className="m-0 rounded-lg border border-solid border-red-500/30 bg-red-500/10 px-2.5 py-2 text-red-700 dark:text-red-400">{error}</p>}
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line px-3 py-2.5 sm:px-4">
-          <button type="button" onClick={onCancel} disabled={saving} className="kb-action-btn view">Cancel</button>
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-solid border-line px-3 py-2.5 sm:px-4">
+          <button type="button" onClick={onCancel} disabled={saving} className="crm-saas-btn-secondary px-3.5 py-2 text-sm cursor-pointer">Cancel</button>
           <button type="submit" disabled={saving || incomplete || !Object.keys(changes).length}
-            className="btn-primary flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold disabled:opacity-50">
+            className="btn-primary crm-saas-btn-primary flex items-center gap-1.5 px-3.5 py-2 text-sm font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
             {saving && <Loader2 size={15} className="spin" aria-hidden="true" />}
             {saving ? 'Updating…' : 'Update ' + pending.length + ' ' + docLabel}
           </button>
@@ -672,232 +672,213 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
   return (
     <div className="kb-workspace w-full min-w-0 p-3 sm:p-4 lg:p-5">
       <style>{`
-        .kb-toolbar {
-          display: flex;
-          flex-wrap: wrap;
-          align-items: center;
-          gap: .5rem;
-          padding: .625rem;
-          background: var(--bg-surface);
-          border: 1px solid var(--border-light);
-          border-radius: 12px;
-        }
-        .kb-toolbar-search { position: relative; flex: 2 1 12rem; min-width: 0; }
-        .kb-toolbar-branch, .kb-toolbar-channel { flex: 1 1 11rem; min-width: 0; }
-        .kb-input {
-          width: 100%;
-          min-height: 38px;
-          padding: .45rem .625rem;
-          border: 1px solid var(--border-light);
-          border-radius: 8px;
-          background: var(--bg-surface);
-          color: var(--text-primary);
-          font-size: .85rem;
-        }
-        .kb-input:focus-visible, .kb-workspace button:focus-visible {
-          outline: 2px solid var(--accent-color);
-          outline-offset: 2px;
-        }
-        .kb-workspace input[type='checkbox'] { accent-color: var(--accent-color); }
-        .kb-grid, .kb-bulk-fields { display: grid; gap: .75rem; }
-        .kb-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); }
-        .kb-bulk-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
-        .kb-card {
-          background: var(--bg-surface);
-          border: 1px solid var(--border-light);
-          border-radius: 16px;
-          overflow: hidden;
-          display: flex;
-          flex-direction: column;
-          min-width: 0;
-          transition: border-color 0.2s ease;
-          box-shadow: 0 1px 3px rgba(0,0,0,0.02), 0 1px 2px rgba(0,0,0,0.04);
-        }
-        .kb-card:hover, .kb-card-selected {
-          border-color: var(--accent-color);
-        }
-        .kb-icon-container {
-          padding: 0.6rem;
-          border-radius: 10px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-        .kb-icon-container.text {
-          background: rgba(37, 99, 235, 0.08);
-          color: #2563eb;
-        }
-        .kb-icon-container.url {
-          background: rgba(6, 182, 212, 0.08);
-          color: #06b6d4;
-        }
-        .kb-icon-container.pdf {
-          background: rgba(139, 92, 246, 0.08);
-          color: #8b5cf6;
-        }
-        .kb-badge {
-          font-size: 0.7rem;
-          font-weight: 600;
-          padding: 0.2rem 0.5rem;
-          border-radius: 6px;
-          text-transform: uppercase;
-          letter-spacing: 0.02em;
-        }
-        .kb-badge.text {
-          background: rgba(37, 99, 235, 0.08);
-          color: #2563eb;
-        }
-        .kb-badge.url {
-          background: rgba(6, 182, 212, 0.08);
-          color: #06b6d4;
-        }
-        .kb-badge.pdf {
-          background: rgba(139, 92, 246, 0.08);
-          color: #8b5cf6;
-        }
-        .kb-pulse-dot {
-          width: 8px;
-          height: 8px;
-          background-color: #10b981;
-          border-radius: 50%;
-          display: inline-block;
-          position: relative;
-        }
-        .kb-pulse-dot::after {
-          content: '';
-          position: absolute;
-          top: 0;
-          left: 0;
-          width: 100%;
-          height: 100%;
-          border-radius: 50%;
-          background-color: #10b981;
-          animation: kb-pulse 2s infinite ease-in-out;
-        }
-        @keyframes kb-pulse {
-          0% { transform: scale(1); opacity: 1; }
-          100% { transform: scale(2.5); opacity: 0; }
-        }
-        .kb-filter-tab {
-          background: none;
-          border: none;
-          padding: .375rem .65rem;
-          border-radius: 6px;
-          font-size: 0.85rem;
-          font-weight: 500;
-          color: var(--text-secondary);
-          cursor: pointer;
-          transition: all 0.2s ease;
-        }
-        .kb-filter-tab:hover {
-          color: var(--text-primary);
-        }
-        .kb-filter-tab.active {
-          background-color: var(--accent-color);
-          color: #ffffff !important;
-        }
-        .kb-action-btn {
-          display: flex;
-          align-items: center;
-          gap: 0.35rem;
-          padding: 0.45rem 0.85rem;
-          border-radius: 8px;
-          font-size: 0.8rem;
-          font-weight: 500;
-          cursor: pointer;
-          border: 1px solid transparent;
-          transition: all 0.2s ease;
-          background: transparent;
-        }
-        .kb-action-btn.view {
-          color: var(--text-secondary);
-          background: var(--bg-surface);
-          border-color: var(--border-light);
-        }
-        .kb-action-btn.view:hover {
-          color: var(--text-primary);
-          background: var(--bg-primary);
-          border-color: var(--text-secondary);
-        }
-        .kb-action-btn.edit {
-          color: #2563eb;
-          background: rgba(37, 99, 235, 0.05);
-        }
-        .kb-action-btn.edit:hover {
-          color: #ffffff;
-          background: #2563eb;
-        }
-        .kb-action-btn.delete {
-          color: #ef4444;
-          background: rgba(239, 68, 68, 0.05);
-          padding: 0.45rem 0.65rem;
-        }
-        .kb-action-btn.delete:hover {
-          color: #ffffff;
-          background: #ef4444;
-        }
-        .kb-modal-overlay {
-          position: fixed;
-          top: 0;
-          left: 0;
-          right: 0;
-          bottom: 0;
-          background-color: rgba(15, 23, 42, 0.6);
-          backdrop-filter: blur(6px);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          z-index: 1000;
-          padding: clamp(.5rem, 3vw, 1.25rem);
-          animation: kb-fadeIn 0.2s ease-out;
-        }
-        .kb-modal-content {
-          background: var(--bg-surface);
-          border: 1px solid var(--border-light);
-          border-radius: 16px;
-          box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
-          padding: clamp(.875rem, 3vw, 1.25rem);
-          width: 100%;
-          animation: kb-slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-        }
-        .kb-bulk-modal {
-          max-width: 42rem;
-          max-height: calc(100dvh - 2rem);
-          display: flex;
-          flex-direction: column;
-          padding: 0;
-          overflow: hidden;
-        }
-        .kb-bulk-body { min-height: 0; overflow-y: auto; }
-        .kb-selector-card {
-          border: 1.5px solid var(--border-light);
-          border-radius: 12px;
-          padding: 1rem;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          text-align: center;
-          cursor: pointer;
-          transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-          background: var(--bg-surface);
-        }
-        .kb-selector-card:hover {
-          border-color: var(--accent-color);
-          background: rgba(0, 0, 0, 0.01);
-          transform: translateY(-2px);
-        }
-        .kb-selector-card.active {
-          border-color: var(--accent-color);
-          background: rgba(37, 99, 235, 0.03);
-          box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
-        }
-        @keyframes kb-fadeIn {
-          from { opacity: 0; }
-          to { opacity: 1; }
-        }
-        @keyframes kb-slideUp {
-          from { transform: translateY(16px); opacity: 0; }
-          to { transform: translateY(0); opacity: 1; }
+        @layer components {
+          .kb-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: .5rem;
+            padding: .625rem;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-light);
+            border-radius: 14px;
+          }
+          .kb-toolbar-search { position: relative; flex: 2 1 12rem; min-width: 0; }
+          .kb-toolbar-branch, .kb-toolbar-channel { flex: 1 1 11rem; min-width: 0; }
+          .kb-input {
+            width: 100%;
+            min-height: 38px;
+            padding: .45rem .625rem;
+            border: 1px solid var(--border-light);
+            border-radius: 10px;
+            background: var(--bg-surface);
+            color: var(--text-primary);
+            font-size: .85rem;
+          }
+          .kb-input:focus-visible, .kb-workspace button:focus-visible {
+            outline: 2px solid var(--accent-color);
+            outline-offset: 2px;
+          }
+          .kb-workspace input[type='checkbox'] { accent-color: var(--accent-color); }
+          .kb-grid, .kb-bulk-fields { display: grid; gap: .75rem; }
+          .kb-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); }
+          .kb-bulk-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+          .kb-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-light);
+            border-radius: 16px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.02), 0 1px 2px rgba(0,0,0,0.04);
+          }
+          .kb-card:hover, .kb-card-selected {
+            border-color: var(--accent-color);
+          }
+          .kb-icon-container {
+            padding: 0.6rem;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+          }
+          .kb-icon-container.text {
+            background: rgba(37, 99, 235, 0.1);
+            color: #2563eb;
+          }
+          .kb-icon-container.url {
+            background: rgba(6, 182, 212, 0.1);
+            color: #06b6d4;
+          }
+          .kb-icon-container.pdf {
+            background: rgba(139, 92, 246, 0.1);
+            color: #8b5cf6;
+          }
+          .kb-badge {
+            font-size: 0.7rem;
+            font-weight: 600;
+            padding: 0.2rem 0.5rem;
+            border-radius: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.02em;
+          }
+          .kb-badge.text {
+            background: rgba(37, 99, 235, 0.1);
+            color: #2563eb;
+          }
+          .kb-badge.url {
+            background: rgba(6, 182, 212, 0.1);
+            color: #06b6d4;
+          }
+          .kb-badge.pdf {
+            background: rgba(139, 92, 246, 0.1);
+            color: #8b5cf6;
+          }
+          .kb-pulse-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+            position: relative;
+          }
+          .kb-pulse-dot::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background-color: currentColor;
+            animation: kb-pulse 2s infinite ease-in-out;
+          }
+          @keyframes kb-pulse {
+            0% { transform: scale(1); opacity: 0.85; }
+            100% { transform: scale(2.5); opacity: 0; }
+          }
+          .kb-filter-tab {
+            background: none;
+            border: none;
+            padding: .375rem .65rem;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: all 0.2s ease;
+          }
+          .kb-filter-tab:hover {
+            color: var(--text-primary);
+          }
+          .kb-filter-tab.active {
+            background-color: var(--accent-color);
+            color: #ffffff !important;
+          }
+          .kb-action-btn {
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+            padding: 0.45rem 0.85rem;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            cursor: pointer;
+            border: 1px solid transparent;
+            transition: all 0.2s ease;
+            background: transparent;
+          }
+          .kb-action-btn.view {
+            color: var(--text-secondary);
+            background: var(--bg-surface);
+            border-color: var(--border-light);
+          }
+          .kb-action-btn.view:hover {
+            color: var(--text-primary);
+            background: var(--bg-primary);
+            border-color: var(--text-secondary);
+          }
+          .kb-action-btn.edit {
+            color: #2563eb;
+            background: rgba(37, 99, 235, 0.08);
+          }
+          .kb-action-btn.edit:hover {
+            color: #ffffff;
+            background: #2563eb;
+          }
+          .kb-action-btn.delete {
+            color: #ef4444;
+            background: rgba(239, 68, 68, 0.08);
+            padding: 0.45rem 0.65rem;
+          }
+          .kb-action-btn.delete:hover {
+            color: #ffffff;
+            background: #ef4444;
+          }
+          .kb-modal-overlay {
+            animation: kb-fadeIn 0.2s ease-out;
+          }
+          .kb-bulk-modal {
+            max-width: 42rem;
+            max-height: calc(100dvh - 2rem);
+            display: flex;
+            flex-direction: column;
+            padding: 0;
+            overflow: hidden;
+            animation: kb-slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+          }
+          .kb-bulk-body { min-height: 0; overflow-y: auto; }
+          .kb-selector-card {
+            border: 1.5px solid var(--border-light);
+            border-radius: 12px;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            background: var(--bg-surface);
+          }
+          .kb-selector-card:hover {
+            border-color: var(--accent-color);
+            background: var(--spc-raised, var(--bg-primary));
+            transform: translateY(-1px);
+          }
+          .kb-selector-card.active {
+            border-color: var(--accent-color);
+            background: rgba(37, 99, 235, 0.06);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+          }
+          @keyframes kb-fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+          }
+          @keyframes kb-slideUp {
+            from { transform: translateY(16px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+          }
         }
       `}</style>
 
@@ -915,19 +896,19 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
             )}
           </div>
           <button type="button" onClick={() => { resetForm(); setIsModalOpen(true); }}
-            className="btn-primary flex shrink-0 items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold">
+            className="btn-primary crm-saas-btn-primary flex shrink-0 items-center gap-2 px-3.5 py-2 text-sm font-semibold cursor-pointer">
             <Plus size={16} aria-hidden="true" /> Add Knowledge
           </button>
         </header>
 
         {!loading && documents.length > 0 && (
           <section aria-label="Document filters" className="mb-3">
-            <div className="kb-toolbar">
+            <div className="kb-toolbar crm-saas-card">
               <div className="kb-toolbar-search">
                 <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
                 <input ref={searchInput} type="search" aria-label="Search documents" placeholder="Search documents"
                   value={searchQuery} onChange={event => changeFilter(setSearchQuery, event.target.value)}
-                  className="kb-input" style={{ paddingInlineStart: '2.15rem' }} />
+                  className="crm-saas-input w-full min-h-[38px] py-1.5 pr-2.5 pl-9 text-sm" />
               </div>
               {branchFilterOptions.length > 0 && (
                 <div className="kb-toolbar-branch">
@@ -937,7 +918,7 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
                 </div>
               )}
               <div className="kb-toolbar-channel">
-                <select aria-label="Filter by AI channel" className="kb-input" value={channelFilter}
+                <select aria-label="Filter by AI channel" className="crm-saas-input w-full min-h-[38px] px-2.5 py-1.5 text-sm" value={channelFilter}
                   onChange={event => changeFilter(setChannelFilter, event.target.value)}>
                   <option value="all">All Channels</option>
                   <option value="voice_approved">External Voice Approved</option>
@@ -946,26 +927,26 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
               </div>
               {canBulkUpdate && (
                 <button ref={bulkButton} type="button" disabled={!selectedDocuments.length}
-                  onClick={() => setBulkOpen(true)} className="btn-primary flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold disabled:opacity-50">
+                  onClick={() => setBulkOpen(true)} className="btn-primary crm-saas-btn-primary flex shrink-0 items-center gap-2 px-3.5 py-2 text-sm font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
                   <Edit3 size={15} aria-hidden="true" /> Bulk Update
                 </button>
               )}
             </div>
 
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-              <div role="group" aria-label="Document type" className="flex max-w-full flex-wrap gap-0.5">
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+              <div role="group" aria-label="Document type" className="crm-saas-pill-track max-w-full flex-wrap">
                 {TYPE_OPTIONS.map(({ id, label }, index) => (
                   <button key={id} type="button" aria-pressed={activeFilterTab === id}
                     onClick={() => changeFilter(setActiveFilterTab, id)}
-                    className={'kb-filter-tab' + (activeFilterTab === id ? ' active' : '')}>
+                    className={'kb-filter-tab border-0' + (activeFilterTab === id ? ' active' : '')}>
                     {label} <span className="tabular-nums opacity-80">{[totalCount, textCount, urlCount, pdfCount][index]}</span>
                   </button>
                 ))}
               </div>
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted tabular-nums">
                 {canBulkUpdate && filteredDocuments.length > 0 ? (
                   <>
-                    <button type="button" className="font-semibold text-accent" onClick={() => {
+                    <button type="button" className="border-0 bg-transparent p-0 font-semibold text-accent cursor-pointer disabled:opacity-50 disabled:cursor-default" onClick={() => {
                       setSelectedIds(new Set(filteredDocuments.map(doc => doc.id)));
                       setBulkResult('');
                     }} disabled={allMatchingSelected}>
@@ -973,7 +954,7 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
                     </button>
                     <span role="status">{selectedDocuments.length} selected</span>
                     {selectedDocuments.length > 0 && (
-                      <button type="button" className="underline" onClick={() => setSelectedIds(new Set())}>Clear selection</button>
+                      <button type="button" className="border-0 bg-transparent p-0 text-muted hover:text-ink underline cursor-pointer" onClick={() => setSelectedIds(new Set())}>Clear selection</button>
                     )}
                   </>
                 ) : <span>{filteredDocuments.length} matching</span>}
@@ -984,9 +965,9 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
 
         {bulkResult && <p role="status" className="mt-0 mb-2 text-sm text-ink">{bulkResult}</p>}
         {loadError && (
-          <div role="alert" className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface p-2.5 text-sm text-ink">
+          <div role="alert" className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-solid border-red-500/30 bg-red-500/10 p-3 text-sm text-ink">
             {loadError}
-            <button type="button" className="font-semibold text-accent" onClick={() => fetchDocuments()}>Retry</button>
+            <button type="button" className="border-0 bg-transparent p-0 font-semibold text-accent cursor-pointer" onClick={() => fetchDocuments()}>Retry</button>
           </div>
         )}
 
@@ -994,16 +975,16 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
       {loading ? (
         <PremiumProgressLoader message="Loading Knowledge Base" active={loading} />
       ) : documents.length === 0 ? (
-        !loadError && <div className="rounded-xl border border-dashed border-line bg-surface px-3 py-6 text-center">
-          <Database size={22} className="mx-auto mb-2 text-accent" aria-hidden="true" />
+        !loadError && <div className="crm-saas-card border-dashed px-4 py-8 text-center">
+          <Database size={24} className="mx-auto mb-2 text-accent" aria-hidden="true" />
           <h2 className="m-0 text-sm font-semibold text-ink">No knowledge documents yet</h2>
           <p className="mt-1 mb-0 text-xs text-muted">Add text, a website link, or a PDF to get started.</p>
         </div>
       ) : filteredDocuments.length === 0 ? (
-        <div className="rounded-xl border border-line bg-surface px-3 py-6 text-center">
-          <Search size={22} className="mx-auto mb-2 text-muted" aria-hidden="true" />
+        <div className="crm-saas-card px-4 py-8 text-center">
+          <Search size={24} className="mx-auto mb-2 text-muted" aria-hidden="true" />
           <h2 className="m-0 text-sm font-semibold text-ink">No matching documents</h2>
-          <button type="button" className="mt-1 text-xs font-semibold text-accent" onClick={() => {
+          <button type="button" className="border-0 bg-transparent p-0 mt-1.5 text-xs font-semibold text-accent cursor-pointer" onClick={() => {
             setSearchQuery('');
             setActiveBranchFilter('all');
             setChannelFilter('all');
@@ -1019,11 +1000,11 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
             const status = doc.isActive === false ? 'Inactive' : doc.indexingStatus === 'pending' ? 'Pending Index' : 'Indexed & Active';
             const type = doc.type === 'url' ? 'Link' : doc.type === 'pdf' ? 'PDF' : 'Text';
             return (
-              <article key={doc.id} className={'kb-card' + (selected ? ' kb-card-selected' : '')}>
+              <article key={doc.id} className={'kb-card crm-saas-card-interactive' + (selected ? ' kb-card-selected' : '')}>
                 <div className="flex items-start gap-2.5 px-3 pt-3">
                   {canBulkUpdate && (
                     <input type="checkbox" aria-label={'Select ' + doc.title}
-                      className="mt-1 h-4 w-4 shrink-0" checked={selected}
+                      className="mt-1 h-4 w-4 shrink-0 cursor-pointer" checked={selected}
                       onChange={event => toggleDocument(doc.id, event.target.checked)} />
                   )}
                   <div className={'kb-icon-container shrink-0 ' + doc.type}>
@@ -1048,23 +1029,23 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
                   </div>
                   <div className="flex flex-wrap items-center gap-1">
                     <span className="font-medium text-ink">{CATEGORY_OPTIONS.find(category => category.id === doc.category)?.label || 'General Info'}</span>
-                    <span className={'inline-flex items-center gap-1 rounded border border-line px-1.5 py-0.5 ' + (voiceApproved ? 'text-emerald-700 dark:text-emerald-400' : 'text-muted')}>
+                    <span className={'inline-flex items-center gap-1 rounded border border-solid border-line px-1.5 py-0.5 ' + (voiceApproved ? 'text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/30' : 'text-muted')}>
                       {voiceApproved && <PhoneCall size={11} aria-hidden="true" />}
                       {voiceApproved ? 'Voice Approved' : 'Voice Blocked'}
                     </span>
                   </div>
                   <div className="flex flex-wrap gap-1">
                     {(doc.allowedChannels || []).map(channel => (
-                      <span key={channel} className="rounded border border-line px-1.5 py-0.5 text-muted">
+                      <span key={channel} className="rounded border border-solid border-line bg-raised px-1.5 py-0.5 text-muted">
                         {CHANNEL_OPTIONS.find(option => option.id === channel)?.label || channel}
                       </span>
                     ))}
                   </div>
                 </div>
 
-                <div className="mt-auto flex flex-wrap items-center justify-between gap-1.5 border-t border-line px-3 py-1.5">
+                <div className="mt-auto flex flex-wrap items-center justify-between gap-1.5 border-t border-solid border-line px-3 py-2">
                   <span className="flex items-center gap-1.5 text-xs text-muted">
-                    <span className="kb-pulse-dot" style={{ backgroundColor: doc.isActive === false ? '#dc2626' : status === 'Pending Index' ? '#d97706' : '#059669' }} />
+                    <span className={`kb-pulse-dot ${doc.isActive === false ? 'bg-red-600 text-red-600' : status === 'Pending Index' ? 'bg-amber-600 text-amber-600' : 'bg-emerald-600 text-emerald-600'}`} />
                     {status}
                   </span>
                   <div className="ml-auto flex flex-wrap gap-1">
@@ -1087,33 +1068,34 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
 
       {/* View Modal */}
       {isViewModalOpen && viewingDoc && (
-        <div className="kb-modal-overlay">
-          <div className="kb-modal-content" style={{ maxWidth: '800px', maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <div className={`kb-icon-container ${viewingDoc.type}`} style={{ padding: '0.5rem' }}>
+        <div className="kb-modal-overlay crm-saas-modal-backdrop z-[1000]">
+          <div className="crm-saas-modal w-full max-w-[800px] max-h-[90vh] flex flex-col p-5 sm:p-6">
+            <div className="flex justify-between items-center mb-5 gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className={`kb-icon-container shrink-0 p-2 ${viewingDoc.type}`}>
                   {viewingDoc.type === 'url' ? <Globe size={18} /> : viewingDoc.type === 'pdf' ? <File size={18} /> : <FileText size={18} />}
                 </div>
-                <h3 style={{ margin: 0, fontSize: '1.3rem', fontWeight: 600, color: 'var(--text-primary)' }}>{viewingDoc.title}</h3>
+                <h3 className="m-0 text-lg font-semibold text-ink truncate">{viewingDoc.title}</h3>
               </div>
-              <button onClick={() => setIsViewModalOpen(false)} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'var(--text-secondary)' }}>×</button>
+              <button type="button" onClick={() => setIsViewModalOpen(false)} className="border-0 bg-transparent text-2xl leading-none cursor-pointer text-muted hover:text-ink p-1">×</button>
             </div>
             
-            <div style={{ overflowY: 'auto', flex: 1, padding: '1.25rem', background: 'var(--bg-primary)', borderRadius: '10px', border: '1px solid var(--border-light)', whiteSpace: 'pre-wrap', fontFamily: 'inherit', fontSize: '0.9rem', lineHeight: '1.55', color: 'var(--text-primary)' }}>
-              {viewingDoc.content ? viewingDoc.content : <div style={{display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-secondary)'}}><Loader2 size={16} className="spin"/> Loading content...</div>}
+            <div className="overflow-y-auto flex-1 p-5 bg-canvas rounded-xl border border-solid border-line whitespace-pre-wrap font-inherit text-sm leading-relaxed text-ink">
+              {viewingDoc.content ? viewingDoc.content : <div className="flex items-center gap-2 text-muted"><Loader2 size={16} className="spin" /> Loading content...</div>}
             </div>
 
-            <div style={{ marginTop: '1.5rem', display: 'flex', justifyContent: 'flex-end', gap: '1rem', paddingTop: '1.25rem', borderTop: '1px solid var(--border-light)' }}>
+            <div className="mt-5 flex justify-end gap-3 pt-4 border-t border-solid border-line">
               <button 
+                type="button"
                 onClick={() => setIsViewModalOpen(false)} 
-                style={{ padding: '0.5rem 1.25rem', background: 'transparent', border: '1px solid var(--border-light)', borderRadius: '8px', cursor: 'pointer', fontSize: '0.9rem', color: 'var(--text-primary)' }}
+                className="crm-saas-btn-secondary px-4 py-2 text-sm cursor-pointer"
               >
                 Close
               </button>
               <button 
+                type="button"
                 onClick={() => { setIsViewModalOpen(false); openEditModal(viewingDoc); }} 
-                className="btn-primary" 
-                style={{ padding: '0.5rem 1.5rem', borderRadius: '8px', fontSize: '0.9rem' }}
+                className="btn-primary crm-saas-btn-primary px-5 py-2 text-sm cursor-pointer"
               >
                 Edit Content
               </button>
@@ -1124,29 +1106,29 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
 
       {/* Add/Edit Modal */}
       {isModalOpen && (
-        <div className="kb-modal-overlay">
-          <div className="kb-modal-content" style={{ maxWidth: '600px', maxHeight: '90vh', overflowY: 'auto' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', pb: '1rem', borderBottom: '1px solid var(--border-light)' }}>
-              <h3 style={{ margin: 0, fontSize: '1.3rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+        <div className="kb-modal-overlay crm-saas-modal-backdrop z-[1000]">
+          <div className="crm-saas-modal w-full max-w-[600px] max-h-[90vh] overflow-y-auto p-5 sm:p-6">
+            <div className="flex justify-between items-center mb-5 pb-3.5 border-b border-solid border-line">
+              <h3 className="m-0 text-lg font-semibold text-ink">
                 {editingDoc ? 'Edit Document' : 'Add Knowledge Document'}
               </h3>
-              <button onClick={() => { setIsModalOpen(false); resetForm(); }} disabled={savingDoc} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'var(--text-secondary)' }}>×</button>
+              <button type="button" onClick={() => { setIsModalOpen(false); resetForm(); }} disabled={savingDoc} className="border-0 bg-transparent text-2xl leading-none cursor-pointer text-muted hover:text-ink p-1 disabled:opacity-50">×</button>
             </div>
             
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            <div className="flex flex-col gap-5">
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.5rem', color: 'var(--text-primary)' }}>Document Title</label>
+                <label className="block text-sm font-semibold mb-2 text-ink">Document Title</label>
                 <input 
                   type="text" 
                   value={docTitle} 
                   onChange={e => setDocTitle(e.target.value)}
                   placeholder="e.g. Sales Script 2026, Company Policy"
-                  style={{ width: '100%', padding: '0.65rem 1rem', borderRadius: '8px', border: '1px solid var(--border-light)', outline: 'none', fontSize: '0.9rem' }} 
+                  className="crm-saas-input w-full px-3.5 py-2.5 text-sm" 
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.5rem', color: 'var(--text-primary)' }}>
+                <label className="block text-sm font-semibold mb-2 text-ink">
                   Target Company / Branch
                 </label>
                 {activeBranches.length ? (
@@ -1158,7 +1140,7 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
                     {branchLabel(selectedBranch, branches)}
                     {!isAllBranches(selectedBranch) && (
-                      <button type="button" className="font-semibold text-accent" onClick={() => setSelectedBranch('all')}>
+                      <button type="button" className="border-0 bg-transparent p-0 font-semibold text-accent cursor-pointer" onClick={() => setSelectedBranch('all')}>
                         Use All Branches
                       </button>
                     )}
@@ -1167,36 +1149,34 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.5rem', color: 'var(--text-primary)' }}>Document Visibility</label>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <label className="block text-sm font-semibold mb-2 text-ink">Document Visibility</label>
+                <div className="grid grid-cols-2 gap-3">
                   <div 
                     onClick={() => handleVisibilityChange('internal')}
-                    className={`kb-selector-card ${docVisibility === 'internal' ? 'active' : ''}`}
-                    style={{ padding: '0.75rem', display: 'flex', flexDirection: 'row', alignItems: 'center', gap: '0.5rem', justifyContent: 'center' }}
+                    className={`kb-selector-card p-3 flex-row items-center gap-2 justify-center ${docVisibility === 'internal' ? 'active' : ''}`}
                   >
-                    <Eye size={18} style={{ color: 'var(--text-secondary)' }} />
-                    <div style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-primary)' }}>Internal</div>
+                    <Eye size={18} className="text-muted" />
+                    <div className="font-semibold text-sm text-ink">Internal</div>
                   </div>
                   <div 
                     onClick={() => handleVisibilityChange('public')}
-                    className={`kb-selector-card ${docVisibility === 'public' ? 'active' : ''}`}
-                    style={{ padding: '0.75rem', display: 'flex', flexDirection: 'row', alignItems: 'center', gap: '0.5rem', justifyContent: 'center' }}
+                    className={`kb-selector-card p-3 flex-row items-center gap-2 justify-center ${docVisibility === 'public' ? 'active' : ''}`}
                   >
-                    <Globe size={18} style={{ color: '#10b981' }} />
-                    <div style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-primary)' }}>Public</div>
+                    <Globe size={18} className="text-emerald-500" />
+                    <div className="font-semibold text-sm text-ink">Public</div>
                   </div>
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.4rem', color: 'var(--text-primary)' }}>
-                    <Tag size={13} style={{ display: 'inline', marginRight: '0.3rem' }} /> Knowledge Category
+                  <label className="block text-sm font-semibold mb-1.5 text-ink">
+                    <Tag size={13} className="inline mr-1 align-middle" /> Knowledge Category
                   </label>
                   <select
                     value={docCategory}
                     onChange={e => setDocCategory(e.target.value)}
-                    style={{ width: '100%', padding: '0.6rem 0.8rem', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.85rem' }}
+                    className="crm-saas-input w-full px-3 py-2 text-sm"
                   >
                     {CATEGORY_OPTIONS.map(cat => (
                       <option key={cat.id} value={cat.id}>{cat.label}</option>
@@ -1205,10 +1185,10 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.4rem', color: 'var(--text-primary)' }}>
-                    <Power size={13} style={{ display: 'inline', marginRight: '0.3rem' }} /> Retrieval Status
+                  <label className="block text-sm font-semibold mb-1.5 text-ink">
+                    <Power size={13} className="inline mr-1 align-middle" /> Retrieval Status
                   </label>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.58rem 0.8rem', borderRadius: '8px', border: '1px solid var(--border-light)', cursor: 'pointer', fontSize: '0.85rem' }}>
+                  <label className="flex items-center gap-2 px-3 py-2 rounded-xl border border-solid border-line bg-surface cursor-pointer text-sm text-ink">
                     <input type="checkbox" checked={docIsActive} onChange={e => setDocIsActive(e.target.checked)} />
                     <span>{docIsActive ? 'Active for Retrieval' : 'Disabled / Paused'}</span>
                   </label>
@@ -1216,29 +1196,25 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.45rem', color: 'var(--text-primary)' }}>
+                <label className="block text-sm font-semibold mb-2 text-ink">
                   Allowed AI Channels
                 </label>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))', gap: '0.5rem' }}>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(165px,1fr))] gap-2">
                   {CHANNEL_OPTIONS.map(ch => {
                     const disabled = docVisibility !== 'public' && ch.id !== 'ai_assistant_chat';
                     const checked = docAllowedChannels.includes(ch.id);
                     return (
                       <label
                         key={ch.id}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.45rem',
-                          padding: '0.5rem 0.65rem',
-                          borderRadius: '8px',
-                          border: `1px solid ${checked ? 'var(--accent-color)' : 'var(--border-light)'}`,
-                          background: disabled ? 'rgba(148, 163, 184, 0.08)' : checked ? 'rgba(37, 99, 235, 0.06)' : 'var(--bg-surface)',
-                          opacity: disabled ? 0.55 : 1,
-                          cursor: disabled ? 'not-allowed' : 'pointer',
-                          fontSize: '0.8rem',
-                          fontWeight: 500
-                        }}
+                        className={`flex items-center gap-2 px-2.5 py-2 rounded-lg border border-solid text-xs font-medium transition ${
+                          checked ? 'border-accent' : 'border-line'
+                        } ${
+                          disabled
+                            ? 'bg-raised opacity-55 cursor-not-allowed'
+                            : checked
+                              ? 'bg-blue-500/10 cursor-pointer'
+                              : 'bg-surface cursor-pointer hover:bg-raised'
+                        }`}
                       >
                         <input
                           type="checkbox"
@@ -1252,34 +1228,38 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
                   })}
                 </div>
                 {docVisibility !== 'public' && (
-                  <p style={{ fontSize: '0.74rem', color: '#b45309', marginTop: '0.35rem', marginBottom: 0 }}>
+                  <p className="text-xs text-amber-700 dark:text-amber-400 mt-1.5 mb-0">
                     Internal documents are restricted to internal AI Assistant Chat only and cannot be exposed to external callers or public chatbots.
                   </p>
                 )}
               </div>
 
-              <div style={{ padding: '0.75rem 0.9rem', borderRadius: '10px', border: '1px solid var(--border-light)', background: docExternalVoiceApproved && docVisibility === 'public' ? 'rgba(16, 185, 129, 0.06)' : 'rgba(245, 158, 11, 0.06)' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', cursor: docVisibility === 'public' ? 'pointer' : 'not-allowed', fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-primary)' }}>
+              <div className={`px-3.5 py-3 rounded-xl border border-solid ${
+                docExternalVoiceApproved && docVisibility === 'public'
+                  ? 'border-emerald-500/30 bg-emerald-500/10'
+                  : 'border-amber-500/30 bg-amber-500/10'
+              }`}>
+                <label className={`flex items-center gap-2 font-semibold text-sm text-ink ${docVisibility === 'public' ? 'cursor-pointer' : 'cursor-not-allowed'}`}>
                   <input
                     type="checkbox"
                     checked={docVisibility === 'public' && docExternalVoiceApproved}
                     disabled={docVisibility !== 'public'}
                     onChange={e => setDocExternalVoiceApproved(e.target.checked)}
                   />
-                  <ShieldAlert size={16} color={docExternalVoiceApproved && docVisibility === 'public' ? '#047857' : '#d97706'} />
+                  <ShieldAlert size={16} className={docExternalVoiceApproved && docVisibility === 'public' ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'} />
                   <span>Explicitly Approve for External AI Voice Calls</span>
                 </label>
-                <p style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', margin: '0.3rem 0 0 1.55rem' }}>
+                <p className="text-xs text-muted mt-1 mb-0 ml-6">
                   Required before AI Incoming Calls, AI Outgoing Calls, or AI Campaigns can speak answers from this document.
                 </p>
               </div>
 
               {tenantProducts.length > 0 && (
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.4rem', color: 'var(--text-primary)' }}>
-                    <Package size={13} style={{ display: 'inline', marginRight: '0.3rem' }} /> Linked Products (Optional — for Product-Specific Voice Agents)
+                  <label className="block text-sm font-semibold mb-1.5 text-ink">
+                    <Package size={13} className="inline mr-1 align-middle" /> Linked Products (Optional — for Product-Specific Voice Agents)
                   </label>
-                  <div style={{ maxHeight: '110px', overflowY: 'auto', border: '1px solid var(--border-light)', borderRadius: '8px', padding: '0.45rem', display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+                  <div className="max-h-[110px] overflow-y-auto border border-solid border-line rounded-xl p-2 flex flex-wrap gap-1.5 bg-canvas">
                     {tenantProducts.slice(0, 80).map(prod => {
                       const pid = String(prod.id);
                       const active = docProductIds.includes(pid);
@@ -1288,15 +1268,11 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
                           key={pid}
                           type="button"
                           onClick={() => setDocProductIds(prev => prev.includes(pid) ? prev.filter(x => x !== pid) : [...prev, pid])}
-                          style={{
-                            fontSize: '0.74rem',
-                            padding: '0.25rem 0.55rem',
-                            borderRadius: '6px',
-                            border: `1px solid ${active ? 'var(--accent-color)' : 'var(--border-light)'}`,
-                            background: active ? 'rgba(37, 99, 235, 0.1)' : 'var(--bg-surface)',
-                            color: active ? 'var(--accent-color)' : 'var(--text-secondary)',
-                            cursor: 'pointer'
-                          }}
+                          className={`text-xs px-2.5 py-1 rounded-md border border-solid cursor-pointer transition ${
+                            active
+                              ? 'border-accent bg-blue-500/12 text-accent font-semibold'
+                              : 'border-line bg-surface text-muted hover:text-ink'
+                          }`}
                         >
                           {prod.name}{prod.sku ? ` (${prod.sku})` : ''}
                         </button>
@@ -1308,31 +1284,31 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
 
               {!editingDoc && (
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.75rem', color: 'var(--text-primary)' }}>Source Type</label>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.75rem' }}>
+                  <label className="block text-sm font-semibold mb-2.5 text-ink">Source Type</label>
+                  <div className="grid grid-cols-3 gap-3">
                     <div 
                       onClick={() => setDocType('text')}
                       className={`kb-selector-card ${docType === 'text' ? 'active' : ''}`}
                     >
-                      <FileText size={24} style={{ color: '#2563eb', marginBottom: '0.5rem' }} />
-                      <div style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-primary)' }}>Manual Text</div>
-                      <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>Paste rules directly</div>
+                      <FileText size={24} className="text-blue-600 dark:text-blue-400 mb-2" />
+                      <div className="font-semibold text-sm text-ink">Manual Text</div>
+                      <div className="text-[11px] text-muted mt-1">Paste rules directly</div>
                     </div>
                     <div 
                       onClick={() => setDocType('url')}
                       className={`kb-selector-card ${docType === 'url' ? 'active' : ''}`}
                     >
-                      <Globe size={24} style={{ color: '#06b6d4', marginBottom: '0.5rem' }} />
-                      <div style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-primary)' }}>Website URL</div>
-                      <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>Scrape web content</div>
+                      <Globe size={24} className="text-cyan-600 dark:text-cyan-400 mb-2" />
+                      <div className="font-semibold text-sm text-ink">Website URL</div>
+                      <div className="text-[11px] text-muted mt-1">Scrape web content</div>
                     </div>
                     <div 
                       onClick={() => setDocType('pdf')}
                       className={`kb-selector-card ${docType === 'pdf' ? 'active' : ''}`}
                     >
-                      <File size={24} style={{ color: '#8b5cf6', marginBottom: '0.5rem' }} />
-                      <div style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-primary)' }}>PDF Upload</div>
-                      <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>Extract PDF content</div>
+                      <File size={24} className="text-violet-600 dark:text-violet-400 mb-2" />
+                      <div className="font-semibold text-sm text-ink">PDF Upload</div>
+                      <div className="text-[11px] text-muted mt-1">Extract PDF content</div>
                     </div>
                   </div>
                 </div>
@@ -1340,8 +1316,8 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
 
               {/* Notice when editing documents */}
               {editingDoc && (
-                <div style={{ padding: '0.75rem 1rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', fontSize: '0.8rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <Database size={16} />
+                <div className="px-3.5 py-3 bg-canvas border border-solid border-line rounded-xl text-xs text-muted flex items-center gap-2">
+                  <Database size={16} className="shrink-0" />
                   <span>
                     Editing <strong>{docType.toUpperCase()}</strong> type document. Edit the title and actual text contents below.
                   </span>
@@ -1351,14 +1327,14 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
               {/* Type specific fields */}
               {(docType === 'text' || editingDoc) && (
                 <div>
-                  <label htmlFor="kb-document-text" style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.5rem', color: 'var(--text-primary)' }}>Knowledge Text / Rules</label>
+                  <label htmlFor="kb-document-text" className="block text-sm font-semibold mb-2 text-ink">Knowledge Text / Rules</label>
                   {editContentState === 'loading' && (
                     <p role="status" className="mt-0 mb-2 text-sm text-muted">Loading knowledge text…</p>
                   )}
                   {editContentState === 'error' && (
                     <p role="alert" className="mt-0 mb-2 text-sm text-ink">
                       Could not load the saved knowledge text.{' '}
-                      <button type="button" className="font-semibold text-accent" onClick={() => loadEditContent(editingDoc)}>Retry</button>
+                      <button type="button" className="border-0 bg-transparent p-0 font-semibold text-accent cursor-pointer" onClick={() => loadEditContent(editingDoc)}>Retry</button>
                     </p>
                   )}
                   <textarea 
@@ -1367,56 +1343,57 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
                     disabled={editContentState !== 'ready' || savingDoc}
                     onChange={e => setDocContent(e.target.value)}
                     placeholder="Paste your text content here. The AI will read this to answer queries..."
-                    style={{ width: '100%', padding: '0.75rem 1rem', borderRadius: '8px', border: '1px solid var(--border-light)', minHeight: '200px', resize: 'vertical', fontFamily: 'inherit', fontSize: '0.9rem', lineHeight: 1.5, outline: 'none' }} 
+                    className="crm-saas-input w-full px-3.5 py-3 min-h-[200px] resize-y font-inherit text-sm leading-relaxed" 
                   />
                 </div>
               )}
 
               {!editingDoc && docType === 'url' && (
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.5rem', color: 'var(--text-primary)' }}>Website URL</label>
+                  <label className="block text-sm font-semibold mb-2 text-ink">Website URL</label>
                   <input 
                     type="url" 
                     value={docUrl} 
                     onChange={e => setDocUrl(e.target.value)}
                     placeholder="https://example.com/about-us"
-                    style={{ width: '100%', padding: '0.65rem 1rem', borderRadius: '8px', border: '1px solid var(--border-light)', outline: 'none', fontSize: '0.9rem' }} 
+                    className="crm-saas-input w-full px-3.5 py-2.5 text-sm" 
                   />
-                  <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.5rem', lineHeight: 1.3 }}>The system will automatically scrape text from this URL and index it for your AI assistant.</p>
+                  <p className="text-xs text-muted mt-2 mb-0 leading-snug">The system will automatically scrape text from this URL and index it for your AI assistant.</p>
                 </div>
               )}
 
               {!editingDoc && docType === 'pdf' && (
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.5rem', color: 'var(--text-primary)' }}>Upload PDF File</label>
-                  <div style={{ position: 'relative' }}>
+                  <label className="block text-sm font-semibold mb-2 text-ink">Upload PDF File</label>
+                  <div className="relative">
                     <input 
                       type="file" 
                       accept=".pdf"
                       onChange={e => setDocFile(e.target.files[0])}
-                      style={{ width: '100%', padding: '0.65rem 1rem', borderRadius: '8px', border: '1px solid var(--border-light)', outline: 'none', fontSize: '0.9rem' }} 
+                      className="crm-saas-input w-full px-3.5 py-2.5 text-sm" 
                     />
                   </div>
-                  <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.5rem', lineHeight: 1.3 }}>Upload a PDF containing your company rules, catalog descriptions or pamphlets.</p>
+                  <p className="text-xs text-muted mt-2 mb-0 leading-snug">Upload a PDF containing your company rules, catalog descriptions or pamphlets.</p>
                 </div>
               )}
             </div>
 
-            <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end', marginTop: '2rem', paddingTop: '1.5rem', borderTop: '1px solid var(--border-light)' }}>
+            <div className="flex gap-3 justify-end mt-6 pt-5 border-t border-solid border-line">
               <button 
+                type="button"
                 onClick={() => { setIsModalOpen(false); resetForm(); }}
                 disabled={savingDoc}
-                style={{ padding: '0.55rem 1.25rem', background: 'transparent', border: '1px solid var(--border-light)', borderRadius: '8px', cursor: 'pointer', fontSize: '0.9rem', color: 'var(--text-primary)' }}
+                className="crm-saas-btn-secondary px-4 py-2 text-sm cursor-pointer disabled:opacity-50"
               >
                 Cancel
               </button>
               <button 
+                type="button"
                 onClick={handleSaveDocument}
                 disabled={savingDoc || (Boolean(editingDoc) && editContentState !== 'ready')}
-                className="btn-primary"
-                style={{ padding: '0.55rem 1.5rem', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.9rem' }}
+                className="btn-primary crm-saas-btn-primary px-5 py-2 flex items-center gap-2 text-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {savingDoc ? <><Loader2 size={16} className="spin"/> Saving...</> : editingDoc ? 'Update Knowledge' : 'Save Knowledge'}
+                {savingDoc ? <><Loader2 size={16} className="spin" /> Saving...</> : editingDoc ? 'Update Knowledge' : 'Save Knowledge'}
               </button>
             </div>
           </div>

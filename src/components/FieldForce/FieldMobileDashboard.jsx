@@ -15,6 +15,11 @@ import {
 import { getPublishedForms } from '@/app/actions/fieldFormStudio';
 import { punchIn, punchOut } from '@/app/actions/attendance';
 import { canPerformOfflineAction, enqueueOfflineAction, showSyncToast } from '@/utils/offlineSync';
+import {
+  checkAttendancePlatformAccess,
+  resolveAttendancePunchGps,
+  openNativeAttendanceSettings
+} from '@/utils/geoAttendance';
 import { burnWatermarkOnPhoto } from '@/utils/cameraWatermark';
 import { queueOfflineAction, getPendingQueue, syncOfflineQueue, isOnline } from '@/utils/offlineLocationVault';
 import LeadFormModal from '@/components/LeadFormModal';
@@ -168,6 +173,7 @@ export default function FieldMobileDashboard({
     inTime: null,
     outTime: null,
   });
+  const [accessPolicy, setAccessPolicy] = useState(null);
 
   const [tasks, setTasks] = useState([]);
   const [loadingTasks, setLoadingTasks] = useState(true);
@@ -594,8 +600,13 @@ export default function FieldMobileDashboard({
           })
         });
         const json = await apiRes.json().catch(() => null);
-        if (apiRes.ok && json?.success && json.attendance) {
-          res = json.attendance;
+        if (apiRes.ok && json?.success) {
+          if (json.accessPolicy) {
+            setAccessPolicy(json.accessPolicy);
+          }
+          if (json.attendance) {
+            res = json.attendance;
+          }
         }
       } catch {
         // Fallback smoothly to server action below
@@ -737,6 +748,9 @@ export default function FieldMobileDashboard({
               setSelectedFormId(prev => prev || snap.forms[0].id);
             }
           }
+          if (snap?.accessPolicy && typeof snap.accessPolicy === 'object') {
+            setAccessPolicy(snap.accessPolicy);
+          }
         }
       } catch {}
 
@@ -764,6 +778,9 @@ export default function FieldMobileDashboard({
         const json = await apiRes.json().catch(() => null);
         if (!active) return;
         if (apiRes.ok && json?.success) {
+          if (json.accessPolicy) {
+            setAccessPolicy(json.accessPolicy);
+          }
           if (json.attendance) {
             applyAttendancePayload(json.attendance, { persist: true });
           } else {
@@ -786,6 +803,7 @@ export default function FieldMobileDashboard({
                 tasks: nextTasks,
                 completedVisits: nextVisits,
                 forms: nextForms,
+                accessPolicy: json.accessPolicy || null,
                 syncedAt: json.syncedAt || new Date().toISOString(),
               })
             );
@@ -1080,36 +1098,72 @@ export default function FieldMobileDashboard({
     setIsPunchingAttendance(true);
     setPunchFeedback(null);
 
-    // 1. Resolve live GPS coordinates quickly (reuse active fix or poll with 6s cap)
-    let resolvedLat = userLat;
-    let resolvedLng = userLng;
-    if ((resolvedLat == null || resolvedLng == null) && typeof navigator !== 'undefined' && navigator.geolocation) {
+    // 1. Resolve user's exact Smart Attendance platform matrix & 3-tier GPS policy
+    let effectivePolicyObj = accessPolicy;
+    if (!effectivePolicyObj && typeof navigator !== 'undefined' && navigator.onLine !== false) {
       try {
-        const pos = await new Promise((resolve, reject) => {
-          navigator.geolocation.getCurrentPosition(resolve, reject, {
-            enableHighAccuracy: true,
-            timeout: 6000,
-            maximumAge: 15000
-          });
+        const apiRes = await fetch('/api/field-force/mobile-bootstrap', {
+          method: 'POST',
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userId: currentUserId,
+            userEmail,
+            company,
+            attendanceOnly: true
+          })
         });
-        if (pos?.coords) {
-          resolvedLat = pos.coords.latitude;
-          resolvedLng = pos.coords.longitude;
-          setUserLat(resolvedLat);
-          setUserLng(resolvedLng);
-          if (pos.coords.accuracy != null) setGpsAccuracy(pos.coords.accuracy);
-          setGpsError(null);
+        const json = await apiRes.json().catch(() => null);
+        if (apiRes.ok && json?.success && json.accessPolicy) {
+          effectivePolicyObj = json.accessPolicy;
+          setAccessPolicy(json.accessPolicy);
         }
-      } catch {
-        // Fallback gracefully if device GPS unavailable or permission pending
-      }
+      } catch {}
     }
 
-    const hasValidGps = resolvedLat != null && resolvedLng != null && Number.isFinite(Number(resolvedLat)) && Number.isFinite(Number(resolvedLng));
-    const locationStr = hasValidGps
-      ? `GPS (${Number(resolvedLat).toFixed(4)}, ${Number(resolvedLng).toFixed(4)})`
-      : 'Field Executive Console';
-    const methodStr = hasValidGps ? 'GPS_PUNCH' : 'WEB_PUNCH';
+    const policyModuleAccess = {
+      tracking_policy: effectivePolicyObj?.trackingPolicy || 'LIVE_TRACKING',
+      is_master_admin: Boolean(effectivePolicyObj?.isMasterAdmin),
+      allowed_platforms: effectivePolicyObj?.allowedPlatforms || undefined,
+      attendance: {
+        platforms: effectivePolicyObj?.attendancePlatforms || undefined,
+        sub_items: effectivePolicyObj?.myAttendancePlatforms
+          ? { my_attendance: { platforms: effectivePolicyObj.myAttendancePlatforms } }
+          : undefined,
+      },
+    };
+
+    // Layer 1 & Layer 2 Smart Attendance Platform Matrix Check (Web / Win / And / iOS)
+    const platCheck = checkAttendancePlatformAccess(policyModuleAccess, effectivePolicyObj?.userRole || '', userEmail);
+    if (!platCheck.allowed) {
+      setPunchFeedback({ type: 'error', message: platCheck.error });
+      setIsPunchingAttendance(false);
+      return;
+    }
+
+    // 2. Exact Smart Attendance 3-Tier GPS Policy Check (no silent WEB_PUNCH bypass for LIVE_TRACKING)
+    const gpsRes = await resolveAttendancePunchGps(policyModuleAccess.tracking_policy, {
+      cachedCoords: (userLat != null && userLng != null) ? { lat: userLat, lng: userLng, ageMs: 0 } : null
+    });
+    if (!gpsRes.ok) {
+      setPunchFeedback({ type: 'error', message: gpsRes.error });
+      if (typeof window !== 'undefined' && window.Capacitor?.isNativePlatform?.() && (gpsRes.needsLocationSettings || gpsRes.needsAppSettings)) {
+        void openNativeAttendanceSettings(gpsRes.needsLocationSettings ? 'location' : 'app');
+      }
+      setIsPunchingAttendance(false);
+      return;
+    }
+
+    if (gpsRes.latitude != null && gpsRes.longitude != null) {
+      setUserLat(gpsRes.latitude);
+      setUserLng(gpsRes.longitude);
+      if (gpsRes.accuracy != null) setGpsAccuracy(gpsRes.accuracy);
+      setGpsError(null);
+    }
+
+    const locationStr = gpsRes.location;
+    const methodStr = gpsRes.method;
     const effTenant = tenantId || '00000000-0000-0000-0000-000000000001';
     const normEmail = String(userEmail || '').trim().toLowerCase();
     const isOut = type === 'OUT';
@@ -1227,7 +1281,8 @@ export default function FieldMobileDashboard({
         method: methodStr,
         tenantId: effTenant,
         branchCode: branchCode || branchAccess?.primaryBranchCode || null,
-        branchName: branchAccess?.primaryBranchName || null
+        branchName: branchAccess?.primaryBranchName || null,
+        clientPlatform: platCheck.platformKey
       });
 
       if (res?.success) {
@@ -1286,7 +1341,7 @@ export default function FieldMobileDashboard({
   }, [
     isPunchingAttendance, userEmail, currentUserId, userLat, userLng, tenantId,
     readLocalCachedAttendance, attendanceStatus, userName, company,
-    branchCode, branchAccess, loadAttendanceStatus
+    branchCode, branchAccess, loadAttendanceStatus, accessPolicy
   ]);
 
   const handleAttendanceGateClick = useCallback(() => {
@@ -1837,33 +1892,15 @@ export default function FieldMobileDashboard({
       {incomingTaskAlert && (
         <div
           role="alert"
-          style={{
-            position: 'fixed',
-            top: '16px',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            zIndex: 99999,
-            width: '92vw',
-            maxWidth: '430px',
-            background: '#0f172a',
-            color: '#ffffff',
-            borderRadius: '12px',
-            padding: '12px 16px',
-            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.45), 0 8px 10px -6px rgba(0, 0, 0, 0.35)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '12px',
-            border: '1px solid #38bdf8'
-          }}
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-[99999] w-[calc(100vw-1rem)] max-w-[430px] rounded-xl border border-solid border-sky-400/70 bg-slate-900 px-3 py-2.5 text-white shadow-2xl flex items-center justify-between gap-3"
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span style={{ fontSize: '1.4rem' }}>📋</span>
-            <div>
-              <div style={{ fontWeight: 800, fontSize: '0.86rem', color: '#38bdf8' }}>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="text-[1.4rem] leading-none shrink-0">📋</span>
+            <div className="min-w-0">
+              <div className="font-extrabold text-[0.86rem] text-sky-400 truncate tabular-nums">
                 New Task Assigned: {incomingTaskAlert.taskCode}
               </div>
-              <div style={{ fontSize: '0.78rem', color: '#cbd5e1' }}>
+              <div className="text-[0.78rem] text-slate-300 truncate">
                 {incomingTaskAlert.partyName} ({incomingTaskAlert.priority})
               </div>
             </div>
@@ -1871,14 +1908,7 @@ export default function FieldMobileDashboard({
           <button
             type="button"
             onClick={() => setIncomingTaskAlert(null)}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: 'var(--spc-view-muted)',
-              cursor: 'pointer',
-              fontSize: '1.1rem',
-              padding: '4px'
-            }}
+            className="border-0 bg-transparent text-slate-400 hover:text-white cursor-pointer text-[1.1rem] p-1 rounded-md transition-colors shrink-0"
           >
             ✕
           </button>
@@ -1906,7 +1936,7 @@ export default function FieldMobileDashboard({
       />
 
       {activeTab !== 'ACTIVE_VISIT' ? (
-        <div className={styles.container}>
+        <div className={styles.container} aria-label="Field executive workspace" role="region">
           <AttendancePolicyBanner
             attendanceStatus={attendanceStatus}
             onPunchInClick={() => void handleDirectAttendancePunch('IN')}

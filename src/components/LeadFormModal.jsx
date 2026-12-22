@@ -66,61 +66,27 @@ function SearchableAssignToDropdown({ value, onChange, teamMembers, disabled }) 
   }, [search, activeMembers]);
 
   return (
-    <div ref={dropdownRef} style={{ position: 'relative', width: '100%' }}>
-      <div 
+    <div ref={dropdownRef} className="relative w-full">
+      <div
         onClick={() => {
           if (!disabled) setIsOpen(!isOpen);
         }}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '0.55rem 0.85rem',
-          borderRadius: '7px',
-          border: '1.5px solid var(--border-light, #e2e8f0)',
-          backgroundColor: disabled ? 'var(--bg-secondary, #f8fafc)' : 'var(--bg-surface, #ffffff)',
-          color: value ? 'var(--text-primary, #1e293b)' : 'var(--text-secondary, #64748b)',
-          fontSize: '0.85rem',
-          cursor: disabled ? 'not-allowed' : 'pointer',
-          boxSizing: 'border-box',
-          minHeight: '38px',
-          transition: 'border-color 0.15s ease'
-        }}
+        className={`crm-saas-input box-border flex min-h-[38px] items-center justify-between rounded-lg px-3.5 py-2 text-[0.85rem] ${
+          disabled ? 'cursor-not-allowed bg-raised' : 'cursor-pointer bg-surface'
+        } ${value ? 'text-ink' : 'text-muted'}`}
       >
-        <span style={{ 
-          overflow: 'hidden', 
-          textOverflow: 'ellipsis', 
-          whiteSpace: 'nowrap',
-          fontWeight: value ? 600 : 400
-        }}>
+        <span className={`truncate ${value ? 'font-semibold' : 'font-normal'}`}>
           {selectedDisplayLabel}
         </span>
-        <span style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.75rem', marginLeft: '0.5rem' }}>
+        <span className="ml-2 text-xs text-muted">
           {isOpen ? '▲' : '▼'}
         </span>
       </div>
 
       {isOpen && (
-        <div 
-          style={{
-            position: 'absolute',
-            top: 'calc(100% + 4px)',
-            left: 0,
-            right: 0,
-            backgroundColor: 'var(--bg-surface, #ffffff)',
-            borderRadius: '8px',
-            border: '1.5px solid var(--border-light, #e2e8f0)',
-            boxShadow: '0 12px 28px -4px rgba(0,0,0,0.2), 0 0 0 1px rgba(0,0,0,0.05)',
-            zIndex: 9999,
-            maxHeight: '260px',
-            display: 'flex',
-            flexDirection: 'column',
-            overflow: 'hidden',
-            animation: 'modalSlideIn 0.12s ease-out'
-          }}
-        >
+        <div className="crm-saas-card absolute left-0 right-0 top-[calc(100%+4px)] z-[9999] flex max-h-[260px] flex-col overflow-hidden rounded-lg border-line shadow-xl">
           {/* Search Input inside Dropdown */}
-          <div style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-light, #e2e8f0)', backgroundColor: 'var(--bg-secondary, #f8fafc)' }}>
+          <div className="border-0 border-b border-solid border-line bg-raised p-2">
             <input
               type="text"
               autoFocus
@@ -128,21 +94,11 @@ function SearchableAssignToDropdown({ value, onChange, teamMembers, disabled }) 
               onChange={(e) => setSearch(e.target.value)}
               placeholder="🔍 Search agent by name or dept..."
               onClick={(e) => e.stopPropagation()}
-              style={{
-                width: '100%',
-                padding: '0.45rem 0.65rem',
-                borderRadius: '6px',
-                border: '1px solid var(--border-light, #cbd5e1)',
-                backgroundColor: 'var(--bg-surface, #ffffff)',
-                color: 'var(--text-primary, #0f172a)',
-                fontSize: '0.82rem',
-                outline: 'none',
-                boxSizing: 'border-box'
-              }}
+              className="crm-saas-input box-border w-full rounded-md px-2.5 py-1.5 text-[0.82rem]"
             />
           </div>
 
-          <div style={{ overflowY: 'auto', flex: 1, maxHeight: '200px' }}>
+          <div className="max-h-[200px] flex-1 overflow-y-auto">
             {/* Unassigned / Open Pool Option */}
             <div
               onClick={() => {
@@ -150,18 +106,9 @@ function SearchableAssignToDropdown({ value, onChange, teamMembers, disabled }) 
                 setIsOpen(false);
                 setSearch('');
               }}
-              style={{
-                padding: '0.55rem 0.85rem',
-                fontSize: '0.82rem',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                backgroundColor: !value ? 'rgba(37, 99, 235, 0.08)' : 'transparent',
-                color: !value ? 'var(--accent-color, #2563eb)' : 'var(--text-secondary, #64748b)',
-                fontWeight: !value ? 600 : 400,
-                borderBottom: '1px solid var(--border-light, #f1f5f9)'
-              }}
+              className={`flex cursor-pointer items-center justify-between border-0 border-b border-solid border-line px-3.5 py-2 text-[0.82rem] transition-colors hover:bg-raised ${
+                !value ? 'bg-accent/10 font-semibold text-accent' : 'bg-transparent font-normal text-muted'
+              }`}
             >
               <span>⚪ Unassigned (Open Lead Pool)</span>
               {!value && <span>✓</span>}
@@ -169,7 +116,7 @@ function SearchableAssignToDropdown({ value, onChange, teamMembers, disabled }) 
 
             {/* Filtered Members List */}
             {filteredMembers.length === 0 ? (
-              <div style={{ padding: '0.75rem', fontSize: '0.8rem', color: 'var(--text-secondary)', textAlign: 'center' }}>
+              <div className="p-3 text-center text-[0.8rem] text-muted">
                 No matching team members found
               </div>
             ) : (
@@ -184,35 +131,19 @@ function SearchableAssignToDropdown({ value, onChange, teamMembers, disabled }) 
                       setIsOpen(false);
                       setSearch('');
                     }}
-                    style={{
-                      padding: '0.55rem 0.85rem',
-                      fontSize: '0.82rem',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '0.5rem',
-                      backgroundColor: isSelected ? 'rgba(37, 99, 235, 0.08)' : 'transparent',
-                      color: isSelected ? 'var(--accent-color, #2563eb)' : 'var(--text-primary, #0f172a)',
-                      fontWeight: isSelected ? 600 : 400,
-                      transition: 'background-color 0.1s ease'
-                    }}
-                    onMouseEnter={(e) => {
-                      if (!isSelected) e.currentTarget.style.backgroundColor = 'var(--bg-secondary, #f8fafc)';
-                    }}
-                    onMouseLeave={(e) => {
-                      if (!isSelected) e.currentTarget.style.backgroundColor = 'transparent';
-                    }}
+                    className={`flex cursor-pointer items-center justify-between gap-2 px-3.5 py-2 text-[0.82rem] transition-colors ${
+                      isSelected ? 'bg-accent/10 font-semibold text-accent' : 'bg-transparent font-normal text-ink hover:bg-raised'
+                    }`}
                   >
-                    <div style={{ display: 'flex', flexDirection: 'column' }}>
+                    <div className="flex flex-col">
                       <span>{m.emp_name || m.email}</span>
                       {m.emp_department && (
-                        <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary, #64748b)' }}>
+                        <span className="text-[0.72rem] text-muted">
                           {m.emp_department}
                         </span>
                       )}
                     </div>
-                    {isSelected && <span style={{ color: 'var(--accent-color, #2563eb)' }}>✓</span>}
+                    {isSelected && <span className="text-accent">✓</span>}
                   </div>
                 );
               })
@@ -224,7 +155,8 @@ function SearchableAssignToDropdown({ value, onChange, teamMembers, disabled }) 
   );
 }
 
-export default function LeadFormModal({ 
+export default function LeadFormModal({
+    leadWorkspace = false,
   isOpen, 
   onClose,
   userName = '',
@@ -762,6 +694,10 @@ export default function LeadFormModal({
     return m ? `${m.emp_name}${m.emp_department ? ` (${m.emp_department})` : ''}` : assignedId;
   };
 
+  const inputClass = 'crm-saas-input box-border w-full min-w-0 rounded-lg px-3.5 py-2.5 text-[0.85rem]';
+  const labelClass = 'mb-1 flex items-center gap-1.5 text-[0.8rem] font-semibold text-muted';
+  const sectionHeadingClass = 'mb-3 mt-2 flex items-center gap-1.5 border-0 border-b border-solid border-line pb-1.5 text-xs font-bold uppercase tracking-wider text-accent';
+
   const inputStyle = {
     width: '100%',
     boxSizing: 'border-box',
@@ -776,107 +712,34 @@ export default function LeadFormModal({
     transition: 'border-color 0.15s ease, box-shadow 0.15s ease'
   };
 
-  const labelStyle = {
-    fontSize: '0.8rem',
-    fontWeight: 600,
-    color: 'var(--text-secondary, #64748b)',
-    display: 'flex',
-    alignItems: 'center',
-    gap: '0.35rem',
-    marginBottom: '0.3rem'
-  };
-
-  const sectionHeadingStyle = {
-    fontSize: '0.75rem',
-    fontWeight: 700,
-    textTransform: 'uppercase',
-    letterSpacing: '0.06em',
-    color: 'var(--accent-color, #2563eb)',
-    paddingBottom: '0.4rem',
-    borderBottom: '1px solid var(--border-light, #e2e8f0)',
-    marginTop: '0.5rem',
-    marginBottom: '0.75rem',
-    display: 'flex',
-    alignItems: 'center',
-    gap: '0.4rem'
-  };
-
   return (
-    <div 
-      style={{ 
-        position: 'fixed', 
-        inset: 0, 
-        backgroundColor: 'rgba(15, 23, 42, 0.65)', 
-        backdropFilter: 'blur(4px)',
-        WebkitBackdropFilter: 'blur(4px)',
-        display: 'flex', 
-        alignItems: 'center', 
-        justifyContent: 'center', 
-        zIndex: 1050,
-        padding: '1rem',
-        boxSizing: 'border-box'
-      }}
-    >
-      <div 
-        className="card" 
-        style={{ 
-          width: '100%', 
-          maxWidth: successLead ? '520px' : '740px', 
-          maxHeight: '90vh',
-          backgroundColor: 'var(--bg-surface, #ffffff)',
-          borderRadius: '14px',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25), 0 0 0 1px var(--border-light, #e2e8f0)',
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-          animation: 'modalSlideIn 0.18s ease-out',
-          transition: 'max-width 0.2s ease'
-        }}
+    <div data-lead-editor={leadWorkspace || undefined} className="crm-saas-modal-backdrop box-border z-[1050]">
+      <div
+        className={`card crm-saas-modal flex max-h-[90vh] w-full flex-col overflow-hidden transition-[max-width] duration-200 ${
+          successLead ? 'max-w-[520px]' : 'max-w-[740px]'
+        }`}
       >
         {/* ================= SUCCESS VIEW POPUP (Lead ID Display) ================= */}
         {successLead ? (
-          <div style={{ padding: '2rem 1.75rem', textAlign: 'center' }}>
-            <div style={{
-              width: '64px',
-              height: '64px',
-              borderRadius: '50%',
-              backgroundColor: '#dcfce7',
-              color: '#16a34a',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '2rem',
-              margin: '0 auto 1rem auto',
-              boxShadow: '0 8px 16px -4px rgba(22, 163, 74, 0.2)'
-            }}>
+          <div className="px-7 py-8 text-center">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/15 text-[2rem] text-emerald-600 dark:text-emerald-400 shadow-lg">
               ✓
             </div>
 
-            <h3 style={{ fontSize: '1.3rem', fontWeight: 700, margin: '0 0 0.35rem 0', color: 'var(--text-primary, #0f172a)' }}>
+            <h3 className="m-0 mb-1.5 text-[1.3rem] font-bold text-ink">
               Lead Registered Successfully!
             </h3>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary, #64748b)', margin: '0 0 1.25rem 0' }}>
+            <p className="m-0 mb-5 text-[0.85rem] text-muted">
               The lead has been recorded and placed at the top of your CRM pipeline.
             </p>
 
             {/* Generated Lead ID Card with 1-Click Copy */}
-            <div style={{
-              background: 'linear-gradient(135deg, rgba(37, 99, 235, 0.08), rgba(59, 130, 246, 0.03))',
-              border: '1.5px solid rgba(37, 99, 235, 0.25)',
-              borderRadius: '10px',
-              padding: '0.9rem 1.1rem',
-              margin: '0 auto 1.25rem auto',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '0.75rem',
-              textAlign: 'left'
-            }}>
+            <div className="mx-auto mb-5 flex items-center justify-between gap-3 rounded-xl border border-solid border-accent/30 bg-accent/10 px-4 py-3.5 text-left">
               <div>
-                <div style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--accent-color, #2563eb)' }}>
+                <div className="text-[0.7rem] font-bold uppercase tracking-wider text-accent">
                   Generated Lead ID
                 </div>
-                <div style={{ fontSize: '1.35rem', fontWeight: 800, fontFamily: 'monospace', color: 'var(--text-primary, #0f172a)', letterSpacing: '0.04em' }}>
+                <div className="font-mono text-[1.35rem] font-extrabold tracking-wide text-ink tabular-nums">
                   #{successLead.lead_ref_id || successLead.id}
                 </div>
               </div>
@@ -888,20 +751,11 @@ export default function LeadFormModal({
                   setCopied(true);
                   setTimeout(() => setCopied(false), 2000);
                 }}
-                style={{
-                  padding: '0.45rem 0.8rem',
-                  borderRadius: '7px',
-                  border: '1px solid var(--border-light, #cbd5e1)',
-                  backgroundColor: copied ? '#dcfce7' : 'var(--bg-surface, #ffffff)',
-                  color: copied ? '#16a34a' : 'var(--text-primary, #0f172a)',
-                  fontSize: '0.82rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  transition: 'all 0.15s ease'
-                }}
+                className={`flex cursor-pointer items-center gap-1.5 rounded-lg border border-solid px-3 py-2 text-[0.82rem] font-semibold transition-all duration-150 ${
+                  copied
+                    ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                    : 'border-line-strong bg-surface text-ink hover:bg-raised'
+                }`}
                 title="Copy Lead ID to clipboard"
               >
                 {copied ? '✓ Copied' : '📋 Copy ID'}
@@ -909,73 +763,46 @@ export default function LeadFormModal({
             </div>
 
             {/* Summary Grid */}
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr 1fr',
-              gap: '0.65rem',
-              padding: '0.9rem',
-              backgroundColor: 'var(--bg-secondary, #f8fafc)',
-              borderRadius: '8px',
-              border: '1px solid var(--border-light, #e2e8f0)',
-              textAlign: 'left',
-              fontSize: '0.82rem',
-              marginBottom: '1.5rem'
-            }}>
+            <div className="mb-6 grid grid-cols-2 gap-2.5 rounded-lg border border-solid border-line bg-raised p-3.5 text-left text-[0.82rem]">
               <div>
-                <span style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.72rem', display: 'block' }}>Contact Person</span>
-                <strong style={{ color: 'var(--text-primary, #0f172a)' }}>{successLead.name || '—'}</strong>
+                <span className="block text-[0.72rem] text-muted">Contact Person</span>
+                <strong className="text-ink">{successLead.name || '—'}</strong>
               </div>
 
               <div>
-                <span style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.72rem', display: 'block' }}>Business Name</span>
-                <strong style={{ color: 'var(--text-primary, #0f172a)' }}>{successLead.company || '—'}</strong>
+                <span className="block text-[0.72rem] text-muted">Business Name</span>
+                <strong className="text-ink">{successLead.company || '—'}</strong>
               </div>
 
               <div>
-                <span style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.72rem', display: 'block' }}>Assigned Agent</span>
-                <strong style={{ color: 'var(--accent-color, #2563eb)' }}>
+                <span className="block text-[0.72rem] text-muted">Assigned Agent</span>
+                <strong className="text-accent">
                   {getAssigneeLabel(successLead.assigned_to)}
                 </strong>
               </div>
 
               <div>
-                <span style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.72rem', display: 'block' }}>Lead Status</span>
-                <strong style={{ color: 'var(--text-primary, #0f172a)' }}>
+                <span className="block text-[0.72rem] text-muted">Lead Status</span>
+                <strong className="text-ink">
                   {successLead.status?.includes('>') ? successLead.status.split('>').pop() : successLead.status}
                 </strong>
               </div>
             </div>
 
             {/* Success Actions */}
-            <div style={{ display: 'flex', justifyContent: 'center', gap: '0.75rem' }}>
+            <div className="flex justify-center gap-3">
               <button
                 type="button"
                 onClick={handleResetForm}
-                style={{
-                  padding: '0.625rem 1.25rem',
-                  borderRadius: '8px',
-                  border: '1.5px solid var(--border-light, #e2e8f0)',
-                  backgroundColor: 'var(--bg-surface, #ffffff)',
-                  color: 'var(--text-primary, #0f172a)',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  cursor: 'pointer'
-                }}
+                className="crm-saas-btn-secondary cursor-pointer rounded-lg px-5 py-2.5 text-[0.85rem] font-semibold"
               >
                 + Add Another Lead
               </button>
 
               <button
                 type="button"
-                className="btn-primary"
+                className="btn-primary crm-saas-btn-primary cursor-pointer rounded-lg px-6 py-2.5 text-[0.85rem] font-semibold"
                 onClick={onClose}
-                style={{
-                  padding: '0.625rem 1.6rem',
-                  borderRadius: '8px',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  cursor: 'pointer'
-                }}
               >
                 Done / View Table
               </button>
@@ -985,114 +812,59 @@ export default function LeadFormModal({
           /* ================= MAIN REGISTRATION FORM ================= */
           <>
             {/* Header */}
-            <div style={{ 
-              display: 'flex', 
-              justifyContent: 'space-between', 
-              alignItems: 'center', 
-              padding: '1.1rem 1.6rem',
-              borderBottom: '1px solid var(--border-light, #e2e8f0)',
-              backgroundColor: 'var(--bg-surface, #ffffff)'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                <div style={{
-                  width: '36px',
-                  height: '36px',
-                  borderRadius: '9px',
-                  backgroundColor: 'rgba(37, 99, 235, 0.1)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: 'var(--accent-color, #2563eb)',
-                  fontSize: '1.15rem'
-                }}>
+            <div className="flex items-center justify-between border-0 border-b border-solid border-line bg-surface px-6 py-4">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/10 text-[1.15rem] text-accent">
                   ⚡
                 </div>
                 <div>
-                  <h3 style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0, color: 'var(--text-primary, #0f172a)' }}>
+                  <h3 className="m-0 text-[1.15rem] font-bold text-ink">
                     Instant Lead Registration
                   </h3>
-                  <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)', margin: '0.15rem 0 0 0' }}>
+                  <p className="m-0 mt-0.5 text-[0.78rem] text-muted">
                     Capture and register a new lead directly into your CRM workspace
                   </p>
                 </div>
               </div>
-              <button 
+              <button
                 type="button"
-                onClick={onClose} 
+                onClick={onClose}
                 disabled={isSubmitting}
-                style={{ 
-                  background: 'transparent', 
-                  border: 'none', 
-                  fontSize: '1.4rem', 
-                  cursor: isSubmitting ? 'not-allowed' : 'pointer', 
-                  color: 'var(--text-secondary, #64748b)',
-                  width: '32px',
-                  height: '32px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderRadius: '6px',
-                  transition: 'background-color 0.15s ease'
-                }}
+                className={`flex h-8 w-8 items-center justify-center rounded-md border-0 bg-transparent text-[1.4rem] text-muted transition-colors hover:bg-raised hover:text-ink ${
+                  isSubmitting ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
+                }`}
                 title="Close"
               >
                 &times;
               </button>
             </div>
-            
+
             {/* Scrollable Form Body */}
-            <form 
-              onSubmit={handleSubmit} 
-              style={{ 
-                display: 'flex', 
-                flexDirection: 'column', 
-                flex: 1, 
-                minHeight: 0,
-                overflowY: 'auto',
-                overflowX: 'hidden',
-                padding: '1.25rem 1.6rem',
-                gap: '1rem',
-                boxSizing: 'border-box'
-              }}
+            <form
+              onSubmit={handleSubmit}
+              className="box-border flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden px-6 py-5"
             >
               {/* ⚠️ Real-time Duplicate Lead Warning Alert Banner */}
               {duplicateInfo && (
-                <div style={{
-                  padding: '0.85rem 1.1rem',
-                  borderRadius: '10px',
-                  backgroundColor: '#fff1f2',
-                  border: '1.5px solid #fecdd3',
-                  display: 'flex',
-                  gap: '0.85rem',
-                  alignItems: 'flex-start',
-                  animation: 'modalSlideIn 0.2s ease-out'
-                }}>
-                  <div style={{ fontSize: '1.35rem', lineHeight: 1 }}>⚠️</div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
-                      <span style={{ fontWeight: 700, color: '#9f1239', fontSize: '0.88rem' }}>
+                <div className="flex items-start gap-3.5 rounded-xl border border-solid border-rose-500/40 bg-rose-500/10 px-4 py-3.5">
+                  <div className="text-[1.35rem] leading-none">⚠️</div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[0.88rem] font-bold text-rose-700 dark:text-rose-300">
                         Duplicate Lead Alert!
                       </span>
-                      <span style={{ 
-                        fontSize: '0.78rem', 
-                        padding: '0.15rem 0.55rem', 
-                        borderRadius: '5px', 
-                        backgroundColor: '#fee2e2', 
-                        color: '#991b1b', 
-                        fontFamily: 'monospace', 
-                        fontWeight: 700 
-                      }}>
+                      <span className="rounded bg-rose-500/20 px-2 py-0.5 font-mono text-[0.78rem] font-bold text-rose-800 dark:text-rose-200 tabular-nums">
                         #{duplicateInfo.lead_ref_id}
                       </span>
                     </div>
-                    <p style={{ margin: '0.35rem 0 0.5rem 0', fontSize: '0.82rem', color: '#881337', lineHeight: 1.4 }}>
-                      A lead with mobile number <code>{duplicateInfo.matchedNumber}</code> is already registered as <strong>{duplicateInfo.company || duplicateInfo.name || 'Unnamed Lead'}</strong> with Status: <strong>{duplicateInfo.status?.split('>')?.pop() || duplicateInfo.status || 'Active'}</strong>.
+                    <p className="m-0 mb-2 mt-1.5 text-[0.82rem] leading-[1.4] text-rose-800 dark:text-rose-200">
+                      A lead with mobile number <code className="tabular-nums">{duplicateInfo.matchedNumber}</code> is already registered as <strong>{duplicateInfo.company || duplicateInfo.name || 'Unnamed Lead'}</strong> with Status: <strong>{duplicateInfo.status?.split('>')?.pop() || duplicateInfo.status || 'Active'}</strong>.
                     </p>
-                    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', fontSize: '0.76rem' }}>
-                      <span style={{ padding: '0.2rem 0.5rem', borderRadius: '5px', backgroundColor: '#ffffff', border: '1px solid #fecdd3', color: '#9f1239' }}>
+                    <div className="flex flex-wrap gap-2 text-[0.76rem]">
+                      <span className="rounded border border-solid border-rose-500/30 bg-surface px-2 py-0.5 text-rose-700 dark:text-rose-300">
                         👤 <strong>Created By:</strong> {duplicateInfo.created_by}
                       </span>
-                      <span style={{ padding: '0.2rem 0.5rem', borderRadius: '5px', backgroundColor: '#ffffff', border: '1px solid #fecdd3', color: '#9f1239' }}>
+                      <span className="rounded border border-solid border-rose-500/30 bg-surface px-2 py-0.5 text-rose-700 dark:text-rose-300">
                         🎯 <strong>Assigned To:</strong> {getAssigneeLabel(duplicateInfo.assigned_to)}
                       </span>
                     </div>
@@ -1101,19 +873,19 @@ export default function LeadFormModal({
               )}
 
               {isCheckingDuplicate && !duplicateInfo && (
-                <div style={{ fontSize: '0.78rem', color: 'var(--accent-color, #2563eb)', display: 'flex', alignItems: 'center', gap: '0.4rem', paddingLeft: '0.2rem' }}>
-                  <span style={{ display: 'inline-block', width: '10px', height: '10px', border: '2px solid var(--accent-color, #2563eb)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.6s linear infinite' }}></span>
+                <div className="flex items-center gap-1.5 pl-0.5 text-[0.78rem] text-accent">
+                  <span className="inline-block h-2.5 w-2.5 animate-spin rounded-full border-2 border-solid border-accent border-t-transparent"></span>
                   Checking for duplicate mobile numbers in database...
                 </div>
               )}
 
               {/* Section 1: Scope & Assignment */}
               <div>
-                <div style={sectionHeadingStyle}>
+                <div className={sectionHeadingClass}>
                   🏢 <span>Scope & Assignment</span>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '0.85rem' }}>
-                  <div style={{ minWidth: 0 }}>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-3.5">
+                  <div className="min-w-0">
                     <UniversalBranchSelect
                       label="Our Company / Branch"
                       value={formData.our_company}
@@ -1131,19 +903,11 @@ export default function LeadFormModal({
                   </div>
 
                   {/* 🔍 Searchable Assign To Dropdown with Logged-in User Default */}
-                  <div style={{ minWidth: 0 }}>
-                    <label style={labelStyle}>
+                  <div className="min-w-0">
+                    <label className={labelClass}>
                       Assign To (Agent)
                       {defaultAssigneeId && formData.assigned_to === defaultAssigneeId && (
-                        <span style={{ 
-                          fontSize: '0.7rem', 
-                          padding: '0.1rem 0.4rem', 
-                          borderRadius: '4px', 
-                          backgroundColor: 'rgba(37, 99, 235, 0.1)', 
-                          color: 'var(--accent-color, #2563eb)',
-                          marginLeft: 'auto',
-                          fontWeight: 600
-                        }}>
+                        <span className="ml-auto rounded bg-accent/10 px-1.5 py-0.5 text-[0.7rem] font-semibold text-accent">
                           Default: You
                         </span>
                       )}
@@ -1160,13 +924,13 @@ export default function LeadFormModal({
 
               {/* Section 2: Lead Source & Pipeline Status */}
               <div>
-                <div style={sectionHeadingStyle}>
+                <div className={sectionHeadingClass}>
                   📌 <span>Lead Source & Status</span>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '0.85rem' }}>
-                  <div style={{ minWidth: 0 }}>
-                    <label style={labelStyle}>Lead Source</label>
-                    <select name="source" value={formData.source} onChange={handleChange} style={inputStyle}>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-3.5">
+                  <div className="min-w-0">
+                    <label className={labelClass}>Lead Source</label>
+                    <select name="source" value={formData.source} onChange={handleChange} className={inputClass}>
                       <option value="">Select Lead Source</option>
                       {sources.map(src => (
                         <option key={src} value={src}>{src}</option>
@@ -1174,27 +938,27 @@ export default function LeadFormModal({
                     </select>
                   </div>
 
-                  <div style={{ minWidth: 0 }}>
-                    <label style={labelStyle}>Source Name</label>
-                    <input 
-                      type="text" 
-                      name="source_name" 
-                      value={formData.source_name} 
-                      onChange={handleChange} 
-                      placeholder="e.g. Website, Campaign, Referral" 
-                      style={inputStyle} 
+                  <div className="min-w-0">
+                    <label className={labelClass}>Source Name</label>
+                    <input
+                      type="text"
+                      name="source_name"
+                      value={formData.source_name}
+                      onChange={handleChange}
+                      placeholder="e.g. Website, Campaign, Referral"
+                      className={inputClass}
                     />
                   </div>
 
-                  <div style={{ minWidth: 0 }}>
-                    <label style={labelStyle}>Lead Status</label>
-                    <select name="status" value={formData.status} onChange={handleChange} style={inputStyle}>
+                  <div className="min-w-0">
+                    <label className={labelClass}>Lead Status</label>
+                    <select name="status" value={formData.status} onChange={handleChange} className={inputClass}>
                       {stages.map((stageObj, i) => {
                         const stageNum = i + 1;
                         const cleanStageName = stageObj.name.replace(/^\d+\s*-\s*/, '');
                         return (
                           <React.Fragment key={`stage-${i}`}>
-                            <option disabled style={{ fontWeight: 'bold', color: '#64748b', background: 'var(--bg-secondary, #f1f5f9)' }}>
+                            <option disabled className="bg-raised font-bold text-muted">
                               {stageObj.name}
                             </option>
                             {stageObj.substages.map((sub, j) => {
@@ -1209,9 +973,9 @@ export default function LeadFormModal({
                     </select>
                   </div>
 
-                  <div style={{ minWidth: 0 }}>
-                    <label style={labelStyle}>Lead Priority Type</label>
-                    <select name="priority" value={formData.priority} onChange={handleChange} style={inputStyle}>
+                  <div className="min-w-0">
+                    <label className={labelClass}>Lead Priority Type</label>
+                    <select name="priority" value={formData.priority} onChange={handleChange} className={inputClass}>
                       <option value="">Select Priority</option>
                       {priorities.map(p => (
                         <option key={p} value={p}>{p}</option>
@@ -1223,57 +987,53 @@ export default function LeadFormModal({
 
               {/* Section 3: Contact Person Details */}
               <div>
-                <div style={sectionHeadingStyle}>
+                <div className={sectionHeadingClass}>
                   👤 <span>Contact Person Information</span>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '0.85rem' }}>
-                  <div style={{ minWidth: 0 }}>
-                    <label style={labelStyle}>
-                      Contact Person Name <span style={{ color: '#ef4444' }}>*</span>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-3.5">
+                  <div className="min-w-0">
+                    <label className={labelClass}>
+                      Contact Person Name <span className="text-red-500">*</span>
                     </label>
-                    <input 
-                      type="text" 
-                      name="name" 
-                      value={formData.name} 
-                      onChange={handleChange} 
-                      placeholder="Full name of contact person" 
-                      required 
-                      style={inputStyle} 
+                    <input
+                      type="text"
+                      name="name"
+                      value={formData.name}
+                      onChange={handleChange}
+                      placeholder="Full name of contact person"
+                      required
+                      className={inputClass}
                     />
                   </div>
 
-                  <div style={{ minWidth: 0 }}>
-                    <label style={labelStyle}>
+                  <div className="min-w-0">
+                    <label className={labelClass}>
                       <span>Contact Mobile Number</span>
                       {duplicateInfo && (
-                        <span style={{ color: '#e11d48', fontSize: '0.72rem', marginLeft: 'auto', fontWeight: 600 }}>
+                        <span className="ml-auto text-[0.72rem] font-semibold text-rose-600 dark:text-rose-400">
                           ⚠️ Duplicate Found
                         </span>
                       )}
                     </label>
-                    <input 
-                      type="tel" 
-                      name="phone" 
-                      value={formData.phone} 
-                      onChange={handleChange} 
-                      placeholder="10-digit mobile number" 
-                      style={{
-                        ...inputStyle,
-                        borderColor: duplicateInfo ? '#f43f5e' : 'var(--border-light, #e2e8f0)',
-                        backgroundColor: duplicateInfo ? '#fff1f2' : 'var(--bg-surface, #ffffff)'
-                      }} 
+                    <input
+                      type="tel"
+                      name="phone"
+                      value={formData.phone}
+                      onChange={handleChange}
+                      placeholder="10-digit mobile number"
+                      className={`${inputClass} tabular-nums ${duplicateInfo ? 'border-rose-500 bg-rose-500/10' : ''}`}
                     />
                   </div>
 
-                  <div style={{ minWidth: 0, gridColumn: '1 / -1' }}>
-                    <label style={labelStyle}>Contact Email Address</label>
-                    <input 
-                      type="email" 
-                      name="email" 
-                      value={formData.email} 
-                      onChange={handleChange} 
-                      placeholder="contact@company.com" 
-                      style={inputStyle} 
+                  <div className="col-span-full min-w-0">
+                    <label className={labelClass}>Contact Email Address</label>
+                    <input
+                      type="email"
+                      name="email"
+                      value={formData.email}
+                      onChange={handleChange}
+                      placeholder="contact@company.com"
+                      className={inputClass}
                     />
                   </div>
                 </div>
@@ -1281,25 +1041,25 @@ export default function LeadFormModal({
 
               {/* Section 4: Business / Client Organization */}
               <div>
-                <div style={sectionHeadingStyle}>
+                <div className={sectionHeadingClass}>
                   💼 <span>Business / Organization Details</span>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '0.85rem' }}>
-                  <div style={{ minWidth: 0 }}>
-                    <label style={labelStyle}>Business Name</label>
-                    <input 
-                      type="text" 
-                      name="company" 
-                      value={formData.company} 
-                      onChange={handleChange} 
-                      placeholder="Company / Firm / Trading name" 
-                      style={inputStyle} 
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-3.5">
+                  <div className="min-w-0">
+                    <label className={labelClass}>Business Name</label>
+                    <input
+                      type="text"
+                      name="company"
+                      value={formData.company}
+                      onChange={handleChange}
+                      placeholder="Company / Firm / Trading name"
+                      className={inputClass}
                     />
                   </div>
 
-                  <div style={{ minWidth: 0 }}>
-                    <label style={labelStyle}>Business Type</label>
-                    <select name="business_type" value={formData.business_type} onChange={handleChange} style={inputStyle}>
+                  <div className="min-w-0">
+                    <label className={labelClass}>Business Type</label>
+                    <select name="business_type" value={formData.business_type} onChange={handleChange} className={inputClass}>
                       <option value="">Select Business Type</option>
                       {fieldForceTenantId ? fieldBusinessTypes?.map(type => (
                         <option key={type} value={type}>{type}</option>
@@ -1316,38 +1076,34 @@ export default function LeadFormModal({
                     </select>
                   </div>
 
-                  <div style={{ minWidth: 0 }}>
-                    <label style={labelStyle}>
+                  <div className="min-w-0">
+                    <label className={labelClass}>
                       <span>Business Contact Number</span>
                       {duplicateInfo && (
-                        <span style={{ color: '#e11d48', fontSize: '0.72rem', marginLeft: 'auto', fontWeight: 600 }}>
+                        <span className="ml-auto text-[0.72rem] font-semibold text-rose-600 dark:text-rose-400">
                           ⚠️ Duplicate Found
                         </span>
                       )}
                     </label>
-                    <input 
-                      type="tel" 
-                      name="business_contact_1" 
-                      value={formData.business_contact_1} 
-                      onChange={handleChange} 
-                      placeholder="Office / landline / business phone" 
-                      style={{
-                        ...inputStyle,
-                        borderColor: duplicateInfo ? '#f43f5e' : 'var(--border-light, #e2e8f0)',
-                        backgroundColor: duplicateInfo ? '#fff1f2' : 'var(--bg-surface, #ffffff)'
-                      }} 
+                    <input
+                      type="tel"
+                      name="business_contact_1"
+                      value={formData.business_contact_1}
+                      onChange={handleChange}
+                      placeholder="Office / landline / business phone"
+                      className={`${inputClass} tabular-nums ${duplicateInfo ? 'border-rose-500 bg-rose-500/10' : ''}`}
                     />
                   </div>
 
-                  <div style={{ minWidth: 0 }}>
-                    <label style={labelStyle}>Business Email ID</label>
-                    <input 
-                      type="email" 
-                      name="business_email_1" 
-                      value={formData.business_email_1} 
-                      onChange={handleChange} 
-                      placeholder="business@domain.com" 
-                      style={inputStyle} 
+                  <div className="min-w-0">
+                    <label className={labelClass}>Business Email ID</label>
+                    <input
+                      type="email"
+                      name="business_email_1"
+                      value={formData.business_email_1}
+                      onChange={handleChange}
+                      placeholder="business@domain.com"
+                      className={inputClass}
                     />
                   </div>
                 </div>
@@ -1355,21 +1111,21 @@ export default function LeadFormModal({
 
               {/* Section 5: Location Details */}
               <div>
-                <div style={sectionHeadingStyle}>
+                <div className={sectionHeadingClass}>
                   📍 <span>Location Details</span>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '0.85rem' }}>
-                  <div style={{ minWidth: 0 }}>
-                    <label style={labelStyle}>State / UT</label>
-                    <select 
-                      name="state_name" 
-                      value={formData.state_name || ''} 
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-3.5">
+                  <div className="min-w-0">
+                    <label className={labelClass}>State / UT</label>
+                    <select
+                      name="state_name"
+                      value={formData.state_name || ''}
                       onChange={(e) => {
                         const newSt = e.target.value;
                         setFormData(prev => ({ ...prev, state_name: newSt, district_name: '',
                           ...(fieldForceTenantId ? { city_name: '', sales_target_location_id: '' } : {}) }));
                       }}
-                      style={inputStyle}
+                      className={inputClass}
                     >
                       <option value="">Select State / UT ({stateOptions.length})</option>
                       {stateOptions.map(st => (
@@ -1378,25 +1134,21 @@ export default function LeadFormModal({
                     </select>
                   </div>
 
-                  <div style={{ minWidth: 0 }}>
-                    <label style={labelStyle}>District Name</label>
-                    <select 
-                      name="district_name" 
-                      value={formData.district_name || ''} 
+                  <div className="min-w-0">
+                    <label className={labelClass}>District Name</label>
+                    <select
+                      name="district_name"
+                      value={formData.district_name || ''}
                       onChange={fieldForceTenantId ? e => {
                         const district = e.target.value;
                         setFormData(prev => ({ ...prev, district_name: district, city_name: '', sales_target_location_id: '' }));
                       } : handleChange}
                       disabled={!formData.state_name}
-                      style={{
-                        ...inputStyle,
-                        backgroundColor: !formData.state_name ? 'var(--bg-secondary, #f8fafc)' : 'var(--bg-surface, #ffffff)',
-                        cursor: !formData.state_name ? 'not-allowed' : 'default'
-                      }}
+                      className={`${inputClass} ${!formData.state_name ? 'cursor-not-allowed bg-raised opacity-75' : 'bg-surface'}`}
                     >
                       <option value="">
-                        {formData.state_name 
-                          ? (districtsList.length > 0 ? `Select District (${districtsList.length})` : 'Select District...') 
+                        {formData.state_name
+                          ? (districtsList.length > 0 ? `Select District (${districtsList.length})` : 'Select District...')
                           : 'Select State First'}
                       </option>
                       {districtsList.map(dt => (
@@ -1406,9 +1158,9 @@ export default function LeadFormModal({
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem', marginTop: '0.85rem' }}>
-                  <div style={{ flex: '1 1 220px', minWidth: 0 }}>
-                    <label style={labelStyle}>Location Name</label>
+                <div className="mt-3.5 flex flex-wrap gap-3.5">
+                  <div className="min-w-0 flex-[1_1_220px]">
+                    <label className={labelClass}>Location Name</label>
                     <LocationNameSelect
                       {...(fieldForceTenantId ? { tenantId: fieldForceTenantId } : {})}
                       value={formData.city_name || ''}
@@ -1430,8 +1182,8 @@ export default function LeadFormModal({
                     />
                   </div>
 
-                  <div style={{ flex: '1 1 160px', minWidth: 0 }}>
-                    <label style={labelStyle}>PIN Code</label>
+                  <div className="min-w-0 flex-[1_1_160px]">
+                    <label className={labelClass}>PIN Code</label>
                     <input
                       type="text"
                       name="pin_code"
@@ -1443,69 +1195,46 @@ export default function LeadFormModal({
                         setFormData(prev => ({ ...prev, pin_code: cleaned }));
                       }}
                       placeholder="e.g. 141001"
-                      style={inputStyle}
+                      className={`${inputClass} tabular-nums`}
                     />
                   </div>
 
-                  <div style={{ flex: '2 1 320px', minWidth: 0 }}>
-                    <label style={labelStyle}>Full Address</label>
+                  <div className="min-w-0 flex-[2_1_320px]">
+                    <label className={labelClass}>Full Address</label>
                     <input
                       type="text"
                       name="address"
                       value={formData.address || ''}
                       onChange={handleChange}
                       placeholder="House / Shop No., Street, Village / City, Landmark..."
-                      style={inputStyle}
+                      className={inputClass}
                     />
                   </div>
                 </div>
               </div>
 
               {/* Footer inside form */}
-              <div style={{ 
-                display: 'flex', 
-                justifyContent: 'flex-end', 
-                alignItems: 'center', 
-                gap: '0.85rem', 
-                marginTop: '0.75rem', 
-                paddingTop: '1rem',
-                borderTop: '1px solid var(--border-light, #e2e8f0)'
-              }}>
-                <button 
-                  type="button" 
-                  onClick={onClose} 
+              <div className="mt-3 flex items-center justify-end gap-3.5 border-0 border-t border-solid border-line pt-4">
+                <button
+                  type="button"
+                  onClick={onClose}
                   disabled={isSubmitting}
-                  style={{ 
-                    padding: '0.625rem 1.25rem', 
-                    border: '1.5px solid var(--border-light, #e2e8f0)', 
-                    borderRadius: '8px', 
-                    background: 'var(--bg-surface, #ffffff)', 
-                    color: 'var(--text-secondary, #475569)',
-                    cursor: isSubmitting ? 'not-allowed' : 'pointer', 
-                    fontWeight: 600,
-                    fontSize: '0.85rem'
-                  }}
+                  className={`crm-saas-btn-secondary rounded-lg px-5 py-2.5 text-[0.85rem] font-semibold text-muted ${
+                    isSubmitting ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
+                  }`}
                 >
                   Cancel
                 </button>
-                <button 
-                  type="submit" 
-                  className="btn-primary" 
-                  disabled={isSubmitting} 
-                  style={{ 
-                    padding: '0.625rem 1.5rem',
-                    borderRadius: '8px',
-                    fontWeight: 600,
-                    fontSize: '0.85rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.5rem',
-                    cursor: isSubmitting ? 'not-allowed' : 'pointer'
-                  }}
+                <button
+                  type="submit"
+                  className={`btn-primary crm-saas-btn-primary flex items-center gap-2 rounded-lg px-6 py-2.5 text-[0.85rem] font-semibold ${
+                    isSubmitting ? 'cursor-not-allowed opacity-80' : 'cursor-pointer'
+                  }`}
+                  disabled={isSubmitting}
                 >
                   {isSubmitting ? (
                     <>
-                      <span style={{ display: 'inline-block', width: '12px', height: '12px', border: '2px solid #ffffff', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.6s linear infinite' }}></span>
+                      <span className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-solid border-white border-t-transparent"></span>
                       Registering Lead...
                     </>
                   ) : (

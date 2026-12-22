@@ -87,60 +87,19 @@ export default function ViewChatModal({
   };
 
   return (
-    <div style={{
-      position: 'fixed',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      backgroundColor: 'rgba(15, 23, 42, 0.6)',
-      backdropFilter: 'blur(4px)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 9999,
-      padding: '1rem'
-    }}>
-      <div className="card" style={{
-        padding: '1.75rem',
-        width: '100%',
-        maxWidth: '680px',
-        display: 'flex',
-        flexDirection: 'column',
-        maxHeight: '88vh',
-        background: 'var(--bg-surface)',
-        border: '1px solid var(--border-light)',
-        borderRadius: '14px',
-        boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)'
-      }}>
+    <div className="crm-saas-modal-backdrop z-[9999]">
+      <div className="crm-saas-modal flex max-h-[88vh] w-full max-w-[680px] flex-col p-7">
         {/* Header */}
-        <div style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          borderBottom: '1px solid var(--border-light)',
-          paddingBottom: '0.85rem',
-          marginBottom: '1rem'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-            <div style={{
-              width: '36px',
-              height: '36px',
-              borderRadius: '8px',
-              backgroundColor: '#dcfce7',
-              color: '#15803d',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0
-            }}>
+        <div className="mb-4 flex items-center justify-between border-0 border-b border-solid border-line pb-3.5">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-solid border-emerald-500/25 bg-emerald-500/10 text-emerald-600">
               <MessageSquare size={20} />
             </div>
             <div>
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+              <h3 className="m-0 text-[1.1rem] font-bold text-ink">
                 User AI Chatbot History
               </h3>
-              <p style={{ color: 'var(--text-secondary)', fontSize: '0.78rem', margin: '0.15rem 0 0 0' }}>
+              <p className="m-0 mt-0.5 text-[0.78rem] text-muted tabular-nums">
                 Employee: <strong>{user.emp_name || user.email}</strong> ({user.emp_id || user.emp_code || '-'})
               </p>
             </div>
@@ -148,14 +107,7 @@ export default function ViewChatModal({
           <button
             type="button"
             onClick={onClose}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              cursor: 'pointer',
-              color: 'var(--text-secondary)',
-              padding: '0.35rem',
-              borderRadius: '6px'
-            }}
+            className="cursor-pointer rounded-md border-0 bg-transparent p-1.5 text-muted transition-colors hover:bg-raised hover:text-ink"
           >
             <X size={20} />
           </button>
@@ -163,26 +115,14 @@ export default function ViewChatModal({
 
         {/* Session Selector */}
         {!loadingChat && userSessions.length > 0 && (
-          <div style={{ marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+          <div className="mb-4 flex flex-wrap items-center gap-2.5">
+            <span className="text-[0.78rem] font-semibold text-muted">
               Chat Session:
             </span>
             <select
               value={selectedSessionId}
               onChange={(e) => handleSessionChange(e.target.value)}
-              style={{
-                flex: 1,
-                minWidth: '220px',
-                padding: '0.4rem 0.75rem',
-                borderRadius: '6px',
-                border: '1px solid var(--border-light)',
-                backgroundColor: 'var(--bg-primary, #f8fafc)',
-                color: 'var(--text-primary)',
-                fontSize: '0.8rem',
-                fontWeight: 500,
-                outline: 'none',
-                cursor: 'pointer'
-              }}
+              className="crm-saas-input min-w-[220px] flex-1 cursor-pointer border border-solid border-line bg-raised px-3 py-1.5 text-[0.8rem] font-medium tabular-nums"
             >
               {userSessions.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -194,57 +134,37 @@ export default function ViewChatModal({
         )}
 
         {/* Chat History Messages Container */}
-        <div style={{
-          flex: 1,
-          overflowY: 'auto',
-          paddingRight: '0.5rem',
-          minHeight: '340px',
-          maxHeight: '52vh',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '0.85rem',
-          marginBottom: '1rem',
-          padding: '0.5rem'
-        }}>
+        <div className="mb-4 flex max-h-[52vh] min-h-[340px] flex-1 flex-col gap-3.5 overflow-y-auto p-2">
           {loadingChat ? (
-            <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', height: '100%', minHeight: '300px', color: 'var(--text-secondary)', gap: '0.5rem' }}>
-              <Loader2 size={24} className="animate-spin" style={{ color: 'var(--accent-color)' }} />
-              <span style={{ fontSize: '0.85rem' }}>Loading chatbot logs...</span>
+            <div className="flex h-full min-h-[300px] flex-col items-center justify-center gap-2 text-muted">
+              <Loader2 size={24} className="animate-spin text-accent" />
+              <span className="text-[0.85rem]">Loading chatbot logs...</span>
             </div>
           ) : chatMessages.length === 0 ? (
-            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', minHeight: '300px', color: 'var(--text-secondary)', fontSize: '0.85rem', textAlign: 'center', padding: '1rem' }}>
+            <div className="flex h-full min-h-[300px] items-center justify-center p-4 text-center text-[0.85rem] text-muted">
               No chat history recorded yet for this team member.
             </div>
           ) : (
             chatMessages.map((msg, idx) => {
               const isUser = msg.role === 'user';
               return (
-                <div key={idx} style={{ display: 'flex', justifyContent: isUser ? 'flex-end' : 'flex-start' }}>
-                  <div style={{
-                    maxWidth: '85%',
-                    padding: '0.75rem 1rem',
-                    borderRadius: '12px',
-                    fontSize: '0.85rem',
-                    lineHeight: 1.45,
-                    backgroundColor: isUser ? '#1e3a8a' : 'var(--th-bg, #f1f5f9)',
-                    color: isUser ? '#ffffff' : 'var(--text-primary)',
-                    border: isUser ? 'none' : '1px solid var(--border-light)',
-                    textAlign: 'left',
-                    boxShadow: '0 2px 4px rgba(0,0,0,0.04)'
-                  }}>
-                    <div style={{
-                      fontSize: '0.7rem',
-                      color: isUser ? 'rgba(255,255,255,0.8)' : 'var(--text-secondary)',
-                      marginBottom: '0.35rem',
-                      fontWeight: 700,
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.35rem'
-                    }}>
+                <div key={idx} className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
+                  <div
+                    className={`max-w-[85%] rounded-xl px-4 py-3 text-left text-[0.85rem] leading-snug shadow-sm ${
+                      isUser
+                        ? 'border-0 bg-blue-900 text-white'
+                        : 'border border-solid border-line bg-raised text-ink'
+                    }`}
+                  >
+                    <div
+                      className={`mb-1.5 flex items-center gap-1.5 text-[0.7rem] font-bold ${
+                        isUser ? 'text-white/80' : 'text-muted'
+                      }`}
+                    >
                       {isUser ? <User size={12} /> : <Bot size={12} />}
                       <span>{isUser ? (user.emp_name || 'User') : 'Swan AI Assistant'}</span>
                     </div>
-                    <div className="markdown-body" style={{ color: isUser ? '#ffffff' : 'inherit', fontSize: '0.85rem' }}>
+                    <div className={`markdown-body text-[0.85rem] ${isUser ? 'text-white' : 'text-inherit'}`}>
                       <ReactMarkdown remarkPlugins={[remarkGfm]}>
                         {msg.content}
                       </ReactMarkdown>
@@ -257,17 +177,11 @@ export default function ViewChatModal({
         </div>
 
         {/* Footer */}
-        <div style={{
-          display: 'flex',
-          justifyContent: 'flex-end',
-          borderTop: '1px solid var(--border-light)',
-          paddingTop: '0.85rem'
-        }}>
+        <div className="flex justify-end border-0 border-t border-solid border-line pt-3.5">
           <button
             type="button"
             onClick={onClose}
-            className="btn-primary"
-            style={{ padding: '0.45rem 1.4rem', borderRadius: '6px', fontWeight: 600, fontSize: '0.82rem' }}
+            className="crm-saas-btn-primary cursor-pointer border-0 px-5 py-2 text-[0.82rem]"
           >
             Close View
           </button>

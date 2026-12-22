@@ -7,12 +7,12 @@
   --fe-canvas: var(--spc-view-canvas, #f5f7fa);
   --fe-border: var(--border-light, #e2e8f0);
   width: 100%;
-  min-height: calc(100vh - 140px);
+  min-width: 0;
   background: var(--fe-canvas);
   color: var(--fe-text);
   font-size: 13px;
   line-height: 1.5;
-  padding-bottom: 56px;
+  box-sizing: border-box;
 }
 
 .console *,
@@ -49,15 +49,15 @@
 .header {
   background: var(--fe-surface);
   border-bottom: 1px solid var(--fe-border);
-  padding: 16px 22px 0;
+  padding: 10px 12px 0;
 }
 
 .headerTop {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding-bottom: 14px;
+  gap: 8px;
+  padding-bottom: 8px;
 }
 
 .identityGroup {
@@ -156,7 +156,7 @@
 .viewTabs {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 14px;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -168,7 +168,7 @@
 .console .viewTabs button[type='button'] {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  padding: 8px 0;
   padding: 10px 0 12px;
   border: 0;
   border-bottom: 2px solid transparent;
@@ -244,9 +244,9 @@
 
 /* Container */
 .container {
-  max-width: 1440px;
-  margin: 0 auto;
-  padding: 16px 20px;
+  container-type: inline-size;
+  min-width: 0;
+  margin-top: 8px;
 }
 
 /* Notices */
@@ -256,8 +256,8 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px;
-  padding: 12px 16px;
-  margin-bottom: 16px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
   border-radius: 11px;
   border: 1px solid var(--spc-view-warning-border);
   background: var(--spc-view-warning-bg);
@@ -335,7 +335,7 @@
 .splitGrid {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
-  gap: 16px;
+  gap: 8px;
   align-items: start;
 }
 
@@ -343,7 +343,7 @@
   background: var(--fe-surface);
   border: 1px solid var(--fe-border);
   border-radius: 12px;
-  padding: 18px;
+  padding: 12px;
   min-width: 0;
 }
 
@@ -351,8 +351,8 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 14px;
+  gap: 8px;
+  margin-bottom: 8px;
 }
 
 .cardHeader h2 {
@@ -606,7 +606,7 @@
 }
 
 .emptyPartyBox {
-  padding: 18px 14px;
+  padding: 12px;
   border-radius: 9px;
   border: 1px dashed var(--spc-view-border);
   text-align: center;
@@ -804,19 +804,19 @@
 /* Assigned Tasks Grid */
 .tasksGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
+  gap: 8px;
 }
 
 .taskCard {
   background: var(--fe-surface);
   border: 1px solid var(--fe-border);
   border-radius: 12px;
-  padding: 16px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 14px;
+  gap: 8px;
 }
 
 .taskMetaRow {
@@ -932,7 +932,7 @@
 .activeVisitBanner {
   background: linear-gradient(135deg, #1e3a8a, #2563eb);
   color: #ffffff;
-  padding: 13px 20px;
+  padding: 10px 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -951,12 +951,12 @@
 }
 
 .checkoutStack {
-  max-width: 920px;
-  margin: 0 auto;
-  padding: 16px 20px;
+  background: var(--fe-surface);
+  min-width: 0;
+  padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 8px;
 }
 
 .formSelect,
@@ -1048,7 +1048,7 @@
 }
 
 .emptyPanel {
-  padding: 44px 20px;
+  padding: 24px 12px;
   border-radius: 11px;
   border: 1.5px dashed var(--spc-view-border);
   background: var(--fe-surface);
@@ -1090,14 +1090,6 @@
 }
 
 @media (max-width: 560px) {
-  .header {
-    padding: 13px 14px 0;
-  }
-
-  .container,
-  .checkoutStack {
-    padding: 12px;
-  }
 
   .headerTop {
     flex-wrap: wrap;
@@ -1123,19 +1115,17 @@
 
 .homeCockpit {
   width: 100%;
-  max-width: 520px;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 8px;
 }
 
 .punchHeroCard {
-  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
-  border-radius: 18px;
-  padding: 16px;
+  background: linear-gradient(125deg, color-mix(in srgb, var(--fe-accent) 60%, #0f172a), #155e75);
+  border-radius: 12px;
+  padding: 12px;
   color: #ffffff;
-  box-shadow: 0 4px 16px rgba(2, 132, 199, 0.25);
+  box-shadow: var(--spc-shadow, 0 1px 3px rgb(0 0 0 / .08));
   position: relative;
   overflow: hidden;
 }
@@ -1184,13 +1174,15 @@
 }
 
 .punchPillBar {
+  flex-wrap: wrap;
+  gap: 4px;
   background: var(--spc-view-surface);
   border-radius: 999px;
   padding: 4px 6px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: 14px;
+  margin-top: 10px;
   color: var(--spc-view-text);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
@@ -1271,11 +1263,13 @@
 
 .customerCheckInCard {
   background: var(--spc-view-surface);
-  border-radius: 14px;
-  padding: 14px 18px;
+  border-radius: 12px;
+  padding: 10px 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
   border: 1px solid var(--spc-view-border);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
 }
@@ -1307,7 +1301,7 @@
 .sectionCard {
   background: var(--spc-view-surface);
   border-radius: 14px;
-  padding: 14px 16px;
+  padding: 12px;
   border: 1px solid var(--spc-view-border);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
 }
@@ -1350,15 +1344,15 @@
   font-size: 11px;
   color: var(--spc-view-muted);
   margin-bottom: 4px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .kpiValue {
   font-size: 18px;
   font-weight: 800;
   line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
 .kpiValueBlue {
@@ -1415,7 +1409,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: 8px;
 }
 
 .modalBox {
@@ -1442,7 +1436,7 @@
 .modalHeader {
   background: var(--spc-view-action);
   color: #ffffff;
-  padding: 14px 18px;
+  padding: 10px 12px;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1468,10 +1462,10 @@
 }
 
 .modalBody {
-  padding: 20px 18px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 8px;
 }
 
 .orDivider {
@@ -1520,7 +1514,7 @@
 .checkoutHeroHeader {
   background: #0284c7;
   color: #ffffff;
-  padding: 14px 18px;
+  padding: 10px 12px;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1528,12 +1522,12 @@
 }
 
 .checkoutCustomerBar {
-  background: #f8fafc;
-  padding: 12px 18px;
-  border-bottom: 1px solid #e2e8f0;
+  background: var(--spc-view-raised);
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--fe-border);
   font-size: 14px;
   font-weight: 600;
-  color: #334155;
+  color: var(--fe-text);
 }
 
 .checkoutCustomerBar strong {
@@ -1557,7 +1551,7 @@
 .photoProofBox {
   border: 2px dashed var(--spc-view-info-border);
   border-radius: 10px;
-  padding: 24px 16px;
+  padding: 12px;
   text-align: center;
   background: var(--spc-view-info-bg);
   cursor: pointer;
@@ -1922,3 +1916,42 @@
 }
 
 
+
+.homeCockpit > section { min-width: 0; overflow-wrap: anywhere; }
+.homeCockpit .kpiTile { min-width: 0; }
+.kpiTile > span { display: block; }
+.console :is(input, select, textarea) { box-sizing: border-box; min-width: 0; max-width: 100%; }
+.console :is(button, input, textarea, select):focus-visible {
+  outline: 2px solid var(--spc-view-accent);
+  outline-offset: 2px;
+}
+.progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin-top: 8px;
+  border: none;
+  border-radius: 999px;
+  background: var(--spc-view-raised);
+  accent-color: var(--fe-accent);
+  overflow: hidden;
+}
+.progress::-webkit-progress-bar { background: var(--spc-view-raised); }
+.progress::-webkit-progress-value { background: var(--fe-accent); }
+.progress::-moz-progress-bar { background: var(--fe-accent); }
+@container (min-width: 768px) {
+  .homeCockpit { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .customerCheckInCard { align-content: center; }
+}
+@container (min-width: 1156px) {
+  .homeCockpit { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container (max-width: 420px) {
+  .punchPillBar { border-radius: 12px; gap: 6px; flex-wrap: wrap; }
+  .durationPillSegment { padding: 4px 8px; }
+  .punchActionBtn { padding: 8px 10px; }
+  .punchTimeSegment { font-size: 11px; }
+  .punchTimeSegment { padding-left: 2px; gap: 3px; }
+  .kpiValue { font-size: 15px; }
+  .kpiTile { padding: 8px 4px; }
+}

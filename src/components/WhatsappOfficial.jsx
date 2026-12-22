@@ -2164,7 +2164,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
   return (
     <div data-spc-module-theme>
     {dialog}
-    <CRMPage data-spc-theme="whatsapp-official" style={{ minHeight: '80vh' }}>
+    <CRMPage data-spc-theme="whatsapp-official" style={{ minWidth: 0, padding: 'clamp(6px, 1vw, 12px)' }}>
       {workspaceError && ['templates', 'automations', 'settings'].includes(activeTab) && (
         <div role="alert">{workspaceError}</div>
       )}
@@ -2218,7 +2218,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
               />
               {!opGateway ? (
                 <>
-                  <CRMToolbar style={{ gap: '0.6rem', padding: '12px 14px', alignItems: 'center' }}>
+                  <CRMToolbar className="wao-toolbar" style={{ gap: '0.6rem', padding: '12px 14px', alignItems: 'center' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap', flex: '1 1 auto', minWidth: 0 }}>
                       {opScopeControls}
                     </div>
@@ -2299,7 +2299,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
           {isMasterAdmin && activeTab === 'catalog' && (
             <div>
               {/* TOP ACTIONS & SEARCH */}
-              <CRMToolbar style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.25rem' }}>
+              <CRMToolbar className="wao-toolbar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.25rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flex: '1 1 300px' }}>
                   <div style={{ position: 'relative', width: '100%' }}>
                     <Search size={16} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
@@ -2349,7 +2349,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
               </CRMToolbar>
 
               {/* GLOBAL BSP GRID */}
-              <div className={crmStyles.formGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: '1rem', marginBottom: '2rem' }}>
+              <div className={crmStyles.formGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 290px), 1fr))', gap: '1rem', marginBottom: '2rem' }}>
                 {combinedCatalog
                   .filter(b => {
                     if (!catalogSearch.trim()) return true;
@@ -2595,7 +2595,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                   </div>
 
                   {/* CHECKBOX MATRIX OF ALL 20+ BSPS */}
-                  <div className={crmStyles.formGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '0.65rem', marginBottom: '1.25rem' }}>
+                  <div className={crmStyles.formGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 200px), 1fr))', gap: '0.65rem', marginBottom: '1.25rem' }}>
                     {[...catalog, ...customBsps].map(b => {
                       const isAllowed = (currentClientAlloc.allowed_bsps || []).includes(b.id);
                       return (
@@ -2634,7 +2634,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                   </div>
 
                   {/* CLIENT DEFAULT GATEWAY & ACCOUNT LIMIT */}
-                  <div className={crmStyles.formGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem', paddingTop: '0.75rem', borderTop: '1px solid var(--border-light)' }}>
+                  <div className={crmStyles.formGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '1rem', paddingTop: '0.75rem', borderTop: '1px solid var(--border-light)' }}>
                     <div>
                       <label style={{ fontSize: '0.82rem', fontWeight: 600, display: 'block', marginBottom: '0.35rem' }}>
                         Client Default BSP Gateway:
@@ -2742,8 +2742,8 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                 </div>
 
                 <div ref={allocationContainerRef} className={`${crmStyles.tableScroll} ${crmStyles.fittedTableScroll}`} style={{ overflowX: 'auto' }}>
-                  <table data-column-resize-managed="true" className={crmStyles.table} style={{ width: allocationResize.getTotalTableWidth(), borderCollapse: 'collapse', fontSize: '0.83rem', tableLayout: 'fixed' , minWidth: allocationResize.getTotalTableWidth()}}>
-                  <colgroup>{Object.entries(allocationResize.colWidths).map(([key, width]) => <col key={key} style={{ width }} />)}</colgroup>
+                  <table data-column-resize-managed="true" className={crmStyles.table} style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.83rem', tableLayout: 'fixed' , minWidth: allocationResize.getTotalTableWidth()}}>
+                  <colgroup>{Object.entries(allocationResize.colWidths).map(([key, width], index, cols) => <col key={key} style={{ width: index === cols.length - 1 ? undefined : width }} />)}</colgroup>
                     <thead>
                       <tr style={{ borderBottom: '2px solid var(--border-light)', textAlign: 'left', color: 'var(--text-secondary)' }}>
                         {/* 1. Office Header */}
@@ -2777,10 +2777,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                         <span style={{ position: 'absolute', right: 4, top: 0, width: 12, height: '100%' }}><ColumnResizer colKey="quota" isResizing={allocationResize.resizingCol === 'quota'} onResizeStart={allocationResize.handleResizeStart} onReset={allocationResize.resetColWidth} /></span></th>
 
                         {/* 6. Action Header */}
-                        <th scope="col" className={crmStyles.actionsColumn} style={{ width: allocationResize.colWidths.action }}>
-                          <span>Action</span>
-
-                        <span style={{ position: 'absolute', right: 4, top: 0, width: 12, height: '100%' }}><ColumnResizer colKey="action" isResizing={allocationResize.resizingCol === 'action'} onResizeStart={allocationResize.handleResizeStart} onReset={allocationResize.resetColWidth} /></span></th>
+                      <th scope="col" className={crmStyles.actionsColumn} style={{ minWidth: ALLOCATION_MINIMUMS.action }}>Action</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -2932,7 +2929,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                 </div>
 
                 {/* OPTION C: PRIMARY DEFAULT PROVIDER SELECTOR */}
-                <CRMToolbar style={{
+                <CRMToolbar className="wao-toolbar" style={{
                   marginBottom: '1.5rem', 
                   padding: '1rem 1.25rem', 
                   backgroundColor: 'var(--bg-primary)', 
@@ -2983,12 +2980,12 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
               {/* CREDENTIALS CARDS */}
               {/* 1. Meta Direct */}
               {((isClientScoped && assignedBsps.length > 0) ? assignedBsps : enabledProviders).includes('meta') && (
-                <CRMCard style={{ marginBottom: '1.5rem', padding: '1.5rem', backgroundColor: 'var(--bg-primary)', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
+                <CRMCard style={{ marginBottom: '0.75rem', padding: '0.75rem', backgroundColor: 'var(--bg-primary)', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem', color: 'var(--spc-view-info)' }}>
                     <ShieldCheck size={20} />
                     <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700 }}>Meta Cloud API Credentials (v21.0)</h3>
                   </div>
-                  <div className={crmStyles.formGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem', marginBottom: '1rem' }}>
+                  <div className={crmStyles.formGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '1rem', marginBottom: '1rem' }}>
                     <div>
                       <label style={{ fontWeight: 600, fontSize: '0.85rem', display: 'block', marginBottom: '0.35rem' }}>
                         Phone Number ID <span style={{ color: 'var(--spc-view-danger)' }}>*</span>
@@ -3053,7 +3050,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
 
               {/* 2. AiSensy */}
               {((isClientScoped && assignedBsps.length > 0) ? assignedBsps : enabledProviders).includes('aisensy') && (
-                <CRMCard style={{ marginBottom: '1.5rem', padding: '1.5rem', backgroundColor: 'var(--bg-primary)', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
+                <CRMCard style={{ marginBottom: '0.75rem', padding: '0.75rem', backgroundColor: 'var(--bg-primary)', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem', color: 'var(--spc-view-info)' }}>
                     <ShieldCheck size={20} />
                     <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700 }}>AiSensy WhatsApp API Credentials {isNewSwan ? '(NSMLR / Global)' : `(${activeClientName})`}</h3>
@@ -3088,7 +3085,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
 
               {/* 3. Interakt */}
               {((isClientScoped && assignedBsps.length > 0) ? assignedBsps : enabledProviders).includes('interakt') && (
-                <CRMCard style={{ marginBottom: '1.5rem', padding: '1.5rem', backgroundColor: 'var(--bg-primary)', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
+                <CRMCard style={{ marginBottom: '0.75rem', padding: '0.75rem', backgroundColor: 'var(--bg-primary)', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem', color: 'var(--spc-view-violet)' }}>
                     <ShieldCheck size={20} />
                     <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700 }}>Interakt (Jio Haptik) API Credentials</h3>
@@ -3111,7 +3108,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
 
               {/* 4. Wati */}
               {((isClientScoped && assignedBsps.length > 0) ? assignedBsps : enabledProviders).includes('wati') && (
-                <CRMCard style={{ marginBottom: '1.5rem', padding: '1.5rem', backgroundColor: 'var(--bg-primary)', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
+                <CRMCard style={{ marginBottom: '0.75rem', padding: '0.75rem', backgroundColor: 'var(--bg-primary)', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem', color: 'var(--spc-view-success)' }}>
                     <ShieldCheck size={20} />
                     <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700 }}>Wati (Clare.ai) API Credentials</h3>
@@ -3146,7 +3143,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
 
               {/* 5. Nextel */}
               {((isClientScoped && assignedBsps.length > 0) ? assignedBsps : enabledProviders).includes('nextel') && (
-                <CRMCard style={{ marginBottom: '1.5rem', padding: '1.5rem', backgroundColor: 'var(--bg-primary)', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
+                <CRMCard style={{ marginBottom: '0.75rem', padding: '0.75rem', backgroundColor: 'var(--bg-primary)', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem', color: 'var(--spc-view-warning)' }}>
                     <ShieldCheck size={20} />
                     <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700 }}>Nextel.io API Credentials {isNewSwan ? '(NSTLP)' : `(${activeClientName})`}</h3>
@@ -3173,7 +3170,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                   const bspInfo = catalog.find(b => b.id === pId) || { id: pId, name: pId.toUpperCase() };
                   const creds = bspCredentials[pId] || {};
                   return (
-                    <CRMCard key={pId} style={{ marginBottom: '1.5rem', padding: '1.5rem', backgroundColor: 'var(--bg-primary)', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
+                    <CRMCard key={pId} style={{ marginBottom: '0.75rem', padding: '0.75rem', backgroundColor: 'var(--bg-primary)', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--spc-view-info)' }}>
                           <ShieldCheck size={20} />
@@ -3189,7 +3186,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                         )}
                       </div>
 
-                      <div className={crmStyles.formGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem', marginBottom: '1rem' }}>
+                      <div className={crmStyles.formGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '1rem', marginBottom: '1rem' }}>
                         <div>
                           <label style={{ fontWeight: 600, fontSize: '0.85rem', display: 'block', marginBottom: '0.35rem' }}>
                             API Key / Auth Token <span style={{ color: 'var(--spc-view-danger)' }}>*</span>
@@ -3230,7 +3227,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                       </label>)}
                       {/* Provider Specific Helper Fields */}
                       {pId === 'twilio' && (
-                        <div className={crmStyles.formGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem' }}>
+                        <div className={crmStyles.formGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '1rem' }}>
                           <div>
                             <label style={{ fontWeight: 600, fontSize: '0.85rem', display: 'block', marginBottom: '0.35rem' }}>
                               Twilio Account SID
@@ -3261,7 +3258,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                       )}
 
                       {pId === 'gupshup' && (
-                        <div className={crmStyles.formGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem' }}>
+                        <div className={crmStyles.formGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '1rem' }}>
                           <div>
                             <label style={{ fontWeight: 600, fontSize: '0.85rem', display: 'block', marginBottom: '0.35rem' }}>
                               Gupshup App Name
@@ -3296,7 +3293,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
 
               {/* 7. CUSTOM BSPS */}
               {customBsps.filter(b => ((isClientScoped && assignedBsps.length > 0) ? assignedBsps : enabledProviders).includes(b.id)).map(cb => (
-                <div key={cb.id} style={{ marginBottom: '1.5rem', padding: '1.5rem', backgroundColor: 'var(--bg-primary)', borderRadius: '10px', border: '1px solid rgba(139, 92, 246, 0.3)' }}>
+                <div key={cb.id} style={{ marginBottom: '0.75rem', padding: '0.75rem', backgroundColor: 'var(--bg-primary)', borderRadius: '10px', border: '1px solid rgba(139, 92, 246, 0.3)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--spc-view-violet)' }}>
                       <Globe size={20} />
@@ -3325,7 +3322,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                       </button>
                     )}
                   </div>
-                  <div className={crmStyles.formGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem', marginBottom: '1rem' }}>
+                  <div className={crmStyles.formGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '1rem', marginBottom: '1rem' }}>
                     <div>
                       <label style={{ fontWeight: 600, fontSize: '0.85rem', display: 'block', marginBottom: '0.35rem', color: 'var(--text-secondary)' }}>
                         API Endpoint URL:
@@ -3585,7 +3582,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
           )} />
 
           {/* SEARCH, FILTERS, PER PAGE & VIEW MODE TOOLBAR */}
-          <CRMToolbar style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', flexWrap: 'wrap', gap: '0.5rem', padding: '12px 14px' }}>
+          <CRMToolbar className="wao-toolbar" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', flexWrap: 'wrap', gap: '0.5rem', padding: '12px 14px' }}>
             <div style={{ position: 'relative', flex: '1 1 190px', minWidth: '160px', maxWidth: '280px' }}>
               <Search size={15} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)', pointerEvents: 'none' }} />
               <input className={crmStyles.field}
@@ -3854,7 +3851,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
 
                 {/* Modal Scrollable Body */}
                 <div style={{ padding: '1.5rem', flex: 1, overflowY: 'auto' }}>
-                  <div className={crmStyles.formGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.25rem', marginBottom: '1.25rem' }}>
+                  <div className={crmStyles.formGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '1.25rem', marginBottom: '1.25rem' }}>
                     {/* 1. Target Module / Purpose */}
                     <div className="form-group">
                       <label style={{ fontSize: '0.85rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.35rem', marginBottom: '0.45rem', color: 'var(--text-primary)' }}>
@@ -4129,7 +4126,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
             /* ======================================================== */
             /* VIEW MODE A: GRID CARDS VIEW                             */
             /* ======================================================== */
-            <div className={crmStyles.formGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '1.25rem' }}>
+            <div className={crmStyles.formGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))', gap: '1.25rem' }}>
               {paginatedTemplates.map(tpl => {
                 const meta = parseTemplateMeta(tpl.company);
                 const isSelected = selectedTemplateIds.includes(tpl.id);
@@ -4293,8 +4290,8 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
             /* VIEW MODE B: INTERACTIVE TABLE / SELECTION LIST VIEW      */
             /* ======================================================== */
             <div ref={templateContainerRef} className={`${crmStyles.tableScroll} ${crmStyles.fittedTableScroll}`} style={{ overflowX: 'auto', border: '1px solid var(--border-light)', borderRadius: '10px', backgroundColor: 'var(--bg-surface)', boxShadow: '0 1px 3px rgba(0,0,0,0.03)' }}>
-              <table data-column-resize-managed="true" className={crmStyles.table} style={{ width: templateResize.getTotalTableWidth(), borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.85rem' , minWidth: templateResize.getTotalTableWidth()}}>
-                  <colgroup>{Object.entries(templateResize.colWidths).map(([key, width]) => <col key={key} style={{ width }} />)}</colgroup>
+              <table data-column-resize-managed="true" className={crmStyles.table} style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.85rem' , minWidth: templateResize.getTotalTableWidth()}}>
+                  <colgroup>{Object.entries(templateResize.colWidths).map(([key, width], index, cols) => <col key={key} style={{ width: index === cols.length - 1 ? undefined : width }} />)}</colgroup>
                 <thead>
                   <tr style={{ backgroundColor: 'var(--th-bg)', borderBottom: '1.5px solid var(--border-light)' }}>
                     {/* SELECT ALL COLUMN */}
@@ -4340,10 +4337,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                     <span style={{ position: 'absolute', right: 4, top: 0, width: 12, height: '100%' }}><ColumnResizer colKey="preview" isResizing={templateResize.resizingCol === 'preview'} onResizeStart={templateResize.handleResizeStart} onReset={templateResize.resetColWidth} /></span></th>
 
                     {/* ACTIONS */}
-                    <th scope="col" className={crmStyles.actionsColumn} style={{ width: templateResize.colWidths.actions }}>
-                      <span>Actions</span>
-
-                    <span style={{ position: 'absolute', right: 4, top: 0, width: 12, height: '100%' }}><ColumnResizer colKey="actions" isResizing={templateResize.resizingCol === 'actions'} onResizeStart={templateResize.handleResizeStart} onReset={templateResize.resetColWidth} /></span></th>
+                  <th scope="col" className={crmStyles.actionsColumn} style={{ minWidth: TEMPLATE_MINIMUMS.actions }}>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -4924,7 +4918,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
           )}
 
           {/* Filter & Search Toolbar */}
-          <CRMToolbar style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: '0.65rem', padding: '12px 14px' }}>
+          <CRMToolbar className="wao-toolbar" style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: '0.65rem', padding: '12px 14px' }}>
             {/* Row 1: Search & View Controls */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.55rem' }}>
               <div style={{ position: 'relative', minWidth: '200px', flex: '1 1 260px', maxWidth: '420px' }}>
@@ -5090,8 +5084,8 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
           </CRMToolbar>
 
           <div ref={automationContainerRef} className={autoTableView === 'tiles' ? crmStyles.tiles : `${crmStyles.tableScroll} ${crmStyles.fittedTableScroll}`} style={{ overflow: 'auto', maxHeight: 'calc(100vh - 310px)', minHeight: '380px', borderRadius: '8px 8px 0 0', border: '1px solid var(--border-light)', borderBottom: 'none' }}>
-            <MobileTableView id="WhatsappOfficial-1" view={autoTableView} hideToggle={true}><table data-column-resize-managed="true" className={crmStyles.table} style={{ width: automationResize.getTotalTableWidth(), borderCollapse: 'collapse', textAlign: 'left', backgroundColor: 'var(--bg-surface)' , minWidth: automationResize.getTotalTableWidth()}}>
-                  <colgroup>{Object.entries(automationResize.colWidths).map(([key, width]) => <col key={key} style={{ width }} />)}</colgroup>
+            <MobileTableView id="WhatsappOfficial-1" view={autoTableView} hideToggle={true}><table data-column-resize-managed="true" className={crmStyles.table} style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', backgroundColor: 'var(--bg-surface)' , minWidth: automationResize.getTotalTableWidth()}}>
+                  <colgroup>{Object.entries(automationResize.colWidths).map(([key, width], index, cols) => <col key={key} style={{ width: index === cols.length - 1 ? undefined : width }} />)}</colgroup>
               <thead style={{ position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)' }}>
                 <tr style={{ borderBottom: '1px solid var(--border-light)' }}>
                   <th scope="col" className={crmStyles.selectionColumn} style={{ width: automationResize.colWidths.select,  textAlign: 'center'  }}>
@@ -5108,7 +5102,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                   <th scope="col" style={{ width: automationResize.colWidths.template }}>Template Assigned<span style={{ position: 'absolute', right: 4, top: 0, width: 12, height: '100%' }}><ColumnResizer colKey="template" isResizing={automationResize.resizingCol === 'template'} onResizeStart={automationResize.handleResizeStart} onReset={automationResize.resetColWidth} /></span></th>
                   <th scope="col" style={{ width: automationResize.colWidths.frequency }}>Frequency<span style={{ position: 'absolute', right: 4, top: 0, width: 12, height: '100%' }}><ColumnResizer colKey="frequency" isResizing={automationResize.resizingCol === 'frequency'} onResizeStart={automationResize.handleResizeStart} onReset={automationResize.resetColWidth} /></span></th>
                   <th scope="col" style={{ width: automationResize.colWidths.status }}>Status<span style={{ position: 'absolute', right: 4, top: 0, width: 12, height: '100%' }}><ColumnResizer colKey="status" isResizing={automationResize.resizingCol === 'status'} onResizeStart={automationResize.handleResizeStart} onReset={automationResize.resetColWidth} /></span></th>
-                  <th scope="col" className={crmStyles.actionsColumn} style={{ width: automationResize.colWidths.actions }}>Actions<span style={{ position: 'absolute', right: 4, top: 0, width: 12, height: '100%' }}><ColumnResizer colKey="actions" isResizing={automationResize.resizingCol === 'actions'} onResizeStart={automationResize.handleResizeStart} onReset={automationResize.resetColWidth} /></span></th>
+                  <th scope="col" className={crmStyles.actionsColumn} style={{ minWidth: AUTOMATION_MINIMUMS.actions }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -5401,7 +5395,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
               </div>
 
               {/* Form Grid */}
-              <div className={crmStyles.formGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', marginBottom: '1rem' }}>
+              <div className={crmStyles.formGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '1rem', marginBottom: '1rem' }}>
                 <div>
                   <label style={{ fontSize: '0.82rem', fontWeight: 600, display: 'block', marginBottom: '0.35rem' }}>
                     BSP Display Name <span style={{ color: 'var(--spc-view-danger)' }}>*</span>
@@ -5447,7 +5441,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
               </div>
 
               {/* Auth Settings */}
-              <div className={crmStyles.formGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', marginBottom: '1rem' }}>
+              <div className={crmStyles.formGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '1rem', marginBottom: '1rem' }}>
                 <div>
                   <label style={{ fontSize: '0.82rem', fontWeight: 600, display: 'block', marginBottom: '0.35rem' }}>
                     Authentication Type

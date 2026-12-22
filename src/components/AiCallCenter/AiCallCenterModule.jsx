@@ -78,13 +78,7 @@ const CONTACT_FLEX_COLUMNS = [1, 2, 3, 4, 5];
 const IMPORT_FLEX_COLUMNS = [1, 2, 3, 4, 5];
 const CSV_FLEX_COLUMNS = [0, 1, 3, 4];
 const TILE_COLUMN_HEADER = { tagName: 'th' };
-const TABLE_HEADER_STYLE = {
-  position: 'sticky',
-  top: 0,
-  zIndex: 10,
-  backgroundColor: 'var(--spc-view-surface)',
-  boxShadow: 'inset 0 -1px 0 var(--spc-view-border)',
-};
+const STICKY_THEAD_CLASS = 'sticky top-0 z-10 bg-view-surface shadow-[inset_0_-1px_0_var(--spc-view-border)]';
 
 async function readAiCallResponse(url, errorMessage) {
   const response = await fetch(url);
@@ -130,8 +124,8 @@ export default function AiCallCenterModule({
   const renderTab = () => {
     if (!subpages.length) {
       return (
-        <div className="bg-surface border border-line rounded-xl p-8 sm:p-12 text-center text-muted">
-          <h3 style={{ color: 'var(--spc-view-danger)' }} className="text-base font-bold mb-2">Access Denied</h3>
+        <div className="crm-saas-card p-8 sm:p-12 text-center text-view-muted">
+          <h3 className="text-base font-bold text-red-600 dark:text-red-400 m-0 mb-2">Access Denied</h3>
           <p className="text-sm m-0">You do not have permission to view any sub-pages in AI Voice Call Center.</p>
         </div>
       );
@@ -166,14 +160,14 @@ export default function AiCallCenterModule({
   };
 
   return (
-    <div data-spc-module-theme style={{ background: 'var(--spc-view-canvas)' }} className="w-full min-w-0 min-h-full">
+    <div data-spc-module-theme className="w-full min-w-0 min-h-full bg-view-canvas">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3.5 min-w-0">
-          <div style={{ background: 'var(--spc-view-action)' }} className="p-3 rounded-xl text-white shadow-xs shrink-0">
+          <div className="p-3 rounded-xl bg-accent text-white shadow-xs shrink-0">
             <Bot size={28} />
           </div>
           <div className="min-w-0">
-            <h1 style={{ color: 'var(--spc-view-text)' }} className="text-xl sm:text-2xl font-bold m-0 truncate">AI Voice Call Center</h1>
+            <h1 className="text-xl sm:text-2xl font-bold text-view-text m-0 truncate tracking-tight">AI Voice Call Center</h1>
           </div>
         </div>
         {onNavigateTab && (
@@ -181,16 +175,14 @@ export default function AiCallCenterModule({
             <button
               type="button"
               onClick={() => onNavigateTab('aiknowledgebase')}
-              style={{ borderColor: 'var(--spc-view-border)', color: 'var(--spc-view-text)' }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border bg-surface text-xs font-semibold cursor-pointer hover:opacity-90"
+              className="crm-saas-btn-secondary border border-solid border-view-border inline-flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer"
             >
               <BookOpen size={14} /> Manage Knowledge Base <ExternalLink size={12} />
             </button>
             <button
               type="button"
               onClick={() => onNavigateTab('aiadmin')}
-              style={{ borderColor: 'var(--spc-view-border)', color: 'var(--spc-view-text)' }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border bg-surface text-xs font-semibold cursor-pointer hover:opacity-90"
+              className="crm-saas-btn-secondary border border-solid border-view-border inline-flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer"
             >
               <Cpu size={14} /> Manage AI Models <ExternalLink size={12} />
             </button>
@@ -199,18 +191,18 @@ export default function AiCallCenterModule({
       </div>
 
       {subpages.length > 0 && (
-        <nav aria-label="AI Voice Call Center" style={{ borderColor: 'var(--spc-view-border)' }} className="mb-5 flex max-w-full flex-wrap gap-1.5 border-b pb-3">
+        <nav aria-label="AI Voice Call Center" className="mb-5 flex max-w-full flex-wrap gap-1.5 border-b border-solid border-view-border pb-3">
           {subpages.map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => handleSelectSubTab(t.id)}
               aria-current={currentTab === t.id ? 'page' : undefined}
-              style={{
-                background: currentTab === t.id ? 'var(--spc-view-info-bg)' : 'transparent',
-                color: currentTab === t.id ? 'var(--spc-view-info)' : 'var(--spc-view-muted)',
-              }}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2.5 py-2 text-left text-xs font-semibold transition cursor-pointer sm:gap-2 sm:px-3.5 sm:text-sm"
+              className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2.5 py-2 text-left text-xs font-semibold transition cursor-pointer sm:gap-2 sm:px-3.5 sm:text-sm border border-solid ${
+                currentTab === t.id
+                  ? 'bg-accent/12 text-view-accent border-accent/25 shadow-xs'
+                  : 'bg-transparent text-view-muted border-transparent hover:bg-view-raised hover:text-view-text'
+              }`}
             >
               {AI_VOICE_TAB_ICONS[t.id]} <span>{t.label}</span>
             </button>
@@ -253,16 +245,15 @@ function DashboardTab({ tenantId, allowedTabs, onSwitchSubTab }) {
 
   return (
     <section aria-labelledby="ai-voice-overview" aria-busy={!current} className="flex min-w-0 flex-col gap-4">
-      <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="rounded-xl border p-4 sm:p-5">
+      <div className="crm-saas-card p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="ai-voice-overview" style={{ color: 'var(--spc-view-text)' }} className="m-0 text-lg font-bold">Overview</h2>
+          <h2 id="ai-voice-overview" className="m-0 text-lg font-bold text-view-text tracking-tight">Overview</h2>
           <div className="flex flex-wrap gap-2">
             {allowedTabs.has('agents') && (
               <button
                 type="button"
                 onClick={() => onSwitchSubTab('agents')}
-                style={{ background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)' }}
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold border-none cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-solid border-accent/25 bg-accent/12 text-view-accent hover:bg-accent/18 cursor-pointer transition"
               >
                 <Bot size={14} className="inline-block" /> AI Agents
               </button>
@@ -271,8 +262,7 @@ function DashboardTab({ tenantId, allowedTabs, onSwitchSubTab }) {
               <button
                 type="button"
                 onClick={() => onSwitchSubTab('test_call')}
-                style={{ background: 'var(--spc-view-action)' }}
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white border-none cursor-pointer"
+                className="crm-saas-btn-primary border-0 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer"
               >
                 <PhoneCall size={14} className="inline-block" /> Test Call
               </button>
@@ -287,24 +277,24 @@ function DashboardTab({ tenantId, allowedTabs, onSwitchSubTab }) {
           <MetricBox label="AI Agents" value={current?.agents?.length} />
           <MetricBox label="Voice-Approved Docs" value={current?.diagnostics?.knowledge?.voiceApprovedDocsCount} />
         </div>
-        {!current && <p role="status" className="mb-0 mt-3 text-xs text-muted">Loading workspace metrics…</p>}
+        {!current && <p role="status" className="mb-0 mt-3 text-xs text-view-muted">Loading workspace metrics…</p>}
         {current && (!campaigns || !current.agents || !current.diagnostics) && (
-          <p role="status" className="mb-0 mt-3 text-xs text-muted">Some workspace metrics could not be loaded.</p>
+          <p role="status" className="mb-0 mt-3 text-xs text-view-muted">Some workspace metrics could not be loaded.</p>
         )}
-        {campaigns?.length === 0 && <p className="mb-0 mt-3 text-xs text-muted">No campaigns have been created in this workspace.</p>}
+        {campaigns?.length === 0 && <p className="mb-0 mt-3 text-xs text-view-muted">No campaigns have been created in this workspace.</p>}
       </div>
 
-      <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 sm:p-5">
+      <div className="crm-saas-card flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
         <div className="min-w-0">
-          <h3 className="m-0 text-sm font-semibold">Voice readiness</h3>
-          <p className="mb-0 mt-1 break-words text-xs text-muted">
+          <h3 className="m-0 text-sm font-semibold text-view-text">Voice readiness</h3>
+          <p className="mb-0 mt-1 break-words text-xs text-view-muted">
             {!current ? 'Checking configuration…' : !readiness ? 'Readiness information unavailable.' : readiness.nativeVoiceReady
               ? 'Plivo and the AI provider are configured.'
               : ['Setup required', ...(readiness.nativeMissing || [])].join(' · ')}
           </p>
         </div>
         {allowedTabs.has('diagnostics') && (
-          <button type="button" onClick={() => onSwitchSubTab('diagnostics')} className="rounded-lg border border-line bg-canvas px-3 py-2 text-xs font-semibold cursor-pointer">
+          <button type="button" onClick={() => onSwitchSubTab('diagnostics')} className="crm-saas-btn-secondary border border-solid border-view-border px-3 py-2 text-xs cursor-pointer">
             Open diagnostics
           </button>
         )}
@@ -314,9 +304,9 @@ function DashboardTab({ tenantId, allowedTabs, onSwitchSubTab }) {
 }
 
 const MetricBox = ({ label, value }) => (
-  <div style={{ background: 'var(--spc-view-canvas)', borderColor: 'var(--spc-view-border)' }} className="min-w-0 rounded-lg border p-3">
-    <div style={{ color: 'var(--spc-view-muted)' }} className="text-xs font-medium">{label}</div>
-    <div style={{ color: 'var(--spc-view-text)' }} className="mt-1 text-2xl font-bold tabular-nums">{value?.toLocaleString('en-IN') ?? '—'}</div>
+  <div className="min-w-0 rounded-xl border border-solid border-view-border bg-view-canvas p-3.5 transition hover:border-line-strong">
+    <div className="text-xs font-medium text-view-muted">{label}</div>
+    <div className="mt-1 text-2xl font-bold text-view-text tabular-nums">{value?.toLocaleString('en-IN') ?? '—'}</div>
   </div>
 );
 
@@ -370,18 +360,12 @@ function ResizableHeader({ label, index, width, defaultWidth, onWidth, stickyLef
   return (
     <th
       scope="col"
-      style={{
-        ...TABLE_HEADER_STYLE,
-        padding: '0.7rem 0.75rem',
-        minWidth: minimumWidth,
-        userSelect: 'none',
-        fontSize: '0.72rem',
-        fontWeight: 700,
-        letterSpacing: '0.03em',
-        textTransform: 'uppercase',
-        borderRight: '1px solid var(--spc-view-border)',
-        ...(stickyLeft ? { left: 0, zIndex: 30, boxShadow: 'inset -1px -1px 0 var(--spc-view-border)' } : {}),
-      }}
+      style={{ minWidth: minimumWidth }}
+      className={`sticky top-0 bg-view-surface px-3 py-2.5 select-none text-[11px] font-bold tracking-wider uppercase text-view-muted border-r border-solid border-view-border ${
+        stickyLeft
+          ? 'left-0 z-30 shadow-[inset_-1px_-1px_0_var(--spc-view-border)]'
+          : 'z-10 shadow-[inset_0_-1px_0_var(--spc-view-border)]'
+      }`}
     >
       <span className="block truncate pr-1.5">{children}</span>
       <span
@@ -421,17 +405,7 @@ function ResizableHeader({ label, index, width, defaultWidth, onWidth, stickyLef
             onWidth(index, Math.max(minimumWidth, width + (event.key === 'ArrowRight' ? 10 : -10)));
           }
         }}
-        style={{
-          position: 'absolute',
-          right: 0,
-          top: 0,
-          height: '100%',
-          width: 5,
-          cursor: 'col-resize',
-          touchAction: 'none',
-          background: 'transparent',
-          transition: 'background 0.15s ease',
-        }}
+        className="absolute right-0 top-0 h-full w-[5px] cursor-col-resize touch-none bg-transparent transition-colors"
       />
     </th>
   );
@@ -545,13 +519,16 @@ function SettingsTab({ tenantId, userCompany = '' }) {
   };
 
   return (
-    <form onSubmit={handleSave} style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="max-w-5xl rounded-xl border p-4 sm:p-6">
-      <h2 style={{ color: 'var(--spc-view-text)' }} className="mb-4 mt-0 text-lg font-bold">Incoming Settings</h2>
+    <form onSubmit={handleSave} className="crm-saas-card max-w-5xl p-4 sm:p-6">
+      <h2 className="mb-4 mt-0 text-lg font-bold text-view-text tracking-tight">Incoming Settings</h2>
 
       {readiness && (
         <div
-          style={{ background: readiness.nativeVoiceReady ? 'var(--spc-view-success-bg)' : 'var(--spc-view-warning-bg)', color: 'var(--spc-view-text)' }}
-          className="p-3.5 rounded-lg text-xs mb-5 flex flex-col gap-1"
+          className={`p-3.5 rounded-xl border border-solid text-xs mb-5 flex flex-col gap-1 text-view-text ${
+            readiness.nativeVoiceReady
+              ? 'bg-emerald-500/12 border-emerald-500/25'
+              : 'bg-amber-500/12 border-amber-500/25'
+          }`}
         >
           <div>
             <strong>Native AI Voice Pipeline:</strong>{' '}
@@ -565,16 +542,16 @@ function SettingsTab({ tenantId, userCompany = '' }) {
       )}
 
         <section className="mb-5 space-y-3">
-          <h3 className="m-0 text-sm font-semibold">Workspace and branch</h3>
+          <h3 className="m-0 text-sm font-semibold text-view-text">Workspace and branch</h3>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="min-w-0">
-              <span className="mb-1.5 block text-xs font-semibold">Workspace</span>
-              <div className="min-h-10 rounded-lg border border-line bg-canvas px-3 py-2 text-sm text-ink break-words">
+              <span className="mb-1.5 block text-xs font-semibold text-view-text">Workspace</span>
+              <div className="min-h-10 rounded-xl border border-solid border-view-border bg-view-canvas px-3 py-2 text-sm text-view-text break-words">
                 {[tenantCode, workspaceName && workspaceName !== tenantCode ? workspaceName : null].filter(Boolean).join(' — ') || 'Current workspace'}
               </div>
             </div>
             <div className="min-w-0">
-              <span className="mb-1.5 block text-xs font-semibold">Branch Scope</span>
+              <span className="mb-1.5 block text-xs font-semibold text-view-text">Branch Scope</span>
               {branchOptions.length > 0 ? (
                 <UniversalBranchSelect
                   branches={branchOptions}
@@ -595,7 +572,7 @@ function SettingsTab({ tenantId, userCompany = '' }) {
                   disabled={saving}
                 />
               ) : (
-                <div className="min-h-10 rounded-lg border border-line bg-canvas px-3 py-2 text-sm text-muted">
+                <div className="min-h-10 rounded-xl border border-solid border-view-border bg-view-canvas px-3 py-2 text-sm text-view-muted">
                   {branchScope === 'all' ? 'All Branches' : /^TNT\d+-B\d+$/i.test(branchScope) ? branchScope : 'Saved branch'}
                 </div>
               )}
@@ -603,35 +580,35 @@ function SettingsTab({ tenantId, userCompany = '' }) {
           </div>
         </section>
 
-      {!current && <p role="status" className="text-sm text-muted">Loading incoming settings…</p>}
+      {!current && <p role="status" className="m-0 mb-4 text-sm text-view-muted">Loading incoming settings…</p>}
       {current?.error && (
         <div className="mb-4 flex flex-wrap items-center gap-3">
-          <p role="alert" className="m-0 text-sm" style={{ color: 'var(--spc-view-danger)' }}>{current.error}</p>
-          <button type="button" className="rounded-lg border border-line bg-canvas px-3 py-1 text-xs font-semibold"
+          <p role="alert" className="m-0 text-sm text-red-600 dark:text-red-400">{current.error}</p>
+          <button type="button" className="crm-saas-btn-secondary border border-solid border-view-border px-3 py-1 text-xs cursor-pointer"
             onClick={() => setLoadVersion((version) => version + 1)}>Retry</button>
         </div>
       )}
       <fieldset disabled={!current?.settings || saving} aria-busy={!current} className="m-0 min-w-0 space-y-5 border-0 p-0">
-        <section className="space-y-4 border-t border-line pt-4">
-          <h3 className="m-0 text-sm font-semibold">Call routing</h3>
-          <label style={{ color: 'var(--spc-view-text)' }} className="flex items-center gap-2 font-semibold text-sm cursor-pointer">
+        <section className="space-y-4 border-t border-solid border-view-border pt-4">
+          <h3 className="m-0 text-sm font-semibold text-view-text">Call routing</h3>
+          <label className="flex items-center gap-2 font-semibold text-sm text-view-text cursor-pointer">
             <input
               type="checkbox"
               checked={!!settings.is_incoming_ai_enabled}
               onChange={(e) => updateField('is_incoming_ai_enabled', e.target.checked)}
+              className="border-0 accent-accent cursor-pointer"
             />
             <span>Enable AI for Incoming Calls</span>
           </label>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="ai-inbound-agent" className="block font-semibold text-xs mb-1.5">Default Inbound AI Agent</label>
+              <label htmlFor="ai-inbound-agent" className="block font-semibold text-xs text-view-text mb-1.5">Default Inbound AI Agent</label>
               <select
                 id="ai-inbound-agent"
                 value={settings.default_agent_id || ''}
                 onChange={(e) => updateField('default_agent_id', e.target.value || null)}
-                style={{ borderColor: 'var(--spc-view-border)' }}
-                className="w-full p-2.5 rounded-lg border bg-canvas text-ink text-sm"
+                className="crm-saas-input border border-solid border-view-border w-full px-3 py-2.5 text-sm"
               >
                 <option value="">Workspace Default Inbound Prompt (Public Voice RAG)</option>
                 {settings.default_agent_id && !eligibleAgents.some((agent) => agent.id === settings.default_agent_id) && (
@@ -644,13 +621,12 @@ function SettingsTab({ tenantId, userCompany = '' }) {
             </div>
 
             <div>
-              <label htmlFor="ai-inbound-mode" className="block font-semibold text-xs mb-1.5">Voice Transport Mode</label>
+              <label htmlFor="ai-inbound-mode" className="block font-semibold text-xs text-view-text mb-1.5">Voice Transport Mode</label>
               <select
                 id="ai-inbound-mode"
                 value={settings.voice_mode || 'xml_turn'}
                 onChange={(e) => updateField('voice_mode', e.target.value)}
-                style={{ borderColor: 'var(--spc-view-border)' }}
-                className="w-full p-2.5 rounded-lg border bg-canvas text-ink text-sm"
+                className="crm-saas-input border border-solid border-view-border w-full px-3 py-2.5 text-sm"
               >
                 <option value="xml_turn">Native Plivo XML + RAG Turn Loop</option>
                 <option value="stream_ws">Vercel Native WebSocket Bidirectional Stream</option>
@@ -659,26 +635,24 @@ function SettingsTab({ tenantId, userCompany = '' }) {
             </div>
 
             <div>
-              <label htmlFor="ai-inbound-did" className="block font-semibold text-xs mb-1.5">Plivo Inbound DID</label>
+              <label htmlFor="ai-inbound-did" className="block font-semibold text-xs text-view-text mb-1.5">Plivo Inbound DID</label>
               <input
                 id="ai-inbound-did"
                 type="tel"
                 value={settings.inbound_did || ''}
                 onChange={(e) => updateField('inbound_did', e.target.value)}
                 placeholder="+91…"
-                style={{ borderColor: 'var(--spc-view-border)' }}
-                className="w-full p-2.5 rounded-lg border bg-canvas text-ink text-sm"
+                className="crm-saas-input border border-solid border-view-border w-full px-3 py-2.5 text-sm"
               />
             </div>
 
             <div>
-              <label htmlFor="ai-inbound-language" className="block font-semibold text-xs mb-1.5">Default Language</label>
+              <label htmlFor="ai-inbound-language" className="block font-semibold text-xs text-view-text mb-1.5">Default Language</label>
               <select
                 id="ai-inbound-language"
                 value={settings.default_language || 'Hindi'}
                 onChange={(e) => updateField('default_language', e.target.value)}
-                style={{ borderColor: 'var(--spc-view-border)' }}
-                className="w-full p-2.5 rounded-lg border bg-canvas text-ink text-sm outline-none focus:border-accent"
+                className="crm-saas-input border border-solid border-view-border w-full px-3 py-2.5 text-sm"
               >
                 {VOICE_LANGUAGE_OPTIONS.map((lang) => (
                   <option key={lang.id} value={lang.id}>{lang.label}</option>
@@ -688,36 +662,34 @@ function SettingsTab({ tenantId, userCompany = '' }) {
           </div>
         </section>
 
-        <section className="space-y-4 border-t border-line pt-4">
-          <h3 className="m-0 text-sm font-semibold">Fallback and human handoff</h3>
+        <section className="space-y-4 border-t border-solid border-view-border pt-4">
+          <h3 className="m-0 text-sm font-semibold text-view-text">Fallback and human handoff</h3>
           <div>
-            <label htmlFor="ai-inbound-transfer" className="block font-semibold text-xs mb-1.5">Human Transfer Number</label>
+            <label htmlFor="ai-inbound-transfer" className="block font-semibold text-xs text-view-text mb-1.5">Human Transfer Number</label>
             <input
               id="ai-inbound-transfer"
               type="tel"
               value={settings.human_transfer_number || ''}
               onChange={(e) => updateField('human_transfer_number', e.target.value)}
               placeholder="+91..."
-              style={{ borderColor: 'var(--spc-view-border)' }}
-              className="w-full p-2.5 rounded-lg border bg-canvas text-ink text-sm outline-none focus:border-accent"
+              className="crm-saas-input border border-solid border-view-border w-full px-3 py-2.5 text-sm"
             />
           </div>
           <div>
-            <label htmlFor="ai-inbound-prompt" className="block font-semibold text-xs mb-1.5">Fallback Inbound AI Instructions</label>
+            <label htmlFor="ai-inbound-prompt" className="block font-semibold text-xs text-view-text mb-1.5">Fallback Inbound AI Instructions</label>
             <textarea
               id="ai-inbound-prompt"
               value={settings.incoming_agent_prompt || ''}
               onChange={(e) => updateField('incoming_agent_prompt', e.target.value)}
-              style={{ borderColor: 'var(--spc-view-border)' }}
-              className="w-full min-h-28 resize-y rounded-lg border bg-canvas p-3 text-sm text-ink outline-none focus:border-accent"
+              className="crm-saas-input border border-solid border-view-border w-full min-h-28 resize-y p-3 text-sm"
             />
           </div>
         </section>
       </fieldset>
 
-      {inboundAnswerUrl && <div style={{ background: 'var(--spc-view-canvas)', borderColor: 'var(--spc-view-border)' }} className="mb-5 mt-4 rounded-xl border p-4">
+      {inboundAnswerUrl && <div className="mb-5 mt-4 rounded-xl border border-solid border-view-border bg-view-canvas p-4">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-          <span style={{ color: 'var(--spc-view-text)' }} className="font-semibold text-xs sm:text-sm">
+          <span className="font-semibold text-xs sm:text-sm text-view-text">
             Plivo Inbound Answer URL (POST)
           </span>
           <button
@@ -728,16 +700,15 @@ function SettingsTab({ tenantId, userCompany = '' }) {
                 setTimeout(() => setCopiedWebhook(false), 2000);
               }).catch(() => {});
             }}
-            style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)', color: 'var(--spc-view-text)' }}
-            className="px-3 py-1 rounded-md border text-xs font-semibold cursor-pointer hover:opacity-90"
+            className="crm-saas-btn-secondary border border-solid border-view-border px-3 py-1 text-xs cursor-pointer"
           >
             {copiedWebhook ? 'Copied!' : 'Copy Inbound URL'}
           </button>
         </div>
-        <code className="block text-[11px] sm:text-xs break-all select-all text-indigo-700 font-mono">
+        <code className="block text-[11px] sm:text-xs break-all select-all text-indigo-700 dark:text-indigo-400 font-mono">
           {inboundAnswerUrl}
         </code>
-        <p style={{ color: 'var(--spc-view-muted)' }} className="text-[11px] mt-1.5 mb-0">
+        <p className="text-[11px] text-view-muted mt-1.5 mb-0">
           Set this URL on the Plivo application assigned to your inbound number.
         </p>
       </div>}
@@ -746,13 +717,12 @@ function SettingsTab({ tenantId, userCompany = '' }) {
         <button
           type="submit"
           disabled={saving || !current?.settings}
-          style={{ background: 'var(--spc-view-action)' }}
-          className="px-5 py-2.5 text-white rounded-lg cursor-pointer font-semibold text-sm hover:opacity-95 transition disabled:opacity-60"
+          className="crm-saas-btn-primary border-0 px-5 py-2.5 cursor-pointer text-sm disabled:opacity-60"
         >
           {saving ? 'Saving…' : 'Save Incoming Settings'}
         </button>
         {saveStatus && (
-          <span role={saveStatus.error ? 'alert' : 'status'} style={{ color: saveStatus.error ? 'var(--spc-view-danger)' : 'var(--spc-view-success)' }} className="text-sm">
+          <span role={saveStatus.error ? 'alert' : 'status'} className={`text-sm font-medium ${saveStatus.error ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}`}>
             {saveStatus.message}
           </span>
         )}
@@ -894,9 +864,9 @@ function CampaignsTab({ tenantId, onSelectCampaign }) {
 
   if (showCreate) {
     return (
-      <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-5 sm:p-7 rounded-xl border max-w-[820px]">
-        <h3 style={{ color: 'var(--spc-view-text)' }} className="mb-5 mt-0 flex items-center gap-2 text-lg font-bold">
-          <button type="button" disabled={creating} onClick={() => { setShowCreate(false); setCreateError(''); }} aria-label="Back to campaigns" className="bg-transparent border-none cursor-pointer text-muted hover:text-ink p-1 rounded">
+      <div className="crm-saas-card p-5 sm:p-7 max-w-[820px]">
+        <h3 className="mb-5 mt-0 flex items-center gap-2 text-lg font-bold text-view-text tracking-tight">
+          <button type="button" disabled={creating} onClick={() => { setShowCreate(false); setCreateError(''); }} aria-label="Back to campaigns" className="bg-transparent border-0 cursor-pointer text-view-muted hover:text-view-text p-1 rounded-lg">
             <ArrowLeft size={18} />
           </button>
           <span>Create New AI Calling Campaign</span>
@@ -906,13 +876,12 @@ function CampaignsTab({ tenantId, onSelectCampaign }) {
           placeholder="Campaign Name *"
           value={newCampaign.name}
           onChange={(e) => setNewCampaign({ ...newCampaign, name: e.target.value })}
-          style={{ borderColor: 'var(--spc-view-border)' }}
-          className="w-full p-3 mb-4 rounded-lg border bg-canvas text-ink text-sm outline-none focus:border-accent"
+          className="crm-saas-input border border-solid border-view-border w-full px-3 py-3 mb-4 text-sm"
         />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
           <div>
-            <label className="block text-xs font-semibold mb-1">Bind AI Voice Agent</label>
+            <label className="block text-xs font-semibold text-view-text mb-1">Bind AI Voice Agent</label>
             <select
               value={newCampaign.agent_id}
               onChange={(e) => {
@@ -925,8 +894,7 @@ function CampaignsTab({ tenantId, onSelectCampaign }) {
                   ...(ag?.voice_mode ? { voice_mode: ag.voice_mode } : {}),
                 });
               }}
-              style={{ borderColor: 'var(--spc-view-border)' }}
-              className="w-full p-2.5 rounded-lg border bg-canvas text-ink text-sm"
+              className="crm-saas-input border border-solid border-view-border w-full px-3 py-2.5 text-sm"
             >
               <option value="">Custom Script Only</option>
               {agents.map((a) => (
@@ -935,12 +903,11 @@ function CampaignsTab({ tenantId, onSelectCampaign }) {
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold mb-1">Voice Transport Mode</label>
+            <label className="block text-xs font-semibold text-view-text mb-1">Voice Transport Mode</label>
             <select
               value={newCampaign.voice_mode}
               onChange={(e) => setNewCampaign({ ...newCampaign, voice_mode: e.target.value })}
-              style={{ borderColor: 'var(--spc-view-border)' }}
-              className="w-full p-2.5 rounded-lg border bg-canvas text-ink text-sm"
+              className="crm-saas-input border border-solid border-view-border w-full px-3 py-2.5 text-sm"
             >
               <option value="xml_turn">Native Plivo XML + RAG</option>
               <option value="stream_ws">WebSocket Stream (bom1)</option>
@@ -948,12 +915,11 @@ function CampaignsTab({ tenantId, onSelectCampaign }) {
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold mb-1">Language</label>
+            <label className="block text-xs font-semibold text-view-text mb-1">Language</label>
             <select
               value={newCampaign.language}
               onChange={(e) => setNewCampaign({ ...newCampaign, language: e.target.value })}
-              style={{ borderColor: 'var(--spc-view-border)' }}
-              className="w-full p-2.5 rounded-lg border bg-canvas text-ink text-sm"
+              className="crm-saas-input border border-solid border-view-border w-full px-3 py-2.5 text-sm"
             >
               {VOICE_LANGUAGE_OPTIONS.map((lang) => (
                 <option key={lang.id} value={lang.id}>{lang.label}</option>
@@ -961,12 +927,11 @@ function CampaignsTab({ tenantId, onSelectCampaign }) {
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold mb-1">Simultaneous Calls</label>
+            <label className="block text-xs font-semibold text-view-text mb-1">Simultaneous Calls</label>
             <select
               value={newCampaign.max_concurrent_calls}
               onChange={(e) => setNewCampaign({ ...newCampaign, max_concurrent_calls: Number(e.target.value) })}
-              style={{ borderColor: 'var(--spc-view-border)' }}
-              className="w-full p-2.5 rounded-lg border bg-canvas text-ink text-sm"
+              className="crm-saas-input border border-solid border-view-border w-full px-3 py-2.5 text-sm"
             >
               <option value={1}>1 Call at a time (Sequential)</option>
               <option value={2}>2 Parallel Calls</option>
@@ -981,16 +946,14 @@ function CampaignsTab({ tenantId, onSelectCampaign }) {
           placeholder="AI Script / Opening Context (optional if an AI Agent is selected)"
           value={newCampaign.script}
           onChange={(e) => setNewCampaign({ ...newCampaign, script: e.target.value })}
-          style={{ borderColor: 'var(--spc-view-border)' }}
-          className="w-full h-[140px] p-3 mb-4 rounded-lg border bg-canvas text-ink text-sm outline-none focus:border-accent"
+          className="crm-saas-input border border-solid border-view-border w-full h-[140px] p-3 mb-4 text-sm"
         />
-        {createError && <p role="alert" style={{ color: 'var(--spc-view-danger)' }} className="my-3 text-sm">{createError}</p>}
+        {createError && <p role="alert" className="my-3 text-sm font-medium text-red-600 dark:text-red-400">{createError}</p>}
         <button
           type="button"
           onClick={handleCreate}
           disabled={creating}
-          style={{ background: 'var(--spc-view-success-fill)' }}
-          className="px-6 py-2.5 text-white rounded-lg cursor-pointer font-semibold text-sm hover:opacity-95 transition disabled:opacity-60"
+          className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl border-0 cursor-pointer font-semibold text-sm shadow-xs transition disabled:opacity-60"
         >
           {creating ? 'Creating…' : 'Create Campaign'}
         </button>
@@ -1003,31 +966,36 @@ function CampaignsTab({ tenantId, onSelectCampaign }) {
   const paginatedCampaigns = campaigns.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   return (
-    <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="min-w-0 rounded-xl border p-3 sm:p-5">
+    <div className="crm-saas-card min-w-0 p-3 sm:p-5">
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <h2 style={{ color: 'var(--spc-view-text)' }} className="m-0 mr-2 text-lg font-bold">Campaigns{campaignListState === 'ready' && ` (${campaigns.length})`}</h2>
+        <h2 className="m-0 mr-2 text-lg font-bold text-view-text tracking-tight tabular-nums">Campaigns{campaignListState === 'ready' && ` (${campaigns.length})`}</h2>
         {isTable && <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setWrapText((v) => !v)}
-            style={wrapText ? { background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)', borderColor: 'var(--spc-view-info)' } : { borderColor: 'var(--spc-view-border)' }}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
+            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-solid text-xs font-semibold cursor-pointer transition ${
+              wrapText
+                ? 'bg-accent/12 text-view-accent border-accent/35'
+                : 'bg-view-canvas text-view-text border-view-border hover:bg-view-raised'
+            }`}
           >
             <WrapText size={13} /> <span>{wrapText ? 'Wrap: On' : 'Wrap: Off'}</span>
           </button>
           <button
             type="button"
             onClick={() => setFreezeFirstCol((v) => !v)}
-            style={freezeFirstCol ? { background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)', borderColor: 'var(--spc-view-info)' } : { borderColor: 'var(--spc-view-border)' }}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
+            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-solid text-xs font-semibold cursor-pointer transition ${
+              freezeFirstCol
+                ? 'bg-accent/12 text-view-accent border-accent/35'
+                : 'bg-view-canvas text-view-text border-view-border hover:bg-view-raised'
+            }`}
           >
             <Pin size={13} /> <span>{freezeFirstCol ? 'Freeze: On' : 'Freeze Col'}</span>
           </button>
           <button
             type="button"
             onClick={() => setWidths(defaults)}
-            style={{ borderColor: 'var(--spc-view-border)' }}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-solid border-view-border bg-view-canvas text-view-text hover:bg-view-raised text-xs font-semibold cursor-pointer transition"
           >
             <RotateCcw size={12} /> <span>Reset Cols</span>
           </button>
@@ -1036,8 +1004,7 @@ function CampaignsTab({ tenantId, onSelectCampaign }) {
           <button
             type="button"
             onClick={() => setShowCreate(true)}
-            style={{ background: 'var(--spc-view-action)' }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-white rounded-lg cursor-pointer text-sm font-semibold hover:opacity-95 transition"
+            className="crm-saas-btn-primary border-0 inline-flex items-center gap-1.5 px-4 py-2 cursor-pointer text-sm"
           >
             <Plus size={16} /> <span>New Campaign</span>
           </button>
@@ -1045,21 +1012,21 @@ function CampaignsTab({ tenantId, onSelectCampaign }) {
         </div>
       </div>
       {campaignListState === 'loading' ? (
-        <p role="status" className="rounded-lg border border-line py-8 text-center text-sm text-muted">Loading campaigns…</p>
+        <p role="status" className="m-0 rounded-xl border border-solid border-view-border py-8 text-center text-sm text-view-muted">Loading campaigns…</p>
       ) : campaignListState === 'error' ? (
-        <div className="rounded-lg border border-line p-6 text-center">
-          <p role="alert" className="mt-0 text-sm text-muted">Campaigns could not be loaded.</p>
-          <button type="button" className="rounded-lg border border-line bg-canvas px-3 py-2 text-sm font-medium cursor-pointer" onClick={() => { setCampaignListState('loading'); loadCampaigns(); }}>Retry</button>
+        <div className="rounded-xl border border-solid border-view-border p-6 text-center">
+          <p role="alert" className="mt-0 mb-3 text-sm text-view-muted">Campaigns could not be loaded.</p>
+          <button type="button" className="crm-saas-btn-secondary border border-solid border-view-border px-3 py-2 text-sm cursor-pointer" onClick={() => { setCampaignListState('loading'); loadCampaigns(); }}>Retry</button>
         </div>
       ) : campaigns.length === 0 ? (
-        <p className="rounded-lg border border-line py-8 text-center text-sm text-muted">No campaigns yet. Select New Campaign to get started.</p>
+        <p className="m-0 rounded-xl border border-solid border-view-border py-8 text-center text-sm text-view-muted">No campaigns yet. Select New Campaign to get started.</p>
       ) : (
-      <div ref={viewport} tabIndex={isTable ? 0 : undefined} role={isTable ? 'region' : undefined} aria-label={isTable ? 'Campaigns table' : undefined} className={isTable ? 'min-w-0 max-w-full max-h-[65vh] overflow-auto rounded-lg border border-line' : 'min-w-0'}>
+      <div ref={viewport} tabIndex={isTable ? 0 : undefined} role={isTable ? 'region' : undefined} aria-label={isTable ? 'Campaigns table' : undefined} className={isTable ? 'min-w-0 max-w-full max-h-[65vh] overflow-auto rounded-xl border border-solid border-view-border' : 'min-w-0'}>
         <MobileTableView id={CAMPAIGN_LIST_VIEW_ID} view={tableView} hideToggle>
-        <table data-column-resize-managed="true" style={{ width: tableWidth, tableLayout: 'fixed', borderCollapse: 'separate', borderSpacing: 0 }}>
+        <table data-column-resize-managed="true" style={{ width: tableWidth }} className="table-fixed border-separate border-spacing-0">
           <colgroup>{columnWidths.map((width, index) => <col key={index} style={{ width }} />)}</colgroup>
-          <thead style={TABLE_HEADER_STYLE}>
-            <tr style={{ textAlign: 'left', color: 'var(--text-secondary)', borderBottom: '1px solid var(--spc-view-border)' }}>
+          <thead className={STICKY_THEAD_CLASS}>
+            <tr className="text-left text-view-muted border-b border-solid border-view-border">
               {['Campaign Name', 'Status', 'Contacts', 'Interested', 'Actions'].map((label, index) => (
                 <ResizableHeader key={label} node={TILE_COLUMN_HEADER} label={label} index={index} width={widths[index]} defaultWidth={defaults[index]} onWidth={setWidth} stickyLeft={freezeFirstCol && index === 0}>
                   {label}
@@ -1069,45 +1036,40 @@ function CampaignsTab({ tenantId, onSelectCampaign }) {
           </thead>
           <tbody>
             {paginatedCampaigns.map((c) => (
-              <tr key={c.id} style={{ borderTop: '1px solid var(--spc-view-border)' }} className="hover:bg-canvas/50 transition">
+              <tr key={c.id} className="border-t border-solid border-view-border hover:bg-view-raised/50 transition">
                 <td
-                  style={{
-                    padding: '0.85rem 0.9rem',
-                    fontWeight: 600,
-                    whiteSpace: wrapText ? 'normal' : 'nowrap',
-                    overflowWrap: wrapText ? 'anywhere' : 'normal',
-                    ...(freezeFirstCol ? { position: 'sticky', left: 0, zIndex: 5, backgroundColor: 'var(--spc-view-surface)', boxShadow: '2px 0 5px -2px rgba(0, 0, 0, 0.08)' } : {}),
-                  }}
+                  className={`py-3.5 px-3.5 font-semibold text-view-text ${
+                    wrapText ? 'whitespace-normal [overflow-wrap:anywhere]' : 'whitespace-nowrap'
+                  } ${freezeFirstCol ? 'sticky left-0 z-[5] bg-view-surface shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)]' : ''}`}
                 >
                   <div className={wrapText ? '' : 'truncate'}>{c.campaign_name}</div>
-                  <div className="flex flex-wrap gap-1.5 mt-1 font-normal text-[11px] text-muted">
+                  <div className="flex flex-wrap gap-1.5 mt-1 font-normal text-[11px] text-view-muted">
                     {c.agent?.name && <span>Agent: {c.agent.name}</span>}
                     <span>• {c.voice_mode || 'xml_turn'}</span>
                     {c.language && <span>• {c.language}</span>}
                   </div>
                 </td>
-                <td style={{ padding: '0.85rem 0.9rem' }}>
+                <td className="py-3.5 px-3.5">
                   <span
-                    className={`px-2 py-0.5 rounded-full text-[11px] font-semibold capitalize ${
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold capitalize border border-solid ${
                       c.status === 'running'
-                        ? 'bg-emerald-50 text-emerald-700'
+                        ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/25'
                         : c.status === 'completed'
-                          ? 'bg-indigo-50 text-indigo-700'
-                          : 'bg-slate-100 text-slate-700'
+                          ? 'bg-indigo-500/12 text-indigo-700 dark:text-indigo-400 border-indigo-500/25'
+                          : 'bg-raised text-ink border-line'
                     }`}
                   >
                     {c.status}
                   </span>
                 </td>
-                <td style={{ padding: '0.85rem 0.9rem' }} className="tabular-nums font-medium">{c.completed_calls} / {c.total_contacts}</td>
-                <td style={{ padding: '0.85rem 0.9rem', color: 'var(--spc-view-success)', fontWeight: 600 }} className="tabular-nums">{c.interested_count}</td>
-                <td style={{ padding: '0.85rem 0.9rem' }}>
+                <td className="py-3.5 px-3.5 text-view-text tabular-nums font-medium">{c.completed_calls} / {c.total_contacts}</td>
+                <td className="py-3.5 px-3.5 text-emerald-700 dark:text-emerald-400 font-semibold tabular-nums">{c.interested_count}</td>
+                <td className="py-3.5 px-3.5">
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => onSelectCampaign(c.id)}
-                      style={{ background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)' }}
-                      className="px-3 py-1.5 rounded-md cursor-pointer font-semibold text-xs border-none"
+                      className="px-3 py-1.5 rounded-lg cursor-pointer font-semibold text-xs border border-solid border-accent/25 bg-accent/12 text-view-accent hover:bg-accent/18 transition"
                     >
                       Manage
                     </button>
@@ -1116,7 +1078,7 @@ function CampaignsTab({ tenantId, onSelectCampaign }) {
                       disabled={deletingId === c.id}
                       onClick={() => handleDeleteCampaign(c)}
                       title="Delete Campaign"
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md cursor-pointer font-semibold text-xs border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 disabled:opacity-50"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg cursor-pointer font-semibold text-xs border border-solid border-red-500/25 bg-red-500/12 text-red-700 dark:text-red-400 hover:bg-red-500/20 transition disabled:opacity-50"
                     >
                       {deletingId === c.id ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
                       <span>Delete</span>
@@ -1162,154 +1124,152 @@ function ContactLeadDetailModal({ item, onClose }) {
   const locationParts = [ld.address, ld.city, ld.tehsil, ld.block, ld.district || item.district, ld.state || item.state, ld.pin_code].filter(Boolean);
 
   return (
-    <div style={{ background: 'rgba(15, 23, 42, 0.58)' }} className="fixed inset-0 z-[60] flex items-center justify-center p-4" onClick={onClose}>
+    <div className="crm-saas-modal-backdrop z-[60]" onClick={onClose}>
       <div
-        style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)', color: 'var(--spc-view-text)' }}
-        className="w-full max-w-3xl max-h-[88vh] rounded-2xl border shadow-2xl flex flex-col overflow-hidden"
+        className="crm-saas-modal w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div style={{ borderColor: 'var(--spc-view-border)' }} className="px-5 py-4 border-b flex items-start justify-between gap-3">
+        <div className="px-5 py-4 border-b border-solid border-view-border flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="m-0 text-base font-bold truncate">{businessName || cpNames[0] || item.mobile || 'Contact Details'}</h3>
+              <h3 className="m-0 text-base font-bold text-view-text truncate">{businessName || cpNames[0] || item.mobile || 'Contact Details'}</h3>
               {ld.lead_ref_id && (
-                <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px] font-mono font-semibold">
+                <span className="px-2 py-0.5 rounded-md bg-raised text-ink border border-solid border-line text-[11px] font-mono font-semibold">
                   Ref: {ld.lead_ref_id}
                 </span>
               )}
               {ld.our_company && (
-                <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-800 text-[11px] font-semibold">{ld.our_company}</span>
+                <span className="px-2 py-0.5 rounded-md bg-amber-500/12 text-amber-700 dark:text-amber-400 border border-solid border-amber-500/25 text-[11px] font-semibold">{ld.our_company}</span>
               )}
               {ld.stage && (
-                <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[11px] font-semibold">
+                <span className="px-2 py-0.5 rounded-md bg-indigo-500/12 text-indigo-700 dark:text-indigo-400 border border-solid border-indigo-500/25 text-[11px] font-semibold">
                   {ld.stage_breadcrumb || ld.stage}
                 </span>
               )}
             </div>
-            <p style={{ color: 'var(--spc-view-muted)' }} className="m-0 mt-1 text-xs">
+            <p className="m-0 mt-1 text-xs text-view-muted">
               {isLead ? 'Full CRM Lead Profile (Business, Contact Persons, Contacts & Pipeline)' : 'Campaign Contact Details'}
             </p>
           </div>
-          <button type="button" onClick={onClose} style={{ color: 'var(--spc-view-muted)' }} className="p-1.5 rounded-lg bg-transparent border-none cursor-pointer">
+          <button type="button" onClick={onClose} className="p-1.5 rounded-lg bg-transparent border-0 text-view-muted hover:text-view-text cursor-pointer">
             <X size={18} />
           </button>
         </div>
 
         <div className="flex-1 overflow-auto p-5 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-          <div style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-canvas)' }} className="p-3.5 rounded-xl border">
-            <div className="font-bold text-xs uppercase tracking-wide text-muted mb-2.5 flex items-center gap-1.5">
+          <div className="p-3.5 rounded-xl border border-solid border-view-border bg-view-canvas">
+            <div className="font-bold text-xs uppercase tracking-wide text-view-muted mb-2.5 flex items-center gap-1.5">
               <Building2 size={14} /> Business / Firm Details
             </div>
             <dl className="m-0 grid grid-cols-[120px_1fr] gap-y-1.5 gap-x-2">
-              <dt className="text-muted">Business Name</dt>
-              <dd className="m-0 font-semibold">{businessName || '—'}</dd>
-              <dt className="text-muted">Business Type</dt>
-              <dd className="m-0">{ld.business_type || '—'}</dd>
-              <dt className="text-muted">GSTIN</dt>
-              <dd className="m-0 font-mono">{ld.business_gst || '—'}</dd>
-              <dt className="text-muted">Lead Source</dt>
-              <dd className="m-0">{[ld.source, ld.source_name].filter(Boolean).join(' • ') || item.custom_3 || '—'}</dd>
-              <dt className="text-muted">Lead Date</dt>
-              <dd className="m-0">{ld.lead_date || '—'}</dd>
-              <dt className="text-muted">Client Status</dt>
-              <dd className="m-0">{[ld.client_status, ld.priority].filter(Boolean).join(' • ') || '—'}</dd>
-              <dt className="text-muted">Business Email</dt>
-              <dd className="m-0 break-all">{bizEmails.join(', ') || '—'}</dd>
+              <dt className="text-view-muted">Business Name</dt>
+              <dd className="m-0 font-semibold text-view-text">{businessName || '—'}</dd>
+              <dt className="text-view-muted">Business Type</dt>
+              <dd className="m-0 text-view-text">{ld.business_type || '—'}</dd>
+              <dt className="text-view-muted">GSTIN</dt>
+              <dd className="m-0 font-mono text-view-text">{ld.business_gst || '—'}</dd>
+              <dt className="text-view-muted">Lead Source</dt>
+              <dd className="m-0 text-view-text">{[ld.source, ld.source_name].filter(Boolean).join(' • ') || item.custom_3 || '—'}</dd>
+              <dt className="text-view-muted">Lead Date</dt>
+              <dd className="m-0 text-view-text tabular-nums">{ld.lead_date || '—'}</dd>
+              <dt className="text-view-muted">Client Status</dt>
+              <dd className="m-0 text-view-text">{[ld.client_status, ld.priority].filter(Boolean).join(' • ') || '—'}</dd>
+              <dt className="text-view-muted">Business Email</dt>
+              <dd className="m-0 break-all text-view-text">{bizEmails.join(', ') || '—'}</dd>
             </dl>
           </div>
 
-          <div style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-canvas)' }} className="p-3.5 rounded-xl border">
-            <div className="font-bold text-xs uppercase tracking-wide text-muted mb-2.5 flex items-center gap-1.5">
+          <div className="p-3.5 rounded-xl border border-solid border-view-border bg-view-canvas">
+            <div className="font-bold text-xs uppercase tracking-wide text-view-muted mb-2.5 flex items-center gap-1.5">
               <User size={14} /> Contact Persons (CP1 / CP2 / CP3)
             </div>
             {Array.isArray(ld.contact_persons) && ld.contact_persons.length > 0 ? (
               <div className="flex flex-col gap-2">
                 {ld.contact_persons.map((cp) => (
-                  <div key={cp.slot} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="p-2 rounded-lg border">
-                    <div className="font-semibold">
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 mr-1.5">{cp.slot}</span>
-                      {cp.name || <span className="text-muted italic font-normal">CP Name not specified</span>}
+                  <div key={cp.slot} className="p-2.5 rounded-lg border border-solid border-view-border bg-view-surface">
+                    <div className="font-semibold text-view-text">
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-raised text-ink border border-solid border-line mr-1.5">{cp.slot}</span>
+                      {cp.name || <span className="text-view-muted italic font-normal">CP Name not specified</span>}
                     </div>
                     {cp.phones?.length > 0 && (
-                      <div className="text-muted mt-1 tabular-nums">Phones: {cp.phones.join(', ')}</div>
+                      <div className="text-view-muted mt-1 tabular-nums">Phones: {cp.phones.join(', ')}</div>
                     )}
                     {cp.emails?.length > 0 && (
-                      <div className="text-muted mt-0.5 break-all">Email: {cp.emails.join(', ')}</div>
+                      <div className="text-view-muted mt-0.5 break-all">Email: {cp.emails.join(', ')}</div>
                     )}
                   </div>
                 ))}
               </div>
             ) : (
               <dl className="m-0 grid grid-cols-[110px_1fr] gap-y-1.5 gap-x-2">
-                <dt className="text-muted">CP Name(s)</dt>
-                <dd className="m-0 font-semibold">{cpNames.join(', ') || <span className="text-muted italic font-normal">Not specified in CRM Lead</span>}</dd>
-                <dt className="text-muted">CP Email</dt>
-                <dd className="m-0 break-all">{cpEmails.join(', ') || '—'}</dd>
+                <dt className="text-view-muted">CP Name(s)</dt>
+                <dd className="m-0 font-semibold text-view-text">{cpNames.join(', ') || <span className="text-view-muted italic font-normal">Not specified in CRM Lead</span>}</dd>
+                <dt className="text-view-muted">CP Email</dt>
+                <dd className="m-0 break-all text-view-text">{cpEmails.join(', ') || '—'}</dd>
               </dl>
             )}
           </div>
 
-          <div style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-canvas)' }} className="p-3.5 rounded-xl border">
-            <div className="font-bold text-xs uppercase tracking-wide text-muted mb-2.5 flex items-center gap-1.5">
+          <div className="p-3.5 rounded-xl border border-solid border-view-border bg-view-canvas">
+            <div className="font-bold text-xs uppercase tracking-wide text-view-muted mb-2.5 flex items-center gap-1.5 tabular-nums">
               <Phone size={14} /> All Phone Numbers ({allPhones.length})
             </div>
             {allPhones.length === 0 ? (
-              <div className="text-muted">No valid 10-digit phone numbers available.</div>
+              <div className="text-view-muted">No valid 10-digit phone numbers available.</div>
             ) : (
               <div className="flex flex-col gap-1.5">
                 {allPhones.map((p, idx) => (
                   <div key={`${p.key || p.number}-${idx}`} className="flex items-center justify-between gap-2">
-                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${p.group === 'business' ? 'bg-blue-50 text-blue-700' : 'bg-emerald-50 text-emerald-700'}`}>
+                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border border-solid ${p.group === 'business' ? 'bg-blue-500/12 text-blue-700 dark:text-blue-400 border-blue-500/25' : 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/25'}`}>
                       {p.label}
                     </span>
-                    <span className="font-mono font-semibold tabular-nums">{p.number}</span>
+                    <span className="font-mono font-semibold text-view-text tabular-nums">{p.number}</span>
                   </div>
                 ))}
               </div>
             )}
             {(bizEmails.length > 0 || cpEmails.length > 0) && (
-              <div className="mt-3 pt-2 border-t border-line flex items-start gap-1.5">
-                <Mail size={13} className="text-muted shrink-0 mt-0.5" />
-                <div className="break-all text-muted">{[...bizEmails, ...cpEmails].join(', ')}</div>
+              <div className="mt-3 pt-2 border-t border-solid border-view-border flex items-start gap-1.5">
+                <Mail size={13} className="text-view-muted shrink-0 mt-0.5" />
+                <div className="break-all text-view-muted">{[...bizEmails, ...cpEmails].join(', ')}</div>
               </div>
             )}
           </div>
 
-          <div style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-canvas)' }} className="p-3.5 rounded-xl border">
-            <div className="font-bold text-xs uppercase tracking-wide text-muted mb-2.5 flex items-center gap-1.5">
+          <div className="p-3.5 rounded-xl border border-solid border-view-border bg-view-canvas">
+            <div className="font-bold text-xs uppercase tracking-wide text-view-muted mb-2.5 flex items-center gap-1.5">
               <MapPin size={14} /> Location &amp; Requirement
             </div>
             <dl className="m-0 grid grid-cols-[110px_1fr] gap-y-1.5 gap-x-2">
-              <dt className="text-muted">Location</dt>
-              <dd className="m-0">{locationParts.join(', ') || '—'}</dd>
-              <dt className="text-muted">Requirement</dt>
-              <dd className="m-0 font-medium">{ld.product_interest || item.product_interest || '—'}</dd>
-              <dt className="text-muted">Investment</dt>
-              <dd className="m-0">{ld.investment || '—'}</dd>
-              <dt className="text-muted">Timeline</dt>
-              <dd className="m-0">{ld.buying_timeline || '—'}</dd>
+              <dt className="text-view-muted">Location</dt>
+              <dd className="m-0 text-view-text">{locationParts.join(', ') || '—'}</dd>
+              <dt className="text-view-muted">Requirement</dt>
+              <dd className="m-0 font-medium text-view-text">{ld.product_interest || item.product_interest || '—'}</dd>
+              <dt className="text-view-muted">Investment</dt>
+              <dd className="m-0 text-view-text">{ld.investment || '—'}</dd>
+              <dt className="text-view-muted">Timeline</dt>
+              <dd className="m-0 text-view-text">{ld.buying_timeline || '—'}</dd>
               {item.call_status && (
                 <>
-                  <dt className="text-muted">Call Status</dt>
-                  <dd className="m-0 font-semibold">{item.call_status}{item.ai_result ? ` • ${item.ai_result}` : ''}</dd>
+                  <dt className="text-view-muted">Call Status</dt>
+                  <dd className="m-0 font-semibold text-view-text">{item.call_status}{item.ai_result ? ` • ${item.ai_result}` : ''}</dd>
                 </>
               )}
               {item.summary && (
                 <>
-                  <dt className="text-muted">AI Summary</dt>
-                  <dd className="m-0">{item.summary}</dd>
+                  <dt className="text-view-muted">AI Summary</dt>
+                  <dd className="m-0 text-view-text">{item.summary}</dd>
                 </>
               )}
             </dl>
           </div>
         </div>
 
-        <div style={{ borderColor: 'var(--spc-view-border)' }} className="px-5 py-3 border-t flex justify-end">
+        <div className="px-5 py-3 border-t border-solid border-view-border flex justify-end">
           <button
             type="button"
             onClick={onClose}
-            style={{ borderColor: 'var(--spc-view-border)', color: 'var(--spc-view-text)' }}
-            className="px-4 py-1.5 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
+            className="crm-saas-btn-secondary border border-solid border-view-border px-4 py-1.5 text-xs cursor-pointer"
           >
             Close
           </button>
@@ -1532,19 +1492,18 @@ function CampaignImportModal({ campaignId, tenantId, source, onClose, onImported
   };
 
   return (
-    <div style={{ background: 'rgba(15, 23, 42, 0.55)' }} className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
+    <div className="crm-saas-modal-backdrop z-50 p-3 sm:p-4">
       {detailItem && <ContactLeadDetailModal item={detailItem} onClose={() => setDetailItem(null)} />}
       <div
-        style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)', color: 'var(--spc-view-text)' }}
-        className="w-full max-w-6xl max-h-[90vh] rounded-2xl border shadow-2xl flex flex-col overflow-hidden"
+        className="crm-saas-modal w-full max-w-6xl max-h-[90vh] flex flex-col overflow-hidden"
       >
-        <div style={{ borderColor: 'var(--spc-view-border)' }} className="px-5 py-3.5 border-b flex items-start justify-between gap-3">
+        <div className="px-5 py-3.5 border-b border-solid border-view-border flex items-start justify-between gap-3">
           <div>
-            <h3 className="m-0 text-base font-bold flex items-center gap-2">
+            <h3 className="m-0 text-base font-bold text-view-text flex items-center gap-2">
               {isLeads ? <Users size={18} /> : <Contact size={18} />}
               <span>{isLeads ? 'Import CRM Leads into Campaign' : 'Import from Call Center Contact List'}</span>
             </h3>
-            <p style={{ color: 'var(--spc-view-muted)' }} className="m-0 mt-1 text-xs">
+            <p className="m-0 mt-1 text-xs text-view-muted">
               {isLeads
                 ? 'Shows complete CRM Leads across all records — Business / Firm Name, separated CP1/CP2/CP3 Names, Business & CP Mobiles, Location & Stage.'
                 : 'Source: Call Center Contact List (call_contacts & call_contact_groups) — filter Shared/Private contacts by Group & Branch.'}
@@ -1553,28 +1512,26 @@ function CampaignImportModal({ campaignId, tenantId, source, onClose, onImported
           <button
             type="button"
             onClick={onClose}
-            style={{ color: 'var(--spc-view-muted)' }}
-            className="p-1.5 rounded-lg bg-transparent border-none cursor-pointer hover:opacity-80"
+            className="p-1.5 rounded-lg bg-transparent border-0 text-view-muted hover:text-view-text cursor-pointer"
           >
             <X size={18} />
           </button>
         </div>
 
-        <div style={{ background: 'var(--spc-view-canvas)', borderColor: 'var(--spc-view-border)' }} className="px-5 py-3 border-b flex flex-wrap items-center gap-2 text-xs">
+        <div className="px-5 py-3 border-b border-solid border-view-border bg-view-canvas flex flex-wrap items-center gap-2 text-xs">
           <div className="relative flex-1 min-w-[230px]">
-            <Search size={14} className="absolute left-2.5 top-2 text-muted" />
+            <Search size={14} className="absolute left-2.5 top-2 text-view-muted" />
             <input
               value={search}
               onChange={(e) => { setSearch(e.target.value); setPage(1); }}
               placeholder={isLeads ? 'Search firm, CP name, mobile, Ref ID, city, requirement...' : 'Search name, mobile, branch, group...'}
-              style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }}
-              className="w-full pl-8 pr-7 py-1.5 rounded-lg border text-xs"
+              className="crm-saas-input border border-solid border-view-border w-full pl-8 pr-7 py-1.5 text-xs"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => { setSearch(''); setPage(1); }}
-                className="absolute right-2 top-1.5 bg-transparent border-none text-muted cursor-pointer p-0.5"
+                className="absolute right-2 top-1.5 bg-transparent border-0 text-view-muted hover:text-view-text cursor-pointer p-0.5"
               >
                 <X size={12} />
               </button>
@@ -1583,80 +1540,80 @@ function CampaignImportModal({ campaignId, tenantId, source, onClose, onImported
 
           {isLeads ? (
             <>
-              <select value={ourCompany} onChange={(e) => { setOurCompany(e.target.value); setPage(1); }} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="px-2.5 py-1.5 rounded-lg border text-xs">
+              <select value={ourCompany} onChange={(e) => { setOurCompany(e.target.value); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs">
                 <option value="">All Companies</option>
                 {(payload?.filters?.companies || []).map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
-              <select value={stage} onChange={(e) => { setStage(e.target.value); setPage(1); }} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="px-2.5 py-1.5 rounded-lg border text-xs max-w-[165px]">
+              <select value={stage} onChange={(e) => { setStage(e.target.value); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs max-w-[165px]">
                 <option value="">All Lead Stages</option>
                 {(payload?.filters?.stages || []).map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
-              <select value={stateFilter} onChange={(e) => { setStateFilter(e.target.value); setDistrictFilter(''); setPage(1); }} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="px-2.5 py-1.5 rounded-lg border text-xs max-w-[155px]">
+              <select value={stateFilter} onChange={(e) => { setStateFilter(e.target.value); setDistrictFilter(''); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs max-w-[155px]">
                 <option value="">All States</option>
                 {(payload?.filters?.states || []).map((st) => <option key={st} value={st}>{st}</option>)}
               </select>
               {districtOptions.length > 0 && (
-                <select value={districtFilter} onChange={(e) => { setDistrictFilter(e.target.value); setPage(1); }} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="px-2.5 py-1.5 rounded-lg border text-xs max-w-[155px]">
+                <select value={districtFilter} onChange={(e) => { setDistrictFilter(e.target.value); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs max-w-[155px]">
                   <option value="">All Districts</option>
                   {districtOptions.map((d) => <option key={d} value={d}>{d}</option>)}
                 </select>
               )}
-              <select value={sourceName} onChange={(e) => { setSourceName(e.target.value); setPage(1); }} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="px-2.5 py-1.5 rounded-lg border text-xs max-w-[155px]">
+              <select value={sourceName} onChange={(e) => { setSourceName(e.target.value); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs max-w-[155px]">
                 <option value="">All Sources</option>
                 {(payload?.filters?.sources || []).map((src) => <option key={src} value={src}>{src}</option>)}
               </select>
-              <select value={businessType} onChange={(e) => { setBusinessType(e.target.value); setPage(1); }} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="px-2.5 py-1.5 rounded-lg border text-xs">
+              <select value={businessType} onChange={(e) => { setBusinessType(e.target.value); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs">
                 <option value="">All Business Types</option>
                 {(payload?.filters?.businessTypes || []).map((bt) => <option key={bt} value={bt}>{bt}</option>)}
               </select>
             </>
           ) : (
             <>
-              <select value={contactScope} onChange={(e) => { setContactScope(e.target.value); setPage(1); }} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="px-2.5 py-1.5 rounded-lg border text-xs">
+              <select value={contactScope} onChange={(e) => { setContactScope(e.target.value); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs">
                 <option value="all">Shared + My Private</option>
                 <option value="shared">Shared Directory Only</option>
                 <option value="private">My Private Only</option>
               </select>
-              <select value={groupId} onChange={(e) => { setGroupId(e.target.value); setPage(1); }} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="px-2.5 py-1.5 rounded-lg border text-xs">
+              <select value={groupId} onChange={(e) => { setGroupId(e.target.value); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs">
                 <option value="">All Contact Groups</option>
                 {(payload?.filters?.groups || []).map((g) => <option key={g.id} value={g.id}>{g.name} ({g.scope})</option>)}
               </select>
-              <select value={branch} onChange={(e) => { setBranch(e.target.value); setPage(1); }} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="px-2.5 py-1.5 rounded-lg border text-xs">
+              <select value={branch} onChange={(e) => { setBranch(e.target.value); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs">
                 <option value="all">All Branches</option>
                 {(payload?.filters?.branches || []).map((b) => <option key={b} value={b}>{b}</option>)}
               </select>
             </>
           )}
 
-          <select value={limit} onChange={(e) => { setLimit(e.target.value); setPage(1); }} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-surface)' }} className="px-2.5 py-1.5 rounded-lg border text-xs">
+          <select value={limit} onChange={(e) => { setLimit(e.target.value); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs">
             <option value="50">50 / page</option>
             <option value="100">100 / page</option>
             <option value="250">250 / page</option>
           </select>
 
-          <label className="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-1 rounded border border-line bg-surface">
-            <input type="checkbox" checked={hideAdded} onChange={(e) => { setHideAdded(e.target.checked); setPage(1); }} />
+          <label className="inline-flex items-center gap-1.5 cursor-pointer select-none px-2.5 py-1.5 rounded-lg border border-solid border-view-border bg-view-surface text-view-text">
+            <input type="checkbox" checked={hideAdded} onChange={(e) => { setHideAdded(e.target.checked); setPage(1); }} className="border-0 accent-accent cursor-pointer" />
             <span>Hide Added</span>
           </label>
           {isLeads && (
-            <label className="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-1 rounded border border-line bg-surface">
-              <input type="checkbox" checked={excludeDrafts} onChange={(e) => { setExcludeDrafts(e.target.checked); setPage(1); }} />
+            <label className="inline-flex items-center gap-1.5 cursor-pointer select-none px-2.5 py-1.5 rounded-lg border border-solid border-view-border bg-view-surface text-view-text">
+              <input type="checkbox" checked={excludeDrafts} onChange={(e) => { setExcludeDrafts(e.target.checked); setPage(1); }} className="border-0 accent-accent cursor-pointer" />
               <span>Exclude DRAFT</span>
             </label>
           )}
-          <button type="button" onClick={resetFilters} style={{ borderColor: 'var(--spc-view-border)' }} className="px-2.5 py-1 rounded-lg border bg-surface text-xs font-medium cursor-pointer hover:opacity-85">
+          <button type="button" onClick={resetFilters} className="crm-saas-btn-secondary border border-solid border-view-border px-2.5 py-1.5 text-xs cursor-pointer">
             Reset
           </button>
         </div>
 
-        <div style={{ borderColor: 'var(--spc-view-border)' }} className="px-5 py-2 border-b flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex flex-wrap items-center gap-2">
-            <Filter size={13} className="text-muted" />
+        <div className="px-5 py-2 border-b border-solid border-view-border flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2 text-view-text tabular-nums">
+            <Filter size={13} className="text-view-muted" />
             <span>
               Total Matched: <strong>{totalMatched.toLocaleString('en-IN')}</strong> • Page{' '}
               <strong>{page}</strong> of <strong>{totalPages}</strong> • Ready on Page:{' '}
-              <strong style={{ color: 'var(--spc-view-success)' }}>{readyItems.length}</strong> • Already Added on Page:{' '}
-              <strong style={{ color: 'var(--spc-view-muted)' }}>{payload?.alreadyAddedCount ?? 0}</strong>
+              <strong className="text-emerald-700 dark:text-emerald-400">{readyItems.length}</strong> • Already Added on Page:{' '}
+              <strong className="text-view-muted">{payload?.alreadyAddedCount ?? 0}</strong>
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -1664,8 +1621,7 @@ function CampaignImportModal({ campaignId, tenantId, source, onClose, onImported
               <button
                 type="button"
                 onClick={toggleAll}
-                style={{ color: 'var(--spc-view-info)' }}
-                className="bg-transparent border-none text-xs font-semibold cursor-pointer underline"
+                className="bg-transparent border-0 p-0 text-view-accent text-xs font-semibold cursor-pointer underline"
               >
                 {allReadySelected ? 'Clear Page Selection' : `Select Page Ready (${readyItems.length})`}
               </button>
@@ -1675,8 +1631,7 @@ function CampaignImportModal({ campaignId, tenantId, source, onClose, onImported
                 type="button"
                 disabled={importing}
                 onClick={handleImportAllMatched}
-                style={{ background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)' }}
-                className="px-2.5 py-1 rounded-md border-none text-xs font-semibold cursor-pointer disabled:opacity-50"
+                className="px-2.5 py-1 rounded-lg border border-solid border-accent/25 bg-accent/12 text-view-accent hover:bg-accent/18 text-xs font-semibold cursor-pointer transition disabled:opacity-50 tabular-nums"
               >
                 Import All Matched ({Math.min(totalMatched, 5000).toLocaleString('en-IN')})
               </button>
@@ -1685,23 +1640,23 @@ function CampaignImportModal({ campaignId, tenantId, source, onClose, onImported
         </div>
 
         {error && (
-          <div style={{ background: 'var(--spc-view-danger-bg)', color: 'var(--spc-view-danger)' }} className="mx-5 mt-3 px-3 py-2 rounded-lg text-xs font-semibold">
+          <div className="mx-5 mt-3 px-3 py-2 rounded-xl border border-solid border-red-500/25 bg-red-500/12 text-red-700 dark:text-red-400 text-xs font-semibold">
             {error}
           </div>
         )}
 
         <div ref={viewport} className="min-h-0 min-w-0 flex-1 overflow-auto">
           {loading ? (
-            <div className="py-12 text-center text-muted text-sm"><Loader2 size={18} className="animate-spin inline-block mr-2" /> Loading {isLeads ? 'CRM Leads' : 'Contact List'}...</div>
+            <div className="py-12 text-center text-view-muted text-sm"><Loader2 size={18} className="animate-spin inline-block mr-2" /> Loading {isLeads ? 'CRM Leads' : 'Contact List'}...</div>
           ) : items.length === 0 ? (
-            <div className="py-12 text-center text-muted text-sm">No matching contacts found for the active filters.</div>
+            <div className="py-12 text-center text-view-muted text-sm">No matching contacts found for the active filters.</div>
           ) : (
-            <table data-column-resize-managed="true" style={{ width: tableWidth, tableLayout: 'fixed', borderCollapse: 'separate', borderSpacing: 0 }} className="text-xs">
+            <table data-column-resize-managed="true" style={{ width: tableWidth }} className="text-xs table-fixed border-separate border-spacing-0">
               <colgroup>{columnWidths.map((width, index) => <col key={index} style={{ width }} />)}</colgroup>
-              <thead style={TABLE_HEADER_STYLE}>
-                <tr className="text-left border-b border-line" style={{ color: 'var(--text-secondary)' }}>
+              <thead className={STICKY_THEAD_CLASS}>
+                <tr className="text-left border-b border-solid border-view-border text-view-muted">
                   <ResizableHeader label="Selection" index={0} width={previewWidths[0]} defaultWidth={IMPORT_PREVIEW_WIDTHS[0]} onWidth={changePreviewWidth}>
-                    <input type="checkbox" aria-label="Select eligible contacts on this page" checked={allReadySelected} onChange={toggleAll} disabled={readyItems.length === 0} />
+                    <input type="checkbox" aria-label="Select eligible contacts on this page" checked={allReadySelected} onChange={toggleAll} disabled={readyItems.length === 0} className="border-0 accent-accent cursor-pointer" />
                   </ResizableHeader>
                   {(isLeads
                     ? ['Business / Firm Name', 'CP Name(s)', 'Contacts (Biz & CP)', 'Location', 'Requirement & Stage', 'Details']
@@ -1726,8 +1681,7 @@ function CampaignImportModal({ campaignId, tenantId, source, onClose, onImported
                     <tr
                       key={item.id}
                       onClick={() => canSelect && toggleOne(item.id)}
-                      style={{ borderBottom: '1px solid var(--spc-view-border)' }}
-                      className={!canSelect ? 'opacity-60' : 'cursor-pointer hover:bg-canvas/70'}
+                      className={`border-b border-solid border-view-border ${!canSelect ? 'opacity-60' : 'cursor-pointer hover:bg-view-raised/50 transition'}`}
                     >
                       <td className="py-2.5 px-2.5 align-top">
                         <input
@@ -1735,85 +1689,86 @@ function CampaignImportModal({ campaignId, tenantId, source, onClose, onImported
                           checked={checked}
                           disabled={!canSelect}
                           onChange={() => {}}
+                          className="border-0 accent-accent cursor-pointer"
                         />
                       </td>
                       {isLeads ? (
                         <>
                           <td className="py-2.5 px-2.5 align-top">
-                            <div className="font-semibold text-ink">{item.company_name || <span className="text-muted italic font-normal">Individual / No Firm</span>}</div>
-                            <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[10px] text-muted">
+                            <div className="font-semibold text-view-text">{item.company_name || <span className="text-view-muted italic font-normal">Individual / No Firm</span>}</div>
+                            <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[10px] text-view-muted">
                               {item.lead_ref_id && <span className="font-mono">Ref: {item.lead_ref_id}</span>}
-                              {item.business_type && <span className="px-1.5 py-0.2 rounded bg-slate-100 text-slate-700">{item.business_type}</span>}
+                              {item.business_type && <span className="px-1.5 py-0.5 rounded bg-raised text-ink border border-solid border-line">{item.business_type}</span>}
                             </div>
                           </td>
                           <td className="py-2.5 px-2.5 align-top">
                             {cpDisplay ? (
-                              <div className="font-medium text-ink">{cpDisplay}</div>
+                              <div className="font-medium text-view-text">{cpDisplay}</div>
                             ) : (
-                              <span className="text-muted italic">—</span>
+                              <span className="text-view-muted italic">—</span>
                             )}
                           </td>
                         </>
                       ) : (
                         <>
-                          <td className="py-2.5 px-2.5 align-top font-semibold">{item.name || '—'}</td>
-                          <td className="py-2.5 px-2.5 align-top">{item.company_name || '—'}</td>
+                          <td className="py-2.5 px-2.5 align-top font-semibold text-view-text">{item.name || '—'}</td>
+                          <td className="py-2.5 px-2.5 align-top text-view-text">{item.company_name || '—'}</td>
                         </>
                       )}
                       <td className="py-2.5 px-2.5 align-top">
                         {item.mobile ? (
                           <div>
-                            <div className="tabular-nums font-semibold flex items-center gap-1.5">
+                            <div className="tabular-nums font-semibold text-view-text flex items-center gap-1.5">
                               <span>{item.mobile}</span>
                               {item.mobile_label && (
-                                <span className={`px-1 py-0.2 rounded text-[9px] font-semibold ${item.mobile_label.startsWith('Business') ? 'bg-blue-50 text-blue-700' : 'bg-emerald-50 text-emerald-700'}`}>
+                                <span className={`px-1.5 py-0.5 rounded text-[9px] font-semibold border border-solid ${item.mobile_label.startsWith('Business') ? 'bg-blue-500/12 text-blue-700 dark:text-blue-400 border-blue-500/25' : 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/25'}`}>
                                   {item.mobile_label.replace(' Mobile 1', '').replace(' Contact ', ' ')}
                                 </span>
                               )}
                             </div>
                             {extraPhones.length > 0 && (
-                              <div className="text-[10px] text-muted mt-0.5 tabular-nums">
+                              <div className="text-[10px] text-view-muted mt-0.5 tabular-nums">
                                 +{extraPhones.length}: {extraPhones.slice(0, 2).map((p) => p.number).join(', ')}
                               </div>
                             )}
                             {primaryEmail && (
-                              <div className="text-[10px] text-muted truncate max-w-[180px]" title={primaryEmail}>{primaryEmail}</div>
+                              <div className="text-[10px] text-view-muted truncate max-w-[180px]" title={primaryEmail}>{primaryEmail}</div>
                             )}
                           </div>
                         ) : (
-                          <span className="px-1.5 py-0.5 rounded bg-red-50 text-red-700 text-[10px] font-semibold">No valid 10-digit mobile</span>
+                          <span className="px-1.5 py-0.5 rounded bg-red-500/12 text-red-700 dark:text-red-400 border border-solid border-red-500/25 text-[10px] font-semibold">No valid 10-digit mobile</span>
                         )}
                       </td>
-                      <td className="py-2.5 px-2.5 align-top text-muted">
+                      <td className="py-2.5 px-2.5 align-top text-view-muted">
                         {isLeads ? (
                           <span>{locText}</span>
                         ) : (
                           <div>
                             <div>{item.branch_code || 'All Branches'}</div>
-                            {item.groups?.length > 0 && <div className="text-[10px] text-indigo-600">{item.groups.join(', ')}</div>}
+                            {item.groups?.length > 0 && <div className="text-[10px] text-indigo-600 dark:text-indigo-400">{item.groups.join(', ')}</div>}
                           </div>
                         )}
                       </td>
                       <td className="py-2.5 px-2.5 align-top">
                         <div className="flex flex-wrap gap-1 items-center">
                           {item.alreadyInCampaign && (
-                            <span className="px-2 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-semibold">Already Added</span>
+                            <span className="px-2 py-0.5 rounded-full bg-raised text-ink border border-solid border-line text-[10px] font-semibold">Already Added</span>
                           )}
                           {isLeads ? (
                             <>
                               {item.stage && (
-                                <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${item.stage === 'DRAFT' ? 'bg-amber-100 text-amber-800' : 'bg-indigo-50 text-indigo-700'}`}>
+                                <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-semibold border border-solid ${item.stage === 'DRAFT' ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30' : 'bg-indigo-500/12 text-indigo-700 dark:text-indigo-400 border-indigo-500/25'}`}>
                                   {item.stage}
                                 </span>
                               )}
-                              {item.our_company && <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 text-[10px] font-semibold">{item.our_company}</span>}
+                              {item.our_company && <span className="px-1.5 py-0.5 rounded-full bg-amber-500/12 text-amber-700 dark:text-amber-400 border border-solid border-amber-500/25 text-[10px] font-semibold">{item.our_company}</span>}
                               {(item.source_name || item.source) && (
-                                <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px]">{item.source_name || item.source}</span>
+                                <span className="px-1.5 py-0.5 rounded-full bg-raised text-ink border border-solid border-line text-[10px]">{item.source_name || item.source}</span>
                               )}
-                              {item.product_interest && <div className="w-full text-[11px] text-muted mt-0.5">{item.product_interest}</div>}
+                              {item.product_interest && <div className="w-full text-[11px] text-view-muted mt-0.5">{item.product_interest}</div>}
                             </>
                           ) : (
-                            <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${item.scope === 'private' ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-700'}`}>
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border border-solid ${item.scope === 'private' ? 'bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/25' : 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/25'}`}>
                               {item.scope}
                             </span>
                           )}
@@ -1823,8 +1778,7 @@ function CampaignImportModal({ campaignId, tenantId, source, onClose, onImported
                         <button
                           type="button"
                           onClick={() => setDetailItem(item)}
-                          style={{ borderColor: 'var(--spc-view-border)' }}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded border bg-surface text-[11px] font-semibold cursor-pointer hover:opacity-85"
+                          className="crm-saas-btn-secondary border border-solid border-view-border inline-flex items-center gap-1 px-2 py-1 text-[11px] cursor-pointer"
                         >
                           <Eye size={12} /> View
                         </button>
@@ -1837,30 +1791,28 @@ function CampaignImportModal({ campaignId, tenantId, source, onClose, onImported
           )}
         </div>
 
-        <div style={{ borderColor: 'var(--spc-view-border)' }} className="px-5 py-3 border-t flex flex-wrap items-center justify-between gap-3">
+        <div className="px-5 py-3 border-t border-solid border-view-border flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs">
             <button
               type="button"
               disabled={page <= 1 || loading}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              style={{ borderColor: 'var(--spc-view-border)' }}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer disabled:opacity-45"
+              className="crm-saas-btn-secondary border border-solid border-view-border inline-flex items-center gap-1 px-2.5 py-1.5 text-xs cursor-pointer disabled:opacity-45"
             >
               <ChevronLeft size={13} /> Prev
             </button>
-            <span className="tabular-nums text-muted">
+            <span className="tabular-nums text-view-muted">
               Page <strong>{page}</strong> / <strong>{totalPages}</strong>
             </span>
             <button
               type="button"
               disabled={page >= totalPages || loading}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              style={{ borderColor: 'var(--spc-view-border)' }}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer disabled:opacity-45"
+              className="crm-saas-btn-secondary border border-solid border-view-border inline-flex items-center gap-1 px-2.5 py-1.5 text-xs cursor-pointer disabled:opacity-45"
             >
               Next <ChevronRight size={13} />
             </button>
-            <span style={{ color: 'var(--spc-view-muted)' }} className="hidden sm:inline ml-2">
+            <span className="hidden sm:inline ml-2 text-view-muted tabular-nums">
               Selected on page: <strong>{selectedContacts.length}</strong> (duplicates automatically skipped)
             </span>
           </div>
@@ -1868,8 +1820,7 @@ function CampaignImportModal({ campaignId, tenantId, source, onClose, onImported
             <button
               type="button"
               onClick={onClose}
-              style={{ borderColor: 'var(--spc-view-border)', color: 'var(--spc-view-text)' }}
-              className="px-4 py-2 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
+              className="crm-saas-btn-secondary border border-solid border-view-border px-4 py-2 text-xs cursor-pointer"
             >
               Cancel
             </button>
@@ -1877,8 +1828,7 @@ function CampaignImportModal({ campaignId, tenantId, source, onClose, onImported
               type="button"
               disabled={importing || selectedContacts.length === 0}
               onClick={handleConfirmImport}
-              style={{ background: 'var(--spc-view-action)' }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-white text-xs font-semibold border-none cursor-pointer disabled:opacity-50"
+              className="crm-saas-btn-primary border-0 inline-flex items-center gap-1.5 px-4 py-2 text-xs cursor-pointer disabled:opacity-50 tabular-nums"
             >
               {importing ? <Loader2 size={14} className="animate-spin" /> : null}
               <span>{importing ? 'Importing...' : `Import Selected (${selectedContacts.length})`}</span>
@@ -2119,18 +2069,18 @@ function CampaignDetail({ id, tenantId, onBack }) {
   };
 
   if (!data) return (
-    <div className="min-w-0 rounded-xl border border-line bg-surface p-3 sm:p-5">
+    <div className="crm-saas-card min-w-0 p-3 sm:p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="m-0 text-base font-bold">Contacts</h3>
+        <h3 className="m-0 text-base font-bold text-view-text">Contacts</h3>
         <TableViewToggle view={tableView} onChange={setTableView} />
       </div>
-      <div role="status" className="rounded-lg border border-line p-8 text-center text-sm text-muted">Loading campaign…</div>
+      <div role="status" className="rounded-xl border border-solid border-view-border p-8 text-center text-sm text-view-muted">Loading campaign…</div>
     </div>
   );
   if (data.error || !data.campaign) return (
-    <div className="rounded-lg border border-line p-6">
-      <p role="alert" className="mt-0 text-sm" style={{ color: 'var(--spc-view-danger)' }}>{data.error || 'Campaign not found.'}</p>
-      <button type="button" onClick={onBack} className="rounded-lg border border-line bg-canvas px-3 py-2 text-sm font-medium cursor-pointer">Back to Campaigns</button>
+    <div className="crm-saas-card p-6">
+      <p role="alert" className="mt-0 mb-3 text-sm text-red-600 dark:text-red-400">{data.error || 'Campaign not found.'}</p>
+      <button type="button" onClick={onBack} className="crm-saas-btn-secondary border border-solid border-view-border px-3 py-2 text-sm cursor-pointer">Back to Campaigns</button>
     </div>
   );
 
@@ -2187,30 +2137,30 @@ function CampaignDetail({ id, tenantId, onBack }) {
       {detailItem && <ContactLeadDetailModal item={detailItem} onClose={() => setDetailItem(null)} />}
 
       {csvPreview && (
-        <div style={{ background: 'rgba(15, 23, 42, 0.55)' }} className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div role="dialog" aria-modal="true" aria-labelledby="ai-csv-preview-title" style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)', color: 'var(--spc-view-text)' }} className="w-full max-w-4xl max-h-[86vh] rounded-2xl border shadow-2xl flex flex-col overflow-hidden">
-            <div style={{ borderColor: 'var(--spc-view-border)' }} className="px-5 py-4 border-b flex items-center justify-between">
+        <div className="crm-saas-modal-backdrop z-50">
+          <div role="dialog" aria-modal="true" aria-labelledby="ai-csv-preview-title" className="crm-saas-modal w-full max-w-4xl max-h-[86vh] flex flex-col overflow-hidden">
+            <div className="px-5 py-4 border-b border-solid border-view-border flex items-center justify-between">
               <div>
-                <h3 id="ai-csv-preview-title" className="m-0 text-base font-bold flex items-center gap-2 break-all"><FileSpreadsheet size={18} className="shrink-0" /> CSV Import Preview — {csvPreview.fileName}</h3>
-                <p className="m-0 mt-1 text-xs text-muted">
-                  Total Rows: <strong>{csvPreview.totalRows}</strong> • Valid (with 10-digit Mobile): <strong className="text-emerald-700">{csvPreview.validCount}</strong> • Skipped (No valid mobile): <strong>{csvPreview.invalidCount}</strong>
+                <h3 id="ai-csv-preview-title" className="m-0 text-base font-bold text-view-text flex items-center gap-2 break-all"><FileSpreadsheet size={18} className="shrink-0" /> CSV Import Preview — {csvPreview.fileName}</h3>
+                <p className="m-0 mt-1 text-xs text-view-muted tabular-nums">
+                  Total Rows: <strong>{csvPreview.totalRows}</strong> • Valid (with 10-digit Mobile): <strong className="text-emerald-700 dark:text-emerald-400">{csvPreview.validCount}</strong> • Skipped (No valid mobile): <strong>{csvPreview.invalidCount}</strong>
                 </p>
               </div>
-              <button type="button" aria-label="Close CSV preview" onClick={() => setCsvPreview(null)} className="bg-transparent border-none text-muted cursor-pointer p-1"><X size={18} /></button>
+              <button type="button" aria-label="Close CSV preview" onClick={() => setCsvPreview(null)} className="bg-transparent border-0 text-view-muted hover:text-view-text cursor-pointer p-1"><X size={18} /></button>
             </div>
-            <div className="px-5 py-2.5 border-b border-line bg-canvas text-xs text-muted break-words">
+            <div className="px-5 py-2.5 border-b border-solid border-view-border bg-view-canvas text-xs text-view-muted break-words">
               Detected CSV Columns: {csvPreview.headers.join(', ') || 'None'}
             </div>
             <div ref={csvViewport} className="min-h-0 min-w-0 flex-1 overflow-auto">
               {csvPreview.validCount === 0 ? (
-                <div className="p-6 text-center text-red-700 text-xs font-semibold">
+                <div className="p-6 text-center text-red-700 dark:text-red-400 text-xs font-semibold">
                   No valid 10-digit mobile numbers detected. Ensure CSV has a column like Mobile, Phone, Business Contact 1, Business Contact in AIO, or CP Mobile in AIO.
                 </div>
               ) : (
-                <table data-column-resize-managed="true" style={{ width: csvTableWidth, tableLayout: 'fixed', borderCollapse: 'separate', borderSpacing: 0 }} className="text-xs">
+                <table data-column-resize-managed="true" style={{ width: csvTableWidth }} className="text-xs table-fixed border-separate border-spacing-0">
                   <colgroup>{csvColumnWidths.map((width, index) => <col key={index} style={{ width }} />)}</colgroup>
-                  <thead style={TABLE_HEADER_STYLE}>
-                    <tr className="text-left border-b border-line">
+                  <thead className={STICKY_THEAD_CLASS}>
+                    <tr className="text-left border-b border-solid border-view-border">
                       {['Business / Firm Name', 'CP Name', 'Mobile', 'Location', 'Requirement / Stage'].map((label, index) => (
                         <ResizableHeader key={label} label={label} index={index} width={csvWidths[index]} defaultWidth={CSV_PREVIEW_WIDTHS[index]} onWidth={changeCsvWidth} />
                       ))}
@@ -2218,23 +2168,23 @@ function CampaignDetail({ id, tenantId, onBack }) {
                   </thead>
                   <tbody>
                     {csvPreview.sample.map((row, idx) => (
-                      <tr key={idx} className="border-b border-line">
-                        <td className="py-2 px-2.5 font-medium">{row.company_name || '—'}</td>
-                        <td className="py-2 px-2.5">{row.name || '—'}</td>
-                        <td className="py-2 px-2.5 tabular-nums">{row.mobile}</td>
-                        <td className="py-2 px-2.5 text-muted">{[row.district, row.state].filter(Boolean).join(', ') || '—'}</td>
-                        <td className="py-2 px-2.5 text-muted">{[row.product_interest, row.custom_1].filter(Boolean).join(' • ') || '—'}</td>
+                      <tr key={idx} className="border-b border-solid border-view-border">
+                        <td className="py-2 px-2.5 font-medium text-view-text">{row.company_name || '—'}</td>
+                        <td className="py-2 px-2.5 text-view-text">{row.name || '—'}</td>
+                        <td className="py-2 px-2.5 text-view-text tabular-nums">{row.mobile}</td>
+                        <td className="py-2 px-2.5 text-view-muted">{[row.district, row.state].filter(Boolean).join(', ') || '—'}</td>
+                        <td className="py-2 px-2.5 text-view-muted">{[row.product_interest, row.custom_1].filter(Boolean).join(' • ') || '—'}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               )}
             </div>
-            <div style={{ borderColor: 'var(--spc-view-border)' }} className="px-5 py-3 border-t flex items-center justify-between gap-3">
-              <span className="text-xs text-muted">Showing first {csvPreview.sample.length} of {csvPreview.validCount} valid contacts.</span>
+            <div className="px-5 py-3 border-t border-solid border-view-border flex items-center justify-between gap-3">
+              <span className="text-xs text-view-muted tabular-nums">Showing first {csvPreview.sample.length} of {csvPreview.validCount} valid contacts.</span>
               <div className="flex items-center gap-2">
-                <button type="button" onClick={() => setCsvPreview(null)} style={{ borderColor: 'var(--spc-view-border)' }} className="px-4 py-2 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer">Cancel</button>
-                <button type="button" disabled={busyAction || csvPreview.validCount === 0} onClick={confirmCsvUpload} style={{ background: 'var(--spc-view-action)' }} className="px-4 py-2 rounded-lg text-white text-xs font-semibold border-none cursor-pointer disabled:opacity-50">
+                <button type="button" onClick={() => setCsvPreview(null)} className="crm-saas-btn-secondary border border-solid border-view-border px-4 py-2 text-xs cursor-pointer">Cancel</button>
+                <button type="button" disabled={busyAction || csvPreview.validCount === 0} onClick={confirmCsvUpload} className="crm-saas-btn-primary border-0 px-4 py-2 text-xs cursor-pointer disabled:opacity-50 tabular-nums">
                   {busyAction ? 'Uploading...' : `Confirm & Upload (${csvPreview.validCount})`}
                 </button>
               </div>
@@ -2253,47 +2203,48 @@ function CampaignDetail({ id, tenantId, onBack }) {
         />
       )}
 
-      <section style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="min-w-0 rounded-xl border p-4 sm:p-5">
-        <button type="button" onClick={onBack} style={{ color: 'var(--spc-view-muted)' }} className="mb-2 inline-flex items-center gap-1.5 border-none bg-transparent text-sm cursor-pointer">
+      <section className="crm-saas-card min-w-0 p-4 sm:p-5">
+        <button type="button" onClick={onBack} className="mb-2 inline-flex items-center gap-1.5 border-0 bg-transparent p-0 text-view-muted hover:text-view-text text-sm font-medium cursor-pointer transition">
           <ArrowLeft size={16} /> Back to Campaigns
         </button>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 style={{ color: 'var(--spc-view-text)' }} className="m-0 break-words text-xl font-bold">{campaign.campaign_name}</h2>
-              <span style={campaign.status === 'running'
-                ? { background: 'var(--spc-view-success-bg)', color: 'var(--spc-view-success)' }
-                : { background: 'var(--spc-view-raised)', color: 'var(--spc-view-text)' }} className="rounded-md px-2 py-1 text-xs font-semibold capitalize">{campaign.status}</span>
+              <h2 className="m-0 break-words text-xl font-bold text-view-text tracking-tight">{campaign.campaign_name}</h2>
+              <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize border border-solid ${
+                campaign.status === 'running'
+                  ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/25'
+                  : 'bg-raised text-ink border-line'
+              }`}>{campaign.status}</span>
             </div>
-            <p className="mb-0 mt-1 text-xs text-muted">{campaign.language || 'Hindi'} · {campaign.voice_mode || 'xml_turn'} · {effectiveConcurrency} simultaneous {effectiveConcurrency === 1 ? 'call' : 'calls'}</p>
+            <p className="mb-0 mt-1 text-xs text-view-muted tabular-nums">{campaign.language || 'Hindi'} · {campaign.voice_mode || 'xml_turn'} · {effectiveConcurrency} simultaneous {effectiveConcurrency === 1 ? 'call' : 'calls'}</p>
           </div>
           {campaign.status === 'draft' || campaign.status === 'stopped' ? (
-            <button type="button" disabled={Boolean(campaignAction) || dialing} onClick={handleStart} style={{ background: 'var(--spc-view-success-fill)' }} className="inline-flex items-center gap-2 px-4 py-2 text-white rounded-lg cursor-pointer font-semibold text-sm hover:opacity-95 transition disabled:opacity-60">
+            <button type="button" disabled={Boolean(campaignAction) || dialing} onClick={handleStart} className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl border-0 cursor-pointer font-semibold text-sm shadow-xs transition disabled:opacity-60">
               <PlayCircle size={18} /> <span>{campaignAction === 'start' ? 'Starting…' : 'Start Campaign'}</span>
             </button>
           ) : (
-            <button type="button" disabled={Boolean(campaignAction) || dialing} onClick={handleStop} style={{ background: 'var(--spc-view-warning-fill)' }} className="inline-flex items-center gap-2 px-4 py-2 text-white rounded-lg cursor-pointer font-semibold text-sm hover:opacity-95 transition disabled:opacity-60">
+            <button type="button" disabled={Boolean(campaignAction) || dialing} onClick={handleStop} className="inline-flex items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl border-0 cursor-pointer font-semibold text-sm shadow-xs transition disabled:opacity-60">
               <StopCircle size={18} /> <span>{campaignAction === 'pause' ? 'Pausing…' : 'Pause Campaign'}</span>
             </button>
           )}
         </div>
-        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           <MetricBox label="Pending" value={pendingCount} />
           <MetricBox label="Dialing" value={dialingCount} />
           <MetricBox label="Completed" value={completedCount} />
           <MetricBox label="Failed" value={failedCount} />
         </div>
         {campaignFeedback && (
-          <p role={campaignFeedback.error ? 'alert' : 'status'} style={{ color: campaignFeedback.error ? 'var(--spc-view-danger)' : 'var(--spc-view-success)' }} className="mb-0 mt-3 text-sm">
+          <p role={campaignFeedback.error ? 'alert' : 'status'} className={`mb-0 mt-3 text-sm font-medium ${campaignFeedback.error ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}`}>
             {campaignFeedback.message}
           </p>
         )}
-        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3">
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-solid border-view-border pt-3">
           <button
             type="button"
             onClick={() => setImportModalSource('contact_list')}
-            style={{ background: 'var(--spc-view-canvas)', borderColor: 'var(--spc-view-border)', color: 'var(--spc-view-text)' }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 border rounded-lg cursor-pointer font-semibold text-xs sm:text-sm hover:opacity-90"
+            className="crm-saas-btn-secondary border border-solid border-view-border inline-flex items-center gap-1.5 px-3.5 py-2 cursor-pointer text-xs sm:text-sm"
           >
             <Contact size={16} /> <span>Import Contact List</span>
           </button>
@@ -2301,24 +2252,23 @@ function CampaignDetail({ id, tenantId, onBack }) {
           <button
             type="button"
             onClick={() => setImportModalSource('leads')}
-            style={{ background: 'var(--spc-view-canvas)', borderColor: 'var(--spc-view-border)', color: 'var(--spc-view-text)' }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 border rounded-lg cursor-pointer font-semibold text-xs sm:text-sm hover:opacity-90"
+            className="crm-saas-btn-secondary border border-solid border-view-border inline-flex items-center gap-1.5 px-3.5 py-2 cursor-pointer text-xs sm:text-sm"
           >
             <Users size={16} /> <span>Import CRM Leads</span>
           </button>
 
-          <label style={{ background: 'var(--spc-view-canvas)', borderColor: 'var(--spc-view-border)', color: 'var(--spc-view-text)' }} className="inline-flex items-center gap-2 px-3.5 py-2 border rounded-lg cursor-pointer font-semibold text-xs sm:text-sm hover:opacity-90 transition focus-within:ring-2 focus-within:ring-blue-600">
+          <label className="crm-saas-btn-secondary border border-solid border-view-border inline-flex items-center gap-2 px-3.5 py-2 cursor-pointer text-xs sm:text-sm focus-within:ring-2 focus-within:ring-accent">
             <Upload size={16} /> <span>Upload CSV</span>
-            <input type="file" accept=".csv" onClick={(e) => { e.target.value = ''; }} onChange={handleUpload} className="sr-only" />
+            <input type="file" accept=".csv" onClick={(e) => { e.target.value = ''; }} onChange={handleUpload} className="sr-only border-0" />
           </label>
 
           <details className="ml-auto text-right text-xs">
-            <summary className="cursor-pointer rounded-lg border border-line bg-canvas px-3 py-2 font-semibold">Campaign options</summary>
+            <summary className="cursor-pointer rounded-xl border border-solid border-view-border bg-view-canvas px-3 py-2 font-semibold text-view-text">Campaign options</summary>
             <button
               type="button"
               disabled={busyAction}
               onClick={handleDeleteCurrentCampaign}
-              className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2 font-semibold text-red-700 cursor-pointer hover:bg-red-100 disabled:opacity-50"
+              className="mt-2 inline-flex items-center gap-1.5 rounded-xl border border-solid border-red-500/25 bg-red-500/12 px-3.5 py-2 font-semibold text-red-700 dark:text-red-400 cursor-pointer hover:bg-red-500/20 transition disabled:opacity-50"
             >
               <Trash2 size={14} /> Delete Campaign
             </button>
@@ -2327,16 +2277,15 @@ function CampaignDetail({ id, tenantId, onBack }) {
       </section>
 
       {campaign.status === 'running' && (
-        <div style={{ background: 'var(--spc-view-info-bg)', borderColor: 'var(--spc-view-info-border)' }} className="border p-5 rounded-xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div className="border border-solid border-accent/25 bg-accent/10 p-5 rounded-2xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
-            <h3 style={{ color: 'var(--spc-view-info)' }} className="m-0 text-sm font-semibold">Dial pending contacts</h3>
+            <h3 className="m-0 text-sm font-semibold text-view-accent">Dial pending contacts</h3>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <select
               value={effectiveConcurrency}
               onChange={(e) => setBatchConcurrency(Number(e.target.value))}
-              style={{ borderColor: 'var(--spc-view-border)' }}
-              className="px-3 py-2 rounded-lg border bg-canvas text-ink text-xs font-semibold"
+              className="crm-saas-input border border-solid border-view-border px-3 py-2 text-xs font-semibold"
               aria-label="Simultaneous call slots"
             >
               <option value={1}>1x Parallel</option>
@@ -2345,17 +2294,17 @@ function CampaignDetail({ id, tenantId, onBack }) {
               <option value={5}>5x Parallel</option>
               <option value={10}>10x Parallel</option>
             </select>
-            <button type="button" onClick={dialNext} disabled={dialing || Boolean(campaignAction)} style={{ background: 'var(--spc-view-action)' }} className="inline-flex items-center gap-2 px-5 py-2.5 text-white rounded-lg cursor-pointer font-semibold text-sm shrink-0 disabled:opacity-60">
+            <button type="button" onClick={dialNext} disabled={dialing || Boolean(campaignAction)} className="crm-saas-btn-primary border-0 inline-flex items-center gap-2 px-5 py-2.5 cursor-pointer text-sm shrink-0 disabled:opacity-60 tabular-nums">
               <PhoneOutgoing size={18} /> <span>{dialing ? 'Dialing...' : effectiveConcurrency > 1 ? `Dial Batch (${effectiveConcurrency}x)` : 'Dial Next Contact'}</span>
             </button>
           </div>
         </div>
       )}
 
-      <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="min-w-0 rounded-xl border p-3 sm:p-5">
+      <div className="crm-saas-card min-w-0 p-3 sm:p-5">
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <div className="mr-2 flex flex-wrap items-center gap-2">
-            <h3 style={{ color: 'var(--spc-view-text)' }} className="m-0 text-base font-bold tabular-nums">
+            <h3 className="m-0 text-base font-bold text-view-text tabular-nums">
               Contacts ({filteredContacts.length}{hasActiveFilter ? ` of ${contacts.length}` : ''})
             </h3>
             {dialingCount > 0 && (
@@ -2363,7 +2312,7 @@ function CampaignDetail({ id, tenantId, onBack }) {
                 type="button"
                 disabled={busyAction}
                 onClick={() => handleResetDialing()}
-                className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-900 cursor-pointer disabled:opacity-50"
+                className="rounded-lg border border-solid border-amber-500/30 bg-amber-500/12 px-2.5 py-1 text-[11px] font-semibold text-amber-700 dark:text-amber-400 hover:bg-amber-500/20 cursor-pointer transition disabled:opacity-50"
               >
                 Reset dialing to pending
               </button>
@@ -2372,21 +2321,20 @@ function CampaignDetail({ id, tenantId, onBack }) {
 
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
             <div className="relative min-w-0 grow basis-52">
-              <Search size={14} className="absolute left-2.5 top-2.5 text-muted" />
+              <Search size={14} className="absolute left-2.5 top-2.5 text-view-muted" />
               <input
                 value={contactSearch}
                 onChange={(e) => { setContactSearch(e.target.value); setCurrentPage(1); }}
                 aria-label="Search campaign contacts"
                 placeholder="Search firm, CP name, mobile, city, requirement..."
-                style={{ borderColor: 'var(--spc-view-border)' }}
-                className="w-full pl-8 pr-7 py-2 rounded-lg border bg-canvas text-xs"
+                className="crm-saas-input border border-solid border-view-border w-full pl-8 pr-7 py-2 text-xs"
               />
               {contactSearch && (
                 <button
                   type="button"
                   aria-label="Clear contact search"
                   onClick={() => { setContactSearch(''); setCurrentPage(1); }}
-                  className="absolute right-2 top-2 bg-transparent border-none text-muted cursor-pointer p-0.5"
+                  className="absolute right-2 top-2 bg-transparent border-0 text-view-muted hover:text-view-text cursor-pointer p-0.5"
                 >
                   <X size={12} />
                 </button>
@@ -2397,8 +2345,7 @@ function CampaignDetail({ id, tenantId, onBack }) {
               aria-label="Filter contact source"
               value={sourceFilter}
               onChange={(e) => { setSourceFilter(e.target.value); setCurrentPage(1); setSelectedContactIds(new Set()); }}
-              style={{ borderColor: 'var(--spc-view-border)' }}
-              className="px-2.5 py-2 rounded-lg border bg-canvas text-xs font-medium"
+              className="crm-saas-input border border-solid border-view-border px-2.5 py-2 text-xs font-medium"
             >
               <option value="all">All Sources</option>
               <option value="leads">CRM Leads</option>
@@ -2410,8 +2357,7 @@ function CampaignDetail({ id, tenantId, onBack }) {
               aria-label="Filter call status"
               value={statusFilter}
               onChange={(e) => { setStatusFilter(e.target.value); setCurrentPage(1); setSelectedContactIds(new Set()); }}
-              style={{ borderColor: 'var(--spc-view-border)' }}
-              className="px-2.5 py-2 rounded-lg border bg-canvas text-xs font-medium"
+              className="crm-saas-input border border-solid border-view-border px-2.5 py-2 text-xs font-medium"
             >
               <option value="all">All Statuses</option>
               <option value="pending">Pending</option>
@@ -2423,24 +2369,29 @@ function CampaignDetail({ id, tenantId, onBack }) {
             <button
               type="button"
               onClick={() => setContactWrapText((v) => !v)}
-              style={contactWrapText ? { background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)', borderColor: 'var(--spc-view-info)' } : { borderColor: 'var(--spc-view-border)' }}
-              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
+              className={`inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border border-solid text-xs font-semibold cursor-pointer transition ${
+                contactWrapText
+                  ? 'bg-accent/12 text-view-accent border-accent/35'
+                  : 'bg-view-canvas text-view-text border-view-border hover:bg-view-raised'
+              }`}
             >
               <WrapText size={13} /> <span>{contactWrapText ? 'Wrap: On' : 'Wrap: Off'}</span>
             </button>
             <button
               type="button"
               onClick={() => setContactFreezeCol((v) => !v)}
-              style={contactFreezeCol ? { background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)', borderColor: 'var(--spc-view-info)' } : { borderColor: 'var(--spc-view-border)' }}
-              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
+              className={`inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border border-solid text-xs font-semibold cursor-pointer transition ${
+                contactFreezeCol
+                  ? 'bg-accent/12 text-view-accent border-accent/35'
+                  : 'bg-view-canvas text-view-text border-view-border hover:bg-view-raised'
+              }`}
             >
               <Pin size={13} /> <span>{contactFreezeCol ? 'Freeze: On' : 'Freeze Col'}</span>
             </button>
             <button
               type="button"
               onClick={() => setWidths(defaults)}
-              style={{ borderColor: 'var(--spc-view-border)' }}
-              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border border-solid border-view-border bg-view-canvas text-view-text hover:bg-view-raised text-xs font-semibold cursor-pointer transition"
             >
               <RotateCcw size={12} /> <span>Reset Cols</span>
             </button>
@@ -2452,7 +2403,7 @@ function CampaignDetail({ id, tenantId, onBack }) {
         </div>
 
         {contacts.length > 0 && (
-          <div style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-canvas)' }} className="mb-3 px-3 py-2 rounded-lg border flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="mb-3 px-3 py-2 rounded-xl border border-solid border-view-border bg-view-canvas flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex flex-wrap items-center gap-2">
               {selectedInCampaign.length > 0 ? (
                 <>
@@ -2463,21 +2414,20 @@ function CampaignDetail({ id, tenantId, onBack }) {
                       { contactIds: selectedInCampaign.map((c) => c.id) },
                       `Remove ${selectedInCampaign.length} selected contact(s) from this campaign?`
                     )}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-red-600 text-white font-semibold border-none cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold border-0 cursor-pointer transition disabled:opacity-50 tabular-nums"
                   >
                     <Trash2 size={13} /> Remove Selected ({selectedInCampaign.length})
                   </button>
                   <button
                     type="button"
                     onClick={() => setSelectedContactIds(new Set())}
-                    style={{ borderColor: 'var(--spc-view-border)' }}
-                    className="px-2.5 py-1 rounded-md border bg-surface text-xs cursor-pointer"
+                    className="crm-saas-btn-secondary border border-solid border-view-border px-2.5 py-1 text-xs cursor-pointer"
                   >
                     Clear Selection
                   </button>
                 </>
               ) : (
-                <span className="text-muted">Select rows using checkboxes to remove specific contacts, or remove by source/status filter.</span>
+                <span className="text-view-muted">Select rows using checkboxes to remove specific contacts, or remove by source/status filter.</span>
               )}
             </div>
 
@@ -2490,7 +2440,7 @@ function CampaignDetail({ id, tenantId, onBack }) {
                     { sourceType: sourceFilter, callStatus: statusFilter },
                     `Remove all ${filteredContacts.length} contact(s) matching current filter (${sourceFilter !== 'all' ? sourceFilter : 'all sources'} / ${statusFilter !== 'all' ? statusFilter : 'all statuses'})?`
                   )}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-red-200 bg-red-50 text-red-700 font-semibold cursor-pointer hover:bg-red-100 disabled:opacity-50"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-solid border-red-500/25 bg-red-500/12 text-red-700 dark:text-red-400 font-semibold cursor-pointer hover:bg-red-500/20 transition disabled:opacity-50 tabular-nums"
                 >
                   <Trash2 size={12} /> Remove Filtered ({filteredContacts.length})
                 </button>
@@ -2503,7 +2453,7 @@ function CampaignDetail({ id, tenantId, onBack }) {
                     { contactIds: filteredContacts.map((c) => c.id) },
                     `Remove all ${filteredContacts.length} contact(s) matching "${contactSearch.trim()}"?`
                   )}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-red-200 bg-red-50 text-red-700 font-semibold cursor-pointer hover:bg-red-100 disabled:opacity-50"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-solid border-red-500/25 bg-red-500/12 text-red-700 dark:text-red-400 font-semibold cursor-pointer hover:bg-red-500/20 transition disabled:opacity-50 tabular-nums"
                 >
                   <Trash2 size={12} /> Remove Search Results ({filteredContacts.length})
                 </button>
@@ -2515,7 +2465,7 @@ function CampaignDetail({ id, tenantId, onBack }) {
                   { removeAll: true },
                   `Clear ALL ${contacts.length} contacts from "${campaign.campaign_name}"?\n\nHistorical call logs remain preserved.`
                 )}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-red-200 bg-surface text-red-700 font-semibold cursor-pointer hover:bg-red-50 disabled:opacity-50"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-solid border-red-500/25 bg-view-surface text-red-700 dark:text-red-400 font-semibold cursor-pointer hover:bg-red-500/12 transition disabled:opacity-50"
               >
                 <Trash2 size={12} /> Clear All Contacts
               </button>
@@ -2523,19 +2473,19 @@ function CampaignDetail({ id, tenantId, onBack }) {
           </div>
         )}
 
-        <div ref={viewport} tabIndex={isTable && filteredContacts.length > 0 ? 0 : undefined} role={isTable && filteredContacts.length > 0 ? 'region' : undefined} aria-label={isTable && filteredContacts.length > 0 ? 'Campaign contacts table' : undefined} className={isTable ? 'min-w-0 max-w-full max-h-[65vh] overflow-auto rounded-lg border border-line' : 'min-w-0'}>
+        <div ref={viewport} tabIndex={isTable && filteredContacts.length > 0 ? 0 : undefined} role={isTable && filteredContacts.length > 0 ? 'region' : undefined} aria-label={isTable && filteredContacts.length > 0 ? 'Campaign contacts table' : undefined} className={isTable ? 'min-w-0 max-w-full max-h-[65vh] overflow-auto rounded-xl border border-solid border-view-border' : 'min-w-0'}>
           {filteredContacts.length === 0 ? (
-            <p className="m-0 px-4 py-8 text-center text-sm text-muted">
+            <p className="m-0 px-4 py-8 text-center text-sm text-view-muted">
               {hasActiveFilter ? 'No contacts match the current filters.' : 'No contacts yet. Import leads, contacts, or a CSV file to get started.'}
             </p>
           ) : (
           <MobileTableView id={CAMPAIGN_CONTACTS_VIEW_ID} view={tableView} hideToggle summaryKeys={['company', 'numbers', 'status']}>
-          <table data-column-resize-managed="true" style={{ width: tableWidth, tableLayout: 'fixed', borderCollapse: 'separate', borderSpacing: 0, fontSize: '0.82rem' }}>
+          <table data-column-resize-managed="true" style={{ width: tableWidth }} className="table-fixed border-separate border-spacing-0 text-[13px]">
             <colgroup>{columnWidths.map((width, index) => <col key={index} style={{ width }} />)}</colgroup>
-            <thead style={TABLE_HEADER_STYLE}>
-              <tr style={{ textAlign: 'left', color: 'var(--text-secondary)', borderBottom: '1px solid var(--spc-view-border)' }}>
+            <thead className={STICKY_THEAD_CLASS}>
+              <tr className="text-left text-view-muted border-b border-solid border-view-border">
                 <ResizableHeader node={TILE_COLUMN_HEADER} label="Selection" index={0} width={widths[0]} defaultWidth={defaults[0]} onWidth={setWidth} stickyLeft={contactFreezeCol}>
-                  <input type="checkbox" checked={allPageSelected} onChange={toggleContactPage} disabled={pageIds.length === 0} aria-label="Select page contacts" />
+                  <input type="checkbox" checked={allPageSelected} onChange={toggleContactPage} disabled={pageIds.length === 0} aria-label="Select page contacts" className="border-0 accent-accent cursor-pointer" />
                 </ResizableHeader>
                 {[
                   ['Company Name', 1],
@@ -2575,107 +2525,103 @@ function CampaignDetail({ id, tenantId, onBack }) {
                 const primaryPhoneLabel = ld.mobile_label || '';
                 const extraPhones = allPhones.slice(1);
                 const primaryEmail = (ld.business_emails?.[0] || ld.cp_emails?.[0] || cd.business_emails?.[0] || '');
-                const wrapCellStyle = {
-                  whiteSpace: contactWrapText ? 'normal' : 'nowrap',
-                  overflowWrap: contactWrapText ? 'anywhere' : 'normal',
-                  ...(contactWrapText ? {} : { overflow: 'hidden', textOverflow: 'ellipsis' }),
-                };
+                const wrapCellClass = contactWrapText
+                  ? 'whitespace-normal [overflow-wrap:anywhere]'
+                  : 'whitespace-nowrap overflow-hidden text-ellipsis';
 
                 return (
-                  <tr key={c.id} style={{ borderTop: '1px solid var(--spc-view-border)' }} className="hover:bg-canvas/55 transition">
+                  <tr key={c.id} className="border-t border-solid border-view-border hover:bg-view-raised/50 transition">
                     <td
-                      style={{
-                        padding: '0.7rem 0.65rem',
-                        ...(contactFreezeCol ? { position: 'sticky', left: 0, zIndex: 5, backgroundColor: 'var(--spc-view-surface)', boxShadow: '2px 0 5px -2px rgba(0, 0, 0, 0.08)' } : {}),
-                      }}
-                      className="align-top"
+                      className={`py-2.5 px-2.5 align-top ${
+                        contactFreezeCol ? 'sticky left-0 z-[5] bg-view-surface shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)]' : ''
+                      }`}
                     >
-                      <input type="checkbox" checked={isChecked} onChange={() => toggleContactOne(c.id)} aria-label={`Select ${c.company_name || c.name || 'contact'}`} />
+                      <input type="checkbox" checked={isChecked} onChange={() => toggleContactOne(c.id)} aria-label={`Select ${c.company_name || c.name || 'contact'}`} className="border-0 accent-accent cursor-pointer" />
                     </td>
-                    <td key="company" style={{ padding: '0.7rem 0.75rem', ...wrapCellStyle }} className="align-top">
-                      <div className={`font-semibold text-ink ${contactWrapText ? '' : 'truncate'}`} title={c.company_name || ''}>
-                        {c.company_name || <span className="text-muted italic font-normal">—</span>}
+                    <td key="company" className={`py-2.5 px-3 align-top ${wrapCellClass}`}>
+                      <div className={`font-semibold text-view-text ${contactWrapText ? '' : 'truncate'}`} title={c.company_name || ''}>
+                        {c.company_name || <span className="text-view-muted italic font-normal">—</span>}
                       </div>
                       {(ld.lead_ref_id || ld.business_type) && (
-                        <div className="flex flex-wrap gap-1 mt-0.5 text-[10px] text-muted">
+                        <div className="flex flex-wrap gap-1 mt-0.5 text-[10px] text-view-muted">
                           {ld.lead_ref_id && <span className="font-mono">Ref: {ld.lead_ref_id}</span>}
-                          {ld.business_type && <span className="px-1 py-0.2 rounded bg-slate-100 text-slate-700">{ld.business_type}</span>}
+                          {ld.business_type && <span className="px-1.5 py-0.5 rounded bg-raised text-ink border border-solid border-line">{ld.business_type}</span>}
                         </div>
                       )}
                     </td>
-                    <td style={{ padding: '0.7rem 0.75rem', ...wrapCellStyle }} className="align-top">
+                    <td className={`py-2.5 px-3 align-top ${wrapCellClass}`}>
                       {cpNames ? (
-                        <div className={`font-medium text-ink ${contactWrapText ? '' : 'truncate'}`} title={cpNames}>{cpNames}</div>
+                        <div className={`font-medium text-view-text ${contactWrapText ? '' : 'truncate'}`} title={cpNames}>{cpNames}</div>
                       ) : (
-                        <span className="text-muted italic text-xs">—</span>
+                        <span className="text-view-muted italic text-xs">—</span>
                       )}
                     </td>
-                    <td key="numbers" style={{ padding: '0.7rem 0.75rem', ...wrapCellStyle }} className="align-top">
-                      <div className="tabular-nums font-semibold flex flex-wrap items-center gap-1.5">
+                    <td key="numbers" className={`py-2.5 px-3 align-top ${wrapCellClass}`}>
+                      <div className="tabular-nums font-semibold text-view-text flex flex-wrap items-center gap-1.5">
                         <span>{c.mobile}</span>
                         {primaryPhoneLabel && (
-                          <span className={`px-1 py-0.2 rounded text-[9px] font-semibold ${primaryPhoneLabel.startsWith('Business') ? 'bg-blue-50 text-blue-700' : 'bg-emerald-50 text-emerald-700'}`}>
+                          <span className={`px-1.5 py-0.5 rounded text-[9px] font-semibold border border-solid ${primaryPhoneLabel.startsWith('Business') ? 'bg-blue-500/12 text-blue-700 dark:text-blue-400 border-blue-500/25' : 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/25'}`}>
                             {primaryPhoneLabel.replace(' Mobile 1', '').replace(' Contact ', ' ')}
                           </span>
                         )}
                       </div>
                       {extraPhones.length > 0 && (
-                        <div className={`text-[10px] text-muted mt-0.5 tabular-nums ${contactWrapText ? '' : 'truncate'}`} title={extraPhones.map((p) => `${p.label}: ${p.number}`).join(' | ')}>
+                        <div className={`text-[10px] text-view-muted mt-0.5 tabular-nums ${contactWrapText ? '' : 'truncate'}`} title={extraPhones.map((p) => `${p.label}: ${p.number}`).join(' | ')}>
                           +{extraPhones.length}: {extraPhones.slice(0, 2).map((p) => p.number).join(', ')}
                         </div>
                       )}
                       {primaryEmail && (
-                        <div className={`text-[10px] text-muted ${contactWrapText ? '' : 'truncate'}`} title={primaryEmail}>{primaryEmail}</div>
+                        <div className={`text-[10px] text-view-muted ${contactWrapText ? '' : 'truncate'}`} title={primaryEmail}>{primaryEmail}</div>
                       )}
                     </td>
-                    <td style={{ padding: '0.7rem 0.75rem', ...wrapCellStyle }} className="align-top text-muted">
+                    <td className={`py-2.5 px-3 align-top text-view-muted ${wrapCellClass}`}>
                       <div className={contactWrapText ? '' : 'truncate'} title={locationText}>{locationText}</div>
                     </td>
-                    <td style={{ padding: '0.7rem 0.75rem', ...wrapCellStyle }} className="align-top">
+                    <td className={`py-2.5 px-3 align-top ${wrapCellClass}`}>
                       <div className="flex flex-wrap gap-1 items-center">
                         {cleanStage && (
-                          <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-semibold">
+                          <span className="px-1.5 py-0.5 rounded-full bg-indigo-500/12 text-indigo-700 dark:text-indigo-400 border border-solid border-indigo-500/25 text-[10px] font-semibold">
                             {cleanStage}
                           </span>
                         )}
                         {c.custom_2 && (
-                          <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 text-[10px] font-semibold">
+                          <span className="px-1.5 py-0.5 rounded-full bg-amber-500/12 text-amber-700 dark:text-amber-400 border border-solid border-amber-500/25 text-[10px] font-semibold">
                             {c.custom_2}
                           </span>
                         )}
                         {c.custom_3 && (
-                          <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px]">
+                          <span className="px-1.5 py-0.5 rounded-full bg-raised text-ink border border-solid border-line text-[10px]">
                             {c.custom_3}
                           </span>
                         )}
                       </div>
                       {c.product_interest && (
-                        <div className={`text-[11px] text-muted mt-0.5 ${contactWrapText ? '' : 'truncate'}`} title={c.product_interest}>
+                        <div className={`text-[11px] text-view-muted mt-0.5 ${contactWrapText ? '' : 'truncate'}`} title={c.product_interest}>
                           {c.product_interest}
                         </div>
                       )}
                     </td>
-                    <td style={{ padding: '0.7rem 0.75rem' }} className="align-top">
-                      <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
+                    <td className="py-2.5 px-3 align-top">
+                      <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border border-solid ${
                         c.source_type === 'leads'
-                          ? 'bg-indigo-50 text-indigo-700'
+                          ? 'bg-indigo-500/12 text-indigo-700 dark:text-indigo-400 border-indigo-500/25'
                           : c.source_type === 'contact_list'
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : 'bg-slate-100 text-slate-700'
+                            ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/25'
+                            : 'bg-raised text-ink border-line'
                       }`}>
                         {c.source_type === 'leads' ? 'CRM Leads' : c.source_type === 'contact_list' ? 'Contact List' : (c.source_type || 'CSV').toUpperCase()}
                       </span>
                     </td>
-                    <td key="status" style={{ padding: '0.7rem 0.75rem' }} className="align-top">
+                    <td key="status" className="py-2.5 px-3 align-top">
                       <div className="flex flex-wrap items-center gap-1">
-                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold capitalize ${
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold capitalize border border-solid ${
                           c.call_status === 'completed'
-                            ? 'bg-emerald-50 text-emerald-700'
+                            ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/25'
                             : c.call_status === 'dialing'
-                              ? 'bg-amber-100 text-amber-800'
+                              ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30'
                               : c.call_status === 'failed'
-                                ? 'bg-red-50 text-red-700'
-                                : 'bg-slate-100 text-slate-700'
+                                ? 'bg-red-500/12 text-red-700 dark:text-red-400 border-red-500/25'
+                                : 'bg-raised text-ink border-line'
                         }`}>
                           {c.call_status}
                         </span>
@@ -2685,26 +2631,25 @@ function CampaignDetail({ id, tenantId, onBack }) {
                             disabled={busyAction}
                             onClick={() => handleResetDialing([c.id])}
                             title="Reset to pending"
-                            className="p-0.5 rounded border border-amber-300 bg-amber-50 text-amber-800 cursor-pointer"
+                            className="p-0.5 rounded border border-solid border-amber-500/30 bg-amber-500/12 text-amber-700 dark:text-amber-400 cursor-pointer"
                           >
                             <RotateCcw size={11} />
                           </button>
                         )}
                       </div>
                       {c.ai_result && (
-                        <div className="text-[11px] font-semibold mt-0.5" style={{ color: c.ai_result === 'Interested' ? 'var(--spc-view-success)' : 'inherit' }}>
+                        <div className={`text-[11px] font-semibold mt-0.5 ${c.ai_result === 'Interested' ? 'text-emerald-700 dark:text-emerald-400' : 'text-view-text'}`}>
                           {c.ai_result}
                         </div>
                       )}
                     </td>
-                    <td style={{ padding: '0.7rem 0.75rem' }} className="align-top">
+                    <td className="py-2.5 px-3 align-top">
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => setDetailItem(c)}
                           title="View full lead / contact details"
-                          style={{ borderColor: 'var(--spc-view-border)' }}
-                          className="p-1.5 rounded border bg-surface text-ink cursor-pointer hover:opacity-80"
+                          className="crm-saas-btn-secondary border border-solid border-view-border p-1.5 cursor-pointer"
                         >
                           <Eye size={13} />
                         </button>
@@ -2716,7 +2661,7 @@ function CampaignDetail({ id, tenantId, onBack }) {
                             `Remove "${c.company_name || c.name || c.mobile}" from this campaign?`
                           )}
                           title="Remove from campaign"
-                          className="p-1.5 rounded border border-red-200 bg-red-50 text-red-700 cursor-pointer hover:bg-red-100 disabled:opacity-50"
+                          className="p-1.5 rounded-lg border border-solid border-red-500/25 bg-red-500/12 text-red-700 dark:text-red-400 cursor-pointer hover:bg-red-500/20 transition disabled:opacity-50"
                         >
                           <Trash2 size={13} />
                         </button>

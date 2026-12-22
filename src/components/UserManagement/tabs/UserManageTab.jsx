@@ -553,82 +553,84 @@ export default function UserManageTab({
   // Helper to render table header cell
   const renderUserHeaderCell = (colKey) => {
     const width = `${userColWidths[colKey] || DEFAULT_USER_MANAGE_COL_WIDTHS[colKey] || 120}px`;
+    const thBaseClass = 'sticky top-0 z-[2] bg-[var(--table-header-bg,var(--th-bg,#f1f5f9))]';
+    const thInnerClass = 'flex items-center w-full whitespace-normal break-words leading-tight';
 
     switch (colKey) {
       case 'user_employee':
         return (
-          <th key="user_employee" style={{ position: 'sticky', top: 0, zIndex: 2, padding: '0.65rem 0.85rem', width, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))' }}>
-            <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>User / Employee</div>
+          <th key="user_employee" className={`${thBaseClass} px-3.5 py-2.5`} style={{ width }}>
+            <div className={thInnerClass}>User / Employee</div>
             <ColumnResizer columnKey="user_employee" isResizing={isUserResizing('user_employee')} onMouseDown={(e) => handleUserResizeStart('user_employee', e)} onTouchStart={(e) => handleUserTouchStart('user_employee', e)} onDoubleClick={() => handleUserReset('user_employee')} />
           </th>
         );
       case 'dept_role':
         return (
-          <th key="dept_role" style={{ position: 'sticky', top: 0, zIndex: 2, padding: '0.65rem 0.85rem', width, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))' }}>
-            <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Department &amp; Designation</div>
+          <th key="dept_role" className={`${thBaseClass} px-3.5 py-2.5`} style={{ width }}>
+            <div className={thInnerClass}>Department &amp; Designation</div>
             <ColumnResizer columnKey="dept_role" isResizing={isUserResizing('dept_role')} onMouseDown={(e) => handleUserResizeStart('dept_role', e)} onTouchStart={(e) => handleUserTouchStart('dept_role', e)} onDoubleClick={() => handleUserReset('dept_role')} />
           </th>
         );
       case 'location':
         return (
-          <th key="location" style={{ position: 'sticky', top: 0, zIndex: 2, padding: '0.65rem 0.85rem', width, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))' }}>
-            <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Location</div>
+          <th key="location" className={`${thBaseClass} px-3.5 py-2.5`} style={{ width }}>
+            <div className={thInnerClass}>Location</div>
             <ColumnResizer columnKey="location" isResizing={isUserResizing('location')} onMouseDown={(e) => handleUserResizeStart('location', e)} onTouchStart={(e) => handleUserTouchStart('location', e)} onDoubleClick={() => handleUserReset('location')} />
           </th>
         );
       case 'reporting':
         return (
-          <th key="reporting" style={{ position: 'sticky', top: 0, zIndex: 2, padding: '0.65rem 0.85rem', width, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))' }}>
-            <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Reporting Structure</div>
+          <th key="reporting" className={`${thBaseClass} px-3.5 py-2.5`} style={{ width }}>
+            <div className={thInnerClass}>Reporting Structure</div>
             <ColumnResizer columnKey="reporting" isResizing={isUserResizing('reporting')} onMouseDown={(e) => handleUserResizeStart('reporting', e)} onTouchStart={(e) => handleUserTouchStart('reporting', e)} onDoubleClick={() => handleUserReset('reporting')} />
           </th>
         );
       case 'status':
         return (
-          <th key="status" style={{ position: 'sticky', top: 0, zIndex: 2, padding: '0.65rem 0.7rem', width, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))' }}>
-            <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Status</div>
+          <th key="status" className={`${thBaseClass} px-3 py-2.5`} style={{ width }}>
+            <div className={thInnerClass}>Status</div>
             <ColumnResizer columnKey="status" isResizing={isUserResizing('status')} onMouseDown={(e) => handleUserResizeStart('status', e)} onTouchStart={(e) => handleUserTouchStart('status', e)} onDoubleClick={() => handleUserReset('status')} />
           </th>
         );
       case 'approval_status':
         return (
-          <th key="approval_status" style={{ position: 'sticky', top: 0, zIndex: 2, padding: '0.65rem 0.7rem', width, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))' }}>
-            <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Approval Status</div>
+          <th key="approval_status" className={`${thBaseClass} px-3 py-2.5`} style={{ width }}>
+            <div className={thInnerClass}>Approval Status</div>
             <ColumnResizer columnKey="approval_status" isResizing={isUserResizing('approval_status')} onMouseDown={(e) => handleUserResizeStart('approval_status', e)} onTouchStart={(e) => handleUserTouchStart('approval_status', e)} onDoubleClick={() => handleUserReset('approval_status')} />
           </th>
         );
       case 'role':
         return (
-          <th key="role" style={{ position: 'sticky', top: 0, zIndex: 2, padding: '0.65rem 0.7rem', width, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))' }}>
-            <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Role</div>
+          <th key="role" className={`${thBaseClass} px-3 py-2.5`} style={{ width }}>
+            <div className={thInnerClass}>Role</div>
             <ColumnResizer columnKey="role" isResizing={isUserResizing('role')} onMouseDown={(e) => handleUserResizeStart('role', e)} onTouchStart={(e) => handleUserTouchStart('role', e)} onDoubleClick={() => handleUserReset('role')} />
           </th>
         );
       case 'last_updated':
         return (
-          <th key="last_updated" style={{ position: 'sticky', top: 0, zIndex: 2, padding: '0.65rem 0.7rem', width, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))' }}>
-            <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Last Updated</div>
+          <th key="last_updated" className={`${thBaseClass} px-3 py-2.5`} style={{ width }}>
+            <div className={thInnerClass}>Last Updated</div>
             <ColumnResizer columnKey="last_updated" isResizing={isUserResizing('last_updated')} onMouseDown={(e) => handleUserResizeStart('last_updated', e)} onTouchStart={(e) => handleUserTouchStart('last_updated', e)} onDoubleClick={() => handleUserReset('last_updated')} />
           </th>
         );
       case 'last_updated_by':
         return (
-          <th key="last_updated_by" style={{ position: 'sticky', top: 0, zIndex: 2, padding: '0.65rem 0.7rem', width, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))' }}>
-            <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Updated By</div>
+          <th key="last_updated_by" className={`${thBaseClass} px-3 py-2.5`} style={{ width }}>
+            <div className={thInnerClass}>Updated By</div>
             <ColumnResizer columnKey="last_updated_by" isResizing={isUserResizing('last_updated_by')} onMouseDown={(e) => handleUserResizeStart('last_updated_by', e)} onTouchStart={(e) => handleUserTouchStart('last_updated_by', e)} onDoubleClick={() => handleUserReset('last_updated_by')} />
           </th>
         );
       case 'update_details':
         return (
-          <th key="update_details" style={{ position: 'sticky', top: 0, zIndex: 2, padding: '0.65rem 0.7rem', width, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))' }}>
-            <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Update Details</div>
+          <th key="update_details" className={`${thBaseClass} px-3 py-2.5`} style={{ width }}>
+            <div className={thInnerClass}>Update Details</div>
             <ColumnResizer columnKey="update_details" isResizing={isUserResizing('update_details')} onMouseDown={(e) => handleUserResizeStart('update_details', e)} onTouchStart={(e) => handleUserTouchStart('update_details', e)} onDoubleClick={() => handleUserReset('update_details')} />
           </th>
         );
       case 'actions':
         return (
-          <th key="actions" style={{ position: 'sticky', top: 0, zIndex: 2, padding: '0.65rem 0.7rem', width, textAlign: 'center', backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Actions</div>
+          <th key="actions" className={`${thBaseClass} px-3 py-2.5 text-center`} style={{ width }}>
+            <div className={`${thInnerClass} justify-center`}>Actions</div>
             <ColumnResizer columnKey="actions" isResizing={isUserResizing('actions')} onMouseDown={(e) => handleUserResizeStart('actions', e)} onTouchStart={(e) => handleUserTouchStart('actions', e)} onDoubleClick={() => handleUserReset('actions')} />
           </th>
         );
@@ -656,7 +658,7 @@ export default function UserManageTab({
             <div className="flex items-start gap-2.5">
               <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-[11.5px] font-bold ring-1 ${
                 isMaster
-                  ? 'bg-rose-500/12 text-rose-600 ring-rose-500/30'
+                  ? 'bg-red-500/12 text-red-700 dark:text-red-300 ring-red-500/30'
                   : 'bg-accent/12 text-accent ring-accent/25'
               }`}>
                 {initials}
@@ -665,7 +667,7 @@ export default function UserManageTab({
                 <div className="font-semibold text-[13px] text-ink flex items-center gap-1.5 flex-wrap whitespace-normal break-words leading-snug">
                   <span>{u.emp_name || 'Unnamed Employee'}</span>
                   {isMaster && (
-                    <span className="inline-flex items-center gap-1 rounded-md border border-rose-500/30 bg-rose-500/12 px-1.5 py-0.5 text-[10px] font-bold text-rose-600">
+                    <span className="inline-flex items-center gap-1 rounded-md border border-solid border-red-500/30 bg-red-500/12 px-1.5 py-0.5 text-[10px] font-bold text-red-700 dark:text-red-300">
                       <Crown size={10} />
                       ADMIN
                     </span>
@@ -707,13 +709,13 @@ export default function UserManageTab({
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-1">
               {u.assigned_shift && (
-                <span className="inline-flex items-center gap-1 rounded-md border border-sky-500/25 bg-sky-500/10 px-1.5 py-0.5 text-[10.5px] font-semibold text-sky-600">
+                <span className="inline-flex items-center gap-1 rounded-md border border-solid border-sky-500/25 bg-sky-500/12 px-1.5 py-0.5 text-[10.5px] font-semibold text-sky-700 dark:text-sky-300">
                   <Clock size={10} />
                   <span>{u.assigned_shift}</span>
                 </span>
               )}
               {u.salary_amount !== null && u.salary_amount !== undefined && u.salary_amount !== '' && (
-                <span className="inline-flex items-center rounded-md border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[10.5px] font-bold text-emerald-600 tabular-nums">
+                <span className="inline-flex items-center rounded-md border border-solid border-emerald-500/25 bg-emerald-500/12 px-1.5 py-0.5 text-[10.5px] font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
                   ₹{Number(u.salary_amount).toLocaleString('en-IN')}/mo
                 </span>
               )}
@@ -742,7 +744,7 @@ export default function UserManageTab({
               <div className="mt-1">
                 <span
                   title="Access across all tenant branches"
-                  className="inline-block rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10.5px] font-semibold text-accent"
+                  className="inline-block rounded-full border border-solid border-accent/30 bg-accent/10 px-2 py-0.5 text-[10.5px] font-semibold text-accent"
                 >
                   All Branches
                 </span>
@@ -755,7 +757,7 @@ export default function UserManageTab({
                 <span className="text-[11px] text-muted whitespace-normal break-words leading-snug">
                   {u.company || branchLabels[0]}
                 </span>
-                <span className="inline-block rounded-full border border-emerald-500/25 bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-bold text-emerald-600 tabular-nums">
+                <span className="inline-block rounded-full border border-solid border-emerald-500/25 bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
                   +{branchLabels.length - 1} more
                 </span>
               </div>
@@ -795,11 +797,11 @@ export default function UserManageTab({
                   <select
                     value={currentStatus}
                     onChange={(e) => onChangeStatus(u, e.target.value)}
-                    className="w-full h-7 py-0 max-w-[115px] rounded-lg px-2 text-[11.5px] font-semibold cursor-pointer outline-none transition"
+                    className="w-full h-7 py-0 max-w-[115px] rounded-lg border border-solid px-2 text-[11.5px] font-semibold cursor-pointer outline-none transition"
                     style={{
                       backgroundColor: style.bg,
                       color: style.color,
-                      border: `1px solid ${style.border}`
+                      borderColor: style.border
                     }}
                   >
                     {EMP_STATUS_OPTIONS.map(opt => (
@@ -826,16 +828,16 @@ export default function UserManageTab({
             {(() => {
               const rawApproval = String(u.approval_status || u.module_access?.approval_status || '').toLowerCase().trim();
               let approvalState = 'Pending';
-              let pillClass = 'border-amber-500/30 bg-amber-500/12 text-amber-600';
+              let pillClass = 'border-amber-500/30 bg-amber-500/12 text-amber-700 dark:text-amber-300';
               let ApprovalIcon = Clock;
 
               if (rawApproval === 'rejected') {
                 approvalState = 'Rejected';
-                pillClass = 'border-rose-500/30 bg-rose-500/12 text-rose-600';
+                pillClass = 'border-red-500/30 bg-red-500/12 text-red-700 dark:text-red-300';
                 ApprovalIcon = XCircle;
               } else if (rawApproval === 'approved' || u.is_approved === true || u.module_access?.is_approved === true) {
                 approvalState = 'Approved';
-                pillClass = 'border-emerald-500/30 bg-emerald-500/12 text-emerald-600';
+                pillClass = 'border-emerald-500/30 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300';
                 ApprovalIcon = CheckCircle2;
               }
 
@@ -849,7 +851,7 @@ export default function UserManageTab({
                     onClick={() => onToggleApproval(u)}
                     disabled={isMaster}
                     title={isMaster ? 'Master Admin approval is permanent' : (approvalRemarks ? `Status: ${approvalState} — Remarks: ${approvalRemarks}` : `Click to change approval status (${approvalState})`)}
-                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition ${pillClass} ${
+                    className={`inline-flex items-center gap-1 rounded-full border border-solid px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition ${pillClass} ${
                       isMaster ? 'cursor-not-allowed opacity-75' : 'cursor-pointer hover:brightness-95'
                     }`}
                   >
@@ -891,7 +893,7 @@ export default function UserManageTab({
         return (
           <td key="role" className="px-2.5 py-2.5 align-middle">
             {isMaster ? (
-              <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/35 bg-amber-500/12 px-2.5 py-1 text-[11.5px] font-bold text-amber-600 whitespace-nowrap">
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-solid border-amber-500/35 bg-amber-500/12 px-2.5 py-1 text-[11.5px] font-bold text-amber-700 dark:text-amber-300 whitespace-nowrap">
                 <Crown size={12} />
                 <span>Master Admin</span>
               </span>
@@ -912,7 +914,7 @@ export default function UserManageTab({
                     onChangeRole(u, val);
                   }
                 }}
-                className="w-full h-7 py-0 rounded-lg border border-line bg-canvas px-2 text-[11.5px] font-semibold text-ink cursor-pointer outline-none focus:border-accent transition"
+                className="w-full h-7 py-0 rounded-lg border border-solid border-line bg-canvas px-2 text-[11.5px] font-semibold text-ink cursor-pointer outline-none focus:border-accent transition"
                 title="Change System Role or Assign Role Template"
               >
                 <optgroup label="Roles &amp; Permissions Presets">
@@ -948,45 +950,31 @@ export default function UserManageTab({
 
       case 'last_updated':
         return (
-          <td key="last_updated" style={{ 
-            padding: '0.75rem 0.65rem', 
-            fontSize: '0.75rem', 
-            color: 'var(--text-primary)', 
-            whiteSpace: 'normal', 
-            wordBreak: 'break-word',
-            lineHeight: 1.35
-          }}>
+          <td key="last_updated" className="px-2.5 py-3 text-[12px] text-ink whitespace-normal break-words leading-snug tabular-nums align-top">
             {(() => {
               const iso = u.last_updated_at || u.module_access?.last_updated_at || u.updated_at;
-              if (!iso) return <span style={{ color: 'var(--text-secondary)' }}>—</span>;
+              if (!iso) return <span className="text-muted">—</span>;
               const formatted = formatISTDateTime(iso);
               const parts = formatted.split(', ');
               if (parts.length === 2) {
                 return (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.12rem', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>
-                    <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{parts[0]}</span>
-                    <span style={{ fontSize: '0.71rem', color: 'var(--text-secondary)' }}>{parts[1]}</span>
+                  <div className="flex flex-col gap-0.5 whitespace-normal break-words leading-tight">
+                    <span className="font-semibold text-ink">{parts[0]}</span>
+                    <span className="text-[11.5px] text-muted">{parts[1]}</span>
                   </div>
                 );
               }
-              return <span style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{formatted}</span>;
+              return <span className="whitespace-normal break-words">{formatted}</span>;
             })()}
           </td>
         );
 
       case 'last_updated_by':
         return (
-          <td key="last_updated_by" style={{ 
-            padding: '0.75rem 0.65rem', 
-            fontSize: '0.76rem', 
-            color: 'var(--text-primary)',
-            whiteSpace: 'normal',
-            wordBreak: 'break-word',
-            lineHeight: 1.35
-          }}>
+          <td key="last_updated_by" className="px-2.5 py-3 text-[12px] text-ink whitespace-normal break-words leading-snug align-top">
             {(() => {
               const by = u.last_updated_by || u.module_access?.last_updated_by || u.module_access?.updated_by;
-              if (!by) return <span style={{ color: 'var(--text-secondary)' }}>—</span>;
+              if (!by) return <span className="text-muted">—</span>;
 
               let displayName = String(by).trim();
 
@@ -1017,20 +1005,8 @@ export default function UserManageTab({
               }
 
               return (
-                <span 
-                  style={{ 
-                    display: 'inline-block', 
-                    padding: '0.22rem 0.5rem',
-                    borderRadius: '6px',
-                    backgroundColor: 'var(--bg-primary, #f8fafc)',
-                    border: '1px solid var(--border-light, #e2e8f0)',
-                    fontWeight: 600,
-                    fontSize: '0.73rem',
-                    color: 'var(--text-primary)',
-                    whiteSpace: 'normal',
-                    wordBreak: 'break-word',
-                    lineHeight: 1.3
-                  }} 
+                <span
+                  className="inline-block px-2 py-1 rounded-md bg-raised border border-solid border-line font-semibold text-[11.5px] text-ink whitespace-normal break-words leading-tight"
                   title={displayName}
                 >
                   {displayName}
@@ -1042,25 +1018,14 @@ export default function UserManageTab({
 
       case 'update_details':
         return (
-          <td key="update_details" style={{ 
-            padding: '0.75rem 0.65rem', 
-            fontSize: '0.74rem', 
-            whiteSpace: 'normal', 
-            wordBreak: 'break-word',
-            lineHeight: 1.35
-          }}>
+          <td key="update_details" className="px-2.5 py-3 text-[12px] whitespace-normal break-words leading-snug align-top">
             {(() => {
               const details = u.last_update_details || u.module_access?.last_update_details || (u.status_remarks ? `${u.emp_status}: ${u.status_remarks}` : '') || '';
-              if (!details) return <span style={{ color: 'var(--text-secondary)' }}>—</span>;
+              if (!details) return <span className="text-muted">—</span>;
               return (
-                <div 
+                <div
                   title={details}
-                  style={{
-                    whiteSpace: 'normal',
-                    wordBreak: 'break-word',
-                    color: 'var(--text-secondary)',
-                    lineHeight: 1.35
-                  }}
+                  className="whitespace-normal break-words text-muted leading-snug"
                 >
                   {details}
                 </div>
@@ -1197,10 +1162,10 @@ export default function UserManageTab({
             setApprovalQuickFilter('all');
             setCurrentPage(1);
           }}
-          className={`rounded-xl border bg-surface px-3 py-2 flex items-center justify-between gap-2.5 text-left cursor-pointer transition-all hover:shadow-xs ${
+          className={`crm-saas-card crm-saas-card-interactive px-3 py-2 flex items-center justify-between gap-2.5 text-left cursor-pointer ${
             selectedStatusTab === 'All' && approvalQuickFilter === 'all'
-              ? 'border-accent bg-accent/5 shadow-xs'
-              : 'border-line hover:border-line-strong'
+              ? '!border-accent bg-accent/5'
+              : ''
           }`}
         >
           <div className="min-w-0">
@@ -1223,22 +1188,22 @@ export default function UserManageTab({
             setApprovalQuickFilter('all');
             setCurrentPage(1);
           }}
-          className={`rounded-xl border bg-surface px-3 py-2 flex items-center justify-between gap-2.5 text-left cursor-pointer transition-all hover:shadow-xs ${
+          className={`crm-saas-card crm-saas-card-interactive px-3 py-2 flex items-center justify-between gap-2.5 text-left cursor-pointer ${
             selectedStatusTab === 'Active'
-              ? 'border-accent bg-accent/5 shadow-xs'
-              : 'border-line hover:border-line-strong'
+              ? '!border-accent bg-accent/5'
+              : ''
           }`}
         >
           <div className="min-w-0">
             <div className="text-[10.5px] font-semibold text-muted uppercase tracking-wider truncate">Active Staff</div>
             <div className="mt-0.5 flex items-baseline gap-1.5">
-              <span className="text-lg font-extrabold text-emerald-600 tabular-nums leading-tight">{kpiSummary.active}</span>
-              <span className="rounded-full bg-emerald-500/12 border border-emerald-500/25 px-1.5 py-0.5 text-[10px] font-bold text-emerald-600 tabular-nums">
+              <span className="text-lg font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums leading-tight">{kpiSummary.active}</span>
+              <span className="rounded-full bg-emerald-500/12 border border-solid border-emerald-500/25 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
                 {activeRate}%
               </span>
             </div>
           </div>
-          <div className="w-8 h-8 rounded-lg bg-emerald-500/12 text-emerald-600 ring-1 ring-emerald-500/20 flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-solid border-emerald-500/25 flex items-center justify-center shrink-0">
             <UserCheck size={16} />
           </div>
         </button>
@@ -1250,22 +1215,22 @@ export default function UserManageTab({
             setApprovalQuickFilter(prev => prev === 'pending' ? 'all' : 'pending');
             setCurrentPage(1);
           }}
-          className={`rounded-xl border bg-surface px-3 py-2 flex items-center justify-between gap-2.5 text-left cursor-pointer transition-all hover:shadow-xs ${
+          className={`crm-saas-card crm-saas-card-interactive px-3 py-2 flex items-center justify-between gap-2.5 text-left cursor-pointer ${
             approvalQuickFilter === 'pending'
-              ? 'border-accent bg-accent/5 shadow-xs'
-              : 'border-line hover:border-line-strong'
+              ? '!border-accent bg-accent/5'
+              : ''
           }`}
         >
           <div className="min-w-0">
             <div className="text-[10.5px] font-semibold text-muted uppercase tracking-wider truncate">Pending Approval</div>
             <div className="mt-0.5 flex items-baseline gap-1.5">
-              <span className="text-lg font-extrabold text-amber-600 tabular-nums leading-tight">{kpiSummary.pendingApproval}</span>
+              <span className="text-lg font-extrabold text-amber-700 dark:text-amber-300 tabular-nums leading-tight">{kpiSummary.pendingApproval}</span>
               <span className="text-[10.5px] font-semibold text-muted truncate">
                 {kpiSummary.pendingApproval > 0 ? 'Needs Review' : 'All Cleared'}
               </span>
             </div>
           </div>
-          <div className="w-8 h-8 rounded-lg bg-amber-500/12 text-amber-600 ring-1 ring-amber-500/20 flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-solid border-amber-500/25 flex items-center justify-center shrink-0">
             <Clock size={16} />
           </div>
         </button>
@@ -1278,29 +1243,29 @@ export default function UserManageTab({
             setApprovalQuickFilter('all');
             setCurrentPage(1);
           }}
-          className={`rounded-xl border bg-surface px-3 py-2 flex items-center justify-between gap-2.5 text-left cursor-pointer transition-all hover:shadow-xs ${
+          className={`crm-saas-card crm-saas-card-interactive px-3 py-2 flex items-center justify-between gap-2.5 text-left cursor-pointer ${
             selectedStatusTab === 'InActive'
-              ? 'border-accent bg-accent/5 shadow-xs'
-              : 'border-line hover:border-line-strong'
+              ? '!border-accent bg-accent/5'
+              : ''
           }`}
         >
           <div className="min-w-0">
             <div className="text-[10.5px] font-semibold text-muted uppercase tracking-wider truncate">Inactive / Hold / Other</div>
             <div className="mt-0.5 flex items-baseline gap-1.5">
-              <span className="text-lg font-extrabold text-rose-600 tabular-nums leading-tight">{kpiSummary.nonActive}</span>
+              <span className="text-lg font-extrabold text-red-700 dark:text-red-300 tabular-nums leading-tight">{kpiSummary.nonActive}</span>
               <span className="text-[10.5px] font-semibold text-muted truncate">Archived &amp; Hold</span>
             </div>
           </div>
-          <div className="w-8 h-8 rounded-lg bg-rose-500/12 text-rose-600 ring-1 ring-rose-500/20 flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-red-500/12 text-red-700 dark:text-red-300 border border-solid border-red-500/25 flex items-center justify-center shrink-0">
             <UserMinus size={16} />
           </div>
         </button>
       </div>
 
       {/* Unified Compact 2-Tier Command Deck (Responsive Single-Line Controls) */}
-      <div className="rounded-xl border border-line bg-surface shadow-xs overflow-visible">
+      <div className="crm-saas-card overflow-visible">
         {/* Row 1: Search + Branch / Dept / Sub-Dept + Icon Filter & Columns + Import / Export / Add User */}
-        <div className="px-3 py-2 flex flex-wrap items-center gap-2 border-b border-line">
+        <div className="px-3 py-2 flex flex-wrap items-center gap-2 border-b border-solid border-line">
           <div className="relative flex-1 min-w-[180px] sm:max-w-[250px]">
             <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
             <input
@@ -1311,7 +1276,7 @@ export default function UserManageTab({
                 setCurrentPage(1);
               }}
               placeholder="Search name, code, email, mobile..."
-              className="w-full h-8 py-0 rounded-lg border border-line bg-canvas pl-8 pr-7 text-[12px] text-ink outline-none focus:border-accent transition"
+              className="crm-saas-input w-full h-8 py-0 border border-solid border-line bg-canvas pl-8 pr-7 text-[12px] text-ink outline-none focus:border-accent"
             />
             {searchQuery && (
               <button
@@ -1337,7 +1302,7 @@ export default function UserManageTab({
             }}
             aria-label="Filter by Branch"
             title="Filter by Branch"
-            className={`h-8 py-0 px-2.5 w-[calc(50%-0.25rem)] sm:w-auto sm:max-w-[155px] rounded-lg border text-[12px] font-semibold cursor-pointer outline-none transition ${
+            className={`h-8 py-0 px-2.5 w-[calc(50%-0.25rem)] sm:w-auto sm:max-w-[155px] rounded-lg border border-solid text-[12px] font-semibold cursor-pointer outline-none transition ${
               selectedBranch !== 'All'
                 ? 'border-accent bg-accent/10 text-accent'
                 : 'border-line bg-canvas text-ink'
@@ -1354,7 +1319,7 @@ export default function UserManageTab({
             onChange={e => handleDepartmentChange(e.target.value)}
             aria-label="Filter by Department"
             title="Filter by Department"
-            className={`h-8 py-0 px-2.5 w-[calc(50%-0.25rem)] sm:w-auto sm:max-w-[155px] rounded-lg border text-[12px] font-semibold cursor-pointer outline-none transition ${
+            className={`h-8 py-0 px-2.5 w-[calc(50%-0.25rem)] sm:w-auto sm:max-w-[155px] rounded-lg border border-solid text-[12px] font-semibold cursor-pointer outline-none transition ${
               selectedDepartment !== 'All'
                 ? 'border-accent bg-accent/10 text-accent'
                 : 'border-line bg-canvas text-ink'
@@ -1374,7 +1339,7 @@ export default function UserManageTab({
             }}
             aria-label="Filter by Sub-Department"
             title="Filter by Sub-Department"
-            className={`h-8 py-0 px-2.5 w-full sm:w-auto sm:max-w-[155px] rounded-lg border text-[12px] font-semibold cursor-pointer outline-none transition ${
+            className={`h-8 py-0 px-2.5 w-full sm:w-auto sm:max-w-[155px] rounded-lg border border-solid text-[12px] font-semibold cursor-pointer outline-none transition ${
               selectedSubDepartment !== 'All'
                 ? 'border-accent bg-accent/10 text-accent'
                 : 'border-line bg-canvas text-ink'
@@ -1394,12 +1359,11 @@ export default function UserManageTab({
                 type="button"
                 data-flat="true"
                 onClick={() => { setShowFilterModal(!showFilterModal); setShowColumnModal(false); }}
-                style={showFilterModal ? { color: 'var(--crm-theme-on-accent, #ffffff)' } : undefined}
                 aria-label="Advanced Multi-Column Filter"
                 title="Advanced Multi-Column Filter (AND / OR)"
-                className={`h-8 w-8 rounded-lg border cursor-pointer inline-flex items-center justify-center relative transition ${
+                className={`h-8 w-8 rounded-lg border border-solid cursor-pointer inline-flex items-center justify-center relative transition ${
                   showFilterModal
-                    ? 'border-accent bg-accent text-white shadow-xs'
+                    ? 'border-accent bg-accent text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs'
                     : activeRuleCount > 0
                     ? 'border-accent bg-accent/12 text-accent'
                     : 'border-line bg-canvas/70 text-ink hover:border-line-strong hover:bg-canvas'
@@ -1407,10 +1371,7 @@ export default function UserManageTab({
               >
                 <Filter size={15} />
                 {activeRuleCount > 0 && (
-                  <span
-                    style={{ color: 'var(--crm-theme-on-accent, #ffffff)' }}
-                    className="absolute -top-1.5 -right-1.5 inline-flex items-center justify-center rounded-full bg-accent text-white text-[9.5px] font-bold min-w-[16px] h-[16px] px-1 shadow-xs tabular-nums"
-                  >
+                  <span className="absolute -top-1.5 -right-1.5 inline-flex items-center justify-center rounded-full bg-accent text-[var(--crm-theme-on-accent,#ffffff)] text-[9.5px] font-bold min-w-[16px] h-[16px] px-1 shadow-xs tabular-nums">
                     {activeRuleCount}
                   </span>
                 )}
@@ -1443,12 +1404,11 @@ export default function UserManageTab({
                 type="button"
                 data-flat="true"
                 onClick={() => { setShowColumnModal(!showColumnModal); setShowFilterModal(false); }}
-                style={showColumnModal ? { color: 'var(--crm-theme-on-accent, #ffffff)' } : undefined}
                 aria-label="Column Visibility and Order"
                 title="Column Visibility &amp; Order"
-                className={`h-8 w-8 rounded-lg border cursor-pointer inline-flex items-center justify-center transition ${
+                className={`h-8 w-8 rounded-lg border border-solid cursor-pointer inline-flex items-center justify-center transition ${
                   showColumnModal
-                    ? 'border-accent bg-accent text-white shadow-xs'
+                    ? 'border-accent bg-accent text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs'
                     : 'border-line bg-canvas/70 text-ink hover:border-line-strong hover:bg-canvas'
                 }`}
               >
@@ -1472,7 +1432,7 @@ export default function UserManageTab({
               type="button"
               data-flat="true"
               onClick={onOpenBulkImport}
-              className="h-8 px-2.5 rounded-lg border border-line bg-canvas/70 hover:bg-canvas hover:border-line-strong text-ink text-[12px] font-semibold cursor-pointer inline-flex items-center gap-1.5 transition"
+              className="crm-saas-btn-secondary h-8 px-2.5 text-[12px] cursor-pointer inline-flex items-center gap-1.5"
             >
               <Upload size={13} />
               <span>Import</span>
@@ -1483,7 +1443,7 @@ export default function UserManageTab({
               type="button"
               data-flat="true"
               onClick={onExportCSV}
-              className="h-8 px-2.5 rounded-lg border border-line bg-canvas/70 hover:bg-canvas hover:border-line-strong text-ink text-[12px] font-semibold cursor-pointer inline-flex items-center gap-1.5 transition"
+              className="crm-saas-btn-secondary h-8 px-2.5 text-[12px] cursor-pointer inline-flex items-center gap-1.5"
             >
               <Download size={13} />
               <span>Export</span>
@@ -1494,8 +1454,7 @@ export default function UserManageTab({
               type="button"
               data-flat="true"
               onClick={onAddUser}
-              style={{ color: 'var(--crm-theme-on-accent, #ffffff)' }}
-              className="h-8 px-3 rounded-lg border-0 bg-accent hover:opacity-95 text-white text-[12px] font-semibold cursor-pointer inline-flex items-center gap-1.5 shadow-xs transition"
+              className="crm-saas-btn-primary h-8 px-3 border-0 text-[var(--crm-theme-on-accent,#ffffff)] text-[12px] cursor-pointer inline-flex items-center gap-1.5"
             >
               <Plus size={14} />
               <span>Add User</span>
@@ -1504,12 +1463,12 @@ export default function UserManageTab({
         </div>
 
         {/* Row 2: Compact Status Filter Strip */}
-        <div className="px-3 py-1.5 bg-canvas/40 flex flex-wrap items-center justify-between gap-1.5 rounded-b-xl">
+        <div className="px-3 py-1.5 bg-canvas/40 flex flex-wrap items-center justify-between gap-1.5 rounded-b-2xl">
           <div className="mobile-scroll-row flex flex-wrap items-center gap-1.5">
             {[
               { id: 'All', label: 'All', dotClass: 'bg-accent' },
               { id: 'Active', label: 'Active', dotClass: 'bg-emerald-500' },
-              { id: 'InActive', label: 'InActive', dotClass: 'bg-rose-500' },
+              { id: 'InActive', label: 'InActive', dotClass: 'bg-red-500' },
               { id: 'Hold', label: 'On Hold', dotClass: 'bg-amber-500' },
               { id: 'Resigned', label: 'Resigned', dotClass: 'bg-violet-500' },
               { id: 'Terminated', label: 'Terminated', dotClass: 'bg-red-600' },
@@ -1527,10 +1486,9 @@ export default function UserManageTab({
                     setSelectedStatusTab(st.id);
                     setCurrentPage(1);
                   }}
-                  style={isSelected ? { color: 'var(--crm-theme-on-accent, #ffffff)' } : undefined}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11.5px] font-semibold cursor-pointer transition whitespace-nowrap ${
+                  className={`inline-flex items-center gap-1.5 rounded-full border border-solid px-2.5 py-0.5 text-[11.5px] font-semibold cursor-pointer transition whitespace-nowrap ${
                     isSelected
-                      ? 'border-accent bg-accent text-white shadow-xs'
+                      ? 'border-accent bg-accent text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs'
                       : 'border-line bg-surface text-ink hover:border-line-strong'
                   }`}
                 >
@@ -1548,7 +1506,7 @@ export default function UserManageTab({
             })}
 
             {approvalQuickFilter === 'pending' && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-amber-600">
+              <span className="inline-flex items-center gap-1 rounded-full border border-solid border-amber-500/30 bg-amber-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
                 <Clock size={11} />
                 <span>Pending Approval Only</span>
                 <button
@@ -1556,7 +1514,7 @@ export default function UserManageTab({
                   data-flat="true"
                   onClick={() => setApprovalQuickFilter('all')}
                   aria-label="Clear pending approval filter"
-                  className="ml-0.5 bg-transparent border-0 p-0 text-amber-600 hover:opacity-75 cursor-pointer flex items-center"
+                  className="ml-0.5 bg-transparent border-0 p-0 text-amber-700 dark:text-amber-300 hover:opacity-75 cursor-pointer flex items-center"
                 >
                   <X size={11} />
                 </button>
@@ -1569,7 +1527,7 @@ export default function UserManageTab({
               type="button"
               data-flat="true"
               onClick={handleClearAllFilters}
-              className="inline-flex items-center gap-1 rounded-lg border border-dashed border-rose-500/50 bg-rose-500/10 px-2.5 py-1 text-[11.5px] font-semibold text-rose-600 hover:bg-rose-500/15 cursor-pointer transition shrink-0"
+              className="inline-flex items-center gap-1 rounded-lg border border-dashed border-red-500/50 bg-red-500/12 px-2.5 py-1 text-[11.5px] font-semibold text-red-700 dark:text-red-300 hover:bg-red-500/20 cursor-pointer transition shrink-0"
               title="Reset Search, Department, Sub-Department, and Multi-Column Filters"
             >
               <RotateCcw size={12} />
@@ -1580,22 +1538,15 @@ export default function UserManageTab({
       </div>
 
       {/* Users Data Table / Tiles */}
-      <div className="rounded-xl border border-line bg-surface shadow-xs overflow-hidden">
+      <div className="crm-saas-card overflow-hidden">
         <div className="overflow-x-auto max-h-[68vh]">
           <MobileTableView id="UserManagement/tabs/UserManageTab-1" view={tableView} hideToggle={true}>
-            <table style={{ width: '100%', minWidth: paginatedUsers.length > 0 ? `${getVisibleTableTotalWidth()}px` : '100%', tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.8rem' }}>
+            <table
+              className="w-full table-fixed border-collapse text-left text-[12.8px]"
+              style={{ minWidth: paginatedUsers.length > 0 ? `${getVisibleTableTotalWidth()}px` : '100%' }}
+            >
               <thead>
-                <tr style={{
-                  position: 'sticky',
-                  top: 0,
-                  backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))',
-                  borderBottom: '1px solid var(--border-light)',
-                  zIndex: 2,
-                  color: 'var(--text-secondary)',
-                  fontSize: '0.72rem',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.04em'
-                }}>
+                <tr className="sticky top-0 z-[2] bg-[var(--table-header-bg,var(--th-bg,#f1f5f9))] border-b border-solid border-line text-muted text-[11.5px] uppercase tracking-wider">
                   {orderedVisibleColumns.map(col => renderUserHeaderCell(col.key))}
                 </tr>
               </thead>
@@ -1604,7 +1555,7 @@ export default function UserManageTab({
                   <tr>
                     <td colSpan={orderedVisibleColumns.length || 8} className="px-4 py-12 text-center text-muted">
                       <div className="flex flex-col items-center gap-2">
-                        <div className="w-11 h-11 rounded-xl bg-canvas border border-line flex items-center justify-center text-muted">
+                        <div className="w-11 h-11 rounded-xl bg-canvas border border-solid border-line flex items-center justify-center text-muted">
                           <Users size={22} />
                         </div>
                         <span className="font-semibold text-[13.5px] text-ink">No users found</span>
@@ -1616,10 +1567,11 @@ export default function UserManageTab({
                   paginatedUsers.map((u, idx) => (
                     <tr
                       key={u.user_id || idx}
-                      className="border-b border-line transition-colors"
-                      style={{
-                        backgroundColor: idx % 2 === 0 ? 'var(--table-row-odd, var(--bg-surface))' : 'var(--table-row-even, var(--bg-primary))'
-                      }}
+                      className={`border-b border-solid border-line transition-colors ${
+                        idx % 2 === 0
+                          ? 'bg-[var(--table-row-odd,var(--bg-surface))]'
+                          : 'bg-[var(--table-row-even,var(--bg-primary))]'
+                      }`}
                     >
                       {orderedVisibleColumns.map(col => renderUserCell(u, col.key, idx))}
                     </tr>

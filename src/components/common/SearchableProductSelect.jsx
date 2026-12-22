@@ -11,7 +11,10 @@ export default function SearchableProductSelect({
   placeholder = 'Click to search and select product...',
   disabled = false,
   required = false,
-  showPrice = true
+  showPrice = true,
+  className = '',
+  style,
+  triggerStyle
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -153,11 +156,8 @@ export default function SearchableProductSelect({
   return (
     <div
       ref={containerRef}
-      style={{
-        position: 'relative',
-        width: '100%',
-        minWidth: 0
-      }}
+      className={`relative w-full min-w-0 ${className}`.trim()}
+      style={style}
     >
       {/* Trigger Bar: Always clear, readable, and clickable */}
       <div
@@ -172,37 +172,24 @@ export default function SearchableProductSelect({
             setIsOpen(true);
           }
         }}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '0.5rem',
-          padding: '0.5rem 0.75rem',
-          background: 'var(--bg-primary, #ffffff)',
-          border: isOpen ? '1.5px solid var(--accent-color, #2563eb)' : '1px solid var(--border-light, #cbd5e1)',
-          borderRadius: '8px',
-          boxShadow: isOpen ? '0 0 0 3px rgba(37,99,235,0.15)' : 'none',
-          cursor: disabled ? 'not-allowed' : 'pointer',
-          transition: 'all 0.15s ease',
-          boxSizing: 'border-box'
-        }}
+        className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-solid transition-all box-border ${
+          isOpen
+            ? 'border-accent ring-[3px] ring-accent/15'
+            : 'border-line-strong hover:border-accent/60'
+        } ${disabled ? 'bg-canvas opacity-65 cursor-not-allowed' : 'bg-surface cursor-pointer'}`}
+        style={triggerStyle}
       >
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
-          <Package size={16} style={{ color: isOpen ? 'var(--accent-color, #2563eb)' : 'var(--text-secondary, #64748b)', flexShrink: 0 }} />
+        <div className="flex-1 min-w-0 flex items-center gap-2">
+          <Package
+            size={16}
+            className={`shrink-0 ${isOpen ? 'text-accent' : 'text-muted'}`}
+          />
 
           {currentSelected?.name ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0, flex: 1, flexWrap: 'nowrap' }}>
+            <div className="flex items-center gap-2 min-w-0 flex-1 flex-nowrap">
               <span
                 title={currentSelected.name}
-                style={{
-                  fontSize: '0.86rem',
-                  fontWeight: 600,
-                  color: 'var(--text-primary, #0f172a)',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  flex: 1
-                }}
+                className="text-[13.5px] font-semibold text-ink truncate flex-1"
               >
                 {currentSelected.name}
               </span>
@@ -210,82 +197,45 @@ export default function SearchableProductSelect({
               {currentSelected.sku && (
                 <span
                   title={`SKU: ${currentSelected.sku}`}
-                  style={{
-                    flexShrink: 0,
-                    fontSize: '0.7rem',
-                    fontWeight: 700,
-                    padding: '1px 6px',
-                    borderRadius: '4px',
-                    background: 'rgba(56,189,248,0.12)',
-                    color: '#0284c7',
-                    border: '1px solid rgba(56,189,248,0.25)',
-                    whiteSpace: 'nowrap'
-                  }}
+                  className="shrink-0 text-[11px] font-bold px-1.5 py-0.5 rounded bg-sky-500/12 text-sky-600 dark:text-sky-400 border border-solid border-sky-500/25 whitespace-nowrap"
                 >
                   {currentSelected.sku}
                 </span>
               )}
             </div>
           ) : (
-            <span style={{ fontSize: '0.84rem', color: 'var(--text-muted, #94a3b8)' }}>
+            <span className="text-[13.5px] text-muted truncate">
               {placeholder}
             </span>
           )}
         </div>
 
         {/* Right Action: Clean Search Trigger */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
+        <div className="flex items-center gap-1.5 shrink-0">
           <div
             title="Click to search or change product"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.25rem',
-              padding: '2px 7px',
-              borderRadius: '5px',
-              background: isOpen ? 'var(--accent-color, #2563eb)' : 'rgba(37,99,235,0.08)',
-              color: isOpen ? '#ffffff' : 'var(--accent-color, #2563eb)',
-              fontSize: '0.72rem',
-              fontWeight: 600,
-              border: isOpen ? 'none' : '1px solid rgba(37,99,235,0.2)'
-            }}
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11.5px] font-semibold border border-solid transition-colors ${
+              isOpen
+                ? 'bg-accent text-white border-accent'
+                : 'bg-accent/10 text-accent border-accent/25'
+            }`}
           >
             <Search size={11} />
             <span>Search</span>
-            <ChevronDown size={11} style={{ transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s ease' }} />
+            <ChevronDown
+              size={11}
+              className={`transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`}
+            />
           </div>
         </div>
       </div>
 
       {/* Floating Popover with Dedicated Search Bar & Live Results */}
       {isOpen && (
-        <div
-          style={{
-            position: 'absolute',
-            top: 'calc(100% + 5px)',
-            left: 0,
-            right: 0,
-            zIndex: 1050,
-            background: 'var(--bg-surface, #ffffff)',
-            border: '1.5px solid var(--border-medium, #94a3b8)',
-            borderRadius: '12px',
-            boxShadow: '0 16px 36px -4px rgba(0,0,0,0.28), 0 6px 12px rgba(0,0,0,0.1)',
-            maxHeight: '320px',
-            display: 'flex',
-            flexDirection: 'column',
-            overflow: 'hidden'
-          }}
-        >
+        <div className="crm-saas-card absolute top-[calc(100%+5px)] left-0 right-0 z-[1050] bg-surface border border-solid border-line-strong rounded-xl shadow-2xl max-h-[320px] flex flex-col overflow-hidden">
           {/* Dedicated Search Input Bar at top */}
-          <div style={{
-            padding: '0.6rem 0.75rem',
-            background: 'var(--bg-primary, #f8fafc)',
-            borderBottom: '1px solid var(--border-light, #e2e8f0)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem'
-          }}>
-            <Search size={16} style={{ color: 'var(--accent-color, #2563eb)', flexShrink: 0 }} />
+          <div className="px-3 py-2.5 bg-canvas border-b border-solid border-line flex items-center gap-2">
+            <Search size={16} className="text-accent shrink-0" />
             <input
               ref={searchInputRef}
               type="text"
@@ -293,18 +243,7 @@ export default function SearchableProductSelect({
               onChange={(e) => setSearchTerm(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder={`Search ${normalizedProducts.length} products by name, SKU, series or model...`}
-              style={{
-                flex: 1,
-                border: 'none',
-                outline: 'none',
-                background: 'transparent',
-                fontSize: '0.84rem',
-                fontWeight: 600,
-                color: 'var(--text-primary, #0f172a)',
-                padding: '0.1rem 0',
-                margin: 0,
-                minWidth: 0
-              }}
+              className="flex-1 min-w-0 border-0 outline-none bg-transparent text-[13.5px] font-semibold text-ink py-0.5 m-0 placeholder:text-muted"
             />
             {searchTerm && (
               <button
@@ -313,17 +252,7 @@ export default function SearchableProductSelect({
                   setSearchTerm('');
                   searchInputRef.current?.focus();
                 }}
-                style={{
-                  background: 'rgba(148,163,184,0.2)',
-                  border: 'none',
-                  borderRadius: '50%',
-                  padding: '3px',
-                  cursor: 'pointer',
-                  color: 'var(--text-secondary, #64748b)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}
+                className="bg-raised hover:bg-surface-subtle border-0 rounded-full p-1 cursor-pointer text-muted hover:text-ink inline-flex items-center justify-center transition-colors"
               >
                 <X size={12} />
               </button>
@@ -331,22 +260,13 @@ export default function SearchableProductSelect({
           </div>
 
           {/* Subheader Counter / Tip */}
-          <div style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            padding: '0.35rem 0.85rem',
-            background: 'rgba(148,163,184,0.06)',
-            borderBottom: '1px solid var(--border-light, #e2e8f0)',
-            fontSize: '0.7rem',
-            color: 'var(--text-secondary, #64748b)'
-          }}>
+          <div className="flex justify-between items-center px-3.5 py-1.5 bg-raised/60 border-b border-solid border-line text-[11px] text-muted">
             <span>
               {filteredProducts.length === 0
                 ? 'No matching products'
                 : `Showing all ${filteredProducts.length} products`}
             </span>
-            <span style={{ fontSize: '0.66rem', color: 'var(--text-muted, #94a3b8)' }}>
+            <span className="text-[10.5px] text-muted/80">
               Use ↑↓ to navigate • Enter to select
             </span>
           </div>
@@ -354,17 +274,13 @@ export default function SearchableProductSelect({
           {/* Scrollable Products List */}
           <div
             ref={listRef}
-            style={{
-              overflowY: 'auto',
-              maxHeight: '260px',
-              padding: '0.25rem 0'
-            }}
+            className="overflow-y-auto max-h-[260px] py-1"
           >
             {filteredProducts.length === 0 ? (
-              <div style={{ padding: '1.5rem 1rem', textAlign: 'center', color: 'var(--text-muted, #94a3b8)', fontSize: '0.82rem' }}>
-                <Package size={26} style={{ margin: '0 auto 0.4rem auto', opacity: 0.4 }} />
-                <div style={{ fontWeight: 600 }}>No products found matching &quot;{searchTerm}&quot;</div>
-                <div style={{ fontSize: '0.72rem', marginTop: '0.25rem' }}>Try searching with a shorter keyword or model code</div>
+              <div className="py-6 px-4 text-center text-muted text-[13px]">
+                <Package size={26} className="mx-auto mb-1.5 opacity-40" />
+                <div className="font-semibold text-ink">No products found matching &quot;{searchTerm}&quot;</div>
+                <div className="text-xs mt-1">Try searching with a shorter keyword or model code</div>
               </div>
             ) : (
               filteredProducts.map((prod, index) => {
@@ -376,103 +292,58 @@ export default function SearchableProductSelect({
                     key={prod.id || `${prod.name}-${index}`}
                     onMouseEnter={() => setHighlightedIndex(index)}
                     onClick={() => handleSelectProduct(prod)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '0.75rem',
-                      padding: '0.55rem 0.85rem',
-                      background: isHighlighted
-                        ? 'rgba(37,99,235,0.09)'
+                    className={`flex items-center justify-between gap-3 px-3.5 py-2 cursor-pointer transition-colors border-y-0 border-r-0 border-l-[3.5px] border-solid ${
+                      isHighlighted
+                        ? 'bg-accent/10 border-l-accent'
                         : isSelected
-                        ? 'rgba(16,185,129,0.07)'
-                        : 'transparent',
-                      borderLeft: isHighlighted
-                        ? '3.5px solid var(--accent-color, #2563eb)'
-                        : isSelected
-                        ? '3.5px solid #10b981'
-                        : '3.5px solid transparent',
-                      cursor: 'pointer',
-                      transition: 'background 0.1s ease'
-                    }}
+                        ? 'bg-emerald-500/8 border-l-emerald-500'
+                        : 'bg-transparent border-l-transparent hover:bg-canvas'
+                    }`}
                   >
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.45rem',
-                        flexWrap: 'wrap'
-                      }}>
-                        <span style={{
-                          fontSize: '0.83rem',
-                          fontWeight: isSelected ? 700 : 600,
-                          color: isSelected ? '#059669' : 'var(--text-primary, #0f172a)'
-                        }}>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span
+                          className={`text-[13px] ${
+                            isSelected ? 'font-bold text-emerald-600 dark:text-emerald-400' : 'font-semibold text-ink'
+                          }`}
+                        >
                           {prod.name}
                         </span>
 
                         {prod.sku && (
-                          <span style={{
-                            fontSize: '0.66rem',
-                            fontWeight: 700,
-                            padding: '1px 5px',
-                            borderRadius: '4px',
-                            background: 'rgba(56,189,248,0.12)',
-                            color: '#0284c7',
-                            border: '1px solid rgba(56,189,248,0.25)'
-                          }}>
+                          <span className="text-[10.5px] font-bold px-1.5 py-0.5 rounded bg-sky-500/12 text-sky-600 dark:text-sky-400 border border-solid border-sky-500/25">
                             {prod.sku}
                           </span>
                         )}
 
                         {prod.category && (
-                          <span style={{
-                            fontSize: '0.65rem',
-                            padding: '1px 5px',
-                            borderRadius: '4px',
-                            background: 'rgba(148,163,184,0.15)',
-                            color: 'var(--text-secondary, #64748b)'
-                          }}>
+                          <span className="text-[10.5px] px-1.5 py-0.5 rounded bg-raised text-muted">
                             {prod.category}
                           </span>
                         )}
                       </div>
 
                       {prod.description && (
-                        <div style={{
-                          fontSize: '0.72rem',
-                          color: 'var(--text-muted, #94a3b8)',
-                          marginTop: '0.15rem',
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis'
-                        }}>
+                        <div className="text-[11.5px] text-muted mt-0.5 truncate">
                           {prod.description}
                         </div>
                       )}
                     </div>
 
-                    <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                    <div className="text-right shrink-0">
                       {showPrice && (
                         prod.price != null && prod.price !== '' ? (
-                          <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#059669' }}>
+                          <div className="text-[13.5px] font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
                             ₹{Number(prod.price).toLocaleString('en-IN')}
                           </div>
                         ) : (
-                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #94a3b8)' }}>
+                          <div className="text-xs text-muted">
                             --
                           </div>
                         )
                       )}
                       {isSelected && (
-                        <span style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.2rem',
-                          fontSize: '0.66rem',
-                          color: '#059669',
-                          fontWeight: 700
-                        }}>
+                        <span className="inline-flex items-center gap-0.5 text-[10.5px] text-emerald-600 dark:text-emerald-400 font-bold">
                           <Check size={11} /> Selected
                         </span>
                       )}

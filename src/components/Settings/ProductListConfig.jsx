@@ -1,5 +1,7 @@
 'use client';
 
+import { SettingsGrid } from './Integrations/IntegrationTable';
+import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   Package, Plus, Search, Filter, Download, Upload, Edit3, Trash2,
@@ -19,6 +21,69 @@ import {
   importTenantProducts
 } from '@/app/actions/tenantProducts';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import { expandCompanyAliases } from '@/utils/branchAccess';
+
+const isUniversalBranchValue = (branchName, branchId) => {
+  const cleanName = String(branchName || '').trim().toLowerCase();
+  const cleanId = String(branchId || '').trim().toUpperCase();
+  return (!cleanName && !cleanId) || cleanName === 'all branches' || cleanName === 'all' || cleanId === 'ALL';
+};
+
+const buildTokenSet = (values = []) => {
+  const tokens = new Set();
+  for (const val of values) {
+    const clean = String(val || '').trim();
+    if (!clean) continue;
+    tokens.add(clean.toLowerCase());
+    for (const alias of expandCompanyAliases(clean)) {
+      if (alias) tokens.add(String(alias).trim().toLowerCase());
+    }
+  }
+  return tokens;
+};
+
+const resolveBranchRecord = (rawBranchName, rawBranchId, branches = []) => {
+  if (isUniversalBranchValue(rawBranchName, rawBranchId)) return null;
+  const probeTokens = buildTokenSet([rawBranchName, rawBranchId]);
+  if (probeTokens.size === 0) return null;
+
+  return branches.find(b => {
+    const branchTokens = buildTokenSet([b.id, b.branch_code, b.custom_code, b.legacy_code, b.branch_name]);
+    for (const t of probeTokens) {
+      if (branchTokens.has(t)) return true;
+    }
+    return false;
+  }) || null;
+};
+
+const getDisplayBranchName = (product, branches = []) => {
+  if (isUniversalBranchValue(product?.branch_name, product?.branch_id)) return 'All Branches';
+  const matched = resolveBranchRecord(product?.branch_name, product?.branch_id, branches);
+  return matched?.branch_name || product?.branch_name || 'All Branches';
+};
+
+const productMatchesBranchSelection = (product, selectedBranch, branches = []) => {
+  if (!selectedBranch || selectedBranch === 'ALL') return true;
+  if (isUniversalBranchValue(product?.branch_name, product?.branch_id)) return true;
+
+  const matchedSelected = resolveBranchRecord(selectedBranch, null, branches);
+  const targetTokens = matchedSelected
+    ? buildTokenSet([
+        selectedBranch,
+        matchedSelected.id,
+        matchedSelected.branch_code,
+        matchedSelected.custom_code,
+        matchedSelected.legacy_code,
+        matchedSelected.branch_name
+      ])
+    : buildTokenSet([selectedBranch]);
+
+  const productTokens = buildTokenSet([product?.branch_name, product?.branch_id]);
+  for (const pt of productTokens) {
+    if (targetTokens.has(pt)) return true;
+  }
+  return false;
+};
 
 const DEFAULT_CATEGORIES = [
   'SaaS Module',
@@ -260,20 +325,8 @@ export default function ProductListConfig({ userCompany = '' }) {
   const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false);
 
   // Column Resizing state
-  const [colWidths, setColWidths] = useState(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localStorage.getItem(storageKey);
-        if (saved) return { ...INITIAL_COL_WIDTHS, ...JSON.parse(saved) };
-      } catch (_) {}
-    }
-    return INITIAL_COL_WIDTHS;
-  });
-
-  const resizingColRef = useRef(null);
-  const startXRef = useRef(0);
-  const startWidthRef = useRef(0);
-  const [activeResizingCol, setActiveResizingCol] = useState(null);
+  const { colWidths, resizingCol, handleResizeStart, resetColWidth, getTotalTableWidth } =
+    useTableColumnResize(storageKey, INITIAL_COL_WIDTHS, { select: 45 });
 
   // Form State
   const [formData, setFormData] = useState({
@@ -355,54 +408,6 @@ export default function ProductListConfig({ userCompany = '' }) {
     }
   };
 
-  // --- Resizing Handlers (Lead Data Pattern) ---
-  const handleMouseDownResize = (e, colId) => {
-    e.preventDefault();
-    e.stopPropagation();
-    resizingColRef.current = colId;
-    startXRef.current = e.clientX;
-    startWidthRef.current = colWidths[colId] || INITIAL_COL_WIDTHS[colId] || 100;
-    setActiveResizingCol(colId);
-
-    document.addEventListener('mousemove', handleMouseMoveResize);
-    document.addEventListener('mouseup', handleMouseUpResize);
-  };
-
-  const handleMouseMoveResize = useCallback((e) => {
-    if (!resizingColRef.current) return;
-    const diff = e.clientX - startXRef.current;
-    const newWidth = Math.max(65, startWidthRef.current + diff);
-    setColWidths(prev => {
-      const updated = { ...prev, [resizingColRef.current]: newWidth };
-      return updated;
-    });
-  }, []);
-
-  const handleMouseUpResize = useCallback(() => {
-    if (resizingColRef.current) {
-      setColWidths(current => {
-        try {
-          localStorage.setItem(storageKey, JSON.stringify(current));
-        } catch (_) {}
-        return current;
-      });
-      resizingColRef.current = null;
-      setActiveResizingCol(null);
-    }
-    document.removeEventListener('mousemove', handleMouseMoveResize);
-    document.removeEventListener('mouseup', handleMouseUpResize);
-  }, [storageKey]);
-
-  const handleDoubleClickResetCol = (colId) => {
-    setColWidths(prev => {
-      const reset = { ...prev, [colId]: INITIAL_COL_WIDTHS[colId] || 120 };
-      try {
-        localStorage.setItem(storageKey, JSON.stringify(reset));
-      } catch (_) {}
-      return reset;
-    });
-  };
-
   // --- Modal Openers ---
   const handleOpenAddModal = () => {
     setEditingProduct(null);
@@ -432,6 +437,10 @@ export default function ProductListConfig({ userCompany = '' }) {
   const handleOpenEditModal = (p) => {
     setEditingProduct(p);
     setFormError(null);
+    const resolvedBranch = resolveBranchRecord(p.branch_name, p.branch_id, branches);
+    const initialBranchName = isUniversalBranchValue(p.branch_name, p.branch_id)
+      ? 'All Branches'
+      : (resolvedBranch?.branch_name || p.branch_name || 'All Branches');
     setFormData({
       name: p.name || '',
       sku: p.sku || '',
@@ -441,7 +450,7 @@ export default function ProductListConfig({ userCompany = '' }) {
       coveragePeriod: p.coverage_period !== undefined && p.coverage_period !== null && p.coverage_period !== '' ? p.coverage_period : '',
       coveragePeriodUnit: p.coverage_period_unit || 'Months',
       coverageTerms: p.coverage_terms !== undefined && p.coverage_terms !== null ? p.coverage_terms : 'Manufacturing Defects Only',
-      branchName: p.branch_name || 'All Branches',
+      branchName: initialBranchName,
       uom: p.uom || 'Units',
       price: p.price ?? '',
       taxRate: p.tax_rate ?? 18,
@@ -466,10 +475,14 @@ export default function ProductListConfig({ userCompany = '' }) {
     setFormError(null);
 
     try {
+      const matchedBranch = resolveBranchRecord(formData.branchName, null, branches);
+      const resolvedTenantId = matchedBranch?.tenant_id || branches[0]?.tenant_id || null;
       const payload = {
         id: editingProduct ? editingProduct.id : null,
         company: effectiveCompany,
-        branchName: formData.branchName,
+        tenantId: resolvedTenantId,
+        branchId: matchedBranch ? (matchedBranch.id || matchedBranch.branch_code) : 'ALL',
+        branchName: matchedBranch ? matchedBranch.branch_name : (formData.branchName || 'All Branches'),
         name: formData.name.trim(),
         sku: formData.sku.trim(),
         category: formData.category,
@@ -683,7 +696,7 @@ export default function ProductListConfig({ userCompany = '' }) {
     try {
       const ExcelJS = (await import('exceljs')).default;
       const workbook = new ExcelJS.Workbook();
-      workbook.creator = 'Swan CRM';
+      workbook.creator = 'SPC Workplace';
       const sheet = workbook.addWorksheet('Products');
 
       sheet.columns = [
@@ -1245,25 +1258,31 @@ export default function ProductListConfig({ userCompany = '' }) {
     setImportResult(null);
 
     try {
-      const cleanItems = validItems.map(p => ({
-        name: p.name,
-        sku: p.sku,
-        branch_name: p.branch_name || importBranch,
-        category: p.category || importCategory,
-        sub_category: p.sub_category || '',
-        coverage_type: p.coverage_type || 'Warranty',
-        coverage_period: p.coverage_period,
-        coverage_period_unit: p.coverage_period_unit || 'Months',
-        coverage_terms: p.coverage_terms || 'Manufacturing Defects Only',
-        uom: p.uom || 'Units',
-        price: p.price || 0,
-        tax_rate: p.tax_rate ?? 18,
-        hsn_code: p.hsn_code || '',
-        stock_quantity: p.stock_quantity || 0,
-        min_order_qty: p.min_order_qty || 1,
-        description: p.description || '',
-        is_active: true
-      }));
+      const cleanItems = validItems.map(p => {
+        const rawBranch = p.branch_name || importBranch;
+        const matchedBranch = resolveBranchRecord(rawBranch, p.branch_id, branches);
+        return {
+          name: p.name,
+          sku: p.sku,
+          tenant_id: matchedBranch?.tenant_id || branches[0]?.tenant_id || null,
+          branch_id: matchedBranch ? (matchedBranch.id || matchedBranch.branch_code) : (isUniversalBranchValue(rawBranch) ? 'ALL' : null),
+          branch_name: matchedBranch ? matchedBranch.branch_name : (rawBranch || 'All Branches'),
+          category: p.category || importCategory,
+          sub_category: p.sub_category || '',
+          coverage_type: p.coverage_type || 'Warranty',
+          coverage_period: p.coverage_period,
+          coverage_period_unit: p.coverage_period_unit || 'Months',
+          coverage_terms: p.coverage_terms || 'Manufacturing Defects Only',
+          uom: p.uom || 'Units',
+          price: p.price || 0,
+          tax_rate: p.tax_rate ?? 18,
+          hsn_code: p.hsn_code || '',
+          stock_quantity: p.stock_quantity || 0,
+          min_order_qty: p.min_order_qty || 1,
+          description: p.description || '',
+          is_active: true
+        };
+      });
 
       const res = await importTenantProducts(cleanItems, effectiveCompany, importBranch);
       if (res.success) {
@@ -1307,13 +1326,9 @@ export default function ProductListConfig({ userCompany = '' }) {
   // --- Filtered Products List ---
   const filteredProducts = useMemo(() => {
     return products.filter(p => {
-      // 1. Branch filter
-      if (selectedBranch !== 'ALL') {
-        const pBranch = (p.branch_name || 'All Branches').toLowerCase();
-        const selBranch = selectedBranch.toLowerCase();
-        if (pBranch !== 'all branches' && pBranch !== selBranch) {
-          return false;
-        }
+      // 1. Branch filter (supports branch_name, branch_code, custom_code/legacy_code, and branch_id aliases)
+      if (!productMatchesBranchSelection(p, selectedBranch, branches)) {
+        return false;
       }
 
       // 2. Category filter
@@ -1343,7 +1358,7 @@ export default function ProductListConfig({ userCompany = '' }) {
 
       return true;
     });
-  }, [products, selectedBranch, selectedCategory, statusFilter, searchQuery]);
+  }, [products, branches, selectedBranch, selectedCategory, statusFilter, searchQuery]);
 
   // Paginated slice for table display
   const paginatedProducts = useMemo(() => {
@@ -1384,119 +1399,59 @@ export default function ProductListConfig({ userCompany = '' }) {
   };
 
   return (
-    <div style={{ padding: '1.5rem', width: '100%', boxSizing: 'border-box', background: '#f8fafc', minHeight: '100%' }}>
+    <div data-settings-page="" className="box-border min-h-full w-full min-w-0 bg-transparent p-0">
       {/* Toast Notification */}
       {toastMessage && (
-        <div style={{
-          position: 'fixed',
-          top: '20px',
-          right: '24px',
-          zIndex: 9999,
-          background: toastMessage.type === 'error' ? '#ef4444' : '#10b981',
-          color: '#ffffff',
-          padding: '0.65rem 1.25rem',
-          borderRadius: '8px',
-          boxShadow: '0 4px 14px rgba(0,0,0,0.15)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.5rem',
-          fontSize: '0.875rem',
-          fontWeight: 600
-        }}>
+        <div
+          className={`fixed right-6 top-5 z-[9999] flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold text-white shadow-lg ${
+            toastMessage.type === 'error' ? 'bg-red-500' : 'bg-emerald-500'
+          }`}
+        >
           {toastMessage.type === 'error' ? <AlertCircle size={18} /> : <CheckCircle2 size={18} />}
           <span>{toastMessage.text}</span>
         </div>
       )}
 
       {/* Page Title & Stats Card */}
-      <div style={{
-        background: '#ffffff',
-        borderRadius: '12px',
-        padding: '1.25rem 1.5rem',
-        border: '1px solid #e2e8f0',
-        marginBottom: '1.25rem',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.03)'
-      }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-            <div style={{
-              width: '46px',
-              height: '46px',
-              borderRadius: '10px',
-              background: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
-              color: '#ffffff',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: '0 4px 10px rgba(59, 130, 246, 0.25)'
-            }}>
+      <div className="crm-saas-card mb-5 rounded-2xl border border-solid border-view-border bg-view-surface px-5 py-5 shadow-xs sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-blue-500 to-blue-700 text-white shadow-md shadow-blue-500/25">
               <Package size={24} />
             </div>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <h2 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 700, color: '#0f172a' }}>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="m-0 text-xl font-bold tracking-tight text-view-text">
                   Product List & Catalog
                 </h2>
-                <span style={{
-                  fontSize: '0.75rem',
-                  padding: '2px 8px',
-                  borderRadius: '12px',
-                  background: '#eff6ff',
-                  color: '#2563eb',
-                  fontWeight: 600,
-                  border: '1px solid #bfdbfe'
-                }}>
+                <span className="rounded-full border border-solid border-[var(--spc-view-info-border)] bg-[var(--spc-view-info-bg)] px-2.5 py-0.5 text-xs font-semibold text-[var(--spc-view-info)]">
                   {effectiveCompany}
                 </span>
               </div>
-              <p style={{ margin: '4px 0 0 0', fontSize: '0.825rem', color: '#64748b' }}>
+              <p className="m-0 mt-1 text-[0.825rem] text-view-muted">
                 Manage items, machinery, spare parts, rates, and stock allocations across all workspace branches.
               </p>
             </div>
           </div>
 
           {/* Quick Actions */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
             <button
               onClick={handleRefresh}
               disabled={refreshing}
               title="Refresh Products"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                padding: '0.55rem 0.85rem',
-                borderRadius: '8px',
-                border: '1px solid #e2e8f0',
-                background: '#ffffff',
-                color: '#475569',
-                cursor: 'pointer',
-                fontSize: '0.825rem',
-                fontWeight: 600
-              }}
+              className="crm-saas-btn-secondary inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-solid border-view-border bg-view-surface px-3.5 py-2 text-[0.825rem] font-semibold text-view-muted transition-colors hover:bg-view-raised hover:text-view-text disabled:cursor-not-allowed disabled:opacity-60"
             >
               <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />
               <span>Refresh</span>
             </button>
 
             {/* Export Dropdown */}
-            <div style={{ position: 'relative' }} ref={exportDropdownRef}>
+            <div className="relative" ref={exportDropdownRef}>
               <button
                 type="button"
                 onClick={() => setShowExportDropdown(prev => !prev)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  padding: '0.55rem 0.85rem',
-                  borderRadius: '8px',
-                  border: '1px solid #cbd5e1',
-                  background: '#ffffff',
-                  color: '#334155',
-                  cursor: 'pointer',
-                  fontSize: '0.825rem',
-                  fontWeight: 600
-                }}
+                className="crm-saas-btn-secondary inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-solid border-view-border bg-view-surface px-3.5 py-2 text-[0.825rem] font-semibold text-view-text transition-colors hover:bg-view-raised"
               >
                 <Download size={15} />
                 <span>Export</span>
@@ -1504,19 +1459,7 @@ export default function ProductListConfig({ userCompany = '' }) {
               </button>
 
               {showExportDropdown && (
-                <div style={{
-                  position: 'absolute',
-                  top: '100%',
-                  right: 0,
-                  marginTop: '6px',
-                  background: '#ffffff',
-                  borderRadius: '8px',
-                  border: '1px solid #e2e8f0',
-                  boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -2px rgba(0,0,0,0.05)',
-                  zIndex: 50,
-                  minWidth: '185px',
-                  overflow: 'hidden'
-                }}>
+                <div className="absolute right-0 top-full z-50 mt-1.5 min-w-[195px] overflow-hidden rounded-xl border border-solid border-view-border bg-view-surface shadow-lg">
                   <button
                     type="button"
                     onClick={() => {
@@ -1524,51 +1467,21 @@ export default function ProductListConfig({ userCompany = '' }) {
                       handleExportExcel();
                     }}
                     disabled={isExportingExcel}
-                    style={{
-                      width: '100%',
-                      padding: '0.65rem 0.9rem',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.6rem',
-                      border: 'none',
-                      background: 'transparent',
-                      color: '#0f172a',
-                      fontSize: '0.8rem',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      textAlign: 'left'
-                    }}
-                    onMouseEnter={(e) => e.currentTarget.style.background = '#f8fafc'}
-                    onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
+                    className="flex w-full cursor-pointer items-center gap-2.5 border-0 bg-transparent px-3.5 py-2.5 text-left text-[0.8rem] font-semibold text-view-text transition-colors hover:bg-view-raised disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    <FileSpreadsheet size={16} color="#16a34a" />
+                    <FileSpreadsheet size={16} className="shrink-0 text-[var(--spc-view-success)]" />
                     <span>Export to Excel (.xlsx)</span>
                   </button>
-                  <div style={{ height: '1px', background: '#f1f5f9' }} />
+                  <div className="h-px bg-view-border" />
                   <button
                     type="button"
                     onClick={() => {
                       setShowExportDropdown(false);
                       handleExportCSV();
                     }}
-                    style={{
-                      width: '100%',
-                      padding: '0.65rem 0.9rem',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.6rem',
-                      border: 'none',
-                      background: 'transparent',
-                      color: '#0f172a',
-                      fontSize: '0.8rem',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      textAlign: 'left'
-                    }}
-                    onMouseEnter={(e) => e.currentTarget.style.background = '#f8fafc'}
-                    onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
+                    className="flex w-full cursor-pointer items-center gap-2.5 border-0 bg-transparent px-3.5 py-2.5 text-left text-[0.8rem] font-semibold text-view-text transition-colors hover:bg-view-raised"
                   >
-                    <Download size={16} color="#2563eb" />
+                    <Download size={16} className="shrink-0 text-[var(--spc-view-info)]" />
                     <span>Export to CSV (.csv)</span>
                   </button>
                 </div>
@@ -1578,19 +1491,7 @@ export default function ProductListConfig({ userCompany = '' }) {
             {/* Import Button */}
             <button
               onClick={handleOpenImportModal}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                padding: '0.55rem 0.95rem',
-                borderRadius: '8px',
-                border: '1px solid #cbd5e1',
-                background: '#ffffff',
-                color: '#334155',
-                cursor: 'pointer',
-                fontSize: '0.825rem',
-                fontWeight: 600
-              }}
+              className="crm-saas-btn-secondary inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-solid border-view-border bg-view-surface px-3.5 py-2 text-[0.825rem] font-semibold text-view-text transition-colors hover:bg-view-raised"
             >
               <Upload size={15} />
               <span>Import (CSV / Excel)</span>
@@ -1600,20 +1501,7 @@ export default function ProductListConfig({ userCompany = '' }) {
               <button
                 type="button"
                 onClick={() => setShowBulkDeleteConfirm(true)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  padding: '0.55rem 1rem',
-                  borderRadius: '8px',
-                  border: 'none',
-                  background: '#dc2626',
-                  color: '#ffffff',
-                  cursor: 'pointer',
-                  fontSize: '0.825rem',
-                  fontWeight: 600,
-                  boxShadow: '0 2px 6px rgba(220, 38, 38, 0.3)'
-                }}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border-0 bg-red-600 px-4 py-2 text-[0.825rem] font-semibold tabular-nums text-white shadow-sm shadow-red-600/30 transition-colors hover:bg-red-700"
               >
                 <Trash2 size={15} />
                 <span>Delete Selected ({selectedProductIds.length})</span>
@@ -1621,21 +1509,8 @@ export default function ProductListConfig({ userCompany = '' }) {
             )}
 
             <button
+              className="crm-saas-btn-primary inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-0 bg-[var(--spc-view-action)] px-4.5 py-2 text-[0.825rem] font-semibold text-white shadow-sm transition-all hover:bg-[var(--spc-view-action-hover)]"
               onClick={handleOpenAddModal}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                padding: '0.55rem 1.15rem',
-                borderRadius: '8px',
-                border: 'none',
-                background: '#2563eb',
-                color: '#ffffff',
-                cursor: 'pointer',
-                fontSize: '0.825rem',
-                fontWeight: 600,
-                boxShadow: '0 2px 6px rgba(37, 99, 235, 0.3)'
-              }}
             >
               <Plus size={16} />
               <span>Add Product</span>
@@ -1644,33 +1519,26 @@ export default function ProductListConfig({ userCompany = '' }) {
         </div>
 
         {/* Quick Summary Pill Bar */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-          gap: '1rem',
-          marginTop: '1.25rem',
-          paddingTop: '1rem',
-          borderTop: '1px solid #f1f5f9'
-        }}>
-          <div style={{ padding: '0.65rem 0.85rem', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-            <div style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>Total Products</div>
-            <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#0f172a', marginTop: '2px' }}>{products.length}</div>
+        <div className="mt-5 grid grid-cols-2 gap-3.5 border-0 border-t border-solid border-view-border pt-4 lg:grid-cols-4">
+          <div className="crm-saas-card-interactive rounded-xl border border-solid border-view-border bg-view-raised px-3.5 py-2.5">
+            <div className="text-xs font-semibold text-view-muted">Total Products</div>
+            <div className="mt-0.5 text-xl font-bold tabular-nums text-view-text">{products.length}</div>
           </div>
-          <div style={{ padding: '0.65rem 0.85rem', background: '#f0fdf4', borderRadius: '8px', border: '1px solid #bbf7d0' }}>
-            <div style={{ fontSize: '0.75rem', color: '#166534', fontWeight: 600 }}>Active Catalog</div>
-            <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#15803d', marginTop: '2px' }}>
+          <div className="crm-saas-card-interactive rounded-xl border border-solid border-[var(--spc-view-success-border)] bg-[var(--spc-view-success-bg)] px-3.5 py-2.5">
+            <div className="text-xs font-semibold text-[var(--spc-view-success)]">Active Catalog</div>
+            <div className="mt-0.5 text-xl font-bold tabular-nums text-[var(--spc-view-success)]">
               {products.filter(p => p.is_active !== false).length}
             </div>
           </div>
-          <div style={{ padding: '0.65rem 0.85rem', background: '#eff6ff', borderRadius: '8px', border: '1px solid #bfdbfe' }}>
-            <div style={{ fontSize: '0.75rem', color: '#1e40af', fontWeight: 600 }}>Registered Branches</div>
-            <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#2563eb', marginTop: '2px' }}>
+          <div className="crm-saas-card-interactive rounded-xl border border-solid border-[var(--spc-view-info-border)] bg-[var(--spc-view-info-bg)] px-3.5 py-2.5">
+            <div className="text-xs font-semibold text-[var(--spc-view-info)]">Registered Branches</div>
+            <div className="mt-0.5 text-xl font-bold tabular-nums text-[var(--spc-view-info)]">
               {branches.length > 0 ? branches.length : 1}
             </div>
           </div>
-          <div style={{ padding: '0.65rem 0.85rem', background: '#faf5ff', borderRadius: '8px', border: '1px solid #e9d5ff' }}>
-            <div style={{ fontSize: '0.75rem', color: '#6b21a8', fontWeight: 600 }}>Product Categories</div>
-            <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#7e22ce', marginTop: '2px' }}>
+          <div className="crm-saas-card-interactive rounded-xl border border-solid border-[var(--spc-view-violet-border)] bg-[var(--spc-view-violet-bg)] px-3.5 py-2.5">
+            <div className="text-xs font-semibold text-[var(--spc-view-violet)]">Product Categories</div>
+            <div className="mt-0.5 text-xl font-bold tabular-nums text-[var(--spc-view-violet)]">
               {new Set(products.map(p => p.category || 'General')).size}
             </div>
           </div>
@@ -1678,71 +1546,34 @@ export default function ProductListConfig({ userCompany = '' }) {
       </div>
 
       {/* Filter and Control Bar */}
-      <div style={{
-        background: '#ffffff',
-        borderRadius: '12px',
-        padding: '0.85rem 1.25rem',
-        border: '1px solid #e2e8f0',
-        marginBottom: '1rem',
-        display: 'flex',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: '0.75rem',
-        boxShadow: '0 1px 2px rgba(0,0,0,0.02)'
-      }}>
+      <div className="crm-saas-card mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-solid border-view-border bg-view-surface px-5 py-3.5 shadow-xs">
         {/* Search */}
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.5rem',
-          background: '#f8fafc',
-          border: '1px solid #cbd5e1',
-          borderRadius: '8px',
-          padding: '0.45rem 0.75rem',
-          flex: '1 1 240px',
-          minWidth: '220px'
-        }}>
-          <Search size={16} color="#64748b" />
+        <div className="flex min-w-[220px] flex-1 basis-[240px] items-center gap-2 rounded-xl border border-solid border-view-border bg-view-raised px-3 py-1.5 focus-within:border-accent">
+          <Search size={16} className="shrink-0 text-view-muted" />
           <input
             type="text"
             placeholder="Search by name, SKU, HSN, or details..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            style={{
-              border: 'none',
-              outline: 'none',
-              background: 'transparent',
-              fontSize: '0.825rem',
-              width: '100%',
-              color: '#1e293b'
-            }}
+            className="w-full border-0 bg-transparent text-[0.825rem] text-view-text outline-none placeholder:text-view-muted"
           />
           {searchQuery && (
             <button
               onClick={() => setSearchQuery('')}
-              style={{ border: 'none', background: 'transparent', cursor: 'pointer', padding: 0 }}
+              className="flex cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-view-muted hover:text-view-text"
             >
-              <X size={14} color="#94a3b8" />
+              <X size={14} />
             </button>
           )}
         </div>
 
         {/* Branch Filter (TENANT'S BRANCH-WISE FILTER) */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-          <Building2 size={16} color="#64748b" />
+        <div className="flex items-center gap-1.5">
+          <Building2 size={16} className="shrink-0 text-view-muted" />
           <select
+            className="crm-saas-input cursor-pointer rounded-xl border border-solid border-view-border bg-view-raised px-3 py-2 text-[0.825rem] font-medium text-view-text"
             value={selectedBranch}
             onChange={(e) => setSelectedBranch(e.target.value)}
-            style={{
-              padding: '0.5rem 0.75rem',
-              borderRadius: '8px',
-              border: '1px solid #cbd5e1',
-              background: '#f8fafc',
-              fontSize: '0.825rem',
-              color: '#334155',
-              fontWeight: 500,
-              cursor: 'pointer'
-            }}
           >
             <option value="ALL">🏢 All Branches (Universal View)</option>
             {branches.map(b => (
@@ -1754,21 +1585,12 @@ export default function ProductListConfig({ userCompany = '' }) {
         </div>
 
         {/* Category Filter */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-          <Layers size={16} color="#64748b" />
+        <div className="flex items-center gap-1.5">
+          <Layers size={16} className="shrink-0 text-view-muted" />
           <select
+            className="crm-saas-input cursor-pointer rounded-xl border border-solid border-view-border bg-view-raised px-3 py-2 text-[0.825rem] font-medium text-view-text"
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
-            style={{
-              padding: '0.5rem 0.75rem',
-              borderRadius: '8px',
-              border: '1px solid #cbd5e1',
-              background: '#f8fafc',
-              fontSize: '0.825rem',
-              color: '#334155',
-              fontWeight: 500,
-              cursor: 'pointer'
-            }}
           >
             <option value="ALL">📁 All Categories</option>
             {availableCategories.map(cat => (
@@ -1779,18 +1601,9 @@ export default function ProductListConfig({ userCompany = '' }) {
 
         {/* Status Filter */}
         <select
+          className="crm-saas-input cursor-pointer rounded-xl border border-solid border-view-border bg-view-raised px-3 py-2 text-[0.825rem] font-medium text-view-text"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          style={{
-            padding: '0.5rem 0.75rem',
-            borderRadius: '8px',
-            border: '1px solid #cbd5e1',
-            background: '#f8fafc',
-            fontSize: '0.825rem',
-            color: '#334155',
-            fontWeight: 500,
-            cursor: 'pointer'
-          }}
         >
           <option value="ALL">⚡ All Status</option>
           <option value="ACTIVE">🟢 Active Only</option>
@@ -1798,56 +1611,30 @@ export default function ProductListConfig({ userCompany = '' }) {
         </select>
 
         {/* Column Reset Hint */}
-        <div style={{ marginLeft: 'auto', fontSize: '0.75rem', color: '#94a3b8' }}>
+        <div className="ml-auto text-xs text-view-muted">
           💡 Double-click column divider to reset width
         </div>
       </div>
 
       {/* Main Table Card */}
-      <div style={{
-        background: '#ffffff',
-        borderRadius: '12px',
-        border: '1px solid #e2e8f0',
-        overflow: 'hidden',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.03)'
-      }}>
+      <div className="crm-saas-card overflow-hidden rounded-2xl border border-solid border-view-border bg-view-surface shadow-xs">
         {loading ? (
-          <div style={{ padding: '4rem', textAlign: 'center', color: '#64748b' }}>
-            <div style={{
-              width: '36px',
-              height: '36px',
-              border: '3px solid #e2e8f0',
-              borderTopColor: '#3b82f6',
-              borderRadius: '50%',
-              margin: '0 auto 1rem auto',
-              animation: 'spin 1s linear infinite'
-            }} />
-            <div style={{ fontSize: '0.9rem', fontWeight: 500 }}>Loading workspace products...</div>
+          <div className="px-8 py-16 text-center text-view-muted">
+            <div className="mx-auto mb-4 h-9 w-9 animate-spin rounded-full border-[3px] border-solid border-view-border border-t-accent" />
+            <div className="text-[0.9rem] font-medium">Loading workspace products...</div>
           </div>
         ) : filteredProducts.length === 0 ? (
-          <div style={{ padding: '4rem 2rem', textAlign: 'center', color: '#64748b' }}>
-            <Package size={44} color="#94a3b8" style={{ margin: '0 auto 1rem auto' }} />
-            <h3 style={{ margin: '0 0 0.5rem 0', color: '#1e293b', fontSize: '1.1rem' }}>No Products Found</h3>
-            <p style={{ margin: '0 0 1.5rem 0', fontSize: '0.85rem', color: '#64748b' }}>
+          <div className="px-8 py-16 text-center text-view-muted">
+            <Package size={44} className="mx-auto mb-4 block text-view-muted opacity-70" />
+            <h3 className="m-0 mb-2 text-lg font-semibold text-view-text">No Products Found</h3>
+            <p className="m-0 mb-6 text-[0.85rem] text-view-muted">
               {searchQuery || selectedBranch !== 'ALL' || selectedCategory !== 'ALL' || statusFilter !== 'ALL'
                 ? 'No products matched your active filters. Try resetting the search or filters.'
                 : 'No products added to this workspace yet. Click below to add your first branch product.'}
             </p>
             <button
+              className="crm-saas-btn-primary inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-0 bg-[var(--spc-view-action)] px-5 py-2 text-[0.85rem] font-semibold text-white transition-all hover:bg-[var(--spc-view-action-hover)]"
               onClick={handleOpenAddModal}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                padding: '0.55rem 1.25rem',
-                borderRadius: '8px',
-                border: 'none',
-                background: '#2563eb',
-                color: '#ffffff',
-                cursor: 'pointer',
-                fontWeight: 600,
-                fontSize: '0.85rem'
-              }}
             >
               <Plus size={16} />
               <span>Add First Product</span>
@@ -1855,281 +1642,225 @@ export default function ProductListConfig({ userCompany = '' }) {
           </div>
         ) : (
           <>
-            <div style={{ overflow: 'auto', width: '100%', position: 'relative', maxHeight: 'calc(100vh - 310px)', minHeight: '380px' }}>
-            <table style={{ width: '100%', borderCollapse: 'separate', borderSpacing: 0, textAlign: 'left', fontSize: '0.825rem' }}>
-              <thead style={{ position: 'sticky', top: 0, zIndex: 10 }}>
-                <tr style={{ background: '#f8fafc', color: '#475569', fontWeight: 600 }}>
-                  
+            <div className="relative max-h-[clamp(16rem,60dvh,56rem)] w-full overflow-auto">
+            <table
+              data-column-resize-managed="true"
+              className="w-full table-fixed border-separate border-spacing-0 text-left text-[0.825rem]"
+              style={{ minWidth: getTotalTableWidth() }}
+            >
+              <thead className="sticky top-0 z-10">
+                <tr className="bg-view-raised font-semibold text-view-muted">
                   {/* Select All Checkbox */}
-                  <th style={{ width: '45px', minWidth: '45px', position: 'sticky', top: 0, zIndex: 10, background: '#f8fafc', boxShadow: 'inset 0 -1px 0 #e2e8f0', padding: '0.75rem 0.75rem', textAlign: 'center' }}>
+                  <th
+                    className="sticky top-0 z-10 min-w-[45px] bg-view-raised px-3 py-3 text-center shadow-[inset_0_-1px_0_var(--spc-view-border)]"
+                    style={{ width: colWidths.select }}
+                  >
                     <input
                       type="checkbox"
                       checked={paginatedProducts.length > 0 && paginatedProducts.every(p => selectedProductIds.includes(p.id))}
                       onChange={handleToggleSelectAll}
-                      style={{ cursor: 'pointer', width: '15px', height: '15px', accentColor: '#2563eb' }}
+                      className="h-[15px] w-[15px] cursor-pointer border border-solid border-view-border accent-accent"
                     />
+                    <ColumnResizer colKey="select" isResizing={resizingCol === 'select'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                   </th>
 
                   {/* Status Col */}
-                  <th style={{ width: colWidths.status, minWidth: '70px', position: 'sticky', top: 0, zIndex: 10, background: '#f8fafc', boxShadow: 'inset 0 -1px 0 #e2e8f0', padding: '0.75rem 1rem' }}>
+                  <th
+                    className="sticky top-0 z-10 min-w-[70px] bg-view-raised px-4 py-3 shadow-[inset_0_-1px_0_var(--spc-view-border)]"
+                    style={{ width: colWidths.status }}
+                  >
                     Status
-                    <div
-                      onMouseDown={(e) => handleMouseDownResize(e, 'status')}
-                      onDoubleClick={() => handleDoubleClickResetCol('status')}
-                      style={{
-                        position: 'absolute', right: 0, top: 0, bottom: 0, width: '6px', cursor: 'col-resize',
-                        background: activeResizingCol === 'status' ? '#2563eb' : 'transparent'
-                      }}
-                    />
+                    <ColumnResizer colKey="status" isResizing={resizingCol === 'status'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                   </th>
 
                   {/* Name Col */}
-                  <th style={{ width: colWidths.name, minWidth: '140px', position: 'sticky', top: 0, zIndex: 10, background: '#f8fafc', boxShadow: 'inset 0 -1px 0 #e2e8f0', padding: '0.75rem 1rem' }}>
+                  <th
+                    className="sticky top-0 z-10 min-w-[140px] bg-view-raised px-4 py-3 shadow-[inset_0_-1px_0_var(--spc-view-border)]"
+                    style={{ width: colWidths.name }}
+                  >
                     Product Name
-                    <div
-                      onMouseDown={(e) => handleMouseDownResize(e, 'name')}
-                      onDoubleClick={() => handleDoubleClickResetCol('name')}
-                      style={{
-                        position: 'absolute', right: 0, top: 0, bottom: 0, width: '6px', cursor: 'col-resize',
-                        background: activeResizingCol === 'name' ? '#2563eb' : 'transparent'
-                      }}
-                    />
+                    <ColumnResizer colKey="name" isResizing={resizingCol === 'name'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                   </th>
 
                   {/* SKU Col */}
-                  <th style={{ width: colWidths.sku, minWidth: '90px', position: 'sticky', top: 0, zIndex: 10, background: '#f8fafc', boxShadow: 'inset 0 -1px 0 #e2e8f0', padding: '0.75rem 1rem' }}>
+                  <th
+                    className="sticky top-0 z-10 min-w-[90px] bg-view-raised px-4 py-3 shadow-[inset_0_-1px_0_var(--spc-view-border)]"
+                    style={{ width: colWidths.sku }}
+                  >
                     SKU / Code
-                    <div
-                      onMouseDown={(e) => handleMouseDownResize(e, 'sku')}
-                      onDoubleClick={() => handleDoubleClickResetCol('sku')}
-                      style={{
-                        position: 'absolute', right: 0, top: 0, bottom: 0, width: '6px', cursor: 'col-resize',
-                        background: activeResizingCol === 'sku' ? '#2563eb' : 'transparent'
-                      }}
-                    />
+                    <ColumnResizer colKey="sku" isResizing={resizingCol === 'sku'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                   </th>
 
                   {/* Branch Col */}
-                  <th style={{ width: colWidths.branch, minWidth: '120px', position: 'sticky', top: 0, zIndex: 10, background: '#f8fafc', boxShadow: 'inset 0 -1px 0 #e2e8f0', padding: '0.75rem 1rem' }}>
+                  <th
+                    className="sticky top-0 z-10 min-w-[120px] bg-view-raised px-4 py-3 shadow-[inset_0_-1px_0_var(--spc-view-border)]"
+                    style={{ width: colWidths.branch }}
+                  >
                     Branch / Location
-                    <div
-                      onMouseDown={(e) => handleMouseDownResize(e, 'branch')}
-                      onDoubleClick={() => handleDoubleClickResetCol('branch')}
-                      style={{
-                        position: 'absolute', right: 0, top: 0, bottom: 0, width: '6px', cursor: 'col-resize',
-                        background: activeResizingCol === 'branch' ? '#2563eb' : 'transparent'
-                      }}
-                    />
+                    <ColumnResizer colKey="branch" isResizing={resizingCol === 'branch'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                   </th>
 
                   {/* Category Col */}
-                  <th style={{ width: colWidths.category, minWidth: '100px', position: 'sticky', top: 0, zIndex: 10, background: '#f8fafc', boxShadow: 'inset 0 -1px 0 #e2e8f0', padding: '0.75rem 1rem' }}>
+                  <th
+                    className="sticky top-0 z-10 min-w-[100px] bg-view-raised px-4 py-3 shadow-[inset_0_-1px_0_var(--spc-view-border)]"
+                    style={{ width: colWidths.category }}
+                  >
                     Category
-                    <div
-                      onMouseDown={(e) => handleMouseDownResize(e, 'category')}
-                      onDoubleClick={() => handleDoubleClickResetCol('category')}
-                      style={{
-                        position: 'absolute', right: 0, top: 0, bottom: 0, width: '6px', cursor: 'col-resize',
-                        background: activeResizingCol === 'category' ? '#2563eb' : 'transparent'
-                      }}
-                    />
+                    <ColumnResizer colKey="category" isResizing={resizingCol === 'category'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                   </th>
 
                   {/* Sub-Category Col */}
-                  <th style={{ width: colWidths.subcategory, minWidth: '100px', position: 'sticky', top: 0, zIndex: 10, background: '#f8fafc', boxShadow: 'inset 0 -1px 0 #e2e8f0', padding: '0.75rem 1rem' }}>
+                  <th
+                    className="sticky top-0 z-10 min-w-[100px] bg-view-raised px-4 py-3 shadow-[inset_0_-1px_0_var(--spc-view-border)]"
+                    style={{ width: colWidths.subcategory }}
+                  >
                     Sub-Category
-                    <div
-                      onMouseDown={(e) => handleMouseDownResize(e, 'subcategory')}
-                      onDoubleClick={() => handleDoubleClickResetCol('subcategory')}
-                      style={{
-                        position: 'absolute', right: 0, top: 0, bottom: 0, width: '6px', cursor: 'col-resize',
-                        background: activeResizingCol === 'subcategory' ? '#2563eb' : 'transparent'
-                      }}
-                    />
+                    <ColumnResizer colKey="subcategory" isResizing={resizingCol === 'subcategory'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                   </th>
 
                   {/* Coverage Type Col */}
-                  <th style={{ width: colWidths.coverage_type, minWidth: '115px', position: 'sticky', top: 0, zIndex: 10, background: '#f8fafc', boxShadow: 'inset 0 -1px 0 #e2e8f0', padding: '0.75rem 1rem' }}>
+                  <th
+                    className="sticky top-0 z-10 min-w-[115px] bg-view-raised px-4 py-3 shadow-[inset_0_-1px_0_var(--spc-view-border)]"
+                    style={{ width: colWidths.coverage_type }}
+                  >
                     Coverage Type
-                    <div
-                      onMouseDown={(e) => handleMouseDownResize(e, 'coverage_type')}
-                      onDoubleClick={() => handleDoubleClickResetCol('coverage_type')}
-                      style={{
-                        position: 'absolute', right: 0, top: 0, bottom: 0, width: '6px', cursor: 'col-resize',
-                        background: activeResizingCol === 'coverage_type' ? '#2563eb' : 'transparent'
-                      }}
-                    />
+                    <ColumnResizer colKey="coverage_type" isResizing={resizingCol === 'coverage_type'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                   </th>
 
                   {/* Coverage Period Col */}
-                  <th style={{ width: colWidths.coverage_period, minWidth: '120px', position: 'sticky', top: 0, zIndex: 10, background: '#f8fafc', boxShadow: 'inset 0 -1px 0 #e2e8f0', padding: '0.75rem 1rem', textAlign: 'center' }}>
+                  <th
+                    className="sticky top-0 z-10 min-w-[120px] bg-view-raised px-4 py-3 text-center shadow-[inset_0_-1px_0_var(--spc-view-border)]"
+                    style={{ width: colWidths.coverage_period }}
+                  >
                     Coverage Period
-                    <div
-                      onMouseDown={(e) => handleMouseDownResize(e, 'coverage_period')}
-                      onDoubleClick={() => handleDoubleClickResetCol('coverage_period')}
-                      style={{
-                        position: 'absolute', right: 0, top: 0, bottom: 0, width: '6px', cursor: 'col-resize',
-                        background: activeResizingCol === 'coverage_period' ? '#2563eb' : 'transparent'
-                      }}
-                    />
+                    <ColumnResizer colKey="coverage_period" isResizing={resizingCol === 'coverage_period'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                   </th>
 
                   {/* Coverage Terms Col */}
-                  <th style={{ width: colWidths.coverage_terms, minWidth: '140px', position: 'sticky', top: 0, zIndex: 10, background: '#f8fafc', boxShadow: 'inset 0 -1px 0 #e2e8f0', padding: '0.75rem 1rem' }}>
+                  <th
+                    className="sticky top-0 z-10 min-w-[140px] bg-view-raised px-4 py-3 shadow-[inset_0_-1px_0_var(--spc-view-border)]"
+                    style={{ width: colWidths.coverage_terms }}
+                  >
                     Coverage Terms
-                    <div
-                      onMouseDown={(e) => handleMouseDownResize(e, 'coverage_terms')}
-                      onDoubleClick={() => handleDoubleClickResetCol('coverage_terms')}
-                      style={{
-                        position: 'absolute', right: 0, top: 0, bottom: 0, width: '6px', cursor: 'col-resize',
-                        background: activeResizingCol === 'coverage_terms' ? '#2563eb' : 'transparent'
-                      }}
-                    />
+                    <ColumnResizer colKey="coverage_terms" isResizing={resizingCol === 'coverage_terms'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                   </th>
 
                   {/* Price Col */}
-                  <th style={{ width: colWidths.price, minWidth: '100px', position: 'sticky', top: 0, zIndex: 10, background: '#f8fafc', boxShadow: 'inset 0 -1px 0 #e2e8f0', padding: '0.75rem 1rem', textAlign: 'right' }}>
+                  <th
+                    className="sticky top-0 z-10 min-w-[100px] bg-view-raised px-4 py-3 text-right shadow-[inset_0_-1px_0_var(--spc-view-border)]"
+                    style={{ width: colWidths.price }}
+                  >
                     Base Price
-                    <div
-                      onMouseDown={(e) => handleMouseDownResize(e, 'price')}
-                      onDoubleClick={() => handleDoubleClickResetCol('price')}
-                      style={{
-                        position: 'absolute', right: 0, top: 0, bottom: 0, width: '6px', cursor: 'col-resize',
-                        background: activeResizingCol === 'price' ? '#2563eb' : 'transparent'
-                      }}
-                    />
+                    <ColumnResizer colKey="price" isResizing={resizingCol === 'price'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                   </th>
 
                   {/* Tax Col */}
-                  <th style={{ width: colWidths.tax, minWidth: '70px', position: 'sticky', top: 0, zIndex: 10, background: '#f8fafc', boxShadow: 'inset 0 -1px 0 #e2e8f0', padding: '0.75rem 1rem', textAlign: 'center' }}>
+                  <th
+                    className="sticky top-0 z-10 min-w-[70px] bg-view-raised px-4 py-3 text-center shadow-[inset_0_-1px_0_var(--spc-view-border)]"
+                    style={{ width: colWidths.tax }}
+                  >
                     GST %
-                    <div
-                      onMouseDown={(e) => handleMouseDownResize(e, 'tax')}
-                      onDoubleClick={() => handleDoubleClickResetCol('tax')}
-                      style={{
-                        position: 'absolute', right: 0, top: 0, bottom: 0, width: '6px', cursor: 'col-resize',
-                        background: activeResizingCol === 'tax' ? '#2563eb' : 'transparent'
-                      }}
-                    />
+                    <ColumnResizer colKey="tax" isResizing={resizingCol === 'tax'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                   </th>
 
                   {/* HSN Col */}
-                  <th style={{ width: colWidths.hsn, minWidth: '80px', position: 'sticky', top: 0, zIndex: 10, background: '#f8fafc', boxShadow: 'inset 0 -1px 0 #e2e8f0', padding: '0.75rem 1rem' }}>
+                  <th
+                    className="sticky top-0 z-10 min-w-[80px] bg-view-raised px-4 py-3 shadow-[inset_0_-1px_0_var(--spc-view-border)]"
+                    style={{ width: colWidths.hsn }}
+                  >
                     HSN
-                    <div
-                      onMouseDown={(e) => handleMouseDownResize(e, 'hsn')}
-                      onDoubleClick={() => handleDoubleClickResetCol('hsn')}
-                      style={{
-                        position: 'absolute', right: 0, top: 0, bottom: 0, width: '6px', cursor: 'col-resize',
-                        background: activeResizingCol === 'hsn' ? '#2563eb' : 'transparent'
-                      }}
-                    />
+                    <ColumnResizer colKey="hsn" isResizing={resizingCol === 'hsn'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                   </th>
 
                   {/* Stock Col */}
-                  <th style={{ width: colWidths.stock, minWidth: '80px', position: 'sticky', top: 0, zIndex: 10, background: '#f8fafc', boxShadow: 'inset 0 -1px 0 #e2e8f0', padding: '0.75rem 1rem', textAlign: 'center' }}>
+                  <th
+                    className="sticky top-0 z-10 min-w-[80px] bg-view-raised px-4 py-3 text-center shadow-[inset_0_-1px_0_var(--spc-view-border)]"
+                    style={{ width: colWidths.stock }}
+                  >
                     Stock
-                    <div
-                      onMouseDown={(e) => handleMouseDownResize(e, 'stock')}
-                      onDoubleClick={() => handleDoubleClickResetCol('stock')}
-                      style={{
-                        position: 'absolute', right: 0, top: 0, bottom: 0, width: '6px', cursor: 'col-resize',
-                        background: activeResizingCol === 'stock' ? '#2563eb' : 'transparent'
-                      }}
-                    />
+                    <ColumnResizer colKey="stock" isResizing={resizingCol === 'stock'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                   </th>
 
                   {/* UOM Col */}
-                  <th style={{ width: colWidths.uom, minWidth: '70px', position: 'sticky', top: 0, zIndex: 10, background: '#f8fafc', boxShadow: 'inset 0 -1px 0 #e2e8f0', padding: '0.75rem 1rem' }}>
+                  <th
+                    className="sticky top-0 z-10 min-w-[70px] bg-view-raised px-4 py-3 shadow-[inset_0_-1px_0_var(--spc-view-border)]"
+                    style={{ width: colWidths.uom }}
+                  >
                     UOM
-                    <div
-                      onMouseDown={(e) => handleMouseDownResize(e, 'uom')}
-                      onDoubleClick={() => handleDoubleClickResetCol('uom')}
-                      style={{
-                        position: 'absolute', right: 0, top: 0, bottom: 0, width: '6px', cursor: 'col-resize',
-                        background: activeResizingCol === 'uom' ? '#2563eb' : 'transparent'
-                      }}
-                    />
+                    <ColumnResizer colKey="uom" isResizing={resizingCol === 'uom'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                   </th>
 
                   {/* Updated At Col */}
-                  <th style={{ width: colWidths.updated, minWidth: '100px', position: 'sticky', top: 0, zIndex: 10, background: '#f8fafc', boxShadow: 'inset 0 -1px 0 #e2e8f0', padding: '0.75rem 1rem' }}>
+                  <th
+                    className="sticky top-0 z-10 min-w-[100px] bg-view-raised px-4 py-3 shadow-[inset_0_-1px_0_var(--spc-view-border)]"
+                    style={{ width: colWidths.updated }}
+                  >
                     Last Updated
-                    <div
-                      onMouseDown={(e) => handleMouseDownResize(e, 'updated')}
-                      onDoubleClick={() => handleDoubleClickResetCol('updated')}
-                      style={{
-                        position: 'absolute', right: 0, top: 0, bottom: 0, width: '6px', cursor: 'col-resize',
-                        background: activeResizingCol === 'updated' ? '#2563eb' : 'transparent'
-                      }}
-                    />
+                    <ColumnResizer colKey="updated" isResizing={resizingCol === 'updated'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                   </th>
 
                   {/* Actions Col */}
-                  <th style={{ width: colWidths.actions, minWidth: '90px', position: 'sticky', top: 0, zIndex: 10, background: '#f8fafc', boxShadow: 'inset 0 -1px 0 #e2e8f0', padding: '0.75rem 1rem', textAlign: 'center' }}>
+                  <th className="sticky top-0 z-10 min-w-[90px] bg-view-raised px-4 py-3 text-center shadow-[inset_0_-1px_0_var(--spc-view-border)]">
                     Actions
                   </th>
                 </tr>
               </thead>
               <tbody>
                 {paginatedProducts.map((p, idx) => {
-                  const isUniversal = !p.branch_name || p.branch_name === 'All Branches';
+                  const displayBranch = getDisplayBranchName(p, branches);
+                  const isUniversal = displayBranch === 'All Branches';
+                  const isActive = p.is_active !== false;
+                  const isDayUnit = (p.coverage_period_unit || '').toLowerCase().startsWith('day');
+                  const coverageBadgeClass =
+                    p.coverage_type === 'Warranty'
+                      ? 'border-[var(--spc-view-info-border)] bg-[var(--spc-view-info-bg)] text-[var(--spc-view-info)]'
+                      : p.coverage_type === 'Guarantee'
+                        ? 'border-[var(--spc-view-violet-border)] bg-[var(--spc-view-violet-bg)] text-[var(--spc-view-violet)]'
+                        : 'border-[var(--spc-view-success-border)] bg-[var(--spc-view-success-bg)] text-[var(--spc-view-success)]';
                   return (
                     <tr
                       key={p.id || p.sku || idx}
-                      style={{
-                        borderBottom: '1px solid #f1f5f9',
-                        background: idx % 2 === 0 ? '#ffffff' : '#fafafa',
-                        transition: 'background 0.15s ease'
-                      }}
-                      onMouseEnter={(e) => e.currentTarget.style.background = '#f0f9ff'}
-                      onMouseLeave={(e) => e.currentTarget.style.background = idx % 2 === 0 ? '#ffffff' : '#fafafa'}
+                      className="transition-colors odd:bg-view-surface even:bg-view-raised/35 hover:bg-[var(--spc-view-info-bg)]"
                     >
                       {/* Checkbox */}
-                      <td style={{ padding: '0.75rem 0.75rem', textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
+                      <td
+                        className="border-0 border-b border-solid border-view-border px-3 py-3 text-center"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         <input
                           type="checkbox"
                           checked={selectedProductIds.includes(p.id)}
                           onChange={() => handleToggleSelectProduct(p.id)}
-                          style={{ cursor: 'pointer', width: '15px', height: '15px', accentColor: '#2563eb' }}
+                          className="h-[15px] w-[15px] cursor-pointer border border-solid border-view-border accent-accent"
                         />
                       </td>
 
                       {/* Status */}
-                      <td style={{ padding: '0.75rem 1rem' }}>
+                      <td className="border-0 border-b border-solid border-view-border px-4 py-3">
                         <button
                           onClick={() => handleToggleStatus(p)}
                           title="Click to toggle status"
-                          style={{
-                            border: 'none',
-                            background: p.is_active !== false ? '#dcfce7' : '#fee2e2',
-                            color: p.is_active !== false ? '#15803d' : '#b91c1c',
-                            padding: '3px 8px',
-                            borderRadius: '12px',
-                            fontSize: '0.725rem',
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '4px'
-                          }}
+                          className={`inline-flex cursor-pointer items-center gap-1 rounded-full border border-solid px-2 py-0.5 text-[0.725rem] font-semibold transition-opacity hover:opacity-85 ${
+                            isActive
+                              ? 'border-[var(--spc-view-success-border)] bg-[var(--spc-view-success-bg)] text-[var(--spc-view-success)]'
+                              : 'border-[var(--spc-view-danger-border)] bg-[var(--spc-view-danger-bg)] text-[var(--spc-view-danger)]'
+                          }`}
                         >
-                          <span style={{
-                            width: '6px',
-                            height: '6px',
-                            borderRadius: '50%',
-                            background: p.is_active !== false ? '#16a34a' : '#dc2626'
-                          }} />
-                          {p.is_active !== false ? 'Active' : 'Inactive'}
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              isActive ? 'bg-emerald-500' : 'bg-rose-500'
+                            }`}
+                          />
+                          {isActive ? 'Active' : 'Inactive'}
                         </button>
                       </td>
 
                       {/* Name */}
-                      <td style={{ padding: '0.75rem 1rem', fontWeight: 600, color: '#0f172a' }}>
-                        <div style={{ display: 'flex', flexDirection: 'column' }}>
+                      <td className="border-0 border-b border-solid border-view-border px-4 py-3 font-semibold text-view-text">
+                        <div className="flex flex-col">
                           <span>{p.name}</span>
                           {p.description && (
-                            <span style={{ fontSize: '0.725rem', color: '#64748b', fontWeight: 400, marginTop: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '220px' }}>
+                            <span className="mt-0.5 max-w-[220px] truncate text-[0.725rem] font-normal text-view-muted">
                               {p.description}
                             </span>
                           )}
@@ -2137,192 +1868,135 @@ export default function ProductListConfig({ userCompany = '' }) {
                       </td>
 
                       {/* SKU */}
-                      <td style={{ padding: '0.75rem 1rem', color: '#475569', fontFamily: 'monospace', fontSize: '0.8rem' }}>
+                      <td className="border-0 border-b border-solid border-view-border px-4 py-3 font-mono text-[0.8rem] tabular-nums text-view-muted">
                         {p.sku || '-'}
                       </td>
 
                       {/* Branch */}
-                      <td style={{ padding: '0.75rem 1rem' }}>
-                        <span style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '4px',
-                          padding: '2px 8px',
-                          borderRadius: '6px',
-                          fontSize: '0.75rem',
-                          fontWeight: 500,
-                          background: isUniversal ? '#eff6ff' : '#fef3c7',
-                          color: isUniversal ? '#1d4ed8' : '#b45309',
-                          border: `1px solid ${isUniversal ? '#bfdbfe' : '#fde68a'}`
-                        }}>
-                          <Building2 size={12} />
-                          {p.branch_name || 'All Branches'}
+                      <td className="border-0 border-b border-solid border-view-border px-4 py-3">
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-md border border-solid px-2 py-0.5 text-xs font-medium ${
+                            isUniversal
+                              ? 'border-[var(--spc-view-info-border)] bg-[var(--spc-view-info-bg)] text-[var(--spc-view-info)]'
+                              : 'border-[var(--spc-view-warning-border)] bg-[var(--spc-view-warning-bg)] text-[var(--spc-view-warning)]'
+                          }`}
+                        >
+                          <Building2 size={12} className="shrink-0" />
+                          {displayBranch}
                         </span>
                       </td>
 
                       {/* Category */}
-                      <td style={{ padding: '0.75rem 1rem', color: '#334155' }}>
-                        <span style={{
-                          padding: '2px 6px',
-                          borderRadius: '4px',
-                          background: '#f1f5f9',
-                          fontSize: '0.75rem',
-                          color: '#475569'
-                        }}>
+                      <td className="border-0 border-b border-solid border-view-border px-4 py-3 text-view-text">
+                        <span className="rounded bg-view-raised px-1.5 py-0.5 text-xs text-view-muted">
                           {p.category || 'General'}
                         </span>
                       </td>
 
                       {/* Sub-Category */}
-                      <td style={{ padding: '0.75rem 1rem', color: '#334155' }}>
-                        <span style={{
-                          padding: '2px 6px',
-                          borderRadius: '4px',
-                          background: '#f8fafc',
-                          border: '1px solid #e2e8f0',
-                          fontSize: '0.75rem',
-                          color: '#475569'
-                        }}>
+                      <td className="border-0 border-b border-solid border-view-border px-4 py-3 text-view-text">
+                        <span className="rounded border border-solid border-view-border bg-view-raised px-1.5 py-0.5 text-xs text-view-muted">
                           {p.sub_category || '-'}
                         </span>
                       </td>
 
                       {/* Coverage Type */}
-                      <td style={{ padding: '0.75rem 1rem' }}>
+                      <td className="border-0 border-b border-solid border-view-border px-4 py-3">
                         {p.coverage_type && p.coverage_type !== 'None' ? (
-                          <span style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                            padding: '2px 8px',
-                            borderRadius: '12px',
-                            fontSize: '0.75rem',
-                            fontWeight: 600,
-                            background: p.coverage_type === 'Warranty' ? '#eff6ff' : (p.coverage_type === 'Guarantee' ? '#f3e8ff' : '#ecfdf5'),
-                            color: p.coverage_type === 'Warranty' ? '#1d4ed8' : (p.coverage_type === 'Guarantee' ? '#6b21a8' : '#047857'),
-                            border: `1px solid ${p.coverage_type === 'Warranty' ? '#bfdbfe' : (p.coverage_type === 'Guarantee' ? '#d8b4fe' : '#a7f3d0')}`
-                          }}>
-                            <ShieldCheck size={12} />
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full border border-solid px-2 py-0.5 text-xs font-semibold ${coverageBadgeClass}`}
+                          >
+                            <ShieldCheck size={12} className="shrink-0" />
                             {p.coverage_type}
                           </span>
                         ) : (
-                          <span style={{
-                            padding: '2px 8px',
-                            borderRadius: '12px',
-                            fontSize: '0.75rem',
-                            fontWeight: 500,
-                            background: '#f1f5f9',
-                            color: '#64748b',
-                            border: '1px solid #e2e8f0'
-                          }}>
+                          <span className="rounded-full border border-solid border-view-border bg-view-raised px-2 py-0.5 text-xs font-medium text-view-muted">
                             {p.coverage_type || 'None'}
                           </span>
                         )}
                       </td>
 
                       {/* Coverage Period */}
-                      <td style={{ padding: '0.75rem 1rem', textAlign: 'center' }}>
+                      <td className="border-0 border-b border-solid border-view-border px-4 py-3 text-center">
                         {p.coverage_period !== undefined && p.coverage_period !== null && p.coverage_period !== '' ? (
-                          <span style={{
-                            display: 'inline-block',
-                            padding: '2px 8px',
-                            borderRadius: '6px',
-                            fontSize: '0.75rem',
-                            fontWeight: 600,
-                            background: (p.coverage_period_unit || '').toLowerCase().startsWith('day') ? '#fef3c7' : '#f8fafc',
-                            color: (p.coverage_period_unit || '').toLowerCase().startsWith('day') ? '#92400e' : '#0f172a',
-                            border: `1px solid ${(p.coverage_period_unit || '').toLowerCase().startsWith('day') ? '#fde68a' : '#cbd5e1'}`
-                          }}>
+                          <span
+                            className={`inline-block rounded-md border border-solid px-2 py-0.5 text-xs font-semibold tabular-nums ${
+                              isDayUnit
+                                ? 'border-[var(--spc-view-warning-border)] bg-[var(--spc-view-warning-bg)] text-[var(--spc-view-warning)]'
+                                : 'border-view-border bg-view-raised text-view-text'
+                            }`}
+                          >
                             {formatCoveragePeriodDisplay(p.coverage_period, p.coverage_period_unit)}
                           </span>
                         ) : (
-                          <span style={{ color: '#94a3b8' }}>-</span>
+                          <span className="text-view-muted">-</span>
                         )}
                       </td>
 
                       {/* Coverage Terms */}
-                      <td style={{ padding: '0.75rem 1rem', color: '#334155', fontSize: '0.8rem' }}>
+                      <td className="border-0 border-b border-solid border-view-border px-4 py-3 text-[0.8rem] text-view-text">
                         {p.coverage_terms ? (
                           <span
                             title={p.coverage_terms}
-                            style={{
-                              display: 'inline-block',
-                              maxWidth: '180px',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              whiteSpace: 'nowrap'
-                            }}
+                            className="inline-block max-w-[180px] truncate align-bottom"
                           >
                             {p.coverage_terms}
                           </span>
                         ) : (
-                          <span style={{ color: '#94a3b8' }}>-</span>
+                          <span className="text-view-muted">-</span>
                         )}
                       </td>
 
                       {/* Price */}
-                      <td style={{ padding: '0.75rem 1rem', textAlign: 'right', fontWeight: 600, color: '#0f172a' }}>
+                      <td className="border-0 border-b border-solid border-view-border px-4 py-3 text-right font-semibold tabular-nums text-view-text">
                         {formatINR(p.price)}
                       </td>
 
                       {/* GST */}
-                      <td style={{ padding: '0.75rem 1rem', textAlign: 'center', color: '#64748b' }}>
+                      <td className="border-0 border-b border-solid border-view-border px-4 py-3 text-center tabular-nums text-view-muted">
                         {p.tax_rate ?? 12}%
                       </td>
 
                       {/* HSN */}
-                      <td style={{ padding: '0.75rem 1rem', color: '#475569' }}>
+                      <td className="border-0 border-b border-solid border-view-border px-4 py-3 font-mono tabular-nums text-view-muted">
                         {p.hsn_code || '-'}
                       </td>
 
                       {/* Stock */}
-                      <td style={{ padding: '0.75rem 1rem', textAlign: 'center' }}>
-                        <span style={{
-                          fontWeight: 600,
-                          color: Number(p.stock_quantity) > 0 ? '#0f172a' : '#94a3b8'
-                        }}>
+                      <td className="border-0 border-b border-solid border-view-border px-4 py-3 text-center">
+                        <span
+                          className={`font-semibold tabular-nums ${
+                            Number(p.stock_quantity) > 0 ? 'text-view-text' : 'text-view-muted'
+                          }`}
+                        >
                           {p.stock_quantity ?? 0}
                         </span>
                       </td>
 
                       {/* UOM */}
-                      <td style={{ padding: '0.75rem 1rem', color: '#64748b' }}>
+                      <td className="border-0 border-b border-solid border-view-border px-4 py-3 text-view-muted">
                         {p.uom || 'Units'}
                       </td>
 
                       {/* Last Updated */}
-                      <td style={{ padding: '0.75rem 1rem', color: '#64748b', fontSize: '0.75rem' }}>
+                      <td className="border-0 border-b border-solid border-view-border px-4 py-3 text-xs tabular-nums text-view-muted">
                         {formatISTDate(p.updated_at || p.created_at)}
                       </td>
 
                       {/* Actions */}
-                      <td style={{ padding: '0.75rem 1rem', textAlign: 'center' }}>
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                      <td className="border-0 border-b border-solid border-view-border px-4 py-3 text-center">
+                        <div className="inline-flex items-center gap-1.5">
                           <button
                             onClick={() => handleOpenEditModal(p)}
                             title="Edit Product"
-                            style={{
-                              border: '1px solid #cbd5e1',
-                              background: '#ffffff',
-                              borderRadius: '6px',
-                              padding: '4px 6px',
-                              cursor: 'pointer',
-                              color: '#2563eb'
-                            }}
+                            className="inline-flex cursor-pointer items-center justify-center rounded-md border border-solid border-view-border bg-view-surface px-1.5 py-1 text-[var(--spc-view-info)] transition-colors hover:bg-[var(--spc-view-info-bg)]"
                           >
                             <Edit3 size={14} />
                           </button>
                           <button
                             onClick={() => setDeletingProductId(p.id)}
                             title="Delete Product"
-                            style={{
-                              border: '1px solid #fecaca',
-                              background: '#fff5f5',
-                              borderRadius: '6px',
-                              padding: '4px 6px',
-                              cursor: 'pointer',
-                              color: '#dc2626'
-                            }}
+                            className="inline-flex cursor-pointer items-center justify-center rounded-md border border-solid border-[var(--spc-view-danger-border)] bg-[var(--spc-view-danger-bg)] px-1.5 py-1 text-[var(--spc-view-danger)] transition-opacity hover:opacity-80"
                           >
                             <Trash2 size={14} />
                           </button>
@@ -2345,7 +2019,7 @@ export default function ProductListConfig({ userCompany = '' }) {
               setPageSize(newSize);
               setCurrentPage(1);
             }}
-            style={{ borderTop: '1px solid #e2e8f0', background: '#ffffff', borderRadius: '0 0 12px 12px' }}
+            style={{ borderTop: '1px solid var(--spc-view-border)', background: 'var(--spc-view-surface)', borderRadius: '0 0 1rem 1rem' }}
           />
         </>
       )}
@@ -2353,104 +2027,55 @@ export default function ProductListConfig({ userCompany = '' }) {
 
       {/* --- ADD / EDIT PRODUCT MODAL --- */}
       {showAddEditModal && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'rgba(15, 23, 42, 0.55)',
-          backdropFilter: 'blur(3px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 10000,
-          padding: '1.5rem'
-        }}>
-          <div style={{
-            background: '#ffffff',
-            borderRadius: '14px',
-            width: '100%',
-            maxWidth: '620px',
-            maxHeight: '90vh',
-            display: 'flex',
-            flexDirection: 'column',
-            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2)',
-            overflow: 'hidden'
-          }}>
+        <div className="crm-saas-modal-backdrop z-[10000] p-4 sm:p-6">
+          <div
+            data-panel-dialog=""
+            className="crm-saas-modal flex max-h-[90vh] w-full max-w-[620px] flex-col overflow-hidden rounded-2xl border border-solid border-view-border bg-view-surface text-view-text shadow-2xl"
+          >
             {/* Modal Header */}
-            <div style={{
-              padding: '1.25rem 1.5rem',
-              borderBottom: '1px solid #e2e8f0',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              background: '#f8fafc'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                <div style={{
-                  width: '36px',
-                  height: '36px',
-                  borderRadius: '8px',
-                  background: '#eff6ff',
-                  color: '#2563eb',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}>
+            <div
+              data-panel-toolbar=""
+              className="flex items-center justify-between border-0 border-b border-solid border-view-border bg-view-raised px-6 py-5"
+            >
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--spc-view-info-bg)] text-[var(--spc-view-info)]">
                   <Package size={20} />
                 </div>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: '#0f172a' }}>
+                  <h3 className="m-0 text-[1.1rem] font-bold text-view-text">
                     {editingProduct ? 'Edit Product' : 'Add New Product'}
                   </h3>
-                  <p style={{ margin: '2px 0 0 0', fontSize: '0.775rem', color: '#64748b' }}>
+                  <p className="m-0 mt-0.5 text-[0.775rem] text-view-muted">
                     Branch allocation and catalog pricing for {effectiveCompany}
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => setShowAddEditModal(false)}
-                style={{ border: 'none', background: 'transparent', cursor: 'pointer', padding: '4px', color: '#94a3b8' }}
+                className="flex cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent p-1 text-view-muted transition-colors hover:bg-view-surface hover:text-view-text"
               >
                 <X size={20} />
               </button>
             </div>
 
             {/* Modal Form Body */}
-            <form onSubmit={handleSaveProduct} style={{ overflowY: 'auto', padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <form onSubmit={handleSaveProduct} className="flex flex-col gap-4 overflow-y-auto p-6">
               {formError && (
-                <div style={{
-                  padding: '0.65rem 0.85rem',
-                  borderRadius: '8px',
-                  background: '#fef2f2',
-                  border: '1px solid #fecaca',
-                  color: '#991b1b',
-                  fontSize: '0.825rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.5rem'
-                }}>
-                  <AlertCircle size={16} />
+                <div className="flex items-center gap-2 rounded-lg border border-solid border-[var(--spc-view-danger-border)] bg-[var(--spc-view-danger-bg)] px-3.5 py-2.5 text-[0.825rem] text-[var(--spc-view-danger)]">
+                  <AlertCircle size={16} className="shrink-0" />
                   <span>{formError}</span>
                 </div>
               )}
 
               {/* Branch Selector (Core Branch-wise Feature) */}
               <div>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
+                <label className="mb-1 block text-[0.8rem] font-semibold text-view-text">
                   Target Branch Location *
                 </label>
                 <select
+                  className="crm-saas-input box-border w-full rounded-xl border border-solid border-view-border bg-view-surface px-3 py-2 text-[0.85rem] font-medium text-view-text"
                   value={formData.branchName}
                   onChange={(e) => setFormData(prev => ({ ...prev, branchName: e.target.value }))}
-                  style={{
-                    width: '100%',
-                    padding: '0.55rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid #cbd5e1',
-                    fontSize: '0.85rem',
-                    background: '#ffffff',
-                    color: '#0f172a',
-                    fontWeight: 500
-                  }}
                 >
                   <option value="All Branches">🌐 All Branches (Universal / Workspace Default)</option>
                   {branches.map(b => (
@@ -2458,74 +2083,58 @@ export default function ProductListConfig({ userCompany = '' }) {
                       📍 {b.branch_name} ({b.branch_code || 'Office'})
                     </option>
                   ))}
+                  {formData.branchName &&
+                    formData.branchName !== 'All Branches' &&
+                    !branches.some(b => b.branch_name === formData.branchName) && (
+                      <option value={formData.branchName}>📍 {formData.branchName}</option>
+                  )}
                 </select>
-                <span style={{ fontSize: '0.725rem', color: '#64748b', marginTop: '2px', display: 'block' }}>
+                <span className="mt-0.5 block text-[0.725rem] text-view-muted">
                   Select whether this product applies across the entire company or is restricted to a specific branch.
                 </span>
               </div>
 
               {/* Product Name */}
               <div>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
+                <label className="mb-1 block text-[0.8rem] font-semibold text-view-text">
                   Product Name *
                 </label>
                 <input
+                  className="crm-saas-input box-border w-full rounded-xl border border-solid border-view-border bg-view-surface px-3 py-2 text-[0.85rem] text-view-text"
                   type="text"
                   required
                   placeholder="e.g. Rotavator – Super Series, Laser Land Leveller"
                   value={formData.name}
                   onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
-                  style={{
-                    width: '100%',
-                    padding: '0.55rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid #cbd5e1',
-                    fontSize: '0.85rem',
-                    boxSizing: 'border-box'
-                  }}
                 />
               </div>
 
               {/* SKU, Category & Sub-Category (3 cols) */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr', gap: '0.75rem' }}>
+              <div data-form-grid="" className="grid grid-cols-1 gap-3 sm:grid-cols-[1.2fr_1fr_1fr]">
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
+                  <label className="mb-1 block text-[0.8rem] font-semibold text-view-text">
                     SKU / Product Code
                   </label>
                   <input
+                    className="crm-saas-input box-border w-full rounded-xl border border-solid border-view-border bg-view-surface px-3 py-2 text-[0.85rem] tabular-nums text-view-text"
                     type="text"
                     placeholder="e.g. SWAN-ROT-01"
                     value={formData.sku}
                     onChange={(e) => setFormData(prev => ({ ...prev, sku: e.target.value }))}
-                    style={{
-                      width: '100%',
-                      padding: '0.55rem 0.75rem',
-                      borderRadius: '8px',
-                      border: '1px solid #cbd5e1',
-                      fontSize: '0.85rem',
-                      boxSizing: 'border-box'
-                    }}
                   />
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
+                  <label className="mb-1 block text-[0.8rem] font-semibold text-view-text">
                     Category
                   </label>
                   <input
+                    className="crm-saas-input box-border w-full rounded-xl border border-solid border-view-border bg-view-surface px-3 py-2 text-[0.85rem] text-view-text"
                     type="text"
                     list="product-categories-list"
                     placeholder="e.g. Implement"
                     value={formData.category}
                     onChange={(e) => setFormData(prev => ({ ...prev, category: e.target.value }))}
-                    style={{
-                      width: '100%',
-                      padding: '0.55rem 0.75rem',
-                      borderRadius: '8px',
-                      border: '1px solid #cbd5e1',
-                      fontSize: '0.85rem',
-                      boxSizing: 'border-box'
-                    }}
                   />
                   <datalist id="product-categories-list">
                     {DEFAULT_CATEGORIES.map(c => (
@@ -2535,65 +2144,44 @@ export default function ProductListConfig({ userCompany = '' }) {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
+                  <label className="mb-1 block text-[0.8rem] font-semibold text-view-text">
                     Sub-Category
                   </label>
                   <input
+                    className="crm-saas-input box-border w-full rounded-xl border border-solid border-view-border bg-view-surface px-3 py-2 text-[0.85rem] text-view-text"
                     type="text"
                     placeholder="e.g. Rotary Tiller"
                     value={formData.subCategory}
                     onChange={(e) => setFormData(prev => ({ ...prev, subCategory: e.target.value }))}
-                    style={{
-                      width: '100%',
-                      padding: '0.55rem 0.75rem',
-                      borderRadius: '8px',
-                      border: '1px solid #cbd5e1',
-                      fontSize: '0.85rem',
-                      boxSizing: 'border-box'
-                    }}
                   />
                 </div>
               </div>
 
               {/* Price, GST, and UOM (3 cols) */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr', gap: '0.75rem' }}>
+              <div data-form-grid="" className="grid grid-cols-1 gap-3 sm:grid-cols-[1.2fr_1fr_1fr]">
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
+                  <label className="mb-1 block text-[0.8rem] font-semibold text-view-text">
                     Base Price (₹)
                   </label>
                   <input
+                    className="crm-saas-input box-border w-full rounded-xl border border-solid border-view-border bg-view-surface px-3 py-2 text-[0.85rem] tabular-nums text-view-text"
                     type="number"
                     min="0"
                     step="any"
                     placeholder="0.00"
                     value={formData.price}
                     onChange={(e) => setFormData(prev => ({ ...prev, price: e.target.value }))}
-                    style={{
-                      width: '100%',
-                      padding: '0.55rem 0.75rem',
-                      borderRadius: '8px',
-                      border: '1px solid #cbd5e1',
-                      fontSize: '0.85rem',
-                      boxSizing: 'border-box'
-                    }}
                   />
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
+                  <label className="mb-1 block text-[0.8rem] font-semibold text-view-text">
                     GST %
                   </label>
                   <select
+                    className="crm-saas-input box-border w-full rounded-xl border border-solid border-view-border bg-view-surface px-3 py-2 text-[0.85rem] tabular-nums text-view-text"
                     value={formData.taxRate}
                     onChange={(e) => setFormData(prev => ({ ...prev, taxRate: e.target.value }))}
-                    style={{
-                      width: '100%',
-                      padding: '0.55rem 0.75rem',
-                      borderRadius: '8px',
-                      border: '1px solid #cbd5e1',
-                      fontSize: '0.85rem',
-                      background: '#ffffff'
-                    }}
                   >
                     {TAX_SLABS.map(tax => (
                       <option key={tax} value={tax}>{tax}%</option>
@@ -2602,45 +2190,31 @@ export default function ProductListConfig({ userCompany = '' }) {
                 </div>
 
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
-                    <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#334155' }}>
+                  <div data-panel-toolbar="" className="mb-1 flex items-center justify-between">
+                    <label className="text-[0.8rem] font-semibold text-view-text">
                       Unit (UOM)
                     </label>
                     <button
                       type="button"
                       onClick={() => setShowAddUom((v) => !v)}
-                      style={{
-                        border: 'none',
-                        background: 'transparent',
-                        color: '#2563eb',
-                        fontSize: '0.72rem',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        padding: 0
-                      }}
+                      className="cursor-pointer border-0 bg-transparent p-0 text-[0.72rem] font-bold text-[var(--spc-view-info)] hover:underline"
                     >
                       {showAddUom ? 'Close' : '+ Add UOM'}
                     </button>
                   </div>
                   <select
+                    className="crm-saas-input box-border w-full rounded-xl border border-solid border-view-border bg-view-surface px-3 py-2 text-[0.85rem] text-view-text"
                     value={formData.uom}
                     onChange={(e) => setFormData(prev => ({ ...prev, uom: e.target.value }))}
-                    style={{
-                      width: '100%',
-                      padding: '0.55rem 0.75rem',
-                      borderRadius: '8px',
-                      border: '1px solid #cbd5e1',
-                      fontSize: '0.85rem',
-                      background: '#ffffff'
-                    }}
                   >
                     {availableUomOptions.map(u => (
                       <option key={u} value={u}>{u}</option>
                     ))}
                   </select>
                   {showAddUom && (
-                    <div style={{ display: 'flex', gap: '6px', marginTop: '6px' }}>
+                    <div className="mt-1.5 flex gap-1.5">
                       <input
+                        className="crm-saas-input box-border flex-1 rounded-xl border border-solid border-[var(--spc-view-info-border)] bg-view-raised px-2.5 py-1.5 text-[0.8rem] text-view-text"
                         type="text"
                         placeholder="Custom UOM (e.g. Users/Mo, Drum)"
                         value={newUomInput}
@@ -2651,28 +2225,11 @@ export default function ProductListConfig({ userCompany = '' }) {
                             handleAddCustomUom();
                           }
                         }}
-                        style={{
-                          flex: 1,
-                          padding: '0.4rem 0.6rem',
-                          borderRadius: '6px',
-                          border: '1px solid #93c5fd',
-                          fontSize: '0.8rem',
-                          background: '#f8fafc'
-                        }}
                       />
                       <button
+                        className="crm-saas-btn-primary cursor-pointer rounded-xl border-0 bg-[var(--spc-view-action)] px-3 py-1.5 text-[0.78rem] font-bold text-white hover:bg-[var(--spc-view-action-hover)]"
                         type="button"
                         onClick={handleAddCustomUom}
-                        style={{
-                          padding: '0.4rem 0.75rem',
-                          borderRadius: '6px',
-                          border: 'none',
-                          background: '#2563eb',
-                          color: '#fff',
-                          fontSize: '0.78rem',
-                          fontWeight: 700,
-                          cursor: 'pointer'
-                        }}
                       >
                         Add
                       </button>
@@ -2682,85 +2239,55 @@ export default function ProductListConfig({ userCompany = '' }) {
               </div>
 
               {/* HSN Code & Stock Qty */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+              <div data-form-grid="" className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
+                  <label className="mb-1 block text-[0.8rem] font-semibold text-view-text">
                     HSN / SAC Code
                   </label>
                   <input
+                    className="crm-saas-input box-border w-full rounded-xl border border-solid border-view-border bg-view-surface px-3 py-2 text-[0.85rem] font-mono tabular-nums text-view-text"
                     type="text"
                     placeholder="e.g. 8432 or 843290"
                     value={formData.hsnCode}
                     onChange={(e) => setFormData(prev => ({ ...prev, hsnCode: e.target.value }))}
-                    style={{
-                      width: '100%',
-                      padding: '0.55rem 0.75rem',
-                      borderRadius: '8px',
-                      border: '1px solid #cbd5e1',
-                      fontSize: '0.85rem',
-                      boxSizing: 'border-box'
-                    }}
                   />
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
+                  <label className="mb-1 block text-[0.8rem] font-semibold text-view-text">
                     Stock / Inventory Qty
                   </label>
                   <input
+                    className="crm-saas-input box-border w-full rounded-xl border border-solid border-view-border bg-view-surface px-3 py-2 text-[0.85rem] tabular-nums text-view-text"
                     type="number"
                     min="0"
                     placeholder="0"
                     value={formData.stockQuantity}
                     onChange={(e) => setFormData(prev => ({ ...prev, stockQuantity: e.target.value }))}
-                    style={{
-                      width: '100%',
-                      padding: '0.55rem 0.75rem',
-                      borderRadius: '8px',
-                      border: '1px solid #cbd5e1',
-                      fontSize: '0.85rem',
-                      boxSizing: 'border-box'
-                    }}
                   />
                 </div>
               </div>
 
               {/* Coverage & Warranty Specification */}
-              <div style={{
-                padding: '0.85rem 1rem',
-                background: '#f8fafc',
-                borderRadius: '10px',
-                border: '1px solid #e2e8f0',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.75rem'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <div style={{ fontSize: '0.825rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <ShieldCheck size={16} color="#2563eb" />
+              <div className="flex flex-col gap-3 rounded-xl border border-solid border-view-border bg-view-raised px-4 py-3.5">
+                <div data-panel-toolbar="" className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-[0.825rem] font-bold text-view-text">
+                    <ShieldCheck size={16} className="shrink-0 text-[var(--spc-view-info)]" />
                     Coverage & Warranty
                   </div>
-                  <span style={{ fontSize: '0.72rem', color: '#64748b' }}>Warranty / Guarantee policies</span>
+                  <span className="text-[0.72rem] text-view-muted">Warranty / Guarantee policies</span>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                <div data-form-grid="" className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   {/* Coverage Type */}
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
+                    <label className="mb-1 block text-[0.8rem] font-semibold text-view-text">
                       Coverage Type
                     </label>
                     <select
+                      className="crm-saas-input box-border w-full rounded-xl border border-solid border-view-border bg-view-surface px-3 py-2 text-[0.85rem] text-view-text"
                       value={formData.coverageType}
                       onChange={(e) => setFormData(prev => ({ ...prev, coverageType: e.target.value }))}
-                      style={{
-                        width: '100%',
-                        padding: '0.55rem 0.75rem',
-                        borderRadius: '8px',
-                        border: '1px solid #cbd5e1',
-                        fontSize: '0.85rem',
-                        background: '#ffffff',
-                        boxSizing: 'border-box'
-                      }}
                     >
                       {COVERAGE_TYPE_OPTIONS.map(opt => (
                         <option key={opt} value={opt}>{opt}</option>
@@ -2770,12 +2297,15 @@ export default function ProductListConfig({ userCompany = '' }) {
 
                   {/* Coverage Period & Duration */}
                   <div>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
-                      <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#334155' }}>
+                    <div data-panel-toolbar="" className="mb-1 flex flex-wrap items-center justify-between gap-1">
+                      <label className="text-[0.8rem] font-semibold text-view-text">
                         Coverage Period &amp; Duration
                       </label>
                       {/* Duration Selector Toggle (Days / Months / Years) */}
-                      <div style={{ display: 'inline-flex', background: '#e2e8f0', borderRadius: '6px', padding: '2px', gap: '2px' }} title="Coverage Duration">
+                      <div
+                        className="crm-saas-pill-track inline-flex gap-0.5 rounded-md border border-solid border-view-border bg-view-surface p-0.5"
+                        title="Coverage Duration"
+                      >
                         {COVERAGE_UNIT_OPTIONS.map(unit => {
                           const isActive = (formData.coveragePeriodUnit || 'Months') === unit;
                           return (
@@ -2789,18 +2319,13 @@ export default function ProductListConfig({ userCompany = '' }) {
                                   coveragePeriod: unit === 'Days' && (Number(prev.coveragePeriod) > 365 || Number(prev.coveragePeriod) === 12) ? 10 : prev.coveragePeriod
                                 }));
                               }}
-                              style={{
-                                border: 'none',
-                                padding: '2px 7px',
-                                borderRadius: '4px',
-                                fontSize: '0.72rem',
-                                fontWeight: isActive ? 700 : 500,
-                                background: isActive ? '#ffffff' : 'transparent',
-                                color: isActive ? (unit === 'Days' ? '#d97706' : '#2563eb') : '#64748b',
-                                cursor: 'pointer',
-                                boxShadow: isActive ? '0 1px 3px rgba(0,0,0,0.12)' : 'none',
-                                transition: 'all 0.15s ease'
-                              }}
+                              className={`cursor-pointer rounded border-0 px-2 py-0.5 text-[0.72rem] transition-all ${
+                                isActive
+                                  ? unit === 'Days'
+                                    ? 'bg-[var(--spc-view-warning-bg)] font-bold text-[var(--spc-view-warning)] shadow-sm'
+                                    : 'bg-[var(--spc-view-info-bg)] font-bold text-[var(--spc-view-info)] shadow-sm'
+                                  : 'bg-transparent font-medium text-view-muted hover:text-view-text'
+                              }`}
                             >
                               {unit}
                             </button>
@@ -2809,21 +2334,14 @@ export default function ProductListConfig({ userCompany = '' }) {
                       </div>
                     </div>
 
-                    <div style={{ position: 'relative' }}>
+                    <div className="relative">
                       <input
+                        className="crm-saas-input box-border w-full rounded-xl border border-solid border-view-border bg-view-surface px-3 py-2 text-[0.85rem] tabular-nums text-view-text"
                         type="number"
                         min="0"
                         placeholder={formData.coveragePeriodUnit === 'Days' ? 'e.g. 7, 10, 15, 45, 100' : 'e.g. 12'}
                         value={formData.coveragePeriod}
                         onChange={(e) => setFormData(prev => ({ ...prev, coveragePeriod: e.target.value }))}
-                        style={{
-                          width: '100%',
-                          padding: '0.55rem 0.75rem',
-                          borderRadius: '8px',
-                          border: '1px solid #cbd5e1',
-                          fontSize: '0.85rem',
-                          boxSizing: 'border-box'
-                        }}
                       />
                     </div>
                   </div>
@@ -2831,10 +2349,10 @@ export default function ProductListConfig({ userCompany = '' }) {
 
                 {/* Quick Selection Buttons for Coverage Period (Dynamic by Days / Months / Years) */}
                 <div>
-                  <div style={{ fontSize: '0.725rem', color: '#64748b', marginBottom: '5px', fontWeight: 500 }}>
+                  <div className="mb-1.5 text-[0.725rem] font-medium text-view-muted">
                     Quick Select {formData.coveragePeriodUnit || 'Months'} (Click to apply):
                   </div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
+                  <div className="flex flex-wrap gap-1.5">
                     {(COVERAGE_PERIOD_PRESETS_BY_UNIT[formData.coveragePeriodUnit || 'Months'] || COVERAGE_PERIOD_PRESETS_BY_UNIT.Months).map(preset => {
                       const isSelected = Number(formData.coveragePeriod) === preset.value;
                       const isDays = (formData.coveragePeriodUnit || 'Months') === 'Days';
@@ -2843,17 +2361,13 @@ export default function ProductListConfig({ userCompany = '' }) {
                           key={preset.label}
                           type="button"
                           onClick={() => setFormData(prev => ({ ...prev, coveragePeriod: preset.value }))}
-                          style={{
-                            padding: '3px 8px',
-                            borderRadius: '6px',
-                            fontSize: '0.74rem',
-                            fontWeight: isSelected ? 700 : 500,
-                            border: `1px solid ${isSelected ? (isDays ? '#d97706' : '#2563eb') : '#cbd5e1'}`,
-                            background: isSelected ? (isDays ? '#d97706' : '#2563eb') : '#ffffff',
-                            color: isSelected ? '#ffffff' : '#334155',
-                            cursor: 'pointer',
-                            transition: 'all 0.15s ease'
-                          }}
+                          className={`cursor-pointer rounded-md border border-solid px-2 py-0.5 text-[0.74rem] tabular-nums transition-all ${
+                            isSelected
+                              ? isDays
+                                ? 'border-amber-600 bg-amber-600 font-bold text-white'
+                                : 'border-accent bg-accent font-bold text-white'
+                              : 'border-view-border bg-view-surface font-medium text-view-text hover:bg-view-raised'
+                          }`}
                         >
                           {preset.label}
                         </button>
@@ -2864,110 +2378,63 @@ export default function ProductListConfig({ userCompany = '' }) {
 
                 {/* Coverage Terms */}
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
+                  <label className="mb-1 block text-[0.8rem] font-semibold text-view-text">
                     Coverage Terms
                   </label>
                   <input
+                    className="crm-saas-input box-border w-full rounded-xl border border-solid border-view-border bg-view-surface px-3 py-2 text-[0.85rem] text-view-text"
                     type="text"
                     placeholder="e.g. Manufacturing Defects Only"
                     value={formData.coverageTerms}
                     onChange={(e) => setFormData(prev => ({ ...prev, coverageTerms: e.target.value }))}
-                    style={{
-                      width: '100%',
-                      padding: '0.55rem 0.75rem',
-                      borderRadius: '8px',
-                      border: '1px solid #cbd5e1',
-                      fontSize: '0.85rem',
-                      boxSizing: 'border-box'
-                    }}
                   />
                 </div>
               </div>
 
               {/* Description */}
               <div>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
+                <label className="mb-1 block text-[0.8rem] font-semibold text-view-text">
                   Specifications / Description
                 </label>
                 <textarea
+                  className="crm-saas-input box-border w-full rounded-xl border border-solid border-view-border bg-view-surface px-3 py-2 font-[inherit] text-[0.85rem] text-view-text"
                   rows={2}
                   placeholder="Key features, specifications, compatibility..."
                   value={formData.description}
                   onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
-                  style={{
-                    width: '100%',
-                    padding: '0.55rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid #cbd5e1',
-                    fontSize: '0.85rem',
-                    boxSizing: 'border-box',
-                    fontFamily: 'inherit'
-                  }}
                 />
               </div>
 
               {/* Active Toggle */}
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '0.75rem',
-                background: '#f8fafc',
-                borderRadius: '8px',
-                border: '1px solid #e2e8f0'
-              }}>
+              <div
+                data-panel-toolbar=""
+                className="flex items-center justify-between rounded-lg border border-solid border-view-border bg-view-raised p-3"
+              >
                 <div>
-                  <div style={{ fontSize: '0.825rem', fontWeight: 600, color: '#0f172a' }}>Active Status</div>
-                  <div style={{ fontSize: '0.725rem', color: '#64748b' }}>Inactive products won&apos;t appear in order booking queues.</div>
+                  <div className="text-[0.825rem] font-semibold text-view-text">Active Status</div>
+                  <div className="text-[0.725rem] text-view-muted">Inactive products won&apos;t appear in order booking queues.</div>
                 </div>
                 <input
                   type="checkbox"
                   checked={formData.isActive}
                   onChange={(e) => setFormData(prev => ({ ...prev, isActive: e.target.checked }))}
-                  style={{ width: '18px', height: '18px', cursor: 'pointer' }}
+                  className="h-[18px] w-[18px] cursor-pointer border border-solid border-view-border accent-accent"
                 />
               </div>
 
               {/* Footer Buttons */}
-              <div style={{
-                display: 'flex',
-                justifyContent: 'flex-end',
-                gap: '0.75rem',
-                marginTop: '0.5rem',
-                paddingTop: '0.75rem',
-                borderTop: '1px solid #e2e8f0'
-              }}>
+              <div className="mt-2 flex justify-end gap-3 border-0 border-t border-solid border-view-border pt-3">
                 <button
                   type="button"
                   onClick={() => setShowAddEditModal(false)}
-                  style={{
-                    padding: '0.55rem 1.15rem',
-                    borderRadius: '8px',
-                    border: '1px solid #cbd5e1',
-                    background: '#ffffff',
-                    color: '#475569',
-                    fontSize: '0.825rem',
-                    fontWeight: 600,
-                    cursor: 'pointer'
-                  }}
+                  className="crm-saas-btn-secondary cursor-pointer rounded-lg border border-solid border-view-border bg-view-surface px-4.5 py-2 text-[0.825rem] font-semibold text-view-muted transition-colors hover:bg-view-raised hover:text-view-text"
                 >
                   Cancel
                 </button>
                 <button
+                  className="crm-saas-btn-primary cursor-pointer rounded-xl border-0 bg-[var(--spc-view-action)] px-5.5 py-2 text-[0.825rem] font-semibold text-white shadow-sm transition-all hover:bg-[var(--spc-view-action-hover)] disabled:cursor-not-allowed disabled:opacity-70"
                   type="submit"
                   disabled={savingProduct}
-                  style={{
-                    padding: '0.55rem 1.35rem',
-                    borderRadius: '8px',
-                    border: 'none',
-                    background: '#2563eb',
-                    color: '#ffffff',
-                    fontSize: '0.825rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    boxShadow: '0 2px 6px rgba(37, 99, 235, 0.3)',
-                    opacity: savingProduct ? 0.7 : 1
-                  }}
                 >
                   {savingProduct ? 'Saving...' : editingProduct ? 'Update Product' : 'Create Product'}
                 </button>
@@ -2979,47 +2446,27 @@ export default function ProductListConfig({ userCompany = '' }) {
 
       {/* --- CSV IMPORT MODAL --- */}
       {showImportModal && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'rgba(15, 23, 42, 0.55)',
-          backdropFilter: 'blur(3px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 10000,
-          padding: '1.5rem'
-        }}>
-          <div style={{
-            background: '#ffffff',
-            borderRadius: '14px',
-            width: '100%',
-            maxWidth: parsedItems.length > 0 ? '920px' : '640px',
-            maxHeight: '92vh',
-            display: 'flex',
-            flexDirection: 'column',
-            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2)',
-            overflow: 'hidden',
-            transition: 'max-width 0.2s ease'
-          }}>
+        <div className="crm-saas-modal-backdrop z-[10000] p-4 sm:p-6">
+          <div
+            data-panel-dialog=""
+            className={`crm-saas-modal flex max-h-[92vh] w-full flex-col overflow-hidden rounded-2xl border border-solid border-view-border bg-view-surface text-view-text shadow-2xl transition-[max-width] duration-200 ${
+              parsedItems.length > 0 ? 'max-w-[920px]' : 'max-w-[640px]'
+            }`}
+          >
             {/* Modal Header */}
-            <div style={{
-              padding: '1.25rem 1.5rem',
-              borderBottom: '1px solid #e2e8f0',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              background: '#f8fafc'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                <FileSpreadsheet size={22} color="#2563eb" />
+            <div
+              data-panel-toolbar=""
+              className="flex items-center justify-between border-0 border-b border-solid border-view-border bg-view-raised px-6 py-5"
+            >
+              <div className="flex items-center gap-2.5">
+                <FileSpreadsheet size={22} className="shrink-0 text-[var(--spc-view-info)]" />
                 <div>
-                  <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#0f172a' }}>
+                  <h3 className="m-0 text-[1.05rem] font-bold text-view-text">
                     {parsedItems.length > 0
                       ? `Pre-Import Product Preview (${parsedItems.length} Records)`
                       : 'Bulk Import Products (CSV / Excel)'}
                   </h3>
-                  <p style={{ margin: '2px 0 0 0', fontSize: '0.75rem', color: '#64748b' }}>
+                  <p className="m-0 mt-0.5 text-xs text-view-muted">
                     {parsedItems.length > 0
                       ? `Review parsed items below before confirming upload for ${effectiveCompany}`
                       : `Upload or paste formatted product CSV or Excel (.xlsx) for ${effectiveCompany}`}
@@ -3028,118 +2475,68 @@ export default function ProductListConfig({ userCompany = '' }) {
               </div>
               <button
                 onClick={handleCloseImportModal}
-                style={{ border: 'none', background: 'transparent', cursor: 'pointer', padding: '4px', color: '#94a3b8' }}
+                className="flex cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent p-1 text-view-muted transition-colors hover:bg-view-surface hover:text-view-text"
               >
                 <X size={20} />
               </button>
             </div>
 
             {/* Modal Content Scrollable */}
-            <div style={{ padding: '1.25rem 1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem', overflowY: 'auto' }}>
-              
+            <div className="flex flex-col gap-4 overflow-y-auto px-6 py-5">
               {/* STEP 1: UPLOAD / PASTE FORM (When no products are parsed yet) */}
               {parsedItems.length === 0 && (
                 <>
-                  {/* Sample Template Download Card with Dropdown */}
-                  <div style={{
-                    padding: '0.85rem 1rem',
-                    borderRadius: '10px',
-                    background: '#eff6ff',
-                    border: '1px solid #bfdbfe',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '0.75rem',
-                    flexWrap: 'wrap'
-                  }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                      <Info size={20} color="#2563eb" style={{ flexShrink: 0 }} />
+                  {/* Sample Template Download Card */}
+                  <div
+                    data-panel-toolbar=""
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-solid border-[var(--spc-view-info-border)] bg-[var(--spc-view-info-bg)] px-4 py-3.5"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <Info size={20} className="shrink-0 text-[var(--spc-view-info)]" />
                       <div>
-                        <div style={{ fontSize: '0.825rem', fontWeight: 600, color: '#1e3a8a' }}>
+                        <div className="text-[0.825rem] font-semibold text-view-text">
                           Need the Sample Product Template?
                         </div>
-                        <div style={{ fontSize: '0.735rem', color: '#3b82f6' }}>
+                        <div className="text-[0.735rem] text-[var(--spc-view-info)]">
                           Download pre-formatted sample Excel or CSV with required columns
                         </div>
                       </div>
                     </div>
 
                     {/* Direct 1-Click Sample Template Buttons */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                    <div className="flex flex-wrap items-center gap-2.5">
                       <button
                         type="button"
                         onClick={handleDownloadSampleExcel}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.45rem',
-                          padding: '0.5rem 0.95rem',
-                          borderRadius: '8px',
-                          border: '1.5px solid #16a34a',
-                          background: '#f0fdf4',
-                          color: '#15803d',
-                          fontSize: '0.8rem',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                          whiteSpace: 'nowrap',
-                          boxShadow: '0 1px 3px rgba(22, 163, 74, 0.15)',
-                          transition: 'all 0.15s ease'
-                        }}
-                        onMouseEnter={(e) => { e.currentTarget.style.background = '#dcfce7'; }}
-                        onMouseLeave={(e) => { e.currentTarget.style.background = '#f0fdf4'; }}
+                        className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-solid border-[var(--spc-view-success-border)] bg-[var(--spc-view-success-bg)] px-3.5 py-2 text-[0.8rem] font-bold text-[var(--spc-view-success)] shadow-xs transition-opacity hover:opacity-85"
                         title="Download sample Excel template with built-in Dropdown menus"
                       >
-                        <FileSpreadsheet size={16} color="#16a34a" />
+                        <FileSpreadsheet size={16} className="shrink-0 text-[var(--spc-view-success)]" />
                         <span>Download Sample Excel (.xlsx) [With Dropdowns]</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={handleDownloadSampleCsv}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.45rem',
-                          padding: '0.5rem 0.85rem',
-                          borderRadius: '8px',
-                          border: '1px solid #cbd5e1',
-                          background: '#ffffff',
-                          color: '#475569',
-                          fontSize: '0.785rem',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                          whiteSpace: 'nowrap',
-                          boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
-                          transition: 'all 0.15s ease'
-                        }}
-                        onMouseEnter={(e) => { e.currentTarget.style.background = '#f8fafc'; }}
-                        onMouseLeave={(e) => { e.currentTarget.style.background = '#ffffff'; }}
+                        className="crm-saas-btn-secondary inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-solid border-view-border bg-view-surface px-3.5 py-2 text-[0.785rem] font-semibold text-view-muted shadow-xs transition-colors hover:bg-view-raised hover:text-view-text"
                         title="Download sample CSV template"
                       >
-                        <FileText size={15} color="#64748b" />
+                        <FileText size={15} className="shrink-0 text-view-muted" />
                         <span>Download CSV (.csv)</span>
                       </button>
                     </div>
                   </div>
 
                   {/* Dual Fallback Dropdowns: Branch & Category */}
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                  <div data-form-grid="" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
+                      <label className="mb-1 block text-[0.8rem] font-semibold text-view-text">
                         Default Branch for Imported Products
                       </label>
                       <select
+                        className="crm-saas-input box-border w-full rounded-xl border border-solid border-view-border bg-view-surface px-3 py-2 text-[0.825rem] text-view-text"
                         value={importBranch}
                         onChange={(e) => setImportBranch(e.target.value)}
-                        style={{
-                          width: '100%',
-                          padding: '0.55rem 0.75rem',
-                          borderRadius: '8px',
-                          border: '1px solid #cbd5e1',
-                          fontSize: '0.825rem',
-                          background: '#ffffff',
-                          color: '#0f172a'
-                        }}
                       >
                         <option value="All Branches">🌐 All Branches (Universal)</option>
                         {branches.map(b => (
@@ -3151,21 +2548,13 @@ export default function ProductListConfig({ userCompany = '' }) {
                     </div>
 
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
+                      <label className="mb-1 block text-[0.8rem] font-semibold text-view-text">
                         Default Category for Imported Products
                       </label>
                       <select
+                        className="crm-saas-input box-border w-full rounded-xl border border-solid border-view-border bg-view-surface px-3 py-2 text-[0.825rem] text-view-text"
                         value={importCategory}
                         onChange={(e) => setImportCategory(e.target.value)}
-                        style={{
-                          width: '100%',
-                          padding: '0.55rem 0.75rem',
-                          borderRadius: '8px',
-                          border: '1px solid #cbd5e1',
-                          fontSize: '0.825rem',
-                          background: '#ffffff',
-                          color: '#0f172a'
-                        }}
                       >
                         {DEFAULT_CATEGORIES.map(cat => (
                           <option key={cat} value={cat}>📁 {cat}</option>
@@ -3173,34 +2562,21 @@ export default function ProductListConfig({ userCompany = '' }) {
                       </select>
                     </div>
                   </div>
-                  <span style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '-0.4rem', display: 'block' }}>
+                  <span className="-mt-1.5 block text-[0.72rem] text-view-muted">
                     Applied automatically as defaults if a product row does not specify branch or category.
                   </span>
 
                   {/* Import Mode Tabs */}
                   <div>
-                    <div style={{
-                      display: 'flex',
-                      gap: '0.5rem',
-                      borderBottom: '1px solid #e2e8f0',
-                      paddingBottom: '0.5rem'
-                    }}>
+                    <div className="flex gap-2 border-0 border-b border-solid border-view-border pb-2">
                       <button
                         type="button"
                         onClick={() => setImportMode('file')}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.4rem',
-                          padding: '0.45rem 0.85rem',
-                          borderRadius: '6px',
-                          border: 'none',
-                          background: importMode === 'file' ? '#eff6ff' : 'transparent',
-                          color: importMode === 'file' ? '#2563eb' : '#64748b',
-                          fontSize: '0.8rem',
-                          fontWeight: importMode === 'file' ? 700 : 500,
-                          cursor: 'pointer'
-                        }}
+                        className={`flex cursor-pointer items-center gap-1.5 rounded-md border-0 px-3.5 py-1.5 text-[0.8rem] transition-colors ${
+                          importMode === 'file'
+                            ? 'bg-[var(--spc-view-info-bg)] font-bold text-[var(--spc-view-info)]'
+                            : 'bg-transparent font-medium text-view-muted hover:bg-view-raised hover:text-view-text'
+                        }`}
                       >
                         <Upload size={14} />
                         <span>Upload File (Excel / CSV)</span>
@@ -3208,19 +2584,11 @@ export default function ProductListConfig({ userCompany = '' }) {
                       <button
                         type="button"
                         onClick={() => setImportMode('text')}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.4rem',
-                          padding: '0.45rem 0.85rem',
-                          borderRadius: '6px',
-                          border: 'none',
-                          background: importMode === 'text' ? '#eff6ff' : 'transparent',
-                          color: importMode === 'text' ? '#2563eb' : '#64748b',
-                          fontSize: '0.8rem',
-                          fontWeight: importMode === 'text' ? 700 : 500,
-                          cursor: 'pointer'
-                        }}
+                        className={`flex cursor-pointer items-center gap-1.5 rounded-md border-0 px-3.5 py-1.5 text-[0.8rem] transition-colors ${
+                          importMode === 'text'
+                            ? 'bg-[var(--spc-view-info-bg)] font-bold text-[var(--spc-view-info)]'
+                            : 'bg-transparent font-medium text-view-muted hover:bg-view-raised hover:text-view-text'
+                        }`}
                       >
                         <FileText size={14} />
                         <span>Paste Raw CSV</span>
@@ -3236,7 +2604,7 @@ export default function ProductListConfig({ userCompany = '' }) {
                         ref={fileInputRef}
                         accept=".csv,.xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"
                         onChange={handleFileChange}
-                        style={{ display: 'none' }}
+                        className="hidden border-0"
                       />
 
                       <div
@@ -3244,21 +2612,22 @@ export default function ProductListConfig({ userCompany = '' }) {
                         onDragLeave={handleDragLeave}
                         onDrop={handleDrop}
                         onClick={() => fileInputRef.current?.click()}
-                        style={{
-                          border: isDragging ? '2px dashed #2563eb' : '2px dashed #cbd5e1',
-                          borderRadius: '12px',
-                          padding: '2rem 1.5rem',
-                          textAlign: 'center',
-                          backgroundColor: isDragging ? '#eff6ff' : '#f8fafc',
-                          cursor: 'pointer',
-                          transition: 'all 0.15s ease'
-                        }}
+                        className={`cursor-pointer rounded-xl border-2 border-dashed px-6 py-8 text-center transition-all ${
+                          isDragging
+                            ? 'border-accent bg-[var(--spc-view-info-bg)]'
+                            : 'border-line-strong bg-view-raised hover:border-accent/60'
+                        }`}
                       >
-                        <FileUp size={38} color={isDragging ? '#2563eb' : '#64748b'} style={{ margin: '0 auto 0.6rem auto' }} />
-                        <div style={{ fontSize: '0.875rem', fontWeight: 600, color: '#1e293b', marginBottom: '0.25rem' }}>
+                        <FileUp
+                          size={38}
+                          className={`mx-auto mb-2.5 block ${
+                            isDragging ? 'text-[var(--spc-view-info)]' : 'text-view-muted'
+                          }`}
+                        />
+                        <div className="mb-1 text-sm font-semibold text-view-text">
                           Click to Choose File or Drag & Drop
                         </div>
-                        <div style={{ fontSize: '0.75rem', color: '#64748b', marginBottom: '0.85rem' }}>
+                        <div className="mb-3.5 text-xs text-view-muted">
                           Supports Excel (.xlsx, .xls) and CSV (.csv) files
                         </div>
                         <button
@@ -3267,17 +2636,7 @@ export default function ProductListConfig({ userCompany = '' }) {
                             e.stopPropagation();
                             fileInputRef.current?.click();
                           }}
-                          style={{
-                            padding: '0.5rem 1.25rem',
-                            borderRadius: '7px',
-                            backgroundColor: '#ffffff',
-                            border: '1px solid #cbd5e1',
-                            color: '#334155',
-                            fontSize: '0.8rem',
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                            boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
-                          }}
+                          className="crm-saas-btn-secondary cursor-pointer rounded-lg border border-solid border-view-border bg-view-surface px-5 py-2 text-[0.8rem] font-semibold text-view-text shadow-xs transition-colors hover:bg-view-raised"
                         >
                           Choose Excel / CSV File
                         </button>
@@ -3288,8 +2647,8 @@ export default function ProductListConfig({ userCompany = '' }) {
                   {/* Mode 2: Raw CSV Text */}
                   {importMode === 'text' && (
                     <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                        <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#334155' }}>
+                      <div data-panel-toolbar="" className="mb-1 flex items-center justify-between">
+                        <label className="text-[0.8rem] font-semibold text-view-text">
                           Paste CSV Data (Include Header)
                         </label>
                         <button
@@ -3297,50 +2656,23 @@ export default function ProductListConfig({ userCompany = '' }) {
                           onClick={() => {
                             setImportText(`Name,SKU,Branch,Category,Sub-Category,Price,Tax Rate %,HSN Code,Stock Qty,Min Order Qty,UOM,Description\nRotavator – Super Series,SWAN-ROTA-01,All Branches,Implement,Rotary Tiller,115000,18,8432,15,1,Units,Heavy duty super series rotavator\nLaser Land Leveller,SWAN-LLL-02,NSMLR,Land Leveller,Dual Slope,325000,18,8432,8,1,Units,Dual slope transmitter receiver system\nGenuine Blade 28T,SWAN-BLD-28,All Branches,Spare Part,Rotary Blades,650,18,843290,200,10,Pcs,High carbon boron steel blades`);
                           }}
-                          style={{
-                            border: 'none',
-                            background: 'none',
-                            color: '#2563eb',
-                            fontSize: '0.75rem',
-                            cursor: 'pointer',
-                            fontWeight: 600
-                          }}
+                          className="cursor-pointer border-0 bg-transparent text-xs font-semibold text-[var(--spc-view-info)] hover:underline"
                         >
                           Paste Sample Template
                         </button>
                       </div>
                       <textarea
+                        className="crm-saas-input box-border w-full rounded-xl border border-solid border-view-border bg-view-surface p-2.5 font-mono text-[0.8rem] text-view-text"
                         rows={6}
                         placeholder="Name,SKU,Branch,Category,Sub-Category,Price,Tax Rate %,HSN Code,Stock Qty,Min Order Qty,UOM,Description&#10;Rotavator,SWAN-01,All Branches,Implement,Rotary Tiller,85000,18,8432,10,1,Units,Sample item"
                         value={importText}
                         onChange={(e) => setImportText(e.target.value)}
-                        style={{
-                          width: '100%',
-                          padding: '0.65rem',
-                          borderRadius: '8px',
-                          border: '1px solid #cbd5e1',
-                          fontSize: '0.8rem',
-                          fontFamily: 'monospace',
-                          boxSizing: 'border-box'
-                        }}
                       />
-                      <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.5rem' }}>
+                      <div className="mt-2 flex justify-end">
                         <button
+                          className="crm-saas-btn-primary inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-0 bg-[var(--spc-view-action)] px-4 py-1.5 text-[0.785rem] font-semibold text-white transition-all hover:bg-[var(--spc-view-action-hover)]"
                           type="button"
                           onClick={handleParseRawText}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '0.35rem',
-                            padding: '0.45rem 1rem',
-                            borderRadius: '7px',
-                            background: '#2563eb',
-                            color: '#ffffff',
-                            fontSize: '0.785rem',
-                            fontWeight: 600,
-                            border: 'none',
-                            cursor: 'pointer'
-                          }}
                         >
                           <Eye size={14} />
                           <span>Preview &amp; Validate Products</span>
@@ -3353,61 +2685,43 @@ export default function ProductListConfig({ userCompany = '' }) {
 
               {/* STEP 2: PREVIEW TABLE & CONFIRM UPLOAD (When products are parsed) */}
               {parsedItems.length > 0 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-                  
+                <div className="flex flex-col gap-3.5">
                   {/* Top Bar: Source file name & filter pills */}
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    flexWrap: 'wrap',
-                    gap: '0.6rem',
-                    padding: '0.65rem 0.85rem',
-                    background: '#f8fafc',
-                    borderRadius: '8px',
-                    border: '1px solid #e2e8f0'
-                  }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 600, fontSize: '0.825rem', color: '#0f172a' }}>
-                        <FileSpreadsheet size={16} color="#16a34a" />
+                  <div
+                    data-panel-toolbar=""
+                    className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-solid border-view-border bg-view-raised px-3.5 py-2.5"
+                  >
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <div className="flex items-center gap-1.5 text-[0.825rem] font-semibold text-view-text">
+                        <FileSpreadsheet size={16} className="shrink-0 text-[var(--spc-view-success)]" />
                         <span>{importFile ? importFile.name : 'Pasted CSV Data'}</span>
                         {importFile && (
-                          <span style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 400 }}>
+                          <span className="text-[0.72rem] font-normal tabular-nums text-view-muted">
                             ({(importFile.size / 1024).toFixed(1)} KB)
                           </span>
                         )}
                       </div>
 
-                      <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center' }}>
+                      <div className="flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => setPreviewFilter('ALL')}
-                          style={{
-                            padding: '0.25rem 0.6rem',
-                            borderRadius: '5px',
-                            fontSize: '0.735rem',
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                            border: previewFilter === 'ALL' ? '1px solid #2563eb' : '1px solid #cbd5e1',
-                            background: previewFilter === 'ALL' ? '#eff6ff' : '#ffffff',
-                            color: previewFilter === 'ALL' ? '#2563eb' : '#475569'
-                          }}
+                          className={`cursor-pointer rounded-md border border-solid px-2.5 py-1 text-[0.735rem] font-semibold tabular-nums transition-colors ${
+                            previewFilter === 'ALL'
+                              ? 'border-[var(--spc-view-info-border)] bg-[var(--spc-view-info-bg)] text-[var(--spc-view-info)]'
+                              : 'border-view-border bg-view-surface text-view-muted hover:text-view-text'
+                          }`}
                         >
                           All ({parsedItems.length})
                         </button>
                         <button
                           type="button"
                           onClick={() => setPreviewFilter('VALID')}
-                          style={{
-                            padding: '0.25rem 0.6rem',
-                            borderRadius: '5px',
-                            fontSize: '0.735rem',
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                            border: previewFilter === 'VALID' ? '1px solid #16a34a' : '1px solid #cbd5e1',
-                            background: previewFilter === 'VALID' ? '#f0fdf4' : '#ffffff',
-                            color: previewFilter === 'VALID' ? '#16a34a' : '#475569'
-                          }}
+                          className={`cursor-pointer rounded-md border border-solid px-2.5 py-1 text-[0.735rem] font-semibold tabular-nums transition-colors ${
+                            previewFilter === 'VALID'
+                              ? 'border-[var(--spc-view-success-border)] bg-[var(--spc-view-success-bg)] text-[var(--spc-view-success)]'
+                              : 'border-view-border bg-view-surface text-view-muted hover:text-view-text'
+                          }`}
                         >
                           ✓ Ready ({previewValidCount})
                         </button>
@@ -3415,16 +2729,11 @@ export default function ProductListConfig({ userCompany = '' }) {
                           <button
                             type="button"
                             onClick={() => setPreviewFilter('ISSUES')}
-                            style={{
-                              padding: '0.25rem 0.6rem',
-                              borderRadius: '5px',
-                              fontSize: '0.735rem',
-                              fontWeight: 600,
-                              cursor: 'pointer',
-                              border: previewFilter === 'ISSUES' ? '1px solid #dc2626' : '1px solid #fca5a5',
-                              background: previewFilter === 'ISSUES' ? '#fef2f2' : '#ffffff',
-                              color: '#dc2626'
-                            }}
+                            className={`cursor-pointer rounded-md border border-solid px-2.5 py-1 text-[0.735rem] font-semibold tabular-nums transition-colors ${
+                              previewFilter === 'ISSUES'
+                                ? 'border-[var(--spc-view-danger-border)] bg-[var(--spc-view-danger-bg)] text-[var(--spc-view-danger)]'
+                                : 'border-[var(--spc-view-danger-border)] bg-view-surface text-[var(--spc-view-danger)]'
+                            }`}
                           >
                             ⚠️ Issues ({previewIssuesCount})
                           </button>
@@ -3440,174 +2749,138 @@ export default function ProductListConfig({ userCompany = '' }) {
                         setImportResult(null);
                         if (fileInputRef.current) fileInputRef.current.value = '';
                       }}
-                      style={{
-                        padding: '0.35rem 0.75rem',
-                        borderRadius: '6px',
-                        border: '1px solid #cbd5e1',
-                        background: '#ffffff',
-                        color: '#475569',
-                        fontSize: '0.75rem',
-                        fontWeight: 600,
-                        cursor: 'pointer'
-                      }}
+                      className="crm-saas-btn-secondary cursor-pointer rounded-md border border-solid border-view-border bg-view-surface px-3 py-1.5 text-xs font-semibold text-view-muted transition-colors hover:bg-view-raised hover:text-view-text"
                     >
                       Change File
                     </button>
                   </div>
 
                   {/* Quick Search in Preview */}
-                  <div style={{ position: 'relative' }}>
-                    <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+                  <div className="relative">
+                    <Search
+                      size={14}
+                      className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-view-muted"
+                    />
                     <input
+                      className="crm-saas-input box-border w-full rounded-xl border border-solid border-view-border bg-view-surface px-8 py-1.5 text-[0.8rem] text-view-text"
                       type="text"
                       placeholder="Search preview by name, SKU, branch, or category..."
                       value={previewSearch}
                       onChange={(e) => setPreviewSearch(e.target.value)}
-                      style={{
-                        width: '100%',
-                        padding: '0.45rem 2rem 0.45rem 2rem',
-                        borderRadius: '7px',
-                        border: '1px solid #cbd5e1',
-                        fontSize: '0.8rem',
-                        background: '#ffffff',
-                        boxSizing: 'border-box'
-                      }}
                     />
                     {previewSearch && (
                       <X
                         size={14}
                         onClick={() => setPreviewSearch('')}
-                        style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', cursor: 'pointer' }}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer text-view-muted hover:text-view-text"
                       />
                     )}
                   </div>
 
                   {/* Interactive Preview Table with Frozen Sticky Header */}
-                  <div style={{
-                    maxHeight: '340px',
-                    overflow: 'auto',
-                    border: '1px solid #e2e8f0',
-                    borderRadius: '8px',
-                    background: '#ffffff'
-                  }}>
-                    <table style={{ width: '100%', borderCollapse: 'separate', borderSpacing: 0, fontSize: '0.785rem', textAlign: 'left' }}>
-                      <thead style={{ position: 'sticky', top: 0, zIndex: 10, background: '#f8fafc' }}>
-                        <tr style={{ background: '#f8fafc', color: '#475569', borderBottom: '1px solid #e2e8f0' }}>
-                          <th style={{ padding: '0.55rem 0.75rem', position: 'sticky', top: 0, background: '#f8fafc', borderBottom: '1px solid #e2e8f0', width: '45px' }}>#</th>
-                          <th style={{ padding: '0.55rem 0.75rem', position: 'sticky', top: 0, background: '#f8fafc', borderBottom: '1px solid #e2e8f0', minWidth: '180px' }}>Product Name</th>
-                          <th style={{ padding: '0.55rem 0.75rem', position: 'sticky', top: 0, background: '#f8fafc', borderBottom: '1px solid #e2e8f0', minWidth: '120px' }}>SKU</th>
-                          <th style={{ padding: '0.55rem 0.75rem', position: 'sticky', top: 0, background: '#f8fafc', borderBottom: '1px solid #e2e8f0', minWidth: '110px' }}>Category</th>
-                          <th style={{ padding: '0.55rem 0.75rem', position: 'sticky', top: 0, background: '#f8fafc', borderBottom: '1px solid #e2e8f0', minWidth: '110px' }}>Sub-Category</th>
-                          <th style={{ padding: '0.55rem 0.75rem', position: 'sticky', top: 0, background: '#f8fafc', borderBottom: '1px solid #e2e8f0', minWidth: '120px' }}>Coverage</th>
-                          <th style={{ padding: '0.55rem 0.75rem', position: 'sticky', top: 0, background: '#f8fafc', borderBottom: '1px solid #e2e8f0', minWidth: '120px' }}>Branch</th>
-                          <th style={{ padding: '0.55rem 0.75rem', position: 'sticky', top: 0, background: '#f8fafc', borderBottom: '1px solid #e2e8f0', minWidth: '90px', textAlign: 'right' }}>Price (₹)</th>
-                          <th style={{ padding: '0.55rem 0.75rem', position: 'sticky', top: 0, background: '#f8fafc', borderBottom: '1px solid #e2e8f0', minWidth: '70px', textAlign: 'right' }}>Tax %</th>
-                          <th style={{ padding: '0.55rem 0.75rem', position: 'sticky', top: 0, background: '#f8fafc', borderBottom: '1px solid #e2e8f0', minWidth: '75px', textAlign: 'right' }}>Stock</th>
-                          <th style={{ padding: '0.55rem 0.75rem', position: 'sticky', top: 0, background: '#f8fafc', borderBottom: '1px solid #e2e8f0', minWidth: '95px' }}>Status</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {displayedPreviewRows.length === 0 ? (
-                          <tr>
-                            <td colSpan={11} style={{ padding: '2rem', textAlign: 'center', color: '#94a3b8' }}>
-                              No products match the filter or search query.
-                            </td>
+                  <SettingsGrid
+                    id="product_preview"
+                    widths={{ seq: 64, product: 210, sku: 125, category: 138, sub: 140, coverage: 130, branch: 150, price: 110, tax: 85, stock: 90, status: 165 }}
+                    rows={displayedPreviewRows}
+                    filters={[previewFilter, previewSearch]}
+                  >
+                    {(grid, mapRows) => (
+                      <table
+                        data-column-resize-managed="true"
+                        className="w-full table-fixed border-collapse text-left text-[0.785rem]"
+                        style={{ minWidth: grid.minWidth }}
+                      >
+                        <thead className="sticky top-0 z-10 bg-view-raised">
+                          <tr className="border-0 border-b border-solid border-view-border bg-view-raised text-view-muted">
+                            <th className="sticky top-0 border-0 border-b border-solid border-view-border bg-view-raised px-3 py-2" style={grid.column('seq')}>#{grid.handle('seq')}</th>
+                            <th className="sticky top-0 border-0 border-b border-solid border-view-border bg-view-raised px-3 py-2" style={grid.column('product')}>Product Name{grid.handle('product')}</th>
+                            <th className="sticky top-0 border-0 border-b border-solid border-view-border bg-view-raised px-3 py-2" style={grid.column('sku')}>SKU{grid.handle('sku')}</th>
+                            <th className="sticky top-0 border-0 border-b border-solid border-view-border bg-view-raised px-3 py-2" style={grid.column('category')}>Category{grid.handle('category')}</th>
+                            <th className="sticky top-0 border-0 border-b border-solid border-view-border bg-view-raised px-3 py-2" style={grid.column('sub')}>Sub-Category{grid.handle('sub')}</th>
+                            <th className="sticky top-0 border-0 border-b border-solid border-view-border bg-view-raised px-3 py-2" style={grid.column('coverage')}>Coverage{grid.handle('coverage')}</th>
+                            <th className="sticky top-0 border-0 border-b border-solid border-view-border bg-view-raised px-3 py-2" style={grid.column('branch')}>Branch{grid.handle('branch')}</th>
+                            <th className="sticky top-0 border-0 border-b border-solid border-view-border bg-view-raised px-3 py-2 text-right" style={grid.column('price')}>Price (₹){grid.handle('price')}</th>
+                            <th className="sticky top-0 border-0 border-b border-solid border-view-border bg-view-raised px-3 py-2 text-right" style={grid.column('tax')}>Tax %{grid.handle('tax')}</th>
+                            <th className="sticky top-0 border-0 border-b border-solid border-view-border bg-view-raised px-3 py-2 text-right" style={grid.column('stock')}>Stock{grid.handle('stock')}</th>
+                            <th className="sticky top-0 border-0 border-b border-solid border-view-border bg-view-raised px-3 py-2" style={grid.column('status')}>Status</th>
                           </tr>
-                        ) : (
-                          displayedPreviewRows.map((r, i) => (
-                            <tr
-                              key={r._id || i}
-                              style={{
-                                borderBottom: '1px solid #f1f5f9',
-                                background: r._isValid ? 'transparent' : '#fef2f2'
-                              }}
-                            >
-                              <td style={{ padding: '0.5rem 0.75rem', color: '#64748b', borderBottom: '1px solid #f1f5f9' }}>{r._rowNum}</td>
-                              <td style={{ padding: '0.5rem 0.75rem', fontWeight: 600, color: '#0f172a', borderBottom: '1px solid #f1f5f9' }}>
-                                {r.name || <span style={{ color: '#dc2626', fontStyle: 'italic' }}>Missing Name</span>}
-                              </td>
-                              <td style={{ padding: '0.5rem 0.75rem', fontFamily: 'monospace', color: '#334155', borderBottom: '1px solid #f1f5f9' }}>{r.sku || '-'}</td>
-                              <td style={{ padding: '0.5rem 0.75rem', color: '#475569', borderBottom: '1px solid #f1f5f9' }}>{r.category || '-'}</td>
-                              <td style={{ padding: '0.5rem 0.75rem', color: '#475569', borderBottom: '1px solid #f1f5f9' }}>{r.sub_category || '-'}</td>
-                              <td style={{ padding: '0.5rem 0.75rem', color: '#475569', borderBottom: '1px solid #f1f5f9' }}>
-                                <span style={{
-                                  display: 'inline-block',
-                                  padding: '1px 6px',
-                                  borderRadius: '4px',
-                                  background: '#f1f5f9',
-                                  fontSize: '0.72rem',
-                                  color: '#334155'
-                                }}>
-                                  {r.coverage_type || 'Warranty'}{r.coverage_period ? ` (${formatCoveragePeriodDisplay(r.coverage_period, r.coverage_period_unit)})` : ''}
-                                </span>
-                              </td>
-                              <td style={{ padding: '0.5rem 0.75rem', color: '#475569', borderBottom: '1px solid #f1f5f9' }}>{r.branch_name || '-'}</td>
-                              <td style={{ padding: '0.5rem 0.75rem', textAlign: 'right', fontWeight: 600, color: '#0f172a', borderBottom: '1px solid #f1f5f9' }}>
-                                ₹{Number(r.price || 0).toLocaleString('en-IN')}
-                              </td>
-                              <td style={{ padding: '0.5rem 0.75rem', textAlign: 'right', color: '#475569', borderBottom: '1px solid #f1f5f9' }}>{r.tax_rate}%</td>
-                              <td style={{ padding: '0.5rem 0.75rem', textAlign: 'right', color: '#475569', borderBottom: '1px solid #f1f5f9' }}>{r.stock_quantity}</td>
-                              <td style={{ padding: '0.5rem 0.75rem', borderBottom: '1px solid #f1f5f9' }}>
-                                {r._isValid ? (
-                                  <span style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '0.25rem',
-                                    padding: '0.15rem 0.45rem',
-                                    borderRadius: '4px',
-                                    background: '#dcfce7',
-                                    color: '#15803d',
-                                    fontSize: '0.72rem',
-                                    fontWeight: 700
-                                  }}>
-                                    <Check size={12} /> Ready
-                                  </span>
-                                ) : (
-                                  <span style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '0.25rem',
-                                    padding: '0.15rem 0.45rem',
-                                    borderRadius: '4px',
-                                    background: '#fee2e2',
-                                    color: '#b91c1c',
-                                    fontSize: '0.72rem',
-                                    fontWeight: 700
-                                  }}>
-                                    <AlertCircle size={12} /> Issue
-                                  </span>
-                                )}
+                        </thead>
+                        <tbody>
+                          {displayedPreviewRows.length === 0 ? (
+                            <tr>
+                              <td colSpan={11} className="p-8 text-center text-view-muted">
+                                No products match the filter or search query.
                               </td>
                             </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
+                          ) : (
+                            mapRows((r, i) => (
+                              <tr
+                                key={r._id || i}
+                                className={`transition-colors ${
+                                  r._isValid
+                                    ? 'bg-transparent hover:bg-[var(--spc-view-info-bg)]/50'
+                                    : 'bg-[var(--spc-view-danger-bg)]'
+                                }`}
+                              >
+                                <td className="border-0 border-b border-solid border-view-border px-3 py-2 tabular-nums text-view-muted">{r._rowNum}</td>
+                                <td className="border-0 border-b border-solid border-view-border px-3 py-2 font-semibold text-view-text">
+                                  {r.name || <span className="italic text-[var(--spc-view-danger)]">Missing Name</span>}
+                                </td>
+                                <td className="border-0 border-b border-solid border-view-border px-3 py-2 font-mono tabular-nums text-view-text">{r.sku || '-'}</td>
+                                <td className="border-0 border-b border-solid border-view-border px-3 py-2 text-view-muted">{r.category || '-'}</td>
+                                <td className="border-0 border-b border-solid border-view-border px-3 py-2 text-view-muted">{r.sub_category || '-'}</td>
+                                <td className="border-0 border-b border-solid border-view-border px-3 py-2 text-view-muted">
+                                  <span className="inline-block rounded bg-view-raised px-1.5 py-0.5 text-[0.72rem] tabular-nums text-view-text">
+                                    {r.coverage_type || 'Warranty'}{r.coverage_period ? ` (${formatCoveragePeriodDisplay(r.coverage_period, r.coverage_period_unit)})` : ''}
+                                  </span>
+                                </td>
+                                <td className="border-0 border-b border-solid border-view-border px-3 py-2 text-view-muted">{r.branch_name || '-'}</td>
+                                <td className="border-0 border-b border-solid border-view-border px-3 py-2 text-right font-semibold tabular-nums text-view-text">
+                                  ₹{Number(r.price || 0).toLocaleString('en-IN')}
+                                </td>
+                                <td className="border-0 border-b border-solid border-view-border px-3 py-2 text-right tabular-nums text-view-muted">{r.tax_rate}%</td>
+                                <td className="border-0 border-b border-solid border-view-border px-3 py-2 text-right tabular-nums text-view-muted">{r.stock_quantity}</td>
+                                <td className="border-0 border-b border-solid border-view-border px-3 py-2">
+                                  {r._isValid ? (
+                                    <span className="inline-flex items-center gap-1 rounded bg-[var(--spc-view-success-bg)] px-2 py-0.5 text-[0.72rem] font-bold text-[var(--spc-view-success)]">
+                                      <Check size={12} /> Ready
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 rounded bg-[var(--spc-view-danger-bg)] px-2 py-0.5 text-[0.72rem] font-bold text-[var(--spc-view-danger)]">
+                                      <AlertCircle size={12} /> Issue
+                                    </span>
+                                  )}
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    )}
+                  </SettingsGrid>
                 </div>
               )}
 
               {/* Status Message */}
               {importResult && (
-                <div style={{
-                  padding: '0.65rem 0.85rem',
-                  borderRadius: '8px',
-                  background: importResult.success ? '#f0fdf4' : '#fef2f2',
-                  border: `1px solid ${importResult.success ? '#bbf7d0' : '#fecaca'}`,
-                  color: importResult.success ? '#15803d' : '#991b1b',
-                  fontSize: '0.825rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.5rem'
-                }}>
-                  {importResult.success ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
+                <div
+                  className={`flex items-center gap-2 rounded-lg border border-solid px-3.5 py-2.5 text-[0.825rem] ${
+                    importResult.success
+                      ? 'border-[var(--spc-view-success-border)] bg-[var(--spc-view-success-bg)] text-[var(--spc-view-success)]'
+                      : 'border-[var(--spc-view-danger-border)] bg-[var(--spc-view-danger-bg)] text-[var(--spc-view-danger)]'
+                  }`}
+                >
+                  {importResult.success ? <CheckCircle2 size={16} className="shrink-0" /> : <AlertCircle size={16} className="shrink-0" />}
                   <span>{importResult.success ? `Successfully imported ${importResult.count} products!` : importResult.error}</span>
                 </div>
               )}
 
               {/* Actions Footer */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '0.5rem', borderTop: '1px solid #f1f5f9' }}>
-                <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
+              <div
+                data-panel-toolbar=""
+                className="flex flex-wrap items-center justify-between gap-3 border-0 border-t border-solid border-view-border pt-2.5"
+              >
+                <div className="text-xs tabular-nums text-view-muted">
                   {parsedItems.length > 0 && (
                     <span>
                       Showing <strong>{displayedPreviewRows.length}</strong> of <strong>{parsedItems.length}</strong> records (<strong>{previewValidCount}</strong> valid ready to import)
@@ -3615,20 +2888,11 @@ export default function ProductListConfig({ userCompany = '' }) {
                   )}
                 </div>
 
-                <div style={{ display: 'flex', gap: '0.75rem' }}>
+                <div className="flex gap-3">
                   <button
                     type="button"
                     onClick={handleCloseImportModal}
-                    style={{
-                      padding: '0.55rem 1rem',
-                      borderRadius: '8px',
-                      border: '1px solid #cbd5e1',
-                      background: '#ffffff',
-                      color: '#475569',
-                      fontSize: '0.825rem',
-                      fontWeight: 600,
-                      cursor: 'pointer'
-                    }}
+                    className="crm-saas-btn-secondary cursor-pointer rounded-lg border border-solid border-view-border bg-view-surface px-4 py-2 text-[0.825rem] font-semibold text-view-muted transition-colors hover:bg-view-raised hover:text-view-text"
                   >
                     Cancel
                   </button>
@@ -3638,21 +2902,7 @@ export default function ProductListConfig({ userCompany = '' }) {
                       type="button"
                       disabled={importing || previewValidCount === 0}
                       onClick={handleConfirmImport}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.4rem',
-                        padding: '0.55rem 1.35rem',
-                        borderRadius: '8px',
-                        border: 'none',
-                        background: '#16a34a',
-                        color: '#ffffff',
-                        fontSize: '0.825rem',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        boxShadow: '0 2px 6px rgba(22, 163, 74, 0.3)',
-                        opacity: (importing || previewValidCount === 0) ? 0.6 : 1
-                      }}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border-0 bg-emerald-600 px-5 py-2 text-[0.825rem] font-bold tabular-nums text-white shadow-sm shadow-emerald-600/30 transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {importing ? (
                         <>
@@ -3676,50 +2926,27 @@ export default function ProductListConfig({ userCompany = '' }) {
 
       {/* --- BULK DELETE CONFIRM MODAL --- */}
       {showBulkDeleteConfirm && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'rgba(15, 23, 42, 0.55)',
-          backdropFilter: 'blur(3px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 10000,
-          padding: '1.5rem'
-        }}>
-          <div style={{
-            background: '#ffffff',
-            borderRadius: '12px',
-            width: '100%',
-            maxWidth: '440px',
-            padding: '1.5rem',
-            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2)'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.75rem' }}>
-              <div style={{ padding: '0.5rem', borderRadius: '8px', background: '#fee2e2', color: '#dc2626' }}>
+        <div className="crm-saas-modal-backdrop z-[10000] p-4 sm:p-6">
+          <div
+            data-panel-dialog=""
+            className="crm-saas-modal w-full max-w-[440px] rounded-2xl border border-solid border-view-border bg-view-surface p-6 text-view-text shadow-2xl"
+          >
+            <div className="mb-3 flex items-center gap-2.5">
+              <div className="flex shrink-0 items-center justify-center rounded-lg bg-[var(--spc-view-danger-bg)] p-2 text-[var(--spc-view-danger)]">
                 <Trash2 size={20} />
               </div>
-              <h3 style={{ margin: 0, color: '#b91c1c', fontSize: '1.1rem', fontWeight: 700 }}>
+              <h3 className="m-0 text-[1.1rem] font-bold tabular-nums text-[var(--spc-view-danger)]">
                 Delete {selectedProductIds.length} Products?
               </h3>
             </div>
-            <p style={{ margin: '0 0 1.25rem 0', color: '#475569', fontSize: '0.85rem', lineHeight: '1.5' }}>
-              Are you sure you want to delete these <strong>{selectedProductIds.length}</strong> selected products from {effectiveCompany}&apos;s catalog? This action will remove them from future order punch selection.
+            <p className="m-0 mb-5 text-[0.85rem] leading-relaxed text-view-muted">
+              Are you sure you want to delete these <strong className="tabular-nums">{selectedProductIds.length}</strong> selected products from {effectiveCompany}&apos;s catalog? This action will remove them from future order punch selection.
             </p>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+            <div className="flex justify-end gap-3">
               <button
                 type="button"
                 onClick={() => setShowBulkDeleteConfirm(false)}
-                style={{
-                  padding: '0.5rem 1rem',
-                  borderRadius: '6px',
-                  border: '1px solid #cbd5e1',
-                  background: '#ffffff',
-                  color: '#475569',
-                  fontSize: '0.825rem',
-                  fontWeight: 600,
-                  cursor: 'pointer'
-                }}
+                className="crm-saas-btn-secondary cursor-pointer rounded-lg border border-solid border-view-border bg-view-surface px-4 py-2 text-[0.825rem] font-semibold text-view-muted transition-colors hover:bg-view-raised hover:text-view-text"
               >
                 Cancel
               </button>
@@ -3727,20 +2954,7 @@ export default function ProductListConfig({ userCompany = '' }) {
                 type="button"
                 disabled={bulkDeleting}
                 onClick={handleConfirmBulkDelete}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  padding: '0.5rem 1.15rem',
-                  borderRadius: '6px',
-                  border: 'none',
-                  background: '#dc2626',
-                  color: '#ffffff',
-                  fontSize: '0.825rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  opacity: bulkDeleting ? 0.7 : 1
-                }}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border-0 bg-red-600 px-4.5 py-2 text-[0.825rem] font-semibold text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-70"
               >
                 {bulkDeleting ? (
                   <>
@@ -3758,57 +2972,25 @@ export default function ProductListConfig({ userCompany = '' }) {
 
       {/* --- DELETE CONFIRM MODAL --- */}
       {deletingProductId && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'rgba(15, 23, 42, 0.55)',
-          backdropFilter: 'blur(3px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 10000,
-          padding: '1.5rem'
-        }}>
-          <div style={{
-            background: '#ffffff',
-            borderRadius: '12px',
-            width: '100%',
-            maxWidth: '420px',
-            padding: '1.5rem',
-            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2)'
-          }}>
-            <h3 style={{ margin: '0 0 0.5rem 0', color: '#b91c1c', fontSize: '1.1rem' }}>Delete Product?</h3>
-            <p style={{ margin: '0 0 1.25rem 0', color: '#475569', fontSize: '0.85rem', lineHeight: '1.4' }}>
+        <div className="crm-saas-modal-backdrop z-[10000] p-4 sm:p-6">
+          <div
+            data-panel-dialog=""
+            className="crm-saas-modal w-full max-w-[420px] rounded-2xl border border-solid border-view-border bg-view-surface p-6 text-view-text shadow-2xl"
+          >
+            <h3 className="m-0 mb-2 text-[1.1rem] font-bold text-[var(--spc-view-danger)]">Delete Product?</h3>
+            <p className="m-0 mb-5 text-[0.85rem] leading-snug text-view-muted">
               Are you sure you want to remove this product from the catalog? This action will remove it from future order selection.
             </p>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+            <div className="flex justify-end gap-3">
               <button
                 onClick={() => setDeletingProductId(null)}
-                style={{
-                  padding: '0.5rem 1rem',
-                  borderRadius: '6px',
-                  border: '1px solid #cbd5e1',
-                  background: '#ffffff',
-                  color: '#475569',
-                  fontSize: '0.825rem',
-                  fontWeight: 600,
-                  cursor: 'pointer'
-                }}
+                className="crm-saas-btn-secondary cursor-pointer rounded-lg border border-solid border-view-border bg-view-surface px-4 py-2 text-[0.825rem] font-semibold text-view-muted transition-colors hover:bg-view-raised hover:text-view-text"
               >
                 Cancel
               </button>
               <button
                 onClick={() => handleDeleteProduct(deletingProductId)}
-                style={{
-                  padding: '0.5rem 1.15rem',
-                  borderRadius: '6px',
-                  border: 'none',
-                  background: '#dc2626',
-                  color: '#ffffff',
-                  fontSize: '0.825rem',
-                  fontWeight: 600,
-                  cursor: 'pointer'
-                }}
+                className="cursor-pointer rounded-lg border-0 bg-red-600 px-4.5 py-2 text-[0.825rem] font-semibold text-white transition-colors hover:bg-red-700"
               >
                 Yes, Delete
               </button>

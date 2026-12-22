@@ -217,16 +217,16 @@ export default function RolesPermissionsTab({
   return (
     <div className="flex flex-col gap-2.5 w-full lg:h-[calc(100vh-145px)] min-h-[520px]">
       {/* Sleek Compact Header */}
-      <div className="px-3.5 py-2 rounded-xl bg-surface border border-line shadow-xs flex justify-between items-center flex-wrap gap-2 shrink-0">
+      <div className="crm-saas-card px-3.5 py-2 flex justify-between items-center flex-wrap gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0 flex-wrap">
           <div className="w-8 h-8 rounded-lg bg-accent/12 text-accent ring-1 ring-accent/20 flex items-center justify-center shrink-0">
             <Shield size={16} />
           </div>
           <span className="text-[14px] font-bold text-ink">Role-Based Access Control (RBAC)</span>
-          <span className="text-[11px] font-semibold text-ink bg-canvas px-2 py-0.5 rounded-full border border-line tabular-nums">
+          <span className="text-[11px] font-semibold text-ink bg-canvas px-2 py-0.5 rounded-full border border-solid border-line tabular-nums">
             {roleProfiles.length} Roles
           </span>
-          <span className="text-[11px] font-semibold text-muted bg-canvas px-2 py-0.5 rounded-full border border-line tabular-nums inline-flex items-center gap-1">
+          <span className="text-[11px] font-semibold text-muted bg-canvas px-2 py-0.5 rounded-full border border-solid border-line tabular-nums inline-flex items-center gap-1">
             <Users size={11} />
             {totalInternalStaff} Staff Assigned
           </span>
@@ -237,8 +237,7 @@ export default function RolesPermissionsTab({
             type="button"
             data-flat="true"
             onClick={onAddRole}
-            style={{ color: 'var(--crm-theme-on-accent, #ffffff)' }}
-            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border-0 bg-accent hover:opacity-95 text-white text-[12px] font-semibold cursor-pointer shadow-xs transition shrink-0"
+            className="crm-saas-btn-primary inline-flex items-center gap-1.5 h-8 px-3 border-0 text-[var(--crm-theme-on-accent,#ffffff)] text-[12px] cursor-pointer shrink-0"
           >
             <Plus size={14} /> <span>Add Custom Role</span>
           </button>
@@ -252,14 +251,14 @@ export default function RolesPermissionsTab({
         </div>
       )}
       {rolesError && (
-        <div role="alert" className="px-3.5 py-2 rounded-xl bg-amber-500/12 border border-amber-500/30 text-amber-700 text-xs font-medium shrink-0">
+        <div role="alert" className="px-3.5 py-2 rounded-xl bg-amber-500/12 border border-solid border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-medium shrink-0">
           {rolesError}
         </div>
       )}
 
       {/* Save Success Banner */}
       {saveBanner && (
-        <div className="px-3.5 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-600 flex items-center justify-between gap-2.5 text-[12.5px] font-semibold shrink-0">
+        <div className="px-3.5 py-2 rounded-xl bg-emerald-500/12 border border-solid border-emerald-500/25 text-emerald-700 dark:text-emerald-300 flex items-center justify-between gap-2.5 text-[12.5px] font-semibold shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <CheckCircle2 size={16} className="shrink-0" />
             <span>{saveBanner}</span>
@@ -269,7 +268,7 @@ export default function RolesPermissionsTab({
             data-flat="true"
             onClick={onDismissBanner}
             aria-label="Dismiss notice"
-            className="inline-flex items-center gap-1 bg-transparent border-0 cursor-pointer text-emerald-600 hover:opacity-75 text-xs font-bold px-1.5 py-0.5 rounded shrink-0"
+            className="inline-flex items-center gap-1 bg-transparent border-0 cursor-pointer text-emerald-700 dark:text-emerald-300 hover:opacity-75 text-xs font-bold px-1.5 py-0.5 rounded shrink-0"
           >
             <X size={14} />
             <span>Dismiss</span>
@@ -280,10 +279,10 @@ export default function RolesPermissionsTab({
       {/* Responsive Master-Detail RBAC Studio */}
       <div className="grid grid-cols-1 lg:grid-cols-[310px_minmax(0,1fr)] gap-3 flex-1 min-h-0">
         {/* Left Column: Role Profiles List */}
-        <div className="flex flex-col min-h-0 max-h-[380px] lg:max-h-none bg-surface rounded-xl border border-line shadow-xs overflow-hidden">
-          <div className="px-3 py-2.5 border-b border-line bg-canvas/40 flex flex-col gap-2 shrink-0">
+        <div className="crm-saas-card flex flex-col min-h-0 max-h-[380px] lg:max-h-none overflow-hidden">
+          <div className="px-3 py-2.5 border-b border-solid border-line bg-canvas/40 flex flex-col gap-2 shrink-0">
             <div className="flex justify-between items-center">
-              <span className="text-[11px] font-bold text-muted uppercase tracking-wider">
+              <span className="text-[11px] font-bold text-muted uppercase tracking-wider tabular-nums">
                 Role Templates ({filteredRoleProfiles.length})
               </span>
             </div>
@@ -294,7 +293,7 @@ export default function RolesPermissionsTab({
                 value={roleSearchQuery}
                 onChange={e => setRoleSearchQuery(e.target.value)}
                 placeholder="Search roles..."
-                className="w-full h-8 py-0 rounded-lg border border-line bg-surface pl-8 pr-7 text-[12px] text-ink outline-none focus:border-accent transition"
+                className="crm-saas-input w-full h-8 py-0 border border-solid border-line bg-surface pl-8 pr-7 text-[12px] text-ink outline-none focus:border-accent"
               />
               {roleSearchQuery && (
                 <button
@@ -327,7 +326,7 @@ export default function RolesPermissionsTab({
                     onSelectRoleKey(preset.key);
                     if (saveBanner) onDismissBanner();
                   }}
-                  className={`w-full text-left px-3 py-2 rounded-xl border cursor-pointer transition-all relative ${
+                  className={`w-full text-left px-3 py-2 rounded-xl border border-solid cursor-pointer transition-all relative ${
                     isSelected
                       ? 'border-accent bg-accent/8 shadow-xs'
                       : 'border-line/70 bg-transparent hover:border-line-strong hover:bg-canvas/70'
@@ -346,28 +345,24 @@ export default function RolesPermissionsTab({
                         {preset.name}
                       </span>
                       {preset.isSystemProtected || preset.key === 'admin' || preset.key === 'master_admin' ? (
-                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded border border-line bg-canvas text-muted shrink-0">
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded border border-solid border-line bg-canvas text-muted shrink-0">
                           <Lock size={9} />
                           Protected
                         </span>
                       ) : preset.isOverride ? (
-                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded border border-violet-500/25 bg-violet-500/10 text-violet-600 shrink-0">
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded border border-solid border-violet-500/25 bg-violet-500/12 text-violet-700 dark:text-violet-300 shrink-0">
                           <Sparkles size={9} />
                           Customized
                         </span>
                       ) : preset.custom ? (
-                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded border border-accent/25 bg-accent/10 text-accent shrink-0">
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded border border-solid border-accent/25 bg-accent/10 text-accent shrink-0">
                           Custom
                         </span>
                       ) : null}
                     </div>
                     <span
-                      className="text-[11px] font-bold px-1.5 py-0.5 rounded-full shrink-0 tabular-nums border"
-                      style={{
-                        backgroundColor: 'rgba(148, 163, 184, 0.10)',
-                        color: preset.color || 'var(--accent-color)',
-                        borderColor: 'var(--border-light)'
-                      }}
+                      className="text-[11px] font-bold px-1.5 py-0.5 rounded-full shrink-0 tabular-nums bg-slate-400/10 border border-solid border-line"
+                      style={{ color: preset.color || 'var(--accent-color)' }}
                     >
                       {count}
                     </span>
@@ -382,9 +377,9 @@ export default function RolesPermissionsTab({
         </div>
 
         {/* Right Column: Selected Role Capabilities & Assigned Staff */}
-        <div className="flex flex-col min-h-0 bg-surface rounded-xl border border-line shadow-xs overflow-hidden">
+        <div className="crm-saas-card flex flex-col min-h-0 overflow-hidden">
           {/* Role Hero Header */}
-          <div className="px-4 py-3 border-b border-line bg-canvas/40 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+          <div className="px-4 py-3 border-b border-solid border-line bg-canvas/40 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <span
@@ -395,12 +390,8 @@ export default function RolesPermissionsTab({
                   {currentPreset.name}
                 </h4>
                 <span
-                  className="text-[11px] font-bold px-2 py-0.5 rounded-full border"
-                  style={{
-                    backgroundColor: 'rgba(148, 163, 184, 0.10)',
-                    color: currentPreset.color || 'var(--accent-color)',
-                    borderColor: 'var(--border-light)'
-                  }}
+                  className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-400/10 border border-solid border-line"
+                  style={{ color: currentPreset.color || 'var(--accent-color)' }}
                 >
                   {currentPreset.isSystemProtected || currentPreset.key === 'admin' || currentPreset.key === 'master_admin'
                     ? 'Protected System Role'
@@ -422,7 +413,7 @@ export default function RolesPermissionsTab({
                   type="button"
                   data-flat="true"
                   onClick={() => onEditRole(currentPreset)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-accent/30 bg-accent/10 text-accent hover:bg-accent/15 text-[12px] font-semibold cursor-pointer transition"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-solid border-accent/30 bg-accent/10 text-accent hover:bg-accent/15 text-[12px] font-semibold cursor-pointer transition"
                   title="Edit Role Name, Description &amp; Permissions"
                 >
                   <Edit3 size={13} />
@@ -434,7 +425,7 @@ export default function RolesPermissionsTab({
                   type="button"
                   data-flat="true"
                   onClick={() => onDeleteRole(currentPreset)}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-amber-500/30 bg-amber-500/12 text-amber-600 hover:bg-amber-500/20 text-[12px] font-semibold cursor-pointer transition"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-solid border-amber-500/30 bg-amber-500/12 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 text-[12px] font-semibold cursor-pointer transition"
                   title="Reset role overrides back to factory default"
                 >
                   <Trash2 size={13} />
@@ -446,7 +437,7 @@ export default function RolesPermissionsTab({
                   type="button"
                   data-flat="true"
                   onClick={() => onDeleteRole(currentPreset)}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-rose-500/30 bg-rose-500/12 text-rose-600 hover:bg-rose-500/20 text-[12px] font-semibold cursor-pointer transition"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-solid border-red-500/30 bg-red-500/12 text-red-700 dark:text-red-300 hover:bg-red-500/20 text-[12px] font-semibold cursor-pointer transition"
                   title="Delete Custom Role Template"
                 >
                   <Trash2 size={13} />
@@ -458,15 +449,14 @@ export default function RolesPermissionsTab({
 
           {/* Sub-tab Segmented Bar */}
           <div className="px-4 pt-2.5 pb-1.5 shrink-0">
-            <div className="inline-flex items-center gap-1 bg-canvas p-1 rounded-xl border border-line">
+            <div className="crm-saas-pill-track">
               <button
                 type="button"
                 data-flat="true"
                 onClick={() => setActiveRightTab('capabilities')}
-                style={activeRightTab === 'capabilities' ? { color: 'var(--crm-theme-on-accent, #ffffff)' } : undefined}
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border text-[12px] cursor-pointer transition ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-solid text-[12px] cursor-pointer transition ${
                   activeRightTab === 'capabilities'
-                    ? 'border-accent bg-accent text-white font-semibold shadow-xs'
+                    ? 'border-accent bg-accent text-[var(--crm-theme-on-accent,#ffffff)] font-semibold shadow-xs'
                     : 'border-transparent bg-transparent text-muted hover:text-ink font-medium'
                 }`}
               >
@@ -477,10 +467,9 @@ export default function RolesPermissionsTab({
                 type="button"
                 data-flat="true"
                 onClick={() => setActiveRightTab('staff')}
-                style={activeRightTab === 'staff' ? { color: 'var(--crm-theme-on-accent, #ffffff)' } : undefined}
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border text-[12px] cursor-pointer transition ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-solid text-[12px] cursor-pointer transition ${
                   activeRightTab === 'staff'
-                    ? 'border-accent bg-accent text-white font-semibold shadow-xs'
+                    ? 'border-accent bg-accent text-[var(--crm-theme-on-accent,#ffffff)] font-semibold shadow-xs'
                     : 'border-transparent bg-transparent text-muted hover:text-ink font-medium'
                 }`}
               >
@@ -489,7 +478,7 @@ export default function RolesPermissionsTab({
                 <span className={`text-[10.5px] px-1.5 py-0.5 rounded-full font-bold tabular-nums ${
                   activeRightTab === 'staff'
                     ? 'bg-white/25 text-white'
-                    : 'bg-surface text-ink border border-line'
+                    : 'bg-surface text-ink border border-solid border-line'
                 }`}>
                   {roleStats[currentPreset.key] || 0}
                 </span>
@@ -504,12 +493,12 @@ export default function RolesPermissionsTab({
               <div>
                 <div className="text-[12px] font-bold text-ink mb-2 flex items-center gap-2">
                   <span>Modules &amp; Pages Access</span>
-                  <span className="text-[11px] font-semibold text-emerald-600 bg-emerald-500/12 border border-emerald-500/25 px-2 py-0.5 rounded-full tabular-nums">
+                  <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-500/12 border border-solid border-emerald-500/25 px-2 py-0.5 rounded-full tabular-nums">
                     {moduleEntries.length} enabled
                   </span>
                 </div>
                 {moduleEntries.length === 0 ? (
-                  <div className="text-xs text-muted italic p-3 rounded-xl border border-line bg-canvas/50">
+                  <div className="text-xs text-muted italic p-3 rounded-xl border border-solid border-line bg-canvas/50">
                     No specific modules enabled for this role.
                   </div>
                 ) : (
@@ -529,10 +518,10 @@ export default function RolesPermissionsTab({
                       return (
                         <div
                           key={key}
-                          className="flex flex-col gap-1.5 rounded-xl border border-line bg-canvas/50 p-2.5 hover:border-accent/30 transition"
+                          className="flex flex-col gap-1.5 rounded-xl border border-solid border-line bg-canvas/50 p-2.5 hover:border-accent/30 transition"
                         >
                           <div className="flex items-center gap-2">
-                            <CheckCircle2 size={14} className="text-emerald-600 shrink-0" />
+                            <CheckCircle2 size={14} className="text-emerald-700 dark:text-emerald-300 shrink-0" />
                             <span className="font-semibold text-[12.5px] text-ink truncate">{modLabel}</span>
                           </div>
                           {activeSubs.length > 0 && (
@@ -540,13 +529,13 @@ export default function RolesPermissionsTab({
                               {activeSubs.slice(0, 3).map((subLabel, sIdx) => (
                                 <span
                                   key={sIdx}
-                                  className="rounded-md border border-line bg-surface px-1.5 py-0.5 text-[10.5px] font-medium text-muted leading-tight"
+                                  className="rounded-md border border-solid border-line bg-surface px-1.5 py-0.5 text-[10.5px] font-medium text-muted leading-tight"
                                 >
                                   {subLabel}
                                 </span>
                               ))}
                               {activeSubs.length > 3 && (
-                                <span className="rounded-md border border-accent/25 bg-accent/10 px-1.5 py-0.5 text-[10.5px] font-semibold text-accent leading-tight tabular-nums">
+                                <span className="rounded-md border border-solid border-accent/25 bg-accent/10 px-1.5 py-0.5 text-[10.5px] font-semibold text-accent leading-tight tabular-nums">
                                   +{activeSubs.length - 3} more
                                 </span>
                               )}
@@ -563,7 +552,7 @@ export default function RolesPermissionsTab({
               <div>
                 <div className="text-[12px] font-bold text-ink mb-2 flex items-center gap-2">
                   <span>Operational Privileges</span>
-                  <span className="text-[11px] font-semibold text-muted bg-canvas border border-line px-2 py-0.5 rounded-full tabular-nums">
+                  <span className="text-[11px] font-semibold text-muted bg-canvas border border-solid border-line px-2 py-0.5 rounded-full tabular-nums">
                     {powerEntries.filter(([, val]) => Boolean(val)).length} active
                   </span>
                 </div>
@@ -571,13 +560,13 @@ export default function RolesPermissionsTab({
                   {powerEntries.map(([key, val]) => (
                     <div
                       key={key}
-                      className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11.5px] font-medium ${
+                      className={`flex items-center gap-1.5 rounded-lg border border-solid px-2.5 py-1.5 text-[11.5px] font-medium ${
                         val
-                          ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-600'
+                          ? 'border-emerald-500/25 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
                           : 'border-line bg-canvas/60 text-muted opacity-65'
                       }`}
                     >
-                      <CheckCircle2 size={13} className={`shrink-0 ${val ? 'text-emerald-600' : 'text-muted'}`} />
+                      <CheckCircle2 size={13} className={`shrink-0 ${val ? 'text-emerald-700 dark:text-emerald-300' : 'text-muted'}`} />
                       <span className="truncate capitalize">
                         {key.replace(/_/g, ' ')}
                       </span>
@@ -599,7 +588,7 @@ export default function RolesPermissionsTab({
                   value={searchUserQuery}
                   onChange={e => setSearchUserQuery(e.target.value)}
                   placeholder="Search staff members to customize permissions..."
-                  className="w-full h-8 py-0 rounded-lg border border-line bg-canvas pl-8 pr-7 text-[12px] text-ink outline-none focus:border-accent transition"
+                  className="crm-saas-input w-full h-8 py-0 border border-solid border-line bg-canvas pl-8 pr-7 text-[12px] text-ink outline-none focus:border-accent"
                 />
                 {searchUserQuery && (
                   <button
@@ -617,7 +606,7 @@ export default function RolesPermissionsTab({
               {/* Staff List */}
               <div className="flex flex-col gap-1.5">
                 {filteredUsers.length === 0 ? (
-                  <div className="text-xs text-muted py-8 text-center rounded-xl border border-line bg-canvas/40">
+                  <div className="text-xs text-muted py-8 text-center rounded-xl border border-solid border-line bg-canvas/40">
                     No staff members match your search.
                   </div>
                 ) : (
@@ -628,7 +617,7 @@ export default function RolesPermissionsTab({
                     return (
                       <div
                         key={u.user_id}
-                        className="flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl border border-line bg-canvas/50 hover:border-line-strong transition"
+                        className="flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl border border-solid border-line bg-canvas/50 hover:border-line-strong transition"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <div className="w-7 h-7 rounded-lg bg-accent/12 text-accent text-[11px] font-bold flex items-center justify-center shrink-0">
@@ -651,11 +640,10 @@ export default function RolesPermissionsTab({
                               data-flat="true"
                               onClick={() => onAssignRoleToUser(u, currentPreset)}
                               disabled={assigningRoleUserId === u.user_id || u.role === 'customer' || checkIsMasterAdmin(u)}
-                              style={{ color: 'var(--crm-theme-on-accent, #ffffff)' }}
-                              className={`px-2.5 py-1 rounded-lg border-0 bg-accent text-white text-[11px] font-semibold transition ${
+                              className={`crm-saas-btn-primary px-2.5 py-1 border-0 text-[var(--crm-theme-on-accent,#ffffff)] text-[11px] transition ${
                                 (assigningRoleUserId === u.user_id || u.role === 'customer' || checkIsMasterAdmin(u))
                                   ? 'cursor-not-allowed opacity-45'
-                                  : 'cursor-pointer hover:opacity-95'
+                                  : 'cursor-pointer'
                               }`}
                             >
                               {assigningRoleUserId === u.user_id ? 'Assigning...' : 'Assign Role'}
@@ -665,7 +653,7 @@ export default function RolesPermissionsTab({
                             type="button"
                             data-flat="true"
                             onClick={() => onManagePermissions(u)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-violet-500/25 bg-violet-500/10 text-violet-600 hover:bg-violet-500/15 text-[11px] font-semibold cursor-pointer transition"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-solid border-violet-500/25 bg-violet-500/12 text-violet-700 dark:text-violet-300 hover:bg-violet-500/20 text-[11px] font-semibold cursor-pointer transition"
                           >
                             <Shield size={11} />
                             <span>Edit Matrix</span>

@@ -35,13 +35,39 @@ const inputStyle = {
 };
 
 const dayBadgeColor = (code) => {
-  if (code === 'P') return { bg: '#dcfce7', color: '#15803d' };
-  if (code === 'HD') return { bg: '#fef3c7', color: '#b45309' };
-  if (code === 'A' || code === 'LWP') return { bg: '#fee2e2', color: '#b91c1c' };
-  if (code === 'WO' || code === 'H') return { bg: '#e0e7ff', color: '#3730a3' };
-  if (['CL', 'SL', 'EL', 'CPL', 'L'].includes(code)) return { bg: '#ccfbf1', color: '#0f766e' };
+  const c = String(code || '').trim();
+  if (c === 'P' || c === 'PR' || c === 'R' || c === 'WO-P' || c === 'H-P') return { bg: '#dcfce7', color: '#15803d' };
+  if (c === 'HD' || c.startsWith('SL')) return { bg: '#fef3c7', color: '#b45309' };
+  if (c === 'A' || c === 'LWP') return { bg: '#fee2e2', color: '#b91c1c' };
+  if (c === 'WO' || c === 'H') return { bg: '#e0e7ff', color: '#3730a3' };
+  if (['CL', 'EL', 'CPL', 'L'].includes(c)) return { bg: '#ccfbf1', color: '#0f766e' };
   return { bg: '#f1f5f9', color: '#64748b' };
 };
+
+function hasEmployeeAttendancePunch(row) {
+  if (!row) return false;
+  if (
+    (row.summary?.totalMinutesWorked || 0) > 0 ||
+    (row.summary?.totalPresent || 0) > 0 ||
+    (row.summary?.totalHalfDays || 0) > 0 ||
+    (row.summary?.totalShortLeaves || 0) > 0
+  ) {
+    return true;
+  }
+  return (row.days || []).some((d) => {
+    const code = typeof d?.code === 'string' ? d.code : '';
+    return (
+      code === 'P' ||
+      code === 'HD' ||
+      code === 'PR' ||
+      code === 'R' ||
+      code.startsWith('SL') ||
+      code === 'WO-P' ||
+      code === 'H-P' ||
+      Boolean(d?.record && (d.record.in_time || d.record.out_time || (d.record.total_working_minutes || 0) > 0))
+    );
+  });
+}
 
 export default function PayrollAttendanceTab({
   tenantId,
@@ -63,6 +89,7 @@ export default function PayrollAttendanceTab({
   const [leaveRequests, setLeaveRequests] = useState([]);
   const [selectedRegIds, setSelectedRegIds] = useState([]);
   const [search, setSearch] = useState('');
+  const [attendanceFilterMode, setAttendanceFilterMode] = useState('ALL');
 
   const [correctModal, setCorrectModal] = useState(null);
   const [savingCorrect, setSavingCorrect] = useState(false);
@@ -204,18 +231,39 @@ export default function PayrollAttendanceTab({
     }
   };
 
+  const matrixPunchCounts = useMemo(() => {
+    const rows = matrix?.rows || [];
+    let active = 0;
+    for (const r of rows) {
+      if (hasEmployeeAttendancePunch(r)) active += 1;
+    }
+    return {
+      total: rows.length,
+      active,
+      inactive: Math.max(0, rows.length - active),
+    };
+  }, [matrix]);
+
   const filteredRows = useMemo(() => {
     const rows = matrix?.rows || [];
     const q = search.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter(
-      (r) =>
-        String(r.emp_name || '').toLowerCase().includes(q) ||
-        String(r.email || '').toLowerCase().includes(q) ||
-        String(r.emp_id || '').toLowerCase().includes(q) ||
-        String(r.department || '').toLowerCase().includes(q)
-    );
-  }, [matrix, search]);
+    return rows.filter((r) => {
+      if (q) {
+        const matchesSearch =
+          String(r.emp_name || '').toLowerCase().includes(q) ||
+          String(r.email || '').toLowerCase().includes(q) ||
+          String(r.emp_id || '').toLowerCase().includes(q) ||
+          String(r.department || '').toLowerCase().includes(q);
+        if (!matchesSearch) return false;
+      }
+      if (attendanceFilterMode !== 'ALL') {
+        const punched = hasEmployeeAttendancePunch(r);
+        if (attendanceFilterMode === 'ACTIVE_PUNCH_ONLY' && !punched) return false;
+        if (attendanceFilterMode === 'NO_PUNCH_ONLY' && punched) return false;
+      }
+      return true;
+    });
+  }, [matrix, search, attendanceFilterMode]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -274,7 +322,20 @@ export default function PayrollAttendanceTab({
             <div style={{ fontSize: 12, color: 'var(--spc-view-muted, #64748b)' }}>
               <strong>Tip:</strong> Click any day cell (<code>P / HD / A</code>) to directly correct attendance right here without leaving Payroll.
             </div>
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search employee, code, dept..." style={{ ...inputStyle, width: 220 }} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <select
+                aria-label="Attendance status filter"
+                value={attendanceFilterMode}
+                onChange={(e) => setAttendanceFilterMode(e.target.value)}
+                title="Filter by Attendance Status: All, Attendance Marked, or Attendance Not Marked"
+                style={{ ...inputStyle, fontWeight: 700, minWidth: 220 }}
+              >
+                <option value="ALL">📊 Attendance: All Status ({matrixPunchCounts.total})</option>
+                <option value="ACTIVE_PUNCH_ONLY">🟢 Attendance Marked ({matrixPunchCounts.active})</option>
+                <option value="NO_PUNCH_ONLY">⚪ Attendance Not Marked ({matrixPunchCounts.inactive})</option>
+              </select>
+              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search employee, code, dept..." style={{ ...inputStyle, width: 210 }} />
+            </div>
           </div>
 
           <div style={{ overflowX: 'auto' }}>

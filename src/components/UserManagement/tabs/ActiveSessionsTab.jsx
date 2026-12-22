@@ -193,59 +193,45 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
 
       let statusBadge = {
         label: 'Not Logged In',
-        color: '#64748b',
-        bg: 'rgba(100, 116, 139, 0.11)',
-        border: 'rgba(100, 116, 139, 0.25)',
-        dot: '#94a3b8'
+        badgeClass: 'bg-slate-500/12 text-slate-700 dark:text-slate-300 border border-solid border-slate-500/25',
+        dotClass: 'bg-slate-400'
       };
 
       if (isOnline) {
         statusBadge = {
           label: 'Online (Working)',
-          color: '#059669',
-          bg: 'rgba(16, 185, 129, 0.12)',
-          border: 'rgba(16, 185, 129, 0.28)',
-          dot: '#10b981'
+          badgeClass: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-solid border-emerald-500/25',
+          dotClass: 'bg-emerald-500'
         };
       } else if (isOnBreak) {
         statusBadge = {
           label: `On ${emp.currentBreak?.type || 'Break'}`,
-          color: '#ea580c',
-          bg: 'rgba(249, 115, 22, 0.12)',
-          border: 'rgba(249, 115, 22, 0.28)',
-          dot: '#f97316'
+          badgeClass: 'bg-orange-500/12 text-orange-700 dark:text-orange-300 border border-solid border-orange-500/25',
+          dotClass: 'bg-orange-500'
         };
       } else if (isAway) {
         statusBadge = {
           label: 'Away / Idle',
-          color: '#d97706',
-          bg: 'rgba(245, 158, 11, 0.12)',
-          border: 'rgba(245, 158, 11, 0.28)',
-          dot: '#f59e0b'
+          badgeClass: 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-solid border-amber-500/25',
+          dotClass: 'bg-amber-500'
         };
       } else if (emp.isViewingToday !== false && (emp.activeSessionCount || 0) > 0) {
         statusBadge = {
           label: 'Signed In (Idle)',
-          color: '#64748b',
-          bg: 'rgba(100, 116, 139, 0.12)',
-          border: 'rgba(100, 116, 139, 0.28)',
-          dot: '#f59e0b'
+          badgeClass: 'bg-slate-500/12 text-slate-700 dark:text-slate-300 border border-solid border-slate-500/25',
+          dotClass: 'bg-amber-500'
         };
       } else if (emp.isViewingToday !== false && emp.hasStaleSession) {
         statusBadge = {
           label: 'App/Tab Closed',
-          color: '#64748b',
-          bg: 'rgba(100, 116, 139, 0.10)',
-          border: 'rgba(100, 116, 139, 0.25)',
-          dot: '#94a3b8'
+          badgeClass: 'bg-slate-500/12 text-slate-700 dark:text-slate-300 border border-solid border-slate-500/25',
+          dotClass: 'bg-slate-400'
         };
       } else if (emp.hasActivityToday) {
         statusBadge = {
           label: 'Logged Out',
-          color: '#64748b',
-          bg: 'rgba(100, 116, 139, 0.10)',
-          border: 'rgba(100, 116, 139, 0.25)',
-          dot: '#64748b'
+          badgeClass: 'bg-slate-500/12 text-slate-700 dark:text-slate-300 border border-solid border-slate-500/25',
+          dotClass: 'bg-slate-500'
         };
       }
 
@@ -420,15 +406,15 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
           type="button"
           data-flat="true"
           onClick={() => { setStatusFilter(prev => prev === 'Online' ? 'All' : 'Online'); setCurrentPage(1); }}
-          className={`rounded-xl border bg-surface px-3 py-2 flex items-center justify-between gap-2 text-left cursor-pointer transition-all hover:shadow-xs ${
-            statusFilter === 'Online' ? 'border-accent ring-2 ring-accent/15' : 'border-line hover:border-line-strong'
+          className={`crm-saas-card crm-saas-card-interactive px-3 py-2 flex items-center justify-between gap-2 text-left cursor-pointer ${
+            statusFilter === 'Online' ? '!border-accent ring-2 ring-accent/15' : ''
           }`}
         >
           <div className="min-w-0">
             <div className="text-[10.5px] font-semibold text-muted uppercase tracking-wider">Online Working</div>
-            <div className="mt-0.5 text-lg font-extrabold text-emerald-600 tabular-nums leading-tight">{counts.Online}</div>
+            <div className="mt-0.5 text-lg font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums leading-tight">{counts.Online}</div>
           </div>
-          <div className="w-8 h-8 rounded-lg bg-emerald-500/12 text-emerald-600 ring-1 ring-emerald-500/20 flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-solid border-emerald-500/25 flex items-center justify-center shrink-0">
             <Zap size={16} />
           </div>
         </button>
@@ -437,15 +423,15 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
           type="button"
           data-flat="true"
           onClick={() => { setStatusFilter(prev => prev === 'Present' ? 'All' : 'Present'); setCurrentPage(1); }}
-          className={`rounded-xl border bg-surface px-3 py-2 flex items-center justify-between gap-2 text-left cursor-pointer transition-all hover:shadow-xs ${
-            statusFilter === 'Present' ? 'border-accent ring-2 ring-accent/15' : 'border-line hover:border-line-strong'
+          className={`crm-saas-card crm-saas-card-interactive px-3 py-2 flex items-center justify-between gap-2 text-left cursor-pointer ${
+            statusFilter === 'Present' ? '!border-accent ring-2 ring-accent/15' : ''
           }`}
         >
           <div className="min-w-0">
             <div className="text-[10.5px] font-semibold text-muted uppercase tracking-wider">Logged In Today</div>
-            <div className="mt-0.5 text-lg font-extrabold text-sky-600 tabular-nums leading-tight">{counts.Present}</div>
+            <div className="mt-0.5 text-lg font-extrabold text-sky-700 dark:text-sky-300 tabular-nums leading-tight">{counts.Present}</div>
           </div>
-          <div className="w-8 h-8 rounded-lg bg-sky-500/12 text-sky-600 ring-1 ring-sky-500/20 flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-sky-500/12 text-sky-700 dark:text-sky-300 border border-solid border-sky-500/25 flex items-center justify-center shrink-0">
             <UserCheck size={16} />
           </div>
         </button>
@@ -454,15 +440,15 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
           type="button"
           data-flat="true"
           onClick={() => { setStatusFilter(prev => prev === 'MultiLogin' ? 'All' : 'MultiLogin'); setCurrentPage(1); }}
-          className={`rounded-xl border bg-surface px-3 py-2 flex items-center justify-between gap-2 text-left cursor-pointer transition-all hover:shadow-xs ${
-            statusFilter === 'MultiLogin' ? 'border-accent ring-2 ring-accent/15' : 'border-line hover:border-line-strong'
+          className={`crm-saas-card crm-saas-card-interactive px-3 py-2 flex items-center justify-between gap-2 text-left cursor-pointer ${
+            statusFilter === 'MultiLogin' ? '!border-accent ring-2 ring-accent/15' : ''
           }`}
         >
           <div className="min-w-0">
             <div className="text-[10.5px] font-semibold text-muted uppercase tracking-wider">Multi-Login</div>
-            <div className="mt-0.5 text-lg font-extrabold text-amber-600 tabular-nums leading-tight">{counts.MultiLogin}</div>
+            <div className="mt-0.5 text-lg font-extrabold text-amber-700 dark:text-amber-300 tabular-nums leading-tight">{counts.MultiLogin}</div>
           </div>
-          <div className="w-8 h-8 rounded-lg bg-amber-500/12 text-amber-600 ring-1 ring-amber-500/20 flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-solid border-amber-500/25 flex items-center justify-center shrink-0">
             <AlertTriangle size={16} />
           </div>
         </button>
@@ -471,15 +457,15 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
           type="button"
           data-flat="true"
           onClick={() => { setStatusFilter(prev => prev === 'LoggedOut' ? 'All' : 'LoggedOut'); setCurrentPage(1); }}
-          className={`rounded-xl border bg-surface px-3 py-2 flex items-center justify-between gap-2 text-left cursor-pointer transition-all hover:shadow-xs ${
-            statusFilter === 'LoggedOut' ? 'border-accent ring-2 ring-accent/15' : 'border-line hover:border-line-strong'
+          className={`crm-saas-card crm-saas-card-interactive px-3 py-2 flex items-center justify-between gap-2 text-left cursor-pointer ${
+            statusFilter === 'LoggedOut' ? '!border-accent ring-2 ring-accent/15' : ''
           }`}
         >
           <div className="min-w-0">
             <div className="text-[10.5px] font-semibold text-muted uppercase tracking-wider">Shift Ended / Out</div>
             <div className="mt-0.5 text-lg font-extrabold text-ink tabular-nums leading-tight">{counts.LoggedOut}</div>
           </div>
-          <div className="w-8 h-8 rounded-lg bg-slate-500/12 text-muted ring-1 ring-line flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-slate-500/12 text-muted border border-solid border-line flex items-center justify-center shrink-0">
             <Clock size={16} />
           </div>
         </button>
@@ -488,29 +474,29 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
           type="button"
           data-flat="true"
           onClick={() => { setStatusFilter(prev => prev === 'Absent' ? 'All' : 'Absent'); setCurrentPage(1); }}
-          className={`rounded-xl border bg-surface px-3 py-2 flex items-center justify-between gap-2 text-left cursor-pointer transition-all hover:shadow-xs col-span-2 sm:col-span-1 ${
-            statusFilter === 'Absent' ? 'border-accent ring-2 ring-accent/15' : 'border-line hover:border-line-strong'
+          className={`crm-saas-card crm-saas-card-interactive px-3 py-2 flex items-center justify-between gap-2 text-left cursor-pointer col-span-2 sm:col-span-1 ${
+            statusFilter === 'Absent' ? '!border-accent ring-2 ring-accent/15' : ''
           }`}
         >
           <div className="min-w-0">
             <div className="text-[10.5px] font-semibold text-muted uppercase tracking-wider">Not Logged In</div>
-            <div className="mt-0.5 text-lg font-extrabold text-rose-600 tabular-nums leading-tight">{counts.Absent}</div>
+            <div className="mt-0.5 text-lg font-extrabold text-red-700 dark:text-red-300 tabular-nums leading-tight">{counts.Absent}</div>
           </div>
-          <div className="w-8 h-8 rounded-lg bg-rose-500/12 text-rose-600 ring-1 ring-rose-500/20 flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-red-500/12 text-red-700 dark:text-red-300 border border-solid border-red-500/25 flex items-center justify-center shrink-0">
             <UserX size={16} />
           </div>
         </button>
       </div>
 
       {successMsg && (
-        <div className="px-3.5 py-2 rounded-xl bg-emerald-500/12 border border-emerald-500/25 text-emerald-600 text-[12.5px] font-semibold flex items-center gap-2">
+        <div className="px-3.5 py-2 rounded-xl bg-emerald-500/12 border border-solid border-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-[12.5px] font-semibold flex items-center gap-2">
           <CheckCircle2 size={15} className="shrink-0" />
           <span>{successMsg}</span>
         </div>
       )}
 
       {/* Unified Left-to-Right Toolbar: Search + Date + Branch + All Toggle (Left) | Session Rules (Right) */}
-      <div className="rounded-xl border border-line bg-surface px-3 py-2 shadow-xs flex flex-wrap items-center gap-2">
+      <div className="crm-saas-card px-3 py-2 flex flex-wrap items-center gap-2">
         <div className="relative flex-1 min-w-[200px] sm:max-w-[300px]">
           <Search size={13.5} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
           <input
@@ -521,7 +507,7 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
               setCurrentPage(1);
             }}
             placeholder="Search employee, code, dept, role..."
-            className="w-full h-8 py-0 rounded-lg border border-line bg-canvas pl-8 pr-7 text-[12px] text-ink outline-none focus:border-accent transition"
+            className="crm-saas-input w-full h-8 py-0 border border-solid border-line bg-canvas pl-8 pr-7 text-[12px] text-ink outline-none focus:border-accent"
           />
           {searchQuery && (
             <button
@@ -561,7 +547,7 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
           }}
           aria-label="Filter Sessions by Branch"
           title="Filter by Branch / Plant"
-          className={`h-8 py-0 rounded-lg border px-2 text-[12px] font-semibold cursor-pointer outline-none transition max-w-[170px] ${
+          className={`h-8 py-0 rounded-lg border border-solid px-2 text-[12px] font-semibold cursor-pointer outline-none transition max-w-[170px] ${
             selectedBranch !== 'All'
               ? 'border-accent bg-accent/10 text-accent'
               : 'border-line bg-canvas text-ink'
@@ -580,10 +566,9 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
             setStatusFilter('All');
             setCurrentPage(1);
           }}
-          style={statusFilter === 'All' ? { color: 'var(--crm-theme-on-accent, #ffffff)' } : undefined}
-          className={`h-8 inline-flex items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-semibold cursor-pointer transition whitespace-nowrap ${
+          className={`h-8 inline-flex items-center gap-1.5 rounded-lg border border-solid px-2.5 text-[12px] font-semibold cursor-pointer transition whitespace-nowrap ${
             statusFilter === 'All'
-              ? 'border-accent bg-accent text-white shadow-xs'
+              ? 'border-accent bg-accent text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs'
               : 'border-line bg-canvas/70 text-ink hover:border-line-strong'
           }`}
           title="Show All Employees"
@@ -591,7 +576,7 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
           <Users size={13} className="shrink-0" />
           <span>All Employees</span>
           <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
-            statusFilter === 'All' ? 'bg-white/25 text-white' : 'bg-surface border border-line text-muted'
+            statusFilter === 'All' ? 'bg-white/25 text-white' : 'bg-surface border border-solid border-line text-muted'
           }`}>
             {counts.All}
           </span>
@@ -606,7 +591,7 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
               setSearchQuery('');
               setCurrentPage(1);
             }}
-            className="h-8 inline-flex items-center gap-1 rounded-lg border border-dashed border-rose-500/45 bg-rose-500/10 px-2.5 text-[11.5px] font-semibold text-rose-600 hover:bg-rose-500/15 cursor-pointer transition"
+            className="h-8 inline-flex items-center gap-1 rounded-lg border border-dashed border-red-500/45 bg-red-500/12 px-2.5 text-[11.5px] font-semibold text-red-700 dark:text-red-300 hover:bg-red-500/20 cursor-pointer transition"
           >
             <RotateCcw size={12} />
             <span>Reset</span>
@@ -620,7 +605,7 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
             window.history.pushState(null, '', '/settings/sessions');
             window.dispatchEvent(new CustomEvent('setting_subtab_change', { detail: 'sessions' }));
           }}
-          className="h-8 px-2.5 sm:ml-auto rounded-lg border border-accent/30 bg-accent/10 text-accent hover:bg-accent/15 text-[12px] font-semibold cursor-pointer inline-flex items-center gap-1.5 transition shrink-0"
+          className="h-8 px-2.5 sm:ml-auto rounded-lg border border-solid border-accent/30 bg-accent/10 text-accent hover:bg-accent/15 text-[12px] font-semibold cursor-pointer inline-flex items-center gap-1.5 transition shrink-0"
           title="Configure Inactivity Timeout, Auto-Logout &amp; Custom Break Rules"
         >
           <Sliders size={13} />
@@ -629,68 +614,61 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
       </div>
 
       {/* Main Single-Row Per Employee Table */}
-      <div className="border border-line rounded-xl overflow-hidden bg-surface shadow-xs">
+      <div className="crm-saas-card overflow-hidden">
         <div className="overflow-auto max-h-[calc(100vh-255px)]">
-          <MobileTableView id="active_sessions_tab_view" view={tableView} hideToggle={true}><table style={{ width: '100%', minWidth: paginatedEmployees.length > 0 ? `${getSessionTotalWidth()}px` : '100%', tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.8rem' }}>
+          <MobileTableView id="active_sessions_tab_view" view={tableView} hideToggle={true}>
+          <table
+            className="w-full table-fixed border-collapse text-left text-[12.8px]"
+            style={{ minWidth: paginatedEmployees.length > 0 ? `${getSessionTotalWidth()}px` : '100%' }}
+          >
             <thead>
-              <tr style={{
-                position: 'sticky',
-                top: 0,
-                backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))',
-                boxShadow: 'inset 0 -1px 0 var(--border-light)',
-                borderBottom: '1px solid var(--border-light)',
-                zIndex: 10,
-                color: 'var(--text-secondary)',
-                fontSize: '0.72rem',
-                textTransform: 'uppercase',
-                letterSpacing: '0.04em'
-              }}>
-                <th style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.65rem 0.85rem', width: `${sessionColWidths.user_employee}px`, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Employee / User</div>
+              <tr className="sticky top-0 z-10 bg-[var(--table-header-bg,var(--th-bg,#f1f5f9))] border-b border-solid border-line shadow-[inset_0_-1px_0_var(--border-light)] text-muted text-[11.5px] uppercase tracking-wider">
+                <th className="sticky top-0 z-10 px-3.5 py-2.5 bg-[var(--table-header-bg,var(--th-bg,#f1f5f9))] shadow-[inset_0_-1px_0_var(--border-light)]" style={{ width: `${sessionColWidths.user_employee}px` }}>
+                  <div className="flex items-center w-full whitespace-normal break-words leading-tight">Employee / User</div>
                   <ColumnResizer columnKey="user_employee" isResizing={isSessionResizing('user_employee')} onMouseDown={(e) => handleSessionResizeStart('user_employee', e)} onTouchStart={(e) => handleSessionTouchStart('user_employee', e)} onDoubleClick={() => handleSessionReset('user_employee')} />
                 </th>
-                <th style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.65rem 0.85rem', width: `${sessionColWidths.branch_plant}px`, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Branch / Plant</div>
+                <th className="sticky top-0 z-10 px-3.5 py-2.5 bg-[var(--table-header-bg,var(--th-bg,#f1f5f9))] shadow-[inset_0_-1px_0_var(--border-light)]" style={{ width: `${sessionColWidths.branch_plant}px` }}>
+                  <div className="flex items-center w-full whitespace-normal break-words leading-tight">Branch / Plant</div>
                   <ColumnResizer columnKey="branch_plant" isResizing={isSessionResizing('branch_plant')} onMouseDown={(e) => handleSessionResizeStart('branch_plant', e)} onTouchStart={(e) => handleSessionTouchStart('branch_plant', e)} onDoubleClick={() => handleSessionReset('branch_plant')} />
                 </th>
-                <th style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.65rem 0.85rem', width: `${sessionColWidths.dept_role}px`, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Department &amp; Role</div>
+                <th className="sticky top-0 z-10 px-3.5 py-2.5 bg-[var(--table-header-bg,var(--th-bg,#f1f5f9))] shadow-[inset_0_-1px_0_var(--border-light)]" style={{ width: `${sessionColWidths.dept_role}px` }}>
+                  <div className="flex items-center w-full whitespace-normal break-words leading-tight">Department &amp; Role</div>
                   <ColumnResizer columnKey="dept_role" isResizing={isSessionResizing('dept_role')} onMouseDown={(e) => handleSessionResizeStart('dept_role', e)} onTouchStart={(e) => handleSessionTouchStart('dept_role', e)} onDoubleClick={() => handleSessionReset('dept_role')} />
                 </th>
-                <th style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.65rem 0.85rem', width: `${sessionColWidths.first_login}px`, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>First Check-in</div>
+                <th className="sticky top-0 z-10 px-3.5 py-2.5 bg-[var(--table-header-bg,var(--th-bg,#f1f5f9))] shadow-[inset_0_-1px_0_var(--border-light)]" style={{ width: `${sessionColWidths.first_login}px` }}>
+                  <div className="flex items-center w-full whitespace-normal break-words leading-tight">First Check-in</div>
                   <ColumnResizer columnKey="first_login" isResizing={isSessionResizing('first_login')} onMouseDown={(e) => handleSessionResizeStart('first_login', e)} onTouchStart={(e) => handleSessionTouchStart('first_login', e)} onDoubleClick={() => handleSessionReset('first_login')} />
                 </th>
-                <th style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.65rem 0.85rem', width: `${sessionColWidths.last_seen}px`, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Last Seen (Out)</div>
+                <th className="sticky top-0 z-10 px-3.5 py-2.5 bg-[var(--table-header-bg,var(--th-bg,#f1f5f9))] shadow-[inset_0_-1px_0_var(--border-light)]" style={{ width: `${sessionColWidths.last_seen}px` }}>
+                  <div className="flex items-center w-full whitespace-normal break-words leading-tight">Last Seen (Out)</div>
                   <ColumnResizer columnKey="last_seen" isResizing={isSessionResizing('last_seen')} onMouseDown={(e) => handleSessionResizeStart('last_seen', e)} onTouchStart={(e) => handleSessionTouchStart('last_seen', e)} onDoubleClick={() => handleSessionReset('last_seen')} />
                 </th>
-                <th style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.65rem 0.85rem', width: `${sessionColWidths.shift_span}px`, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Total Shift Span</div>
+                <th className="sticky top-0 z-10 px-3.5 py-2.5 bg-[var(--table-header-bg,var(--th-bg,#f1f5f9))] shadow-[inset_0_-1px_0_var(--border-light)]" style={{ width: `${sessionColWidths.shift_span}px` }}>
+                  <div className="flex items-center w-full whitespace-normal break-words leading-tight">Total Shift Span</div>
                   <ColumnResizer columnKey="shift_span" isResizing={isSessionResizing('shift_span')} onMouseDown={(e) => handleSessionResizeStart('shift_span', e)} onTouchStart={(e) => handleSessionTouchStart('shift_span', e)} onDoubleClick={() => handleSessionReset('shift_span')} />
                 </th>
-                <th style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.65rem 0.85rem', width: `${sessionColWidths.active_time}px`, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Active Work Time</div>
+                <th className="sticky top-0 z-10 px-3.5 py-2.5 bg-[var(--table-header-bg,var(--th-bg,#f1f5f9))] shadow-[inset_0_-1px_0_var(--border-light)]" style={{ width: `${sessionColWidths.active_time}px` }}>
+                  <div className="flex items-center w-full whitespace-normal break-words leading-tight">Active Work Time</div>
                   <ColumnResizer columnKey="active_time" isResizing={isSessionResizing('active_time')} onMouseDown={(e) => handleSessionResizeStart('active_time', e)} onTouchStart={(e) => handleSessionTouchStart('active_time', e)} onDoubleClick={() => handleSessionReset('active_time')} />
                 </th>
-                <th style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.65rem 0.85rem', width: `${sessionColWidths.idle_time}px`, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Idle / Away Time</div>
+                <th className="sticky top-0 z-10 px-3.5 py-2.5 bg-[var(--table-header-bg,var(--th-bg,#f1f5f9))] shadow-[inset_0_-1px_0_var(--border-light)]" style={{ width: `${sessionColWidths.idle_time}px` }}>
+                  <div className="flex items-center w-full whitespace-normal break-words leading-tight">Idle / Away Time</div>
                   <ColumnResizer columnKey="idle_time" isResizing={isSessionResizing('idle_time')} onMouseDown={(e) => handleSessionResizeStart('idle_time', e)} onTouchStart={(e) => handleSessionTouchStart('idle_time', e)} onDoubleClick={() => handleSessionReset('idle_time')} />
                 </th>
-                <th style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.65rem 0.85rem', width: `${sessionColWidths.breaks_taken}px`, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Breaks Taken</div>
+                <th className="sticky top-0 z-10 px-3.5 py-2.5 bg-[var(--table-header-bg,var(--th-bg,#f1f5f9))] shadow-[inset_0_-1px_0_var(--border-light)]" style={{ width: `${sessionColWidths.breaks_taken}px` }}>
+                  <div className="flex items-center w-full whitespace-normal break-words leading-tight">Breaks Taken</div>
                   <ColumnResizer columnKey="breaks_taken" isResizing={isSessionResizing('breaks_taken')} onMouseDown={(e) => handleSessionResizeStart('breaks_taken', e)} onTouchStart={(e) => handleSessionTouchStart('breaks_taken', e)} onDoubleClick={() => handleSessionReset('breaks_taken')} />
                 </th>
-                <th style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.65rem 0.85rem', width: `${sessionColWidths.live_status}px`, textAlign: 'center', backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Live Status</div>
+                <th className="sticky top-0 z-10 px-3.5 py-2.5 text-center bg-[var(--table-header-bg,var(--th-bg,#f1f5f9))] shadow-[inset_0_-1px_0_var(--border-light)]" style={{ width: `${sessionColWidths.live_status}px` }}>
+                  <div className="flex items-center justify-center w-full whitespace-normal break-words leading-tight">Live Status</div>
                   <ColumnResizer columnKey="live_status" isResizing={isSessionResizing('live_status')} onMouseDown={(e) => handleSessionResizeStart('live_status', e)} onTouchStart={(e) => handleSessionTouchStart('live_status', e)} onDoubleClick={() => handleSessionReset('live_status')} />
                 </th>
-                <th style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.65rem 0.85rem', width: `${sessionColWidths.device_ip}px`, backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Device &amp; IP</div>
+                <th className="sticky top-0 z-10 px-3.5 py-2.5 bg-[var(--table-header-bg,var(--th-bg,#f1f5f9))] shadow-[inset_0_-1px_0_var(--border-light)]" style={{ width: `${sessionColWidths.device_ip}px` }}>
+                  <div className="flex items-center w-full whitespace-normal break-words leading-tight">Device &amp; IP</div>
                   <ColumnResizer columnKey="device_ip" isResizing={isSessionResizing('device_ip')} onMouseDown={(e) => handleSessionResizeStart('device_ip', e)} onTouchStart={(e) => handleSessionTouchStart('device_ip', e)} onDoubleClick={() => handleSessionReset('device_ip')} />
                 </th>
-                <th style={{ position: 'sticky', top: 0, zIndex: 10, padding: '0.65rem 0.85rem', width: `${sessionColWidths.session_action}px`, textAlign: 'center', backgroundColor: 'var(--table-header-bg, var(--th-bg, #f1f5f9))', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Session Action</div>
+                <th className="sticky top-0 z-10 px-3.5 py-2.5 text-center bg-[var(--table-header-bg,var(--th-bg,#f1f5f9))] shadow-[inset_0_-1px_0_var(--border-light)]" style={{ width: `${sessionColWidths.session_action}px` }}>
+                  <div className="flex items-center justify-center w-full whitespace-normal break-words leading-tight">Session Action</div>
                   <ColumnResizer columnKey="session_action" isResizing={isSessionResizing('session_action')} onMouseDown={(e) => handleSessionResizeStart('session_action', e)} onTouchStart={(e) => handleSessionTouchStart('session_action', e)} onDoubleClick={() => handleSessionReset('session_action')} />
                 </th>
               </tr>
@@ -700,7 +678,7 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
                 <tr>
                   <td colSpan={12} className="px-4 py-12 text-center text-muted">
                     <div className="flex flex-col items-center gap-2">
-                      <div className="w-11 h-11 rounded-xl bg-canvas border border-line flex items-center justify-center text-muted">
+                      <div className="w-11 h-11 rounded-xl bg-canvas border border-solid border-line flex items-center justify-center text-muted">
                         <Monitor size={22} />
                       </div>
                       <span className="font-semibold text-[13.5px] text-ink">
@@ -719,7 +697,7 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
                               setStatusFilter('All');
                               setCurrentPage(1);
                             }}
-                            className="mt-1.5 px-3 py-1.5 rounded-lg border border-line bg-surface hover:border-accent text-accent font-semibold text-[12px] cursor-pointer transition"
+                            className="mt-1.5 px-3 py-1.5 rounded-lg border border-solid border-line bg-surface hover:border-accent text-accent font-semibold text-[12px] cursor-pointer transition"
                           >
                             View All {counts.All} Employees
                           </button>
@@ -741,19 +719,20 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
                   return (
                     <tr
                       key={emp.userId || emp.email || idx}
-                      className="border-b border-line transition-colors"
-                      style={{
-                        backgroundColor: emp.isCurrent
-                          ? 'rgba(16, 185, 129, 0.06)'
-                          : (idx % 2 === 0 ? 'var(--table-row-odd, var(--bg-surface))' : 'var(--table-row-even, var(--bg-primary))')
-                      }}
+                      className={`border-b border-solid border-line transition-colors ${
+                        emp.isCurrent
+                          ? 'bg-emerald-500/6'
+                          : idx % 2 === 0
+                          ? 'bg-[var(--table-row-odd,var(--bg-surface))]'
+                          : 'bg-[var(--table-row-even,var(--bg-primary))]'
+                      }`}
                     >
                       {/* Employee Column */}
                       <td className="px-3.5 py-2.5 align-top">
                         <div className="flex items-start gap-2.5">
                           <div className={`w-8 h-8 rounded-lg font-bold text-[11.5px] flex items-center justify-center shrink-0 ring-1 ${
                             emp.isLive
-                              ? 'bg-emerald-500/12 text-emerald-600 ring-emerald-500/35'
+                              ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 ring-emerald-500/35'
                               : 'bg-accent/10 text-accent ring-line'
                           }`}>
                             {initials}
@@ -767,7 +746,7 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
                                 </span>
                               )}
                               {(emp.activeSessionCount || 0) > 1 && (
-                                <span className="text-[10px] bg-amber-500/15 text-amber-600 border border-amber-500/30 px-1.5 py-0.5 rounded-full font-bold tabular-nums">
+                                <span className="text-[10px] bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-solid border-amber-500/25 px-1.5 py-0.5 rounded-full font-bold tabular-nums">
                                   {emp.activeSessionCount} Logins Active
                                 </span>
                               )}
@@ -801,10 +780,10 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
                       <td className="px-3.5 py-2.5 align-middle">
                         {emp.hasActivityToday && emp.firstSeenFormatted && emp.firstSeenFormatted !== '--:--' ? (
                           <div>
-                            <div className="font-bold text-emerald-600 text-[12.5px] font-mono tabular-nums">
+                            <div className="font-bold text-emerald-700 dark:text-emerald-300 text-[12.5px] font-mono tabular-nums">
                               {emp.firstSeenFormatted}
                             </div>
-                            <div className="text-[10.5px] text-emerald-600/80 font-medium mt-0.5">
+                            <div className="text-[10.5px] text-emerald-700/80 dark:text-emerald-300/80 font-medium mt-0.5">
                               First Check-in
                             </div>
                           </div>
@@ -822,7 +801,7 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
                             <div className="font-bold text-ink text-[12.5px] font-mono tabular-nums">
                               {emp.lastSeenFormatted}
                             </div>
-                            <div className={`text-[10.5px] font-semibold mt-0.5 ${emp.isLive ? 'text-emerald-600' : 'text-muted'}`}>
+                            <div className={`text-[10.5px] font-semibold mt-0.5 ${emp.isLive ? 'text-emerald-700 dark:text-emerald-300' : 'text-muted'}`}>
                               {emp.lastSeenTimeAgo}
                             </div>
                           </div>
@@ -847,10 +826,10 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
                       <td className="px-3.5 py-2.5 align-middle">
                         {emp.hasActivityToday ? (
                           <div>
-                            <div className={`font-extrabold font-mono text-[12.5px] tabular-nums ${emp.isTargetMet ? 'text-emerald-600' : 'text-ink'}`}>
+                            <div className={`font-extrabold font-mono text-[12.5px] tabular-nums ${emp.isTargetMet ? 'text-emerald-700 dark:text-emerald-300' : 'text-ink'}`}>
                               {emp.activeDurationFormatted}
                             </div>
-                            <div className={`text-[10.5px] mt-0.5 inline-flex items-center gap-1 ${emp.isTargetMet ? 'text-emerald-600 font-semibold' : 'text-muted'}`}>
+                            <div className={`text-[10.5px] mt-0.5 inline-flex items-center gap-1 ${emp.isTargetMet ? 'text-emerald-700 dark:text-emerald-300 font-semibold' : 'text-muted'}`}>
                               {emp.isTargetMet ? (
                                 <>
                                   <CheckCircle2 size={10} className="shrink-0" />
@@ -869,12 +848,12 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
                         {emp.hasActivityToday ? (
                           <div>
                             <div className={`font-extrabold font-mono text-[12.5px] tabular-nums ${
-                              (emp.idleSeconds && emp.idleSeconds > 1800) ? 'text-amber-600' : 'text-ink'
+                              (emp.idleSeconds && emp.idleSeconds > 1800) ? 'text-amber-700 dark:text-amber-300' : 'text-ink'
                             }`}>
                               {emp.idleDurationFormatted || '0m 00s'}
                             </div>
                             <div className={`text-[10.5px] mt-0.5 font-medium ${
-                              (emp.idleSeconds && emp.idleSeconds > 1800) ? 'text-amber-600' : 'text-muted'
+                              (emp.idleSeconds && emp.idleSeconds > 1800) ? 'text-amber-700 dark:text-amber-300' : 'text-muted'
                             }`}>
                               {(emp.idleSeconds && emp.idleSeconds > 0) ? 'Away from system' : 'No idle time'}
                             </div>
@@ -888,7 +867,7 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
                       <td className="px-3.5 py-2.5 align-middle">
                         {emp.breaks && emp.breaks.length > 0 ? (
                           <div>
-                            <div className="font-semibold text-amber-600 text-[12px] inline-flex items-center gap-1 tabular-nums">
+                            <div className="font-semibold text-amber-700 dark:text-amber-300 text-[12px] inline-flex items-center gap-1 tabular-nums">
                               <Coffee size={12} />
                               <span>{emp.breaks.length} {emp.breaks.length === 1 ? 'Break' : 'Breaks'}</span>
                             </div>
@@ -904,14 +883,9 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
                       {/* Live Status */}
                       <td className="px-3.5 py-2.5 text-center align-middle">
                         <span
-                          className="text-[11px] font-bold px-2.5 py-1 rounded-full inline-flex items-center gap-1.5 whitespace-nowrap"
-                          style={{
-                            backgroundColor: emp.statusBadge.bg,
-                            color: emp.statusBadge.color,
-                            border: `1px solid ${emp.statusBadge.border}`
-                          }}
+                          className={`text-[11px] font-bold px-2.5 py-1 rounded-full inline-flex items-center gap-1.5 whitespace-nowrap ${emp.statusBadge.badgeClass}`}
                         >
-                          <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: emp.statusBadge.dot }} />
+                          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${emp.statusBadge.dotClass}`} />
                           <span>{emp.statusBadge.label}</span>
                         </span>
                       </td>
@@ -929,7 +903,7 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
                                   key={sessItem.id || sIdx}
                                   className={`flex items-center justify-between gap-1.5 ${
                                     showMultiControls
-                                      ? `px-2 py-1 rounded-lg border ${sessItem.isActive ? 'bg-emerald-500/8 border-emerald-500/25' : 'bg-canvas/70 border-line'}`
+                                      ? `px-2 py-1 rounded-lg border border-solid ${sessItem.isActive ? 'bg-emerald-500/8 border-emerald-500/25' : 'bg-canvas/70 border-line'}`
                                       : ''
                                   }`}
                                 >
@@ -937,15 +911,14 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
                                     <div className="flex items-center gap-1.5 text-ink font-medium whitespace-normal break-words leading-tight">
                                       <span
                                         title={sessItem.isLive ? 'Online Now' : (sessItem.isActive ? 'Signed In' : 'Logged Out')}
-                                        className="w-1.5 h-1.5 rounded-full shrink-0"
-                                        style={{
-                                          backgroundColor: sessItem.isLive ? '#10b981' : (sessItem.isActive ? '#f59e0b' : '#94a3b8')
-                                        }}
+                                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                          sessItem.isLive ? 'bg-emerald-500' : sessItem.isActive ? 'bg-amber-500' : 'bg-slate-400'
+                                        }`}
                                       />
                                       <SIcon size={13} className="text-muted shrink-0" />
                                       <span className="text-[11.5px] font-semibold">{sDev.runtime}</span>
                                       {sDev.deviceIdTag && (
-                                        <span className="text-[10px] text-muted font-mono whitespace-nowrap shrink-0">
+                                        <span className="text-[10px] text-muted font-mono whitespace-nowrap shrink-0 tabular-nums">
                                           #{sDev.deviceIdTag}
                                         </span>
                                       )}
@@ -963,7 +936,7 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
                                       disabled={revokingId === sessItem.id}
                                       onClick={() => handleForceLogout(emp, sessItem)}
                                       title={`Logout ${sDev.runtime}${sDev.deviceIdTag ? ` #${sDev.deviceIdTag}` : ''}`}
-                                      className={`px-2 py-0.5 rounded-md border border-rose-500/30 bg-rose-500/10 text-rose-600 hover:bg-rose-500/15 text-[10.5px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition ${
+                                      className={`px-2 py-0.5 rounded-md border border-solid border-red-500/30 bg-red-500/12 text-red-700 dark:text-red-300 hover:bg-red-500/20 text-[10.5px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition ${
                                         revokingId === sessItem.id ? 'cursor-not-allowed opacity-55' : 'cursor-pointer'
                                       }`}
                                     >
@@ -999,7 +972,7 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
                             disabled={revokingId === `all_${emp.userId}`}
                             onClick={() => handleForceLogoutAllForUser(emp)}
                             title={`Force Logout all ${emp.activeSessionCount} active devices`}
-                            className={`px-2.5 py-1 rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-600 hover:bg-rose-500/15 text-[11px] font-semibold inline-flex items-center gap-1 transition ${
+                            className={`px-2.5 py-1 rounded-lg border border-solid border-red-500/30 bg-red-500/12 text-red-700 dark:text-red-300 hover:bg-red-500/20 text-[11px] font-semibold inline-flex items-center gap-1 transition tabular-nums ${
                               revokingId === `all_${emp.userId}` ? 'cursor-not-allowed opacity-55' : 'cursor-pointer'
                             }`}
                           >
@@ -1007,7 +980,7 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
                             {revokingId === `all_${emp.userId}` ? 'Revoking...' : `Logout All (${emp.activeSessionCount})`}
                           </button>
                         ) : emp.isCurrent ? (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] text-emerald-600 font-semibold">
+                          <span className="inline-flex items-center gap-1 rounded-full border border-solid border-emerald-500/25 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] text-emerald-700 dark:text-emerald-300 font-semibold">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                             <span>Active (You)</span>
                           </span>
@@ -1018,7 +991,7 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
                             disabled={revokingId === (emp.sessionId || emp.userId)}
                             onClick={() => handleForceLogout(emp)}
                             title="Force Logout Session"
-                            className={`px-2.5 py-1 rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-600 hover:bg-rose-500/15 text-[11px] font-semibold inline-flex items-center gap-1 transition ${
+                            className={`px-2.5 py-1 rounded-lg border border-solid border-red-500/30 bg-red-500/12 text-red-700 dark:text-red-300 hover:bg-red-500/20 text-[11px] font-semibold inline-flex items-center gap-1 transition ${
                               revokingId === (emp.sessionId || emp.userId) ? 'cursor-not-allowed opacity-55' : 'cursor-pointer'
                             }`}
                           >

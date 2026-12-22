@@ -180,11 +180,11 @@ export default function TaskPlannerModule({
   const plannerTabs = useMemo(() => {
     const rawTabs = [
       { id: 'dashboard', label: 'Dashboard', icon: BarChart3 },
-      { id: 'day', label: 'Day Time-Block', icon: Clock },
-      { id: 'week', label: 'Week Matrix', icon: Calendar },
-      { id: 'kanban', label: 'Kanban Board', icon: Layers },
-      { id: 'table', label: 'All Tasks (Table)', icon: List, count: filteredTasks.length > 0 ? filteredTasks.length : undefined },
-      { id: 'trash', label: 'Deleted Tasks', icon: Trash2, count: deletedTasks.length > 0 ? deletedTasks.length : undefined }
+      { id: 'day', label: 'Day', icon: Clock },
+      { id: 'week', label: 'Week', icon: Calendar },
+      { id: 'kanban', label: 'Kanban', icon: Layers },
+      { id: 'table', label: 'All Tasks', icon: List, count: filteredTasks.length > 0 ? filteredTasks.length : undefined },
+      { id: 'trash', label: 'Trash', icon: Trash2, count: deletedTasks.length > 0 ? deletedTasks.length : undefined }
     ];
     return filterVisibleSubTabs(moduleAccess, userRole, 'task_planner', rawTabs);
   }, [filteredTasks.length, deletedTasks.length, moduleAccess, userRole]);
@@ -808,201 +808,129 @@ export default function TaskPlannerModule({
   const totalBacklogCount = (backlogSources.delegations?.length || 0) + (backlogSources.checklists?.length || 0);
 
   return (
-    <div className={styles.planner} style={{
-      display: 'flex',
-      flexDirection: 'column',
-      gap: '0.45rem',
-      padding: '0.65rem 0.85rem',
-      minHeight: '100%',
-      backgroundColor: 'var(--bg-page, #f8fafc)',
-      color: 'var(--text-primary, #1e293b)'
-    }}>
+    <div className={styles.planner} data-spc-module-theme>
       {/* Toast Notification */}
       {toastMessage && (
-        <div style={{
-          position: 'fixed',
-          top: '20px',
-          right: '20px',
-          zIndex: 10000,
-          padding: '0.65rem 1.15rem',
-          borderRadius: '10px',
-          background: toastMessage.type === 'error' ? 'var(--task-action-danger)' : 'var(--task-action-success)',
-          color: '#ffffff',
-          fontWeight: 600,
-          fontSize: '0.85rem',
-          boxShadow: '0 10px 25px -5px rgba(0,0,0,0.2)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.5rem',
-          animation: 'fadeIn 0.2s ease-in-out'
-        }}>
+        <div
+          className={`fixed top-5 right-5 z-[10000] px-4 py-2.5 rounded-xl text-white font-semibold text-[13.5px] shadow-xl flex items-center gap-2 ${
+            toastMessage.type === 'error' ? 'bg-[var(--task-action-danger)]' : 'bg-[var(--task-action-success)]'
+          }`}
+        >
           {toastMessage.type === 'error' ? <AlertCircle size={18} /> : <CheckCircle2 size={18} />}
           <span>{toastMessage.msg}</span>
         </div>
       )}
 
       {/* Top Header & Navigation Bar */}
-      <div style={{
-        background: 'var(--bg-surface, #ffffff)',
-        borderRadius: '12px',
-        border: '1px solid var(--border-light, #e2e8f0)',
-        padding: '0.65rem 1rem',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '0.45rem'
-      }}>
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '0.75rem'
-        }}>
-          {/* Title & Badge */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-            <div style={{
-              width: '36px',
-              height: '36px',
-              borderRadius: '10px',
-              background: 'var(--task-action)',
-              color: '#ffffff',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: '0 2px 8px rgba(99, 102, 241, 0.25)'
-            }}>
-              <CalendarCheck size={20} />
+      {/* Bar 1: Single Slim Command Header (+ inline KPI chips on non-dashboard/non-trash views) */}
+      <div className="crm-saas-card px-3 py-2">
+        <div data-tools className="flex items-center justify-between flex-wrap gap-2">
+          {/* Left: Title + IST badge + inline compact KPI strip */}
+          <div className="flex items-center gap-2 flex-wrap min-w-0">
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="w-7 h-7 rounded-lg bg-[var(--task-action)] text-white flex items-center justify-center shrink-0 shadow-xs">
+                <CalendarCheck size={15} />
+              </div>
+              <h2 className="m-0 text-[15px] font-bold tracking-tight text-ink whitespace-nowrap">
+                Task Planner
+              </h2>
+              <span className="text-[10.5px] font-semibold px-1.5 py-0.5 rounded-full bg-[var(--task-accent-bg)] text-[var(--task-accent)] tabular-nums">
+                IST
+              </span>
             </div>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                <h2 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700, letterSpacing: '-0.02em' }}>
-                  Smart Task Planner & Daily Scheduler
-                </h2>
-                <span style={{
-                  fontSize: '0.68rem',
-                  fontWeight: 600,
-                  padding: '1px 6px',
-                  borderRadius: '10px',
-                  background: 'var(--task-accent-bg)',
-                  color: 'var(--task-accent)'
-                }}>
-                  IST (UTC+5:30)
+
+            {activeTab !== 'dashboard' && activeTab !== 'trash' && (
+              <div className="flex items-center flex-wrap gap-1.5 pl-2 border-0 border-l border-solid border-line text-[11.5px] tabular-nums">
+                <span className="px-2 py-0.5 rounded-md bg-raised border border-solid border-line text-muted font-medium">
+                  Planned: <strong className="text-ink">{kpis.total}</strong> <span className="text-[10.5px]">({kpis.totalEstHours}h)</span>
+                </span>
+                <span className="px-2 py-0.5 rounded-md bg-[var(--task-success-bg)] border border-solid border-[var(--task-success-border)] text-[var(--task-success)] font-semibold">
+                  Done: {kpis.completed}
+                </span>
+                <span className="px-2 py-0.5 rounded-md bg-[var(--task-warning-bg)] border border-solid border-[var(--task-warning-border)] text-[var(--task-warning)] font-semibold">
+                  Active: {kpis.inProgress}
+                </span>
+                <span className="px-2 py-0.5 rounded-md bg-[var(--task-violet-bg)] border border-solid border-[var(--task-violet-border)] text-[var(--task-violet)] font-semibold">
+                  Carried: {kpis.carried}
+                </span>
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[var(--task-accent-bg)] border border-solid border-[var(--task-accent-border)] text-[var(--task-accent)] font-semibold">
+                  <span>Score: {kpis.score}%</span>
+                  <span className="w-12 h-1.5 bg-[var(--task-track)] rounded-full overflow-hidden inline-flex">
+                    <span
+                      style={{ width: `${kpis.score}%` }}
+                      className={`h-full transition-all duration-300 ${
+                        kpis.score >= 80
+                          ? 'bg-[var(--task-success)]'
+                          : (kpis.score >= 50 ? 'bg-[var(--task-info)]' : 'bg-[var(--task-warning)]')
+                      }`}
+                    />
+                  </span>
                 </span>
               </div>
-              <p style={{ margin: '0.1rem 0 0', fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)' }}>
-                Time-blocked planning, Eisenhower prioritization, and team workload balancing
-              </p>
-            </div>
+            )}
           </div>
 
-          {/* Action Buttons: Backlog Drawer + Add Task + Refresh */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-            {/* Backlog / Aggregated Drawer Button */}
+          {/* Right: Action Buttons */}
+          <div className="flex items-center gap-1.5 flex-wrap shrink-0">
             <button
               type="button"
               onClick={() => {
                 setShowBacklog(!showBacklog);
                 if (!showBacklog) loadBacklog();
               }}
-              style={{
-                padding: '0.42rem 0.8rem',
-                borderRadius: '8px',
-                border: '1px solid var(--border-light)',
-                background: showBacklog ? 'var(--task-info-bg)' : 'var(--bg-surface, #ffffff)',
-                color: showBacklog ? 'var(--task-info)' : 'var(--text-primary, #1e293b)',
-                fontSize: '0.8rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                boxShadow: '0 1px 2px rgba(0,0,0,0.03)'
-              }}
+              className={`px-2.5 py-1 rounded-lg border border-solid text-xs font-semibold cursor-pointer flex items-center gap-1.5 shadow-xs transition ${
+                showBacklog
+                  ? 'border-[var(--task-info-border)] bg-[var(--task-info-bg)] text-[var(--task-info)]'
+                  : 'border-line bg-surface text-ink hover:bg-raised'
+              }`}
             >
-              <Inbox size={14} />
-              <span>Backlog Inbox</span>
+              <Inbox size={13} />
+              <span>Backlog</span>
               {totalBacklogCount > 0 && (
-                <span style={{
-                  padding: '1px 5px',
-                  borderRadius: '10px',
-                  background: 'var(--task-action-danger)',
-                  color: '#ffffff',
-                  fontSize: '0.68rem',
-                  fontWeight: 700
-                }}>
+                <span className="px-1.5 py-0.5 rounded-full bg-[var(--task-action-danger)] text-white text-[10.5px] font-bold tabular-nums leading-none">
                   {totalBacklogCount}
                 </span>
               )}
             </button>
 
-            {/* Live Sync Status Indicator (LocalDB & Delta Sync) */}
             <div
               title={syncStatus === 'offline' ? 'Operating in offline mode (LocalDB active)' : `Delta synced at ${lastSyncTime || 'just now'}`}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                fontSize: '0.74rem',
-                fontWeight: 600,
-                padding: '0.32rem 0.65rem',
-                borderRadius: '8px',
-                border: '1px solid',
-                borderColor: syncStatus === 'offline'
-                  ? 'var(--task-warning-border, #fde68a)'
+              className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-1 rounded-lg border border-solid tabular-nums transition ${
+                syncStatus === 'offline'
+                  ? 'border-[var(--task-warning-border)] bg-[var(--task-warning-bg)] text-[var(--task-warning)]'
                   : syncStatus === 'syncing'
-                    ? 'var(--task-accent-border, #c7d2fe)'
-                    : 'var(--task-success-border, #a7f3d0)',
-                background: syncStatus === 'offline'
-                  ? 'var(--task-warning-bg, #fffbeb)'
-                  : syncStatus === 'syncing'
-                    ? 'var(--task-accent-bg, #eef2ff)'
-                    : 'var(--task-success-bg, #ecfdf5)',
-                color: syncStatus === 'offline'
-                  ? 'var(--task-warning, #b45309)'
-                  : syncStatus === 'syncing'
-                    ? 'var(--task-accent, #6366f1)'
-                    : 'var(--task-success, #047857)',
-                transition: 'all 0.2s ease'
-              }}
+                    ? 'border-[var(--task-accent-border)] bg-[var(--task-accent-bg)] text-[var(--task-accent)]'
+                    : 'border-[var(--task-success-border)] bg-[var(--task-success-bg)] text-[var(--task-success)]'
+              }`}
             >
               {syncStatus === 'syncing' ? (
                 <>
-                  <RefreshCw size={12} style={{ animation: 'spin 1s linear infinite' }} />
+                  <RefreshCw size={11} className="animate-spin" />
                   <span>Syncing...</span>
                 </>
               ) : syncStatus === 'offline' ? (
                 <>
-                  <WifiOff size={12} />
-                  <span>Offline (LocalDB)</span>
+                  <WifiOff size={11} />
+                  <span>Offline</span>
                 </>
               ) : (
                 <>
-                  <ShieldCheck size={13} />
+                  <ShieldCheck size={12} />
                   <span>Synced {lastSyncTime ? `(${lastSyncTime})` : ''}</span>
                 </>
               )}
             </div>
 
-            {/* Refresh / Force Delta Sync Button */}
             <button
               type="button"
               onClick={() => { setRefreshing(true); loadTasks(true); }}
               disabled={refreshing}
               title="Force Delta Sync & Refresh"
-              style={{
-                padding: '0.45rem',
-                borderRadius: '8px',
-                border: '1px solid var(--border-light)',
-                background: 'transparent',
-                color: 'var(--text-secondary, #64748b)',
-                cursor: 'pointer'
-              }}
+              className="p-1.5 rounded-lg border border-solid border-line bg-transparent text-muted hover:text-ink hover:bg-raised cursor-pointer disabled:opacity-60 transition"
             >
-              <RefreshCw size={14} style={{ animation: refreshing ? 'spin 1s linear infinite' : 'none' }} />
+              <RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} />
             </button>
 
-            {/* + Add New Task Button */}
             <button
               type="button"
               onClick={() => {
@@ -1010,293 +938,111 @@ export default function TaskPlannerModule({
                 setModalInitialSlot('');
                 setIsModalOpen(true);
               }}
-              style={{
-                padding: '0.42rem 0.95rem',
-                borderRadius: '8px',
-                border: 'none',
-                background: 'var(--task-action)',
-                color: '#ffffff',
-                fontSize: '0.825rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                boxShadow: '0 2px 6px rgba(99, 102, 241, 0.25)'
-              }}
+              className="px-3 py-1 rounded-lg border-0 bg-[var(--task-action)] text-white text-xs font-semibold cursor-pointer flex items-center gap-1 shadow-xs hover:opacity-95 transition"
             >
-              <Plus size={15} /> Schedule Task
+              <Plus size={14} /> Schedule Task
             </button>
           </div>
         </div>
       </div>
 
-      {/* Enterprise B2B SaaS Segmented Sub-Tab Navigation (WhatsApp Official Style via CRMTabs) */}
-      <div style={{ marginBottom: 0 }} className="task-planner-tabs-wrap">
-        <style>{`
-          .task-planner-tabs-wrap [role="tablist"] {
-            margin-bottom: 0 !important;
-          }
-        `}</style>
-        <CRMTabs
-          id="task-planner-tabs"
-          label="Task Planner Views"
-          items={plannerTabs}
-          value={activeTab}
-          onChange={handleTabChange}
-        />
-      </div>
-
-      {/* Date Navigator & Filters Toolbar */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '0.45rem',
-        padding: '0.35rem 0.75rem',
-        borderRadius: '10px',
-        background: 'var(--bg-surface, #ffffff)',
-        border: '1px solid var(--border-light, #e2e8f0)',
-        boxShadow: '0 1px 2px rgba(0,0,0,0.02)',
-        marginBottom: '0'
-      }}>
-        {/* Left: Day Stepper (< >) and Quick Date Presets Picker */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            onClick={handlePrevDay}
-            title="Previous Day"
-            style={{
-              padding: '0.3rem',
-              borderRadius: '6px',
-              border: '1px solid var(--border-light, #cbd5e1)',
-              background: 'transparent',
-              cursor: 'pointer',
-              color: 'var(--text-secondary, #475569)',
-              display: 'flex',
-              alignItems: 'center'
-            }}
-          >
-            <ChevronLeft size={15} />
-          </button>
-
-          <button
-            type="button"
-            onClick={handleNextDay}
-            title="Next Day"
-            style={{
-              padding: '0.3rem',
-              borderRadius: '6px',
-              border: '1px solid var(--border-light, #cbd5e1)',
-              background: 'transparent',
-              cursor: 'pointer',
-              color: 'var(--text-secondary, #475569)',
-              display: 'flex',
-              alignItems: 'center'
-            }}
-          >
-            <ChevronRight size={15} />
-          </button>
-
-          {/* Standard CRM Quick Date Presets Component */}
-          <DateRangePicker
-            preset={datePreset}
-            startDate={startDate}
-            endDate={endDate}
-            allowAllTime={true}
-            title="Filter Tasks by Date Preset (IST)"
-            onChange={handleDatePresetChange}
-            style={{
-              padding: '0.3rem 0.65rem',
-              fontSize: '0.78rem',
-              fontWeight: 600,
-              borderRadius: '6px'
-            }}
+      {/* Bar 2: Row 1 = Tabs ONLY, Row 2 = Date + Search + All Tasks (hidden on Trash tab) */}
+      <div className="crm-saas-card px-2.5 py-1.5 flex flex-col gap-1.5">
+        <div className="min-w-0 w-full">
+          <CRMTabs
+            id="task-planner-tabs"
+            label="Task Planner Views"
+            items={plannerTabs}
+            value={activeTab}
+            onChange={handleTabChange}
           />
         </div>
 
-        {/* Right: Search Bar & Requester Filter */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', flex: '1 1 auto', justifyContent: 'flex-end' }}>
-          {/* Realtime Search Bar */}
-          <div style={{
-            position: 'relative',
-            display: 'flex',
-            alignItems: 'center',
-            minWidth: '200px',
-            maxWidth: '320px',
-            flex: '1 1 auto'
-          }}>
-            <Search size={14} style={{
-              position: 'absolute',
-              left: '0.6rem',
-              color: 'var(--text-secondary, #94a3b8)',
-              pointerEvents: 'none'
-            }} />
-            <input
-              type="text"
-              placeholder="Search tasks, requester, slot..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '0.32rem 1.7rem 0.32rem 1.85rem',
-                borderRadius: '6px',
-                border: '1px solid var(--border-light, #cbd5e1)',
-                background: 'var(--bg-surface, #ffffff)',
-                fontSize: '0.78rem',
-                fontWeight: 500,
-                color: 'var(--text-primary, #1e293b)',
-                outline: 'none',
-                boxShadow: 'inset 0 1px 2px rgba(0,0,0,0.02)'
-              }}
-            />
-            {searchQuery && (
+        {activeTab !== 'trash' && (
+          <div data-tools className="flex items-center justify-between flex-wrap gap-2 pt-1.5 border-0 border-t border-solid border-line">
+            {/* Search first */}
+            <div className="relative flex items-center flex-1 min-w-[200px] max-w-[360px]">
+              <Search size={13} className="absolute left-2 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Search tasks, slot..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="crm-saas-input border border-solid w-full py-1 pr-6 pl-7 text-xs font-medium"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  title="Clear search"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 bg-transparent border-0 cursor-pointer p-0.5 flex items-center text-muted hover:text-ink transition"
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </div>
+
+            {/* Date selection + All Tasks */}
+            <div className="flex items-center gap-1.5 flex-wrap shrink-0">
               <button
                 type="button"
-                onClick={() => setSearchQuery('')}
-                title="Clear search"
-                style={{
-                  position: 'absolute',
-                  right: '0.4rem',
-                  background: 'transparent',
-                  border: 'none',
-                  cursor: 'pointer',
-                  padding: '0.2rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  color: 'var(--text-secondary, #94a3b8)'
-                }}
+                onClick={handlePrevDay}
+                title="Previous Day"
+                className="p-1 rounded-md border border-solid border-line bg-transparent cursor-pointer text-muted hover:text-ink hover:bg-raised flex items-center transition"
               >
-                <X size={12} />
+                <ChevronLeft size={14} />
               </button>
-            )}
-          </div>
 
-          {/* Requester Filter */}
-          <select
-            value={requesterFilter}
-            onChange={(e) => setRequesterFilter(e.target.value)}
-            title="Filter by Task Initiator"
-            style={{
-              padding: '0.32rem 0.65rem',
-              borderRadius: '6px',
-              border: '1px solid var(--border-light, #cbd5e1)',
-              background: requesterFilter !== 'ALL' ? 'var(--task-success-bg, #ecfdf5)' : 'var(--bg-surface, #ffffff)',
-              color: requesterFilter !== 'ALL' ? 'var(--task-success, #047857)' : 'var(--text-primary, #1e293b)',
-              fontSize: '0.78rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-              outline: 'none'
-            }}
-          >
-            <option value="ALL">👤 All Tasks</option>
-            <option value="SELF">🙋 My Own Tasks</option>
-            <option value="OTHERS">👥 Given By Others (Inward)</option>
-          </select>
-        </div>
-      </div>
+              <button
+                type="button"
+                onClick={handleNextDay}
+                title="Next Day"
+                className="p-1 rounded-md border border-solid border-line bg-transparent cursor-pointer text-muted hover:text-ink hover:bg-raised flex items-center transition"
+              >
+                <ChevronRight size={14} />
+              </button>
 
-      {/* KPI Productivity Summary Bar */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
-        gap: '0.45rem'
-      }}>
-        {/* Total Planned */}
-        <div style={{
-          background: 'var(--bg-surface, #ffffff)',
-          borderRadius: '10px',
-          border: '1px solid var(--border-light, #e2e8f0)',
-          padding: '0.55rem 0.85rem',
-          boxShadow: '0 1px 2px rgba(0,0,0,0.02)'
-        }}>
-          <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary, #64748b)', fontWeight: 500 }}>
-            Planned Tasks
-          </div>
-          <div style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '0.1rem' }}>
-            {kpis.total} <span style={{ fontSize: '0.7rem', fontWeight: 400, color: 'var(--text-secondary)' }}>({kpis.totalEstHours} hrs)</span>
-          </div>
-        </div>
+              <DateRangePicker
+                preset={datePreset}
+                startDate={startDate}
+                endDate={endDate}
+                allowAllTime={true}
+                title="Filter Tasks by Date Preset (IST)"
+                onChange={handleDatePresetChange}
+                style={{
+                  padding: '0.22rem 0.55rem',
+                  fontSize: '0.74rem',
+                  fontWeight: 600,
+                  borderRadius: '6px'
+                }}
+              />
 
-        {/* Completed */}
-        <div style={{
-          background: 'var(--bg-surface, #ffffff)',
-          borderRadius: '10px',
-          border: '1px solid var(--border-light, #e2e8f0)',
-          padding: '0.55rem 0.85rem',
-          boxShadow: '0 1px 2px rgba(0,0,0,0.02)'
-        }}>
-          <div style={{ fontSize: '0.72rem', color: 'var(--task-success)', fontWeight: 500 }}>
-            Completed
+              <select
+                value={requesterFilter}
+                onChange={(e) => setRequesterFilter(e.target.value)}
+                title="Filter by Task Initiator"
+                className={`px-2 py-1 rounded-lg border border-solid text-xs font-semibold cursor-pointer outline-none transition ${
+                  requesterFilter !== 'ALL'
+                    ? 'border-[var(--task-success-border)] bg-[var(--task-success-bg)] text-[var(--task-success)]'
+                    : 'border-line bg-surface text-ink'
+                }`}
+              >
+                <option value="ALL">👤 All Tasks</option>
+                <option value="SELF">🙋 My Own</option>
+                <option value="OTHERS">👥 Inward</option>
+              </select>
+            </div>
           </div>
-          <div style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--task-success)', marginTop: '0.1rem' }}>
-            {kpis.completed}
-          </div>
-        </div>
-
-        {/* In Progress */}
-        <div style={{
-          background: 'var(--bg-surface, #ffffff)',
-          borderRadius: '10px',
-          border: '1px solid var(--border-light, #e2e8f0)',
-          padding: '0.55rem 0.85rem',
-          boxShadow: '0 1px 2px rgba(0,0,0,0.02)'
-        }}>
-          <div style={{ fontSize: '0.72rem', color: 'var(--task-warning)', fontWeight: 500 }}>
-            In Progress
-          </div>
-          <div style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--task-warning)', marginTop: '0.1rem' }}>
-            {kpis.inProgress}
-          </div>
-        </div>
-
-        {/* Carried Forward */}
-        <div style={{
-          background: 'var(--bg-surface, #ffffff)',
-          borderRadius: '10px',
-          border: '1px solid var(--border-light, #e2e8f0)',
-          padding: '0.55rem 0.85rem',
-          boxShadow: '0 1px 2px rgba(0,0,0,0.02)'
-        }}>
-          <div style={{ fontSize: '0.72rem', color: 'var(--task-violet)', fontWeight: 500 }}>
-            Carried Forward
-          </div>
-          <div style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--task-violet)', marginTop: '0.1rem' }}>
-            {kpis.carried}
-          </div>
-        </div>
-
-        {/* Productivity Score */}
-        <div style={{
-          background: 'var(--bg-surface, #ffffff)',
-          borderRadius: '10px',
-          border: '1px solid var(--border-light, #e2e8f0)',
-          padding: '0.55rem 0.85rem',
-          boxShadow: '0 1px 2px rgba(0,0,0,0.02)'
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: 'var(--task-accent)', fontWeight: 600 }}>
-            <span>Achieved Score</span>
-            <span>{kpis.score}%</span>
-          </div>
-          <div style={{ height: '6px', background: 'var(--task-accent-bg)', borderRadius: '3px', overflow: 'hidden', marginTop: '0.4rem' }}>
-            <div style={{
-              height: '100%',
-              width: `${kpis.score}%`,
-              background: kpis.score >= 80 ? 'var(--task-success)' : (kpis.score >= 50 ? 'var(--task-info)' : 'var(--task-warning)'),
-              transition: 'width 0.3s ease'
-            }} />
-          </div>
-        </div>
+        )}
       </div>
 
       {/* Main Content Layout (Views + Collapsible Backlog Drawer) */}
-      <div style={{ display: 'flex', gap: '0.65rem', alignItems: 'flex-start' }}>
+      <div className="flex gap-2.5 items-start flex-col lg:flex-row">
         {/* Views Canvas */}
-        <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="flex-1 min-w-0 w-full">
           {loading ? (
-            <div style={{ textAlign: 'center', padding: '4rem', color: 'var(--text-secondary, #64748b)' }}>
-              <RefreshCw size={24} style={{ animation: 'spin 1s linear infinite', marginBottom: '0.5rem' }} />
+            <div className="text-center py-16 px-4 text-muted text-sm">
+              <RefreshCw size={24} className="animate-spin mx-auto mb-2" />
               <div>Loading planned schedule...</div>
             </div>
           ) : (
@@ -1369,89 +1115,53 @@ export default function TaskPlannerModule({
 
         {/* Collapsible Backlog Sidebar Drawer */}
         {showBacklog && (
-          <div style={{
-            width: '340px',
-            flexShrink: 0,
-            background: 'var(--bg-surface, #ffffff)',
-            borderRadius: '14px',
-            border: '1px solid var(--border-light, #e2e8f0)',
-            padding: '1.25rem',
-            boxShadow: '0 4px 12px rgba(0,0,0,0.05)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '1rem',
-            maxHeight: 'calc(100vh - 220px)',
-            overflowY: 'auto'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border-light)', paddingBottom: '0.65rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                <Inbox size={18} style={{ color: 'var(--task-info)' }} />
-                <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 600 }}>Backlog & External Tasks</h4>
+          <div className="crm-saas-card w-full lg:w-[320px] shrink-0 p-3.5 flex flex-col gap-3 max-h-[calc(100vh-160px)] overflow-y-auto">
+            <div className="flex items-center justify-between border-0 border-b border-solid border-line pb-2.5">
+              <div className="flex items-center gap-2">
+                <Inbox size={18} className="text-[var(--task-info)] shrink-0" />
+                <h4 className="m-0 text-[15px] font-semibold text-ink">Backlog &amp; External Tasks</h4>
               </div>
               <button
                 type="button"
                 onClick={() => setShowBacklog(false)}
-                style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}
+                className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-1 rounded-md transition"
               >
                 <X size={18} />
               </button>
             </div>
 
             {loadingBacklog ? (
-              <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
-                Scanning delegations & checklists...
+              <div className="text-center py-8 text-muted text-sm">
+                Scanning delegations &amp; checklists...
               </div>
             ) : (
               <>
                 {/* Pending Delegations */}
                 <div>
-                  <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary, #475569)', marginBottom: '0.5rem', display: 'flex', justifyContent: 'space-between' }}>
+                  <div className="text-xs font-semibold text-muted mb-2 flex justify-between tabular-nums">
                     <span>🎯 Delegations To Me</span>
                     <span>({backlogSources.delegations.length})</span>
                   </div>
 
                   {backlogSources.delegations.length === 0 ? (
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontStyle: 'italic', padding: '0.35rem 0' }}>
+                    <div className="text-xs text-muted italic py-1.5">
                       No pending delegated tasks
                     </div>
                   ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                    <div className="flex flex-col gap-2">
                       {backlogSources.delegations.map(del => (
                         <div
                           key={del.id}
-                          style={{
-                            padding: '0.65rem',
-                            borderRadius: '8px',
-                            border: '1px solid var(--border-light)',
-                            background: 'var(--bg-page)',
-                            fontSize: '0.78rem',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: '0.3rem'
-                          }}
+                          className="p-2.5 rounded-xl border border-solid border-line bg-raised text-xs flex flex-col gap-1"
                         >
-                          <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{del.title}</div>
-                          <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
+                          <div className="font-semibold text-ink">{del.title}</div>
+                          <div className="text-[11px] text-muted tabular-nums">
                             By: {del.delegated_by_name} • Due: {new Date(del.deadline).toLocaleDateString('en-IN')}
                           </div>
                           <button
                             type="button"
                             onClick={() => handleImportDelegation(del)}
-                            style={{
-                              padding: '0.25rem 0.5rem',
-                              borderRadius: '4px',
-                              border: '1px solid var(--task-info-border)',
-                              background: 'var(--task-info-bg)',
-                              color: 'var(--task-info)',
-                              fontSize: '0.72rem',
-                              fontWeight: 600,
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              gap: '0.25rem',
-                              marginTop: '0.2rem'
-                            }}
+                            className="mt-1 px-2 py-1 rounded-md border border-solid border-[var(--task-info-border)] bg-[var(--task-info-bg)] text-[var(--task-info)] text-xs font-semibold cursor-pointer flex items-center justify-center gap-1 hover:opacity-85 transition"
                           >
                             <Plus size={11} /> Plan for Today
                           </button>
@@ -1462,54 +1172,31 @@ export default function TaskPlannerModule({
                 </div>
 
                 {/* Active Checklists */}
-                <div style={{ marginTop: '0.5rem', borderTop: '1px solid var(--border-light)', paddingTop: '0.75rem' }}>
-                  <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary, #475569)', marginBottom: '0.5rem', display: 'flex', justifyContent: 'space-between' }}>
+                <div className="mt-2 border-0 border-t border-solid border-line pt-3">
+                  <div className="text-xs font-semibold text-muted mb-2 flex justify-between tabular-nums">
                     <span>📋 Daily Checklists</span>
                     <span>({backlogSources.checklists.length})</span>
                   </div>
 
                   {backlogSources.checklists.length === 0 ? (
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontStyle: 'italic', padding: '0.35rem 0' }}>
+                    <div className="text-xs text-muted italic py-1.5">
                       No checklists assigned
                     </div>
                   ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                    <div className="flex flex-col gap-2">
                       {backlogSources.checklists.map(chk => (
                         <div
                           key={chk.id}
-                          style={{
-                            padding: '0.65rem',
-                            borderRadius: '8px',
-                            border: '1px solid var(--border-light)',
-                            background: 'var(--bg-page)',
-                            fontSize: '0.78rem',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: '0.3rem'
-                          }}
+                          className="p-2.5 rounded-xl border border-solid border-line bg-raised text-xs flex flex-col gap-1"
                         >
-                          <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{chk.title}</div>
-                          <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
+                          <div className="font-semibold text-ink">{chk.title}</div>
+                          <div className="text-[11px] text-muted tabular-nums">
                             Frequency: {chk.frequency} • Due: {chk.due_time || '18:00'}
                           </div>
                           <button
                             type="button"
                             onClick={() => handleImportChecklist(chk)}
-                            style={{
-                              padding: '0.25rem 0.5rem',
-                              borderRadius: '4px',
-                              border: '1px solid var(--task-success-border)',
-                              background: 'var(--task-success-bg)',
-                              color: 'var(--task-success)',
-                              fontSize: '0.72rem',
-                              fontWeight: 600,
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              gap: '0.25rem',
-                              marginTop: '0.2rem'
-                            }}
+                            className="mt-1 px-2 py-1 rounded-md border border-solid border-[var(--task-success-border)] bg-[var(--task-success-bg)] text-[var(--task-success)] text-xs font-semibold cursor-pointer flex items-center justify-center gap-1 hover:opacity-85 transition"
                           >
                             <Plus size={11} /> Schedule Checklist
                           </button>
@@ -1526,6 +1213,7 @@ export default function TaskPlannerModule({
 
       {/* Quick Task Creation & Edit Modal */}
       <QuickTaskModal
+        plannerView
         isOpen={isModalOpen}
         onClose={() => { setIsModalOpen(false); setTaskToEdit(null); }}
         onSave={handleSaveTask}
@@ -1541,119 +1229,42 @@ export default function TaskPlannerModule({
       {/* Centered Modern Task Delete Confirmation Modal */}
       {taskToDelete && (
         <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 10000,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: 'rgba(15, 23, 42, 0.65)',
-            backdropFilter: 'blur(4px)',
-            padding: '1rem'
-          }}
+          className="crm-saas-modal-backdrop z-[10000]"
           onClick={() => !isDeleting && setTaskToDelete(null)}
         >
           <div
-            style={{
-              background: 'var(--bg-surface, #ffffff)',
-              color: 'var(--text-primary, #1e293b)',
-              borderRadius: '16px',
-              width: '100%',
-              maxWidth: '430px',
-              padding: '1.5rem',
-              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
-              border: '1px solid var(--border-light, #e2e8f0)',
-              textAlign: 'center',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center'
-            }}
+            className="crm-saas-modal w-full max-w-[430px] p-6 text-center flex flex-col items-center"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Danger Warning Badge */}
-            <div style={{
-              width: '48px',
-              height: '48px',
-              borderRadius: '50%',
-              background: 'var(--task-danger-bg, #fee2e2)',
-              color: 'var(--task-danger, #dc2626)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginBottom: '1rem'
-            }}>
+            <div className="w-12 h-12 rounded-full bg-[var(--task-danger-bg)] text-[var(--task-danger)] flex items-center justify-center mb-4">
               <Trash2 size={24} />
             </div>
 
-            <h3 style={{
-              fontSize: '1.1rem',
-              fontWeight: 700,
-              margin: '0 0 0.4rem 0',
-              color: 'var(--text-primary, #1e293b)'
-            }}>
+            <h3 className="text-lg font-bold m-0 mb-1.5 text-ink">
               Remove Planned Task?
             </h3>
 
-            <p style={{
-              fontSize: '0.84rem',
-              color: 'var(--text-secondary, #64748b)',
-              margin: '0 0 1rem 0',
-              lineHeight: 1.45
-            }}>
+            <p className="text-[13.5px] text-muted m-0 mb-4 leading-relaxed">
               Are you sure you want to remove this task from your schedule? This action cannot be undone.
             </p>
 
             {/* Task Title Preview Card */}
             {taskToDelete.title && (
-              <div style={{
-                width: '100%',
-                background: 'var(--bg-subtle, #f8fafc)',
-                border: '1px solid var(--border-light, #e2e8f0)',
-                borderRadius: '8px',
-                padding: '0.65rem 0.85rem',
-                marginBottom: '1.25rem',
-                textAlign: 'left',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem'
-              }}>
-                <span style={{
-                  fontSize: '0.82rem',
-                  fontWeight: 600,
-                  color: 'var(--text-primary, #1e293b)',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap'
-                }}>
+              <div className="w-full bg-raised border border-solid border-line rounded-xl px-3.5 py-2.5 mb-5 text-left flex items-center gap-2">
+                <span className="text-[13px] font-semibold text-ink truncate">
                   {taskToDelete.title}
                 </span>
               </div>
             )}
 
             {/* Action Buttons: Cancel & Delete */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'flex-end',
-              gap: '0.65rem',
-              width: '100%'
-            }}>
+            <div className="flex items-center justify-end gap-2.5 w-full">
               <button
                 type="button"
                 onClick={() => setTaskToDelete(null)}
                 disabled={isDeleting}
-                style={{
-                  flex: 1,
-                  padding: '0.55rem 1rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light, #cbd5e1)',
-                  background: 'var(--bg-surface, #ffffff)',
-                  color: 'var(--text-primary, #334155)',
-                  fontSize: '0.84rem',
-                  fontWeight: 600,
-                  cursor: isDeleting ? 'not-allowed' : 'pointer'
-                }}
+                className="crm-saas-btn-secondary border border-solid flex-1 py-2.5 px-4 text-[13.5px] cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
               >
                 Cancel
               </button>
@@ -1662,26 +1273,11 @@ export default function TaskPlannerModule({
                 type="button"
                 onClick={handleConfirmDelete}
                 disabled={isDeleting}
-                style={{
-                  flex: 1,
-                  padding: '0.55rem 1rem',
-                  borderRadius: '8px',
-                  border: 'none',
-                  background: 'var(--task-action-danger, #dc2626)',
-                  color: '#ffffff',
-                  fontSize: '0.84rem',
-                  fontWeight: 600,
-                  cursor: isDeleting ? 'not-allowed' : 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.4rem',
-                  boxShadow: '0 2px 4px rgba(220, 38, 38, 0.25)'
-                }}
+                className="flex-1 py-2.5 px-4 rounded-xl border-0 bg-[var(--task-action-danger)] text-white text-[13.5px] font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 flex items-center justify-center gap-1.5 shadow-sm hover:opacity-90 transition"
               >
                 {isDeleting ? (
                   <>
-                    <RefreshCw size={14} style={{ animation: 'spin 1s linear infinite' }} />
+                    <RefreshCw size={14} className="animate-spin" />
                     Removing...
                   </>
                 ) : (

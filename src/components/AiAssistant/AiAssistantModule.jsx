@@ -1,17 +1,94 @@
-import MobileTableView from '@/components/common/MobileTableView';
-import React, { useState, useRef, useEffect } from 'react';
+import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
   Bot, Sparkles, Send, Loader2, MessageSquare, Mic, MicOff, Camera,
-  Paperclip, Volume2, Square, X, AudioLines, Plus, MessageCircle,
+  Paperclip, Volume2, Play, Square, X, AudioLines, Plus, MessageCircle,
   Menu, Settings2, Copy, Check, Pencil, AlertCircle, Trash2, RotateCcw,
-  Mail, Download, Table2, Monitor, ExternalLink, Search, ArrowLeft, ChevronLeft, PhoneCall
+  Mail, Download, Table2, Monitor, ExternalLink, Search, ArrowLeft, PhoneCall,
+  PanelLeftClose, ChevronDown, MessagesSquare, Ellipsis, SearchX, Clock3,
+  Pin, PinOff, FolderPlus, Folder, LockKeyhole, LockKeyholeOpen
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { PremiumProgressLoader } from '../PremiumProgressLoader';
 import remarkGfm from 'remark-gfm';
 
-let globalAiSessionsCache = null;
-let globalAiCurrentSessionId = null;
+const VOICE_SAMPLE = 'नमस्ते, मैं आपकी एआई असिस्टेंट हूँ। आज मैं आपकी क्या मदद कर सकती हूँ?';
+const ASSISTANT_VOICES = {
+  alloy: 'Alloy (Neutral)', nova: 'Nova (Female)', echo: 'Echo (Male)',
+  onyx: 'Onyx (Deep Male)', fable: 'Fable (Expressive)', shimmer: 'Shimmer (Clear Female)',
+  ash: 'Ash', coral: 'Coral', sage: 'Sage', ballad: 'Ballad', verse: 'Verse',
+  marin: 'Marin', cedar: 'Cedar'
+};
+
+function AssistantVoicePicker({ selected, preview, busy, error, onSelect, onPreview, onClose }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef(null);
+  const trigger = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const closeOutside = (event) => {
+      if (!root.current?.contains(event.target)) {
+        setOpen(false);
+        onClose();
+      }
+    };
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('focusin', closeOutside);
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside);
+      document.removeEventListener('focusin', closeOutside);
+    };
+  }, [open, onClose]);
+
+  const close = () => {
+    setOpen(false);
+    onClose();
+    trigger.current?.focus();
+  };
+
+  return (
+    <div ref={root} className="swan-voice-picker" onKeyDown={(e) => {
+      if (open && e.key === 'Escape') {
+        e.stopPropagation();
+        close();
+      }
+    }}>
+      <button type="button" ref={trigger} className="swan-voice-trigger"
+        aria-expanded={open} aria-label={'Assistant voice, ' + ASSISTANT_VOICES[selected]}
+        onClick={() => open ? close() : setOpen(true)}>
+        {ASSISTANT_VOICES[selected]} <Settings2 size={13} />
+      </button>
+      {open && (
+        <div className="swan-voice-list" role="group" aria-label="Assistant voices">
+          <div className="swan-voice-scroll">
+            {Object.entries(ASSISTANT_VOICES).map(([id, label]) => {
+              const playing = preview === id;
+              const action = playing ? 'Stop' : 'Play';
+              return (
+                <div key={id} className="swan-voice-row" data-selected={selected === id}>
+                  <button type="button" aria-pressed={selected === id} onClick={() => {
+                    onSelect(id);
+                    close();
+                  }}>
+                    {label} {selected === id && <Check size={15} />}
+                  </button>
+                  <button type="button" className="swan-voice-play" disabled={busy && !playing}
+                    aria-label={action + ' ' + label} title={action + ' Hindi sample'}
+                    onClick={() => onPreview(id)}>
+                    {playing ? <Square size={12} fill="currentColor" /> : <Play size={13} fill="currentColor" />}
+                    {action}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+          {error && <div role="alert" className="swan-voice-error">{error}</div>}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function extractNodeText(node) {
   if (node == null || typeof node === 'boolean') return '';
@@ -45,6 +122,7 @@ function parseEmailBlock(rawText = '') {
 function AiEmailCard({ rawText }) {
   const { subject, body } = parseEmailBlock(rawText);
   const [copiedType, setCopiedType] = useState(null);
+  const mailDialog = useRef(null);
 
   const copyVal = async (val, type) => {
     try {
@@ -55,7 +133,12 @@ function AiEmailCard({ rawText }) {
   };
 
   const fullMail = subject ? `Subject: ${subject}\n\n${body}` : body;
-  const mailtoHref = `mailto:?subject=${encodeURIComponent(subject || '')}&body=${encodeURIComponent(body || '')}`;
+  const encodedSubject = encodeURIComponent(subject);
+  const encodedBody = encodeURIComponent(body);
+  const gmailHref = `https://mail.google.com/mail/?view=cm&fs=1&su=${encodedSubject}&body=${encodedBody}`;
+  const outlookHref = `https://outlook.office.com/mail/deeplink/compose?subject=${encodedSubject}&body=${encodedBody}`;
+  const mailtoHref = `mailto:?subject=${encodedSubject}&body=${encodedBody}`;
+  const closeChooser = () => mailDialog.current?.close();
 
   return (
     <div className="swan-ai-card swan-ai-email-card">
@@ -73,16 +156,32 @@ function AiEmailCard({ rawText }) {
             {copiedType === 'full' ? <Check size={13} /> : <Copy size={13} />}
             {copiedType === 'full' ? 'Copied Mail' : 'Copy Full Mail'}
           </button>
-          <a href={mailtoHref} className="swan-ai-mini-btn" style={{ textDecoration: 'none' }} title="Open in Email App">
+          <button type="button" data-flat="true" className="swan-ai-mini-btn" aria-haspopup="dialog"
+            onClick={() => mailDialog.current?.showModal()}>
             <ExternalLink size={13} /> Open Mail
-          </a>
+          </button>
         </div>
       </div>
+
+      <dialog ref={mailDialog} className="swan-mail-chooser" aria-label="Open email draft">
+        <strong>Open email draft</strong>
+        <p>Choose where to edit your draft before sending.</p>
+        <a href={gmailHref} target="_blank" rel="noopener noreferrer" onClick={closeChooser}>
+          <Mail size={18} color="#dc4640" /> Gmail (Browser) <ExternalLink size={14} />
+        </a>
+        <a href={outlookHref} target="_blank" rel="noopener noreferrer" onClick={closeChooser}>
+          <Mail size={18} color="#2879d7" /> Outlook (Browser) <ExternalLink size={14} />
+        </a>
+        <a href={mailtoHref} onClick={closeChooser}>
+          <Monitor size={18} /> Default Mail App <ExternalLink size={14} />
+        </a>
+        <button type="button" data-flat="true" className="swan-ai-mini-btn" onClick={closeChooser}>Cancel</button>
+      </dialog>
 
       {subject && (
         <div className="swan-ai-email-subject">
           <span className="swan-ai-email-label">Subject:</span>
-          <span style={{ flex: 1, fontWeight: 600, color: 'var(--text-primary)' }}>{subject}</span>
+          <span className="flex-1 font-semibold text-ink">{subject}</span>
           <button type="button" data-flat="true" onClick={() => copyVal(subject, 'subject')} className="swan-ai-mini-btn">
             {copiedType === 'subject' ? <Check size={12} color="#10b981" /> : <Copy size={12} />}
             {copiedType === 'subject' ? 'Copied' : 'Copy Subject'}
@@ -143,21 +242,24 @@ function AiCodeCard({ rawText, language }) {
     <div className="swan-ai-card">
       <div className="swan-ai-card-header">
         <div className="swan-ai-card-title">
-          <span style={{ textTransform: 'uppercase', fontSize: '0.72rem', letterSpacing: '0.04em' }}>{language || 'Snippet'}</span>
+          <span className="uppercase text-[11.5px] tracking-wider">{language || 'Snippet'}</span>
         </div>
         <button type="button" data-flat="true" onClick={handleCopy} className="swan-ai-mini-btn">
           {copied ? <Check size={13} color="#10b981" /> : <Copy size={13} />}
           {copied ? 'Copied' : 'Copy'}
         </button>
       </div>
-      <pre style={{ margin: 0, padding: '0.85rem 1rem', maxWidth: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch', fontSize: '0.84rem', lineHeight: 1.5 }}>
+      <pre className="m-0 px-4 py-3.5 max-w-full overflow-x-auto text-[13.5px] leading-relaxed">
         {cleanText}
       </pre>
     </div>
   );
 }
 
+const AI_TABLE_VIEW_ID = 'AiAssistant/AiAssistantModule-1';
+
 function AiInteractiveTable({ children }) {
+  const [view, setView] = useTableViewPreference(AI_TABLE_VIEW_ID);
   const wrapperRef = useRef(null);
   const [rowCount, setRowCount] = useState(0);
   const [copied, setCopied] = useState(false);
@@ -224,6 +326,7 @@ function AiInteractiveTable({ children }) {
           <span>Data Table</span>
           {rowCount > 0 && <span className="swan-ai-badge">{rowCount} rows</span>}
         </div>
+        <TableViewToggle view={view} onChange={setView} />
         <div className="swan-ai-card-actions">
           <button type="button" data-flat="true" onClick={handleCopyTable} className="swan-ai-mini-btn">
             {copied ? <Check size={13} color="#10b981" /> : <Copy size={13} />}
@@ -235,7 +338,7 @@ function AiInteractiveTable({ children }) {
         </div>
       </div>
       <div className="ai-table-scroll">
-        <MobileTableView id="AiAssistant/AiAssistantModule-1">
+        <MobileTableView id={AI_TABLE_VIEW_ID} view={view} hideToggle>
           <table>{children}</table>
         </MobileTableView>
       </div>
@@ -297,32 +400,253 @@ function groupSessionsByIstDate(activeSessions) {
     .map((label) => ({ label, items: buckets[label] }));
 }
 
-export default function AiAssistantModule({ userRole, userId, lastScreenCapture, userCompany, tenantId }) {
-  // Session State with instant memory cache
-  const [sessions, setSessions] = useState(() => globalAiSessionsCache || [
-    { id: '1', title: 'Welcome Chat', messages: [{ role: 'ai', content: 'Hello! I am AI Chatbot. How can I assist you with your tasks today?' }] }
-  ]);
-  const [currentSessionId, setCurrentSessionId] = useState(() => globalAiCurrentSessionId || (globalAiSessionsCache?.[0]?.id || '1'));
+const HISTORY_TIME = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true
+});
+const HISTORY_DAY = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short'
+});
+
+function highlightHistoryMatch(text, query, excerpt = false) {
+  if (!query) return text;
+  const index = text.toLowerCase().indexOf(query);
+  if (index < 0) return text;
+  let start = index > 32 ? index - 18 : 0;
+  if (start > 0) {
+    const space = text.lastIndexOf(' ', start);
+    if (space >= start - 10) start = space + 1;
+  }
+  const end = index + query.length;
+  return (
+    <>{start > 0 && '…'}{text.slice(start, index)}<mark>{text.slice(index, end)}</mark>{text.slice(end, excerpt ? end + 90 : undefined)}</>
+  );
+}
+
+function HistoryEntry({ session, group, query, snippet, active, onOpen, onRename, onTrash, onRestore, onDelete,
+  organize, busy, unlocked }) {
+  const [expanded, setExpanded] = useState(false);
+  const moreButton = useRef(null);
+  const actions = useRef(null);
+  useEffect(() => {
+    if (expanded) actions.current?.scrollIntoView({ block: 'nearest' });
+  }, [expanded]);
+  const title = session.locked ? 'Private chat · ' + String(session.id).slice(-5) : String(session.title || 'New Chat');
+  const count = Array.isArray(session.messages) ? session.messages.length : 0;
+  const date = session.locked ? null : getSessionActivityDate(session);
+  const choose = action => {
+    setExpanded(false);
+    organize(action, session);
+  };
+  const details = (
+    <>
+      <span className="history-title">
+        {session.pinnedAt && <Pin size={13} className="history-marker" />}
+        {highlightHistoryMatch(title, query)}
+      </span>
+      {snippet && <span className="history-snippet">{highlightHistoryMatch(snippet, query, true)}</span>}
+      <span className="history-meta">
+        {session.locked
+          ? (unlocked ? <><LockKeyholeOpen size={13} /> Unlocked</> : <><LockKeyhole size={13} /> PIN required</>)
+          : <><MessageSquare size={12} /> {count} {count === 1 ? 'message' : 'messages'}</>}
+        {date && (
+          <time dateTime={date.toISOString()} title={HISTORY_DAY.format(date) + ', ' + HISTORY_TIME.format(date) + ' IST'}>
+            <Clock3 size={12} /> {group === 'Today' || group === 'Yesterday' ? HISTORY_TIME.format(date) : HISTORY_DAY.format(date)}
+          </time>
+        )}
+      </span>
+      {session.project && <span className="history-project"><Folder size={12} /> <span>{session.project}</span></span>}
+    </>
+  );
+
+  return (
+    <div className="history-entry" data-active={active} data-expanded={expanded}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setExpanded(false);
+      }}
+      onKeyDown={(event) => {
+        if (expanded && event.key === 'Escape') {
+          event.stopPropagation();
+          setExpanded(false);
+          moreButton.current?.focus();
+        }
+      }}>
+      <div className="history-line">
+        {session.isDeleted ? (
+          <div className="history-content" title={title}>{details}</div>
+        ) : (
+          <button type="button" data-flat="true" className="history-content" title={title}
+            aria-current={active ? 'true' : undefined} onClick={() => { setExpanded(false); onOpen(); }}>{details}</button>
+        )}
+        <button type="button" data-flat="true" ref={moreButton} className="history-icon"
+          title="Chat actions" aria-label={'Actions for ' + title} aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}>
+          <Ellipsis size={18} />
+        </button>
+      </div>
+      {expanded && (
+        <div className="history-actions" ref={actions}>
+          {session.isDeleted ? (
+            <>
+              <button type="button" data-flat="true" onClick={onRestore}><RotateCcw size={14} /> Restore</button>
+              <button type="button" data-flat="true" className="history-danger" onClick={onDelete}><Trash2 size={14} /> Delete forever</button>
+            </>
+          ) : (
+            <>
+              {organize && <>
+                <button type="button" data-flat="true" disabled={busy} onClick={() => choose('pin')}>
+                  {session.pinnedAt ? <><PinOff size={15} /> Unpin</> : <><Pin size={15} /> Pin</>}
+                </button>
+                <button type="button" data-flat="true" disabled={busy} onClick={() => choose('project')}>
+                  <FolderPlus size={15} /> {session.project ? 'Move to Project' : 'Add to Project'}
+                </button>
+                {session.locked ? <>
+                  <button type="button" data-flat="true" disabled={busy} onClick={() => choose(unlocked ? 'close' : 'open')}>
+                    {unlocked ? <><LockKeyhole size={15} /> Lock now</> : <><LockKeyholeOpen size={15} /> Unlock chat</>}
+                  </button>
+                  <button type="button" data-flat="true" disabled={busy} onClick={() => choose('removeLock')}>
+                    <LockKeyholeOpen size={15} /> Remove PIN
+                  </button>
+                </> : (
+                  <button type="button" data-flat="true" disabled={busy} onClick={() => choose('lock')}>
+                    <LockKeyhole size={15} /> Lock Chat
+                  </button>
+                )}
+              </>}
+              {!session.locked && <>
+                <button type="button" data-flat="true" onClick={onRename}><Pencil size={14} /> Rename</button>
+                <button type="button" data-flat="true" className="history-danger" onClick={onTrash}><Trash2 size={14} /> Move to Recycle Bin</button>
+              </>}
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ChatActionDialog({ action, session, projects, onApply, onDismiss, busy }) {
+  const dialog = useRef(null);
+  const [error, setError] = useState('');
+  const [choice, setChoice] = useState(session.project || projects[0] || '');
+  const [creating, setCreating] = useState(!projects.length);
+  const isProject = action === 'project';
+  const title = isProject ? (session.project ? 'Move to Project' : 'Add to Project')
+    : action === 'lock' ? 'Lock Chat' : action === 'open' ? 'Unlock chat' : 'Remove PIN';
+
+  useEffect(() => {
+    const el = dialog.current;
+    el.showModal();
+    return () => el.close();
+  }, []);
+
+  const submit = async (event) => {
+    event.preventDefault();
+    if (busy) return;
+    const form = new FormData(event.currentTarget);
+    const fields = {};
+    if (isProject) {
+      const name = creating ? String(form.get('name') || '').trim().replace(/\s+/g, ' ') : choice;
+      if (!name && creating) return setError('Enter a project name.');
+      fields.project = projects.find(p => p.toLowerCase() === name.toLowerCase()) || name;
+    } else {
+      fields.pin = String(form.get('pin') || '');
+      if (!/^\d{6}$/.test(fields.pin)) return setError('Enter a six-digit PIN.');
+      if (action === 'lock' && fields.pin !== form.get('confirm')) return setError('The PINs do not match.');
+    }
+    setError('');
+    try {
+      await onApply(action, session, fields);
+      onDismiss();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  return (
+    <dialog className="assistant-chat-action" ref={dialog} aria-label={title}
+      onCancel={event => { event.preventDefault(); if (!busy) onDismiss(); }}>
+      <form onSubmit={submit}>
+        <h3>{isProject ? <FolderPlus size={20} /> : <LockKeyhole size={20} />}{title}</h3>
+        <p>{session.locked ? 'Private chat · ' + String(session.id).slice(-5) : session.title}</p>
+        {isProject ? (
+          <>
+            {!!projects.length && (
+              <div className="project-switch">
+                <button type="button" aria-pressed={!creating} onClick={() => setCreating(false)}>Existing project</button>
+                <button type="button" aria-pressed={creating} onClick={() => setCreating(true)}>+ New project</button>
+              </div>
+            )}
+            {creating ? (
+              <label>Project name<input autoFocus name="name" placeholder="e.g. Sales follow-ups" maxLength={60} required /></label>
+            ) : (
+              <label>Project<select value={choice} onChange={e => setChoice(e.target.value)}>
+                {projects.map(project => <option key={project} value={project}>{project}</option>)}
+                {session.project && <option value="">Remove from project</option>}
+              </select></label>
+            )}
+          </>
+        ) : (
+          <>
+            <label>{action === 'lock' ? 'Set a 6-digit PIN' : '6-digit PIN'}
+              <input autoFocus name="pin" type="password" autoComplete="off" inputMode="numeric" maxLength={6} required />
+            </label>
+            {action === 'lock' && (
+              <label>Confirm PIN<input name="confirm" type="password" autoComplete="off" inputMode="numeric" maxLength={6} required /></label>
+            )}
+            <small>{action === 'lock' ? 'Keep this PIN safe. If you forget it, this chat cannot be recovered. Project and pin status stay visible.'
+              : action === 'open' ? 'Switching chats or refreshing locks this chat again.' : 'This chat will return to regular history and search.'}</small>
+          </>
+        )}
+        {error && <div role="alert">{error}</div>}
+        <footer>
+          <button type="button" disabled={busy} onClick={onDismiss}>Cancel</button>
+          <button type="submit" disabled={busy}>{busy ? 'Please wait…' : isProject ? 'Save project' : title}</button>
+        </footer>
+      </form>
+    </dialog>
+  );
+}
+
+export default function AiAssistantModule(props) {
+  return <AssistantWorkspace key={JSON.stringify([props.tenantId, props.userId, props.userRole])} {...props} />;
+}
+
+function AssistantWorkspace({ userRole, userId, lastScreenCapture, userCompany, tenantId }) {
+  const [sessions, setSessions] = useState([]);
+  const sessionsRef = useRef([]);
+  const welcomeChat = useRef(null);
+  const historyWrites = useRef(Promise.resolve());
+  const [currentSessionId, setCurrentSessionId] = useState(null);
+  const [canOrganize, setCanOrganize] = useState(false);
+  const [projectFilter, setProjectFilter] = useState('');
+  const [chatDialog, setChatDialog] = useState(null);
+  const [savingAction, setSavingAction] = useState(false);
+  const [historyError, setHistoryError] = useState('');
+  const [openPrivate, setOpenPrivate] = useState(null);
+  const privateAccess = useRef(null);
+  const workspaceRef = useRef(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isMobile, setIsMobile] = useState(false);
 
   useEffect(() => {
+    // A software keyboard can resize the viewport while the user searches.
+    const breakpoint = window.matchMedia('(max-width: 768px)');
     const checkMobile = () => {
-      const mobile = window.innerWidth <= 768;
-      setIsMobile(mobile);
-      if (mobile) {
-        setIsSidebarOpen(false);
-      }
+      setIsMobile(breakpoint.matches);
+      if (breakpoint.matches) setIsSidebarOpen(false);
     };
     checkMobile();
-    window.addEventListener('resize', checkMobile);
-    return () => window.removeEventListener('resize', checkMobile);
+    breakpoint.addEventListener('change', checkMobile);
+    return () => breakpoint.removeEventListener('change', checkMobile);
   }, []);
-  const [isHistoryLoaded, setIsHistoryLoaded] = useState(() => Boolean(globalAiSessionsCache));
+  const [isHistoryLoaded, setIsHistoryLoaded] = useState(false);
   const [showTrash, setShowTrash] = useState(false);
   const [renamingSessionId, setRenamingSessionId] = useState(null);
   const [newTitle, setNewTitle] = useState('');
   const [historySearch, setHistorySearch] = useState('');
+  const [collapsedGroups, setCollapsedGroups] = useState({});
+  const historyInput = useRef(null);
+  const historyList = useRef(null);
 
   // Input & Tool State
   const [prompt, setPrompt] = useState('');
@@ -330,10 +654,14 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
   const [isListening, setIsListening] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [isVoiceSession, setIsVoiceSession] = useState(false);
+  const [voiceIssue, setVoiceIssue] = useState(null);
   const [selectedVoice, setSelectedVoice] = useState('alloy');
   const [attachments, setAttachments] = useState([]);
   const [copiedIndex, setCopiedIndex] = useState(null);
   const [speakingIndex, setSpeakingIndex] = useState(null);
+  // Message positions are numbers. A sample uses the voice ID so it never changes selection.
+  const isPreviewing = typeof speakingIndex === 'string';
+  const previewFailed = typeof voiceIssue?.msgIndex === 'string';
   const [showScreenshotMenu, setShowScreenshotMenu] = useState(false);
   const [isCapturingWindow, setIsCapturingWindow] = useState(false);
   const [fullScreenImage, setFullScreenImage] = useState(null);
@@ -362,6 +690,10 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
   const committedTranscriptRef = useRef('');
   const sessionFinalRef = useRef('');
   const voiceSilenceTimerRef = useRef(null);
+  const voiceRunRef = useRef(0);
+  const audioContextRef = useRef(null);
+  const playbackRef = useRef(null);
+  const resumeAfterPreviewRef = useRef(false);
   const handleAutoSubmitRef = useRef(null);
   const dragStart = useRef({ x: 0, y: 0 });
 
@@ -385,15 +717,19 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
   }, [prompt]);
 
   // Current session messages
-  const currentSession = sessions.find(s => s.id === currentSessionId) || sessions[0];
+  const selectedChat = sessions.find(s => s.id === currentSessionId && !s.isDeleted);
+  const currentSession = selectedChat?.locked
+    ? (openPrivate?.id === selectedChat.id ? openPrivate : null)
+    : selectedChat;
   const messages = currentSession?.messages || [];
 
   // Load History from Database
   const loadSessions = async () => {
     try {
-      const response = await fetch(`/api/ai/history?userId=${userId || 'guest'}`);
+      const response = await fetch(`/api/ai/history?workspace=assistant&userId=${encodeURIComponent(userId || 'guest')}`, { cache: 'no-store' });
       if (!response.ok) throw new Error('Failed to fetch history');
       const data = await response.json();
+      setCanOrganize(data.canOrganize === true);
       
       let loadedSessions = data.sessions || [];
       const now = Date.now();
@@ -413,19 +749,18 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
       
       if (loadedSessions.length > 0) {
         setSessions(loadedSessions);
-        globalAiSessionsCache = loadedSessions;
-        const firstActive = loadedSessions.find(s => !s.isDeleted);
+        sessionsRef.current = loadedSessions;
+        const firstActive = loadedSessions.find(s => !s.isDeleted && !s.locked) || loadedSessions.find(s => !s.isDeleted);
         const activeId = firstActive ? firstActive.id : null;
         setCurrentSessionId(activeId);
-        globalAiCurrentSessionId = activeId;
       } else {
         // Only create a new session if we successfully fetched and there are no sessions
         const newId = Date.now().toString();
         const newSession = { id: newId, title: 'Welcome Chat', messages: [{ role: 'ai', content: 'Hello! I am New Swan AI. How can I assist you with your tasks today?' }] };
         setSessions([newSession]);
-        globalAiSessionsCache = [newSession];
+        welcomeChat.current = newSession;
+        sessionsRef.current = [newSession];
         setCurrentSessionId(newId);
-        globalAiCurrentSessionId = newId;
       }
 
       if (needsSave && loadedSessions.length > 0) {
@@ -435,25 +770,46 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
       setIsHistoryLoaded(true);
     } catch (error) {
       console.error('Error loading history:', error);
+      setHistoryError('History unavailable. Refresh before making changes.');
       setIsHistoryLoaded(true);
     }
   };
 
-  // Save History to Database
-  const saveSessions = async (newSessions) => {
-    setSessions(newSessions);
-    globalAiSessionsCache = newSessions;
-    try {
-      await fetch('/api/ai/history', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: userId || 'guest', sessions: newSessions })
-      });
-    } catch (error) {
-      console.error('Error saving history:', error);
-    }
+  // Keep writes ordered: a late answer or an older snapshot must not undo a lock.
+  const queueHistory = (work) => {
+    const result = historyWrites.current.then(work);
+    historyWrites.current = result.catch(() => {});
+    return result;
   };
 
+  const replaceHistory = (next) => {
+    sessionsRef.current = next;
+    setSessions(next);
+  };
+
+  const patchChat = async (action, id, fields) => {
+    const response = await fetch('/api/ai/history', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, id, userId, ...fields })
+    });
+    const data = await response.json();
+    if (!response.ok || !data.chat) throw new Error(data.error || 'Chat update failed.');
+    return data.chat;
+  };
+
+  const saveSessions = (next) => {
+    replaceHistory(next);
+    return queueHistory(async () => {
+      const response = await fetch('/api/ai/history', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: userId || 'guest', sessions: next.filter(item => !item.locked) })
+      });
+      if (!response.ok) throw new Error('Chat history could not be saved. Refresh before continuing.');
+      welcomeChat.current = null;
+    }).catch(error => setHistoryError(error.message));
+  };
   const fetchMyModels = async () => {
     try {
       const res = await fetch('/api/ai/my-models', { cache: 'no-store' });
@@ -516,15 +872,23 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
   };
 
   const createNewSession = () => {
+    if (openPrivate) closeProtectedChat();
     setShowTrash(false);
     setHistorySearch('');
-    const newId = Date.now().toString();
+    setCollapsedGroups({});
+    historyList.current?.scrollTo({ top: 0 });
+    if (isMobile) setIsSidebarOpen(false);
+    const newId = new Date().getTime().toString();
     const newSession = {
       id: newId,
       title: 'New Chat',
+      ...(activeProject && canOrganize ? { project: activeProject } : {}),
       messages: [{ role: 'ai', content: 'How can I help you today?', timestamp: new Date().toISOString() }]
     };
     saveSessions([newSession, ...sessions]);
+    if (activeProject && canOrganize) {
+      applyChatAction('project', newSession, { project: activeProject }).catch(err => setHistoryError(err.message));
+    }
     setCurrentSessionId(newId);
   };
 
@@ -563,7 +927,22 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
     }
   };
 
-  const updateCurrentSessionMessages = (newMessages) => {
+  const updateCurrentSessionMessages = (newMessages, access = privateAccess.current) => {
+    if (!currentSession) return;
+    if (selectedChat.locked) {
+      if (!access || access.id !== currentSessionId) return;
+      // A pending answer can finish saving after relock without reopening the private view.
+      if (privateAccess.current === access) setOpenPrivate({ ...currentSession, messages: newMessages });
+      queueHistory(async () => {
+        const chat = await patchChat('saveLocked', access.id, {
+          revision: access.revision, pin: access.pin, messages: newMessages
+        });
+        access.revision = chat.revision;
+        replaceHistory(sessionsRef.current.map(s => s.id === chat.id ? chat : s));
+      }).catch(err => setHistoryError('Locked chat was not saved. ' + err.message));
+      return;
+    }
+    if (sessionsRef.current.find(s => s.id === currentSessionId)?.locked) return;
     // Generate title from first user message if it's 'New Chat'
     let title = currentSession.title;
     if (title === 'New Chat' && newMessages.length > 1) {
@@ -576,7 +955,7 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
       }
     }
 
-    const updatedSessions = sessions.map(s => {
+    const updatedSessions = sessionsRef.current.map(s => {
       if (s.id === currentSessionId) {
         return { ...s, title, messages: newMessages };
       }
@@ -611,21 +990,54 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
     promptRef.current = prompt;
   }, [prompt]);
 
-  useEffect(() => {
-    isVoiceSessionRef.current = isVoiceSession;
-  }, [isVoiceSession]);
-  
   const setTypingState = (state) => {
     setIsTyping(state);
     isTypingRef.current = state;
   };
 
-  const clearVoiceSilenceTimer = () => {
+  const clearVoiceSilenceTimer = useCallback(() => {
     if (voiceSilenceTimerRef.current) {
       clearTimeout(voiceSilenceTimerRef.current);
       voiceSilenceTimerRef.current = null;
     }
-  };
+  }, []);
+
+  const stopSpeaking = useCallback(() => {
+    playbackRef.current?.abort();
+    playbackRef.current = null;
+    setSpeakingIndex(null);
+  }, []);
+
+  const endVoiceSession = useCallback(() => {
+    voiceRunRef.current++;
+    isVoiceSessionRef.current = false;
+    setIsVoiceSession(false);
+    setVoiceIssue(null);
+    shouldKeepListeningRef.current = false;
+    clearVoiceSilenceTimer();
+    if (isActuallyListeningRef.current) {
+      try { recognitionRef.current?.abort(); } catch (_) {}
+    }
+    isActuallyListeningRef.current = false;
+    setIsListening(false);
+    stopSpeaking();
+    audioContextRef.current?.close().catch(() => {});
+    audioContextRef.current = null;
+  }, [clearVoiceSilenceTimer, stopSpeaking]);
+
+  const startRecognition = useCallback(() => {
+    try {
+      recognitionRef.current.start();
+    } catch (err) {
+      if (err.name !== 'InvalidStateError') {
+        endVoiceSession();
+        setVoiceIssue({ message: 'Could not start voice input. Check microphone access and try again.' });
+        return;
+      }
+    }
+    isActuallyListeningRef.current = true;
+    setIsListening(true);
+  }, [endVoiceSession]);
 
   // Speech Recognition Setup
   useEffect(() => {
@@ -638,12 +1050,18 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
     recognition.interimResults = true;
 
     recognition.onstart = () => {
+      if (!shouldKeepListeningRef.current) {
+        try { recognition.abort(); } catch (_) {}
+        return;
+      }
       isActuallyListeningRef.current = true;
       sessionFinalRef.current = '';
       setIsListening(true);
     };
 
     recognition.onresult = (event) => {
+      // stop() can deliver a final transcript after the turn was already sent.
+      if (!shouldKeepListeningRef.current && isVoiceSessionRef.current) return;
       let sessionFinal = '';
       let sessionInterim = '';
       for (let i = 0; i < event.results.length; i++) {
@@ -669,29 +1087,23 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
       setPrompt(combined);
       promptRef.current = combined;
 
-      // Only Live Voice Mode auto-submits after 2.5s of complete silence.
+      // Give interim results more time to settle than a final transcript.
       clearVoiceSilenceTimer();
       if (isVoiceSessionRef.current && spoken) {
         voiceSilenceTimerRef.current = setTimeout(() => {
           if (isVoiceSessionRef.current && !isTypingRef.current && promptRef.current.trim()) {
-            shouldKeepListeningRef.current = false;
-            try {
-              recognition.stop();
-            } catch (_) {}
             handleAutoSubmitRef.current?.(promptRef.current.trim());
           }
-        }, 2500);
+        }, sessionInterim.trim() ? 2500 : 1100);
       }
     };
 
     recognition.onerror = (e) => {
-      console.log('Speech Error:', e.error);
-      if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(e?.error)) {
-        shouldKeepListeningRef.current = false;
-        isActuallyListeningRef.current = false;
-        setIsListening(false);
-        clearVoiceSilenceTimer();
-      }
+      if (!shouldKeepListeningRef.current || ['aborted', 'no-speech'].includes(e.error)) return;
+      endVoiceSession();
+      setVoiceIssue({ message: ['not-allowed', 'service-not-allowed', 'audio-capture'].includes(e.error)
+        ? 'Check your microphone and allow access, then start again.'
+        : 'Voice recognition failed. Check your connection and start again.' });
     };
 
     recognition.onend = () => {
@@ -706,19 +1118,12 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
 
       if (shouldKeepListeningRef.current && !isTypingRef.current) {
         setTimeout(() => {
-          if (!shouldKeepListeningRef.current || isTypingRef.current) {
+          if (recognitionRef.current !== recognition || !shouldKeepListeningRef.current || isTypingRef.current) {
             isActuallyListeningRef.current = false;
             setIsListening(false);
             return;
           }
-          try {
-            isActuallyListeningRef.current = true;
-            recognition.start();
-            setIsListening(true);
-          } catch (_) {
-            isActuallyListeningRef.current = false;
-            setIsListening(false);
-          }
+          startRecognition();
         }, 50);
       } else {
         isActuallyListeningRef.current = false;
@@ -729,6 +1134,8 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
     recognitionRef.current = recognition;
 
     return () => {
+      recognition.onstart = recognition.onresult = recognition.onend = recognition.onerror = null;
+      recognitionRef.current = null;
       shouldKeepListeningRef.current = false;
       clearVoiceSilenceTimer();
       try {
@@ -736,20 +1143,24 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
       } catch (_) {}
       isActuallyListeningRef.current = false;
     };
-  }, []);
+  }, [clearVoiceSilenceTimer, endVoiceSession, startRecognition]);
+
+  // Invalidate pending chat replies and release audio when leaving this conversation.
+  useEffect(() => endVoiceSession, [currentSessionId, userId, endVoiceSession]);
 
   const toggleVoiceSession = () => {
-    if (!isVoiceSession) {
-      setIsVoiceSession(true);
-      isVoiceSessionRef.current = true;
-      toggleListening(true);
-    } else {
-      setIsVoiceSession(false);
-      isVoiceSessionRef.current = false;
-      clearVoiceSilenceTimer();
-      if (isListening || shouldKeepListeningRef.current) toggleListening(false);
-      stopSpeaking();
+    if (isVoiceSessionRef.current) return endVoiceSession();
+    if (!recognitionRef.current) {
+      setVoiceIssue({ message: 'Voice recognition is unavailable in this browser.' });
+      return;
     }
+    stopSpeaking();
+    prepareVoiceAudio();
+    voiceRunRef.current++;
+    setIsVoiceSession(true);
+    isVoiceSessionRef.current = true;
+    setVoiceIssue(null);
+    toggleListening(true);
   };
 
   const toggleListening = (forceState = null) => {
@@ -775,76 +1186,93 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
       sessionFinalRef.current = '';
       clearVoiceSilenceTimer();
       shouldKeepListeningRef.current = true;
-
-      try {
-        isActuallyListeningRef.current = true;
-        recognitionRef.current.start();
-        setIsListening(true);
-      } catch (err) {
-        isActuallyListeningRef.current = false;
-        if (err.name === 'NotAllowedError') {
-          alert("Please allow microphone permissions in your browser's address bar to use Voice features.");
-          shouldKeepListeningRef.current = false;
-          setIsVoiceSession(false);
-          isVoiceSessionRef.current = false;
-          setIsListening(false);
-        } else if (err.name === 'InvalidStateError') {
-          // It's already listening, ignore silently so Next.js doesn't show a red error overlay
-          isActuallyListeningRef.current = true;
-          setIsListening(true);
-        } else {
-          shouldKeepListeningRef.current = false;
-          console.warn("Microphone start warning:", err);
-        }
-      }
+      setVoiceIssue(null);
+      startRecognition();
     }
   };
 
-  const audioRef = useRef(null);
-
-  const stopSpeaking = () => {
-    if (audioRef.current) {
-      try {
-        audioRef.current.pause();
-        audioRef.current.currentTime = 0;
-      } catch (_) {}
-      audioRef.current = null;
-    }
+  // Resume inside the user's click, before waiting for recognition, chat and TTS.
+  const prepareVoiceAudio = () => {
     try {
-      window.speechSynthesis?.cancel();
-    } catch (_) {}
-    setSpeakingIndex(null);
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (AudioContext) {
+        audioContextRef.current ??= new AudioContext();
+        audioContextRef.current.resume().catch(() => {});
+      }
+    } catch (_) { /* HTML audio and browser speech can still work. */ }
+    window.speechSynthesis?.getVoices();
   };
 
-  const speak = async (text, msgIndex = null) => {
-    if (msgIndex !== null && speakingIndex === msgIndex) {
+  const speak = async (text, msgIndex) => {
+    const preview = typeof msgIndex === 'string';
+    if (preview && !isPreviewing && !previewFailed) {
+      resumeAfterPreviewRef.current = shouldKeepListeningRef.current;
+    }
+    const resumeMic = isVoiceSessionRef.current && (!preview || resumeAfterPreviewRef.current);
+    if (msgIndex != null && speakingIndex === msgIndex) {
       stopSpeaking();
+      if (resumeMic) toggleListening(true);
       return;
     }
 
     stopSpeaking();
+    if (shouldKeepListeningRef.current) toggleListening(false);
+    setVoiceIssue(null);
     setSpeakingIndex(msgIndex);
+    const playback = new AbortController();
+    const { signal } = playback;
+    playbackRef.current = playback;
 
-    // Extract spoken text from <speak> tags if present
-    let spokenText = String(text || '');
-    const speakMatch = spokenText.match(/<speak>([\s\S]*?)<\/speak>/i);
-    if (speakMatch) {
-      spokenText = speakMatch[1].trim();
-    }
+    const content = String(text || '');
+    const spokenText = content.match(/<speak>([\s\S]*?)<\/speak>/i)?.[1].trim()
+      || content.replace(/<\/?speak>/gi, '').trim();
 
+    const finish = (failed = false, message = '') => {
+      if (signal.aborted) return;
+      stopSpeaking();
+      if (failed) {
+        setVoiceIssue({
+          message: message || (preview ? 'Voice sample unavailable. Check site sound or try another voice.'
+            : 'Audio unavailable. Check site sound and try again.'),
+          text, msgIndex, resumeMic
+        });
+      } else if (resumeMic) {
+        toggleListening(true);
+      }
+    };
+
+    let fallbackStarted = false;
     const playBrowserFallback = () => {
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
+      if (signal.aborted || fallbackStarted) return;
+      fallbackStarted = true;
+      // A preview must play the actual selected voice, never a device substitute.
+      if (preview) return finish(true);
+      const synth = window.speechSynthesis;
+      if (!synth || !spokenText) return finish(true);
+      try {
         const utterance = new SpeechSynthesisUtterance(spokenText);
-        utterance.onend = () => {
-          setSpeakingIndex(null);
-          if (isVoiceSessionRef.current) toggleListening(true);
+        utterance.lang = /[\u0900-\u097f]/.test(spokenText) ? 'hi-IN' : 'en-IN';
+        const voices = synth.getVoices();
+        const voice = voices.find(v => v.lang.replace('_', '-') === utterance.lang)
+          || voices.find(v => v.lang.startsWith(utterance.lang.slice(0, 2)));
+        if (voice) utterance.voice = voice;
+        // Keep the utterance alive and cancel only speech started by this component.
+        let pending = true;
+        const timeout = setTimeout(() => finish(true), 8000);
+        utterance.onstart = () => {
+          clearTimeout(timeout);
         };
-        utterance.onerror = () => setSpeakingIndex(null);
-        window.speechSynthesis.speak(utterance);
-      } else {
-        setSpeakingIndex(null);
-        if (isVoiceSessionRef.current) toggleListening(true);
+        utterance.onend = () => { pending = false; finish(); };
+        utterance.onerror = () => { pending = false; finish(true); };
+        signal.addEventListener('abort', () => {
+          clearTimeout(timeout);
+          utterance.onstart = utterance.onend = utterance.onerror = null;
+          if (pending) synth.cancel();
+        }, { once: true });
+        if (synth.paused) synth.resume();
+        synth.speak(utterance);
+      } catch (_) {
+        finish(true);
       }
     };
 
@@ -852,31 +1280,53 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
       const response = await fetch('/api/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: spokenText, voice: selectedVoice })
+        body: JSON.stringify({ text: spokenText, voice: preview ? msgIndex : selectedVoice, channel: 'ai_assistant_chat' }),
+        signal: AbortSignal.any([signal, AbortSignal.timeout(12000)])
       });
-
-      if (!response.ok) throw new Error('TTS Failed');
-
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      const audio = new Audio(url);
-      audioRef.current = audio;
-
-      audio.onended = () => {
-        setSpeakingIndex(null);
-        if (isVoiceSessionRef.current) toggleListening(true);
-        URL.revokeObjectURL(url);
-      };
-
-      const playPromise = audio.play();
-      if (playPromise !== undefined) {
-        playPromise.catch((error) => {
-          console.error('Audio autoplay blocked or failed:', error);
-          playBrowserFallback();
-        });
+      if (!response.ok && preview) {
+        if (response.status === 429) return finish(true, 'Voice request limit reached. Try again in a few minutes.');
+        if (response.status === 401) return finish(true, 'Sign in again to test voices.');
+        return finish(true, 'The voice service could not generate this sample. Try again or choose another voice.');
       }
-    } catch (err) {
-      console.error('Error playing TTS:', err);
+      if (!response.ok) return playBrowserFallback();
+      const bytes = await response.arrayBuffer();
+      if (signal.aborted) return;
+      const context = audioContextRef.current;
+      if (context?.state === 'running') {
+        const buffer = await context.decodeAudioData(bytes);
+        if (signal.aborted) return;
+        const source = context.createBufferSource();
+        source.buffer = buffer;
+        source.connect(context.destination);
+        source.onended = () => finish();
+        signal.addEventListener('abort', () => {
+          source.onended = null;
+          try { source.stop(); } catch (_) {}
+          source.disconnect();
+        }, { once: true });
+        source.start();
+      } else {
+        const url = URL.createObjectURL(new Blob([bytes], { type: 'audio/mpeg' }));
+        const audio = new Audio(url);
+        const release = () => {
+          audio.onended = audio.onerror = null;
+          audio.pause();
+          URL.revokeObjectURL(url);
+        };
+        signal.addEventListener('abort', release, { once: true });
+        audio.onended = () => finish();
+        audio.onerror = () => {
+          release();
+          playBrowserFallback();
+        };
+        try {
+          await audio.play();
+        } catch (_) {
+          release();
+          playBrowserFallback();
+        }
+      }
+    } catch (_) {
       playBrowserFallback();
     }
   };
@@ -1077,7 +1527,9 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
   };
 
   const processSubmit = async (currentPrompt, currentAttachments) => {
+    if (!currentSession || savingAction) return;
     if (!currentPrompt.trim() && currentAttachments.length === 0) return;
+    if (isVoiceSessionRef.current && isTypingRef.current) return;
     
     if (isListening || shouldKeepListeningRef.current) toggleListening(false);
     prefixBeforeMicRef.current = '';
@@ -1176,6 +1628,13 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
   };
 
   const callAI = async (newMessages) => {
+    const replyAccess = privateAccess.current;
+    const voiceRun = voiceRunRef.current;
+    if (isVoiceSessionRef.current) {
+      toggleListening(false);
+      stopSpeaking();
+      setVoiceIssue(null);
+    }
     const apiMessages = newMessages.map((msg, index) => {
       return {
         role: msg.role === 'ai' ? 'assistant' : 'user',
@@ -1221,7 +1680,7 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
         content: responseData.content,
         clientActions: actions,
         timestamp: new Date().toISOString()
-      }]);
+      }], replyAccess);
 
       let didStartCall = false;
       for (const action of actions) {
@@ -1233,8 +1692,8 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
         }
       }
       
-      if (isVoiceSessionRef.current && !didStartCall) {
-        speak(responseData.content);
+      if (isVoiceSessionRef.current && voiceRun === voiceRunRef.current && !didStartCall) {
+        speak(responseData.content, newMessages.length);
       }
     } catch (error) {
       console.error(error);
@@ -1242,29 +1701,139 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
       if (error.message.includes('Token limit exceeded')) {
         setErrorPopup(error.message);
       } else {
-        updateCurrentSessionMessages([...newMessages, { role: 'ai', content: errorMsg }]);
+        updateCurrentSessionMessages([...newMessages, { role: 'ai', content: errorMsg }], replyAccess);
       }
-      if (isVoiceSessionRef.current) {
-        speak(errorMsg);
+      if (isVoiceSessionRef.current && voiceRun === voiceRunRef.current) {
+        speak(errorMsg, newMessages.length);
       }
     } finally {
       setTypingState(false);
     }
   };
 
+  const closeProtectedChat = useCallback(() => {
+    privateAccess.current = null;
+    setOpenPrivate(null);
+    setEditingIndex(null);
+    setEditPrompt('');
+    setFullScreenImage(null);
+    setAttachments([]);
+    setPrompt('');
+    promptRef.current = '';
+    setHistorySearch('');
+    endVoiceSession();
+  }, [endVoiceSession]);
+
+  // CRM tabs can stay mounted when hidden. Discard the unlocked view on leaving.
+  useEffect(() => {
+    if (!openPrivate) return;
+    const root = workspaceRef.current;
+    const hide = () => {
+      if (document.hidden || !root?.getClientRects().length) closeProtectedChat();
+    };
+    const observer = new ResizeObserver(hide);
+    observer.observe(root);
+    document.addEventListener('visibilitychange', hide);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', hide);
+    };
+  }, [openPrivate, closeProtectedChat]);
+
+  const applyChatAction = async (action, session, fields = {}) => {
+    if (!canOrganize || savingAction) return;
+    setSavingAction(true);
+    try {
+      const chat = await queueHistory(async () => {
+        const revision = sessionsRef.current.find(s => s.id === session.id)?.revision;
+        const welcome = welcomeChat.current?.id === session.id ? welcomeChat.current : undefined;
+        const result = await patchChat(action, session.id, { ...fields, revision, welcome });
+        if (welcome) welcomeChat.current = null;
+        if (action === 'open') {
+          if (document.hidden || !workspaceRef.current?.getClientRects().length) return null;
+          closeProtectedChat();
+          privateAccess.current = { id: result.id, pin: fields.pin, revision };
+        }
+        return result;
+      });
+      if (!chat) return;
+      if (action === 'open') {
+        setOpenPrivate(chat);
+        setCurrentSessionId(chat.id);
+        if (isMobile) setIsSidebarOpen(false);
+        return;
+      }
+      replaceHistory(sessionsRef.current.map(s => s.id === chat.id ? chat : s));
+      if (action === 'lock' || action === 'removeLock') {
+        if (chat.id === currentSessionId) closeProtectedChat();
+        setHistorySearch('');
+        setCollapsedGroups({});
+      }
+      if (action === 'pin') {
+        setCollapsedGroups({});
+        if (chat.pinnedAt) historyList.current?.scrollTo({ top: 0 });
+      }
+      if (action === 'project' && projectFilter) setProjectFilter(chat.project || '');
+    } finally {
+      setSavingAction(false);
+    }
+  };
+
+  const organizeChat = (action, session) => {
+    if (!canOrganize || savingAction) return;
+    if (action === 'close') return closeProtectedChat();
+    if (action === 'pin') {
+      applyChatAction('pin', session, { pinned: !session.pinnedAt }).catch(err => setHistoryError(err.message));
+      return;
+    }
+    if (action !== 'project') endVoiceSession();
+    setChatDialog({ action, session });
+  };
+
+  const selectChat = (session) => {
+    if (session.locked && openPrivate?.id !== session.id) {
+      organizeChat('open', session);
+      return;
+    }
+    if (openPrivate && openPrivate.id !== session.id) closeProtectedChat();
+    setCurrentSessionId(session.id);
+    if (isMobile) setIsSidebarOpen(false);
+  };
+
   const activeChatSessions = sessions.filter(s => !s.isDeleted);
   const deletedChatSessions = sessions.filter(s => s.isDeleted);
   const searchTrimmed = historySearch.trim().toLowerCase();
-  const filteredSidebarSessions = (showTrash ? deletedChatSessions : activeChatSessions).filter((s) => {
+  const historyMatches = new Map();
+  const projects = [...new Set(activeChatSessions.map(s => s.project).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const activeProject = projects.includes(projectFilter) ? projectFilter : '';
+  const visibleSessions = showTrash ? deletedChatSessions : activeProject
+    ? activeChatSessions.filter(s => s.project === activeProject) : activeChatSessions;
+  const filteredSidebarSessions = visibleSessions.filter((s) => {
     if (!searchTrimmed) return true;
+    if (s.locked) return false;
     if (String(s.title || '').toLowerCase().includes(searchTrimmed)) return true;
-    return Array.isArray(s.messages) && s.messages.some(m => typeof m.content === 'string' && m.content.toLowerCase().includes(searchTrimmed));
+    const match = Array.isArray(s.messages) && s.messages.find(m =>
+      typeof m.content === 'string' && m.content.toLowerCase().includes(searchTrimmed)
+    );
+    if (match) historyMatches.set(s.id, match.content);
+    return Boolean(match);
   });
-  const groupedActiveSessions = !showTrash ? groupSessionsByIstDate(filteredSidebarSessions) : [];
+  const historyGroups = showTrash ? [{ label: 'Deleted chats', items: filteredSidebarSessions }] : [
+    { label: 'Pinned', items: filteredSidebarSessions.filter(s => s.pinnedAt)
+      .sort((a, b) => b.pinnedAt.localeCompare(a.pinnedAt)) },
+    { label: 'Private', items: filteredSidebarSessions.filter(s => s.locked && !s.pinnedAt) },
+    ...groupSessionsByIstDate(filteredSidebarSessions.filter(s => !s.locked && !s.pinnedAt))
+  ].filter(group => group.items.length);
+  const historyCount = visibleSessions.length;
+  const updateHistorySearch = (value) => {
+    setHistorySearch(value);
+    historyList.current?.scrollTo({ top: 0 });
+  };
 
   return (
-    <div className="swan-ai-pro" style={{ display: 'flex', height: '100%', width: '100%', background: 'var(--bg-surface)', color: 'var(--text-primary)', overflow: 'hidden', position: 'relative' }}>
+    <div ref={workspaceRef} className="swan-ai-pro flex h-full w-full bg-surface text-ink overflow-hidden relative">
       <style>{`
+        @layer components {
         .swan-ai-pro .markdown-body {
           font-size: 0.94rem;
           line-height: 1.65;
@@ -1325,6 +1894,40 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
         .swan-ai-email-card {
           border-color: rgba(37, 99, 235, 0.28);
         }
+        .swan-mail-chooser {
+          width: min(370px, 92vw);
+          box-sizing: border-box;
+          margin: auto;
+          padding: 1.15rem;
+          border: 1px solid var(--border-light);
+          border-radius: 16px;
+          background: var(--bg-surface);
+          color: var(--text-primary);
+          box-shadow: 0 18px 55px rgba(0,0,0,.2);
+          font-size: 1rem;
+        }
+        .swan-mail-chooser::backdrop { background: rgba(15,23,42,.42); }
+        .swan-mail-chooser p { margin: .35rem 0 1rem; font-size: .82rem; color: var(--text-secondary); }
+        .swan-ai-email-card .swan-mail-chooser a {
+          display: flex;
+          align-items: center;
+          gap: .65rem;
+          min-height: 46px;
+          padding: .55rem .75rem;
+          margin-top: .45rem;
+          border: 1px solid var(--border-light);
+          border-radius: 10px;
+          font-size: .87rem;
+          font-weight: 600;
+          color: var(--text-primary);
+          text-decoration: none;
+        }
+        .swan-mail-chooser a svg:last-child { margin-left: auto; color: var(--text-secondary); }
+        .swan-ai-email-card .swan-mail-chooser a:is(:hover, :focus-visible) {
+          background: var(--bg-primary);
+          border-color: var(--accent-color);
+        }
+        .swan-mail-chooser button.swan-ai-mini-btn { display: block; margin: 1rem 0 0 auto; padding: .5rem .9rem; }
         .swan-ai-template-card {
           border-color: rgba(16, 185, 129, 0.32);
         }
@@ -1360,6 +1963,61 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
           align-items: center;
           gap: 0.4rem;
           flex-wrap: wrap;
+        }
+        .swan-voice-picker { position: relative; }
+        .swan-voice-trigger, .swan-voice-row button {
+          display: flex;
+          align-items: center;
+          gap: 0.45rem;
+          cursor: pointer;
+          background: transparent;
+          color: var(--text-primary);
+          border: none;
+          font-size: 0.78rem;
+        }
+        .swan-voice-trigger {
+          justify-content: space-between;
+          min-width: 9.5rem;
+          padding: 0.35rem 0.7rem;
+          border-radius: 20px;
+          border: 1px solid var(--border-light);
+          background: var(--bg-surface);
+        }
+        .swan-voice-list {
+          position: absolute;
+          z-index: 40;
+          top: calc(100% + 0.4rem);
+          right: 0;
+          width: min(18rem, 85vw);
+          padding: 0.35rem;
+          border: 1px solid var(--border-light);
+          border-radius: 14px;
+          background: var(--bg-surface);
+          box-shadow: 0 10px 32px rgba(0,0,0,0.16);
+        }
+        .swan-voice-scroll { max-height: min(34rem, 52dvh); overflow-y: auto; overscroll-behavior: contain; }
+        .swan-voice-row { display: flex; align-items: center; border-radius: 9px; padding-right: 0.25rem; }
+        .swan-voice-row:hover { background: var(--bg-primary); }
+        .swan-voice-row[data-selected="true"] { background: var(--nav-active-bg, var(--bg-primary)); }
+        .swan-voice-row button:first-child { flex: 1; min-height: 42px; padding: 0.45rem; text-align: left; }
+        .swan-voice-row button[aria-pressed="true"] { color: var(--accent-color); font-weight: 600; }
+        .swan-voice-row .swan-voice-play {
+          color: var(--accent-color);
+          border: 1px solid var(--border-light);
+          border-radius: 16px;
+          min-width: 4.5rem;
+          min-height: 32px;
+          justify-content: center;
+          background: var(--bg-surface);
+        }
+        .swan-voice-row .swan-voice-play:hover:not(:disabled) { background: var(--accent-color); color: white; }
+        .swan-voice-row button:disabled { opacity: 0.5; cursor: default; }
+        .swan-voice-row button:focus-visible { outline: 2px solid var(--accent-color); outline-offset: -2px; }
+        .swan-voice-error { padding: 0.6rem; font-size: 0.8rem; color: var(--text-primary); }
+        @media (max-width: 768px) {
+          .swan-voice-list { left: 0; right: auto; }
+          .swan-voice-row button:first-child { min-height: 48px; }
+          .swan-voice-row .swan-voice-play { min-height: 40px; }
         }
         .swan-ai-mini-btn {
           display: inline-flex;
@@ -1445,115 +2103,158 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
         .swan-ai-table-card tbody tr:hover {
           background: rgba(37, 99, 235, 0.05);
         }
-        .swan-ai-new-btn {
-          width: 100%;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          gap: 0.45rem;
-          padding: 0.62rem 0.9rem;
-          background: var(--accent-color, #2563eb);
-          color: #ffffff;
-          border: none;
-          border-radius: 10px;
-          cursor: pointer;
-          font-size: 0.86rem;
-          font-weight: 600;
-          box-shadow: 0 2px 8px rgba(37, 99, 235, 0.22);
-          transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
-        }
-        .swan-ai-new-btn:hover {
-          filter: brightness(1.06);
-          box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28);
-        }
-        .swan-ai-new-btn:active {
-          transform: scale(0.99);
-        }
-        .swan-ai-search-box {
-          display: flex;
-          align-items: center;
-          gap: 0.45rem;
-          padding: 0.42rem 0.65rem;
-          border-radius: 9px;
-          background: var(--bg-primary);
-          border: 1px solid var(--border-light);
-          transition: border-color 0.15s ease, background 0.15s ease;
-        }
-        .swan-ai-search-box:focus-within {
-          border-color: var(--accent-color, #2563eb);
-          background: var(--bg-surface);
-        }
-        .swan-ai-group-heading {
-          font-size: 0.68rem;
-          font-weight: 700;
-          text-transform: uppercase;
-          letter-spacing: 0.055em;
-          color: var(--text-secondary);
-          padding: 0.65rem 0.55rem 0.28rem 0.55rem;
-          user-select: none;
-        }
-        .swan-ai-session-row {
+        .swan-ai-sidebar {
+          --history-tint: color-mix(in srgb, var(--accent-color) 9%, var(--bg-surface));
+          --history-border: color-mix(in srgb, var(--accent-color) 23%, var(--bg-surface));
+          --history-ink: color-mix(in srgb, var(--accent-color) 78%, var(--text-primary));
           position: relative;
+          width: clamp(282px, 23vw, 316px);
+          background: var(--bg-surface);
+          border-right: 1px solid var(--border-light);
           display: flex;
-          align-items: center;
-          width: 100%;
-          min-width: 0;
-          border-radius: 9px;
-          padding-right: 0.25rem;
-          transition: background 0.15s ease;
+          flex-flow: column nowrap;
+          flex-shrink: 0;
+          overflow: hidden;
+          transition: width .2s ease;
         }
-        .swan-ai-session-row:hover {
+        .swan-ai-sidebar[data-mobile=true] {
+          position: fixed; inset: 0 auto 0 0; z-index: 999;
+          width: min(336px, 90vw);
+          box-shadow: 8px 0 30px #0002;
+        }
+        .swan-ai-sidebar[data-open=false] { width: 0; border: 0; visibility: hidden; }
+        .swan-ai-sidebar button {
+          display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+          font: inherit; border: 0; background: transparent; color: inherit;
+          cursor: pointer; padding: 0; box-shadow: none; border-radius: 8px;
+        }
+        .swan-ai-sidebar button:focus-visible { outline: 2px solid var(--accent-color); outline-offset: -2px; }
+        .swan-ai-sidebar svg { flex-shrink: 0; }
+        .swan-ai-sidebar .history-head { flex: none; padding: 16px 14px 13px; display: grid; gap: 10px; border-bottom: 1px solid var(--border-light); }
+        .swan-ai-sidebar .history-heading, .swan-ai-sidebar .history-search, .swan-ai-sidebar .history-rename, .swan-ai-sidebar .history-line, .swan-ai-sidebar .history-meta, .swan-ai-sidebar .history-actions, .swan-ai-sidebar .history-retention {
+          display: flex; align-items: center; min-width: 0;
+        }
+        .swan-ai-sidebar .history-heading { gap: 8px; margin-bottom: 3px; }
+        .swan-ai-sidebar .history-heading h2 { margin: 0; color: var(--text-primary); font-size: 0.94rem; font-weight: 700; letter-spacing: -.02em; }
+        .swan-ai-sidebar .history-symbol, .swan-ai-sidebar .history-count { display: inline-grid; place-items: center; background: var(--history-tint); color: var(--history-ink); }
+        .swan-ai-sidebar .history-symbol { width: 31px; height: 31px; border-radius: 10px; }
+        .swan-ai-sidebar .history-count { border-radius: 20px; padding: 2px 7px; min-width: 22px; font-size: .71rem; font-weight: 650; line-height: 1.45; }
+        .swan-ai-sidebar button.history-icon { width: 30px; height: 30px; flex: none; margin-left: auto; color: var(--text-secondary); }
+        .swan-ai-sidebar button.history-icon:is(:hover, [aria-expanded=true]) { color: var(--history-ink); background: var(--history-tint); }
+        .swan-ai-sidebar button.history-new {
+          width: 100%; min-height: 39px; border-radius: 10px; color: white;
+          background: linear-gradient(115deg, var(--accent-color), color-mix(in srgb, var(--accent-color) 86%, black));
+          font-weight: 650; font-size: .85rem;
+          box-shadow: 0 3px 8px color-mix(in srgb, var(--accent-color) 17%, transparent);
+        }
+        .swan-ai-sidebar button.history-new:hover { filter: brightness(1.08); }
+        .swan-ai-sidebar .history-search, .swan-ai-sidebar .history-rename {
+          gap: 7px; border: 1px solid var(--border-light); border-radius: 10px;
+          background: var(--bg-primary); padding: 0 6px 0 11px; color: var(--text-secondary); min-height: 38px;
+        }
+        .swan-ai-sidebar .history-search:focus-within, .swan-ai-sidebar .history-rename:focus-within {
+          border-color: var(--accent-color); background: var(--bg-surface); box-shadow: 0 0 0 3px var(--history-tint);
+        }
+        .swan-ai-sidebar .history-search input, .swan-ai-sidebar .history-rename input {
+          flex: 1; width: 100%; min-width: 0; min-height: 0; height: 34px; margin: 0;
+          border: 0 !important; background: transparent !important; box-shadow: none !important;
+          outline: none; padding: 0 !important; font-size: .8rem; color: var(--text-primary);
+        }
+        .swan-ai-sidebar .history-search input::placeholder { color: var(--text-secondary); opacity: .8; }
+        .swan-ai-sidebar .history-result { font-size: .74rem; color: var(--text-secondary); }
+        .swan-ai-sidebar .history-scroll { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 5px 10px 14px; }
+        .swan-ai-sidebar .history-group + .history-group { margin-top: 6px; }
+        .swan-ai-sidebar button.history-group-label {
+          width: 100%; padding: 10px 9px 7px; justify-content: start;
+          color: var(--text-secondary); font-size: .69rem; text-transform: uppercase; font-weight: 700; letter-spacing: .065em;
+        }
+        .swan-ai-sidebar .history-group-label span { font-size: .68rem; font-variant-numeric: tabular-nums; opacity: .8; }
+        .swan-ai-sidebar .history-group-label svg { margin-left: auto; }
+        .swan-ai-sidebar .history-group-label[aria-expanded=false] svg { transform: rotate(-90deg); }
+        .swan-ai-sidebar .history-group-label:disabled { cursor: default; opacity: 1; }
+        .swan-ai-sidebar .history-entry { position: relative; border: 1px solid transparent; border-radius: 12px; margin: 2px 0; padding-right: 5px; }
+        .swan-ai-sidebar .history-entry:hover, .swan-ai-sidebar .history-entry[data-expanded=true], .swan-ai-sidebar button.history-group-label:enabled:hover, .swan-ai-sidebar .history-footer button:hover {
           background: var(--bg-primary);
         }
-        .swan-ai-session-row.is-active {
-          background: var(--nav-active-bg, rgba(37, 99, 235, 0.09));
+        .swan-ai-sidebar .history-entry[data-active=true] { background: var(--history-tint); border-color: var(--history-border); }
+        .swan-ai-sidebar .history-entry[data-active=true]::before {
+          content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px;
+          background: var(--accent-color); border-radius: 0 4px 4px 0;
         }
-        .swan-ai-session-row.is-active::before {
-          content: '';
-          position: absolute;
-          left: 0;
-          top: 7px;
-          bottom: 7px;
-          width: 3px;
-          border-radius: 0 3px 3px 0;
-          background: var(--accent-color, #2563eb);
+        .swan-ai-sidebar .history-line .history-content {
+          display: flex; flex: 1; flex-direction: column; align-items: stretch; min-width: 0;
+          padding: 10px 4px 10px 12px; text-align: left; gap: 5px;
         }
-        .swan-ai-row-actions {
-          display: none;
-          align-items: center;
-          gap: 2px;
-          flex-shrink: 0;
+        .swan-ai-sidebar .history-title, .swan-ai-sidebar .history-snippet {
+          display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+          overflow-wrap: anywhere; font-size: .84rem; font-weight: 550; line-height: 1.4; color: var(--text-primary);
         }
-        .swan-ai-session-row:hover .swan-ai-row-actions,
-        .swan-ai-session-row:focus-within .swan-ai-row-actions,
-        .swan-ai-session-row.is-mobile .swan-ai-row-actions,
-        .swan-ai-session-row.is-renaming .swan-ai-row-actions {
-          display: flex;
+        .swan-ai-sidebar .history-entry[data-active=true] .history-title { color: var(--history-ink); font-weight: 700; }
+        .swan-ai-sidebar .history-snippet { color: var(--text-secondary); font-size: .76rem; font-weight: 400; }
+        .swan-ai-sidebar .history-content mark { background: #ffdf81; color: #493213; border-radius: 3px; }
+        .swan-ai-sidebar .history-meta, .swan-ai-sidebar .history-meta time { gap: 5px; font-size: .7rem; color: var(--text-secondary); line-height: 1.4; font-weight: 450; }
+        .swan-ai-sidebar .history-meta time { display: inline-flex; align-items: center; margin-left: 8px; font-variant-numeric: tabular-nums; }
+        .swan-ai-sidebar .history-actions { justify-content: space-around; flex-wrap: wrap; border-top: 1px solid var(--border-light); margin: 0 3px 4px 8px; padding-top: 4px; }
+        .swan-ai-sidebar .history-actions button { min-height: 32px; gap: 5px; padding: 4px; color: var(--history-ink); font-size: .74rem; font-weight: 600; }
+        .swan-ai-sidebar .history-actions .history-danger { color: color-mix(in srgb, #ed3333 72%, var(--text-primary)); }
+        .swan-ai-sidebar .history-actions button:hover { background: var(--bg-surface); }
+        .swan-ai-sidebar .history-marker { vertical-align: middle; margin-right: 6px; color: var(--accent-color); }
+        .swan-ai-sidebar .history-project, .swan-ai-sidebar .history-project-filter {
+          display: flex; align-items: center; gap: 6px; color: var(--history-ink);
+          font-size: .73rem; font-weight: 600;
         }
-        .swan-ai-row-icon-btn {
-          width: 26px;
-          height: 26px;
-          border-radius: 6px;
-          border: none;
-          background: transparent;
-          color: var(--text-secondary);
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          cursor: pointer;
-          transition: all 0.14s ease;
+        .swan-ai-sidebar .history-project span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .swan-ai-sidebar .history-project-filter { padding: 0 9px; background: var(--history-tint); border-radius: 9px; }
+        .swan-ai-sidebar .history-project-filter select {
+          font: inherit; min-width: 0; flex: 1; padding: 8px 0; border: 0; color: inherit; background: transparent;
         }
-        .swan-ai-row-icon-btn:hover {
-          background: var(--bg-surface);
-          color: var(--text-primary);
+        .swan-ai-sidebar .history-project-filter option { background: var(--bg-surface); color: var(--text-primary); }
+        .swan-ai-sidebar .history-actions { display: grid; grid-template-columns: 1fr 1.5fr; gap: 2px; }
+        .swan-ai-sidebar .history-actions button { justify-content: flex-start; padding: 7px; text-align: left; }
+        .swan-ai-sidebar .history-actions button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+        .swan-ai-sidebar button:disabled { opacity: .55; cursor: default; }
+        .assistant-chat-action {
+          margin: auto; width: min(380px, 92vw); padding: 20px; border-radius: 18px; box-sizing: border-box;
+          border: 1px solid var(--border-light); background: var(--bg-surface); color: var(--text-primary);
+          box-shadow: 0 18px 55px #0003;
         }
-        .swan-ai-row-icon-btn.danger:hover {
-          color: #ef4444;
-          background: rgba(239, 68, 68, 0.08);
+        .assistant-chat-action::backdrop { background: #0f172a66; }
+        .assistant-chat-action form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+        .assistant-chat-action h3, .assistant-chat-action footer, .assistant-chat-action .project-switch,
+        .assistant-private-status { display: flex; align-items: center; gap: 8px; }
+        .assistant-chat-action h3 { margin: 0; font-size: 1.05rem; }
+        .assistant-chat-action p, .assistant-chat-action small {
+          color: var(--text-secondary); font-size: .82rem; white-space: normal; overflow-wrap: anywhere; margin: 0; line-height: 1.5;
         }
-        .swan-ai-row-icon-btn.restore:hover {
-          color: #10b981;
-          background: rgba(16, 185, 129, 0.1);
+        .assistant-chat-action label { display: grid; gap: 6px; color: var(--text-primary); font-size: .82rem; font-weight: 600; }
+        .assistant-chat-action input, .assistant-chat-action select, .assistant-chat-action button {
+          padding: 10px; border-radius: 9px; border: 1px solid var(--border-light);
+          background: var(--bg-surface); color: var(--text-primary); font: inherit; min-width: 0;
+        }
+        .assistant-chat-action input[type=password] { letter-spacing: .5em; font-size: 1.1rem; }
+        .assistant-chat-action footer { justify-content: end; }
+        .assistant-chat-action button { cursor: pointer; font-size: .82rem; font-weight: 600; }
+        .assistant-chat-action .project-switch button { flex: 1; }
+        .assistant-chat-action button:is([type=submit], [aria-pressed=true]) { background: var(--accent-color); color: white; }
+        .assistant-chat-action [role=alert], .assistant-history-error { color: #dc4141; font-size: .82rem; }
+        .assistant-history-error { padding: 8px 14px; }
+        .assistant-locked { flex: 1; display: grid; place-content: center; justify-items: center; gap: 16px; }
+        .assistant-locked > svg { color: var(--accent-color); }
+        .assistant-locked button.swan-ai-mini-btn { padding: 10px 18px; background: var(--accent-color); border: 0; }
+        .assistant-private-status { justify-content: center; padding: 6px; font-size: .78rem; background: var(--bg-primary); }
+
+        .swan-ai-sidebar .history-rename { gap: 2px; margin: 6px 2px; }
+        .swan-ai-sidebar .history-footer { padding: 8px 12px; flex: none; border-top: 1px solid var(--border-light); }
+        .swan-ai-sidebar .history-footer button { justify-content: start; padding: 11px; width: 100%; font-size: .81rem; font-weight: 600; color: var(--text-secondary); }
+        .swan-ai-sidebar .history-footer .history-count { margin-left: auto; }
+        .swan-ai-sidebar .history-retention { padding: 10px 15px; gap: 8px; font-size: .73rem; background: var(--history-tint); color: var(--history-ink); }
+        .swan-ai-sidebar .history-empty { display: grid; justify-items: center; gap: 10px; padding: 3rem 0; color: var(--text-secondary); font-size: .83rem; }
+        .swan-ai-sidebar .history-empty button { color: var(--history-ink); font-weight: 600; padding: 6px; }
+        @media (max-width: 768px) {
+          .swan-ai-sidebar button.history-icon { width: 40px; height: 40px; }
+          .swan-ai-sidebar .history-actions button { min-height: 42px; }
+          .swan-ai-sidebar .history-group-label { min-height: 40px; }
+        }
         }
       `}</style>
       
@@ -1561,458 +2262,260 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
       {isMobile && isSidebarOpen && (
         <div 
           onClick={() => setIsSidebarOpen(false)}
-          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 998, backdropFilter: 'blur(2px)' }}
+          className="fixed inset-0 bg-black/50 z-[998] backdrop-blur-[2px]"
         />
       )}
 
-      {/* Sidebar - Modern 3-Zone Workspace History */}
-      <div
+      <aside
         className="swan-ai-sidebar"
-        style={{
-          width: isSidebarOpen ? '284px' : '0px',
-          background: 'var(--bg-surface)',
-          borderRight: isSidebarOpen && !isMobile ? '1px solid var(--border-light)' : 'none',
-          display: 'flex',
-          flexDirection: 'column',
-          position: isMobile ? 'fixed' : 'relative',
-          top: 0, bottom: 0, left: 0,
-          zIndex: isMobile ? 999 : 'auto',
-          boxShadow: isMobile && isSidebarOpen ? '4px 0 20px rgba(0,0,0,0.15)' : 'none',
-          transition: 'width 0.25s ease',
-          overflow: 'hidden',
-          flexShrink: 0
+        aria-label="Chat history"
+        inert={!isSidebarOpen}
+        data-mobile={isMobile}
+        data-open={isSidebarOpen}
+        onKeyDown={(e) => {
+          if (e.key !== 'Escape' || e.nativeEvent.isComposing) return;
+          if (renamingSessionId) setRenamingSessionId(null);
+          else if (historySearch) updateHistorySearch('');
+          else setIsSidebarOpen(false);
         }}
       >
-        {/* Zone 1: Header, New Chat CTA & Search */}
-        <div style={{ padding: '0.85rem 0.85rem 0.65rem 0.85rem', borderBottom: '1px solid var(--border-light)', display: 'flex', flexDirection: 'column', gap: '0.6rem', flexShrink: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 0.15rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-              <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '0.01em' }}>
-                {showTrash ? 'Recycle Bin' : 'Conversations'}
-              </span>
-              <span style={{
-                fontSize: '0.68rem',
-                fontWeight: 700,
-                padding: '0.08rem 0.42rem',
-                borderRadius: '999px',
-                background: 'var(--bg-primary)',
-                border: '1px solid var(--border-light)',
-                color: 'var(--text-secondary)'
-              }}>
-                {showTrash ? deletedChatSessions.length : activeChatSessions.length}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setIsSidebarOpen(false)}
-              className="swan-ai-row-icon-btn"
-              title="Collapse Sidebar"
-            >
-              <ChevronLeft size={16} />
+        <div className="history-head">
+          <div className="history-heading">
+            <span className="history-symbol">{showTrash ? <Trash2 size={17} /> : <MessagesSquare size={18} />}</span>
+            <h2>{showTrash ? 'Recycle Bin' : 'Conversations'}</h2>
+            <span className="history-count">{historyCount}</span>
+            <button type="button" data-flat="true" className="history-icon" onClick={() => setIsSidebarOpen(false)}
+              title="Collapse Sidebar" aria-label="Collapse Sidebar">
+              {isMobile ? <X size={19} /> : <PanelLeftClose size={17} />}
             </button>
           </div>
-
-          <button
-            type="button"
-            onClick={createNewSession}
-            className="swan-ai-new-btn"
-          >
-            <Plus size={16} strokeWidth={2.4} />
-            <span>New Chat</span>
+          <button type="button" className="history-new" data-flat="true" disabled={!isHistoryLoaded || savingAction || !!historyError} onClick={createNewSession}>
+            <Plus size={17} strokeWidth={2.4} /> New Chat
           </button>
-
-          <div className="swan-ai-search-box">
-            <Search size={14} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
+          <div className="history-search">
+            <Search size={16} />
             <input
+              ref={historyInput}
               type="text"
+              aria-label={showTrash ? 'Search recycle bin' : 'Search chats and messages'}
+              placeholder={showTrash ? 'Search recycle bin…' : 'Search chats and messages…'}
               value={historySearch}
-              onChange={(e) => setHistorySearch(e.target.value)}
-              placeholder={showTrash ? 'Search recycle bin...' : 'Search chats...'}
-              style={{
-                flex: 1,
-                minWidth: 0,
-                border: 'none',
-                background: 'transparent',
-                outline: 'none',
-                fontSize: '0.8rem',
-                color: 'var(--text-primary)'
-              }}
+              onChange={e => updateHistorySearch(e.target.value)}
             />
             {historySearch && (
-              <button
-                type="button"
-                onClick={() => setHistorySearch('')}
-                className="swan-ai-row-icon-btn"
-                style={{ width: '20px', height: '20px' }}
-                title="Clear Search"
-              >
-                <X size={13} />
+              <button type="button" data-flat="true" className="history-icon" aria-label="Clear search"
+                onClick={() => { updateHistorySearch(''); historyInput.current?.focus(); }}>
+                <X size={15} />
               </button>
             )}
           </div>
-        </div>
-
-        {/* Zone 2: Scrollable Grouped Chat List */}
-        <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: '0.45rem 0.65rem 0.75rem 0.65rem', display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-          {showTrash ? (
-            <>
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '0.4rem',
-                padding: '0.45rem 0.6rem',
-                marginBottom: '0.35rem',
-                borderRadius: '8px',
-                background: 'rgba(245, 158, 11, 0.09)',
-                border: '1px solid rgba(245, 158, 11, 0.25)',
-                fontSize: '0.7rem',
-                color: 'var(--text-secondary)'
+          {canOrganize && !showTrash && projects.length > 0 && (
+            <label className="history-project-filter">
+              <Folder size={15} />
+              <select aria-label="Filter by project" value={activeProject} onChange={e => {
+                setProjectFilter(e.target.value);
+                setCollapsedGroups({});
+                updateHistorySearch('');
               }}>
-                <span>Auto-deletes after 30 days</span>
-                <button
-                  type="button"
-                  onClick={() => setShowTrash(false)}
-                  style={{ background: 'none', border: 'none', color: 'var(--accent-color)', fontWeight: 700, cursor: 'pointer', fontSize: '0.72rem', padding: 0 }}
-                >
-                  ← Back
-                </button>
-              </div>
-
-              {filteredSidebarSessions.length === 0 ? (
-                <div style={{ textAlign: 'center', color: 'var(--text-secondary)', fontSize: '0.8rem', padding: '2.25rem 0.75rem' }}>
-                  <Trash2 size={24} style={{ opacity: 0.3, margin: '0 auto 0.5rem auto', display: 'block' }} />
-                  {searchTrimmed ? 'No matching chats in Recycle Bin' : 'Recycle bin is empty'}
-                </div>
-              ) : (
-                filteredSidebarSessions.map((session) => (
-                  <div
-                    key={session.id}
-                    className={`swan-ai-session-row ${isMobile ? 'is-mobile' : ''}`}
-                    style={{ opacity: 0.9 }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', padding: '0.58rem 0.55rem', flex: 1, minWidth: 0 }}>
-                      <MessageSquare size={14} style={{ flexShrink: 0, color: 'var(--text-secondary)' }} />
-                      <span
-                        title={session.title}
-                        style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontSize: '0.83rem', color: 'var(--text-primary)', minWidth: 0, flex: 1 }}
-                      >
-                        {session.title}
-                      </span>
-                    </div>
-                    <div className="swan-ai-row-actions" style={{ display: 'flex' }}>
-                      <button
-                        type="button"
-                        onClick={(e) => restoreSession(e, session.id)}
-                        className="swan-ai-row-icon-btn restore"
-                        title="Restore Chat"
-                      >
-                        <RotateCcw size={13} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(e) => hardDeleteSession(e, session.id)}
-                        className="swan-ai-row-icon-btn danger"
-                        title="Delete Permanently"
-                      >
-                        <Trash2 size={13} />
-                      </button>
-                    </div>
-                  </div>
-                ))
-              )}
-            </>
-          ) : groupedActiveSessions.length === 0 ? (
-            <div style={{ textAlign: 'center', color: 'var(--text-secondary)', fontSize: '0.8rem', padding: '2.25rem 0.75rem' }}>
-              <MessageCircle size={24} style={{ opacity: 0.3, margin: '0 auto 0.5rem auto', display: 'block' }} />
-              <div>No matching conversations found</div>
-              {searchTrimmed && (
-                <button
-                  type="button"
-                  onClick={() => setHistorySearch('')}
-                  style={{ marginTop: '0.45rem', background: 'none', border: 'none', color: 'var(--accent-color)', fontWeight: 600, fontSize: '0.78rem', cursor: 'pointer' }}
-                >
-                  Clear search
-                </button>
-              )}
-            </div>
-          ) : (
-            groupedActiveSessions.map((group) => (
-              <div key={group.label}>
-                <div className="swan-ai-group-heading">{group.label}</div>
-                {group.items.map((session) => {
-                  const isActive = currentSessionId === session.id;
-                  const isRenaming = renamingSessionId === session.id;
-                  return (
-                    <div
-                      key={session.id}
-                      className={`swan-ai-session-row ${isActive ? 'is-active' : ''} ${isMobile ? 'is-mobile' : ''} ${isRenaming ? 'is-renaming' : ''}`}
-                    >
-                      <button
-                        type="button"
-                        title={session.title}
-                        onClick={() => {
-                          setCurrentSessionId(session.id);
-                          if (isMobile) setIsSidebarOpen(false);
-                        }}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.55rem',
-                          padding: '0.56rem 0.45rem 0.56rem 0.65rem',
-                          flex: 1,
-                          minWidth: 0,
-                          background: 'transparent',
-                          border: 'none',
-                          borderRadius: '9px',
-                          cursor: 'pointer',
-                          textAlign: 'left',
-                          color: isActive ? 'var(--accent-color)' : 'var(--text-primary)',
-                          fontWeight: isActive ? 600 : 500
-                        }}
-                      >
-                        <MessageSquare
-                          size={15}
-                          style={{ flexShrink: 0, color: isActive ? 'var(--accent-color)' : 'var(--text-secondary)' }}
-                        />
-                        {isRenaming ? (
-                          <input
-                            type="text"
-                            value={newTitle}
-                            autoFocus
-                            onClick={(e) => e.stopPropagation()}
-                            onChange={(e) => setNewTitle(e.target.value)}
-                            onBlur={() => saveTitle(session.id)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') saveTitle(session.id);
-                              if (e.key === 'Escape') setRenamingSessionId(null);
-                            }}
-                            style={{
-                              flex: 1,
-                              minWidth: 0,
-                              border: '1px solid var(--accent-color)',
-                              borderRadius: '5px',
-                              padding: '0.14rem 0.35rem',
-                              fontSize: '0.83rem',
-                              outline: 'none',
-                              background: 'var(--bg-surface)',
-                              color: 'var(--text-primary)'
-                            }}
-                          />
-                        ) : (
-                          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontSize: '0.84rem', minWidth: 0, flex: 1 }}>
-                            {session.title}
-                          </span>
-                        )}
-                      </button>
-
-                      {isRenaming ? (
-                        <div className="swan-ai-row-actions">
-                          <button
-                            type="button"
-                            onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); saveTitle(session.id); }}
-                            className="swan-ai-row-icon-btn restore"
-                            title="Save Title"
-                          >
-                            <Check size={14} />
-                          </button>
-                          <button
-                            type="button"
-                            onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setRenamingSessionId(null); }}
-                            className="swan-ai-row-icon-btn danger"
-                            title="Cancel Rename"
-                          >
-                            <X size={14} />
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="swan-ai-row-actions">
-                          <button
-                            type="button"
-                            onClick={(e) => { e.stopPropagation(); setRenamingSessionId(session.id); setNewTitle(session.title); }}
-                            className="swan-ai-row-icon-btn"
-                            title="Rename Chat"
-                          >
-                            <Pencil size={13} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={(e) => softDeleteSession(e, session.id)}
-                            className="swan-ai-row-icon-btn danger"
-                            title="Move to Recycle Bin"
-                          >
-                            <Trash2 size={13} />
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            ))
+                <option value="">All projects</option>
+                {projects.map(project => <option key={project} value={project}>{project}</option>)}
+              </select>
+            </label>
+          )}
+          {searchTrimmed && (
+            <span className="history-result" role="status">
+              {filteredSidebarSessions.length} of {historyCount} {historyCount === 1 ? 'chat' : 'chats'}
+            </span>
           )}
         </div>
 
-        {/* Zone 3: Sticky Bottom Footer Dock for Recycle Bin */}
-        <div style={{ padding: '0.6rem 0.75rem', borderTop: '1px solid var(--border-light)', background: 'var(--bg-primary)', flexShrink: 0 }}>
-          <button
-            type="button"
-            onClick={() => {
-              setShowTrash(!showTrash);
-              setHistorySearch('');
-            }}
-            style={{
-              width: '100%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '0.5rem 0.65rem',
-              borderRadius: '8px',
-              border: showTrash ? '1px solid var(--accent-color)' : '1px solid transparent',
-              background: showTrash ? 'var(--nav-active-bg, rgba(37, 99, 235, 0.08))' : 'transparent',
-              color: showTrash ? 'var(--accent-color)' : 'var(--text-secondary)',
-              fontSize: '0.8rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-              transition: 'all 0.15s ease'
-            }}
-          >
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
-              {showTrash ? <ArrowLeft size={14} /> : <Trash2 size={14} />}
-              <span>{showTrash ? 'Back to Active Chats' : 'Recycle Bin'}</span>
-            </span>
-            {!showTrash && (
-              <span style={{
-                fontSize: '0.7rem',
-                fontWeight: 700,
-                padding: '0.08rem 0.45rem',
-                borderRadius: '999px',
-                background: 'var(--bg-surface)',
-                border: '1px solid var(--border-light)',
-                color: 'var(--text-secondary)'
-              }}>
-                {deletedChatSessions.length}
-              </span>
-            )}
+        {showTrash && <div className="history-retention"><Clock3 size={14} /> Deleted chats are kept for 30 days.</div>}
+        <div className="history-scroll" ref={historyList}>
+          {filteredSidebarSessions.length === 0 ? (
+            <div className="history-empty">
+              {searchTrimmed ? <SearchX size={26} /> : showTrash ? <Trash2 size={26} /> : <MessagesSquare size={26} />}
+              <strong>{searchTrimmed ? 'No chats found' : showTrash ? 'Recycle Bin is empty' : 'No conversations yet'}</strong>
+              {searchTrimmed && (
+                <button type="button" data-flat="true" onClick={() => {
+                  updateHistorySearch('');
+                  historyInput.current?.focus();
+                }}>Clear search</button>
+              )}
+            </div>
+          ) : historyGroups.map(({ label, items }) => {
+            const collapsed = !searchTrimmed && !!collapsedGroups[label];
+            return (
+              <section key={label} aria-label={label} className="history-group">
+                <button type="button" data-flat="true" className="history-group-label"
+                  aria-expanded={!collapsed} disabled={!!searchTrimmed}
+                  onClick={() => setCollapsedGroups(prev => ({ ...prev, [label]: !prev[label] }))}>
+                  {label} <span>{items.length}</span>
+                  {!searchTrimmed && <ChevronDown size={14} />}
+                </button>
+                {!collapsed && items.map(session => renamingSessionId === session.id ? (
+                  <form className="history-rename" key={session.id}
+                    onSubmit={e => { e.preventDefault(); saveTitle(session.id); }}
+                    onBlur={e => {
+                      if (!e.currentTarget.contains(e.relatedTarget)) saveTitle(session.id);
+                    }}>
+                    <input autoFocus aria-label="Chat title" value={newTitle} onChange={e => setNewTitle(e.target.value)} />
+                    <button type="submit" data-flat="true" className="history-icon" aria-label="Save title"
+                      onMouseDown={e => e.preventDefault()}><Check size={16} /></button>
+                    <button type="button" data-flat="true" className="history-icon" aria-label="Cancel rename"
+                      onMouseDown={e => e.preventDefault()} onClick={() => setRenamingSessionId(null)}><X size={16} /></button>
+                  </form>
+                ) : (
+                  <HistoryEntry
+                    key={session.id}
+                    session={session}
+                    active={!showTrash && session.id === currentSessionId}
+                    group={label}
+                    query={searchTrimmed}
+                    snippet={historyMatches.get(session.id)}
+                    organize={canOrganize ? organizeChat : null}
+                    busy={savingAction || isTyping || !!historyError}
+                    unlocked={openPrivate?.id === session.id}
+                    onOpen={() => selectChat(session)}
+                    onRename={() => { setNewTitle(session.title || ''); setRenamingSessionId(session.id); }}
+                    onTrash={event => softDeleteSession(event, session.id)}
+                    onRestore={event => restoreSession(event, session.id)}
+                    onDelete={event => hardDeleteSession(event, session.id)}
+                  />
+                ))}
+              </section>
+            );
+          })}
+        </div>
+        <div className="history-footer">
+          <button type="button" data-flat="true" onClick={() => {
+            setShowTrash(!showTrash);
+            setProjectFilter('');
+            setCollapsedGroups({});
+            updateHistorySearch('');
+          }}>
+            {showTrash ? <ArrowLeft size={16} /> : <Trash2 size={16} />}
+            {showTrash ? 'Back to conversations' : 'Recycle Bin'}
+            {!showTrash && <span className="history-count">{deletedChatSessions.length}</span>}
           </button>
         </div>
-      </div>
-
+      </aside>
       {/* Main Chat Area */}
       <div 
         onDrop={handleDrop}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
-        style={{ flex: 1, display: 'flex', flexDirection: 'column', position: 'relative', height: '100%', width: '100%', minWidth: 0, background: isDragging ? '#f0fdf4' : 'transparent', transition: 'background 0.2s' }}
+        className={`flex-1 flex flex-col relative h-full w-full min-w-0 transition-colors duration-200 ${
+          isDragging ? 'bg-emerald-500/10' : 'bg-transparent'
+        }`}
       >
         {!isHistoryLoaded ? (
           <PremiumProgressLoader message="Loading Chat History" active={!isHistoryLoaded} />
         ) : (
           <>
         {isDragging && (
-          <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(255,255,255,0.8)', border: '2px dashed #10b981', margin: '1rem', borderRadius: '1rem' }}>
-            <div style={{ textAlign: 'center', color: '#10b981' }}>
-              <Camera size={48} style={{ marginBottom: '1rem' }} />
-              <h2>Drop files here to upload</h2>
+          <div className="absolute inset-0 z-50 flex items-center justify-center bg-surface/85 backdrop-blur-xs border-2 border-dashed border-emerald-500 m-4 rounded-2xl">
+            <div className="text-center text-emerald-500">
+              <Camera size={48} className="mx-auto mb-4" />
+              <h2 className="m-0 text-xl font-bold">Drop files here to upload</h2>
             </div>
           </div>
         )}
         
         {/* Header */}
-        <div className="ai-mobile-header" style={{ padding: '0.75rem 1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border-light)', background: 'var(--bg-surface)', flexWrap: 'wrap', gap: '0.5rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+        <div className="ai-mobile-header px-4 py-3 flex items-center justify-between border-b border-solid border-line bg-surface flex-wrap gap-2">
+          <div className="flex items-center gap-3">
             <button 
+              type="button"
+              aria-label="Toggle conversations"
+              aria-expanded={isSidebarOpen}
               onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-              style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', padding: '0.25rem' }}
+              className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-1 rounded-lg transition flex items-center justify-center"
             >
               <Menu size={20} />
             </button>
-            <h2 style={{ fontSize: '1.1rem', fontWeight: 600, margin: 0, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Bot size={22} color="var(--accent-color)" /> AI Chatbot
+            <h2 className="text-lg font-semibold m-0 text-ink flex items-center gap-2">
+              <Bot size={22} className="text-accent shrink-0" /> AI Chatbot
             </h2>
             {userCompany && (
-              <span style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.3rem',
-                padding: '0.15rem 0.55rem',
-                borderRadius: '12px',
-                background: 'rgba(37, 99, 235, 0.08)',
-                color: 'var(--accent-color)',
-                fontSize: '0.74rem',
-                fontWeight: 600,
-                border: '1px solid rgba(37, 99, 235, 0.2)'
-              }}>
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-500/10 text-accent text-xs font-semibold border border-solid border-blue-500/20">
                 🏢 {userCompany}
               </span>
             )}
           </div>
           
           {/* Voice Settings & Toggle */}
-          <div className="ai-mobile-controls mobile-scroll-row" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-              <select 
-                value={selectedVoice} 
-                onChange={(e) => setSelectedVoice(e.target.value)}
-                style={{ 
-                  appearance: 'none', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', 
-                  borderRadius: '20px', padding: '0.35rem 1.75rem 0.35rem 0.75rem', fontSize: '0.75rem', 
-                  color: 'var(--text-primary)', cursor: 'pointer', outline: 'none' 
-                }}
-              >
-                <option value="alloy">Alloy (Neutral)</option>
-                <option value="nova">Nova (Female)</option>
-                <option value="echo">Echo (Male)</option>
-                <option value="onyx">Onyx (Deep Male)</option>
-                <option value="fable">Fable (Expressive)</option>
-                <option value="shimmer">Shimmer (Clear Female)</option>
-              </select>
-              <Settings2 size={12} style={{ position: 'absolute', right: '0.6rem', pointerEvents: 'none', color: 'var(--text-secondary)' }} />
-            </div>
+          <div className="ai-mobile-controls flex items-center gap-2 flex-wrap">
+            <AssistantVoicePicker
+              selected={selectedVoice}
+              preview={isPreviewing ? speakingIndex : null}
+              busy={isTyping || (speakingIndex !== null && !isPreviewing) || (isListening && !isVoiceSession)}
+              error={previewFailed ? voiceIssue.message : null}
+              onSelect={setSelectedVoice}
+              onPreview={(id) => {
+                if (speakingIndex !== id) prepareVoiceAudio();
+                speak(VOICE_SAMPLE, id);
+              }}
+              onClose={() => {
+                if (!isPreviewing && !previewFailed) return;
+                stopSpeaking();
+                setVoiceIssue(null);
+                if (isVoiceSessionRef.current && resumeAfterPreviewRef.current) toggleListening(true);
+              }}
+            />
 
             {assignedModels.length > 0 && (
-              <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+              <div className="relative flex items-center">
                 <select 
                   value={selectedAiModel} 
                   onChange={(e) => setSelectedAiModel(e.target.value)}
-                  style={{ 
-                    appearance: 'none', background: 'var(--nav-active-bg)', border: '1px solid var(--border-light)', 
-                    borderRadius: '20px', padding: '0.35rem 1.75rem 0.35rem 0.75rem', fontSize: '0.75rem', 
-                    color: 'var(--accent-color)', cursor: 'pointer', outline: 'none', fontWeight: 600
-                  }}
+                  className="appearance-none bg-raised border border-solid border-line rounded-full py-1.5 pr-7 pl-3 text-xs text-accent cursor-pointer outline-none font-semibold"
                   title="Select AI Model"
                 >
                   {assignedModels.map(model => (
                     <option key={model} value={model}>{model}</option>
                   ))}
                 </select>
-                <Bot size={12} style={{ position: 'absolute', right: '0.6rem', pointerEvents: 'none', color: 'var(--accent-color)' }} />
+                <Bot size={12} className="absolute right-2.5 pointer-events-none text-accent" />
               </div>
             )}
           </div>
         </div>
 
+        {historyError && <div role="alert" className="assistant-history-error">{historyError}</div>}
+        {openPrivate && (
+          <div className="assistant-private-status">
+            <LockKeyholeOpen size={15} /> Unlocked for this chat
+            <button type="button" className="swan-ai-mini-btn" onClick={closeProtectedChat}>
+              <LockKeyhole size={14} /> Lock now
+            </button>
+          </div>
+        )}
+        {!currentSession ? (
+          <div className="assistant-locked">
+            {selectedChat?.locked ? <>
+              <LockKeyhole size={34} />
+              <strong>This chat is locked</strong>
+              <button type="button" className="swan-ai-mini-btn swan-ai-mini-btn-primary"
+                onClick={() => organizeChat('open', selectedChat)}>Unlock chat</button>
+            </> : !historyError && (
+              <button type="button" className="swan-ai-mini-btn" onClick={createNewSession}><Plus size={16} /> New Chat</button>
+            )}
+          </div>
+        ) : <>
         {/* Messages */}
         <div 
           ref={messagesContainerRef}
-          style={{ flex: 1, overflowY: 'auto', padding: '1.5rem 0.75rem', paddingBottom: '140px', width: '100%', minWidth: 0 }}
+          className="flex-1 overflow-y-auto px-3 pt-6 pb-[140px] w-full min-w-0"
         >
-          <div style={{ maxWidth: '850px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '1.35rem', width: '100%', minWidth: 0 }}>
+          <div className="max-w-[850px] mx-auto flex flex-col gap-5 w-full min-w-0">
             {messages.length === 1 && messages[0].role === 'ai' && (
-               <div style={{ textAlign: 'center', padding: '2.5rem 0 1.5rem 0', color: 'var(--text-secondary)' }}>
-                  <Sparkles size={44} style={{ opacity: 0.25, margin: '0 auto 0.85rem auto', color: 'var(--accent-color)' }} />
-                  <h3 style={{ fontSize: '1.45rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.4rem' }}>How can I help you today?</h3>
-                  <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1.5rem' }}>
+               <div className="text-center pt-10 pb-6 text-muted">
+                  <Sparkles size={44} className="opacity-25 mx-auto mb-3.5 text-accent" />
+                  <h3 className="text-2xl font-semibold text-ink m-0 mb-1.5">How can I help you today?</h3>
+                  <p className="text-sm text-muted m-0 mb-6">
                     Connected to Leads, Orders, Complaints, Field Force, Attendance, Checklists, Delegation, Party Master & Knowledge Base
                   </p>
-                  <div style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
-                    gap: '0.6rem',
-                    maxWidth: '760px',
-                    margin: '0 auto',
-                    textAlign: 'left'
-                  }}>
+                  <div className="grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-2.5 max-w-[760px] mx-auto text-left">
                     {[
                       { label: '📊 Aaj ka Team Work Summary', prompt: 'Aaj ka team work summary aur stage breakdown batao' },
                       { label: '✅ Aaj ka Checklist & Missing Status', prompt: 'Aaj ka checklist summary aur missing checklists employee wise dikhao' },
@@ -2028,18 +2531,9 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
                         type="button"
                         disabled={isTyping}
                         onClick={() => processSubmit(chip.prompt, [])}
-                        style={{
-                          padding: '0.7rem 0.9rem',
-                          borderRadius: '10px',
-                          border: '1px solid var(--border-light)',
-                          background: 'var(--bg-primary)',
-                          color: 'var(--text-primary)',
-                          fontSize: '0.82rem',
-                          fontWeight: 500,
-                          textAlign: 'left',
-                          cursor: isTyping ? 'not-allowed' : 'pointer',
-                          transition: 'border-color 0.15s ease, transform 0.15s ease'
-                        }}
+                        className={`crm-saas-card-interactive px-3.5 py-2.5 rounded-xl border border-solid border-line bg-raised text-ink text-[13px] font-medium text-left transition ${
+                          isTyping ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:border-accent'
+                        }`}
                       >
                         {chip.label}
                       </button>
@@ -2049,32 +2543,25 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
             )}
             
             {messages.map((msg, index) => (
-              <div key={index} style={{ display: 'flex', gap: '1rem', flexDirection: msg.role === 'user' ? 'row-reverse' : 'row', width: '100%', minWidth: 0 }}>
-                <div style={{ 
-                  width: '32px', height: '32px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-                  background: msg.role === 'user' ? 'var(--accent-color)' : '#8b5cf6',
-                  color: 'white',
-                  marginTop: '0.25rem'
-                }}>
+              <div key={index} className={`flex gap-4 w-full min-w-0 ${msg.role === 'user' ? 'flex-row-reverse' : 'flex-row'}`}>
+                <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 text-white mt-1 ${
+                  msg.role === 'user' ? 'bg-accent' : 'bg-violet-500'
+                }`}>
                   {msg.role === 'user' ? <MessageSquare size={16} /> : <Bot size={18} />}
                 </div>
                 
-                <div style={{ 
-                  maxWidth: msg.role === 'ai' ? '100%' : '85%', minWidth: 0, fontSize: '0.95rem', lineHeight: '1.6', color: 'var(--text-primary)',
-                  background: msg.role === 'user' ? 'var(--bg-primary)' : 'transparent',
-                  border: msg.role === 'user' ? '1px solid var(--border-light)' : 'none',
-                  padding: msg.role === 'user' ? '0.85rem 1.1rem' : '0.25rem 0',
-                  borderRadius: msg.role === 'user' ? '1.25rem' : '0',
-                  borderBottomRightRadius: msg.role === 'user' ? '0.35rem' : '1.25rem',
-                  position: 'relative'
-                }}>
+                <div className={`min-w-0 text-[15px] leading-relaxed text-ink relative ${
+                  msg.role === 'ai'
+                    ? 'max-w-full bg-transparent border-0 py-1 px-0 rounded-none rounded-br-2xl'
+                    : 'max-w-[85%] bg-raised border border-solid border-line px-4 py-3.5 rounded-2xl rounded-br-md'
+                }`}>
                   {msg.role === 'ai' ? (
                     (() => {
                       let aiBodyText = msg.content.replace(/<speak>[\s\S]*?<\/speak>/gi, '').trim();
                       
                       return (
-                        <div style={{ width: '100%', minWidth: 0 }}>
-                          <div className="markdown-body" style={{ width: '100%', minWidth: 0, overflowX: 'hidden' }}>
+                        <div className="w-full min-w-0">
+                          <div className="markdown-body w-full min-w-0 overflow-x-hidden">
                             <ReactMarkdown 
                               remarkPlugins={[remarkGfm]}
                               components={{
@@ -2110,7 +2597,7 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
                             </ReactMarkdown>
                           </div>
                           {Array.isArray(msg.clientActions) && msg.clientActions.length > 0 && (
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', marginTop: '0.6rem' }}>
+                            <div className="flex flex-wrap gap-2 mt-2.5">
                               {msg.clientActions.map((act, aIdx) => {
                                 if (act?.type === 'crm_softphone_call' && act.phoneNumber) {
                                   return (
@@ -2148,24 +2635,25 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
                       );
                     })()
                   ) : editingIndex === index ? (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', minWidth: '220px' }}>
+                    <div className="flex flex-col gap-2 min-w-[220px]">
                       <textarea 
                         value={editPrompt} 
                         onChange={(e) => setEditPrompt(e.target.value)} 
-                        style={{ width: '100%', padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)', outline: 'none', resize: 'none', fontFamily: 'inherit', background: 'var(--bg-surface)', color: 'var(--text-primary)' }} 
+                        className="crm-saas-input w-full p-2 resize-none font-inherit text-sm" 
                         rows={3} 
                       />
-                      <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
-                        <button onClick={() => setEditingIndex(null)} style={{ background: 'var(--bg-primary)', color: 'var(--text-primary)', border: '1px solid var(--border-light)', padding: '0.25rem 0.75rem', borderRadius: '4px', cursor: 'pointer', fontSize: '0.8rem' }}>Cancel</button>
-                        <button onClick={() => saveEdit(index)} style={{ background: '#8b5cf6', color: 'white', border: 'none', padding: '0.25rem 0.75rem', borderRadius: '4px', cursor: 'pointer', fontSize: '0.8rem' }}>Save & Resend</button>
+                      <div className="flex gap-2 justify-end">
+                        <button type="button" onClick={() => setEditingIndex(null)} className="crm-saas-btn-secondary px-3 py-1 text-xs cursor-pointer">Cancel</button>
+                        <button type="button" onClick={() => saveEdit(index)} className="border-0 bg-violet-500 hover:bg-violet-600 text-white px-3 py-1 rounded-lg cursor-pointer text-xs font-semibold transition">Save & Resend</button>
                       </div>
                     </div>
                   ) : (
-                    <div style={{ position: 'relative', paddingRight: '20px', wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
+                    <div className="relative pr-5 break-words [overflow-wrap:anywhere]">
                       {msg.content}
                       <button 
+                        type="button"
                         onClick={() => { setEditingIndex(index); setEditPrompt(msg.content); }}
-                        style={{ position: 'absolute', right: '-5px', top: '-5px', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '50%', width: '24px', height: '24px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--text-secondary)', opacity: 0.8 }}
+                        className="absolute -right-1.5 -top-1.5 bg-surface border border-solid border-line rounded-full w-6 h-6 flex items-center justify-center cursor-pointer text-muted hover:text-ink opacity-80 hover:opacity-100 transition"
                         title="Edit Message"
                       >
                         <Pencil size={12} />
@@ -2174,30 +2662,30 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
                   )}
                   
                   {msg.role !== 'ai' && msg.timestamp && (
-                    <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginTop: '0.5rem', textAlign: 'right' }}>
+                    <div className="text-[11px] text-muted mt-2 text-right tabular-nums">
                       {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </div>
                   )}
                   
                   {/* Render UI Attachments if any */}
                   {msg.hasAttachments && msg.attachmentsData && (
-                    <div style={{ marginTop: '1rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <div className="mt-4 flex gap-2 flex-wrap">
                       {msg.attachmentsData.map((att, i) => (
-                         <div key={i} style={{ padding: '0.5rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                         <div key={i} className="p-2 bg-surface border border-solid border-line rounded-lg flex flex-col gap-2">
                             {att.type === 'image' ? (
                               <>
                                 <img 
                                   src={att.url} 
                                   alt={att.name} 
                                   onClick={() => openFullScreen(att.url)}
-                                  style={{ maxWidth: '200px', maxHeight: '200px', objectFit: 'contain', borderRadius: '4px', cursor: 'zoom-in' }} 
+                                  className="max-w-[200px] max-h-[200px] object-contain rounded cursor-zoom-in" 
                                 />
-                                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={att.name}>{att.name}</span>
+                                <span className="text-xs text-muted max-w-[200px] truncate" title={att.name}>{att.name}</span>
                               </>
                             ) : (
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-primary)' }}>
+                              <div className="flex items-center gap-2 text-ink">
                                 <Paperclip size={14} />
-                                <span style={{ fontSize: '0.8rem', maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={att.name}>{att.name}</span>
+                                <span className="text-xs max-w-[200px] truncate" title={att.name}>{att.name}</span>
                               </div>
                             )}
                          </div>
@@ -2206,9 +2694,9 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
                   )}
 
                   {msg.role === 'ai' && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginTop: '0.65rem', flexWrap: 'wrap' }}>
+                    <div className="flex items-center gap-2.5 mt-2.5 flex-wrap">
                       {msg.timestamp && (
-                        <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                        <span className="text-[11.5px] text-muted tabular-nums">
                           {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </span>
                       )}
@@ -2216,8 +2704,8 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
                         type="button"
                         data-flat="true"
                         onClick={() => speak(msg.content, index)}
-                        className="swan-ai-mini-btn"
-                        style={speakingIndex === index ? { borderColor: '#ef4444', color: '#ef4444' } : undefined}
+                        disabled={isVoiceSession && isTyping}
+                        className={`swan-ai-mini-btn ${speakingIndex === index ? 'border-red-500 text-red-500' : ''}`}
                       >
                         {speakingIndex === index ? <Square size={12} /> : <Volume2 size={13} />}
                         {speakingIndex === index ? 'Stop Audio' : 'Listen'}
@@ -2232,8 +2720,7 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
                             .trim();
                           copyToClipboard(clean, index);
                         }}
-                        className="swan-ai-mini-btn"
-                        style={copiedIndex === index ? { borderColor: '#10b981', color: '#10b981' } : undefined}
+                        className={`swan-ai-mini-btn ${copiedIndex === index ? 'border-emerald-500 text-emerald-500' : ''}`}
                       >
                         {copiedIndex === index ? <Check size={13} /> : <Copy size={13} />}
                         {copiedIndex === index ? 'Copied!' : 'Copy Message'}
@@ -2245,11 +2732,11 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
             ))}
             
             {isTyping && (
-              <div style={{ display: 'flex', gap: '1.5rem' }}>
-                <div style={{ width: '32px', height: '32px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#8b5cf6', color: 'white' }}>
+              <div className="flex gap-6 items-center">
+                <div className="w-8 h-8 rounded-full flex items-center justify-center bg-violet-500 text-white shrink-0">
                   <Bot size={18} />
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-secondary)' }}>
+                <div className="flex items-center gap-2 text-muted text-sm">
                   <Loader2 size={16} className="spin" /> Thinking...
                 </div>
               </div>
@@ -2259,29 +2746,24 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
         </div>
 
         {/* Floating Input Area */}
-        <div style={{ 
-          position: 'absolute', bottom: 0, left: 0, right: 0, 
-          background: 'linear-gradient(to top, var(--bg-surface) 88%, transparent)', 
-          padding: '1rem 0.75rem max(0.85rem, env(safe-area-inset-bottom)) 0.75rem',
-          maxWidth: '100%'
-        }}>
-          <div style={{ maxWidth: '850px', margin: '0 auto', position: 'relative', width: '100%' }}>
+        <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-surface from-88% to-transparent pt-4 px-3 pb-[max(0.85rem,env(safe-area-inset-bottom))] max-w-full">
+          <div className="max-w-[850px] mx-auto relative w-full">
             
             {/* Attachments Preview */}
             {attachments.length > 0 && (
-              <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.6rem', flexWrap: 'wrap', paddingLeft: '0.5rem' }}>
+              <div className="flex gap-2 mb-2.5 flex-wrap pl-2">
                 {attachments.map((att, i) => (
-                  <div key={i} style={{ position: 'relative', border: '1px solid var(--border-light)', borderRadius: '10px', padding: '0.45rem 0.65rem', display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'var(--bg-surface)', boxShadow: '0 2px 6px rgba(0,0,0,0.05)' }}>
+                  <div key={i} className="relative border border-solid border-line rounded-xl px-2.5 py-2 flex items-center gap-2 bg-surface shadow-xs">
                     {att.type === 'image' ? (
                       <img 
                         src={att.url} 
                         alt="upload" 
                         onClick={() => openFullScreen(att.url)}
-                        style={{ width: '32px', height: '32px', objectFit: 'cover', borderRadius: '6px', cursor: 'zoom-in' }} 
+                        className="w-8 h-8 object-cover rounded-md cursor-zoom-in" 
                       />
-                    ) : ( <Paperclip size={16} color="var(--text-secondary)" /> )}
-                    <span style={{ fontSize: '0.8rem', maxWidth: '140px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-primary)' }}>{att.name}</span>
-                    <button onClick={() => removeAttachment(i)} style={{ position: 'absolute', top: '-6px', right: '-6px', background: '#ef4444', color: 'white', border: 'none', borderRadius: '50%', width: '16px', height: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+                    ) : ( <Paperclip size={16} className="text-muted" /> )}
+                    <span className="text-xs max-w-[140px] truncate text-ink">{att.name}</span>
+                    <button type="button" onClick={() => removeAttachment(i)} className="absolute -top-1.5 -right-1.5 bg-red-500 hover:bg-red-600 text-white border-0 rounded-full w-4 h-4 flex items-center justify-center cursor-pointer">
                       <X size={10} />
                     </button>
                   </div>
@@ -2289,25 +2771,33 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
               </div>
             )}
 
+            {voiceIssue && !previewFailed && (
+              <div role="alert" className="flex gap-2.5 items-center flex-wrap mx-2.5 mb-2 text-xs text-ink">
+                <span>{voiceIssue.message}</span>
+                {voiceIssue.text && (
+                  <button type="button" className="swan-ai-mini-btn" onClick={() => {
+                    prepareVoiceAudio();
+                    speak(voiceIssue.text, voiceIssue.msgIndex);
+                  }}>Retry audio</button>
+                )}
+                <button type="button" className="swan-ai-mini-btn" onClick={() => {
+                  setVoiceIssue(null);
+                  if (isVoiceSessionRef.current && voiceIssue.resumeMic) toggleListening(true);
+                }}>{isVoiceSession && voiceIssue.resumeMic ? 'Resume listening' : 'Dismiss'}</button>
+              </div>
+            )}
             {/* Input Pill */}
             <form 
               onSubmit={handleSubmit} 
-              style={{ 
-                background: 'var(--bg-primary)', borderRadius: '24px', padding: '0.4rem 0.55rem', 
-                display: 'flex', alignItems: 'flex-end', gap: '0.35rem',
-                border: '1px solid var(--border-light)', boxShadow: '0 4px 16px rgba(15, 23, 42, 0.06)',
-                transition: 'border 0.2s', width: '100%', position: 'relative'
-              }}
-              onFocus={(e) => e.currentTarget.style.borderColor = 'var(--accent-color)'}
-              onBlur={(e) => e.currentTarget.style.borderColor = 'var(--border-light)'}
+              className="bg-canvas rounded-3xl px-2.5 py-1.5 flex items-end gap-1.5 border border-solid border-line focus-within:border-accent shadow-[0_4px_16px_rgba(15,23,42,0.06)] transition-colors w-full relative"
             >
               
               {/* Left Tools */}
-              <div ref={screenshotMenuRef} style={{ display: 'flex', gap: '0.15rem', paddingBottom: '0.2rem', paddingLeft: '0.15rem', position: 'relative' }}>
-                <input type="file" ref={fileInputRef} style={{ display: 'none' }} onChange={handleFileUpload} accept="image/*,.txt,.csv,.json,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx" />
+              <div ref={screenshotMenuRef} className="flex gap-0.5 pb-1 pl-0.5 relative">
+                <input type="file" ref={fileInputRef} className="hidden" onChange={handleFileUpload} accept="image/*,.txt,.csv,.json,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx" />
                 <button 
                   type="button" onClick={() => fileInputRef.current?.click()}
-                  style={{ width: '34px', height: '34px', borderRadius: '50%', background: 'transparent', color: 'var(--text-secondary)', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                  className="w-[34px] h-[34px] rounded-full bg-transparent text-muted hover:text-ink hover:bg-raised border-0 cursor-pointer flex items-center justify-center transition"
                   title="Attach File or Image"
                 >
                   <Paperclip size={18} />
@@ -2316,13 +2806,11 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
                   type="button"
                   onClick={takeScreenshot}
                   disabled={isCapturingWindow}
-                  style={{
-                    width: '34px', height: '34px', borderRadius: '50%',
-                    background: showScreenshotMenu ? 'var(--nav-active-bg)' : 'transparent',
-                    color: showScreenshotMenu ? 'var(--accent-color)' : 'var(--text-secondary)',
-                    border: 'none', cursor: isCapturingWindow ? 'wait' : 'pointer',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center'
-                  }}
+                  className={`w-[34px] h-[34px] rounded-full border-0 flex items-center justify-center transition ${
+                    showScreenshotMenu
+                      ? 'bg-raised text-accent'
+                      : 'bg-transparent text-muted hover:text-ink hover:bg-raised'
+                  } ${isCapturingWindow ? 'cursor-wait' : 'cursor-pointer'}`}
                   title={lastScreenCapture ? "Screenshot: Previous CRM Screen or Windows Mode" : "Capture Screen / Window (Windows Mode)"}
                 >
                   {isCapturingWindow ? <Loader2 size={17} className="spin" /> : <Camera size={18} />}
@@ -2330,24 +2818,8 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
 
                 {/* Dual-Mode Screenshot Picker Popover */}
                 {showScreenshotMenu && (
-                  <div
-                    style={{
-                      position: 'absolute',
-                      bottom: 'calc(100% + 12px)',
-                      left: 0,
-                      width: '285px',
-                      background: 'var(--bg-surface)',
-                      border: '1px solid var(--border-light)',
-                      borderRadius: '14px',
-                      boxShadow: '0 14px 36px rgba(15, 23, 42, 0.18)',
-                      padding: '0.65rem',
-                      zIndex: 120,
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '0.45rem'
-                    }}
-                  >
-                    <div style={{ fontSize: '0.73rem', fontWeight: 700, color: 'var(--text-secondary)', padding: '0 0.25rem' }}>
+                  <div className="crm-saas-modal absolute bottom-[calc(100%+12px)] left-0 w-[285px] p-2.5 z-[120] flex flex-col gap-2">
+                    <div className="text-xs font-bold text-muted px-1">
                       Capture Screenshot
                     </div>
 
@@ -2355,22 +2827,16 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
                       <button
                         type="button"
                         onClick={attachPreviousScreen}
-                        style={{
-                          display: 'flex', alignItems: 'center', gap: '0.6rem',
-                          padding: '0.5rem', borderRadius: '10px',
-                          border: '1px solid var(--border-light)',
-                          background: 'var(--bg-primary)', color: 'var(--text-primary)',
-                          cursor: 'pointer', textAlign: 'left'
-                        }}
+                        className="flex items-center gap-2.5 p-2 rounded-xl border border-solid border-line bg-canvas hover:bg-raised text-ink cursor-pointer text-left transition"
                       >
                         <img
                           src={lastScreenCapture}
                           alt="Previous screen preview"
-                          style={{ width: '48px', height: '34px', objectFit: 'cover', borderRadius: '6px', border: '1px solid var(--border-light)', flexShrink: 0 }}
+                          className="w-12 h-[34px] object-cover rounded-md border border-solid border-line shrink-0"
                         />
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontSize: '0.8rem', fontWeight: 600 }}>Previous CRM Screen</div>
-                          <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Pichhle tab ka snapshot attach karein</div>
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold">Previous CRM Screen</div>
+                          <div className="text-[11px] text-muted">Pichhle tab ka snapshot attach karein</div>
                         </div>
                       </button>
                     )}
@@ -2378,24 +2844,18 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
                     <button
                       type="button"
                       onClick={captureWindowsScreen}
-                      style={{
-                        display: 'flex', alignItems: 'center', gap: '0.65rem',
-                        padding: '0.55rem 0.65rem', borderRadius: '10px',
-                        border: '1px solid rgba(37, 99, 235, 0.28)',
-                        background: 'rgba(37, 99, 235, 0.06)', color: 'var(--text-primary)',
-                        cursor: 'pointer', textAlign: 'left'
-                      }}
+                      className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl border border-solid border-blue-500/30 bg-blue-500/10 hover:bg-blue-500/15 text-ink cursor-pointer text-left transition"
                     >
-                      <div style={{ width: '34px', height: '34px', borderRadius: '8px', background: '#2563eb', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <div className="w-[34px] h-[34px] rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0">
                         <Monitor size={17} />
                       </div>
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: '0.8rem', fontWeight: 600 }}>Windows / Screen Picker</div>
-                        <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Koi bhi Window, App ya Screen select karein</div>
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold">Windows / Screen Picker</div>
+                        <div className="text-[11px] text-muted">Koi bhi Window, App ya Screen select karein</div>
                       </div>
                     </button>
 
-                    <div style={{ fontSize: '0.69rem', color: 'var(--text-secondary)', padding: '0.15rem 0.25rem 0 0.25rem' }}>
+                    <div className="text-[11px] text-muted px-1 pt-0.5">
                       Tip: Win+Shift+S karke seedha Ctrl+V paste bhi kar sakte hain.
                     </div>
                   </div>
@@ -2421,12 +2881,9 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
                   }
                 }}
                 onPaste={handlePaste}
-                placeholder={isVoiceSession ? "Voice Active... Speak now" : "Message AI Chatbot..."}
-                style={{ 
-                  flex: 1, padding: '0.62rem 0.4rem', background: 'transparent', 
-                  border: 'none', outline: 'none', fontSize: '0.94rem', color: 'var(--text-primary)',
-                  resize: 'none', minHeight: '40px', maxHeight: '150px', overflowY: 'hidden', fontFamily: 'inherit', lineHeight: '1.45'
-                }}
+                placeholder={!isVoiceSession ? "Message AI Chatbot..." : isTyping ? "Thinking..." :
+                  speakingIndex !== null ? "Playing voice reply..." : isListening ? "Listening... Speak now" : "Mic paused"}
+                className="flex-1 py-2.5 px-1.5 bg-transparent border-0 outline-none text-[15px] text-ink resize-none min-h-[40px] max-h-[150px] overflow-y-hidden font-inherit leading-snug"
                 rows={1}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSubmit(e); }
@@ -2434,33 +2891,30 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
               />
               
               {/* Right Tools: Mic + Voice Mode Icon + Send */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.2rem', paddingBottom: '0.2rem', paddingRight: '0.15rem', flexShrink: 0 }}>
+              <div className="flex items-center gap-1 pb-1 pr-0.5 shrink-0">
                 <button 
                   type="button"
                   onClick={() => toggleListening(null)}
+                  disabled={isPreviewing || (isVoiceSession && (isTyping || speakingIndex !== null))}
                   title={isListening ? "Stop Voice Recording" : "Voice Record (Speech to Text)"}
-                  style={{ width: '34px', height: '34px', borderRadius: '50%', background: isListening ? '#ef4444' : 'transparent', color: isListening ? 'white' : 'var(--text-secondary)', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s' }}
+                  className={`w-[34px] h-[34px] rounded-full border-0 cursor-pointer flex items-center justify-center transition disabled:opacity-50 disabled:cursor-not-allowed ${
+                    isListening
+                      ? 'bg-red-500 text-white'
+                      : 'bg-transparent text-muted hover:text-ink hover:bg-raised'
+                  }`}
                 >
                   {isListening ? <MicOff size={18} /> : <Mic size={18} />}
                 </button>
                 <button
                   type="button"
                   onClick={toggleVoiceSession}
-                  className={isVoiceSession ? "pulse" : ""}
+                  disabled={!isVoiceSession && isTyping}
+                  className={`w-[34px] h-[34px] rounded-full border border-solid cursor-pointer flex items-center justify-center transition disabled:opacity-50 disabled:cursor-not-allowed ${
+                    isVoiceSession
+                      ? 'pulse bg-red-500 text-white border-red-500'
+                      : 'bg-surface text-muted border-line hover:text-ink hover:bg-raised'
+                  }`}
                   title={isVoiceSession ? "Stop Voice Mode" : "Start Voice Mode"}
-                  style={{
-                    width: '34px',
-                    height: '34px',
-                    borderRadius: '50%',
-                    background: isVoiceSession ? '#ef4444' : 'var(--bg-surface)',
-                    color: isVoiceSession ? '#ffffff' : 'var(--text-secondary)',
-                    border: isVoiceSession ? '1px solid #ef4444' : '1px solid var(--border-light)',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    transition: 'all 0.2s'
-                  }}
                 >
                   <AudioLines size={18} />
                 </button>
@@ -2468,25 +2922,30 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
                   type="submit" 
                   disabled={(!prompt.trim() && attachments.length === 0) || isTyping}
                   title="Send Message"
-                  style={{ 
-                    width: '34px', height: '34px', borderRadius: '50%', 
-                    background: (!prompt.trim() && attachments.length === 0) || isTyping ? 'var(--border-light)' : '#8b5cf6', 
-                    color: 'white', border: 'none', cursor: ((!prompt.trim() && attachments.length === 0) || isTyping) ? 'not-allowed' : 'pointer',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s'
-                  }}
+                  className={`w-[34px] h-[34px] rounded-full border-0 flex items-center justify-center transition ${
+                    (!prompt.trim() && attachments.length === 0) || isTyping
+                      ? 'bg-line text-muted cursor-not-allowed'
+                      : 'bg-violet-500 hover:bg-violet-600 text-white cursor-pointer'
+                  }`}
                 >
                   <Send size={16} />
                 </button>
               </div>
             </form>
-            <div style={{ textAlign: 'center', fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.35rem' }}>
+            <div className="text-center text-[11.5px] text-muted mt-1.5">
               AI can make mistakes. Check important info.
             </div>
           </div>
         </div>
+        </>}
         </>
         )}
       </div>
+
+      {chatDialog && (
+        <ChatActionDialog {...chatDialog} projects={projects} busy={savingAction}
+          onDismiss={() => setChatDialog(null)} onApply={applyChatAction} />
+      )}
 
       {/* Full Screen Image Viewer / Lightbox */}
       {fullScreenImage && (
@@ -2509,65 +2968,45 @@ export default function AiAssistantModule({ userRole, userId, lastScreenCapture,
           }}
           onMouseUp={() => setIsDraggingImage(false)}
           onMouseLeave={() => setIsDraggingImage(false)}
-          style={{
-            position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-            background: 'rgba(0,0,0,0.85)', zIndex: 9999,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            cursor: isDraggingImage ? 'grabbing' : 'grab', padding: '2rem',
-            overflow: 'hidden'
-          }}
+          className={`fixed inset-0 bg-black/85 z-[9999] flex items-center justify-center p-8 overflow-hidden ${
+            isDraggingImage ? 'cursor-grabbing' : 'cursor-grab'
+          }`}
         >
           <img 
             src={fullScreenImage} 
             alt="Full screen preview" 
             draggable={false}
             onClick={(e) => e.stopPropagation()}
-            style={{ 
-              maxWidth: '90%', maxHeight: '90%', 
-              objectFit: 'contain', borderRadius: '8px', 
-              boxShadow: '0 10px 25px rgba(0,0,0,0.5)',
-              transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoomLevel})`,
-              transition: isDraggingImage ? 'none' : 'transform 0.1s'
-            }} 
+            className={`max-w-[90%] max-h-[90%] object-contain rounded-lg shadow-2xl ${
+              isDraggingImage ? 'transition-none' : 'transition-transform duration-100'
+            }`}
+            style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoomLevel})` }}
           />
           <button 
+            type="button"
             onClick={(e) => { e.stopPropagation(); setFullScreenImage(null); }}
-            style={{ position: 'absolute', top: '1rem', right: '1rem', background: 'white', border: 'none', borderRadius: '50%', width: '40px', height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', boxShadow: '0 2px 10px rgba(0,0,0,0.2)', zIndex: 10000 }}
+            className="absolute top-4 right-4 bg-surface text-ink border border-solid border-line rounded-full w-10 h-10 flex items-center justify-center cursor-pointer shadow-lg z-[10000] hover:bg-raised transition"
           >
-            <X size={24} color="#333" />
+            <X size={24} />
           </button>
         </div>
       )}
 
       {/* Error Popup */}
       {errorPopup && (
-        <div style={{
-          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, 
-          backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 9999,
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          backdropFilter: 'blur(2px)'
-        }}>
-          <div style={{
-            background: 'white', padding: '2rem', borderRadius: '12px',
-            maxWidth: '400px', width: '90%', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
-            textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center'
-          }}>
-            <div style={{ color: '#ef4444', marginBottom: '1rem', background: '#fee2e2', padding: '1rem', borderRadius: '50%' }}>
+        <div className="crm-saas-modal-backdrop z-[9999]">
+          <div className="crm-saas-modal p-8 max-w-[400px] w-[90%] text-center flex flex-col items-center">
+            <div className="text-red-500 mb-4 bg-red-500/12 p-4 rounded-full flex items-center justify-center">
               <AlertCircle size={36} />
             </div>
-            <h3 style={{ margin: '0 0 0.5rem 0', color: '#111827', fontSize: '1.25rem', fontWeight: 600 }}>Token Limit Exceeded</h3>
-            <p style={{ color: '#4b5563', marginBottom: '1.5rem', lineHeight: 1.5, fontSize: '0.95rem' }}>
+            <h3 className="m-0 mb-2 text-ink text-xl font-semibold">Token Limit Exceeded</h3>
+            <p className="m-0 mb-6 text-muted leading-relaxed text-[15px]">
               {errorPopup}
             </p>
             <button 
+              type="button"
               onClick={() => setErrorPopup(null)}
-              style={{
-                background: '#ef4444', color: 'white', border: 'none', padding: '0.75rem 1.5rem',
-                borderRadius: '8px', fontWeight: 600, cursor: 'pointer', width: '100%',
-                transition: 'background 0.2s', fontSize: '1rem'
-              }}
-              onMouseOver={(e) => e.currentTarget.style.background = '#dc2626'}
-              onMouseOut={(e) => e.currentTarget.style.background = '#ef4444'}
+              className="border-0 bg-red-500 hover:bg-red-600 text-white py-3 px-6 rounded-xl font-semibold cursor-pointer w-full transition text-base"
             >
               Close
             </button>

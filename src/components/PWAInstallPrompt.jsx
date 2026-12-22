@@ -49,7 +49,7 @@ export default function PWAInstallPrompt() {
       setIsInstallable(false);
       setShowBanner(false);
       setDeferredPrompt(null);
-      console.log('Swan CRM was successfully installed as PWA!');
+      console.log('SPC Workplace was successfully installed as PWA!');
     };
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
@@ -88,91 +88,38 @@ export default function PWAInstallPrompt() {
   }
 
   return (
-    <div 
-      style={{
-        position: 'fixed',
-        bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))',
-        left: '50%',
-        transform: 'translateX(-50%)',
-        zIndex: 'var(--z-toast, 11000)',
-        width: 'calc(100% - 32px)',
-        maxWidth: '420px',
-        backgroundColor: '#0f172a',
-        color: '#ffffff',
-        padding: '12px 16px',
-        borderRadius: '16px',
-        boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5)',
-        border: '1px solid #334155',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: '12px',
-        animation: 'slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', overflow: 'hidden' }}>
-        <div 
-          style={{ 
-            width: '40px', 
-            height: '40px', 
-            borderRadius: '10px', 
-            background: '#2563eb', 
-            display: 'flex', 
-            alignItems: 'center', 
-            justifyContent: 'center',
-            flexShrink: 0
-          }}
-        >
-          <Smartphone style={{ width: '22px', height: '22px', color: '#ffffff' }} />
+    <div className="fixed bottom-[calc(16px+env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-[var(--z-toast,11000)] w-[calc(100%-32px)] max-w-[420px] bg-slate-900/95 backdrop-blur-md text-white px-4 py-3 rounded-2xl shadow-2xl border border-solid border-slate-700/80 flex items-center justify-between gap-3">
+      <div className="flex items-center gap-3 overflow-hidden">
+        <div className="w-10 h-10 rounded-[10px] bg-accent flex items-center justify-center shrink-0">
+          <Smartphone className="w-[22px] h-[22px] text-white" />
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-          <span style={{ fontSize: '13px', fontWeight: 'bold', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        <div className="flex flex-col min-w-0">
+          <span className="text-[13px] font-bold truncate">
             Install SuPuja Creations App
           </span>
-          <span style={{ fontSize: '11px', color: '#94a3b8' }}>
+          <span className="text-[11px] text-slate-400">
             Fast mobile & offline access
           </span>
         </div>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+      <div className="flex items-center gap-1.5 shrink-0">
         <button
+          type="button"
           onClick={handleInstallClick}
-          style={{
-            backgroundColor: '#2563eb',
-            color: '#ffffff',
-            border: 'none',
-            padding: '8px 14px',
-            borderRadius: '8px',
-            fontSize: '12px',
-            fontWeight: '600',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            boxShadow: '0 2px 4px rgba(37, 99, 235, 0.3)'
-          }}
+          className="crm-saas-btn-primary border-0 px-3.5 py-2 text-xs cursor-pointer inline-flex items-center gap-1.5"
         >
-          <Download style={{ width: '14px', height: '14px' }} />
+          <Download className="w-3.5 h-3.5" />
           Install
         </button>
         <button
+          type="button"
           data-flat="true"
           onClick={handleDismiss}
-          style={{
-            backgroundColor: 'transparent',
-            color: '#94a3b8',
-            border: 'none',
-            padding: '6px',
-            cursor: 'pointer',
-            borderRadius: '6px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center'
-          }}
+          className="bg-transparent hover:bg-white/10 text-slate-400 hover:text-white border-0 p-1.5 cursor-pointer rounded-md flex items-center justify-center transition-colors"
           title="Dismiss"
         >
-          <X style={{ width: '16px', height: '16px' }} />
+          <X className="w-4 h-4" />
         </button>
       </div>
     </div>

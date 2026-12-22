@@ -1,5 +1,7 @@
 'use client';
 
+import styles from './PartyMaster.module.css';
+
 import React, { useState, useRef, useMemo } from 'react';
 import {
   Upload, Download, X, CheckCircle2, AlertTriangle, Check,
@@ -10,6 +12,7 @@ import { bulkImportPartyMaster, checkPartyAndLeadDuplicates } from '@/app/action
 import { getSalesTargetLocations } from '@/app/actions/salesTargetLocations';
 import { ALL_INDIAN_STATES, INDIAN_STATE_DISTRICTS } from '@/config/indianStateDistricts';
 import { PRODUCT_GROUPS } from '@/config/productCatalog';
+import { PartyTable } from './PartyMasterDashboard';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 
 export default function PartyImportModal({
@@ -41,8 +44,6 @@ export default function PartyImportModal({
   const [currentPage, setCurrentPage] = useState(1);
 
   const fileInputRef = useRef(null);
-
-  if (!isOpen) return null;
 
   // Generate and download Excel (.xlsx) template with real dropdowns from Location Master
   const handleDownloadTemplate = async () => {
@@ -938,57 +939,22 @@ export default function PartyImportModal({
     return filteredRows.slice(start, start + pageSize);
   }, [filteredRows, safeCurrentPage, pageSize]);
 
+  if (!isOpen) return null;
+
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      zIndex: 1000,
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      background: 'rgba(0, 0, 0, 0.7)',
-      backdropFilter: 'blur(4px)',
-      padding: '1rem'
-    }}>
-      <div style={{
-        background: 'var(--bg-surface, #0f172a)',
-        border: '1px solid var(--border-light, rgba(255,255,255,0.1))',
-        borderRadius: '14px',
-        width: '100%',
-        maxWidth: '1020px',
-        maxHeight: '92vh',
-        display: 'flex',
-        flexDirection: 'column',
-        boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
-        overflow: 'hidden'
-      }}>
+    <div className={`${styles.dialog} crm-saas-modal-backdrop fixed inset-0 z-[1000] flex items-center justify-center p-2`}>
+      <div className="crm-saas-modal w-full max-w-[1020px] max-h-[calc(100dvh-16px)] flex flex-col overflow-hidden rounded-2xl border border-solid border-line-strong bg-surface text-ink shadow-2xl">
         {/* Modal Header */}
-        <div style={{
-          padding: '1.2rem 1.5rem',
-          borderBottom: '1px solid var(--border-light, rgba(255,255,255,0.08))',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          background: 'var(--bg-primary, #0b1120)'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-            <div style={{
-              width: '36px',
-              height: '36px',
-              borderRadius: '8px',
-              background: 'rgba(16,185,129,0.15)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#10b981'
-            }}>
+        <div className="px-4 py-3 border-0 border-b border-solid border-line flex items-center justify-between gap-2 bg-canvas">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 shrink-0 rounded-xl bg-emerald-500/15 border border-solid border-emerald-500/25 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
               <Upload size={18} />
             </div>
             <div>
-              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary, #fff)' }}>
+              <h3 className="m-0 text-base font-extrabold text-ink tracking-tight">
                 Bulk Import Party Master
               </h3>
-              <p style={{ margin: '0.15rem 0 0 0', fontSize: '0.78rem', color: 'var(--text-secondary, #94a3b8)' }}>
+              <p className="m-0 mt-0.5 text-xs text-muted">
                 Upload CSV to onboard Channel Partners (Distributors, Dealers, Sub-Dealers)
               </p>
             </div>
@@ -997,101 +963,70 @@ export default function PartyImportModal({
           <button
             type="button"
             onClick={onClose}
+            aria-label="Close party import"
             disabled={isProcessing}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: 'var(--text-secondary, #94a3b8)',
-              cursor: isProcessing ? 'not-allowed' : 'pointer',
-              padding: '0.4rem',
-              borderRadius: '6px'
-            }}
+            className="w-8 h-8 inline-flex items-center justify-center bg-transparent hover:bg-red-500/10 hover:text-red-500 border-0 text-muted disabled:cursor-not-allowed cursor-pointer rounded-lg transition-colors"
           >
-            <X size={20} />
+            <X size={18} />
           </button>
         </div>
 
         {/* Modal Body */}
-        <div style={{ padding: '1.5rem', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+        <div className="p-3 overflow-y-auto flex-1 flex flex-col gap-2.5">
           
           {/* If import in progress or complete */}
           {importProgress ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <div style={{
-                background: 'var(--bg-primary, #0b1120)',
-                border: '1px solid var(--border-light, rgba(255,255,255,0.08))',
-                borderRadius: '10px',
-                padding: '1.25rem',
-                textAlign: 'center'
-              }}>
-                <div style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.6rem' }}>
+            <div className="flex flex-col gap-2.5">
+              <div className="crm-saas-card bg-canvas border border-solid border-line rounded-xl p-4 text-center">
+                <div className="text-base font-bold text-ink mb-2.5">
                   {importProgress.complete ? '🎉 Import Completed!' : '⏳ Importing Channel Partners...'}
                 </div>
 
                 {/* Progress bar */}
-                <div style={{ width: '100%', height: '8px', background: 'rgba(255,255,255,0.08)', borderRadius: '4px', overflow: 'hidden', marginBottom: '0.75rem' }}>
-                  <div style={{
-                    width: `${importProgress.percentage}%`,
-                    height: '100%',
-                    background: importProgress.complete ? '#10b981' : '#38bdf8',
-                    transition: 'width 0.4s ease'
-                  }} />
+                <div className="w-full h-2 bg-line rounded-full overflow-hidden mb-3">
+                  <div
+                    className={`h-full transition-[width] duration-300 ease-out rounded-full ${
+                      importProgress.complete ? 'bg-emerald-500' : 'bg-sky-500'
+                    }`}
+                    style={{ width: `${importProgress.percentage}%` }}
+                  />
                 </div>
 
                 {/* Stats */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.75rem', marginTop: '1rem' }}>
-                  <div style={{ background: 'rgba(56,189,248,0.08)', border: '1px solid rgba(56,189,248,0.2)', padding: '0.6rem', borderRadius: '8px' }}>
-                    <div style={{ fontSize: '1.2rem', fontWeight: 800, color: '#38bdf8' }}>{importProgress.total}</div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Total Valid</div>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,160px),1fr))] gap-2.5 mt-2">
+                  <div className="bg-sky-500/10 border border-solid border-sky-500/25 p-2.5 rounded-xl">
+                    <div className="text-xl font-extrabold text-sky-600 dark:text-sky-400 tabular-nums">{importProgress.total}</div>
+                    <div className="text-xs text-muted">Total Valid</div>
                   </div>
-                  <div style={{ background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.2)', padding: '0.6rem', borderRadius: '8px' }}>
-                    <div style={{ fontSize: '1.2rem', fontWeight: 800, color: '#10b981' }}>{importProgress.created}</div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Successfully Created</div>
+                  <div className="bg-emerald-500/10 border border-solid border-emerald-500/25 p-2.5 rounded-xl">
+                    <div className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">{importProgress.created}</div>
+                    <div className="text-xs text-muted">Successfully Created</div>
                   </div>
-                  <div style={{ background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.2)', padding: '0.6rem', borderRadius: '8px' }}>
-                    <div style={{ fontSize: '1.2rem', fontWeight: 800, color: '#fbbf24' }}>{importProgress.skipped}</div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Skipped / Duplicates</div>
+                  <div className="bg-amber-500/10 border border-solid border-amber-500/25 p-2.5 rounded-xl">
+                    <div className="text-xl font-extrabold text-amber-600 dark:text-amber-400 tabular-nums">{importProgress.skipped}</div>
+                    <div className="text-xs text-muted">Skipped / Duplicates</div>
                   </div>
                 </div>
               </div>
 
               {/* Logs */}
-              <div style={{
-                background: '#070d19',
-                border: '1px solid rgba(255,255,255,0.06)',
-                borderRadius: '8px',
-                padding: '0.85rem',
-                maxHeight: '160px',
-                overflowY: 'auto',
-                fontFamily: 'monospace',
-                fontSize: '0.78rem',
-                color: '#cbd5e1'
-              }}>
-                <div style={{ fontWeight: 700, color: '#94a3b8', marginBottom: '0.35rem', fontSize: '0.74rem' }}>
-                  Import Logs & Audit Stream:
+              <div className="bg-slate-950 border border-solid border-slate-800 rounded-xl px-3.5 py-3 max-h-[160px] overflow-y-auto font-mono text-xs text-slate-200 tabular-nums">
+                <div className="font-bold text-slate-400 mb-1.5 text-[11px]">
+                  Import Logs &amp; Audit Stream:
                 </div>
                 {importProgress.logs.map((log, i) => (
-                  <div key={i} style={{ padding: '0.15rem 0' }}>{log}</div>
+                  <div key={i} className="py-0.5">{log}</div>
                 ))}
               </div>
 
               {importProgress.complete && (
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.5rem' }}>
+                <div className="flex justify-end gap-2 mt-2">
                   <button
                     type="button"
                     onClick={onClose}
-                    style={{
-                      padding: '0.6rem 1.4rem',
-                      background: 'linear-gradient(135deg, #10b981, #059669)',
-                      border: 'none',
-                      borderRadius: '8px',
-                      color: '#fff',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      fontSize: '0.84rem'
-                    }}
+                    className="px-5 py-2.5 bg-gradient-to-br from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 border-0 rounded-xl text-white font-bold cursor-pointer text-xs shadow-sm transition-all"
                   >
-                    Done & View Partners
+                    Done &amp; View Partners
                   </button>
                 </div>
               )}
@@ -1099,44 +1034,34 @@ export default function PartyImportModal({
           ) : (
             <>
               {/* 1. Import Mode Selector */}
-              <div style={{
-                background: 'var(--bg-primary, #0b1120)',
-                border: '1px solid var(--border-light, rgba(255,255,255,0.08))',
-                borderRadius: '10px',
-                padding: '1rem'
-              }}>
-                <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.65rem' }}>
+              <div className="crm-saas-card bg-canvas border border-solid border-line rounded-xl p-3">
+                <div className="text-xs font-bold text-ink mb-2.5">
                   1. Select Onboarding Scope:
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '0.75rem' }}>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-2.5">
                   
                   {/* Mode Option A: FULL S01-S08 */}
                   <label
                     onClick={() => setImportMode('FULL')}
-                    style={{
-                      border: `1px solid ${importMode === 'FULL' ? '#10b981' : 'rgba(255,255,255,0.1)'}`,
-                      background: importMode === 'FULL' ? 'rgba(16,185,129,0.08)' : 'rgba(255,255,255,0.02)',
-                      borderRadius: '8px',
-                      padding: '0.75rem',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'flex-start',
-                      gap: '0.6rem'
-                    }}
+                    className={`rounded-xl border border-solid p-3 cursor-pointer flex items-start gap-2.5 transition-all ${
+                      importMode === 'FULL'
+                        ? 'border-emerald-500 bg-emerald-500/10 shadow-sm'
+                        : 'border-line-strong bg-surface hover:bg-raised'
+                    }`}
                   >
                     <input
                       type="radio"
                       name="importMode"
                       checked={importMode === 'FULL'}
                       onChange={() => setImportMode('FULL')}
-                      style={{ marginTop: '0.2rem', accentColor: '#10b981' }}
+                      className="mt-0.5 border border-solid border-line-strong accent-emerald-500"
                     />
                     <div>
-                      <div style={{ fontSize: '0.86rem', fontWeight: 700, color: importMode === 'FULL' ? '#10b981' : 'var(--text-primary)' }}>
+                      <div className={`text-sm font-bold ${importMode === 'FULL' ? 'text-emerald-600 dark:text-emerald-400' : 'text-ink'}`}>
                         🟢 Full S01–S08 Onboarding (Recommended)
                       </div>
-                      <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
-                        Imports full firm identity, billing mode, product category & security terms. Automatically qualifies partner for S08 Activation!
+                      <div className="text-xs text-muted mt-0.5 leading-snug">
+                        Imports full firm identity, billing mode, product category &amp; security terms. Automatically qualifies partner for S08 Activation!
                       </div>
                     </div>
                   </label>
@@ -1144,30 +1069,25 @@ export default function PartyImportModal({
                   {/* Mode Option B: S01 ONLY */}
                   <label
                     onClick={() => setImportMode('S01_ONLY')}
-                    style={{
-                      border: `1px solid ${importMode === 'S01_ONLY' ? '#38bdf8' : 'rgba(255,255,255,0.1)'}`,
-                      background: importMode === 'S01_ONLY' ? 'rgba(56,189,248,0.08)' : 'rgba(255,255,255,0.02)',
-                      borderRadius: '8px',
-                      padding: '0.75rem',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'flex-start',
-                      gap: '0.6rem'
-                    }}
+                    className={`rounded-xl border border-solid p-3 cursor-pointer flex items-start gap-2.5 transition-all ${
+                      importMode === 'S01_ONLY'
+                        ? 'border-sky-500 bg-sky-500/10 shadow-sm'
+                        : 'border-line-strong bg-surface hover:bg-raised'
+                    }`}
                   >
                     <input
                       type="radio"
                       name="importMode"
                       checked={importMode === 'S01_ONLY'}
                       onChange={() => setImportMode('S01_ONLY')}
-                      style={{ marginTop: '0.2rem', accentColor: '#38bdf8' }}
+                      className="mt-0.5 border border-solid border-line-strong accent-sky-500"
                     />
                     <div>
-                      <div style={{ fontSize: '0.86rem', fontWeight: 700, color: importMode === 'S01_ONLY' ? '#38bdf8' : 'var(--text-primary)' }}>
+                      <div className={`text-sm font-bold ${importMode === 'S01_ONLY' ? 'text-sky-600 dark:text-sky-400' : 'text-ink'}`}>
                         🟡 Only S01 Master Registration
                       </div>
-                      <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
-                        Creates basic party record with Firm Name & Contacts. Subsequent stages (S02–S08) will be verified manually via CRM modal.
+                      <div className="text-xs text-muted mt-0.5 leading-snug">
+                        Creates basic party record with Firm Name &amp; Contacts. Subsequent stages (S02–S08) will be verified manually via CRM modal.
                       </div>
                     </div>
                   </label>
@@ -1176,25 +1096,15 @@ export default function PartyImportModal({
               </div>
 
               {/* 2. Download Template Box */}
-              <div style={{
-                background: 'rgba(56,189,248,0.05)',
-                border: '1px dashed rgba(56,189,248,0.3)',
-                borderRadius: '10px',
-                padding: '0.9rem 1.1rem',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: '0.75rem'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                  <FileSpreadsheet size={22} className="text-sky-400" />
+              <div className="bg-sky-500/8 border border-dashed border-sky-500/35 rounded-xl p-3 flex items-center justify-between flex-wrap gap-2.5">
+                <div className="flex items-center gap-2.5">
+                  <FileSpreadsheet size={22} className="text-sky-600 dark:text-sky-400 shrink-0" />
                   <div>
-                    <div style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                    <div className="text-xs font-bold text-ink">
                       {importMode === 'FULL' ? 'Full S01–S08 Excel Template' : 'Only S01 Registration Excel Template'}
                     </div>
-                    <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
-                      Includes Location Master dropdowns for State, District & Location Name, plus Party Tier, Company, Billing Route & Products.
+                    <div className="text-[11px] text-muted">
+                      Includes Location Master dropdowns for State, District &amp; Location Name, plus Party Tier, Company, Billing Route &amp; Products.
                     </div>
                   </div>
                 </div>
@@ -1202,69 +1112,56 @@ export default function PartyImportModal({
                 <button
                   type="button"
                   onClick={handleDownloadTemplate}
-                  style={{
-                    padding: '0.45rem 0.95rem',
-                    background: importMode === 'FULL' ? 'rgba(16,185,129,0.15)' : 'rgba(56,189,248,0.15)',
-                    border: `1px solid ${importMode === 'FULL' ? 'rgba(16,185,129,0.4)' : 'rgba(56,189,248,0.4)'}`,
-                    color: importMode === 'FULL' ? '#10b981' : '#38bdf8',
-                    borderRadius: '7px',
-                    fontWeight: 700,
-                    fontSize: '0.78rem',
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.35rem'
-                  }}
+                  className={`px-3.5 py-2 rounded-lg border border-solid font-bold text-xs cursor-pointer inline-flex items-center gap-1.5 transition-colors ${
+                    importMode === 'FULL'
+                      ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25'
+                      : 'bg-sky-500/15 border-sky-500/40 text-sky-700 dark:text-sky-300 hover:bg-sky-500/25'
+                  }`}
                 >
                   <Download size={14} /> {importMode === 'FULL' ? 'Download Full S01–S08 Template (.xlsx)' : 'Download Only S01 Template (.xlsx)'}
                 </button>
               </div>
 
               {/* 3. File Upload Area */}
-              <div style={{
-                background: 'var(--bg-primary, #0b1120)',
-                border: '2px dashed var(--border-light, rgba(255,255,255,0.15))',
-                borderRadius: '10px',
-                padding: '1.5rem',
-                textAlign: 'center',
-                cursor: 'pointer',
-                position: 'relative'
-              }} onClick={() => fileInputRef.current?.click()}>
+              <div
+                className="bg-canvas hover:bg-raised border-2 border-dashed border-line-strong hover:border-emerald-500/50 rounded-xl p-4 text-center cursor-pointer relative transition-colors"
+                onClick={() => fileInputRef.current?.click()}
+              >
                 <input
                   ref={fileInputRef}
                   type="file"
                   accept=".xlsx, .xls, .csv"
                   onChange={handleFileChange}
-                  style={{ display: 'none' }}
+                  className="hidden border-0"
                 />
 
-                <Upload size={28} style={{ color: '#10b981', margin: '0 auto 0.5rem auto' }} />
+                <Upload size={28} className="text-emerald-500 mx-auto mb-2" />
 
                 {isValidating ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.4rem', padding: '0.5rem 0' }}>
-                    <RefreshCw size={24} className="animate-spin text-sky-400" />
-                    <div style={{ fontSize: '0.9rem', fontWeight: 700, color: '#38bdf8' }}>
+                  <div className="flex flex-col items-center gap-1.5 py-2">
+                    <RefreshCw size={24} className="animate-spin text-sky-500" />
+                    <div className="text-sm font-bold text-sky-600 dark:text-sky-400">
                       Cross-Checking Duplicates Across Party Master &amp; Leads...
                     </div>
-                    <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                    <div className="text-xs text-muted">
                       Inspecting mobile numbers &amp; GSTINs against live database in real time
                     </div>
                   </div>
                 ) : file ? (
                   <div>
-                    <div style={{ fontSize: '0.92rem', fontWeight: 700, color: '#10b981' }}>
+                    <div className="text-sm font-bold text-emerald-600 dark:text-emerald-400">
                       Selected: {file.name}
                     </div>
-                    <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+                    <div className="text-xs text-muted mt-0.5 tabular-nums">
                       Size: {(file.size / 1024).toFixed(1)} KB • Click to change file
                     </div>
                   </div>
                 ) : (
                   <div>
-                    <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                      Click to choose or drag & drop Excel or CSV file
+                    <div className="text-sm font-bold text-ink">
+                      Click to choose or drag &amp; drop Excel or CSV file
                     </div>
-                    <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
+                    <div className="text-xs text-muted mt-1">
                       Supports Excel (`.xlsx`, `.xls`) with dropdowns and comma-separated `.csv`
                     </div>
                   </div>
@@ -1273,26 +1170,21 @@ export default function PartyImportModal({
 
               {/* 4. Pre-Flight Validation Preview */}
               {validationSummary && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                <div className="flex flex-col gap-2.5">
                   {/* Top Bar: Title & Filter Badges */}
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
-                    <div style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <div className="text-sm font-extrabold text-ink tabular-nums">
                       Pre-Import Validation Preview ({validationSummary.total} Total Rows):
                     </div>
-                    <div style={{ display: 'flex', gap: '0.5rem' }}>
+                    <div className="flex gap-2">
                       <button
                         type="button"
                         onClick={() => { setPreviewFilter('VALID'); setCurrentPage(1); }}
-                        style={{
-                          fontSize: '0.74rem',
-                          fontWeight: 700,
-                          color: '#10b981',
-                          background: previewFilter === 'VALID' ? 'rgba(16,185,129,0.3)' : 'rgba(16,185,129,0.12)',
-                          border: previewFilter === 'VALID' ? '1px solid #10b981' : '1px solid rgba(16,185,129,0.25)',
-                          padding: '0.25rem 0.65rem',
-                          borderRadius: '6px',
-                          cursor: 'pointer'
-                        }}
+                        className={`text-xs font-bold px-2.5 py-1 rounded-md border border-solid cursor-pointer tabular-nums transition-colors ${
+                          previewFilter === 'VALID'
+                            ? 'bg-emerald-500/25 border-emerald-500 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-emerald-500/12 border-emerald-500/30 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/20'
+                        }`}
                         title="Click to view only valid rows"
                       >
                         ✓ {validationSummary.valid} Valid Rows
@@ -1301,16 +1193,11 @@ export default function PartyImportModal({
                         <button
                           type="button"
                           onClick={() => { setPreviewFilter('ISSUES'); setCurrentPage(1); }}
-                          style={{
-                            fontSize: '0.74rem',
-                            fontWeight: 700,
-                            color: '#f87171',
-                            background: previewFilter === 'ISSUES' ? 'rgba(239,68,68,0.3)' : 'rgba(239,68,68,0.12)',
-                            border: previewFilter === 'ISSUES' ? '1px solid #ef4444' : '1px solid rgba(239,68,68,0.25)',
-                            padding: '0.25rem 0.65rem',
-                            borderRadius: '6px',
-                            cursor: 'pointer'
-                          }}
+                          className={`text-xs font-bold px-2.5 py-1 rounded-md border border-solid cursor-pointer tabular-nums transition-colors ${
+                            previewFilter === 'ISSUES'
+                              ? 'bg-red-500/25 border-red-500 text-red-700 dark:text-red-300'
+                              : 'bg-red-500/12 border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-500/20'
+                          }`}
                           title="Click to view only rows with issues"
                         >
                           ⚠️ {validationSummary.invalid} With Issues
@@ -1321,55 +1208,33 @@ export default function PartyImportModal({
 
                   {/* Dedicated Issues Breakdown Box */}
                   {validationSummary.invalid > 0 && (
-                    <div style={{
-                      background: 'rgba(239, 68, 68, 0.07)',
-                      border: '1px solid rgba(239, 68, 68, 0.3)',
-                      borderRadius: '8px',
-                      padding: '0.85rem 1rem'
-                    }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.65rem' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                          <AlertTriangle size={18} style={{ color: '#ef4444', flexShrink: 0 }} />
-                          <span style={{ fontSize: '0.84rem', fontWeight: 800, color: '#f87171' }}>
+                    <div className="bg-red-500/8 border border-solid border-red-500/30 rounded-xl p-3">
+                      <div className="flex items-center justify-between flex-wrap gap-2 mb-2.5">
+                        <div className="flex items-center gap-2">
+                          <AlertTriangle size={18} className="text-red-500 shrink-0" />
+                          <span className="text-xs font-extrabold text-red-600 dark:text-red-400 tabular-nums">
                             {validationSummary.invalid} Rows Have Issues (Skipped on Import)
                           </span>
                         </div>
-                        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                        <div className="flex gap-2 items-center">
                           <button
                             type="button"
                             onClick={() => {
                               setPreviewFilter(previewFilter === 'ISSUES' ? 'ALL' : 'ISSUES');
                               setCurrentPage(1);
                             }}
-                            style={{
-                              padding: '0.28rem 0.65rem',
-                              background: previewFilter === 'ISSUES' ? '#ef4444' : 'rgba(239, 68, 68, 0.2)',
-                              border: '1px solid #ef4444',
-                              color: '#fff',
-                              borderRadius: '6px',
-                              fontSize: '0.74rem',
-                              fontWeight: 700,
-                              cursor: 'pointer'
-                            }}
+                            className={`px-2.5 py-1 border border-solid border-red-500 rounded-md text-xs font-bold cursor-pointer tabular-nums transition-colors ${
+                              previewFilter === 'ISSUES'
+                                ? 'bg-red-600 text-white hover:bg-red-700'
+                                : 'bg-red-500/15 text-red-700 dark:text-red-300 hover:bg-red-500/25'
+                            }`}
                           >
                             {previewFilter === 'ISSUES' ? 'Show All Rows in Table' : `🔍 Show Only ${validationSummary.invalid} Issues in Table`}
                           </button>
                           <button
                             type="button"
                             onClick={handleDownloadIssuesReport}
-                            style={{
-                              padding: '0.28rem 0.65rem',
-                              background: 'rgba(255,255,255,0.06)',
-                              border: '1px solid rgba(255,255,255,0.15)',
-                              color: 'var(--text-primary, #fff)',
-                              borderRadius: '6px',
-                              fontSize: '0.74rem',
-                              fontWeight: 600,
-                              cursor: 'pointer',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '0.35rem'
-                            }}
+                            className="crm-saas-btn-secondary px-2.5 py-1 bg-surface border border-solid border-line-strong text-ink rounded-md text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
                             title="Download Excel/CSV of rejected rows with issue reasons"
                           >
                             <Download size={13} /> Download Issues (.csv)
@@ -1378,14 +1243,7 @@ export default function PartyImportModal({
                       </div>
 
                       {/* Detailed Issue Rows List */}
-                      <div style={{
-                        maxHeight: '125px',
-                        overflowY: 'auto',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '0.35rem',
-                        paddingRight: '0.25rem'
-                      }}>
+                      <div className="max-h-[125px] overflow-y-auto flex flex-col gap-1.5 pr-1">
                         {issueBreakdown.map((item, idx) => (
                           <div
                             key={idx}
@@ -1394,62 +1252,28 @@ export default function PartyImportModal({
                               setSearchQuery(item.firmName !== 'Unnamed Firm' ? item.firmName : item.mobile);
                               setCurrentPage(1);
                             }}
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'space-between',
-                              background: 'rgba(0,0,0,0.3)',
-                              padding: '0.45rem 0.65rem',
-                              borderRadius: '6px',
-                              fontSize: '0.74rem',
-                              borderLeft: '3px solid #ef4444',
-                              cursor: 'pointer',
-                              gap: '0.5rem',
-                              flexWrap: 'wrap'
-                            }}
+                            className="flex items-center justify-between bg-surface hover:bg-raised px-2.5 py-1.5 rounded-lg text-xs border-0 border-l-[3px] border-solid border-red-500 cursor-pointer gap-2 flex-wrap transition-colors"
                             title="Click to filter this row in preview table"
                           >
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: '1 1 auto' }}>
-                              <span style={{ fontWeight: 800, color: '#fca5a5' }}>Row #{item.rowIdx}:</span>
-                              <span style={{ fontWeight: 700, color: 'var(--text-primary, #fff)' }}>{item.firmName}</span>
-                              <span style={{ color: 'var(--text-secondary, #94a3b8)', fontFamily: 'monospace' }}>({item.mobile})</span>
-                              <span style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.7rem' }}>• {item.location}</span>
+                            <div className="flex items-center gap-2 overflow-hidden text-ellipsis whitespace-nowrap flex-1 min-w-0">
+                              <span className="font-extrabold text-red-600 dark:text-red-400 tabular-nums">Row #{item.rowIdx}:</span>
+                              <span className="font-bold text-ink">{item.firmName}</span>
+                              <span className="text-muted font-mono tabular-nums">({item.mobile})</span>
+                              <span className="text-muted text-[11px]">• {item.location}</span>
                             </div>
 
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                            <div className="flex items-center gap-1.5 flex-wrap justify-end">
                               {item.partyMatch && (
-                                <span style={{
-                                  background: 'rgba(56, 189, 248, 0.2)',
-                                  border: '1px solid rgba(56, 189, 248, 0.5)',
-                                  color: '#38bdf8',
-                                  padding: '0.12rem 0.45rem',
-                                  borderRadius: '4px',
-                                  fontWeight: 800,
-                                  fontSize: '0.7rem',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '0.25rem'
-                                }}>
+                                <span className="bg-sky-500/15 border border-solid border-sky-500/40 text-sky-700 dark:text-sky-300 px-1.5 py-0.5 rounded font-extrabold text-[11px] inline-flex items-center gap-1 tabular-nums">
                                   🏢 Party ID: {item.partyMatch.partyCode}
                                 </span>
                               )}
                               {item.leadMatch && (
-                                <span style={{
-                                  background: 'rgba(245, 158, 11, 0.2)',
-                                  border: '1px solid rgba(245, 158, 11, 0.5)',
-                                  color: '#fbbf24',
-                                  padding: '0.12rem 0.45rem',
-                                  borderRadius: '4px',
-                                  fontWeight: 800,
-                                  fontSize: '0.7rem',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '0.25rem'
-                                }}>
+                                <span className="bg-amber-500/15 border border-solid border-amber-500/40 text-amber-700 dark:text-amber-300 px-1.5 py-0.5 rounded font-extrabold text-[11px] inline-flex items-center gap-1 tabular-nums">
                                   🎯 Lead ID: #{item.leadMatch.leadRefId}
                                 </span>
                               )}
-                              <div style={{ color: '#f87171', fontWeight: 600 }}>
+                              <div className="text-red-600 dark:text-red-400 font-semibold">
                                 {item.issues.join(' • ')}
                               </div>
                             </div>
@@ -1460,37 +1284,27 @@ export default function PartyImportModal({
                   )}
 
                   {/* Filter Pills & Quick Search Bar */}
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.6rem' }}>
-                    <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <div className="flex gap-1.5 items-center flex-wrap">
                       <button
                         type="button"
                         onClick={() => { setPreviewFilter('ALL'); setCurrentPage(1); }}
-                        style={{
-                          padding: '0.3rem 0.7rem',
-                          borderRadius: '6px',
-                          fontSize: '0.74rem',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                          border: previewFilter === 'ALL' ? '1px solid #38bdf8' : '1px solid rgba(255,255,255,0.1)',
-                          background: previewFilter === 'ALL' ? 'rgba(56,189,248,0.15)' : 'rgba(255,255,255,0.03)',
-                          color: previewFilter === 'ALL' ? '#38bdf8' : 'var(--text-secondary)'
-                        }}
+                        className={`px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer border border-solid tabular-nums transition-colors ${
+                          previewFilter === 'ALL'
+                            ? 'border-sky-500 bg-sky-500/15 text-sky-700 dark:text-sky-300'
+                            : 'border-line-strong bg-surface text-muted hover:text-ink hover:bg-raised'
+                        }`}
                       >
                         All Records ({validationSummary.total})
                       </button>
                       <button
                         type="button"
                         onClick={() => { setPreviewFilter('VALID'); setCurrentPage(1); }}
-                        style={{
-                          padding: '0.3rem 0.7rem',
-                          borderRadius: '6px',
-                          fontSize: '0.74rem',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                          border: previewFilter === 'VALID' ? '1px solid #10b981' : '1px solid rgba(255,255,255,0.1)',
-                          background: previewFilter === 'VALID' ? 'rgba(16,185,129,0.15)' : 'rgba(255,255,255,0.03)',
-                          color: previewFilter === 'VALID' ? '#10b981' : 'var(--text-secondary)'
-                        }}
+                        className={`px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer border border-solid tabular-nums transition-colors ${
+                          previewFilter === 'VALID'
+                            ? 'border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                            : 'border-line-strong bg-surface text-muted hover:text-ink hover:bg-raised'
+                        }`}
                       >
                         ✓ Valid Only ({validationSummary.valid})
                       </button>
@@ -1498,16 +1312,11 @@ export default function PartyImportModal({
                         <button
                           type="button"
                           onClick={() => { setPreviewFilter('ISSUES'); setCurrentPage(1); }}
-                          style={{
-                            padding: '0.3rem 0.7rem',
-                            borderRadius: '6px',
-                            fontSize: '0.74rem',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            border: previewFilter === 'ISSUES' ? '1px solid #ef4444' : '1px solid rgba(239,68,68,0.3)',
-                            background: previewFilter === 'ISSUES' ? 'rgba(239,68,68,0.2)' : 'rgba(239,68,68,0.08)',
-                            color: '#f87171'
-                          }}
+                          className={`px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer border border-solid tabular-nums transition-colors ${
+                            previewFilter === 'ISSUES'
+                              ? 'border-red-500 bg-red-500/20 text-red-700 dark:text-red-300'
+                              : 'border-red-500/30 bg-red-500/8 text-red-600 dark:text-red-400 hover:bg-red-500/15'
+                          }`}
                         >
                           ⚠️ Issues Only ({validationSummary.invalid})
                         </button>
@@ -1515,27 +1324,19 @@ export default function PartyImportModal({
                     </div>
 
                     {/* Quick Search */}
-                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                    <div className="relative flex items-center">
                       <input
                         type="text"
                         placeholder="Search firm, mobile, location name..."
                         value={searchQuery}
                         onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
-                        style={{
-                          padding: '0.3rem 0.6rem 0.3rem 1.8rem',
-                          background: 'rgba(0,0,0,0.35)',
-                          border: '1px solid var(--border-light, rgba(255,255,255,0.15))',
-                          borderRadius: '6px',
-                          color: 'var(--text-primary, #fff)',
-                          fontSize: '0.74rem',
-                          width: '200px'
-                        }}
+                        className="crm-saas-input py-1.5 pl-7 pr-6 bg-canvas border border-solid border-line-strong rounded-lg text-ink text-xs w-[220px]"
                       />
-                      <Search size={13} style={{ position: 'absolute', left: '8px', color: 'var(--text-secondary, #94a3b8)', pointerEvents: 'none' }} />
+                      <Search size={13} className="absolute left-2.5 text-muted pointer-events-none" />
                       {searchQuery && (
                         <X
                           size={13}
-                          style={{ position: 'absolute', right: '8px', color: 'var(--text-secondary, #94a3b8)', cursor: 'pointer' }}
+                          className="absolute right-2 text-muted hover:text-ink cursor-pointer"
                           onClick={() => { setSearchQuery(''); setCurrentPage(1); }}
                         />
                       )}
@@ -1543,29 +1344,24 @@ export default function PartyImportModal({
                   </div>
 
                   {/* Preview Table with Frozen Header & Full Data Scrolling */}
-                  <div style={{
-                    maxHeight: '340px',
-                    overflowY: 'auto',
-                    border: '1px solid var(--border-light, rgba(255,255,255,0.1))',
-                    borderRadius: '8px',
-                    background: 'var(--bg-primary, #0b1120)'
-                  }}>
-                    <table style={{ width: '100%', borderCollapse: 'separate', borderSpacing: 0, fontSize: '0.78rem', textAlign: 'left' }}>
-                      <thead style={{ position: 'sticky', top: 0, zIndex: 10, background: '#0b1120' }}>
-                        <tr style={{ background: '#0b1120', color: 'var(--text-secondary, #94a3b8)', borderBottom: '1px solid var(--border-light, rgba(255,255,255,0.1))' }}>
-                          <th style={{ padding: '0.55rem 0.75rem', position: 'sticky', top: 0, background: '#0b1120', borderBottom: '1px solid rgba(255,255,255,0.1)', width: '50px' }}>#</th>
-                          <th style={{ padding: '0.55rem 0.75rem', position: 'sticky', top: 0, background: '#0b1120', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>Firm Name</th>
-                          <th style={{ padding: '0.55rem 0.75rem', position: 'sticky', top: 0, background: '#0b1120', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>Tier</th>
-                          <th style={{ padding: '0.55rem 0.75rem', position: 'sticky', top: 0, background: '#0b1120', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>Mobile</th>
-                          <th style={{ padding: '0.55rem 0.75rem', position: 'sticky', top: 0, background: '#0b1120', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>Contact Person</th>
-                          <th style={{ padding: '0.55rem 0.75rem', position: 'sticky', top: 0, background: '#0b1120', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>Location</th>
-                          <th style={{ padding: '0.55rem 0.75rem', position: 'sticky', top: 0, background: '#0b1120', borderBottom: '1px solid rgba(255,255,255,0.1)', minWidth: '220px' }}>Status &amp; Validation Reason</th>
+                  <PartyTable id="Party/ImportPreview" widths={{ serialNo: 48, firm: 175, tier: 115, mobile: 120, contact: 144, location: 148, status: 210 }}>
+                    {grid => <table data-column-resize-managed="true" className="w-full border-separate border-spacing-0 text-xs text-left" style={{ minWidth: grid.minWidth }}>
+                      {grid.columns}
+                      <thead className="sticky top-0 z-10 bg-raised">
+                        <tr className="bg-raised text-muted border-0 border-b border-solid border-line">
+                          <th className="py-2 px-3 sticky top-0 bg-raised border-0 border-b border-solid border-line">#{grid.handle('serialNo')}</th>
+                          <th className="py-2 px-3 sticky top-0 bg-raised border-0 border-b border-solid border-line">Firm Name{grid.handle('firm')}</th>
+                          <th className="py-2 px-3 sticky top-0 bg-raised border-0 border-b border-solid border-line">Tier{grid.handle('tier')}</th>
+                          <th className="py-2 px-3 sticky top-0 bg-raised border-0 border-b border-solid border-line">Mobile{grid.handle('mobile')}</th>
+                          <th className="py-2 px-3 sticky top-0 bg-raised border-0 border-b border-solid border-line">Contact Person{grid.handle('contact')}</th>
+                          <th className="py-2 px-3 sticky top-0 bg-raised border-0 border-b border-solid border-line">Location{grid.handle('location')}</th>
+                          <th className="py-2 px-3 sticky top-0 bg-raised border-0 border-b border-solid border-line">Status &amp; Validation Reason{grid.handle('status')}</th>
                         </tr>
                       </thead>
                       <tbody>
                         {displayedRows.length === 0 ? (
                           <tr>
-                            <td colSpan={7} style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-secondary, #94a3b8)' }}>
+                            <td colSpan={7} className="p-8 text-center text-muted">
                               No records found matching current filter or search criteria.
                             </td>
                           </tr>
@@ -1573,67 +1369,42 @@ export default function PartyImportModal({
                           displayedRows.map((r, i) => (
                             <tr
                               key={r._rowIdx || i}
-                              style={{
-                                borderBottom: '1px solid rgba(255,255,255,0.04)',
-                                background: r._isValid ? 'transparent' : 'rgba(239,68,68,0.08)'
-                              }}
+                              className={r._isValid ? 'bg-transparent hover:bg-raised/60' : 'bg-red-500/8 hover:bg-red-500/12'}
                             >
-                              <td style={{ padding: '0.5rem 0.75rem', color: 'var(--text-secondary)', borderBottom: '1px solid rgba(255,255,255,0.04)' }}>{r._rowIdx}</td>
-                              <td style={{ padding: '0.5rem 0.75rem', fontWeight: 600, color: 'var(--text-primary)', borderBottom: '1px solid rgba(255,255,255,0.04)' }}>{r.firm_name || '-'}</td>
-                              <td style={{ padding: '0.5rem 0.75rem', color: 'var(--text-secondary)', borderBottom: '1px solid rgba(255,255,255,0.04)' }}>{r.party_type || 'Dealer'}</td>
-                              <td style={{ padding: '0.5rem 0.75rem', fontFamily: 'monospace', borderBottom: '1px solid rgba(255,255,255,0.04)' }}>{r.primary_mobile || '-'}</td>
-                              <td style={{ padding: '0.5rem 0.75rem', color: 'var(--text-secondary)', borderBottom: '1px solid rgba(255,255,255,0.04)' }}>{r.contact_person || '-'}</td>
-                              <td style={{ padding: '0.5rem 0.75rem', color: 'var(--text-secondary)', borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
+                              <td className="py-2 px-3 text-muted border-0 border-b border-solid border-line tabular-nums">{r._rowIdx}</td>
+                              <td className="py-2 px-3 font-semibold text-ink border-0 border-b border-solid border-line">{r.firm_name || '-'}</td>
+                              <td className="py-2 px-3 text-muted border-0 border-b border-solid border-line">{r.party_type || 'Dealer'}</td>
+                              <td className="py-2 px-3 font-mono text-ink border-0 border-b border-solid border-line tabular-nums">{r.primary_mobile || '-'}</td>
+                              <td className="py-2 px-3 text-muted border-0 border-b border-solid border-line">{r.contact_person || '-'}</td>
+                              <td className="py-2 px-3 text-muted border-0 border-b border-solid border-line">
                                 {r.district_name ? `${r.district_name}, ${r.state_name}` : r.state_name}
                               </td>
-                              <td style={{ padding: '0.5rem 0.75rem', borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
+                              <td className="py-2 px-3 border-0 border-b border-solid border-line">
                                 {r._isValid ? (
-                                  <span style={{ color: '#10b981', fontWeight: 700, fontSize: '0.74rem' }}>
+                                  <span className="text-emerald-600 dark:text-emerald-400 font-bold text-xs">
                                     ✓ Valid &amp; Ready
                                   </span>
                                 ) : (
-                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                                  <div className="flex flex-col gap-1">
                                     {(r._partyMatch || r._leadMatch) && (
-                                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                                      <div className="flex items-center gap-1.5 flex-wrap">
                                         {r._partyMatch && (
-                                          <span style={{
-                                            background: 'rgba(56, 189, 248, 0.2)',
-                                            border: '1px solid rgba(56, 189, 248, 0.5)',
-                                            color: '#38bdf8',
-                                            padding: '0.1rem 0.35rem',
-                                            borderRadius: '4px',
-                                            fontWeight: 800,
-                                            fontSize: '0.68rem',
-                                            display: 'inline-flex',
-                                            alignItems: 'center',
-                                            gap: '0.2rem'
-                                          }}>
+                                          <span className="bg-sky-500/15 border border-solid border-sky-500/40 text-sky-700 dark:text-sky-300 px-1.5 py-0.5 rounded font-extrabold text-[11px] inline-flex items-center gap-1 tabular-nums">
                                             🏢 {r._partyMatch.partyCode}
                                           </span>
                                         )}
                                         {r._leadMatch && (
-                                          <span style={{
-                                            background: 'rgba(245, 158, 11, 0.2)',
-                                            border: '1px solid rgba(245, 158, 11, 0.5)',
-                                            color: '#fbbf24',
-                                            padding: '0.1rem 0.35rem',
-                                            borderRadius: '4px',
-                                            fontWeight: 800,
-                                            fontSize: '0.68rem',
-                                            display: 'inline-flex',
-                                            alignItems: 'center',
-                                            gap: '0.2rem'
-                                          }}>
+                                          <span className="bg-amber-500/15 border border-solid border-amber-500/40 text-amber-700 dark:text-amber-300 px-1.5 py-0.5 rounded font-extrabold text-[11px] inline-flex items-center gap-1 tabular-nums">
                                             🎯 Lead #{r._leadMatch.leadRefId}
                                           </span>
                                         )}
                                       </div>
                                     )}
-                                    <span style={{ color: '#ef4444', fontWeight: 700, fontSize: '0.74rem' }}>
+                                    <span className="text-red-600 dark:text-red-400 font-bold text-xs">
                                       ⚠️ {r._issues[0]}
                                     </span>
                                     {r._issues.length > 1 && (
-                                      <span style={{ color: '#fca5a5', fontSize: '0.68rem' }}>
+                                      <span className="text-red-500 dark:text-red-300 text-[11px]">
                                         +{r._issues.length - 1} more: {r._issues.slice(1).join(', ')}
                                       </span>
                                     )}
@@ -1644,8 +1415,8 @@ export default function PartyImportModal({
                           ))
                         )}
                       </tbody>
-                    </table>
-                  </div>
+                    </table>}
+                  </PartyTable>
 
                   {/* Pagination & Full Data Controls */}
                   <StandardTablePagination
@@ -1657,51 +1428,28 @@ export default function PartyImportModal({
                       setPageSize(newSize);
                       setCurrentPage(1);
                     }}
-                    style={{ marginTop: '0.4rem', borderRadius: '8px' }}
+                    className="mt-1.5 rounded-lg"
                   />
                 </div>
               )}
 
               {/* Action Buttons */}
-              <div style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                paddingTop: '0.75rem',
-                borderTop: '1px solid var(--border-light, rgba(255,255,255,0.08))'
-              }}>
+              <div className="flex justify-between items-center pt-3 border-0 border-t border-solid border-line">
                 <button
                   type="button"
                   onClick={handleReset}
                   disabled={!file || isProcessing}
-                  style={{
-                    padding: '0.5rem 0.9rem',
-                    background: 'transparent',
-                    border: '1px solid var(--border-light, rgba(255,255,255,0.15))',
-                    color: 'var(--text-secondary, #94a3b8)',
-                    borderRadius: '7px',
-                    fontSize: '0.8rem',
-                    cursor: !file ? 'not-allowed' : 'pointer'
-                  }}
+                  className="px-3.5 py-2 bg-transparent hover:bg-raised border border-solid border-line-strong text-muted hover:text-ink rounded-lg text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer transition-colors"
                 >
                   Clear Selection
                 </button>
 
-                <div style={{ display: 'flex', gap: '0.75rem' }}>
+                <div className="flex gap-2">
                   <button
                     type="button"
                     onClick={onClose}
                     disabled={isProcessing}
-                    style={{
-                      padding: '0.55rem 1.15rem',
-                      background: 'rgba(255,255,255,0.05)',
-                      border: '1px solid var(--border-light, rgba(255,255,255,0.1))',
-                      color: 'var(--text-primary, #fff)',
-                      borderRadius: '8px',
-                      fontSize: '0.84rem',
-                      fontWeight: 600,
-                      cursor: 'pointer'
-                    }}
+                    className="crm-saas-btn-secondary px-4 py-2 bg-surface border border-solid border-line-strong text-ink rounded-lg text-xs font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     Cancel
                   </button>
@@ -1710,22 +1458,11 @@ export default function PartyImportModal({
                     type="button"
                     onClick={handleStartImport}
                     disabled={!validationSummary || validationSummary.valid === 0 || isProcessing}
-                    style={{
-                      padding: '0.55rem 1.35rem',
-                      background: (!validationSummary || validationSummary.valid === 0 || isProcessing)
-                        ? 'rgba(16,185,129,0.3)'
-                        : 'linear-gradient(135deg, #10b981, #059669)',
-                      border: 'none',
-                      borderRadius: '8px',
-                      color: '#fff',
-                      fontSize: '0.84rem',
-                      fontWeight: 700,
-                      cursor: (!validationSummary || validationSummary.valid === 0 || isProcessing) ? 'not-allowed' : 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.4rem',
-                      boxShadow: '0 2px 10px rgba(16,185,129,0.3)'
-                    }}
+                    className={`px-5 py-2 border-0 rounded-lg text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-md tabular-nums transition-all ${
+                      (!validationSummary || validationSummary.valid === 0 || isProcessing)
+                        ? 'bg-emerald-500/40 cursor-not-allowed'
+                        : 'bg-gradient-to-br from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 cursor-pointer'
+                    }`}
                   >
                     {isProcessing ? (
                       <>

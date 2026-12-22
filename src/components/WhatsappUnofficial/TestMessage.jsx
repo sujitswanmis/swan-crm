@@ -5,7 +5,7 @@ import { getInstances, sendDirectTestMessage } from '@/app/actions/whatsappUnoff
 import { Send, Phone, MessageSquare, CheckCircle2, AlertCircle, RefreshCw, Sparkles, Clock } from 'lucide-react';
 
 const PRESET_MESSAGES = [
-  { id: '1', title: 'Connection Verification', text: 'Hello! This is a test WhatsApp message from our Swan CRM system. WhatsApp unofficial gateway connection verified successfully!' },
+  { id: '1', title: 'Connection Verification', text: 'Hello! This is a test WhatsApp message from our SPC Workplace system. WhatsApp unofficial gateway connection verified successfully!' },
   { id: '2', title: 'Lead Notification Alert', text: 'Dear Client, thank you for reaching out to us. Our sales manager has received your inquiry and will connect with you shortly.' },
   { id: '3', title: 'Payment & Billing Confirmation', text: 'Hi, this is a confirmation that your payment has been processed successfully. Thank you for your business!' }
 ];

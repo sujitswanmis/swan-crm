@@ -16,7 +16,7 @@ import {
 import { getOfflineRuleSettings } from '@/app/actions/offlineRules';
 import { createClient } from '@/utils/supabase/client';
 
-export default function OfflineSyncCenter({ onSyncComplete }) {
+export default function OfflineSyncCenter({ onSyncComplete, triggerClassName }) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     setMounted(true);
@@ -298,61 +298,46 @@ export default function OfflineSyncCenter({ onSyncComplete }) {
     return () => clearTimeout(t);
   }, [toastState]);
 
+  const syncLabel = !isOnline
+    ? `Offline mode${pendingCount > 0 ? `, ${pendingCount} items pending sync` : ''}`
+    : isSyncing ? 'Syncing changes' : pendingCount > 0 ? `${pendingCount} items pending sync` : 'All changes synced';
+
   return (
     <>
       {/* 1. Header Live Sync Pill Button */}
       <button
         type="button"
         onClick={() => setShowModal(true)}
-        className="sync-center-btn"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '5px',
-          padding: '4px 8px',
-          borderRadius: '16px',
-          fontSize: '12px',
-          fontWeight: '500',
-          cursor: 'pointer',
-          transition: 'all 0.2s',
-          flexShrink: 0,
-          border: !isOnline 
-            ? '1px solid #f87171' 
-            : pendingCount > 0 
-            ? '1px solid #fbbf24' 
-            : '1px solid var(--border-light)',
-          background: !isOnline 
-            ? 'rgba(239, 68, 68, 0.15)' 
-            : pendingCount > 0 
-            ? 'rgba(245, 158, 11, 0.15)' 
-            : 'var(--bg-surface)',
-          color: !isOnline 
-            ? '#f87171' 
-            : pendingCount > 0 
-            ? '#fbbf24' 
-            : 'var(--text-secondary)'
-        }}
-        title={!isOnline ? 'Offline Mode Active' : pendingCount > 0 ? `${pendingCount} items pending sync` : 'All changes synced'}
+        className={`${triggerClassName ? `sync-center-btn ${triggerClassName}` : 'sync-center-btn'} flex items-center gap-[5px] px-2 py-1 rounded-2xl text-xs font-medium cursor-pointer transition-all duration-200 shrink-0 border border-solid tabular-nums ${
+          !isOnline
+            ? 'border-rose-500/45 bg-rose-500/15 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20'
+            : pendingCount > 0
+            ? 'border-amber-500/45 bg-amber-500/15 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20'
+            : 'border-line bg-surface text-muted hover:bg-raised'
+        }`}
+        aria-label={triggerClassName ? `Sync center, ${syncLabel}` : undefined}
+        data-sync-state={triggerClassName ? (!isOnline ? 'offline' : isSyncing ? 'syncing' : pendingCount ? 'pending' : 'synced') : undefined}
+        title={triggerClassName ? syncLabel : !isOnline ? 'Offline Mode Active' : pendingCount > 0 ? `${pendingCount} items pending sync` : 'All changes synced'}
       >
         {!isOnline ? (
           <>
-            <WifiOff style={{ width: '14px', height: '14px', color: '#f87171', flexShrink: 0 }} />
-            <span className="desktop-only-text">Offline {pendingCount > 0 ? `(${pendingCount})` : ''}</span>
+            <WifiOff className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+            <span className="desktop-only-text tabular-nums">Offline {pendingCount > 0 ? `(${pendingCount})` : ''}</span>
           </>
         ) : isSyncing ? (
           <>
-            <RefreshCw style={{ width: '14px', height: '14px', animation: 'spin 1s linear infinite', color: '#38bdf8', flexShrink: 0 }} />
+            <RefreshCw className="w-3.5 h-3.5 animate-spin text-sky-500 shrink-0" />
             <span className="desktop-only-text">Syncing...</span>
           </>
         ) : pendingCount > 0 ? (
           <>
-            <Clock style={{ width: '14px', height: '14px', color: '#fbbf24', flexShrink: 0 }} />
-            <span className="desktop-only-text">{pendingCount} Pending</span>
+            <Clock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+            <span className="desktop-only-text tabular-nums">{pendingCount} Pending</span>
           </>
         ) : (
           <>
-            <Wifi style={{ width: '14px', height: '14px', color: '#16a34a', flexShrink: 0 }} />
-            <span className="desktop-only-text" style={{ color: 'var(--text-primary)' }}>Synced</span>
+            <Wifi className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <span className="desktop-only-text text-ink">Synced</span>
           </>
         )}
       </button>
@@ -360,58 +345,33 @@ export default function OfflineSyncCenter({ onSyncComplete }) {
       {/* 2. Floating Toast Alert (Portaled to document.body to break out of header stacking context) */}
       {mounted && toastState && typeof document !== 'undefined' && createPortal(
         <div
-          style={{
-            position: 'fixed',
-            bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))',
-            left: '12px',
-            right: '12px',
-            margin: '0 auto',
-            width: 'auto',
-            zIndex: 2147483647,
-            backgroundColor: '#0f172a',
-            color: '#ffffff',
-            padding: '12px 16px',
-            borderRadius: '12px',
-            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5)',
-            border: toastState.type === 'success'
-              ? '1px solid rgba(34, 197, 94, 0.55)'
+          className={`fixed bottom-[calc(16px+env(safe-area-inset-bottom,0px))] left-3 right-3 mx-auto w-auto max-w-[420px] z-[2147483647] text-white px-4 py-3 rounded-xl shadow-2xl border border-solid flex items-center gap-3 text-[13px] font-medium backdrop-blur-md ${
+            toastState.type === 'success'
+              ? 'border-emerald-500/55 bg-gradient-to-br from-slate-900 to-emerald-950'
               : toastState.type === 'warning'
-              ? '1px solid rgba(245, 158, 11, 0.65)'
+              ? 'border-amber-500/65 bg-gradient-to-br from-slate-900 to-amber-950'
               : toastState.type === 'error'
-              ? '1px solid rgba(239, 68, 68, 0.65)'
-              : '1px solid #334155',
-            background: toastState.type === 'success'
-              ? 'linear-gradient(135deg, #0f172a 0%, #064e3b 100%)'
-              : toastState.type === 'warning'
-              ? 'linear-gradient(135deg, #0f172a 0%, #78350f 100%)'
-              : toastState.type === 'error'
-              ? 'linear-gradient(135deg, #0f172a 0%, #7f1d1d 100%)'
-              : '#0f172a',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '12px',
-            fontSize: '13px',
-            fontWeight: '500',
-            maxWidth: '420px',
-            animation: 'fadeIn 0.2s ease-out'
-          }}
+              ? 'border-rose-500/65 bg-gradient-to-br from-slate-900 to-rose-950'
+              : 'border-slate-700 bg-slate-900'
+          }`}
         >
           {toastState.type === 'success' ? (
-            <CheckCircle2 style={{ width: '18px', height: '18px', color: '#4ade80', flexShrink: 0 }} />
+            <CheckCircle2 className="w-[18px] h-[18px] text-emerald-400 shrink-0" />
           ) : toastState.type === 'warning' ? (
-            <AlertTriangle style={{ width: '18px', height: '18px', color: '#fbbf24', flexShrink: 0 }} />
+            <AlertTriangle className="w-[18px] h-[18px] text-amber-400 shrink-0" />
           ) : toastState.type === 'error' ? (
-            <AlertCircle style={{ width: '18px', height: '18px', color: '#f87171', flexShrink: 0 }} />
+            <AlertCircle className="w-[18px] h-[18px] text-rose-400 shrink-0" />
           ) : (
-            <Info style={{ width: '18px', height: '18px', color: '#38bdf8', flexShrink: 0 }} />
+            <Info className="w-[18px] h-[18px] text-sky-400 shrink-0" />
           )}
-          <span style={{ flex: 1, lineHeight: 1.4 }}>{toastState.message}</span>
+          <span className="flex-1 leading-snug">{toastState.message}</span>
           <button
+            type="button"
             onClick={() => setToastState(null)}
-            style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: '2px', display: 'flex', alignItems: 'center' }}
+            className="bg-transparent border-0 text-slate-400 hover:text-white cursor-pointer p-0.5 flex items-center rounded transition-colors"
             title="Dismiss"
           >
-            <X style={{ width: '14px', height: '14px' }} />
+            <X className="w-3.5 h-3.5" />
           </button>
         </div>,
         document.body
@@ -419,167 +379,132 @@ export default function OfflineSyncCenter({ onSyncComplete }) {
 
       {/* 3. Offline Sync Center Modal (Portaled to document.body) */}
       {mounted && showModal && typeof document !== 'undefined' && createPortal(
-        <div 
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 2147483646,
-            backgroundColor: 'rgba(0, 0, 0, 0.65)',
-            backdropFilter: 'blur(4px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '16px'
-          }}
+        <div
+          className="crm-saas-modal-backdrop z-[2147483646]"
           onClick={() => setShowModal(false)}
         >
-          <div 
-            style={{
-              backgroundColor: '#1e293b',
-              color: '#ffffff',
-              borderRadius: '16px',
-              border: '1px solid #334155',
-              width: '100%',
-              maxWidth: '480px',
-              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
-              overflow: 'hidden',
-              animation: 'scaleUp 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
-            }}
+          <div
+            className="crm-saas-modal w-full max-w-[480px] overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
-            <div style={{ padding: '16px 20px', borderBottom: '1px solid #334155', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: !isOnline ? '#ef4444' : '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  {!isOnline ? <WifiOff style={{ width: '18px', height: '18px', color: '#fff' }} /> : <Wifi style={{ width: '18px', height: '18px', color: '#fff' }} />}
+            <div className="px-5 py-4 border-b border-solid border-line flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${!isOnline ? 'bg-rose-500' : 'bg-accent'}`}>
+                  {!isOnline ? <WifiOff className="w-[18px] h-[18px] text-white" /> : <Wifi className="w-[18px] h-[18px] text-white" />}
                 </div>
                 <div>
-                  <h3 style={{ fontSize: '15px', fontWeight: 'bold', margin: 0 }}>Offline Sync Center</h3>
-                  <span style={{ fontSize: '12px', color: !isOnline ? '#f87171' : '#4ade80' }}>
+                  <h3 className="m-0 text-[15px] font-bold text-ink">Offline Sync Center</h3>
+                  <span className={`text-xs font-medium ${!isOnline ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
                     {!isOnline ? 'Offline Mode (Device Storage Active)' : 'Online (Connected to Cloud)'}
                   </span>
                 </div>
               </div>
-              <button 
-                onClick={() => setShowModal(false)} 
-                style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: '4px' }}
+              <button
+                type="button"
+                onClick={() => setShowModal(false)}
+                className="bg-transparent border-0 text-muted hover:text-ink hover:bg-raised rounded-lg cursor-pointer p-1 flex items-center justify-center transition-colors"
               >
-                <X style={{ width: '18px', height: '18px' }} />
+                <X className="w-[18px] h-[18px]" />
               </button>
             </div>
 
             {/* Modal Content */}
-            <div style={{ padding: '20px', maxHeight: '360px', overflowY: 'auto' }}>
+            <div className="p-5 max-h-[360px] overflow-y-auto">
               
               {/* Daily Offline Quota */}
-              <div style={{
-                padding: '14px',
-                borderRadius: '12px',
-                marginBottom: '16px',
-                background: offlineUsage.isExceeded ? 'rgba(239, 68, 68, 0.15)' : 'rgba(37, 99, 235, 0.08)',
-                border: offlineUsage.isExceeded ? '1px solid #ef4444' : '1px solid rgba(37, 99, 235, 0.25)'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <div
+                className={`p-3.5 rounded-xl mb-4 border border-solid ${
+                  offlineUsage.isExceeded
+                    ? 'bg-rose-500/10 border-rose-500/40'
+                    : 'bg-accent/10 border-accent/25'
+                }`}
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-1.5">
                     {offlineUsage.isExceeded ? (
-                      <ShieldAlert style={{ width: '16px', height: '16px', color: '#ef4444' }} />
+                      <ShieldAlert className="w-4 h-4 text-rose-500 shrink-0" />
                     ) : (
-                      <Zap style={{ width: '16px', height: '16px', color: '#38bdf8' }} />
+                      <Zap className="w-4 h-4 text-accent shrink-0" />
                     )}
-                    <span style={{ fontSize: '12px', fontWeight: 'bold', color: offlineUsage.isExceeded ? '#f87171' : '#e2e8f0' }}>
+                    <span className={`text-xs font-bold tabular-nums ${offlineUsage.isExceeded ? 'text-rose-600 dark:text-rose-400' : 'text-ink'}`}>
                       Daily Offline Quota ({offlineUsage.dailyCapHours || 5}h Max)
                     </span>
                   </div>
-                  <span style={{ fontSize: '11px', fontWeight: '700', color: offlineUsage.isExceeded ? '#ef4444' : '#38bdf8' }}>
+                  <span className={`text-[11px] font-bold tabular-nums ${offlineUsage.isExceeded ? 'text-rose-600 dark:text-rose-400' : 'text-accent'}`}>
                     {offlineUsage.formattedUsed} / {offlineUsage.formattedMax || `${offlineUsage.dailyCapHours || 5}h 0m`}
                   </span>
                 </div>
 
                 {/* Progress Bar */}
-                <div style={{ width: '100%', height: '6px', backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: '3px', overflow: 'hidden', marginBottom: '8px' }}>
-                  <div style={{
-                    width: `${offlineUsage.percentUsed}%`,
-                    height: '100%',
-                    backgroundColor: offlineUsage.isExceeded ? '#ef4444' : offlineUsage.percentUsed > 80 ? '#f59e0b' : '#38bdf8',
-                    transition: 'width 0.3s ease'
-                  }} />
+                <div className="w-full h-1.5 bg-line rounded-full overflow-hidden mb-2">
+                  <div
+                    className={`h-full rounded-full transition-[width] duration-300 ease-out ${
+                      offlineUsage.isExceeded ? 'bg-rose-500' : offlineUsage.percentUsed > 80 ? 'bg-amber-500' : 'bg-accent'
+                    }`}
+                    style={{ width: `${offlineUsage.percentUsed}%` }}
+                  />
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11px', color: '#94a3b8' }}>
+                <div className="flex items-center justify-between text-[11px] text-muted tabular-nums">
                   <span>{offlineUsage.isExceeded ? '🛑 Quota exhausted' : `⏳ Remaining today: ${offlineUsage.formattedRemaining}`}</span>
                   <span>Resets daily at 00:00</span>
                 </div>
 
                 {offlineUsage.isExceeded && (
-                  <div style={{ marginTop: '10px', padding: '8px 10px', background: 'rgba(239, 68, 68, 0.2)', borderRadius: '6px', fontSize: '11px', color: '#fca5a5', lineHeight: 1.4 }}>
+                  <div className="mt-2.5 px-2.5 py-2 bg-rose-500/15 border border-solid border-rose-500/30 rounded-md text-[11px] text-rose-700 dark:text-rose-300 leading-snug">
                     ⚠️ <strong>Internet Connection Required</strong>: Aapka {offlineUsage.dailyCapHours || 5} ghante ka offline work quota pura ho chuka hai. Naye records add/update karne ke liye kripya Internet connect karein.
                   </div>
                 )}
               </div>
 
               {/* Pending Queue Section */}
-              <div style={{ marginBottom: '20px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-                  <span style={{ fontSize: '12px', fontWeight: 'bold', textTransform: 'uppercase', color: '#94a3b8', letterSpacing: '0.5px' }}>
+              <div className="mb-5">
+                <div className="flex items-center justify-between mb-2.5">
+                  <span className="text-xs font-bold uppercase text-muted tracking-wide tabular-nums">
                     Pending Cloud Sync ({pendingItems.length})
                   </span>
                   {isOnline && pendingItems.length > 0 && (
                     <button
+                      type="button"
                       onClick={triggerSync}
                       disabled={isSyncing}
-                      style={{
-                        background: '#2563eb',
-                        color: '#fff',
-                        border: 'none',
-                        padding: '4px 10px',
-                        borderRadius: '6px',
-                        fontSize: '11px',
-                        fontWeight: '600',
-                        cursor: isSyncing ? 'not-allowed' : 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '4px'
-                      }}
+                      className="crm-saas-btn-primary border-0 px-2.5 py-1 text-[11px] cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 inline-flex items-center gap-1"
                     >
-                      <RefreshCw style={{ width: '11px', height: '11px', animation: isSyncing ? 'spin 1s linear infinite' : 'none' }} />
+                      <RefreshCw className={`w-[11px] h-[11px] ${isSyncing ? 'animate-spin' : ''}`} />
                       Sync Now
                     </button>
                   )}
                 </div>
 
                 {pendingItems.length === 0 ? (
-                  <div style={{ padding: '16px', background: 'rgba(255, 255, 255, 0.03)', borderRadius: '10px', textAlign: 'center', color: '#64748b', fontSize: '13px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-                    <CheckCircle2 style={{ width: '16px', height: '16px', color: '#4ade80' }} />
+                  <div className="p-4 bg-raised border border-solid border-line rounded-[10px] text-center text-muted text-[13px] flex items-center justify-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
                     No pending items. All changes saved to cloud!
                   </div>
                 ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <div className="flex flex-col gap-2">
                     {pendingItems.map((item) => (
                       <div
                         key={item.queueId}
-                        style={{
-                          padding: '10px 14px',
-                          background: item.lastError ? 'rgba(239, 68, 68, 0.1)' : 'rgba(245, 158, 11, 0.08)',
-                          border: item.lastError ? '1px solid rgba(239, 68, 68, 0.35)' : '1px solid rgba(245, 158, 11, 0.25)',
-                          borderRadius: '10px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: '10px'
-                        }}
+                        className={`px-3.5 py-2.5 rounded-[10px] border border-solid flex items-center justify-between gap-2.5 ${
+                          item.lastError
+                            ? 'bg-rose-500/10 border-rose-500/30'
+                            : 'bg-amber-500/10 border-amber-500/30'
+                        }`}
                       >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1, minWidth: 0 }}>
-                          <Clock style={{ width: '16px', height: '16px', color: item.lastError ? '#ef4444' : '#fbbf24', flexShrink: 0 }} />
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ fontSize: '13px', fontWeight: '600', color: '#f1f5f9' }}>
+                        <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                          <Clock className={`w-4 h-4 shrink-0 ${item.lastError ? 'text-rose-500' : 'text-amber-500'}`} />
+                          <div className="flex-1 min-w-0">
+                            <div className="text-[13px] font-semibold text-ink">
                               {item.title || `${item.actionType.toUpperCase()} ${item.entityType}`}
                             </div>
-                            <div style={{ fontSize: '11px', color: '#94a3b8' }}>
+                            <div className="text-[11px] text-muted tabular-nums">
                               Saved {new Date(item.timestamp).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true })} IST on device
                             </div>
                             {item.lastError && (
-                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', marginTop: '4px', background: 'rgba(239, 68, 68, 0.15)', padding: '4px 8px', borderRadius: '6px' }}>
-                                <div style={{ fontSize: '11px', color: '#fca5a5', wordBreak: 'break-word' }}>
+                              <div className="flex items-center justify-between gap-1.5 mt-1 bg-rose-500/15 px-2 py-1 rounded-md">
+                                <div className="text-[11px] text-rose-700 dark:text-rose-300 break-words">
                                   ⚠️ Error: {item.lastError}
                                 </div>
                                 <button
@@ -600,30 +525,22 @@ export default function OfflineSyncCenter({ onSyncComplete }) {
                                       setToastMessage('📋 Error log copied! Paste it in chat.');
                                     }
                                   }}
-                                  style={{
-                                    background: 'rgba(255, 255, 255, 0.1)',
-                                    border: '1px solid rgba(255, 255, 255, 0.2)',
-                                    color: '#fff',
-                                    borderRadius: '4px',
-                                    padding: '2px 6px',
-                                    fontSize: '10px',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '3px',
-                                    cursor: 'pointer',
-                                    flexShrink: 0
-                                  }}
+                                  className="bg-surface/80 hover:bg-surface border border-solid border-line-strong text-ink rounded px-1.5 py-0.5 text-[10px] inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
                                   title="Copy full error details to paste in chat"
                                 >
-                                  <Copy style={{ width: '10px', height: '10px' }} />
+                                  <Copy className="w-2.5 h-2.5" />
                                   Copy Error
                                 </button>
                               </div>
                             )}
                           </div>
                         </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-                          <span style={{ fontSize: '10px', padding: '2px 8px', borderRadius: '12px', background: item.lastError ? 'rgba(239, 68, 68, 0.2)' : 'rgba(245, 158, 11, 0.2)', color: item.lastError ? '#f87171' : '#fbbf24', fontWeight: 'bold' }}>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                            item.lastError
+                              ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                              : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                          }`}>
                             {item.lastError ? 'FAILED' : 'PENDING'}
                           </span>
                           {item.lastError && (
@@ -634,16 +551,7 @@ export default function OfflineSyncCenter({ onSyncComplete }) {
                                   e.stopPropagation();
                                   triggerSync();
                                 }}
-                                style={{
-                                  background: 'rgba(56, 189, 248, 0.2)',
-                                  border: '1px solid rgba(56, 189, 248, 0.4)',
-                                  color: '#38bdf8',
-                                  borderRadius: '6px',
-                                  padding: '3px 8px',
-                                  fontSize: '10px',
-                                  fontWeight: '600',
-                                  cursor: 'pointer'
-                                }}
+                                className="bg-sky-500/15 hover:bg-sky-500/25 border border-solid border-sky-500/35 text-sky-600 dark:text-sky-400 rounded-md px-2 py-0.5 text-[10px] font-semibold cursor-pointer transition-colors"
                                 title="Retry syncing this item"
                               >
                                 Retry
@@ -751,23 +659,11 @@ export default function OfflineSyncCenter({ onSyncComplete }) {
                                       setToastMessage('Force sync error: ' + err.message, 'error', 6000);
                                     }
                                   }}
-                                style={{
-                                  background: 'rgba(234, 179, 8, 0.2)',
-                                  border: '1px solid rgba(234, 179, 8, 0.4)',
-                                  color: '#facc15',
-                                  borderRadius: '6px',
-                                  padding: '3px 8px',
-                                  fontSize: '10px',
-                                  fontWeight: '700',
-                                  cursor: 'pointer',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  gap: '2px'
-                                }}
-                                title="Forcefully write this update to database with server privileges"
-                              >
-                                ⚡ Force Sync
-                              </button>
+                                  className="bg-amber-500/15 hover:bg-amber-500/25 border border-solid border-amber-500/35 text-amber-700 dark:text-amber-300 rounded-md px-2 py-0.5 text-[10px] font-bold cursor-pointer inline-flex items-center gap-0.5 transition-colors"
+                                  title="Forcefully write this update to database with server privileges"
+                                >
+                                  ⚡ Force Sync
+                                </button>
                               )}
                             </>
                           )}
@@ -781,26 +677,18 @@ export default function OfflineSyncCenter({ onSyncComplete }) {
               {/* Recently Synced Section */}
               {syncedHistory.length > 0 && (
                 <div>
-                  <span style={{ fontSize: '12px', fontWeight: 'bold', textTransform: 'uppercase', color: '#94a3b8', letterSpacing: '0.5px', display: 'block', marginBottom: '10px' }}>
+                  <span className="text-xs font-bold uppercase text-muted tracking-wide block mb-2.5">
                     Recently Synchronized
                   </span>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <div className="flex flex-col gap-1.5">
                     {syncedHistory.slice(0, 5).map((h) => (
                       <div
                         key={h.id}
-                        style={{
-                          padding: '8px 12px',
-                          background: 'rgba(255, 255, 255, 0.02)',
-                          borderRadius: '8px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          fontSize: '12px'
-                        }}
+                        className="px-3 py-2 bg-raised border border-solid border-line/60 rounded-lg flex items-center justify-between text-xs"
                       >
-                        <span style={{ color: '#cbd5e1' }}>{h.title}</span>
-                        <span style={{ color: '#4ade80', fontSize: '11px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                          <CheckCircle2 style={{ width: '12px', height: '12px' }} />
+                        <span className="text-ink">{h.title}</span>
+                        <span className="text-emerald-600 dark:text-emerald-400 text-[11px] flex items-center gap-1 tabular-nums">
+                          <CheckCircle2 className="w-3 h-3 shrink-0" />
                           {new Date(h.syncedAt).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true })}
                         </span>
                       </div>
@@ -811,9 +699,9 @@ export default function OfflineSyncCenter({ onSyncComplete }) {
             </div>
 
             {/* Modal Footer */}
-            <div style={{ padding: '12px 20px', background: '#0f172a', borderTop: '1px solid #334155', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontSize: '11px', color: '#64748b' }}>
+            <div className="px-5 py-3 bg-raised border-t border-solid border-line flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[11px] text-muted">
                   Storage: Browser IndexedDB (Zero Data Loss)
                 </span>
                 <button
@@ -825,21 +713,10 @@ export default function OfflineSyncCenter({ onSyncComplete }) {
                       setShowModal(false);
                     }
                   }}
-                  style={{
-                    background: 'rgba(56, 189, 248, 0.15)',
-                    border: '1px solid rgba(56, 189, 248, 0.3)',
-                    color: '#38bdf8',
-                    borderRadius: '6px',
-                    padding: '3px 8px',
-                    fontSize: '11px',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px'
-                  }}
+                  className="bg-sky-500/15 hover:bg-sky-500/25 border border-solid border-sky-500/35 text-sky-600 dark:text-sky-400 rounded-md px-2 py-0.5 text-[11px] font-medium cursor-pointer inline-flex items-center gap-1 transition-colors"
                   title="Resync all leads from cloud without clearing browser site data"
                 >
-                  <RefreshCw style={{ width: '11px', height: '11px' }} />
+                  <RefreshCw className="w-[11px] h-[11px]" />
                   Resync Leads
                 </button>
                 {pendingItems.length > 0 && (
@@ -858,36 +735,18 @@ export default function OfflineSyncCenter({ onSyncComplete }) {
                         setToastMessage('📋 Diagnostic report copied! Paste it in chat.');
                       }
                     }}
-                    style={{
-                      background: 'rgba(255, 255, 255, 0.08)',
-                      border: '1px solid rgba(255, 255, 255, 0.15)',
-                      color: '#94a3b8',
-                      borderRadius: '6px',
-                      padding: '3px 8px',
-                      fontSize: '11px',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '4px'
-                    }}
+                    className="crm-saas-btn-secondary border border-solid px-2 py-0.5 text-[11px] cursor-pointer inline-flex items-center gap-1"
                     title="Copy full sync diagnostic report for developer support"
                   >
-                    <Copy style={{ width: '11px', height: '11px' }} />
+                    <Copy className="w-[11px] h-[11px]" />
                     Copy Log
                   </button>
                 )}
               </div>
               <button
+                type="button"
                 onClick={() => setShowModal(false)}
-                style={{
-                  background: 'rgba(255, 255, 255, 0.1)',
-                  color: '#fff',
-                  border: 'none',
-                  padding: '6px 14px',
-                  borderRadius: '6px',
-                  fontSize: '12px',
-                  cursor: 'pointer'
-                }}
+                className="crm-saas-btn-secondary border border-solid px-3.5 py-1.5 text-xs cursor-pointer"
               >
                 Close
               </button>

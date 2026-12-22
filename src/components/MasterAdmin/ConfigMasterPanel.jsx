@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { CRMTabs } from '@/components/common/CRMDesignSystem';
+import styles from './MasterSystem.module.css';
 import {
   ShieldCheck,
   Activity,
@@ -24,7 +26,7 @@ import {CONFIG_MASTER_PAGES} from '@/config/integrationsConfig';
 const BroadcastNotificationPanel = dynamic(() => import('./BroadcastNotificationPanel'), {
   ssr: false,
   loading: () => (
-    <div style={{ padding: '2rem', textAlign: 'center', color: '#64748b' }}>
+    <div className="p-8 text-center text-muted text-sm">
       Loading User Notifications...
     </div>
   )
@@ -71,6 +73,18 @@ export default function ConfigMasterPanel({
     }
   }, [activeSubTab]);
 
+  // Sidebar navigation can select a tab outside the visible part of the strip.
+  useEffect(() => {
+    const tab = document.getElementById(`config-master-tab-${activeTab}`);
+    const strip = tab?.parentElement;
+    if (!strip || !strip.clientWidth) return;
+    const bounds = strip.getBoundingClientRect();
+    const item = tab.getBoundingClientRect();
+    if (item.left < bounds.left || item.right > bounds.right) {
+      strip.scrollLeft += item.left - bounds.left - (strip.clientWidth - item.width) / 2;
+    }
+  }, [activeTab]);
+
   const handleTabClick = (tabId) => {
     setActiveTab(tabId);
     if (onSubTabChange) {
@@ -83,66 +97,25 @@ export default function ConfigMasterPanel({
   const currentTabObj = CONFIG_TABS.find(t => t.id === activeTab) || CONFIG_TABS[0];
 
   return (
-    <div className="w-full">
-      {/* Top Header Banner */}
-      <div
-        style={{
-          background: 'var(--crm-config-banner-background, linear-gradient(135deg, #1e1b4b 0%, #312e81 100%))',
-          color: 'var(--crm-config-banner-text, #ffffff)',
-          boxShadow: 'var(--crm-config-banner-shadow, 0 4px 15px rgba(30, 27, 75, 0.25))'
-        }}
-        className="rounded-xl px-5 py-4 sm:px-7 sm:py-5 mb-6 flex justify-between items-center flex-wrap gap-4"
-      >
-        <div className="min-w-0">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <Sliders size={24} style={{ color: 'var(--crm-config-banner-icon, #a5b4fc)' }} className="shrink-0" />
-            <h1 className="text-xl font-extrabold m-0 tracking-tight">
-              Config Master Studio
-            </h1>
-            <span
-              style={{
-                background: 'var(--crm-config-banner-badge-bg, #4f46e5)',
-                color: 'var(--crm-config-banner-badge-text, #e0e7ff)',
-                borderColor: 'var(--crm-config-banner-badge-border, #818cf8)'
-              }}
-              className="text-[10px] font-extrabold px-2 py-0.5 rounded-full border tracking-wider"
-            >
-              MASTER ADMIN ONLY
-            </span>
+    <div className={styles.workspace} data-spc-module-theme>
+      <header className="crm-saas-card mb-4">
+        <div className={styles.heading}>
+          <div className="flex items-center gap-3 min-w-0">
+            <span className={styles.symbol}><Sliders size={22} /></span>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="m-0 text-xl font-bold tracking-tight">Config Master</h1>
+                <span className={styles.badge}><ShieldCheck size={13} /> Master Admin</span>
+              </div>
+              <p className="mt-1 mb-0 text-sm text-muted">{currentTabObj.description}</p>
+            </div>
           </div>
-          <p style={{ color: 'var(--crm-config-banner-muted, #c7d2fe)' }} className="text-[13px] mt-1.5 mb-0">
-            {currentTabObj.description}
-          </p>
         </div>
-      </div>
-
-      {/* Clean 4-Tab Navigation Bar */}
-      <div className="flex border-b border-line mb-6 gap-2.5 overflow-x-auto whitespace-nowrap pb-0.5">
-        {CONFIG_TABS.map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => handleTabClick(tab.id)}
-              type="button"
-              style={{
-                borderBottomColor: isActive ? 'var(--crm-config-tab-accent, #4f46e5)' : 'transparent',
-                color: isActive ? 'var(--crm-config-tab-accent, #4f46e5)' : 'var(--text-secondary, #64748b)'
-              }}
-              className={`px-4 sm:px-5 py-3 bg-transparent border-b-[3px] cursor-pointer text-[14px] inline-flex items-center gap-2 transition shrink-0 ${
-                isActive ? 'font-bold' : 'font-medium hover:text-ink'
-              }`}
-            >
-              <Icon size={17} style={{ color: isActive ? 'var(--crm-config-tab-accent, #4f46e5)' : 'inherit' }} />
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Tab Panels */}
-      <div className="w-full">
+        <CRMTabs id="config-master" className={styles.tabs} label="Config Master views"
+          items={CONFIG_TABS} value={activeTab} onChange={handleTabClick} />
+      </header>
+      <div role="tabpanel" id={`config-master-panel-${activeTab}`}
+        aria-labelledby={`config-master-tab-${activeTab}`} className={styles.panel}>
         {activeTab === 'notifications' && (
           <ErrorBoundary fallback={
             <div className="p-6 bg-red-500/10 border border-red-500/30 rounded-xl text-red-600 dark:text-red-400">
@@ -160,7 +133,7 @@ export default function ConfigMasterPanel({
             <BroadcastNotificationPanel />
           </ErrorBoundary>
         )}
-        {activeTab === 'messages' && <AdminMessageConfig moduleAccess={moduleAccess} userRole={userRole || 'admin'} />}
+        {activeTab === 'messages' && <AdminMessageConfig masterView moduleAccess={moduleAccess} userRole={userRole || 'admin'} />}
         {activeTab === 'status' && (
           <SystemStatusHealth 
             activeSubTab={healthSubTab}
@@ -172,8 +145,8 @@ export default function ConfigMasterPanel({
         {activeTab === 'automation' && <AutomationAPI />}
         {activeTab === 'tenant_integrations' && <ErrorBoundary fallback={<p>Tenant integration controls could not be displayed. Refresh to retry.</p>}><IntegrationAccessConfig /></ErrorBoundary>}
         {activeTab === 'navigation' && <PageNavigationConfig />}
-        {activeTab === 'offline_rule' && <OfflineRuleModule userRole={userRole} />}
-        {activeTab === 'public_users' && <PublicUserManagement />}
+        {activeTab === 'offline_rule' && <OfflineRuleModule masterView userRole={userRole} />}
+        {activeTab === 'public_users' && <PublicUserManagement masterView />}
       </div>
     </div>
   );

@@ -45,7 +45,7 @@ export default function RolesPermissions() {
     try {
       // Save for both 'sales' and 'agent' to handle older role naming
       const rolesToUpdate = activeRole === 'sales' ? ['sales', 'agent'] : [activeRole];
-      
+
       for (const role of rolesToUpdate) {
         const res = await fetch('/api/settings/permissions', {
           method: 'POST',
@@ -54,7 +54,7 @@ export default function RolesPermissions() {
         });
         if (!res.ok) throw new Error(`Failed to save for role ${role}`);
       }
-      
+
       window.dispatchEvent(new Event('global_permissions_updated'));
       alert('Permissions saved successfully!');
     } catch (error) {
@@ -65,121 +65,130 @@ export default function RolesPermissions() {
   };
 
   const PermissionRow = ({ id, label, desc, critical }) => (
-    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', padding: '1rem', borderBottom: '1px solid var(--border-light)' }}>
-      <div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <span style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.9rem' }}>{label}</span>
-          {critical && <span style={{ padding: '0.1rem 0.4rem', background: '#fee2e2', color: '#ef4444', fontSize: '0.65rem', borderRadius: '4px', fontWeight: 'bold' }}>CRITICAL</span>}
+    <div className="flex items-start justify-between gap-4 p-4 border-0 border-b border-solid border-line last:border-b-0">
+      <div className="min-w-0">
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="font-semibold text-ink text-sm">{label}</span>
+          {critical && (
+            <span className="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-solid border-rose-500/25 text-[0.65rem] font-bold tracking-wide">
+              CRITICAL
+            </span>
+          )}
         </div>
-        <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>{desc}</div>
+        <div className="text-xs text-muted mt-1">{desc}</div>
       </div>
-      <input 
-        type="checkbox" 
+      <input
+        type="checkbox"
         checked={permissions[activeRole][id]}
         onChange={() => handleToggle(id)}
         disabled={activeRole === 'admin'}
-        style={{ cursor: activeRole === 'admin' ? 'not-allowed' : 'pointer', width: '18px', height: '18px', marginTop: '0.25rem' }}
+        className="w-[18px] h-[18px] mt-1 shrink-0 border border-solid border-line-strong rounded cursor-pointer disabled:cursor-not-allowed accent-indigo-600"
       />
     </div>
   );
 
+  const roleItems = [
+    { id: 'admin', label: 'Admin', Icon: Key },
+    { id: 'manager', label: 'Team Manager', Icon: Users },
+    { id: 'sales', label: 'Sales Executive', Icon: Users },
+  ];
+
   return (
-    <div style={{ width: '100%', boxSizing: 'border-box' }}>
-      <div style={{ marginBottom: '2rem' }}>
-        <h2 style={{ color: 'var(--text-primary)', marginTop: 0, display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <Shield size={24} color="var(--accent-color)" />
+    <div className="w-full min-w-0 box-border">
+      <div className="mb-8">
+        <h2 className="m-0 text-ink flex items-center gap-3 text-xl font-bold tracking-tight">
+          <Shield size={24} className="text-accent shrink-0" />
           Roles & Permissions
         </h2>
-        <p style={{ color: 'var(--text-secondary)', margin: 0 }}>Control what different user roles can see and do within the CRM.</p>
+        <p className="m-0 mt-1 text-sm text-muted">
+          Control what different user roles can see and do within the CRM.
+        </p>
       </div>
 
-      <div style={{ display: 'flex', gap: '2rem', alignItems: 'flex-start' }}>
-        
+      <div className="flex flex-col md:flex-row gap-6 items-start">
         {/* Role Selector */}
-        <div style={{ width: '250px', background: 'var(--bg-primary)', padding: '1rem', borderRadius: '12px', border: '1px solid var(--border-light)' }}>
-          <h3 style={{ marginTop: 0, fontSize: '0.9rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '1rem' }}>Select Role</h3>
-          
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-            <button 
-              onClick={() => setActiveRole('admin')}
-              style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.75rem 1rem', background: activeRole === 'admin' ? 'var(--accent-color)' : 'transparent', color: activeRole === 'admin' ? 'white' : 'var(--text-primary)', border: 'none', borderRadius: '8px', cursor: 'pointer', textAlign: 'left', fontWeight: activeRole === 'admin' ? 600 : 400 }}
-            >
-              <Key size={16} /> Admin
-            </button>
-            <button 
-              onClick={() => setActiveRole('manager')}
-              style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.75rem 1rem', background: activeRole === 'manager' ? 'var(--accent-color)' : 'transparent', color: activeRole === 'manager' ? 'white' : 'var(--text-primary)', border: 'none', borderRadius: '8px', cursor: 'pointer', textAlign: 'left', fontWeight: activeRole === 'manager' ? 600 : 400 }}
-            >
-              <Users size={16} /> Team Manager
-            </button>
-            <button 
-              onClick={() => setActiveRole('sales')}
-              style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.75rem 1rem', background: activeRole === 'sales' ? 'var(--accent-color)' : 'transparent', color: activeRole === 'sales' ? 'white' : 'var(--text-primary)', border: 'none', borderRadius: '8px', cursor: 'pointer', textAlign: 'left', fontWeight: activeRole === 'sales' ? 600 : 400 }}
-            >
-              <Users size={16} /> Sales Executive
-            </button>
+        <div className="crm-saas-card w-full md:w-[250px] shrink-0 p-4 rounded-2xl border border-solid border-line bg-surface">
+          <h3 className="m-0 mb-4 text-xs font-semibold text-muted uppercase tracking-wider">
+            Select Role
+          </h3>
+
+          <div className="flex flex-col gap-2">
+            {roleItems.map(({ id, label, Icon }) => {
+              const active = activeRole === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setActiveRole(id)}
+                  className={`flex items-center gap-3 px-4 py-3 border-0 rounded-xl cursor-pointer text-left text-sm transition-colors ${
+                    active
+                      ? 'bg-accent text-white font-semibold shadow-sm'
+                      : 'bg-transparent text-ink font-normal hover:bg-raised'
+                  }`}
+                >
+                  <Icon size={16} /> {label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
         {/* Permissions Editor */}
-        <div style={{ flex: 1, background: 'var(--bg-primary)', borderRadius: '12px', border: '1px solid var(--border-light)', overflow: 'hidden' }}>
-          <div style={{ padding: '1.25rem 1.5rem', background: 'var(--th-filtered-bg)', borderBottom: '1px solid var(--border-light)' }}>
-            <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'var(--text-primary)', textTransform: 'capitalize' }}>{activeRole} Permissions</h3>
+        <div className="crm-saas-card flex-1 w-full min-w-0 rounded-2xl border border-solid border-line bg-surface overflow-hidden">
+          <div className="px-6 py-5 bg-raised border-0 border-b border-solid border-line">
+            <h3 className="m-0 text-[1.1rem] font-semibold text-ink capitalize">
+              {activeRole} Permissions
+            </h3>
             {activeRole === 'admin' && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#b45309', fontSize: '0.8rem', marginTop: '0.5rem' }}>
-                <AlertTriangle size={14} /> Admin permissions cannot be restricted.
+              <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400 text-xs mt-2 font-medium">
+                <AlertTriangle size={14} className="shrink-0" /> Admin permissions cannot be restricted.
               </div>
             )}
           </div>
-          
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <PermissionRow 
-              id="viewAll" 
-              label="View All Leads" 
-              desc="Allow user to see leads assigned to other team members." 
+
+          <div className="flex flex-col">
+            <PermissionRow
+              id="viewAll"
+              label="View All Leads"
+              desc="Allow user to see leads assigned to other team members."
             />
-            <PermissionRow 
-              id="export" 
-              label="Export Data (CSV/Excel)" 
-              desc="Allow user to download lead databases to their local device." 
+            <PermissionRow
+              id="export"
+              label="Export Data (CSV/Excel)"
+              desc="Allow user to download lead databases to their local device."
               critical
             />
-            <PermissionRow 
-              id="delete" 
-              label="Delete Leads" 
-              desc="Allow user to permanently delete leads from the system." 
+            <PermissionRow
+              id="delete"
+              label="Delete Leads"
+              desc="Allow user to permanently delete leads from the system."
               critical
             />
-            <PermissionRow 
-              id="assign" 
-              label="Reassign Leads" 
-              desc="Allow user to change the assignee of a lead." 
+            <PermissionRow
+              id="assign"
+              label="Reassign Leads"
+              desc="Allow user to change the assignee of a lead."
             />
-            <PermissionRow 
-              id="editSettings" 
-              label="Access CRM Settings" 
-              desc="Allow user to open this Settings panel and change configurations." 
+            <PermissionRow
+              id="editSettings"
+              label="Access CRM Settings"
+              desc="Allow user to open this Settings panel and change configurations."
               critical
             />
           </div>
 
-          <div style={{ padding: '1.5rem', background: 'var(--bg-surface)', borderTop: '1px solid var(--border-light)', display: 'flex', justifyContent: 'flex-end' }}>
-            <button 
+          <div className="p-6 bg-surface border-0 border-t border-solid border-line flex justify-end">
+            <button
+              type="button"
               onClick={handleSave}
               disabled={loading || activeRole === 'admin'}
-              style={{ 
-                padding: '0.75rem 2rem', background: 'var(--accent-color)', color: 'white', 
-                border: 'none', borderRadius: '8px', cursor: (loading || activeRole === 'admin') ? 'not-allowed' : 'pointer', 
-                fontWeight: 600, fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: '0.5rem',
-                boxShadow: '0 4px 10px rgba(0,0,0,0.1)', opacity: (loading || activeRole === 'admin') ? 0.7 : 1
-              }}
+              className="crm-saas-btn-primary border-0 px-8 py-3 rounded-xl cursor-pointer disabled:cursor-not-allowed font-semibold text-[0.95rem] flex items-center gap-2 disabled:opacity-70"
             >
               <Save size={18} />
               {loading ? 'Saving...' : 'Save Permissions'}
             </button>
           </div>
         </div>
-
       </div>
     </div>
   );

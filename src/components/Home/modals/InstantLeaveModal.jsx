@@ -129,8 +129,7 @@ export default function InstantLeaveModal({
       >
         {/* Header */}
         <div
-          className="px-4 sm:px-6 py-4 text-white flex items-center justify-between gap-2"
-          style={{ background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)' }}
+          className="px-4 sm:px-6 py-4 text-white flex items-center justify-between gap-2 bg-gradient-to-br from-emerald-500 to-emerald-600"
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-8.5 h-8.5 rounded-lg bg-white/20 flex items-center justify-center shrink-0">
@@ -297,10 +296,9 @@ export default function InstantLeaveModal({
             <button
               type="submit"
               disabled={submitting}
-              className={`inline-flex items-center gap-1.5 px-5 py-2 rounded-lg border-0 text-white font-bold text-xs sm:text-sm shadow-sm ${
+              className={`inline-flex items-center gap-1.5 px-5 py-2 rounded-xl border-0 bg-gradient-to-br from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white font-bold text-xs sm:text-sm shadow-sm transition-all ${
                 submitting ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
               }`}
-              style={{ background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)' }}
             >
               {submitting ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}
               <span>{submitting ? 'Applying...' : 'Apply Leave Now'}</span>

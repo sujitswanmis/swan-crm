@@ -118,9 +118,9 @@ export default function WorkspaceMessageTemplates({ userCompany = '' }) {
 
   if (loading) {
     return (
-      <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-        <RefreshCw size={24} className="animate-spin" style={{ margin: '0 auto 0.75rem auto', color: 'var(--accent-color)' }} />
-        <div>Loading message templates for {effectiveCompany}...</div>
+      <div className="p-12 text-center text-muted">
+        <RefreshCw size={24} className="animate-spin mx-auto mb-3 text-accent" />
+        <div className="text-sm">Loading message templates for {effectiveCompany}...</div>
       </div>
     );
   }
@@ -128,34 +128,34 @@ export default function WorkspaceMessageTemplates({ userCompany = '' }) {
   const currentTpl = templates[activeTplKey] || { enabled: true, title: '', content: '' };
 
   return (
-    <div style={{ width: '100%', boxSizing: 'border-box' }}>
+    <div className="w-full box-border space-y-5">
       {/* Header */}
-      <div style={{ marginBottom: '1.25rem' }}>
-        <h2 style={{ color: 'var(--text-primary)', marginTop: 0, display: 'flex', alignItems: 'center', gap: '0.75rem', fontSize: '1.35rem' }}>
-          <MessageSquare size={22} color="var(--accent-color)" />
+      <div>
+        <h2 className="m-0 flex items-center gap-3 text-xl font-bold tracking-tight text-ink">
+          <MessageSquare size={22} className="text-accent shrink-0" />
           Message & WhatsApp Templates
         </h2>
-        <p style={{ color: 'var(--text-secondary)', margin: 0, fontSize: '0.85rem' }}>
-          Configure your workspace's official WhatsApp, SMS, and Email response templates for leads, follow-ups, and quotation dispatches.
+        <p className="m-0 mt-1 text-sm text-muted">
+          Configure your workspace&apos;s official WhatsApp, SMS, and Email response templates for leads, follow-ups, and quotation dispatches.
         </p>
       </div>
 
       {saveMessage && (
-        <div style={{ padding: '0.75rem 1rem', background: '#dcfce7', border: '1px solid #86efac', borderRadius: '8px', color: '#166534', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1.25rem' }}>
-          <CheckCircle2 size={16} />
+        <div className="flex items-center gap-2 rounded-xl border border-solid border-emerald-500/25 bg-emerald-500/10 px-4 py-3 text-sm font-medium text-[var(--spc-view-success)]">
+          <CheckCircle2 size={16} className="shrink-0" />
           {saveMessage}
         </div>
       )}
 
       {/* Section 1: Sender Identity */}
-      <div style={{ background: 'var(--bg-primary)', padding: '1.25rem', borderRadius: '10px', border: '1px solid var(--border-light)', marginBottom: '1.5rem' }}>
-        <h3 style={{ margin: '0 0 0.85rem 0', fontSize: '0.98rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <Phone size={16} color="#16a34a" />
+      <div className="crm-saas-card p-5">
+        <h3 className="m-0 mb-3.5 flex items-center gap-2 text-sm font-semibold text-ink">
+          <Phone size={16} className="text-emerald-500 shrink-0" />
           Sender Contact Channels ({effectiveCompany})
         </h3>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem' }}>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+            <label className="mb-1.5 block text-xs font-semibold text-muted">
               Official WhatsApp Helpline Number
             </label>
             <input
@@ -163,12 +163,12 @@ export default function WorkspaceMessageTemplates({ userCompany = '' }) {
               value={senderPhone}
               onChange={(e) => setSenderPhone(e.target.value)}
               placeholder="+91 98765 XXXXX"
-              style={{ width: '100%', padding: '0.55rem 0.75rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', fontSize: '0.85rem' }}
+              className="crm-saas-input box-border w-full border border-solid border-line bg-surface px-3 py-2 text-sm text-ink tabular-nums"
             />
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+            <label className="mb-1.5 block text-xs font-semibold text-muted">
               Customer Support / Dispatch Email
             </label>
             <input
@@ -176,14 +176,14 @@ export default function WorkspaceMessageTemplates({ userCompany = '' }) {
               value={senderEmail}
               onChange={(e) => setSenderEmail(e.target.value)}
               placeholder="sales@yourcompany.com"
-              style={{ width: '100%', padding: '0.55rem 0.75rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', fontSize: '0.85rem' }}
+              className="crm-saas-input box-border w-full border border-solid border-line bg-surface px-3 py-2 text-sm text-ink"
             />
           </div>
         </div>
       </div>
 
       {/* Section 2: Template Type Tabs */}
-      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+      <div className="crm-saas-pill-track flex-wrap">
         {Object.keys(templates).map((key) => {
           const t = templates[key];
           const isActive = activeTplKey === key;
@@ -192,43 +192,31 @@ export default function WorkspaceMessageTemplates({ userCompany = '' }) {
               key={key}
               type="button"
               onClick={() => setActiveTplKey(key)}
-              style={{
-                padding: '0.55rem 1rem',
-                borderRadius: '8px',
-                border: `1px solid ${isActive ? 'var(--accent-color)' : 'var(--border-light)'}`,
-                background: isActive ? 'var(--accent-color)' : 'var(--bg-surface)',
-                color: isActive ? '#fff' : 'var(--text-primary)',
-                fontWeight: isActive ? 700 : 500,
-                fontSize: '0.82rem',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                transition: 'all 0.15s ease'
-              }}
+              className={`inline-flex cursor-pointer items-center gap-2 rounded-lg px-3.5 py-2 text-xs transition-all border border-solid ${
+                isActive
+                  ? 'border-accent bg-accent font-semibold text-white shadow-sm'
+                  : 'border-transparent bg-transparent font-medium text-muted hover:bg-surface hover:text-ink'
+              }`}
             >
               <span>{t.title}</span>
-              <span style={{
-                width: '8px',
-                height: '8px',
-                borderRadius: '50%',
-                background: t.enabled ? '#22c55e' : '#94a3b8'
-              }} />
+              <span
+                className={`h-2 w-2 rounded-full ${t.enabled ? 'bg-emerald-400' : 'bg-slate-400'}`}
+              />
             </button>
           );
         })}
       </div>
 
       {/* Section 3: Template Editor & Live Preview */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: '1.25rem', alignItems: 'flex-start' }}>
+      <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-5 items-start">
         {/* Editor Box */}
-        <div style={{ background: 'var(--bg-primary)', padding: '1.25rem', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
-            <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+        <div className="crm-saas-card p-5">
+          <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+            <h4 className="m-0 text-sm font-bold text-ink">
               {currentTpl.title}
             </h4>
 
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-muted">
               <input
                 type="checkbox"
                 checked={currentTpl.enabled}
@@ -238,35 +226,25 @@ export default function WorkspaceMessageTemplates({ userCompany = '' }) {
                     [activeTplKey]: { ...currentTpl, enabled: e.target.checked }
                   });
                 }}
-                style={{ width: '15px', height: '15px', cursor: 'pointer' }}
+                className="h-4 w-4 cursor-pointer rounded border border-solid border-line accent-[var(--accent-color)]"
               />
               Enable Template
             </label>
           </div>
 
           {/* Quick Insert Variables */}
-          <div style={{ marginBottom: '0.75rem' }}>
-            <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)', display: 'block', marginBottom: '0.35rem' }}>
-              INSERT VARIABLE TAGS:
+          <div className="mb-3">
+            <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-muted">
+              Insert Variable Tags:
             </span>
-            <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+            <div className="flex flex-wrap gap-1.5">
               {VARIABLE_TAGS.map(v => (
                 <button
                   key={v.tag}
                   type="button"
                   onClick={() => handleInsertTag(v.tag)}
                   title={v.label}
-                  style={{
-                    padding: '2px 8px',
-                    borderRadius: '4px',
-                    border: '1px solid #cbd5e1',
-                    background: '#f8fafc',
-                    fontSize: '0.72rem',
-                    fontFamily: 'monospace',
-                    fontWeight: 700,
-                    color: '#334155',
-                    cursor: 'pointer'
-                  }}
+                  className="cursor-pointer rounded-md border border-solid border-line-strong bg-raised px-2 py-0.5 font-mono text-[11px] font-semibold text-ink transition-colors hover:border-accent hover:bg-accent/10 hover:text-accent"
                 >
                   +{v.tag}
                 </button>
@@ -285,74 +263,40 @@ export default function WorkspaceMessageTemplates({ userCompany = '' }) {
               });
             }}
             placeholder="Write message template..."
-            style={{
-              width: '100%',
-              padding: '0.65rem 0.75rem',
-              borderRadius: '6px',
-              border: '1px solid var(--border-light)',
-              background: 'var(--bg-surface)',
-              color: 'var(--text-primary)',
-              fontSize: '0.85rem',
-              lineHeight: 1.5,
-              resize: 'vertical'
-            }}
+            className="crm-saas-input box-border w-full resize-y border border-solid border-line bg-surface px-3 py-2.5 text-sm leading-relaxed text-ink"
           />
-          <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.35rem' }}>
+          <div className="mt-1.5 text-xs text-muted tabular-nums">
             Character Count: {currentTpl.content?.length || 0}
           </div>
         </div>
 
         {/* Live Preview Box (WhatsApp Chat Bubble) */}
-        <div style={{ background: '#e5ddd5', padding: '1.25rem', borderRadius: '10px', border: '1px solid #d1d5db' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '0.75rem', color: '#374151', fontSize: '0.78rem', fontWeight: 700 }}>
-            <Eye size={14} />
-            LIVE WHATSAPP PREVIEW:
+        <div className="rounded-2xl border border-solid border-line bg-raised p-5">
+          <div className="mb-3 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted">
+            <Eye size={14} className="shrink-0" />
+            Live WhatsApp Preview:
           </div>
 
-          <div style={{
-            background: '#ffffff',
-            borderRadius: '8px 8px 8px 0px',
-            padding: '0.85rem',
-            boxShadow: '0 1px 2px rgba(0,0,0,0.15)',
-            fontSize: '0.82rem',
-            lineHeight: 1.45,
-            color: '#111827',
-            whiteSpace: 'pre-wrap',
-            wordBreak: 'break-word',
-            borderLeft: '4px solid #25d366'
-          }}>
+          <div className="rounded-lg rounded-bl-none border-0 border-l-4 border-solid border-l-emerald-500 bg-surface p-3.5 text-xs leading-relaxed text-ink whitespace-pre-wrap break-words shadow-sm">
             {previewText}
-            <div style={{ textAlign: 'right', fontSize: '0.65rem', color: '#9ca3af', marginTop: '0.4rem' }}>
+            <div className="mt-1.5 text-right text-[10px] text-muted tabular-nums">
               10:30 AM ✓✓
             </div>
           </div>
 
-          <div style={{ fontSize: '0.72rem', color: '#4b5563', marginTop: '0.85rem', background: '#f3f4f6', padding: '0.5rem 0.65rem', borderRadius: '6px' }}>
-            💡 <strong>Note:</strong> When sent to a real customer, variables like <code>{'{{name}}'}</code> will be dynamically replaced with the customer's actual details.
+          <div className="mt-3.5 rounded-lg border border-solid border-line bg-surface px-3 py-2 text-xs text-muted">
+            💡 <strong className="text-ink">Note:</strong> When sent to a real customer, variables like <code className="rounded bg-raised px-1 py-0.5 font-mono text-[11px]">{'{{name}}'}</code> will be dynamically replaced with the customer&apos;s actual details.
           </div>
         </div>
       </div>
 
       {/* Save Button */}
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1.5rem' }}>
+      <div className="flex justify-end pt-1">
         <button
           type="button"
           onClick={handleSave}
           disabled={saving}
-          style={{
-            padding: '0.65rem 2rem',
-            borderRadius: '8px',
-            border: 'none',
-            background: 'var(--accent-color)',
-            color: '#fff',
-            fontWeight: 700,
-            fontSize: '0.9rem',
-            cursor: saving ? 'not-allowed' : 'pointer',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            opacity: saving ? 0.7 : 1
-          }}
+          className="crm-saas-btn-primary inline-flex cursor-pointer items-center gap-2 border-0 px-7 py-2.5 text-sm disabled:cursor-not-allowed disabled:opacity-70"
         >
           <Save size={16} />
           {saving ? 'Saving...' : 'Save All Templates'}

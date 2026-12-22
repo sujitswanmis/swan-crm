@@ -102,34 +102,34 @@ function readInitialPageSize() {
 function renderLocationModeBadge(mode) {
   if (mode === 'all_the_time') {
     return (
-      <span style={{ background: 'var(--spc-view-success-bg)', color: 'var(--spc-view-success)', border: '1px solid var(--spc-view-success-border)', padding: '2px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+      <span className="bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-solid border-emerald-500/30 px-2 py-0.5 rounded-md text-[11px] font-bold inline-flex items-center gap-1">
         <Check size={12} /> All the Time
       </span>
     );
   }
   if (mode === 'while_using') {
     return (
-      <span style={{ background: 'var(--spc-view-warning-bg)', color: 'var(--spc-view-warning)', border: '1px solid var(--spc-view-warning-border)', padding: '2px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700 }}>
+      <span className="bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-solid border-amber-500/30 px-2 py-0.5 rounded-md text-[11px] font-bold inline-flex items-center">
         While Using Only
       </span>
     );
   }
   if (mode === 'denied') {
     return (
-      <span style={{ background: 'var(--spc-view-danger-bg)', color: 'var(--spc-view-danger)', border: '1px solid var(--spc-view-danger-border)', padding: '2px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700 }}>
+      <span className="bg-red-500/12 text-red-700 dark:text-red-300 border border-solid border-red-500/30 px-2 py-0.5 rounded-md text-[11px] font-bold inline-flex items-center">
         Denied / Blocked
       </span>
     );
   }
   if (mode === 'browser') {
     return (
-      <span style={{ background: 'var(--spc-view-warning-bg)', color: 'var(--spc-view-warning)', border: '1px solid var(--spc-view-warning-border)', padding: '2px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700 }}>
+      <span className="bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-solid border-amber-500/30 px-2 py-0.5 rounded-md text-[11px] font-bold inline-flex items-center">
         Browser Foreground Only
       </span>
     );
   }
   return (
-    <span style={{ background: 'var(--spc-view-raised)', color: 'var(--spc-view-muted)', border: '1px solid var(--spc-view-border)', padding: '2px 8px', borderRadius: 6, fontSize: 11, fontWeight: 600 }}>
+    <span className="bg-raised text-muted border border-solid border-line px-2 py-0.5 rounded-md text-[11px] font-semibold inline-flex items-center">
       Not Reported
     </span>
   );
@@ -176,7 +176,7 @@ export default function FieldDeviceHealthAudit({
   const [currentPage, setCurrentPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(readInitialPageSize);
 
-  const { colWidths, resizingCol, handleResizeStart, resetColumnWidth } = useTableColumnResize(
+  const { colWidths, resizingCol, handleResizeStart, resetColWidth } = useTableColumnResize(
     'crm_device_health_audit_widths_v1',
     DEFAULT_TABLE_WIDTHS,
     MIN_TABLE_WIDTHS
@@ -315,10 +315,11 @@ export default function FieldDeviceHealthAudit({
 
   const totalRecords = filteredRows.length;
   const effectiveSize = rowsPerPage === 'All' ? 100000 : Number(rowsPerPage) || 25;
+  const page = Math.min(currentPage, Math.max(1, Math.ceil(totalRecords / effectiveSize)));
   const paginatedRows = useMemo(() => {
-    const startIdx = (currentPage - 1) * effectiveSize;
+    const startIdx = (page - 1) * effectiveSize;
     return filteredRows.slice(startIdx, startIdx + effectiveSize);
-  }, [filteredRows, currentPage, effectiveSize]);
+  }, [filteredRows, page, effectiveSize]);
 
   useEffect(() => {
     let active = true;
@@ -421,43 +422,28 @@ export default function FieldDeviceHealthAudit({
     isMasterAdmin || ['masteradmin', 'master_admin', 'admin', 'superadmin', 'hr', 'manager', 'hod'].includes(String(userRole || '').toLowerCase());
 
   return (
-    <div data-spc-module-theme style={{ background: 'var(--spc-view-canvas)' }} className="px-4 py-3.5 min-h-[calc(100vh-130px)]">
+    <div data-spc-module-theme className="w-full min-w-0 text-ink [&_select]:box-border [&_input]:box-border [&_select]:max-w-full [&_td]:[overflow-wrap:anywhere]">
       {/* Header Banner */}
-      <div
-        style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }}
-        className="border rounded-xl px-4 py-3.5 mb-3.5 flex flex-wrap items-center justify-between gap-3 shadow-xs"
-      >
-        <div className="flex items-center gap-3 min-w-0">
-          <div
-            style={{ background: 'var(--spc-view-info-bg)', borderColor: 'var(--spc-view-info-border)', color: 'var(--spc-view-info)' }}
-            className="w-10 h-10 rounded-lg border flex items-center justify-center shrink-0"
-          >
+      <div className="crm-saas-card bg-surface border border-solid border-line px-3 py-2 mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="w-10 h-10 rounded-lg border border-solid border-blue-500/30 bg-blue-500/12 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
             <ShieldCheck size={22} />
           </div>
           <div className="min-w-0">
-            <div style={{ color: 'var(--spc-view-text)' }} className="text-base font-extrabold flex items-center gap-2 flex-wrap">
-              <span>Universal App Version &amp; Field Device Health Audit</span>
-              <span
-                style={{ background: 'var(--spc-view-success-bg)', color: 'var(--spc-view-success)', borderColor: 'var(--spc-view-success-border)' }}
-                className="text-[11px] font-bold px-2.5 py-0.5 rounded-full border tabular-nums"
-              >
+            <div className="text-base font-extrabold text-ink flex items-center gap-2 flex-wrap">
+              <span>App &amp; Permission Health</span>
+              <span className="bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-solid border-emerald-500/30 text-[11px] font-bold max-w-full [overflow-wrap:anywhere] px-2 py-0.5 rounded-full tabular-nums">
                 APK: v{formatAppVersionTag(policy.latest_version_code)} ({policy.latest_version_name})
               </span>
-              <span
-                style={{ background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)', borderColor: 'var(--spc-view-info-border)' }}
-                className="text-[11px] font-bold px-2.5 py-0.5 rounded-full border tabular-nums"
-              >
+              <span className="bg-blue-500/12 text-blue-700 dark:text-blue-300 border border-solid border-blue-500/30 text-[11px] font-bold max-w-full [overflow-wrap:anywhere] px-2 py-0.5 rounded-full tabular-nums">
                 Windows: {allPolicies?.windows?.latest_version_name ? (allPolicies.windows.latest_version_name.startsWith('v') ? allPolicies.windows.latest_version_name : `v${allPolicies.windows.latest_version_name}`) : 'v3.0'}
               </span>
-              <span
-                style={{ background: 'var(--spc-view-violet-bg)', color: 'var(--spc-view-violet)' }}
-                className="text-[11px] font-bold px-2.5 py-0.5 rounded-full border border-violet-500/30 tabular-nums"
-              >
+              <span className="bg-violet-500/12 text-violet-700 dark:text-violet-300 border border-solid border-violet-500/30 text-[11px] font-bold max-w-full [overflow-wrap:anywhere] px-2 py-0.5 rounded-full tabular-nums">
                 iOS: {allPolicies?.ios?.latest_version_name || 'v1.0 (2.5.1486)'}
               </span>
             </div>
-            <div style={{ color: 'var(--spc-view-muted)' }} className="text-xs mt-0.5">
-              Multi-platform application governance (Android, Windows Desktop &amp; iOS) &amp; field battery/GPS diagnostics.
+            <div className="text-xs text-muted mt-0.5">
+              Review app versions, location permissions, GPS and battery settings across devices.
             </div>
           </div>
         </div>
@@ -467,8 +453,7 @@ export default function FieldDeviceHealthAudit({
             href={policy.download_url || '/api/public/android-apk'}
             target="_blank"
             rel="noopener noreferrer"
-            style={{ background: 'var(--spc-view-success-fill)' }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-white text-xs font-bold no-underline hover:opacity-95 transition tabular-nums"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold no-underline transition tabular-nums"
           >
             <Download size={14} /> <span>Download APK v{formatAppVersionTag(policy.latest_version_code)}</span>
           </a>
@@ -477,8 +462,7 @@ export default function FieldDeviceHealthAudit({
             href={allPolicies?.windows?.download_url || '/api/public/desktop-installer'}
             target="_blank"
             rel="noopener noreferrer"
-            style={{ background: 'var(--spc-view-action)' }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-white text-xs font-bold no-underline hover:opacity-95 transition"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-bold no-underline transition"
           >
             <Download size={14} /> <span>Desktop Setup (.exe)</span>
           </a>
@@ -496,12 +480,11 @@ export default function FieldDeviceHealthAudit({
             <button
               type="button"
               onClick={() => setShowPolicyEditor((prev) => !prev)}
-              style={{
-                background: showPolicyEditor ? 'var(--spc-view-info-bg)' : 'var(--spc-view-surface)',
-                borderColor: 'var(--spc-view-border)',
-                color: 'var(--spc-view-text)'
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition"
+              className={`crm-saas-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-solid text-xs font-bold cursor-pointer transition ${
+                showPolicyEditor
+                  ? 'bg-blue-500/12 border-blue-500/35 text-blue-600 dark:text-blue-300'
+                  : 'bg-surface border-line text-ink hover:bg-raised'
+              }`}
             >
               <SlidersHorizontal size={14} /> <span>Release Policy</span>
             </button>
@@ -511,22 +494,11 @@ export default function FieldDeviceHealthAudit({
             type="button"
             onClick={fetchFleetAudit}
             disabled={loading}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              padding: '7px 12px',
-              borderRadius: 8,
-              background: 'var(--spc-view-action)',
-              border: 'none',
-              color: '#ffffff',
-              fontSize: 12,
-              fontWeight: 700,
-              cursor: loading ? 'wait' : 'pointer',
-              opacity: loading ? 0.75 : 1
-            }}
+            className={`crm-saas-btn-primary inline-flex items-center gap-1.5 px-3 py-[7px] rounded-lg bg-accent hover:bg-accent-hover border-0 text-white text-xs font-bold transition ${
+              loading ? 'cursor-wait opacity-75' : 'cursor-pointer'
+            }`}
           >
-            <RefreshCw size={14} /> {loading ? 'Refreshing...' : 'Refresh'}
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> {loading ? 'Refreshing...' : 'Refresh'}
           </button>
         </div>
       </div>
@@ -535,27 +507,20 @@ export default function FieldDeviceHealthAudit({
       {showPolicyEditor && (
         <form
           onSubmit={handleSavePolicy}
-          style={{
-            background: 'var(--spc-view-surface)',
-            border: '1px solid var(--spc-view-info-border)',
-            borderRadius: 12,
-            padding: 16,
-            marginBottom: 14,
-            boxShadow: '0 2px 8px rgba(37,99,235,0.06)'
-          }}
+          className="crm-saas-card bg-surface border border-solid border-blue-500/35 rounded-xl p-3 mb-2 shadow-sm"
         >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginBottom: 14, borderBottom: '1px solid var(--spc-view-border)', paddingBottom: 10 }}>
+          <div className="flex items-center justify-between gap-2.5 flex-wrap mb-3.5 border-b border-solid border-line pb-2.5">
             <div>
-              <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--spc-view-info)' }}>
+              <div className="text-[13px] font-extrabold text-blue-600 dark:text-blue-400">
                 Universal Multi-Platform App Governance Policy (Real-Time Supabase Sync)
               </div>
-              <div style={{ fontSize: 11, color: 'var(--spc-view-muted)', marginTop: 2 }}>
+              <div className="text-[11px] text-muted mt-0.5">
                 Configure live mandatory &amp; optional upgrade thresholds across Android, Windows Desktop, and Apple iOS.
               </div>
             </div>
 
             {/* Platform Selector Tabs */}
-            <div style={{ display: 'flex', gap: 6 }}>
+            <div className="crm-saas-pill-track flex gap-1.5">
               {[
                 { id: 'android', label: 'Android APK', icon: <Smartphone size={14} /> },
                 { id: 'windows', label: 'Windows Desktop', icon: <Monitor size={14} /> },
@@ -567,19 +532,11 @@ export default function FieldDeviceHealthAudit({
                     key={p.id}
                     type="button"
                     onClick={() => handlePlatformTabSwitch(p.id)}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      padding: '5px 12px',
-                      borderRadius: 6,
-                      fontSize: 12,
-                      fontWeight: 700,
-                      border: isActive ? '1px solid var(--spc-view-info-border)' : '1px solid var(--spc-view-border)',
-                      background: isActive ? 'var(--spc-view-info-bg)' : 'var(--spc-view-surface)',
-                      color: isActive ? 'var(--spc-view-info)' : 'var(--spc-view-muted)',
-                      cursor: 'pointer'
-                    }}
+                    className={`inline-flex items-center gap-1.5 px-3 py-[5px] rounded-md text-xs font-bold border border-solid cursor-pointer transition-colors ${
+                      isActive
+                        ? 'border-blue-500/40 bg-blue-500/12 text-blue-600 dark:text-blue-300'
+                        : 'border-line bg-surface text-muted hover:text-ink hover:bg-raised'
+                    }`}
                   >
                     {p.icon}
                     {p.label}
@@ -589,66 +546,66 @@ export default function FieldDeviceHealthAudit({
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
-            <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--spc-view-muted)' }}>
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,190px),1fr))] gap-2.5">
+            <label className="text-[11px] font-bold text-muted">
               {policyPlatform === 'windows' ? 'Latest Build Code (e.g. 251333)' : policyPlatform === 'ios' ? 'Latest Build Code (Integer)' : 'Latest Version Code (Integer)'}
               <input
                 type="number"
                 min={1}
                 value={policyForm.latest_version_code}
                 onChange={(e) => setPolicyForm((p) => ({ ...p, latest_version_code: parseInt(e.target.value, 10) || 1 }))}
-                style={{ display: 'block', width: '100%', marginTop: 4, padding: '6px 10px', borderRadius: 6, border: '1px solid var(--spc-view-border)', fontSize: 13 }}
+                className="crm-saas-input block w-full mt-1 px-2.5 py-1.5 rounded-md border border-solid border-line text-[13px] bg-surface text-ink tabular-nums"
               />
             </label>
-            <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--spc-view-muted)' }}>
+            <label className="text-[11px] font-bold text-muted">
               {policyPlatform === 'windows' ? 'Latest App Version Label (e.g. 2.5.1333)' : 'Latest CRM Version Label'}
               <input
                 type="text"
                 value={policyForm.latest_version_name}
                 onChange={(e) => setPolicyForm((p) => ({ ...p, latest_version_name: e.target.value }))}
-                style={{ display: 'block', width: '100%', marginTop: 4, padding: '6px 10px', borderRadius: 6, border: '1px solid var(--spc-view-border)', fontSize: 13 }}
+                className="crm-saas-input block w-full mt-1 px-2.5 py-1.5 rounded-md border border-solid border-line text-[13px] bg-surface text-ink"
               />
             </label>
-            <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--spc-view-muted)' }}>
+            <label className="text-[11px] font-bold text-muted">
               Min Supported Version Code (Forces Upgrade)
               <input
                 type="number"
                 min={1}
                 value={policyForm.min_supported_version_code}
                 onChange={(e) => setPolicyForm((p) => ({ ...p, min_supported_version_code: parseInt(e.target.value, 10) || 1 }))}
-                style={{ display: 'block', width: '100%', marginTop: 4, padding: '6px 10px', borderRadius: 6, border: '1px solid var(--spc-view-border)', fontSize: 13 }}
+                className="crm-saas-input block w-full mt-1 px-2.5 py-1.5 rounded-md border border-solid border-line text-[13px] bg-surface text-ink tabular-nums"
               />
             </label>
-            <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--spc-view-muted)' }}>
+            <label className="text-[11px] font-bold text-muted">
               {policyPlatform === 'windows' ? 'Desktop Installer (.exe) Download URL' : policyPlatform === 'ios' ? 'iOS IPA / App Store / TestFlight URL' : 'APK Download URL / Endpoint'}
               <input
                 type="text"
                 value={policyForm.download_url}
                 onChange={(e) => setPolicyForm((p) => ({ ...p, download_url: e.target.value }))}
-                style={{ display: 'block', width: '100%', marginTop: 4, padding: '6px 10px', borderRadius: 6, border: '1px solid var(--spc-view-border)', fontSize: 13 }}
+                className="crm-saas-input block w-full mt-1 px-2.5 py-1.5 rounded-md border border-solid border-line text-[13px] bg-surface text-ink"
               />
             </label>
           </div>
-          <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+          <div className="mt-2.5 flex items-center justify-between gap-2.5 flex-wrap">
             <input
               type="text"
               placeholder={`Release notes for ${policyPlatform.toUpperCase()} (shown to outdated app users)...`}
               value={policyForm.release_notes}
               onChange={(e) => setPolicyForm((p) => ({ ...p, release_notes: e.target.value }))}
-              style={{ flex: 1, minWidth: 260, padding: '6px 10px', borderRadius: 6, border: '1px solid var(--spc-view-border)', fontSize: 12 }}
+              className="crm-saas-input flex-1 min-w-[260px] px-2.5 py-1.5 rounded-md border border-solid border-line text-xs bg-surface text-ink"
             />
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div className="flex gap-2">
               <button
                 type="button"
                 onClick={() => setShowPolicyEditor(false)}
-                style={{ padding: '7px 14px', borderRadius: 6, border: '1px solid var(--spc-view-border)', background: 'var(--spc-view-surface)', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+                className="crm-saas-btn-secondary px-3.5 py-[7px] rounded-md border border-solid border-line bg-surface text-ink text-xs font-semibold cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={savingPolicy}
-                style={{ padding: '7px 14px', borderRadius: 6, border: 'none', background: 'var(--spc-view-action)', color: '#ffffff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                className="crm-saas-btn-primary px-3.5 py-[7px] rounded-md border-0 bg-accent hover:bg-accent-hover text-white text-xs font-bold cursor-pointer disabled:opacity-60"
               >
                 {savingPolicy ? 'Saving...' : `Save ${policyPlatform.toUpperCase()} Policy`}
               </button>
@@ -658,66 +615,93 @@ export default function FieldDeviceHealthAudit({
       )}
 
       {policyNotice && (
-        <div style={{ marginBottom: 12, padding: '8px 12px', borderRadius: 8, background: 'var(--spc-view-info-bg)', border: '1px solid var(--spc-view-info-border)', color: 'var(--spc-view-info)', fontSize: 12, fontWeight: 600 }}>
+        <div className="mb-3 px-3 py-2 rounded-lg bg-blue-500/10 border border-solid border-blue-500/30 text-blue-700 dark:text-blue-300 text-xs font-semibold">
           {policyNotice}
         </div>
       )}
 
       {/* KPI Summary Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10, marginBottom: 14 }}>
-        <button type="button" onClick={() => { setStatusFilter('ALL'); setCurrentPage(1); }} style={{ textAlign: 'left', background: 'var(--spc-view-surface)', padding: '10px 14px', borderRadius: 10, border: statusFilter === 'ALL' ? '2px solid var(--spc-view-info-border)' : '1px solid var(--spc-view-border)', cursor: 'pointer' }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--spc-view-muted)' }}>TOTAL STAFF</div>
-          <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--spc-view-text)', marginTop: 2 }}>{summaryCounts.total}</div>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,145px),1fr))] gap-2 mb-2">
+        <button
+          type="button"
+          onClick={() => { setStatusFilter('ALL'); setCurrentPage(1); }}
+          className={`crm-saas-card crm-saas-card-interactive text-left bg-surface px-3 py-2.5 rounded-[10px] border border-solid cursor-pointer ${
+            statusFilter === 'ALL' ? 'border-blue-500 ring-1 ring-blue-500/40' : 'border-line'
+          }`}
+        >
+          <div className="text-[11px] font-bold text-muted uppercase tracking-wide">TOTAL STAFF</div>
+          <div className="text-[22px] font-extrabold text-ink mt-0.5 tabular-nums">{summaryCounts.total}</div>
         </button>
 
-        <button type="button" onClick={() => { setStatusFilter('HEALTHY'); setCurrentPage(1); }} style={{ textAlign: 'left', background: 'var(--spc-view-success-bg)', padding: '10px 14px', borderRadius: 10, border: statusFilter === 'HEALTHY' ? '2px solid var(--spc-view-success-border)' : '1px solid var(--spc-view-success-border)', cursor: 'pointer' }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--spc-view-success)', display: 'flex', alignItems: 'center', gap: 5 }}>
+        <button
+          type="button"
+          onClick={() => { setStatusFilter('HEALTHY'); setCurrentPage(1); }}
+          className={`text-left bg-emerald-500/10 hover:bg-emerald-500/15 px-3 py-2.5 rounded-[10px] border border-solid cursor-pointer transition-colors ${
+            statusFilter === 'HEALTHY' ? 'border-emerald-500 ring-1 ring-emerald-500/40' : 'border-emerald-500/30'
+          }`}
+        >
+          <div className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-[5px] uppercase tracking-wide">
             <ShieldCheck size={13} /> TRACKING READY
           </div>
-          <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--spc-view-success)', marginTop: 2 }}>{summaryCounts.healthy}</div>
+          <div className="text-[22px] font-extrabold text-emerald-700 dark:text-emerald-300 mt-0.5 tabular-nums">{summaryCounts.healthy}</div>
         </button>
 
-        <button type="button" onClick={() => { setStatusFilter('NEEDS_PERMISSION_FIX'); setCurrentPage(1); }} style={{ textAlign: 'left', background: 'var(--spc-view-warning-bg)', padding: '10px 14px', borderRadius: 10, border: statusFilter === 'NEEDS_PERMISSION_FIX' ? '2px solid #d97706' : '1px solid var(--spc-view-warning-border)', cursor: 'pointer' }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--spc-view-warning)', display: 'flex', alignItems: 'center', gap: 5 }}>
+        <button
+          type="button"
+          onClick={() => { setStatusFilter('NEEDS_PERMISSION_FIX'); setCurrentPage(1); }}
+          className={`text-left bg-amber-500/10 hover:bg-amber-500/15 px-3 py-2.5 rounded-[10px] border border-solid cursor-pointer transition-colors ${
+            statusFilter === 'NEEDS_PERMISSION_FIX' ? 'border-amber-500 ring-1 ring-amber-500/40' : 'border-amber-500/30'
+          }`}
+        >
+          <div className="text-[11px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-[5px] uppercase tracking-wide">
             <Settings size={13} /> PERMISSION / BATTERY FIX
           </div>
-          <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--spc-view-warning)', marginTop: 2 }}>{summaryCounts.needsPermissionFix}</div>
+          <div className="text-[22px] font-extrabold text-amber-700 dark:text-amber-300 mt-0.5 tabular-nums">{summaryCounts.needsPermissionFix}</div>
         </button>
 
-        <button type="button" onClick={() => { setStatusFilter('FORCE_UPGRADE'); setCurrentPage(1); }} style={{ textAlign: 'left', background: 'var(--spc-view-danger-bg)', padding: '10px 14px', borderRadius: 10, border: statusFilter === 'FORCE_UPGRADE' ? '2px solid #dc2626' : '1px solid var(--spc-view-danger-border)', cursor: 'pointer' }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--spc-view-danger)', display: 'flex', alignItems: 'center', gap: 5 }}>
+        <button
+          type="button"
+          onClick={() => { setStatusFilter('FORCE_UPGRADE'); setCurrentPage(1); }}
+          className={`text-left bg-red-500/10 hover:bg-red-500/15 px-3 py-2.5 rounded-[10px] border border-solid cursor-pointer transition-colors ${
+            statusFilter === 'FORCE_UPGRADE' ? 'border-red-500 ring-1 ring-red-500/40' : 'border-red-500/30'
+          }`}
+        >
+          <div className="text-[11px] font-bold text-red-600 dark:text-red-400 flex items-center gap-[5px] uppercase tracking-wide">
             <AlertTriangle size={13} /> OLD APK (v&le;3 / OUTDATED)
           </div>
-          <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--spc-view-danger)', marginTop: 2 }}>{summaryCounts.outdatedApk}</div>
+          <div className="text-[22px] font-extrabold text-red-700 dark:text-red-300 mt-0.5 tabular-nums">{summaryCounts.outdatedApk}</div>
         </button>
 
-        <button type="button" onClick={() => { setStatusFilter('BROWSER_ONLY'); setCurrentPage(1); }} style={{ textAlign: 'left', background: 'var(--spc-view-warning-bg)', padding: '10px 14px', borderRadius: 10, border: statusFilter === 'BROWSER_ONLY' ? '2px solid #ea580c' : '1px solid var(--spc-view-warning-border)', cursor: 'pointer' }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--spc-view-warning)', display: 'flex', alignItems: 'center', gap: 5 }}>
+        <button
+          type="button"
+          onClick={() => { setStatusFilter('BROWSER_ONLY'); setCurrentPage(1); }}
+          className={`text-left bg-orange-500/10 hover:bg-orange-500/15 px-3 py-2.5 rounded-[10px] border border-solid cursor-pointer transition-colors ${
+            statusFilter === 'BROWSER_ONLY' ? 'border-orange-500 ring-1 ring-orange-500/40' : 'border-orange-500/30'
+          }`}
+        >
+          <div className="text-[11px] font-bold text-orange-600 dark:text-orange-400 flex items-center gap-[5px] uppercase tracking-wide">
             <Smartphone size={13} /> BROWSER ONLY (NO APK)
           </div>
-          <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--spc-view-warning)', marginTop: 2 }}>{summaryCounts.browserOnly}</div>
+          <div className="text-[22px] font-extrabold text-orange-700 dark:text-orange-300 mt-0.5 tabular-nums">{summaryCounts.browserOnly}</div>
         </button>
 
-        <button type="button" onClick={() => { setStatusFilter('OFFLINE'); setCurrentPage(1); }} style={{ textAlign: 'left', background: 'var(--spc-view-canvas)', padding: '10px 14px', borderRadius: 10, border: statusFilter === 'OFFLINE' ? '2px solid #475569' : '1px solid var(--spc-view-border)', cursor: 'pointer' }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--spc-view-muted)', display: 'flex', alignItems: 'center', gap: 5 }}>
+        <button
+          type="button"
+          onClick={() => { setStatusFilter('OFFLINE'); setCurrentPage(1); }}
+          className={`text-left bg-canvas hover:bg-raised px-3 py-2.5 rounded-[10px] border border-solid cursor-pointer transition-colors ${
+            statusFilter === 'OFFLINE' ? 'border-line-strong ring-1 ring-slate-500/40' : 'border-line'
+          }`}
+        >
+          <div className="text-[11px] font-bold text-muted flex items-center gap-[5px] uppercase tracking-wide">
             <WifiOff size={13} /> OFFLINE / IDLE
           </div>
-          <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--spc-view-text)', marginTop: 2 }}>{summaryCounts.offline}</div>
+          <div className="text-[22px] font-extrabold text-ink mt-0.5 tabular-nums">{summaryCounts.offline}</div>
         </button>
       </div>
 
       {/* Filters Toolbar (Tenant Code + Branch Code Dual Scope + Search + Status Pills) */}
-      <div style={{
-        background: 'var(--spc-view-surface)',
-        border: '1px solid var(--spc-view-border)',
-        borderRadius: 12,
-        padding: '12px 14px',
-        marginBottom: 14,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 10
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+      <div className="crm-saas-card bg-surface border border-solid border-line rounded-xl p-2.5 mb-2 flex flex-col gap-2.5">
+        <div className="flex items-center gap-2.5 flex-wrap">
           {isMasterScope ? (
             <select
               value={selectedTenantCode || 'ALL'}
@@ -727,7 +711,7 @@ export default function FieldDeviceHealthAudit({
                 setCurrentPage(1);
                 setLoading(true);
               }}
-              style={{ padding: '7px 10px', borderRadius: 8, border: '1px solid var(--spc-view-border)', fontSize: 12, fontWeight: 600, background: 'var(--spc-view-canvas)', minWidth: 230 }}
+              className="crm-saas-input px-2.5 py-[7px] rounded-lg border border-solid border-line text-xs font-semibold bg-canvas text-ink min-w-0 flex-[1_1_200px]"
               title="Select Tenant / Company (MasterAdmin)"
             >
               <option value="ALL">All Tenants (Master Overview)</option>
@@ -739,22 +723,10 @@ export default function FieldDeviceHealthAudit({
             </select>
           ) : (
             <div
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '7px 12px',
-                borderRadius: 8,
-                border: '1px solid var(--spc-view-border)',
-                background: 'var(--spc-view-canvas)',
-                fontSize: 12,
-                fontWeight: 700,
-                color: 'var(--spc-view-text)',
-                minWidth: 210
-              }}
+              className="inline-flex items-center gap-1.5 px-3 py-[7px] rounded-lg border border-solid border-line bg-canvas text-xs font-bold text-ink min-w-[210px]"
               title="Locked to your Tenant Workspace"
             >
-              <Building2 size={14} color="#2563eb" />
+              <Building2 size={14} className="text-blue-500 shrink-0" />
               <span>
                 {availableTenants[0]
                   ? `${availableTenants[0].tenantCode} — ${availableTenants[0].companyName}`
@@ -767,7 +739,7 @@ export default function FieldDeviceHealthAudit({
             value={(!isMasterScope && branchAccess && !branchAccess.isAllBranches && branches.length === 1 && selectedBranch === 'ALL') ? (branches[0]?.branch_code || branches[0]?.id || 'ALL') : selectedBranch}
             onChange={(e) => { setSelectedBranch(e.target.value); setCurrentPage(1); setLoading(true); }}
             disabled={(isMasterScope && (!selectedTenantCode || selectedTenantCode === 'ALL')) || branches.length === 0}
-            style={{ padding: '7px 10px', borderRadius: 8, border: '1px solid var(--spc-view-border)', fontSize: 12, fontWeight: 600, background: 'var(--spc-view-canvas)', minWidth: 230 }}
+            className="crm-saas-input px-2.5 py-[7px] rounded-lg border border-solid border-line text-xs font-semibold bg-canvas text-ink min-w-0 flex-[1_1_200px] disabled:opacity-60"
             title="Filter by Branch / Plant of Active Tenant"
           >
             {(isMasterScope || !branchAccess || branchAccess.isAllBranches || branches.length > 1) && (
@@ -789,41 +761,29 @@ export default function FieldDeviceHealthAudit({
             })}
           </select>
 
-          <div style={{ position: 'relative', flex: 1, minWidth: 220 }}>
-            <Search size={14} color="#64748b" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)' }} />
+          <div className="relative flex-[1_1_220px] min-w-0">
+            <Search size={14} className="text-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               placeholder="Search employee name, phone, device model, branch code..."
               value={searchQuery}
               onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
-              style={{
-                width: '100%',
-                padding: '7px 10px 7px 32px',
-                borderRadius: 8,
-                border: '1px solid var(--spc-view-border)',
-                fontSize: 12,
-                outline: 'none'
-              }}
+              className="crm-saas-input w-full py-[7px] pr-2.5 pl-8 rounded-lg border border-solid border-line text-xs bg-surface text-ink"
             />
           </div>
         </div>
 
         {isMasterScope && availableTenants.length > 0 && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', paddingBottom: 2 }}>
-            <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--spc-view-muted)', marginRight: 4 }}>Company:</span>
+          <div className="flex items-center gap-1.5 flex-wrap pb-0.5">
+            <span className="text-[11.5px] font-bold text-muted mr-1">Company:</span>
             <button
               type="button"
               onClick={() => { setSelectedTenantCode('ALL'); setSelectedBranch('ALL'); setCurrentPage(1); setLoading(true); }}
-              style={{
-                padding: '3px 10px',
-                borderRadius: 999,
-                fontSize: 11,
-                fontWeight: 700,
-                border: 'none',
-                cursor: 'pointer',
-                background: (selectedTenantCode === 'ALL' || !selectedTenantCode) ? '#1e293b' : 'var(--spc-view-raised)',
-                color: (selectedTenantCode === 'ALL' || !selectedTenantCode) ? '#ffffff' : 'var(--spc-view-muted)'
-              }}
+              className={`px-2.5 py-[3px] rounded-full text-[11px] font-bold border-0 cursor-pointer transition-colors tabular-nums ${
+                (selectedTenantCode === 'ALL' || !selectedTenantCode)
+                  ? 'bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900'
+                  : 'bg-raised text-muted hover:text-ink'
+              }`}
             >
               All Tenants ({summaryCounts.total || rows.length})
             </button>
@@ -835,16 +795,11 @@ export default function FieldDeviceHealthAudit({
                   key={t.tenantCode}
                   type="button"
                   onClick={() => { setSelectedTenantCode(t.tenantCode); setSelectedBranch('ALL'); setCurrentPage(1); setLoading(true); }}
-                  style={{
-                    padding: '3px 10px',
-                    borderRadius: 999,
-                    fontSize: 11,
-                    fontWeight: 700,
-                    border: 'none',
-                    cursor: 'pointer',
-                    background: active ? 'var(--spc-view-action)' : 'var(--spc-view-raised)',
-                    color: active ? '#ffffff' : 'var(--spc-view-muted)'
-                  }}
+                  className={`px-2.5 py-[3px] rounded-full text-[11px] font-bold border-0 cursor-pointer transition-colors tabular-nums ${
+                    active
+                      ? 'bg-accent text-white'
+                      : 'bg-raised text-muted hover:text-ink'
+                  }`}
                 >
                   {t.tenantCode} — {t.companyName} ({count})
                 </button>
@@ -853,7 +808,7 @@ export default function FieldDeviceHealthAudit({
           </div>
         )}
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+        <div className="flex items-center gap-1.5 flex-wrap">
           {STATUS_FILTER_TABS.map((tab) => {
             const active = statusFilter === tab.id;
             return (
@@ -861,16 +816,11 @@ export default function FieldDeviceHealthAudit({
                 key={tab.id}
                 type="button"
                 onClick={() => { setStatusFilter(tab.id); setCurrentPage(1); }}
-                style={{
-                  padding: '5px 11px',
-                  borderRadius: 999,
-                  fontSize: 11.5,
-                  fontWeight: active ? 700 : 600,
-                  border: active ? '1px solid var(--spc-view-info-border)' : '1px solid var(--spc-view-border)',
-                  background: active ? 'var(--spc-view-info-bg)' : 'var(--spc-view-surface)',
-                  color: active ? 'var(--spc-view-info)' : 'var(--spc-view-muted)',
-                  cursor: 'pointer'
-                }}
+                className={`px-[11px] py-[5px] rounded-full text-[11.5px] border border-solid cursor-pointer transition-colors ${
+                  active
+                    ? 'font-bold border-blue-500/40 bg-blue-500/12 text-blue-600 dark:text-blue-300'
+                    : 'font-semibold border-line bg-surface text-muted hover:text-ink hover:bg-raised'
+                }`}
               >
                 {tab.label}
               </button>
@@ -880,23 +830,24 @@ export default function FieldDeviceHealthAudit({
       </div>
 
       {errorMsg && (
-        <div style={{ marginBottom: 12, padding: '10px 14px', borderRadius: 8, background: 'var(--spc-view-danger-bg)', border: '1px solid var(--spc-view-danger-border)', color: 'var(--spc-view-danger)', fontSize: 12, fontWeight: 600 }}>
+        <div className="mb-3 px-3.5 py-2.5 rounded-lg bg-red-500/10 border border-solid border-red-500/30 text-red-700 dark:text-red-300 text-xs font-semibold">
           {errorMsg}
         </div>
       )}
 
       {/* Unified Resizable Sticky-Header Table + Standard Pagination */}
-      <div style={{
-        background: 'var(--spc-view-surface)',
-        borderRadius: 12,
-        border: '1px solid var(--spc-view-border)',
-        overflow: 'hidden',
-        boxShadow: '0 1px 3px rgba(15,23,42,0.05)'
-      }}>
-        <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 310px)', minHeight: '380px' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: 12.5 }}>
-            <thead>
-              <tr style={{ background: 'var(--spc-view-canvas)' }}>
+      <div className="crm-saas-card bg-surface rounded-xl border border-solid border-line overflow-hidden shadow-xs">
+        <div className="overflow-auto max-h-[clamp(16rem,60dvh,56rem)]">
+          <table
+            aria-label="Device health audit"
+            data-column-resize-managed="true"
+            className="w-full table-fixed border-collapse text-left text-[12.5px]"
+            style={{
+              minWidth: Object.keys(DEFAULT_TABLE_WIDTHS).reduce((sum, key) => sum + colWidths[key], 0)
+            }}
+          >
+            <thead className="sticky top-0 z-10">
+              <tr className="bg-canvas">
                 {[
                   { key: 'employee', label: 'Employee' },
                   { key: 'tenantBranch', label: 'Company & Branch' },
@@ -907,30 +858,20 @@ export default function FieldDeviceHealthAudit({
                   { key: 'status', label: 'Overall Health' },
                   { key: 'lastChecked', label: 'Last Audit (IST)' },
                   { key: 'actions', label: 'Actions' }
-                ].map((col) => (
+                ].map((col, index, columns) => (
                   <th
                     key={col.key}
+                    className="sticky top-0 z-10 box-border bg-surface p-2 font-bold text-ink [overflow-wrap:anywhere] border-b border-solid border-line"
                     style={{
-                      width: colWidths[col.key],
-                      minWidth: MIN_TABLE_WIDTHS[col.key],
-                      position: 'sticky',
-                      top: 0,
-                      zIndex: 10,
-                      backgroundColor: 'var(--bg-surface, #f8fafc)',
-                      boxShadow: 'inset 0 -1px 0 var(--border-light, #e2e8f0)',
-                      padding: '11px 12px',
-                      fontWeight: 700,
-                      color: 'var(--spc-view-text)',
-                      whiteSpace: 'nowrap'
+                      width: index === columns.length - 1 ? undefined : colWidths[col.key],
+                      minWidth: MIN_TABLE_WIDTHS[col.key]
                     }}
                   >
                     {col.label}
-                    <ColumnResizer
-                      colKey={col.key}
-                      onResizeStart={handleResizeStart}
-                      onReset={resetColumnWidth}
-                      isResizing={resizingCol === col.key}
-                    />
+                    {index < columns.length - 1 && (
+                      <ColumnResizer colKey={col.key} onResizeStart={handleResizeStart}
+                        onReset={resetColWidth} isResizing={resizingCol === col.key} />
+                    )}
                   </th>
                 ))}
               </tr>
@@ -938,40 +879,40 @@ export default function FieldDeviceHealthAudit({
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={9} style={{ textAlign: 'center', padding: 36, color: 'var(--spc-view-muted)' }}>
+                  <td colSpan={9} className="text-center p-5 text-muted">
                     Scanning device health telemetry across field team...
                   </td>
                 </tr>
               ) : paginatedRows.length === 0 ? (
                 <tr>
-                  <td colSpan={9} style={{ textAlign: 'center', padding: 36, color: 'var(--spc-view-muted)' }}>
+                  <td colSpan={9} className="text-center p-5 text-muted">
                     No matching field team records found.
                   </td>
                 </tr>
               ) : (
                 paginatedRows.map((row) => (
-                  <tr key={row.userId} style={{ borderBottom: '1px solid var(--spc-view-border)' }}>
-                    <td style={{ padding: '10px 12px' }}>
-                      <div style={{ fontWeight: 700, color: 'var(--spc-view-text)' }}>{row.employeeName}</div>
-                      <div style={{ fontSize: 11, color: 'var(--spc-view-muted)' }}>
-                        {row.phone || row.email} • <span style={{ textTransform: 'uppercase' }}>{row.role}</span>
+                  <tr key={row.userId} className="border-b border-solid border-line hover:bg-raised/60 transition-colors">
+                    <td className="px-2 py-[7px]">
+                      <div className="font-bold text-ink">{row.employeeName}</div>
+                      <div className="text-[11px] text-muted tabular-nums">
+                        {row.phone || row.email} • <span className="uppercase">{row.role}</span>
                       </div>
                       {row.deviceName && (
-                        <div style={{ fontSize: 10.5, color: 'var(--spc-view-muted)', marginTop: 2 }}>
+                        <div className="text-[10.5px] text-muted mt-0.5">
                           {row.platform?.includes('Windows') || row.platform?.includes('macOS') ? '💻' : '📱'} {row.deviceName} {row.osVersion ? `(${row.platform?.includes('Windows') ? 'Windows' : row.platform?.includes('iOS') ? 'iOS' : 'Android'} ${row.osVersion})` : ''}
                         </div>
                       )}
                     </td>
 
-                    <td style={{ padding: '10px 12px' }}>
-                      <div style={{ fontWeight: 700, color: 'var(--spc-view-info)', fontSize: 11.5 }}>
+                    <td className="px-2 py-[7px]">
+                      <div className="font-bold text-blue-600 dark:text-blue-400 text-[11.5px]">
                         {row.tenantCode} {row.companyName ? `— ${row.companyName}` : ''}
                       </div>
-                      <div style={{ fontSize: 11, color: 'var(--spc-view-muted)', marginTop: 1 }}>{row.branchCode}</div>
+                      <div className="text-[11px] text-muted mt-px">{row.branchCode}</div>
                     </td>
 
-                    <td style={{ padding: '10px 12px' }}>
-                      <div style={{ fontWeight: 700, color: 'var(--spc-view-text)' }}>{row.platform}</div>
+                    <td className="px-2 py-[7px]">
+                      <div className="font-bold text-ink">{row.platform}</div>
                       {row.appVersionCode != null ? (
                         (() => {
                           const isWin = row.platform?.includes('Windows');
@@ -983,111 +924,112 @@ export default function FieldDeviceHealthAudit({
                               : (policy.latest_version_code || 10);
                           const prefix = isWin ? 'Desktop' : isIos ? 'iOS' : 'APK';
                           return (
-                            <div style={{ fontSize: 11, color: row.appVersionCode >= targetVer ? 'var(--spc-view-success)' : 'var(--spc-view-warning)', fontWeight: 700 }}>
+                            <div
+                              className={`text-[11px] font-bold tabular-nums ${
+                                row.appVersionCode >= targetVer
+                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  : 'text-amber-600 dark:text-amber-400'
+                              }`}
+                            >
                               {prefix} v{formatAppVersionTag(row.appVersionCode)} ({row.appVersionName || 'build'})
                             </div>
                           );
                         })()
                       ) : row.platform?.includes('Android') ? (
-                        <div style={{ fontSize: 11, color: 'var(--spc-view-danger)', fontWeight: 700 }}>
+                        <div className="text-[11px] text-red-600 dark:text-red-400 font-bold">
                           Legacy APK (v&le;3)
                         </div>
                       ) : (
-                        <div style={{ fontSize: 11, color: 'var(--spc-view-muted)' }}>
+                        <div className="text-[11px] text-muted">
                           {row.platformDetails || 'No app telemetry'}
                         </div>
                       )}
                       {row.desktopSessionLabel && !row.platform?.includes('Windows') && row.platform !== 'Web App' && (
-                        <div style={{ fontSize: 10.5, color: 'var(--spc-view-info)', marginTop: 3 }}>
+                        <div className="text-[10.5px] text-blue-600 dark:text-blue-400 mt-[3px]">
                           💻 PC: {row.desktopSessionLabel}
                         </div>
                       )}
                       {row.mobileSessionLabel && (row.platform === 'Web App' || row.platform?.includes('Windows')) && !row.platformDetails?.includes('Mobile') && (
-                        <div style={{ fontSize: 10.5, color: 'var(--spc-view-info)', marginTop: 3 }}>
+                        <div className="text-[10.5px] text-blue-600 dark:text-blue-400 mt-[3px]">
                           📱 Mobile: {row.mobileSessionLabel}
                         </div>
                       )}
                     </td>
 
-                    <td style={{ padding: '10px 12px' }}>
+                    <td className="px-2 py-[7px]">
                       {renderLocationModeBadge(row.locationMode)}
                     </td>
 
-                    <td style={{ padding: '10px 12px' }}>
+                    <td className="px-2 py-[7px]">
                       {row.batteryUnrestricted === true ? (
-                        <span style={{ background: 'var(--spc-view-success-bg)', color: 'var(--spc-view-success)', border: '1px solid var(--spc-view-success-border)', padding: '2px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                        <span className="bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-solid border-emerald-500/30 px-2 py-0.5 rounded-md text-[11px] font-bold inline-flex items-center gap-1">
                           <BatteryCharging size={12} /> Unrestricted
                         </span>
                       ) : row.batteryUnrestricted === false ? (
-                        <span style={{ background: 'var(--spc-view-danger-bg)', color: 'var(--spc-view-danger)', border: '1px solid var(--spc-view-danger-border)', padding: '2px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700 }}>
+                        <span className="bg-red-500/12 text-red-700 dark:text-red-300 border border-solid border-red-500/30 px-2 py-0.5 rounded-md text-[11px] font-bold inline-flex items-center">
                           Restricted (Kill Risk)
                         </span>
                       ) : (
-                        <span style={{ fontSize: 11, color: 'var(--spc-view-muted)' }}>Unknown</span>
+                        <span className="text-[11px] text-muted">Unknown</span>
                       )}
                     </td>
 
-                    <td style={{ padding: '10px 12px', fontSize: 11 }}>
-                      <div style={{ fontWeight: 700, color: row.serviceRunning ? 'var(--spc-view-success)' : 'var(--spc-view-muted)' }}>
+                    <td className="px-2 py-[7px] text-[11px]">
+                      <div className={`font-bold ${row.serviceRunning ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted'}`}>
                         {row.serviceRunning ? '🟢 Service Active' : '⚪ Service Idle'}
                       </div>
-                      <div style={{ color: row.gpsProviderEnabled === false ? 'var(--spc-view-danger)' : 'var(--spc-view-muted)', fontWeight: row.gpsProviderEnabled === false ? 700 : 500, marginTop: 2 }}>
+                      <div
+                        className={`mt-0.5 tabular-nums ${
+                          row.gpsProviderEnabled === false
+                            ? 'text-red-600 dark:text-red-400 font-bold'
+                            : 'text-muted font-medium'
+                        }`}
+                      >
                         {row.gpsProviderEnabled === false ? '🔴 Phone GPS OFF' : row.gpsProviderEnabled === true ? '🛰️ Phone GPS ON' : 'GPS Unknown'}
                         {row.pendingQueueCount > 0 ? ` • Queue: ${row.pendingQueueCount}` : ''}
                       </div>
                     </td>
 
-                    <td style={{ padding: '10px 12px' }}>
-                      <span style={{
-                        display: 'inline-block',
-                        padding: '3px 9px',
-                        borderRadius: 999,
-                        fontSize: 11,
-                        fontWeight: 700,
-                        background: row.statusBg,
-                        color: row.statusColor,
-                        border: `1px solid ${row.statusBorder}`
-                      }}>
+                    <td className="px-2 py-[7px]">
+                      <span
+                        className="inline-block px-[9px] py-[3px] rounded-full text-[11px] font-bold border border-solid"
+                        style={{
+                          background: row.statusBg,
+                          color: row.statusColor,
+                          borderColor: row.statusBorder
+                        }}
+                      >
                         {row.statusShortLabel}
                       </span>
-                      <div style={{ fontSize: 10.5, color: 'var(--spc-view-muted)', marginTop: 3, lineHeight: 1.3 }}>
+                      <div className="text-[10.5px] text-muted mt-[3px] leading-tight">
                         {row.issueSummary}
                       </div>
                     </td>
 
-                    <td style={{ padding: '10px 12px', fontSize: 11, color: 'var(--spc-view-text)' }}>
-                      <div style={{ fontWeight: 600 }}>{formatISTDateTime(row.lastCheckedAt)}</div>
+                    <td className="px-2 py-[7px] text-[11px] text-ink tabular-nums">
+                      <div className="font-semibold">{formatISTDateTime(row.lastCheckedAt)}</div>
                       {row.lastGpsPingAt && (
-                        <div style={{ fontSize: 10.5, color: 'var(--spc-view-muted)', marginTop: 2 }}>
+                        <div className="text-[10.5px] text-muted mt-0.5">
                           GPS: {formatISTDateTime(row.lastGpsPingAt)}
                         </div>
                       )}
                       {row.lastSessionAt && (!row.lastCheckedAt || new Date(row.lastSessionAt).getTime() - new Date(row.lastCheckedAt).getTime() > 5 * 60000) && (
-                        <div style={{ fontSize: 10.5, color: 'var(--spc-view-info)', marginTop: 2 }}>
+                        <div className="text-[10.5px] text-blue-600 dark:text-blue-400 mt-0.5">
                           Web/PC Active: {formatISTDateTime(row.lastSessionAt)}
                         </div>
                       )}
                     </td>
 
-                    <td style={{ padding: '10px 12px' }}>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                    <td className="px-2 py-[7px]">
+                      <div className="flex flex-col gap-[5px]">
                         <button
                           type="button"
                           onClick={() => handleCopyEmployeeGuide(row)}
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: 5,
-                            padding: '5px 9px',
-                            borderRadius: 6,
-                            border: '1px solid var(--spc-view-border)',
-                            background: copiedUserId === row.userId ? 'var(--spc-view-success-bg)' : 'var(--spc-view-surface)',
-                            color: copiedUserId === row.userId ? 'var(--spc-view-success)' : 'var(--spc-view-text)',
-                            fontSize: 11,
-                            fontWeight: 700,
-                            cursor: 'pointer'
-                          }}
+                          className={`inline-flex items-center justify-center gap-[5px] px-[9px] py-[5px] rounded-md border border-solid text-[11px] font-bold cursor-pointer transition-colors ${
+                            copiedUserId === row.userId
+                              ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                              : 'border-line bg-surface text-ink hover:bg-raised'
+                          }`}
                         >
                           {copiedUserId === row.userId ? <Check size={12} /> : <Copy size={12} />}
                           {copiedUserId === row.userId ? 'Copied Fix Guide' : 'Copy Fix Guide'}
@@ -1097,20 +1039,7 @@ export default function FieldDeviceHealthAudit({
                           <button
                             type="button"
                             onClick={() => onInspectEmployeeRoute(row)}
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              gap: 5,
-                              padding: '4px 9px',
-                              borderRadius: 6,
-                              border: '1px solid var(--spc-view-info-border)',
-                              background: 'var(--spc-view-info-bg)',
-                              color: 'var(--spc-view-info)',
-                              fontSize: 11,
-                              fontWeight: 700,
-                              cursor: 'pointer'
-                            }}
+                            className="inline-flex items-center justify-center gap-[5px] px-[9px] py-1 rounded-md border border-solid border-blue-500/35 bg-blue-500/10 hover:bg-blue-500/18 text-blue-600 dark:text-blue-300 text-[11px] font-bold cursor-pointer transition-colors"
                           >
                             <MapPin size={12} /> View Route <ExternalLink size={10} />
                           </button>
@@ -1125,7 +1054,7 @@ export default function FieldDeviceHealthAudit({
         </div>
 
         <StandardTablePagination
-          currentPage={currentPage}
+          currentPage={page}
           totalRecords={totalRecords}
           pageSize={rowsPerPage === 'All' ? 100000 : Number(rowsPerPage)}
           onPageChange={setCurrentPage}

@@ -11,36 +11,40 @@ const QUADRANTS = [
     id: 'URGENT_IMPORTANT',
     title: 'Q1: Do First (Urgent & Important)',
     subtitle: 'Crises, critical deadlines, pressing customer issues',
-    color: 'var(--task-danger)',
-    bg: 'var(--task-danger-bg)',
-    border: 'var(--task-danger-border)',
+    borderClass: 'border-[var(--task-danger-border)]',
+    headerClass: 'bg-[var(--task-danger-bg)] border-[var(--task-danger-border)]',
+    textClass: 'text-[var(--task-danger)]',
+    addHoverClass: 'hover:border-[var(--task-danger)] hover:text-[var(--task-danger)]',
     badge: '🔥 Do First'
   },
   {
     id: 'IMPORTANT_NOT_URGENT',
     title: 'Q2: Schedule (Important, Not Urgent)',
     subtitle: 'Strategic planning, deep work, system improvements',
-    color: 'var(--task-info)',
-    bg: 'var(--task-info-bg)',
-    border: 'var(--task-info-border)',
+    borderClass: 'border-[var(--task-info-border)]',
+    headerClass: 'bg-[var(--task-info-bg)] border-[var(--task-info-border)]',
+    textClass: 'text-[var(--task-info)]',
+    addHoverClass: 'hover:border-[var(--task-info)] hover:text-[var(--task-info)]',
     badge: '⭐ Schedule'
   },
   {
     id: 'URGENT_NOT_IMPORTANT',
     title: 'Q3: Delegate (Urgent, Not Important)',
     subtitle: 'Interruptions, immediate requests, routine handoffs',
-    color: 'var(--task-warning)',
-    bg: 'var(--task-warning-bg)',
-    border: 'var(--task-warning-border)',
+    borderClass: 'border-[var(--task-warning-border)]',
+    headerClass: 'bg-[var(--task-warning-bg)] border-[var(--task-warning-border)]',
+    textClass: 'text-[var(--task-warning)]',
+    addHoverClass: 'hover:border-[var(--task-warning)] hover:text-[var(--task-warning)]',
     badge: '⚡ Delegate'
   },
   {
     id: 'LOW',
     title: 'Q4: Eliminate / Low (Neither)',
     subtitle: 'Time wasters, non-essential items, backlog ideas',
-    color: 'var(--text-secondary)',
-    bg: 'var(--bg-page)',
-    border: 'var(--border-light)',
+    borderClass: 'border-line',
+    headerClass: 'bg-raised border-line',
+    textClass: 'text-muted',
+    addHoverClass: 'hover:border-line-strong hover:text-ink',
     badge: '☕ Low Priority'
   }
 ];
@@ -53,23 +57,21 @@ export default function EisenhowerMatrixView({
   onAddTaskInQuadrant
 }) {
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
       {QUADRANTS.map((quad) => {
         const quadTasks = tasks.filter(t => t.priority === quad.id);
 
         return (
           <div
             key={quad.id}
-            style={{ borderColor: quad.border }}
-            className="bg-surface rounded-xl border overflow-hidden shadow-xs flex flex-col min-h-[380px]"
+            className={`crm-saas-card ${quad.borderClass} overflow-hidden flex flex-col min-h-[380px]`}
           >
             {/* Header */}
             <div
-              style={{ background: quad.bg, borderColor: quad.border }}
-              className="px-4 py-3 border-b flex items-center justify-between gap-2"
+              className={`${quad.headerClass} px-4 py-3 border-0 border-b border-solid flex items-center justify-between gap-2`}
             >
-              <div>
-                <h4 style={{ color: quad.color }} className="m-0 text-sm font-semibold">
+              <div className="min-w-0">
+                <h4 className={`m-0 text-sm font-semibold ${quad.textClass}`}>
                   {quad.title}
                 </h4>
                 <p className="mt-0.5 mb-0 text-xs text-muted">
@@ -77,8 +79,7 @@ export default function EisenhowerMatrixView({
                 </p>
               </div>
               <span
-                style={{ color: quad.color }}
-                className="text-xs font-bold px-2 py-0.5 rounded-full bg-surface shadow-xs tabular-nums shrink-0"
+                className={`${quad.textClass} text-xs font-bold px-2.5 py-0.5 rounded-full bg-surface border border-solid border-line shadow-xs tabular-nums shrink-0`}
               >
                 {quadTasks.length}
               </span>
@@ -87,13 +88,7 @@ export default function EisenhowerMatrixView({
             {/* Tasks in Quadrant */}
             <div className="p-3 flex flex-col gap-2.5 flex-1">
               {quadTasks.length === 0 ? (
-                <div style={{
-                  textAlign: 'center',
-                  padding: '2.5rem 1rem',
-                  color: 'var(--text-secondary, #94a3b8)',
-                  fontSize: '0.8rem',
-                  fontStyle: 'italic'
-                }}>
+                <div className="text-center py-10 px-4 text-muted text-xs italic">
                   No tasks in this quadrant
                 </div>
               ) : (
@@ -103,55 +98,41 @@ export default function EisenhowerMatrixView({
                   return (
                     <div
                       key={task.id}
-                      style={{
-                        background: isDone ? 'var(--bg-subtle)' : 'var(--bg-surface, #ffffff)',
-                        borderRadius: '8px',
-                        border: '1px solid var(--border-light, #e2e8f0)',
-                        padding: '0.7rem',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '0.4rem',
-                        boxShadow: '0 1px 2px rgba(0,0,0,0.02)',
-                        opacity: isDone ? 0.65 : 1
-                      }}
+                      className={`rounded-xl border border-solid border-line p-3 flex flex-col gap-1.5 transition ${
+                        isDone ? 'bg-raised opacity-65' : 'bg-surface hover:border-line-strong'
+                      }`}
                     >
-                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem' }}>
+                      <div className="flex items-start gap-2">
                         <button
                           type="button"
                           onClick={() => onStatusChange(task.id, isDone ? 'PLANNED' : 'COMPLETED')}
-                          style={{
-                            background: 'transparent',
-                            border: 'none',
-                            cursor: 'pointer',
-                            padding: 0,
-                            color: isDone ? 'var(--task-success)' : 'var(--text-secondary)',
-                            marginTop: '2px'
-                          }}
+                          className={`bg-transparent border-0 cursor-pointer p-0 mt-0.5 shrink-0 transition ${
+                            isDone ? 'text-[var(--task-success)]' : 'text-muted hover:text-ink'
+                          }`}
                         >
                           {isDone ? <CheckCircle2 size={16} /> : <Circle size={16} />}
                         </button>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <span style={{
-                            fontSize: '0.85rem',
-                            fontWeight: 600,
-                            color: isDone ? 'var(--text-secondary)' : 'var(--text-primary, #1e293b)',
-                            textDecoration: isDone ? 'line-through' : 'none'
-                          }}>
+                        <div className="flex-1 min-w-0">
+                          <span
+                            className={`text-[13.5px] font-semibold break-words ${
+                              isDone ? 'text-muted line-through' : 'text-ink'
+                            }`}
+                          >
                             {task.title}
                           </span>
                         </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.2rem' }}>
+                        <div className="flex items-center gap-0.5 shrink-0">
                           <button
                             type="button"
                             onClick={() => onEditTask(task)}
-                            style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '2px', color: 'var(--text-secondary)' }}
+                            className="bg-transparent border-0 cursor-pointer p-1 rounded-md text-muted hover:text-ink hover:bg-raised transition"
                           >
                             <Edit3 size={12} />
                           </button>
                           <button
                             type="button"
                             onClick={() => onDeleteTask(task.id)}
-                            style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '2px', color: 'var(--task-danger)' }}
+                            className="bg-transparent border-0 cursor-pointer p-1 rounded-md text-[var(--task-danger)] hover:bg-[var(--task-danger-bg)] transition"
                           >
                             <Trash2 size={12} />
                           </button>
@@ -159,7 +140,7 @@ export default function EisenhowerMatrixView({
                       </div>
 
                       {task.time_slot_start && (
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary, #64748b)', display: 'flex', alignItems: 'center', gap: '0.25rem', paddingLeft: '1.4rem' }}>
+                        <div className="text-[11.5px] text-muted flex items-center gap-1 pl-6 tabular-nums">
                           <Clock size={11} /> {task.time_slot_start} {task.time_slot_end ? `- ${task.time_slot_end}` : ''}
                         </div>
                       )}
@@ -172,22 +153,7 @@ export default function EisenhowerMatrixView({
               <button
                 type="button"
                 onClick={() => onAddTaskInQuadrant(quad.id)}
-                style={{
-                  padding: '0.45rem',
-                  borderRadius: '6px',
-                  border: '1px dashed var(--border-light, #cbd5e1)',
-                  background: 'transparent',
-                  color: 'var(--text-secondary, #64748b)',
-                  fontSize: '0.75rem',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.3rem',
-                  marginTop: 'auto'
-                }}
-                onMouseEnter={(e) => { e.currentTarget.style.borderColor = quad.color; e.currentTarget.style.color = quad.color; }}
-                onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--border-light)'; e.currentTarget.style.color = 'var(--text-secondary)'; }}
+                className={`mt-auto p-2 rounded-lg border border-dashed border-line bg-transparent text-muted text-xs font-medium cursor-pointer flex items-center justify-center gap-1.5 transition ${quad.addHoverClass}`}
               >
                 <Plus size={13} /> Add to {quad.badge}
               </button>

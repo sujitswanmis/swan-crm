@@ -34,11 +34,11 @@ const PROCESS_ICONS = {
 };
 
 const CATEGORY_COLORS = {
-  SALES: { bg: '#eff6ff', text: '#1d4ed8', border: '#bfdbfe' },
-  TELEPHONY: { bg: '#faf5ff', text: '#7e22ce', border: '#e9d5ff' },
-  COMBO: { bg: '#fffbeb', text: '#b45309', border: '#fde68a' },
-  OPERATIONS: { bg: '#f0fdf4', text: '#15803d', border: '#bbf7d0' },
-  HR: { bg: '#fff1f2', text: '#be123c', border: '#fecdd3' }
+  SALES: 'bg-blue-500/12 text-blue-700 dark:text-blue-300 border border-solid border-blue-500/25',
+  TELEPHONY: 'bg-purple-500/12 text-purple-700 dark:text-purple-300 border border-solid border-purple-500/25',
+  COMBO: 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-solid border-amber-500/25',
+  OPERATIONS: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-solid border-emerald-500/25',
+  HR: 'bg-red-500/12 text-red-700 dark:text-red-300 border border-solid border-red-500/25'
 };
 
 export default function PlanPricingCalculator({
@@ -206,67 +206,38 @@ export default function PlanPricingCalculator({
   const presetSeats = [1, 5, 10, 25, 50, 100];
 
   return (
-    <div style={{ width: '100%' }}>
+    <div className="w-full min-w-0">
       {showHeading && (
-        <div style={{ marginBottom: '1.25rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
-            <Sparkles size={20} style={{ color: '#4f46e5' }} />
-            <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700, color: '#1e293b' }}>
-              Custom SaaS Plan & Pricing Calculator
+        <div className="mb-5">
+          <div className="flex items-center gap-2 mb-1">
+            <Sparkles size={20} className="text-accent shrink-0" />
+            <h3 className="m-0 text-lg font-bold text-ink">
+              Custom SaaS Plan &amp; Pricing Calculator
             </h3>
           </div>
-          <p style={{ margin: 0, fontSize: '0.86rem', color: '#64748b' }}>
+          <p className="m-0 text-[13.5px] text-muted">
             Select only the modules your organization requires. Scale, add seats, or upgrade anytime.
           </p>
         </div>
       )}
 
       {/* QUICK PRESET FILTERS */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '0.5rem',
-          marginBottom: '1rem',
-          paddingBottom: '0.75rem',
-          borderBottom: '1px solid #e2e8f0'
-        }}
-      >
-        <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#334155' }}>
+      <div className="flex items-center justify-between flex-wrap gap-2 mb-4 pb-3 border-0 border-b border-solid border-line">
+        <div className="text-[13.5px] font-semibold text-ink tabular-nums">
           Select Modules ({selectedProcesses.length} Selected):
         </div>
-        <div style={{ display: 'flex', gap: '0.4rem' }}>
+        <div className="flex flex-wrap gap-1.5">
           <button
             type="button"
             onClick={selectCoreCrm}
-            style={{
-              padding: '0.3rem 0.65rem',
-              fontSize: '0.75rem',
-              fontWeight: 600,
-              backgroundColor: '#e0e7ff',
-              color: '#4338ca',
-              border: 'none',
-              borderRadius: '6px',
-              cursor: 'pointer'
-            }}
+            className="px-2.5 py-1.5 text-xs font-semibold bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 border-0 rounded-md cursor-pointer transition-colors"
           >
             Core CRM (Calling+Leads)
           </button>
           <button
             type="button"
             onClick={selectAll}
-            style={{
-              padding: '0.3rem 0.65rem',
-              fontSize: '0.75rem',
-              fontWeight: 600,
-              backgroundColor: '#f1f5f9',
-              color: '#475569',
-              border: 'none',
-              borderRadius: '6px',
-              cursor: 'pointer'
-            }}
+            className="crm-saas-btn-secondary px-2.5 py-1.5 text-xs font-semibold text-muted border border-solid border-line rounded-md cursor-pointer"
           >
             All 8 Modules (Complete Suite)
           </button>
@@ -274,155 +245,89 @@ export default function PlanPricingCalculator({
       </div>
 
       {/* 8 PROCESSES GRID */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
-          gap: '0.75rem',
-          marginBottom: '1.5rem'
-        }}
-      >
+      <div className="grid gap-3 mb-5 grid-cols-[repeat(auto-fill,minmax(min(100%,240px),1fr))]">
         {catalog.map((proc) => {
           const isSelected = selectedProcesses.includes(proc.process_code);
           const IconComp = PROCESS_ICONS[proc.process_code] || Zap;
-          const catStyle = CATEGORY_COLORS[proc.category] || CATEGORY_COLORS.SALES;
+          const catBadgeClass = CATEGORY_COLORS[proc.category] || CATEGORY_COLORS.SALES;
 
           return (
-            <div
+            <button
+              type="button"
               key={proc.process_code}
+              aria-pressed={isSelected}
               onClick={() => toggleProcess(proc.process_code)}
-              style={{
-                border: isSelected ? '2px solid #4f46e5' : '1px solid #e2e8f0',
-                backgroundColor: isSelected ? '#f5f3ff' : '#ffffff',
-                borderRadius: '10px',
-                padding: '0.85rem',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                position: 'relative',
-                boxShadow: isSelected ? '0 4px 12px rgba(79, 70, 229, 0.1)' : '0 1px 3px rgba(0,0,0,0.03)'
-              }}
+              className={`crm-saas-card crm-saas-card-interactive relative flex flex-col justify-between min-w-0 p-4 cursor-pointer text-left text-ink border border-solid ${
+                isSelected
+                  ? 'border-accent bg-indigo-500/10 ring-1 ring-accent'
+                  : 'border-line'
+              }`}
             >
               <div>
-                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '0.4rem' }}>
+                <div className="flex items-start justify-between mb-1.5">
                   <div
-                    style={{
-                      width: '32px',
-                      height: '32px',
-                      borderRadius: '8px',
-                      backgroundColor: isSelected ? '#4f46e5' : '#f1f5f9',
-                      color: isSelected ? '#ffffff' : '#64748b',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center'
-                    }}
+                    className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+                      isSelected ? 'bg-accent text-white' : 'bg-raised text-muted'
+                    }`}
                   >
                     <IconComp size={18} />
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                    <span
-                      style={{
-                        fontSize: '0.65rem',
-                        fontWeight: 700,
-                        padding: '0.15rem 0.45rem',
-                        borderRadius: '4px',
-                        backgroundColor: catStyle.bg,
-                        color: catStyle.text,
-                        border: `1px solid ${catStyle.border}`
-                      }}
-                    >
+                  <div className="flex items-center gap-1.5">
+                    <span className={`text-[10.5px] font-bold px-2 py-0.5 rounded ${catBadgeClass}`}>
                       {proc.category}
                     </span>
                     <div
-                      style={{
-                        width: '18px',
-                        height: '18px',
-                        borderRadius: '5px',
-                        border: isSelected ? '2px solid #4f46e5' : '2px solid #cbd5e1',
-                        backgroundColor: isSelected ? '#4f46e5' : '#ffffff',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        color: '#ffffff'
-                      }}
+                      className={`w-[18px] h-[18px] rounded-[5px] border-2 border-solid flex items-center justify-center text-white transition-colors ${
+                        isSelected ? 'border-accent bg-accent' : 'border-line-strong bg-surface'
+                      }`}
                     >
                       {isSelected && <Check size={13} strokeWidth={3} />}
                     </div>
                   </div>
                 </div>
 
-                <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#1e293b', marginBottom: '0.2rem' }}>
+                <div className="font-bold text-sm text-ink mb-1">
                   {proc.display_name}
                 </div>
-                <div style={{ fontSize: '0.75rem', color: '#64748b', lineHeight: 1.35, marginBottom: '0.5rem' }}>
+                <div className="text-xs text-muted leading-snug mb-2">
                   {proc.description}
                 </div>
               </div>
 
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'baseline',
-                  justifyContent: 'space-between',
-                  paddingTop: '0.5rem',
-                  borderTop: '1px solid #f1f5f9'
-                }}
-              >
-                <div style={{ fontSize: '0.72rem', color: '#64748b' }}>Per User / Month:</div>
-                <div style={{ fontSize: '1rem', fontWeight: 800, color: '#0f172a' }}>
+              <div className="flex items-baseline justify-between pt-2 border-0 border-t border-solid border-line">
+                <div className="text-[11.5px] text-muted">Per User / Month:</div>
+                <div className="text-base font-extrabold text-ink tabular-nums">
                   ₹{proc.monthly_rate_per_user}
                 </div>
               </div>
-            </div>
+            </button>
           );
         })}
       </div>
 
       {/* USER SEATS & BILLING CYCLES ROW */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-          gap: '1rem',
-          marginBottom: '1.5rem',
-          backgroundColor: '#f8fafc',
-          padding: '1.25rem',
-          borderRadius: '12px',
-          border: '1px solid #e2e8f0'
-        }}
-      >
+      <div className="grid gap-4 mb-5 p-4 bg-raised border border-solid border-line rounded-xl grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))]">
         {/* SEATS SELECTOR */}
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.4rem' }}>
-            <Users size={16} style={{ color: '#4f46e5' }} />
-            <label style={{ fontSize: '0.88rem', fontWeight: 700, color: '#1e293b' }}>
+          <div className="flex items-center gap-1.5 mb-1">
+            <Users size={16} className="text-accent shrink-0" />
+            <label className="text-sm font-bold text-ink">
               Number of User Seats:
             </label>
           </div>
-          <p style={{ margin: 0, fontSize: '0.75rem', color: '#64748b', marginBottom: '0.65rem' }}>
+          <p className="m-0 mb-2.5 text-xs text-muted">
             Total team members who will access the CRM
           </p>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.6rem' }}>
+          <div className="flex items-center gap-2 mb-2.5">
             <button
               type="button"
               onClick={() => setSeatCount((prev) => Math.max(1, prev - 1))}
               disabled={seatCount <= 1}
-              style={{
-                width: '36px',
-                height: '36px',
-                borderRadius: '8px',
-                border: '1px solid #cbd5e1',
-                backgroundColor: '#ffffff',
-                cursor: seatCount <= 1 ? 'not-allowed' : 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontWeight: 700
-              }}
+              className={`crm-saas-btn-secondary w-9 h-9 rounded-lg border border-solid border-line-strong flex items-center justify-center font-bold ${
+                seatCount <= 1 ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
+              }`}
             >
               <Minus size={15} />
             </button>
@@ -433,55 +338,30 @@ export default function PlanPricingCalculator({
               max={10000}
               value={seatCount}
               onChange={(e) => setSeatCount(e.target.value === '' ? '' : Number(e.target.value))}
-              style={{
-                width: '80px',
-                height: '36px',
-                textAlign: 'center',
-                fontSize: '1.1rem',
-                fontWeight: 700,
-                borderRadius: '8px',
-                border: '1px solid #cbd5e1',
-                backgroundColor: '#ffffff'
-              }}
+              className="crm-saas-input w-20 h-9 text-center text-lg font-bold tabular-nums border border-solid border-line-strong"
             />
 
             <button
               type="button"
               onClick={() => setSeatCount((prev) => prev + 1)}
-              style={{
-                width: '36px',
-                height: '36px',
-                borderRadius: '8px',
-                border: '1px solid #cbd5e1',
-                backgroundColor: '#ffffff',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontWeight: 700
-              }}
+              className="crm-saas-btn-secondary w-9 h-9 rounded-lg border border-solid border-line-strong cursor-pointer flex items-center justify-center font-bold"
             >
               <Plus size={15} />
             </button>
-            <span style={{ fontSize: '0.85rem', fontWeight: 600, color: '#475569' }}>Users</span>
+            <span className="text-[13.5px] font-semibold text-muted">Users</span>
           </div>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
+          <div className="flex flex-wrap gap-1.5">
             {presetSeats.map((cnt) => (
               <button
                 key={cnt}
                 type="button"
                 onClick={() => setSeatCount(cnt)}
-                style={{
-                  padding: '0.2rem 0.55rem',
-                  fontSize: '0.75rem',
-                  fontWeight: seatCount === cnt ? 700 : 500,
-                  backgroundColor: seatCount === cnt ? '#4f46e5' : '#ffffff',
-                  color: seatCount === cnt ? '#ffffff' : '#475569',
-                  border: `1px solid ${seatCount === cnt ? '#4f46e5' : '#cbd5e1'}`,
-                  borderRadius: '6px',
-                  cursor: 'pointer'
-                }}
+                className={`px-2 py-1 text-xs rounded-md border border-solid cursor-pointer tabular-nums transition-colors ${
+                  seatCount === cnt
+                    ? 'font-bold bg-accent text-white border-accent'
+                    : 'font-medium bg-surface text-muted border-line-strong hover:text-ink'
+                }`}
               >
                 {cnt} {cnt === 1 ? 'Seat' : 'Seats'}
               </button>
@@ -491,159 +371,118 @@ export default function PlanPricingCalculator({
 
         {/* BILLING CYCLE SELECTOR */}
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.4rem' }}>
-            <Calendar size={16} style={{ color: '#4f46e5' }} />
-            <label style={{ fontSize: '0.88rem', fontWeight: 700, color: '#1e293b' }}>
-              Billing Cycle & Term:
+          <div className="flex items-center gap-1.5 mb-1">
+            <Calendar size={16} className="text-accent shrink-0" />
+            <label className="text-sm font-bold text-ink">
+              Billing Cycle &amp; Term:
             </label>
           </div>
-          <p style={{ margin: 0, fontSize: '0.75rem', color: '#64748b', marginBottom: '0.65rem' }}>
+          <p className="m-0 mb-2.5 text-xs text-muted">
             Longer commitments receive higher discounts
           </p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.45rem' }}>
+          <div className="grid grid-cols-2 gap-2">
             {cycles.map((cyc) => {
               const isSelected = selectedCycle === cyc.cycle_code;
               const hasDiscount = Number(cyc.discount_percent) > 0;
               return (
-                <div
+                <button
+                  type="button"
                   key={cyc.cycle_code}
                   onClick={() => setSelectedCycle(cyc.cycle_code)}
-                  style={{
-                    border: isSelected ? '2px solid #4f46e5' : '1px solid #cbd5e1',
-                    backgroundColor: isSelected ? '#ffffff' : '#f1f5f9',
-                    borderRadius: '8px',
-                    padding: '0.55rem 0.75rem',
-                    cursor: 'pointer',
-                    position: 'relative'
-                  }}
+                  className={`rounded-lg px-3 py-2 cursor-pointer relative text-left transition-colors border-solid ${
+                    isSelected
+                      ? 'border-2 border-accent bg-surface shadow-xs'
+                      : 'border border-line-strong bg-canvas hover:bg-surface'
+                  }`}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <span style={{ fontSize: '0.82rem', fontWeight: isSelected ? 700 : 600, color: '#1e293b' }}>
+                  <div className="flex items-center justify-between gap-1">
+                    <span className={`text-[13px] text-ink ${isSelected ? 'font-bold' : 'font-semibold'}`}>
                        {cyc.display_name}
                     </span>
                     {hasDiscount && (
-                      <span
-                        style={{
-                          fontSize: '0.68rem',
-                          fontWeight: 700,
-                          backgroundColor: '#dcfce7',
-                          color: '#15803d',
-                          padding: '0.1rem 0.35rem',
-                          borderRadius: '4px'
-                        }}
-                      >
+                      <span className="text-[11px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-solid border-emerald-500/25 px-1.5 py-0.5 rounded tabular-nums">
                         {cyc.discount_percent}% OFF
                       </span>
                     )}
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
         </div>
       </div>
 
-      {pricingError && <div role="alert" style={{color:'#b91c1c',padding:'0.75rem'}}>{pricingError}</div>}
+      {pricingError && (
+        <div role="alert" className="text-red-600 dark:text-red-400 bg-red-500/10 border border-solid border-red-500/25 rounded-lg p-3 mb-3 text-sm font-medium">
+          {pricingError}
+        </div>
+      )}
       {/* PRICE SUMMARY CARD */}
-      <div
-        style={{
-          background: 'linear-gradient(135deg, #1e1b4b 0%, #312e81 100%)',
-          color: '#ffffff',
-          borderRadius: '14px',
-          padding: '1.35rem 1.5rem',
-          boxShadow: '0 8px 24px rgba(49, 46, 129, 0.25)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '1rem'
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '1rem',
-            borderBottom: '1px solid rgba(255,255,255,0.15)',
-            paddingBottom: '1rem'
-          }}
-        >
+      <div className="bg-gradient-to-br from-indigo-950 to-indigo-900 text-white rounded-2xl p-5 sm:px-6 shadow-[0_8px_24px_rgba(49,46,129,0.25)] flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-0 border-b border-solid border-white/15 pb-4">
           <div>
-            <div style={{ fontSize: '0.8rem', color: '#c7d2fe', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-              Plan Pricing Summary & Agreed Deal Total
+            <div className="text-xs text-indigo-200 uppercase tracking-wider font-medium">
+              Plan Pricing Summary &amp; Agreed Deal Total
             </div>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem', marginTop: '0.2rem' }}>
-              <span style={{ fontSize: '2.1rem', fontWeight: 800 }}>₹{finalAgreedAmount.toLocaleString('en-IN')}</span>
-              <span style={{ fontSize: '0.9rem', color: '#a5b4fc' }}>
+            <div className="flex items-baseline gap-2 mt-1 flex-wrap">
+              <span className="text-3xl sm:text-[2.1rem] font-extrabold tabular-nums">₹{finalAgreedAmount.toLocaleString('en-IN')}</span>
+              <span className="text-sm text-indigo-300 tabular-nums">
                 / {activeCycle.display_name} ({seatCount} Users)
               </span>
             </div>
           </div>
 
-          <div style={{ textAlign: 'right' }}>
-            <div style={{ fontSize: '0.78rem', color: '#c7d2fe' }}>Effective Rate Per User:</div>
-            <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#34d399' }}>
+          <div className="text-right">
+            <div className="text-xs text-indigo-200">Effective Rate Per User:</div>
+            <div className="text-xl font-bold text-emerald-400 tabular-nums">
               ₹{effectiveMonthlyPerSeat} / mo
             </div>
           </div>
         </div>
 
         {/* MATH BREAKDOWN */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
-            gap: '0.75rem',
-            fontSize: '0.8rem',
-            color: '#e0e7ff'
-          }}
-        >
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,140px),1fr))] gap-3 text-xs text-indigo-100">
           <div>
-            <span style={{ opacity: 0.75 }}>Selected Module Rate:</span>
-            <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>₹{ratePerSeatMonthly} / user / mo</div>
+            <span className="opacity-75">Selected Module Rate:</span>
+            <div className="font-bold text-[15px] tabular-nums">₹{ratePerSeatMonthly} / user / mo</div>
           </div>
           <div>
-            <span style={{ opacity: 0.75 }}>Gross Amount (MRP):</span>
-            <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>₹{grossTotal.toLocaleString('en-IN')}</div>
+            <span className="opacity-75">Gross Amount (MRP):</span>
+            <div className="font-bold text-[15px] tabular-nums">₹{grossTotal.toLocaleString('en-IN')}</div>
           </div>
           <div>
-            <span style={{ opacity: 0.75 }}>Effective Discount ({effectiveDiscountPercent}%):</span>
-            <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#86efac' }}>
+            <span className="opacity-75 tabular-nums">Effective Discount ({effectiveDiscountPercent}%):</span>
+            <div className="font-bold text-[15px] text-emerald-300 tabular-nums">
               - ₹{Math.max(0, grossTotal - finalAgreedAmount).toLocaleString('en-IN')}
             </div>
           </div>
           <div>
-            <span style={{ opacity: 0.75 }}>Final Agreed Deal:</span>
-            <div style={{ fontWeight: 800, fontSize: '0.95rem', color: '#34d399' }}>
+            <span className="opacity-75">Final Agreed Deal:</span>
+            <div className="font-extrabold text-[15px] text-emerald-400 tabular-nums">
               ₹{finalAgreedAmount.toLocaleString('en-IN')}
             </div>
           </div>
         </div>
 
         {/* NEGOTIATED DEAL & CUSTOM PRICING INPUTS */}
-        <div style={{
-          background: 'rgba(255, 255, 255, 0.08)',
-          border: '1px solid rgba(255, 255, 255, 0.22)',
-          borderRadius: '10px',
-          padding: '0.9rem 1rem'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.6rem', color: '#fef08a', fontWeight: 700, fontSize: '0.88rem' }}>
-            <Sparkles size={15} /> 🤝 Negotiated Deal & Final Agreed Pricing (डील की तय कीमत)
+        <div className="bg-white/10 border border-solid border-white/20 rounded-xl p-4">
+          <div className="flex items-center gap-1.5 mb-2.5 text-amber-200 font-bold text-sm">
+            <Sparkles size={15} /> 🤝 Negotiated Deal &amp; Final Agreed Pricing (डील की तय कीमत)
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem' }}>
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-3">
             <div>
-              <label style={{ display: 'block', fontSize: '0.75rem', color: '#c7d2fe', marginBottom: '0.25rem' }}>
+              <label className="block text-xs text-indigo-200 mb-1">
                 Catalog / Plan Price (MRP)
               </label>
-              <div style={{ fontSize: '1.05rem', fontWeight: 700, color: '#ffffff', padding: '0.35rem 0' }}>
+              <div className="text-base font-bold text-white py-1.5 tabular-nums">
                 ₹{grossTotal.toLocaleString('en-IN')}
               </div>
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '0.75rem', color: '#c7d2fe', marginBottom: '0.25rem' }}>
+              <label className="block text-xs text-indigo-200 mb-1">
                 Negotiated Discount (%):
               </label>
               <input
@@ -657,21 +496,12 @@ export default function PlanPricingCalculator({
                   setCustomDiscount(val);
                   setCustomDealPrice('');
                 }}
-                style={{
-                  width: '100%',
-                  padding: '0.45rem 0.65rem',
-                  borderRadius: '6px',
-                  border: '1px solid rgba(255,255,255,0.3)',
-                  background: 'rgba(255,255,255,0.15)',
-                  color: '#ffffff',
-                  fontWeight: 700,
-                  fontSize: '0.9rem'
-                }}
+                className="crm-saas-input w-full px-2.5 py-2 border border-solid border-white/30 bg-white/15 text-white placeholder:text-indigo-200/70 font-bold text-sm tabular-nums"
               />
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '0.75rem', color: '#86efac', fontWeight: 700, marginBottom: '0.25rem' }}>
+              <label className="block text-xs text-emerald-300 font-bold mb-1">
                 Actual Agreed Deal Price (₹ Final):
               </label>
               <input
@@ -682,22 +512,13 @@ export default function PlanPricingCalculator({
                 onChange={(e) => {
                   setCustomDealPrice(e.target.value);
                 }}
-                style={{
-                  width: '100%',
-                  padding: '0.45rem 0.65rem',
-                  borderRadius: '6px',
-                  border: '1.5px solid #34d399',
-                  background: 'rgba(0,0,0,0.25)',
-                  color: '#34d399',
-                  fontWeight: 800,
-                  fontSize: '1rem'
-                }}
+                className="crm-saas-input w-full px-2.5 py-2 border border-solid border-emerald-400 bg-black/25 text-emerald-300 placeholder:text-emerald-300/60 font-extrabold text-base tabular-nums"
               />
             </div>
           </div>
 
-          <div style={{ marginTop: '0.6rem' }}>
-            <label style={{ display: 'block', fontSize: '0.72rem', color: '#c7d2fe', marginBottom: '0.2rem' }}>
+          <div className="mt-2.5">
+            <label className="block text-[11.5px] text-indigo-200 mb-1">
               Deal Notes / Remarks (Kitna me deal close hua tha):
             </label>
             <input
@@ -705,39 +526,20 @@ export default function PlanPricingCalculator({
               placeholder="e.g. Special yearly deal agreed by management"
               value={dealNotes}
               onChange={(e) => setDealNotes(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '0.4rem 0.65rem',
-                borderRadius: '6px',
-                border: '1px solid rgba(255,255,255,0.25)',
-                background: 'rgba(255,255,255,0.1)',
-                color: '#ffffff',
-                fontSize: '0.8rem'
-              }}
+              className="crm-saas-input w-full px-2.5 py-1.5 border border-solid border-white/25 bg-white/10 text-white placeholder:text-indigo-200/60 text-xs"
             />
           </div>
         </div>
 
         {/* TELECOM EXCLUSION NOTICE */}
-        <div
-          style={{
-            fontSize: '0.74rem',
-            color: '#c7d2fe',
-            backgroundColor: 'rgba(255,255,255,0.08)',
-            padding: '0.55rem 0.85rem',
-            borderRadius: '8px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem'
-          }}
-        >
-          <ShieldCheck size={16} style={{ color: '#38bdf8', flexShrink: 0 }} />
+        <div className="text-xs text-indigo-200 bg-white/10 px-3.5 py-2 rounded-lg flex items-center gap-2">
+          <ShieldCheck size={16} className="text-sky-400 shrink-0" />
           <span>
-            <strong>Note:</strong> Includes software & WebRTC platform license. Cloud telephony carrier minute charges are billed separately.
+            <strong>Note:</strong> Includes software &amp; WebRTC platform license. Cloud telephony carrier minute charges are billed separately.
           </span>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.35rem', flexWrap: 'wrap' }}>
+        <div className="flex gap-3 mt-1 flex-wrap">
           {onSaveDraft && (
             <button
               type="button"
@@ -764,19 +566,7 @@ export default function PlanPricingCalculator({
                   }
                 });
               }}
-              style={{
-                flex: 1,
-                minWidth: '160px',
-                padding: '0.85rem',
-                backgroundColor: 'rgba(255,255,255,0.12)',
-                color: '#ffffff',
-                border: '1px solid rgba(255,255,255,0.3)',
-                borderRadius: '9px',
-                fontSize: '0.95rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-                transition: 'all 0.15s ease'
-              }}
+              className="flex-1 min-w-[160px] py-3.5 px-4 bg-white/12 hover:bg-white/20 text-white border border-solid border-white/30 rounded-lg text-[15px] font-semibold cursor-pointer transition-colors"
             >
               {draftButtonText}
             </button>
@@ -808,19 +598,9 @@ export default function PlanPricingCalculator({
                   }
                 });
               }}
-              style={{
-                flex: onSaveDraft ? 1.5 : 1,
-                minWidth: '200px',
-                padding: '0.85rem',
-                backgroundColor: '#4f46e5',
-                color: '#ffffff',
-                border: '1px solid rgba(255,255,255,0.3)',
-                borderRadius: '9px',
-                fontSize: '1rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-                transition: 'all 0.15s ease'
-              }}
+              className={`crm-saas-btn-primary min-w-[200px] py-3.5 px-4 border-0 text-base font-bold cursor-pointer ${
+                onSaveDraft ? 'flex-[1.5]' : 'flex-1'
+              }`}
             >
               {proceedButtonText}
             </button>

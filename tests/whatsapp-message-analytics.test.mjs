@@ -624,7 +624,7 @@ test('table pagination resets on changed filters and sizes while retaining full 
   assert.equal(pagination().totalRecords, 200);
 });
 
-test('all four analytics tables fill their card with proportional columns and retain a scrollable minimum', () => {
+test('all four analytics tables fill the card with a flexible final column and scroll at the saved minimum', () => {
   const tables = [];
   for (const id of logConfig.WHATSAPP_LOG_VIEW_IDS) {
     const dashboard = hookHarness('src/components/WhatsappMessageLogsDashboard.jsx', dashboardDependencies, { ...dashboardProps, allowedViews: [id] });
@@ -639,14 +639,19 @@ test('all four analytics tables fill their card with proportional columns and re
     const total = props.columns.reduce((sum, column) => sum + column.width, 0);
     assert.equal(element.props.style.width, '100%', props.id);
     assert.equal(element.props.style.minWidth, total, props.id);
-    assert.ok(Math.abs(columns.reduce((sum, column) => sum + parseFloat(column.props.style.width), 0) - 100) < 0.00001);
-    for (const [index, column] of columns.entries()) {
-      const share = parseFloat(column.props.style.width) / 100;
-      assert.ok(Math.abs(share - props.columns[index].width / total) < 0.00001);
-      // Wide cards grow every column; narrow cards scroll at the saved footprint.
-      assert.ok(Math.max(total, 2200) * share >= props.columns[index].width);
-      assert.ok(Math.abs(Math.max(total, 320) * share - props.columns[index].width) < 0.00001);
+    assert.equal(element.props.style.tableLayout, 'fixed');
+    assert.equal(columns.length, props.columns.length);
+    const headers = nodes(element).filter(node => node.type === 'th');
+    assert.equal(headers.length, columns.length);
+    for (const [index, col] of columns.entries()) {
+      const last = index === columns.length - 1;
+      assert.equal(col.props.style.width, last ? undefined : props.columns[index].width);
+      const handles = nodes(headers[index]).filter(node => node.type === commonDependencies['@/utils/tableColumnResize'].ColumnResizer);
+      assert.equal(handles.length, last ? 0 : 1);
+      if (!last) assert.equal(handles[0].props.colKey, props.columns[index].id);
     }
+    const fixed = columns.slice(0, -1).reduce((sum, column) => sum + column.props.style.width, 0);
+    assert.equal(total - fixed, props.columns.at(-1).width);
     assert.match(tree.props.className, /wa-log-table-card/);
     assert.ok(nodes(tree).some(node => node.props.className?.includes('wa-log-table-scroll')));
   }
@@ -666,11 +671,12 @@ test('saved sizing excludes obsolete columns, enforces minima and preserves ever
   }, props);
   let tree = harness.render();
   const table = () => nodes(tree).find(node => node.type === 'table');
-  const shares = () => nodes(table()).filter(node => node.type === 'col').map(node => node.props.style.width);
+  const widths = () => nodes(table()).filter(node => node.type === 'col').map(node => node.props.style.width);
   assert.equal(table().props.style.minWidth, 600);
-  assert.deepEqual(shares(), ['75%', '25%']);
+  assert.deepEqual(widths(), [450, undefined]);
   const handles = nodes(tree).filter(node => node.type === Resizer);
-  assert.equal(handles.length, 2);
+  assert.equal(handles.length, 1);
+  assert.equal(handles[0].props.colKey, 'name');
   for (const handle of handles) {
     assert.equal(handle.props.onResizeStart, start);
     assert.equal(handle.props.onReset, reset);
@@ -682,7 +688,7 @@ test('saved sizing excludes obsolete columns, enforces minima and preserves ever
   assert.equal(table().props.style.minWidth, 310);
   saved = { name: Infinity, sent: 'invalid' }; tree = harness.render();
   assert.equal(table().props.style.minWidth, 315);
-  assert.ok(shares().every(share => Number.isFinite(parseFloat(share))));
+  assert.deepEqual(widths(), [240, undefined]);
 });
 
 test('new views default deny, managers cannot inherit them, and explicit legacy raw grants remain compatible', () => {

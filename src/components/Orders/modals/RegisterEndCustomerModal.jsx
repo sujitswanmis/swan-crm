@@ -82,6 +82,7 @@ async function compressFileUnder100Kb(file) {
 }
 
 export default function RegisterEndCustomerModal({
+  salesStyles,
   isOpen,
   onClose,
   onSuccess,
@@ -450,106 +451,50 @@ export default function RegisterEndCustomerModal({
   };
 
   return (
-    <div style={{
-      position: 'fixed',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      backgroundColor: 'rgba(0, 0, 0, 0.75)',
-      zIndex: 9999,
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: '1rem',
-      backdropFilter: 'blur(3px)'
-    }}>
-      <div style={{
-        backgroundColor: 'var(--bg-surface, #1e293b)',
-        border: '1px solid var(--border-light, #334155)',
-        borderRadius: '14px',
-        width: '100%',
-        maxWidth: '850px',
-        maxHeight: '92vh',
-        display: 'flex',
-        flexDirection: 'column',
-        boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
-        overflow: 'hidden'
-      }}>
+    <div className={salesStyles?.backdrop || 'crm-saas-modal-backdrop z-[9999]'}>
+      <div className={salesStyles ? `crm-saas-modal ${salesStyles.dialog} w-full max-w-[850px] max-h-[92vh] flex flex-col overflow-hidden` : 'crm-saas-modal w-full max-w-[850px] max-h-[92vh] flex flex-col overflow-hidden'}>
         {/* Header */}
-        <div style={{
-          padding: '1rem 1.25rem',
-          borderBottom: '1px solid var(--border-light, #334155)',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          background: 'var(--bg-primary, #0f172a)'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-            <div style={{
-              width: '36px',
-              height: '36px',
-              borderRadius: '8px',
-              background: 'rgba(59, 130, 246, 0.15)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#3b82f6'
-            }}>
+        <div className="px-5 py-4 border-0 border-b border-solid border-line flex justify-between items-center bg-raised">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-lg bg-blue-500/15 flex items-center justify-center text-blue-500 shrink-0">
               <User size={20} />
             </div>
             <div>
-              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary, #f8fafc)' }}>
+              <h3 className="m-0 text-[1.05rem] font-extrabold text-ink">
                 Register New End Customer (Consumer)
               </h3>
-              <p style={{ margin: 0, fontSize: '0.74rem', color: 'var(--text-secondary, #94a3b8)' }}>
+              <p className="m-0 text-[0.74rem] text-muted">
                 Retail machine buyer registration &amp; parent dealer mapping
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: 'var(--text-secondary, #94a3b8)',
-              cursor: 'pointer',
-              padding: '0.35rem',
-              borderRadius: '6px'
-            }}
+            className="bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-1.5 rounded-lg hover:bg-surface transition-colors"
           >
             <X size={20} />
           </button>
         </div>
 
         {/* Scrollable Form Body */}
-        <form onSubmit={handleSubmit} style={{ overflowY: 'auto', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+        <form className={salesStyles?.customerForm ? `${salesStyles.customerForm} overflow-y-auto p-5 flex flex-col gap-5` : 'overflow-y-auto p-5 flex flex-col gap-5'} onSubmit={handleSubmit}>
           {errorMsg && (
-            <div style={{
-              padding: '0.75rem 1rem',
-              borderRadius: '8px',
-              background: 'rgba(239, 68, 68, 0.15)',
-              border: '1px solid rgba(239, 68, 68, 0.3)',
-              color: '#ef4444',
-              fontSize: '0.82rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem'
-            }}>
+            <div className="px-4 py-3 rounded-lg bg-red-500/15 border border-solid border-red-500/30 text-red-500 text-[0.82rem] flex items-center gap-2">
               <AlertCircle size={16} />
               <span>{errorMsg}</span>
             </div>
           )}
 
           {/* BLOCK 1: Basic Identity & Contact */}
-          <div style={{ background: 'var(--bg-primary, #0f172a)', padding: '1rem', borderRadius: '10px', border: '1px solid var(--border-light, #334155)' }}>
-            <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#38bdf8', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+          <div className={salesStyles?.formSection ? `${salesStyles.formSection} bg-raised p-4 rounded-[10px] border border-solid border-line` : 'bg-raised p-4 rounded-[10px] border border-solid border-line'}>
+            <div className="text-[0.84rem] font-bold text-sky-500 mb-3 flex items-center gap-1.5">
               <User size={15} />
               <span>1. 👤 Basic Identity &amp; Contact (Pehchaan &amp; Sampark)</span>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.75rem' }}>
-              <div style={{ gridColumn: '1 / -1', maxWidth: '350px', width: '100%' }}>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3">
+              <div className="col-span-full max-w-[350px] w-full">
                 <UniversalBranchSelect
                   label="Company Name"
                   required
@@ -567,8 +512,8 @@ export default function RegisterEndCustomerModal({
                 />
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
-                  Customer Full Name <span style={{ color: '#ef4444' }}>*</span>
+                <label className="block text-[0.74rem] font-semibold text-muted mb-1">
+                  Customer Full Name <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="text"
@@ -576,13 +521,13 @@ export default function RegisterEndCustomerModal({
                   placeholder="e.g. Ramesh Singh"
                   value={formData.full_name}
                   onChange={e => setFormData({ ...formData, full_name: e.target.value })}
-                  style={{ width: '100%', padding: '0.5rem 0.65rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '6px', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                  className="crm-saas-input w-full px-2.5 py-2 border border-solid border-line-strong text-[0.82rem]"
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
-                  Mobile 1 (Primary for OTP &amp; WhatsApp) <span style={{ color: '#ef4444' }}>*</span>
+                <label className="block text-[0.74rem] font-semibold text-muted mb-1">
+                  Mobile 1 (Primary for OTP &amp; WhatsApp) <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="tel"
@@ -591,12 +536,12 @@ export default function RegisterEndCustomerModal({
                   placeholder="10-digit mobile number"
                   value={formData.mobile_1}
                   onChange={e => setFormData({ ...formData, mobile_1: e.target.value.replace(/\D/g, '') })}
-                  style={{ width: '100%', padding: '0.5rem 0.65rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '6px', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                  className="crm-saas-input w-full px-2.5 py-2 border border-solid border-line-strong text-[0.82rem] tabular-nums"
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                <label className="block text-[0.74rem] font-semibold text-muted mb-1">
                   Mobile 2
                 </label>
                 <input
@@ -605,12 +550,12 @@ export default function RegisterEndCustomerModal({
                   placeholder="Secondary mobile"
                   value={formData.mobile_2}
                   onChange={e => setFormData({ ...formData, mobile_2: e.target.value.replace(/\D/g, '') })}
-                  style={{ width: '100%', padding: '0.5rem 0.65rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '6px', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                  className="crm-saas-input w-full px-2.5 py-2 border border-solid border-line-strong text-[0.82rem] tabular-nums"
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                <label className="block text-[0.74rem] font-semibold text-muted mb-1">
                   Alternate Mobile 1
                 </label>
                 <input
@@ -619,12 +564,12 @@ export default function RegisterEndCustomerModal({
                   placeholder="Alt mobile 1"
                   value={formData.alternate_mobile_1}
                   onChange={e => setFormData({ ...formData, alternate_mobile_1: e.target.value.replace(/\D/g, '') })}
-                  style={{ width: '100%', padding: '0.5rem 0.65rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '6px', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                  className="crm-saas-input w-full px-2.5 py-2 border border-solid border-line-strong text-[0.82rem] tabular-nums"
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                <label className="block text-[0.74rem] font-semibold text-muted mb-1">
                   Alternate Mobile 2
                 </label>
                 <input
@@ -633,12 +578,12 @@ export default function RegisterEndCustomerModal({
                   placeholder="Alt mobile 2"
                   value={formData.alternate_mobile_2}
                   onChange={e => setFormData({ ...formData, alternate_mobile_2: e.target.value.replace(/\D/g, '') })}
-                  style={{ width: '100%', padding: '0.5rem 0.65rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '6px', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                  className="crm-saas-input w-full px-2.5 py-2 border border-solid border-line-strong text-[0.82rem] tabular-nums"
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                <label className="block text-[0.74rem] font-semibold text-muted mb-1">
                   Email ID 1
                 </label>
                 <input
@@ -646,12 +591,12 @@ export default function RegisterEndCustomerModal({
                   placeholder="e.g. customer@gmail.com"
                   value={formData.email_1}
                   onChange={e => setFormData({ ...formData, email_1: e.target.value })}
-                  style={{ width: '100%', padding: '0.5rem 0.65rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '6px', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                  className="crm-saas-input w-full px-2.5 py-2 border border-solid border-line-strong text-[0.82rem]"
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                <label className="block text-[0.74rem] font-semibold text-muted mb-1">
                   Alternate Email ID 1
                 </label>
                 <input
@@ -659,18 +604,18 @@ export default function RegisterEndCustomerModal({
                   placeholder="Alternate email"
                   value={formData.alternate_email_1}
                   onChange={e => setFormData({ ...formData, alternate_email_1: e.target.value })}
-                  style={{ width: '100%', padding: '0.5rem 0.65rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '6px', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                  className="crm-saas-input w-full px-2.5 py-2 border border-solid border-line-strong text-[0.82rem]"
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                <label className="block text-[0.74rem] font-semibold text-muted mb-1">
                   State Name (Location Master)
                 </label>
                 <select
                   value={formData.state_name}
                   onChange={e => handleStateChange(e.target.value)}
-                  style={{ width: '100%', padding: '0.5rem 0.65rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '6px', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                  className="crm-saas-input w-full px-2.5 py-2 border border-solid border-line-strong text-[0.82rem]"
                 >
                   {statesList.map(st => (
                     <option key={st} value={st}>{st}</option>
@@ -679,13 +624,13 @@ export default function RegisterEndCustomerModal({
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                <label className="block text-[0.74rem] font-semibold text-muted mb-1">
                   District Name
                 </label>
                 <select
                   value={formData.district_name}
                   onChange={e => setFormData({ ...formData, district_name: e.target.value })}
-                  style={{ width: '100%', padding: '0.5rem 0.65rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '6px', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                  className="crm-saas-input w-full px-2.5 py-2 border border-solid border-line-strong text-[0.82rem]"
                 >
                   {districtsList.map(dst => (
                     <option key={dst} value={dst}>{dst}</option>
@@ -694,7 +639,7 @@ export default function RegisterEndCustomerModal({
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                <label className="block text-[0.74rem] font-semibold text-muted mb-1">
                   PIN Code
                 </label>
                 <input
@@ -703,12 +648,12 @@ export default function RegisterEndCustomerModal({
                   placeholder="6-digit PIN"
                   value={formData.pin_code}
                   onChange={e => setFormData({ ...formData, pin_code: e.target.value.replace(/\D/g, '') })}
-                  style={{ width: '100%', padding: '0.5rem 0.65rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '6px', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                  className="crm-saas-input w-full px-2.5 py-2 border border-solid border-line-strong text-[0.82rem] tabular-nums"
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                <label className="block text-[0.74rem] font-semibold text-muted mb-1">
                   Landmark
                 </label>
                 <input
@@ -716,12 +661,12 @@ export default function RegisterEndCustomerModal({
                   placeholder="Near Water Tank / Temple"
                   value={formData.landmark}
                   onChange={e => setFormData({ ...formData, landmark: e.target.value })}
-                  style={{ width: '100%', padding: '0.5rem 0.65rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '6px', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                  className="crm-saas-input w-full px-2.5 py-2 border border-solid border-line-strong text-[0.82rem]"
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                <label className="block text-[0.74rem] font-semibold text-muted mb-1">
                   Block / Area Name
                 </label>
                 <input
@@ -729,12 +674,12 @@ export default function RegisterEndCustomerModal({
                   placeholder="Tehsil or Block"
                   value={formData.block_area_name}
                   onChange={e => setFormData({ ...formData, block_area_name: e.target.value })}
-                  style={{ width: '100%', padding: '0.5rem 0.65rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '6px', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                  className="crm-saas-input w-full px-2.5 py-2 border border-solid border-line-strong text-[0.82rem]"
                 />
               </div>
 
-              <div style={{ gridColumn: '1 / -1' }}>
-                <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+              <div className="col-span-full">
+                <label className="block text-[0.74rem] font-semibold text-muted mb-1">
                   Full Village / Delivery Address
                 </label>
                 <textarea
@@ -742,26 +687,26 @@ export default function RegisterEndCustomerModal({
                   placeholder="Complete village address with house/farm reference for technician"
                   value={formData.full_address}
                   onChange={e => setFormData({ ...formData, full_address: e.target.value })}
-                  style={{ width: '100%', padding: '0.5rem 0.65rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '6px', color: 'var(--text-primary)', fontSize: '0.82rem', resize: 'vertical' }}
+                  className="crm-saas-input w-full px-2.5 py-2 border border-solid border-line-strong text-[0.82rem] resize-y"
                 />
               </div>
             </div>
           </div>
 
           {/* BLOCK 2: Dealer Mapping & Document Upload */}
-          <div style={{ background: 'var(--bg-primary, #0f172a)', padding: '1rem', borderRadius: '10px', border: '1px solid var(--border-light, #334155)' }}>
-            <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#fbbf24', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+          <div className={salesStyles?.formSection ? `${salesStyles.formSection} bg-raised p-4 rounded-[10px] border border-solid border-line` : 'bg-raised p-4 rounded-[10px] border border-solid border-line'}>
+            <div className="text-[0.84rem] font-bold text-amber-500 mb-3 flex items-center gap-1.5">
               <Building2 size={15} />
               <span>2. 🏪 Dealer Mapping &amp; Product Details</span>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.75rem' }}>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3">
               {/* Linked Dealer Search */}
-              <div style={{ position: 'relative', gridColumn: '1 / -1' }}>
-                <label htmlFor="linked-dealer-input" style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+              <div className="relative col-span-full">
+                <label htmlFor="linked-dealer-input" className="block text-[0.74rem] font-semibold text-muted mb-1">
                   Linked Dealer / Distributor (Party Master search)
                 </label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <div className="flex items-center gap-2">
                   <input
                     id="linked-dealer-input"
                     ref={dealerInputRef}
@@ -778,7 +723,7 @@ export default function RegisterEndCustomerModal({
                     onFocus={() => {
                       if (formData.our_company && !formData.linked_party_id) setShowDealerDropdown(true);
                     }}
-                    style={{ width: '100%', minWidth: 0, flex: 1, padding: '0.5rem 0.65rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '6px', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                    className="crm-saas-input w-full min-w-0 flex-1 px-2.5 py-2 border border-solid border-line-strong text-[0.82rem] disabled:opacity-60"
                   />
                   {formData.linked_party_id && (
                     <button
@@ -786,7 +731,7 @@ export default function RegisterEndCustomerModal({
                       onClick={handleChangeDealer}
                       aria-label="Change dealer"
                       title="Clear selected dealer and search again"
-                      style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexShrink: 0, padding: '0.5rem 0.65rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '6px', color: 'var(--text-primary)', fontSize: '0.82rem', cursor: 'pointer' }}
+                      className="crm-saas-btn-secondary flex items-center gap-1 shrink-0 px-2.5 py-2 border border-solid border-line-strong text-[0.82rem] cursor-pointer"
                     >
                       <X size={14} aria-hidden="true" />
                       Change
@@ -797,42 +742,16 @@ export default function RegisterEndCustomerModal({
                 {showDealerDropdown && formData.our_company && !formData.linked_party_id && (
                   <div
                     onScroll={handleDealerDropdownScroll}
-                    style={{
-                      position: 'absolute',
-                      top: '100%',
-                      left: 0,
-                      right: 0,
-                      maxHeight: '290px',
-                      overflowY: 'auto',
-                      background: 'var(--bg-surface, #1e293b)',
-                      border: '1px solid var(--border-light, #334155)',
-                      borderRadius: '8px',
-                      zIndex: 50,
-                      marginTop: '4px',
-                      boxShadow: '0 12px 24px -4px rgba(0, 0, 0, 0.5)'
-                    }}
+                    className="absolute top-full left-0 right-0 max-h-[290px] overflow-y-auto bg-surface border border-solid border-line-strong rounded-lg z-50 mt-1 shadow-xl"
                   >
                     {/* Header Counter Bar */}
-                    <div style={{
-                      padding: '0.45rem 0.75rem',
-                      background: 'rgba(59, 130, 246, 0.08)',
-                      borderBottom: '1px solid var(--border-light)',
-                      fontSize: '0.72rem',
-                      color: 'var(--text-secondary)',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      position: 'sticky',
-                      top: 0,
-                      zIndex: 2,
-                      backgroundColor: 'var(--bg-surface)'
-                    }}>
-                      <span>
+                    <div className="px-3 py-2 bg-surface border-0 border-b border-solid border-line text-[0.72rem] text-muted flex justify-between items-center sticky top-0 z-[2]">
+                      <span className="tabular-nums">
                         Showing <strong>{Math.min(visibleDealers.length, allMatchingDealers.length)}</strong> of <strong>{allMatchingDealers.length}</strong> Channel Partners
                       </span>
                       {visibleDealers.length < allMatchingDealers.length ? (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                          <span style={{ fontSize: '0.68rem', color: '#38bdf8', fontWeight: 600 }}>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[0.68rem] text-sky-500 font-semibold">
                             📜 Scroll for more...
                           </span>
                           <button
@@ -841,29 +760,20 @@ export default function RegisterEndCustomerModal({
                               e.stopPropagation();
                               setDealerDisplayLimit(allMatchingDealers.length);
                             }}
-                            style={{
-                              background: '#3b82f6',
-                              color: '#fff',
-                              border: 'none',
-                              borderRadius: '4px',
-                              padding: '2px 7px',
-                              fontSize: '0.68rem',
-                              cursor: 'pointer',
-                              fontWeight: 600
-                            }}
+                            className="bg-blue-500 hover:bg-blue-600 text-white border-0 rounded px-2 py-0.5 text-[0.68rem] cursor-pointer font-semibold tabular-nums transition-colors"
                           >
                             Load All ({allMatchingDealers.length})
                           </button>
                         </div>
                       ) : (
-                        <span style={{ fontSize: '0.68rem', color: '#10b981', fontWeight: 600 }}>
+                        <span className="text-[0.68rem] text-emerald-500 font-semibold tabular-nums">
                           ✓ All loaded ({allMatchingDealers.length})
                         </span>
                       )}
                     </div>
 
                     {visibleDealers.length === 0 ? (
-                      <div style={{ padding: '1rem', fontSize: '0.8rem', color: 'var(--text-secondary)', textAlign: 'center' }}>
+                      <div className="p-4 text-[0.8rem] text-muted text-center">
                         No channel partners found matching &quot;{dealerSearch}&quot;
                       </div>
                     ) : (
@@ -871,33 +781,17 @@ export default function RegisterEndCustomerModal({
                         <div
                           key={party.id}
                           onClick={() => handleSelectDealer(party)}
-                          style={{
-                            padding: '0.55rem 0.75rem',
-                            borderBottom: '1px solid var(--border-light)',
-                            cursor: 'pointer',
-                            fontSize: '0.8rem',
-                            color: 'var(--text-primary)'
-                          }}
-                          onMouseEnter={e => e.currentTarget.style.backgroundColor = 'rgba(59, 130, 246, 0.15)'}
-                          onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
+                          className="px-3 py-2 border-0 border-b border-solid border-line cursor-pointer text-[0.8rem] text-ink hover:bg-blue-500/15 transition-colors"
                         >
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <strong style={{ color: 'var(--text-primary)' }}>{party.firm_name}</strong>
-                            <span style={{
-                              fontSize: '0.7rem',
-                              fontWeight: 700,
-                              padding: '1px 5px',
-                              borderRadius: '4px',
-                              background: 'rgba(234, 88, 12, 0.12)',
-                              color: '#ea580c',
-                              fontFamily: 'monospace'
-                            }}>
+                          <div className="flex justify-between items-center gap-2">
+                            <strong className="text-ink">{party.firm_name}</strong>
+                            <span className="text-[0.7rem] font-bold px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-500 font-mono tabular-nums">
                               {partyCode(party) || 'Code unavailable'}
                             </span>
                           </div>
-                          <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '2px', display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                          <div className="text-[0.72rem] text-muted mt-0.5 flex gap-2 flex-wrap">
                             <span>📍 {[party.city_village || party.city_name, party.district_name, party.state_name].filter(Boolean).join(', ') || 'No territory set'}</span>
-                            {party.party_type && <span style={{ color: '#38bdf8' }}>🏷️ {party.party_type}</span>}
+                            {party.party_type && <span className="text-sky-500">🏷️ {party.party_type}</span>}
                           </div>
                         </div>
                       ))
@@ -907,7 +801,7 @@ export default function RegisterEndCustomerModal({
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                <label className="block text-[0.74rem] font-semibold text-muted mb-1">
                   Purchase Invoice / Bill No
                 </label>
                 <input
@@ -915,25 +809,25 @@ export default function RegisterEndCustomerModal({
                   placeholder="e.g. INV-24-25/1108"
                   value={formData.purchase_invoice_no}
                   onChange={e => setFormData({ ...formData, purchase_invoice_no: e.target.value })}
-                  style={{ width: '100%', padding: '0.5rem 0.65rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '6px', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                  className="crm-saas-input w-full px-2.5 py-2 border border-solid border-line-strong text-[0.82rem] tabular-nums"
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                <label className="block text-[0.74rem] font-semibold text-muted mb-1">
                   Purchase Date (IST)
                 </label>
                 <input
                   type="date"
                   value={formData.purchase_date}
                   onChange={e => setFormData({ ...formData, purchase_date: e.target.value })}
-                  style={{ width: '100%', padding: '0.5rem 0.65rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '6px', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                  className="crm-saas-input w-full px-2.5 py-2 border border-solid border-line-strong text-[0.82rem] tabular-nums"
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
-                  Product Model (Searchable Product Master) <span style={{ color: '#ef4444' }}>*</span>
+                <label className="block text-[0.74rem] font-semibold text-muted mb-1">
+                  Product Model (Searchable Product Master) <span className="text-red-500">*</span>
                 </label>
                 <SearchableProductSelect
                   products={availableProducts}
@@ -945,7 +839,7 @@ export default function RegisterEndCustomerModal({
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                <label className="block text-[0.74rem] font-semibold text-muted mb-1">
                   Chassis / Machine Serial Number
                 </label>
                 <input
@@ -953,24 +847,24 @@ export default function RegisterEndCustomerModal({
                   placeholder="e.g. RT-7FT-2026-98124"
                   value={formData.chassis_serial_number}
                   onChange={e => setFormData({ ...formData, chassis_serial_number: e.target.value })}
-                  style={{ width: '100%', padding: '0.5rem 0.65rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '6px', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                  className="crm-saas-input w-full px-2.5 py-2 border border-solid border-line-strong text-[0.82rem] tabular-nums"
                 />
               </div>
 
               {/* Invoice Upload (max 100KB) */}
               <div>
-                <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                <label className="block text-[0.74rem] font-semibold text-muted mb-1">
                   Invoice / Bill Copy (PDF/Image ≤ 100KB)
                 </label>
                 <input
                   type="file"
                   accept="image/*,application/pdf"
                   onChange={handleInvoiceUpload}
-                  style={{ width: '100%', fontSize: '0.75rem', color: 'var(--text-secondary)' }}
+                  className="w-full text-[0.75rem] text-muted border-0 bg-transparent"
                 />
-                {uploadingDoc && <span style={{ fontSize: '0.7rem', color: '#3b82f6' }}>Compressing...</span>}
+                {uploadingDoc && <span className="text-[0.7rem] text-blue-500">Compressing...</span>}
                 {formData.invoice_size_kb && (
-                  <span style={{ fontSize: '0.7rem', color: '#10b981', display: 'block', marginTop: '2px' }}>
+                  <span className="text-[0.7rem] text-emerald-500 block mt-0.5 tabular-nums">
                     ✓ Ready: {formData.invoice_file_name} ({formData.invoice_size_kb} KB)
                   </span>
                 )}
@@ -978,18 +872,18 @@ export default function RegisterEndCustomerModal({
 
               {/* Chassis Plate Photo Upload (max 100KB) */}
               <div>
-                <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                <label className="block text-[0.74rem] font-semibold text-muted mb-1">
                   Chassis Plate Photo (Optional ≤ 100KB)
                 </label>
                 <input
                   type="file"
                   accept="image/*"
                   onChange={handleChassisUpload}
-                  style={{ width: '100%', fontSize: '0.75rem', color: 'var(--text-secondary)' }}
+                  className="w-full text-[0.75rem] text-muted border-0 bg-transparent"
                 />
-                {uploadingChassis && <span style={{ fontSize: '0.7rem', color: '#3b82f6' }}>Compressing...</span>}
+                {uploadingChassis && <span className="text-[0.7rem] text-blue-500">Compressing...</span>}
                 {formData.chassis_size_kb && (
-                  <span style={{ fontSize: '0.7rem', color: '#10b981', display: 'block', marginTop: '2px' }}>
+                  <span className="text-[0.7rem] text-emerald-500 block mt-0.5 tabular-nums">
                     ✓ Ready: {formData.chassis_file_name} ({formData.chassis_size_kb} KB)
                   </span>
                 )}
@@ -998,74 +892,45 @@ export default function RegisterEndCustomerModal({
           </div>
 
           {/* BLOCK 3: Auto Warranty Status Engine (Realtime Preview) */}
-          <div style={{
-            background: 'var(--bg-primary, #0f172a)',
-            padding: '1rem',
-            borderRadius: '10px',
-            border: `1px solid ${warrantyPreview.color}40`,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '0.75rem'
-          }}>
+          <div
+            className="bg-raised p-4 rounded-[10px] border border-solid flex items-center justify-between flex-wrap gap-3"
+            style={{ borderColor: `${warrantyPreview.color}40` }}
+          >
             <div>
-              <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
+              <div className="text-[0.78rem] font-bold text-muted uppercase tracking-wide">
                 3. 🚜 Auto Warranty Status (Calculated)
               </div>
-              <div style={{ fontSize: '0.84rem', color: 'var(--text-primary)', marginTop: '0.2rem' }}>
+              <div className="text-[0.84rem] text-ink mt-1 tabular-nums">
                 Warranty Expiry: <strong>{warrantyPreview.expiryDate || 'N/A'}</strong> (Standard {formData.warranty_months} Months)
               </div>
             </div>
 
-            <div style={{
-              padding: '0.45rem 1rem',
-              borderRadius: '20px',
-              background: `${warrantyPreview.color}20`,
-              color: warrantyPreview.color,
-              border: `1px solid ${warrantyPreview.color}`,
-              fontWeight: 800,
-              fontSize: '0.84rem'
-            }}>
+            <div
+              className="px-4 py-2 rounded-full border border-solid font-extrabold text-[0.84rem]"
+              style={{
+                background: `${warrantyPreview.color}20`,
+                color: warrantyPreview.color,
+                borderColor: warrantyPreview.color
+              }}
+            >
               {warrantyPreview.label}
             </div>
           </div>
 
           {/* Footer Actions */}
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', paddingTop: '0.5rem', borderTop: '1px solid var(--border-light)' }}>
+          <div className="flex justify-end gap-3 pt-2 border-0 border-t border-solid border-line">
             <button
               type="button"
               onClick={onClose}
               disabled={submitting}
-              style={{
-                padding: '0.55rem 1.1rem',
-                borderRadius: '8px',
-                background: 'var(--bg-primary)',
-                border: '1px solid var(--border-light)',
-                color: 'var(--text-primary)',
-                cursor: 'pointer',
-                fontSize: '0.82rem',
-                fontWeight: 600
-              }}
+              className="crm-saas-btn-secondary border border-solid border-line-strong px-4 py-2 text-[0.82rem] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              style={{
-                padding: '0.55rem 1.35rem',
-                borderRadius: '8px',
-                background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
-                border: 'none',
-                color: '#fff',
-                cursor: submitting ? 'not-allowed' : 'pointer',
-                fontSize: '0.84rem',
-                fontWeight: 700,
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.45rem'
-              }}
+              className={`crm-saas-btn-primary border-0 px-5 py-2 text-[0.84rem] flex items-center gap-1.5 ${submitting ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'}`}
             >
               {submitting ? 'Registering Customer...' : 'Save & Select for Ticket'}
             </button>

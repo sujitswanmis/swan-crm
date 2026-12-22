@@ -31,169 +31,104 @@ export default function ComplaintStageHistoryModal({
   const history = Array.isArray(ticket.stage_history) ? ticket.stage_history : [];
 
   return (
-    <div style={{
-      position: 'fixed',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      backgroundColor: 'rgba(0, 0, 0, 0.75)',
-      zIndex: 9999,
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: '1rem',
-      backdropFilter: 'blur(3px)'
-    }}>
-      <div style={{
-        backgroundColor: 'var(--bg-surface, #1e293b)',
-        border: '1px solid var(--border-light, #334155)',
-        borderRadius: '14px',
-        width: '100%',
-        maxWidth: '620px',
-        maxHeight: '85vh',
-        display: 'flex',
-        flexDirection: 'column',
-        boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
-        overflow: 'hidden'
-      }}>
+    <div className="crm-saas-modal-backdrop z-[9999]">
+      <div className="crm-saas-modal w-full max-w-[620px] max-h-[85vh] flex flex-col overflow-hidden">
         {/* Header */}
-        <div style={{
-          padding: '1rem 1.25rem',
-          borderBottom: '1px solid var(--border-light, #334155)',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          background: 'var(--bg-primary, #0f172a)'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-            <div style={{
-              width: '34px',
-              height: '34px',
-              borderRadius: '8px',
-              background: 'rgba(59, 130, 246, 0.15)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#3b82f6'
-            }}>
+        <div className="px-5 py-4 border-0 border-b border-solid border-line flex justify-between items-center bg-raised">
+          <div className="flex items-center gap-2.5">
+            <div className="w-[34px] h-[34px] rounded-lg bg-blue-500/15 flex items-center justify-center text-blue-500 shrink-0">
               <Clock size={18} />
             </div>
             <div>
-              <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+              <h3 className="m-0 text-base font-extrabold text-ink">
                 Complaint Stage Audit History (IST)
               </h3>
-              <p style={{ margin: 0, fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
+              <p className="m-0 text-[0.74rem] text-muted tabular-nums">
                 Ticket #{ticket.ticket_number} — {ticket.customer_name || ticket.party?.firm_name}
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: 'var(--text-secondary)',
-              cursor: 'pointer',
-              padding: '0.35rem'
-            }}
+            className="bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-1.5 rounded-lg hover:bg-surface transition-colors"
           >
             <X size={20} />
           </button>
         </div>
 
         {/* Timeline Body */}
-        <div style={{ overflowY: 'auto', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <div className="overflow-y-auto p-3 flex flex-col gap-2">
           {history.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '2.5rem 1rem', color: 'var(--text-secondary)' }}>
-              <Clock size={32} style={{ margin: '0 auto 0.5rem', opacity: 0.4 }} />
-              <p style={{ fontSize: '0.85rem' }}>No stage transition history recorded yet.</p>
-              <span style={{ fontSize: '0.74rem' }}>Created on: {formatIST(ticket.created_at)}</span>
+            <div className="text-center py-10 px-4 text-muted">
+              <Clock size={32} className="mx-auto mb-2 opacity-40" />
+              <p className="m-0 mb-1 text-[0.85rem]">No stage transition history recorded yet.</p>
+              <span className="text-[0.74rem] tabular-nums">Created on: {formatIST(ticket.created_at)}</span>
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', position: 'relative' }}>
+            <div className="flex flex-col relative">
               {/* Vertical line indicator */}
-              <div style={{
-                position: 'absolute',
-                top: '12px',
-                bottom: '12px',
-                left: '17px',
-                width: '2px',
-                background: 'var(--border-light, #334155)',
-                zIndex: 1
-              }} />
+              <div className="absolute top-3 bottom-3 left-[17px] w-0.5 bg-line z-[1]" />
 
               {history.map((item, idx) => (
-                <div key={idx} style={{ display: 'flex', gap: '1rem', marginBottom: '1.25rem', position: 'relative', zIndex: 2 }}>
-                  <div style={{
-                    width: '34px',
-                    height: '34px',
-                    borderRadius: '50%',
-                    background: item.stage_color ? `${item.stage_color}25` : 'rgba(59, 130, 246, 0.2)',
-                    border: `2px solid ${item.stage_color || '#3b82f6'}`,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: item.stage_color || '#3b82f6',
-                    fontSize: '0.72rem',
-                    fontWeight: 800,
-                    flexShrink: 0
-                  }}>
+                <div key={idx} className="flex gap-3 mb-3 relative z-[2]">
+                  <div
+                    className="w-[34px] h-[34px] rounded-full border-2 border-solid flex items-center justify-center text-[0.72rem] font-extrabold shrink-0 tabular-nums"
+                    style={{
+                      background: item.stage_color ? `${item.stage_color}25` : 'rgba(59, 130, 246, 0.2)',
+                      borderColor: item.stage_color || '#3b82f6',
+                      color: item.stage_color || '#3b82f6'
+                    }}
+                  >
                     {item.stage_id || `C0${idx + 1}`}
                   </div>
 
-                  <div style={{
-                    flex: 1,
-                    background: 'var(--bg-primary, #0f172a)',
-                    border: '1px solid var(--border-light, #334155)',
-                    borderRadius: '8px',
-                    padding: '0.75rem 1rem'
-                  }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem', flexWrap: 'wrap', gap: '0.4rem' }}>
-                      <strong style={{ fontSize: '0.86rem', color: 'var(--text-primary)' }}>
+                  <div className="flex-1 bg-raised border border-solid border-line rounded-lg px-4 py-3">
+                    <div className="flex justify-between items-center mb-1.5 flex-wrap gap-1.5">
+                      <strong className="text-[0.86rem] text-ink">
                         {item.stage_name || item.stage_id}
                       </strong>
-                      <span style={{ fontSize: '0.72rem', color: '#94a3b8', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                      <span className="text-[0.72rem] text-muted flex items-center gap-1 tabular-nums">
                         <Clock size={12} />
                         {formatIST(item.executed_at || item.timestamp)}
                       </span>
                     </div>
 
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '0.4rem' }}>
-                      Updated by: <strong style={{ color: 'var(--text-primary)' }}>{item.executed_by || 'Operations'}</strong>
+                    <div className="text-[0.75rem] text-muted mb-1.5">
+                      Updated by: <strong className="text-ink">{item.executed_by || 'Operations'}</strong>
                     </div>
 
                     {item.notes && (
-                      <div style={{ fontSize: '0.78rem', color: 'var(--text-primary)', background: 'var(--bg-surface)', padding: '0.45rem 0.65rem', borderRadius: '6px', border: '1px solid var(--border-light)' }}>
+                      <div className="text-[0.78rem] text-ink bg-surface px-2.5 py-2 rounded-md border border-solid border-line">
                         {item.notes}
                       </div>
                     )}
 
                     {/* Metadata chips */}
                     {item.metadata && Object.keys(item.metadata).length > 0 && (
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginTop: '0.5rem' }}>
+                      <div className="flex flex-wrap gap-1.5 mt-2">
                         {item.metadata.technician_name && (
-                          <span style={{ fontSize: '0.7rem', background: 'rgba(139, 92, 246, 0.15)', color: '#c084fc', padding: '0.15rem 0.45rem', borderRadius: '4px', border: '1px solid rgba(139, 92, 246, 0.3)' }}>
+                          <span className="text-[0.7rem] bg-violet-500/15 text-violet-500 px-2 py-0.5 rounded border border-solid border-violet-500/30 tabular-nums">
                             🧑‍🔧 Tech: {item.metadata.technician_name} ({item.metadata.technician_phone})
                           </span>
                         )}
                         {item.metadata.scheduled_visit_date && (
-                          <span style={{ fontSize: '0.7rem', background: 'rgba(59, 130, 246, 0.15)', color: '#60a5fa', padding: '0.15rem 0.45rem', borderRadius: '4px', border: '1px solid rgba(59, 130, 246, 0.3)' }}>
+                          <span className="text-[0.7rem] bg-blue-500/15 text-blue-500 px-2 py-0.5 rounded border border-solid border-blue-500/30 tabular-nums">
                             📅 Visit: {item.metadata.scheduled_visit_date}
                           </span>
                         )}
                         {item.metadata.job_card_no && (
-                          <span style={{ fontSize: '0.7rem', background: 'rgba(245, 158, 11, 0.15)', color: '#fbbf24', padding: '0.15rem 0.45rem', borderRadius: '4px', border: '1px solid rgba(245, 158, 11, 0.3)' }}>
+                          <span className="text-[0.7rem] bg-amber-500/15 text-amber-500 px-2 py-0.5 rounded border border-solid border-amber-500/30 tabular-nums">
                             📋 Job Card #{item.metadata.job_card_no}
                           </span>
                         )}
                         {item.metadata.action_taken_type && (
-                          <span style={{ fontSize: '0.7rem', background: 'rgba(16, 185, 129, 0.15)', color: '#34d399', padding: '0.15rem 0.45rem', borderRadius: '4px', border: '1px solid rgba(16, 185, 129, 0.3)' }}>
+                          <span className="text-[0.7rem] bg-emerald-500/15 text-emerald-500 px-2 py-0.5 rounded border border-solid border-emerald-500/30">
                             ✓ {item.metadata.action_taken_type}
                           </span>
                         )}
                         {item.metadata.customer_rating && (
-                          <span style={{ fontSize: '0.7rem', background: 'rgba(245, 158, 11, 0.15)', color: '#f59e0b', padding: '0.15rem 0.45rem', borderRadius: '4px', border: '1px solid #f59e0b' }}>
+                          <span className="text-[0.7rem] bg-amber-500/15 text-amber-500 px-2 py-0.5 rounded border border-solid border-amber-500/40 tabular-nums">
                             ★ {item.metadata.customer_rating}/5 CSAT
                           </span>
                         )}
@@ -207,19 +142,11 @@ export default function ComplaintStageHistoryModal({
         </div>
 
         {/* Footer */}
-        <div style={{ padding: '0.85rem 1.25rem', borderTop: '1px solid var(--border-light, #334155)', display: 'flex', justifyContent: 'flex-end', background: 'var(--bg-primary, #0f172a)' }}>
+        <div className="px-5 py-3.5 border-0 border-t border-solid border-line flex justify-end bg-raised">
           <button
+            type="button"
             onClick={onClose}
-            style={{
-              padding: '0.5rem 1.1rem',
-              borderRadius: '8px',
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--border-light)',
-              color: 'var(--text-primary)',
-              cursor: 'pointer',
-              fontSize: '0.82rem',
-              fontWeight: 600
-            }}
+            className="crm-saas-btn-secondary border border-solid border-line-strong px-4 py-2 text-[0.82rem] cursor-pointer"
           >
             Close
           </button>

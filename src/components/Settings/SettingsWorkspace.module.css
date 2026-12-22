@@ -1,0 +1,120 @@
+.content {
+  min-height: 0;
+  padding: clamp(.625rem, 1.5vw, 1.25rem);
+  scrollbar-gutter: stable;
+  box-sizing: border-box;
+}
+.content > * { min-width: 0; max-width: 100%; }
+.content :global(.card) {
+  border-radius: 1rem;
+  background-color: var(--spc-view-surface);
+  border-color: var(--spc-view-border);
+}
+.content [data-settings-tools] {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-bottom: .625rem;
+}
+.content [data-integration-panel] {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1rem;
+}
+.workspace {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  --bg-secondary: var(--spc-view-raised);
+  --card-bg: var(--spc-view-surface);
+  --border-color: var(--spc-view-border);
+}
+.workspace :where(button, input, textarea, select, a):focus-visible {
+  outline: 2px solid var(--spc-view-accent) !important;
+  outline-offset: 2px;
+}
+.workspace :where(input, textarea, select) {
+  min-width: 0;
+  box-sizing: border-box;
+  max-width: 100%;
+  accent-color: var(--accent-color);
+}
+.workspace :where(button, label) { line-height: 1.35; }
+.workspace :where(button:disabled) { cursor: not-allowed; }
+.workspace :where(h1, h2, h3) { letter-spacing: -.02em; overflow-wrap: anywhere; }
+.workspace :global(.crm-saas-card) { min-width: 0; box-sizing: border-box; }
+.workspace [data-form-grid] > * { min-width: 0; }
+.workspace [data-panel-dialog] {
+  box-sizing: border-box;
+  max-height: 92dvh;
+  max-width: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.workspace [data-settings-viewport] {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  overflow: auto;
+  max-height: clamp(16rem, 62dvh, 56rem);
+  border: 1px solid var(--spc-view-border);
+  border-radius: .875rem;
+  background: var(--spc-view-surface);
+  box-sizing: border-box;
+  scrollbar-width: thin;
+}
+.workspace table[data-column-resize-managed] :is(th, td) {
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+.workspace table[data-column-resize-managed] thead th {
+  position: sticky !important;
+  top: 0;
+  z-index: 5;
+  background-color: var(--spc-view-raised) !important;
+  box-shadow: inset 0 -1px var(--spc-view-border);
+  color: var(--spc-view-text) !important;
+  white-space: normal;
+  line-height: 1.35;
+}
+.workspace table[data-column-resize-managed] tbody td { font-variant-numeric: tabular-nums; }
+@media (max-width: 720px) {
+  .workspace [data-form-grid] { grid-template-columns: minmax(0, 1fr) !important; }
+  .workspace [data-form-grid] > * { grid-column: auto !important; }
+  .workspace [data-panel-toolbar] { flex-wrap: wrap !important; }
+  .workspace [data-panel-toolbar] > * { min-width: 0 !important; max-width: 100%; }
+  .workspace [data-panel-dialog] { max-width: 95vw !important; max-height: 94dvh !important; }
+}
+
+.content [data-settings-page] { box-sizing: border-box; min-width: 0; }
+.content [data-settings-page] > div:first-child:has(h2) {
+  padding: 1rem;
+  border: 1px solid var(--spc-view-border);
+  background: var(--spc-view-surface);
+  border-radius: 1rem;
+  box-sizing: border-box;
+}
+.content [data-settings-page] h2 {
+  font-size: clamp(1.1rem, 2vw, 1.3rem) !important;
+  line-height: 1.3;
+  margin-bottom: .375rem;
+}
+.content [data-settings-page] h2 svg { flex-shrink: 0; }
+.content [data-integration-panel] > * { min-width: 0; margin-bottom: 0 !important; }
+.content [data-integration-panel] :is(input, select, textarea, button) { border-radius: .625rem !important; }
+.content [data-integration-panel] [role="tablist"] { width: auto; }
+.content [data-integration-panel] [role="tab"][aria-selected="true"] {
+  background: var(--spc-view-action) !important;
+  color: white !important;
+}
+.content [data-integration-panel] :where(form, section) {
+  min-width: 0;
+  border-color: var(--spc-view-border);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 720px) {
+  .content { scrollbar-gutter: auto; }
+  .content [data-integration-panel] [role="tablist"] { overflow: auto; flex-wrap: nowrap !important; }
+  .content [data-integration-panel] [role="tab"] { white-space: nowrap; flex-shrink: 0; }
+}

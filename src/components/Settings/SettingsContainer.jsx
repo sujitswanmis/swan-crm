@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, startTransition } from 'react';
+import settingsStyles from './SettingsWorkspace.module.css';
 import dynamic from 'next/dynamic';
 import { THEME_CONFIG_ID } from '@/config/crmTheme';
 import { INTEGRATION_PAGE, INTEGRATION_PAGE_IDS } from '@/config/integrationsConfig';
@@ -24,11 +25,11 @@ import HolidaysConfig from './HolidaysConfig';
 import { filterVisibleSubTabs } from '@/utils/permissionUtils';
 
 const IntegrationsContainer = dynamic(() => import('./Integrations/IntegrationsContainer'), {
-  loading: () => <div style={{ padding: '2rem' }}>Loading integrations…</div>,
+  loading: () => <div className="p-8 text-sm text-muted">Loading integrations…</div>,
 });
 
 const ThemeConfig = dynamic(() => import('./ThemeConfig'), {
-  loading: () => <div role="status" style={{ padding: '2rem' }}>Loading theme settings…</div>,
+  loading: () => <div role="status" className="p-8 text-sm text-muted">Loading theme settings…</div>,
 });
 
 const THEME_CONFIG_TAB = { id: THEME_CONFIG_ID, label: 'Theme Config', icon: <Palette size={18} /> };
@@ -53,9 +54,9 @@ const SETTINGS_TABS = [
   INTEGRATION_PAGE
 ];
 
-export default function SettingsContainer({ 
-  moduleAccess = {}, 
-  userRole = '', 
+export default function SettingsContainer({
+  moduleAccess = {},
+  userRole = '',
   userCompany = '',
   tenantId = null,
   isMasterAdmin = false,
@@ -70,7 +71,7 @@ export default function SettingsContainer({
     const allowed = filterVisibleSubTabs(moduleAccess, userRole, 'settings', SETTINGS_TABS);
     return canViewThemeConfig === true ? [...allowed, THEME_CONFIG_TAB] : allowed;
   }, [moduleAccess, userRole, canViewThemeConfig]);
-  
+
   const resolveCurrentTab = () => {
     if (typeof window !== 'undefined') {
       const path = window.location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
@@ -142,17 +143,17 @@ export default function SettingsContainer({
 
   if (visibleTabs.length === 0) {
     return (
-      <div className="card p-8 sm:p-12 my-8 mx-auto max-w-[600px] text-center text-muted rounded-xl border border-line bg-surface">
-        <h3 className="text-red-500 font-bold text-lg mb-2 m-0">Access Denied</h3>
+      <div className="crm-saas-card p-8 sm:p-12 my-8 mx-auto max-w-[600px] text-center text-muted rounded-2xl border border-solid border-line bg-surface">
+        <h3 className="text-rose-600 dark:text-rose-400 font-bold text-lg m-0 mb-2">Access Denied</h3>
         <p className="text-sm m-0">You do not have permission to view any settings pages.</p>
       </div>
     );
   }
 
   return (
-    <div className="w-full h-full flex flex-col">
+    <div data-spc-module-theme className={`w-full h-full flex flex-col ${settingsStyles.workspace}`}>
       {/* Settings Content Area (Full Clean Width) */}
-      <div className="card flex-1 overflow-y-auto flex flex-col w-full rounded-none border-none shadow-none">
+      <div className={`flex-1 overflow-y-auto flex flex-col w-full ${settingsStyles.content}`}>
         {activeTab === 'business' && <BusinessProfile userCompany={userCompany} />}
         {activeTab === 'subscription_billing' && (
           <TenantBillingConfig
@@ -167,10 +168,10 @@ export default function SettingsContainer({
         {activeTab === 'complaints_config' && <ComplaintPipelineConfig userCompany={userCompany} isMasterAdmin={isMasterAdmin} userRole={userRole} />}
         {activeTab === 'crm' && <CRMConfig userCompany={userCompany} />}
         {(activeTab === 'recruiter_config' || activeTab === 'recruiter_workload') && (
-          <RecruiterPipelineConfig 
-            userCompany={userCompany} 
-            isMasterAdmin={isMasterAdmin} 
-            userRole={userRole} 
+          <RecruiterPipelineConfig
+            userCompany={userCompany}
+            isMasterAdmin={isMasterAdmin}
+            userRole={userRole}
             initialTab={activeTab === 'recruiter_workload' ? 'workload' : 'stages'}
           />
         )}
@@ -182,7 +183,7 @@ export default function SettingsContainer({
         {activeTab === 'data' && <DataManagement />}
         {activeTab === 'media' && <FileMedia />}
         {activeTab === THEME_CONFIG_ID && visibleTabs.some(tab => tab.id === THEME_CONFIG_ID) && (
-          <ErrorBoundary fallback={<div role="alert" style={{ padding: '2rem' }}>Theme Config could not be displayed.</div>}>
+          <ErrorBoundary fallback={<div role="alert" className="p-8 text-sm text-rose-600 dark:text-rose-400">Theme Config could not be displayed.</div>}>
             <ThemeConfig
               themePreferences={themePreferences}
               onSaveTheme={onSaveTheme}
@@ -195,7 +196,7 @@ export default function SettingsContainer({
           </ErrorBoundary>
         )}
         {activeTab === INTEGRATION_PAGE.id && visibleTabs.some(tab => tab.id === activeTab) && (
-          <ErrorBoundary fallback={<div style={{ padding: '2rem' }}>Integrations could not be displayed. Other CRM pages remain available.</div>}>
+          <ErrorBoundary fallback={<div className="p-8 text-sm text-rose-600 dark:text-rose-400">Integrations could not be displayed. Other CRM pages remain available.</div>}>
             <IntegrationsContainer moduleAccess={moduleAccess} userRole={userRole} />
           </ErrorBoundary>
         )}

@@ -123,29 +123,31 @@ export default function ComplianceDashboardTab({
   }, [items, assets, monthlyInvoices, todayIso]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div className="flex flex-col gap-5">
       {/* Exit Clearance Radar Alert (High Priority Owner Governance) */}
       {exitClearanceAlerts.length > 0 && (
-        <div style={{ background: '#fef2f2', border: '1.5px solid #fca5a5', borderRadius: 12, padding: 14, color: '#991b1b' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 14 }}>
-              <UserX size={18} />
+        <div className="bg-red-50/90 border border-solid border-red-200 rounded-2xl p-4 text-red-900 shadow-sm">
+          <div className="flex justify-between items-center flex-wrap gap-3">
+            <div className="flex items-center gap-2.5 font-bold text-sm">
+              <span className="w-8 h-8 rounded-xl bg-red-100 text-red-700 inline-flex items-center justify-center shrink-0">
+                <UserX size={16} />
+              </span>
               Exit Clearance Radar: {exitClearanceAlerts.length} Company Asset(s) Still Held by Inactive / Resigned Staff!
             </div>
             {availableTabs.includes('asset_custody') && (
               <button
                 type="button"
                 onClick={() => onGoTab('asset_custody')}
-                style={{ padding: '6px 12px', borderRadius: 8, border: 'none', background: '#dc2626', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                className="px-3.5 py-2 rounded-xl border-0 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors"
               >
                 Recover Assets Now
               </button>
             )}
           </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+          <div className="flex flex-wrap gap-2 mt-3">
             {exitClearanceAlerts.map(({ asset, employeeInfo }) => (
-              <div key={asset.id} style={{ background: '#ffffff', border: '1px solid #fecaca', borderRadius: 8, padding: '6px 10px', fontSize: 12 }}>
-                <strong>{asset.asset_tag}</strong> ({asset.asset_name}) — held by <strong>{asset.assigned_emp_name}</strong> ({employeeInfo.emp_status})
+              <div key={asset.id} className="bg-white/95 border border-solid border-red-200/80 rounded-xl px-3 py-1.5 text-xs text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+                <strong className="text-red-800">{asset.asset_tag}</strong> ({asset.asset_name}) — held by <strong>{asset.assigned_emp_name}</strong> ({employeeInfo.emp_status})
               </div>
             ))}
           </div>
@@ -153,45 +155,55 @@ export default function ComplianceDashboardTab({
       )}
 
       {/* Traffic-Light KPI Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-        <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 16 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--spc-view-muted, #64748b)' }}>Compliance Health Score</span>
-            <ShieldCheck size={18} color={stats.score >= 85 ? '#059669' : '#d97706'} />
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(215px,1fr))] gap-4">
+        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
+          <div className="flex justify-between items-center mb-3">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--spc-view-muted,#64748b)]">Compliance Health Score</span>
+            <span className={`w-8 h-8 rounded-xl inline-flex items-center justify-center ${stats.score >= 85 ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'}`}>
+              <ShieldCheck size={17} />
+            </span>
           </div>
-          <div style={{ fontSize: 24, fontWeight: 900, color: stats.score >= 85 ? '#059669' : '#d97706' }}>{stats.score === null ? "—" : `${stats.score}%`}</div>
-          <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)', marginTop: 3 }}>
+          <div className={`text-[28px] leading-none font-extrabold tracking-tight tabular-nums ${stats.score >= 85 ? 'text-emerald-600' : 'text-amber-600'}`}>
+            {stats.score === null ? '—' : `${stats.score}%`}
+          </div>
+          <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-2">
             {items.length} tracked documents & contracts
           </div>
         </div>
 
-        <div style={{ background: stats.expired > 0 ? '#fef2f2' : 'var(--spc-view-surface, #fff)', border: `1px solid ${stats.expired > 0 ? '#fecaca' : 'var(--spc-view-border, #e2e8f0)'}`, borderRadius: 12, padding: 16 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-            <span style={{ fontSize: 12, fontWeight: 700, color: '#b91c1c' }}>Expired / Overdue</span>
-            <AlertTriangle size={18} color="#dc2626" />
+        <div className={`border border-solid rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-150 ${stats.expired > 0 ? 'bg-red-50/75 border-red-200' : 'bg-[var(--spc-view-surface,#fff)] border-[var(--spc-view-border,#e2e8f0)]'}`}>
+          <div className="flex justify-between items-center mb-3">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-red-700">Expired / Overdue</span>
+            <span className="w-8 h-8 rounded-xl bg-red-100/80 text-red-600 inline-flex items-center justify-center">
+              <AlertTriangle size={17} />
+            </span>
           </div>
-          <div style={{ fontSize: 24, fontWeight: 900, color: '#b91c1c' }}>{stats.expired}</div>
-          <div style={{ fontSize: 11, color: '#991b1b', marginTop: 3 }}>Immediate renewal required</div>
+          <div className="text-[28px] leading-none font-extrabold tracking-tight tabular-nums text-red-700">{stats.expired}</div>
+          <div className="text-xs text-red-700/80 mt-2">Immediate renewal required</div>
         </div>
 
-        <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 16 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-            <span style={{ fontSize: 12, fontWeight: 700, color: '#c2410c' }}>Expiring ≤ 15 / 60 Days</span>
-            <Clock size={18} color="#ea580c" />
+        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
+          <div className="flex justify-between items-center mb-3">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-orange-700">Expiring ≤ 15 / 60 Days</span>
+            <span className="w-8 h-8 rounded-xl bg-orange-50 text-orange-600 inline-flex items-center justify-center">
+              <Clock size={17} />
+            </span>
           </div>
-          <div style={{ fontSize: 24, fontWeight: 900, color: '#c2410c' }}>
-            {stats.critical15} <span style={{ fontSize: 14, color: '#a16207' }}>/ {stats.upcoming60}</span>
+          <div className="text-[28px] leading-none font-extrabold tracking-tight tabular-nums text-orange-700">
+            {stats.critical15} <span className="text-base font-bold text-amber-600">/ {stats.upcoming60}</span>
           </div>
-          <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)', marginTop: 3 }}>IST auto-alert pipeline active</div>
+          <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-2">IST auto-alert pipeline active</div>
         </div>
 
-        <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 16 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--spc-view-muted, #64748b)' }}>Company Asset Valuation</span>
-            <Laptop size={18} color="#2563eb" />
+        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
+          <div className="flex justify-between items-center mb-3">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--spc-view-muted,#64748b)]">Company Asset Valuation</span>
+            <span className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 inline-flex items-center justify-center">
+              <Laptop size={17} />
+            </span>
           </div>
-          <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--spc-view-ink, #0f172a)' }}>{formatINR(stats.totalAssetVal)}</div>
-          <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)', marginTop: 3 }}>
+          <div className="text-[24px] leading-tight font-extrabold tracking-tight tabular-nums text-[var(--spc-view-text,#0f172a)]">{formatINR(stats.totalAssetVal)}</div>
+          <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-2 tabular-nums">
             {stats.assignedAssets} Assigned · {stats.availableAssets} Pool · {stats.inRepairAssets} Repair{stats.simPoolOtherAssets > 0 ? ` · ${stats.simPoolOtherAssets} SIM/Hold` : ''}
           </div>
         </div>
@@ -200,14 +212,18 @@ export default function ComplianceDashboardTab({
           <button
             type="button"
             onClick={() => onGoTab('monthly_billing')}
-            style={{ textAlign: 'left', cursor: 'pointer', background: stats.outstandingBillsTotal > 0 ? '#fffbeb' : 'var(--spc-view-surface, #fff)', border: `1px solid ${stats.outstandingBillsTotal > 0 ? '#fcd34d' : 'var(--spc-view-border, #e2e8f0)'}`, borderRadius: 12, padding: 16 }}
+            className={`text-left cursor-pointer border border-solid rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-150 ${
+              stats.outstandingBillsTotal > 0 ? 'bg-amber-50/70 border-amber-300' : 'bg-[var(--spc-view-surface,#fff)] border-[var(--spc-view-border,#e2e8f0)]'
+            }`}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-              <span style={{ fontSize: 12, fontWeight: 700, color: '#92400e' }}>Outstanding Monthly Bills</span>
-              <Receipt size={18} color="#b45309" />
+            <div className="flex justify-between items-center mb-3">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-amber-800">Outstanding Monthly Bills</span>
+              <span className="w-8 h-8 rounded-xl bg-amber-100/90 text-amber-700 inline-flex items-center justify-center">
+                <Receipt size={17} />
+              </span>
             </div>
-            <div style={{ fontSize: 22, fontWeight: 900, color: stats.outstandingBillsTotal > 0 ? '#b91c1c' : '#059669' }}>{formatINR(stats.outstandingBillsTotal, 2)}</div>
-            <div style={{ fontSize: 11, color: '#64748b', marginTop: 3 }}>
+            <div className={`text-[24px] leading-tight font-extrabold tracking-tight tabular-nums ${stats.outstandingBillsTotal > 0 ? 'text-red-700' : 'text-emerald-600'}`}>{formatINR(stats.outstandingBillsTotal, 2)}</div>
+            <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-2 tabular-nums">
               {stats.unpaidBillsCount} unpaid · {billingAccounts.length} Billing Account(s)
             </div>
           </button>
@@ -223,13 +239,16 @@ export default function ComplianceDashboardTab({
           {groupCounts([...items, ...assets], r => r.category || r.asset_category)}
         </details>
       </section>}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
+
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(340px,1fr))] gap-5">
         {/* Upcoming Renewals Watchlist */}
-        <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 16 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-              <Calendar size={16} color="#ea580c" />
-              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>
+        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col">
+          <div className="flex justify-between items-center pb-3.5 mb-3.5 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)]">
+            <div className="flex items-center gap-2.5">
+              <span className="w-8 h-8 rounded-xl bg-orange-50 text-orange-600 inline-flex items-center justify-center shrink-0">
+                <Calendar size={15} />
+              </span>
+              <h3 className="m-0 text-[15px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">
                 Upcoming & Overdue Renewals (60 Days IST{` · ${stats.dueSoonTotal}`})
               </h3>
             </div>
@@ -237,7 +256,7 @@ export default function ComplianceDashboardTab({
               <button
                 type="button"
                 onClick={() => onGoTab('alerts_calendar')}
-                style={{ border: '1px solid var(--spc-view-border, #cbd5e1)', background: 'transparent', borderRadius: 7, padding: '4px 10px', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                className="border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer transition-colors"
               >
                 View Calendar
               </button>
@@ -245,32 +264,27 @@ export default function ComplianceDashboardTab({
           </div>
 
           {stats.dueSoon.length === 0 ? (
-            <div style={{ padding: 24, textAlign: 'center', color: 'var(--spc-view-muted, #64748b)', fontSize: 13 }}>
+            <div className="p-8 text-center rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 text-[var(--spc-view-muted,#64748b)] text-[13px]">
               No expired or upcoming renewals within the next 60 days.
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: '45vh', overflow: 'auto' }}>
+            <div className="flex flex-col gap-2.5 max-h-[45vh] overflow-auto pr-1">
               {stats.dueSoon.map((it) => (
                 <div
                   key={it.id}
+                  className="flex justify-between items-center gap-3 px-3.5 py-3 rounded-xl border border-solid transition-shadow hover:shadow-sm"
                   style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: 10,
-                    padding: '9px 12px',
-                    borderRadius: 9,
-                    border: `1px solid ${it.health.border}`,
+                    borderColor: it.health.border,
                     background: it.health.bg,
                   }}
                 >
                   <div>
-                    <div style={{ fontWeight: 700, fontSize: 13, color: '#0f172a' }}>{it.title}</div>
-                    <div style={{ fontSize: 11, color: '#475569' }}>
+                    <div className="font-bold text-[13px] text-slate-900">{it.title}</div>
+                    <div className="text-[11px] text-slate-600 mt-0.5 tabular-nums">
                       {it.category} · {it.branch_name} · Expiry {formatISTDate(it.expiry_date)}
                     </div>
                   </div>
-                  <span style={{ fontSize: 11, fontWeight: 800, color: it.health.color, whiteSpace: 'nowrap' }}>
+                  <span className="px-2.5 py-1 rounded-full bg-white/80 text-[11px] font-extrabold whitespace-nowrap tabular-nums" style={{ color: it.health.color }}>
                     {it.health.label}
                   </span>
                 </div>
@@ -280,63 +294,66 @@ export default function ComplianceDashboardTab({
         </div>
 
         {/* Quick Owner Actions & Exports */}
-        <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>Quick Owner Controls</h3>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col">
+          <div className="pb-3.5 mb-3.5 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)]">
+            <h3 className="m-0 text-[15px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">Quick Owner Controls</h3>
+            <p className="m-0 text-xs text-[var(--spc-view-muted,#64748b)] mt-0.5">Jump directly to compliance registers, asset custody, or bulk spreadsheets</p>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
             {availableTabs.includes('compliance_vault') && (
-              <button type="button" onClick={() => onGoTab('compliance_vault')} style={{ padding: 12, borderRadius: 10, border: '1px solid var(--spc-view-border, #cbd5e1)', background: 'var(--spc-view-bg, #f8fafc)', textAlign: 'left', cursor: 'pointer' }}>
-                <FileText size={16} color="#0f766e" />
-                <div style={{ fontWeight: 700, fontSize: 13, marginTop: 6 }}>Licenses & Statutory</div>
-                <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)' }}>GST, ISO, FSSAI, NOC, DSC</div>
+              <button type="button" onClick={() => onGoTab('compliance_vault')} className="p-3.5 rounded-xl border border-solid border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-raised,#f8fafc)]/60 hover:bg-[var(--spc-view-surface,#fff)] hover:border-teal-300 hover:shadow-sm hover:-translate-y-0.5 text-left cursor-pointer transition-all duration-150">
+                <span className="w-8 h-8 rounded-lg bg-teal-50 text-teal-700 inline-flex items-center justify-center"><FileText size={16} /></span>
+                <div className="font-bold text-[13px] text-[var(--spc-view-text,#0f172a)] mt-2.5">Licenses & Statutory</div>
+                <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-0.5">GST, ISO, FSSAI, NOC, DSC</div>
               </button>
             )}
             {availableTabs.includes('contracts_renewals') && (
-              <button type="button" onClick={() => onGoTab('contracts_renewals')} style={{ padding: 12, borderRadius: 10, border: '1px solid var(--spc-view-border, #cbd5e1)', background: 'var(--spc-view-bg, #f8fafc)', textAlign: 'left', cursor: 'pointer' }}>
-                <ShieldCheck size={16} color="#4f46e5" />
-                <div style={{ fontWeight: 700, fontSize: 13, marginTop: 6 }}>Contracts & Rent</div>
-                <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)' }}>Lease, Insurance, AMC, SaaS</div>
+              <button type="button" onClick={() => onGoTab('contracts_renewals')} className="p-3.5 rounded-xl border border-solid border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-raised,#f8fafc)]/60 hover:bg-[var(--spc-view-surface,#fff)] hover:border-indigo-300 hover:shadow-sm hover:-translate-y-0.5 text-left cursor-pointer transition-all duration-150">
+                <span className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 inline-flex items-center justify-center"><ShieldCheck size={16} /></span>
+                <div className="font-bold text-[13px] text-[var(--spc-view-text,#0f172a)] mt-2.5">Contracts & Rent</div>
+                <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-0.5">Lease, Insurance, AMC, SaaS</div>
               </button>
             )}
             {availableTabs.includes('monthly_billing') && (
-              <button type="button" onClick={() => onGoTab('monthly_billing')} style={{ padding: 12, borderRadius: 10, border: '1px solid #f59e0b', background: '#fffbeb', textAlign: 'left', cursor: 'pointer' }}>
-                <Receipt size={16} color="#b45309" />
-                <div style={{ fontWeight: 700, fontSize: 13, marginTop: 6, color: '#92400e' }}>Monthly Telecom Bills</div>
-                <div style={{ fontSize: 11, color: '#b45309' }}>Airtel / Vi / Jio / Utility</div>
+              <button type="button" onClick={() => onGoTab('monthly_billing')} className="p-3.5 rounded-xl border border-solid border-amber-200 bg-amber-50/70 hover:bg-amber-50 hover:border-amber-300 hover:shadow-sm hover:-translate-y-0.5 text-left cursor-pointer transition-all duration-150">
+                <span className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 inline-flex items-center justify-center"><Receipt size={16} /></span>
+                <div className="font-bold text-[13px] mt-2.5 text-amber-900">Monthly Telecom Bills</div>
+                <div className="text-[11px] text-amber-700 mt-0.5">Airtel / Vi / Jio / Utility</div>
               </button>
             )}
             {availableTabs.includes('assets_register') && (
-              <button type="button" onClick={() => onGoTab('assets_register')} style={{ padding: 12, borderRadius: 10, border: '1px solid var(--spc-view-border, #cbd5e1)', background: 'var(--spc-view-bg, #f8fafc)', textAlign: 'left', cursor: 'pointer' }}>
-                <Laptop size={16} color="#2563eb" />
-                <div style={{ fontWeight: 700, fontSize: 13, marginTop: 6 }}>Company Assets</div>
-                <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)' }}>QR Tags, Laptops, SIM, Fleet</div>
+              <button type="button" onClick={() => onGoTab('assets_register')} className="p-3.5 rounded-xl border border-solid border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-raised,#f8fafc)]/60 hover:bg-[var(--spc-view-surface,#fff)] hover:border-blue-300 hover:shadow-sm hover:-translate-y-0.5 text-left cursor-pointer transition-all duration-150">
+                <span className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 inline-flex items-center justify-center"><Laptop size={16} /></span>
+                <div className="font-bold text-[13px] text-[var(--spc-view-text,#0f172a)] mt-2.5">Company Assets</div>
+                <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-0.5">QR Tags, Laptops, SIM, Fleet</div>
               </button>
             )}
             {availableTabs.includes('asset_custody') && (
-              <button type="button" onClick={() => onGoTab('asset_custody')} style={{ padding: 12, borderRadius: 10, border: '1px solid var(--spc-view-border, #cbd5e1)', background: 'var(--spc-view-bg, #f8fafc)', textAlign: 'left', cursor: 'pointer' }}>
-                <ArrowRightLeft size={16} color="#0f766e" />
-                <div style={{ fontWeight: 700, fontSize: 13, marginTop: 6 }}>Issue &amp; Custody</div>
-                <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)' }}>Employee Holdings &amp; QR Sign</div>
+              <button type="button" onClick={() => onGoTab('asset_custody')} className="p-3.5 rounded-xl border border-solid border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-raised,#f8fafc)]/60 hover:bg-[var(--spc-view-surface,#fff)] hover:border-teal-300 hover:shadow-sm hover:-translate-y-0.5 text-left cursor-pointer transition-all duration-150">
+                <span className="w-8 h-8 rounded-lg bg-teal-50 text-teal-700 inline-flex items-center justify-center"><ArrowRightLeft size={16} /></span>
+                <div className="font-bold text-[13px] text-[var(--spc-view-text,#0f172a)] mt-2.5">Issue &amp; Custody</div>
+                <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-0.5">Employee Holdings &amp; QR Sign</div>
               </button>
             )}
             {availableTabs.includes('maintenance_logs') && (
-              <button type="button" onClick={() => onGoTab('maintenance_logs')} style={{ padding: 12, borderRadius: 10, border: '1px solid var(--spc-view-border, #cbd5e1)', background: 'var(--spc-view-bg, #f8fafc)', textAlign: 'left', cursor: 'pointer' }}>
-                <Wrench size={16} color="#b45309" />
-                <div style={{ fontWeight: 700, fontSize: 13, marginTop: 6 }}>Maintenance Logs</div>
-                <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)' }}>Service, Repair &amp; AMC</div>
+              <button type="button" onClick={() => onGoTab('maintenance_logs')} className="p-3.5 rounded-xl border border-solid border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-raised,#f8fafc)]/60 hover:bg-[var(--spc-view-surface,#fff)] hover:border-amber-300 hover:shadow-sm hover:-translate-y-0.5 text-left cursor-pointer transition-all duration-150">
+                <span className="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 inline-flex items-center justify-center"><Wrench size={16} /></span>
+                <div className="font-bold text-[13px] text-[var(--spc-view-text,#0f172a)] mt-2.5">Maintenance Logs</div>
+                <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-0.5">Service, Repair &amp; AMC</div>
               </button>
             )}
             {onExportExcel && (
-              <button type="button" onClick={onExportExcel} style={{ padding: 12, borderRadius: 10, border: '1px solid #0f766e', background: '#f0fdfa', textAlign: 'left', cursor: 'pointer' }}>
-                <Download size={16} color="#0f766e" />
-                <div style={{ fontWeight: 700, fontSize: 13, marginTop: 6, color: '#0f766e' }}>Export Master Excel</div>
-                <div style={{ fontSize: 11, color: '#0f766e' }}>Compliance + Assets + Maint</div>
+              <button type="button" onClick={onExportExcel} className="p-3.5 rounded-xl border border-solid border-teal-200 bg-teal-50/70 hover:bg-teal-50 hover:border-teal-300 hover:shadow-sm hover:-translate-y-0.5 text-left cursor-pointer transition-all duration-150">
+                <span className="w-8 h-8 rounded-lg bg-teal-100 text-teal-700 inline-flex items-center justify-center"><Download size={16} /></span>
+                <div className="font-bold text-[13px] mt-2.5 text-teal-900">Export Master Excel</div>
+                <div className="text-[11px] text-teal-700 mt-0.5">Compliance + Assets + Maint</div>
               </button>
             )}
             {onImportExcel && (
-              <button type="button" onClick={onImportExcel} style={{ padding: 12, borderRadius: 10, border: '1px solid #1e3a8a', background: '#eff6ff', textAlign: 'left', cursor: 'pointer' }}>
-                <Upload size={16} color="#1e3a8a" />
-                <div style={{ fontWeight: 700, fontSize: 13, marginTop: 6, color: '#1e3a8a' }}>Import from Excel</div>
-                <div style={{ fontSize: 11, color: '#1e3a8a' }}>Bulk Upload + Sample Sheet</div>
+              <button type="button" onClick={onImportExcel} className="p-3.5 rounded-xl border border-solid border-blue-200 bg-blue-50/70 hover:bg-blue-50 hover:border-blue-300 hover:shadow-sm hover:-translate-y-0.5 text-left cursor-pointer transition-all duration-150">
+                <span className="w-8 h-8 rounded-lg bg-blue-100 text-blue-700 inline-flex items-center justify-center"><Upload size={16} /></span>
+                <div className="font-bold text-[13px] mt-2.5 text-blue-900">Import from Excel</div>
+                <div className="text-[11px] text-blue-700 mt-0.5">Bulk Upload + Sample Sheet</div>
               </button>
             )}
           </div>

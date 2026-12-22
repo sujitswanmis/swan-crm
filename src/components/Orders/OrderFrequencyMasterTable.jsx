@@ -3,14 +3,29 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import {
   Calendar, Clock, Settings, Search, Filter, CheckCircle2,
-  AlertCircle, RefreshCw, Edit3, Sparkles, Building2
+  AlertCircle, RefreshCw, Edit3, Sparkles, Building2, X
 } from 'lucide-react';
-import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
+import WorkspaceDataTable from '@/components/common/WorkspaceDataTable';
+import { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
+import { useCRMPageSize } from '@/components/common/CRMDesignSystem';
 import { calculateNextDueDate } from '@/utils/orderFrequency';
 import { upsertPartyOrderSchedule } from '@/app/actions/orderFulfillment';
 import MaskedPhoneDisplay from '../common/MaskedPhoneDisplay';
 import StandardTablePagination from '../common/StandardTablePagination';
 import { B2B_OPERATIONAL_STATUSES } from '@/components/Party/StageConfigModal';
+
+const formatOrdinalDay = (value) => {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return String(value ?? '');
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
+  switch (n % 10) {
+    case 1: return `${n}st`;
+    case 2: return `${n}nd`;
+    case 3: return `${n}rd`;
+    default: return `${n}th`;
+  }
+};
 
 const resolvePartnerOperationalStatus = (party) => {
   if (!party) return { id: 'Draft', label: '📝 Draft', color: '#94a3b8', bg: 'rgba(100, 116, 139, 0.15)', border: '#64748b', substage: '' };
@@ -79,7 +94,7 @@ export default function OrderFrequencyMasterTable({
   const [saving, setSaving] = useState(false);
   const [saveSuccessMsg, setSaveSuccessMsg] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
+  const [pageSize, setPageSize] = useCRMPageSize(setCurrentPage);
 
   // Form State for editing frequency
   const [formState, setFormState] = useState({
@@ -92,16 +107,7 @@ export default function OrderFrequencyMasterTable({
     notes: ''
   });
 
-  // Table Column Resizing
-  const defaultCols = {
-    code_tier: 170,
-    firm_contact: 260,
-    location: 170,
-    frequency: 210,
-    next_due: 170,
-    actions: 140
-  };
-  const { columnWidths, startResize, resetWidths } = useTableColumnResize('order_frequency_table_widths', defaultCols);
+  const [frequencyView, setFrequencyView] = useTableViewPreference('order_frequency_table_widths');
 
   const openEditModal = (schedule) => {
     setEditingSchedule(schedule);
@@ -216,26 +222,34 @@ export default function OrderFrequencyMasterTable({
 
   return (
     <div className="w-full">
-      {/* Top Filter and Search Bar */}
-      <div className="bg-surface px-4 py-3.5 rounded-xl mb-4 border border-line flex justify-between items-center flex-wrap gap-3 w-full">
-        <div className="flex items-center gap-2.5 flex-1 min-w-[260px] max-w-[420px]">
-          <div className="relative w-full">
-            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={e => setSearchTerm(e.target.value)}
-              placeholder="Search Partner Code, Firm Name, Location..."
-              className="w-full py-2 pr-3 pl-9 bg-canvas border border-line rounded-lg text-ink text-[13px] outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"
-            />
-          </div>
+      {/* Compact Search & Filters Bar (Task Planner Density — Search FIRST, single Refresh lives in Bar 1) */}
+      <div className="crm-saas-card px-2.5 py-1.5 mb-2 flex items-center justify-between flex-wrap gap-2 w-full">
+        <div className="relative flex items-center flex-1 min-w-[200px] max-w-[360px]">
+          <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={e => setSearchTerm(e.target.value)}
+            placeholder="Search Partner Code, Firm Name, Location..."
+            className="crm-saas-input w-full py-1 pr-6 pl-7 bg-canvas border border-solid border-line rounded-lg text-ink text-xs outline-none focus:border-accent transition"
+          />
+          {searchTerm && (
+            <button
+              type="button"
+              onClick={() => setSearchTerm('')}
+              title="Clear search"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 bg-transparent border-0 cursor-pointer p-0.5 flex items-center text-muted hover:text-ink transition"
+            >
+              <X size={12} />
+            </button>
+          )}
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-1.5 flex-wrap shrink-0">
           <select
             value={frequencyFilter}
             onChange={e => setFrequencyFilter(e.target.value)}
-            className="px-3 py-2 bg-canvas border border-line rounded-lg text-ink text-[13px] outline-none focus:border-accent transition"
+            className="px-2 py-1 bg-canvas border border-solid border-line rounded-lg text-ink text-xs outline-none focus:border-accent transition"
           >
             <option value="ALL">All Frequencies</option>
             {FREQUENCY_OPTIONS.map(opt => (
@@ -246,7 +260,7 @@ export default function OrderFrequencyMasterTable({
           <select
             value={tierFilter}
             onChange={e => setTierFilter(e.target.value)}
-            className="px-3 py-2 bg-canvas border border-line rounded-lg text-ink text-[13px] outline-none focus:border-accent transition"
+            className="px-2 py-1 bg-canvas border border-solid border-line rounded-lg text-ink text-xs outline-none focus:border-accent transition"
           >
             <option value="ALL">All Partner Tiers</option>
             <option value="Distributor">Distributor</option>
@@ -258,58 +272,31 @@ export default function OrderFrequencyMasterTable({
             type="button"
             onClick={onRefresh}
             disabled={loading}
-            className="px-3.5 py-2 bg-canvas border border-line rounded-lg text-ink hover:border-accent/50 inline-flex items-center gap-1.5 text-[13px] font-semibold transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            className="px-2.5 py-1 bg-surface border border-solid border-line rounded-lg text-ink hover:border-accent/50 inline-flex items-center gap-1 text-xs font-semibold transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
           >
-            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
+            <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
             <span>Refresh</span>
           </button>
+
+          <TableViewToggle view={frequencyView} onChange={setFrequencyView} style={{ marginLeft: 0 }} />
         </div>
       </div>
 
       {/* Frequency Master Table with Column Resizers and Sticky Header */}
-      <div style={{
-        background: 'var(--bg-surface)',
-        borderRadius: '12px',
-        border: '1px solid var(--border-light)',
-        overflow: 'hidden',
-        width: '100%',
-        display: 'flex',
-        flexDirection: 'column'
-      }}>
-        <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 310px)', minHeight: '380px', width: '100%' }}>
-          <table style={{ width: '100%', minWidth: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.84rem' }}>
-            <thead style={{ position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)' }}>
-              <tr style={{ background: 'var(--bg-surface)', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)' }}>
-                <th style={{ width: `${columnWidths.code_tier}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                  Code &amp; Tier
-                  <ColumnResizer onMouseDown={e => startResize('code_tier', e)} onDoubleClick={() => resetWidths()} />
-                </th>
-                <th style={{ width: `${columnWidths.firm_contact}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                  Firm &amp; Contact
-                  <ColumnResizer onMouseDown={e => startResize('firm_contact', e)} onDoubleClick={() => resetWidths()} />
-                </th>
-                <th style={{ width: `${columnWidths.location}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                  Location
-                  <ColumnResizer onMouseDown={e => startResize('location', e)} onDoubleClick={() => resetWidths()} />
-                </th>
-                <th style={{ width: `${columnWidths.frequency}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                  Calling Frequency Rule
-                  <ColumnResizer onMouseDown={e => startResize('frequency', e)} onDoubleClick={() => resetWidths()} />
-                </th>
-                <th style={{ width: `${columnWidths.next_due}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                  Next Due (IST)
-                  <ColumnResizer onMouseDown={e => startResize('next_due', e)} onDoubleClick={() => resetWidths()} />
-                </th>
-                <th style={{ width: `${columnWidths.actions}px`, padding: '0.85rem 1rem', textAlign: 'center', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                  Action
-                  <ColumnResizer onMouseDown={e => startResize('actions', e)} onDoubleClick={() => resetWidths()} />
-                </th>
-              </tr>
-            </thead>
+      <div className="crm-saas-card overflow-hidden w-full flex flex-col">
+        <WorkspaceDataTable id="order_frequency_table_widths" label="Order frequency" view={frequencyView}
+          columns={[
+            ['code_tier', 'Code & Tier', 170],
+            ['firm_contact', 'Firm & Contact', 260],
+            ['location', 'Location', 170],
+            ['frequency', 'Calling Frequency Rule', 210],
+            ['next_due', 'Next Due (IST)', 170],
+            ['actions', 'Action', 140]
+          ]}>
             <tbody>
               {filteredSchedules.length === 0 ? (
                 <tr>
-                  <td colSpan="6" style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                  <td colSpan="6" className="p-12 text-center text-muted">
                     No channel partners found matching the filter criteria.
                   </td>
                 </tr>
@@ -328,7 +315,7 @@ export default function OrderFrequencyMasterTable({
                     const days = Array.isArray(item.weekly_days) ? item.weekly_days.join(', ') : item.weekly_days;
                     freqDetails = `Days: ${days}`;
                   } else if (item.frequency_type === 'MONTHLY') {
-                    freqDetails = `Date: ${item.monthly_date}th of month`;
+                    freqDetails = `Date: ${formatOrdinalDay(item.monthly_date)} of month`;
                   } else if (item.frequency_type === 'HALF_MONTHLY') {
                     freqDetails = '1st & 16th of month';
                   } else if (item.frequency_type === 'CUSTOM_DAYS') {
@@ -336,35 +323,23 @@ export default function OrderFrequencyMasterTable({
                   }
 
                   return (
-                    <tr key={item.party_id} style={{ borderBottom: '1px solid var(--border-light)' }}>
-                      <td style={{ padding: '0.85rem 1rem' }}>
-                        <div style={{ fontWeight: 800, color: isDist ? '#38bdf8' : isDealer ? '#34d399' : '#fbbf24', fontSize: '0.9rem' }}>
+                    <tr key={item.party_id} className="border-0 border-b border-solid border-line hover:bg-raised/50 transition-colors">
+                      <td className="px-3 py-2">
+                        <div className={`font-extrabold text-[0.9rem] tabular-nums ${isDist ? 'text-sky-500' : isDealer ? 'text-emerald-500' : 'text-amber-500'}`}>
                           {p.distributor_code || p.dealer_code || p.party_universal_code}
                         </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.25rem', flexWrap: 'wrap' }}>
-                          <span style={{
-                            display: 'inline-block',
-                            fontSize: '0.68rem',
-                            fontWeight: 700,
-                            padding: '0.1rem 0.4rem',
-                            borderRadius: '4px',
-                            background: isDist ? 'rgba(56,189,248,0.2)' : isDealer ? 'rgba(16,185,129,0.2)' : 'rgba(245,158,11,0.2)',
-                            color: isDist ? '#38bdf8' : isDealer ? '#34d399' : '#fbbf24'
-                          }}>
+                        <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                          <span className={`inline-block text-[0.68rem] font-bold px-1.5 py-0.5 rounded ${
+                            isDist ? 'bg-sky-500/20 text-sky-500' : isDealer ? 'bg-emerald-500/20 text-emerald-500' : 'bg-amber-500/20 text-amber-500'
+                          }`}>
                             {p.party_type || 'Partner'}
                           </span>
                           <span
+                            className="inline-flex items-center gap-1 text-[0.68rem] font-extrabold px-2 py-0.5 rounded border border-solid"
                             style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '0.2rem',
-                              fontSize: '0.68rem',
-                              fontWeight: 800,
-                              padding: '0.1rem 0.45rem',
-                              borderRadius: '4px',
                               background: opStatus.bg,
                               color: opStatus.color,
-                              border: `1px solid ${opStatus.border}`
+                              borderColor: opStatus.border
                             }}
                             title={`S08 Operational Status: ${opStatus.label}${opStatus.substage ? ' (' + opStatus.substage + ')' : ''}`}
                           >
@@ -373,71 +348,52 @@ export default function OrderFrequencyMasterTable({
                         </div>
                       </td>
 
-                      <td style={{ padding: '0.85rem 1rem' }}>
-                        <div style={{ fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.2rem' }}>
+                      <td className="px-3 py-2">
+                        <div className="font-bold text-ink mb-0.5">
                           {p.firm_name}
                         </div>
-                        <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                        <div className="text-[0.78rem] text-muted flex items-center gap-1.5 flex-wrap tabular-nums">
                           <span>{p.owner_name || p.contact_person_name_1 || 'Principal'}</span>
                           <span>•</span>
                           <MaskedPhoneDisplay phone={phone} size="sm" />
                         </div>
                       </td>
 
-                      <td style={{ padding: '0.85rem 1rem', fontSize: '0.82rem' }}>
-                        <div style={{ fontWeight: 600 }}>{p.district_name || 'District'}</div>
-                        <div style={{ color: 'var(--text-secondary)' }}>{p.state_name || 'State'}</div>
+                      <td className="px-3 py-2 text-[0.82rem]">
+                        <div className="font-semibold text-ink">{p.district_name || 'District'}</div>
+                        <div className="text-muted">{p.state_name || 'State'}</div>
                       </td>
 
-                      <td style={{ padding: '0.85rem 1rem' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                          <span style={{
-                            fontSize: '0.76rem',
-                            fontWeight: 700,
-                            padding: '0.2rem 0.6rem',
-                            borderRadius: '6px',
-                            background: 'rgba(59,130,246,0.15)',
-                            color: '#60a5fa'
-                          }}>
+                      <td className="px-3 py-2">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[0.76rem] font-bold px-2.5 py-0.5 rounded-md bg-blue-500/15 text-blue-500">
                             {freqLabel.split('(')[0].trim()}
                           </span>
                         </div>
                         {freqDetails && (
-                          <div style={{ fontSize: '0.73rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
+                          <div className="text-[0.73rem] text-muted mt-1 tabular-nums">
                             {freqDetails}
                           </div>
                         )}
                       </td>
 
-                      <td style={{ padding: '0.85rem 1rem' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                          <Calendar size={14} color="#38bdf8" />
+                      <td className="px-3 py-2">
+                        <div className="flex items-center gap-1.5 font-bold text-ink tabular-nums">
+                          <Calendar size={14} className="text-sky-500 shrink-0" />
                           <span>{item.next_due_date || 'Not Set'}</span>
                         </div>
                         {item.last_followup_at && (
-                          <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+                          <div className="text-[0.72rem] text-muted mt-0.5 tabular-nums">
                             Last Call: {item.last_followup_at.slice(0, 10)}
                           </div>
                         )}
                       </td>
 
-                      <td style={{ padding: '0.85rem 1rem', textAlign: 'center' }}>
+                      <td className="px-3 py-2 text-center">
                         <button
                           type="button"
                           onClick={() => openEditModal(item)}
-                          style={{
-                            padding: '0.4rem 0.8rem',
-                            background: 'rgba(59,130,246,0.15)',
-                            border: '1px solid rgba(59,130,246,0.3)',
-                            color: '#60a5fa',
-                            borderRadius: '6px',
-                            fontSize: '0.78rem',
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '0.35rem'
-                          }}
+                          className="px-3 py-1.5 bg-blue-500/15 hover:bg-blue-500/25 border border-solid border-blue-500/30 text-blue-500 rounded-md text-[0.78rem] font-semibold cursor-pointer inline-flex items-center gap-1.5 transition-colors"
                         >
                           <Edit3 size={13} />
                           Set Rule
@@ -448,8 +404,7 @@ export default function OrderFrequencyMasterTable({
                 })
               )}
             </tbody>
-          </table>
-        </div>
+        </WorkspaceDataTable>
 
         {/* Standard Table Pagination Footer */}
         <StandardTablePagination
@@ -463,84 +418,44 @@ export default function OrderFrequencyMasterTable({
 
       {/* Frequency Configuration Modal */}
       {editingSchedule && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'rgba(0,0,0,0.7)',
-          backdropFilter: 'blur(4px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 9999,
-          padding: '1rem'
-        }}>
-          <div style={{
-            background: 'var(--bg-surface)',
-            border: '1px solid var(--border-light)',
-            borderRadius: '16px',
-            width: '100%',
-            maxWidth: '540px',
-            boxShadow: '0 20px 40px rgba(0,0,0,0.5)',
-            overflow: 'hidden'
-          }}>
-            <div style={{
-              padding: '1.2rem 1.5rem',
-              borderBottom: '1px solid var(--border-light)',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              background: 'linear-gradient(135deg, rgba(37,99,235,0.1) 0%, transparent 100%)'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <Clock size={20} color="#38bdf8" />
-                <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+        <div className="crm-saas-modal-backdrop z-[9999]">
+          <div className="crm-saas-modal w-full max-w-[540px] overflow-hidden">
+            <div className="px-6 py-5 border-0 border-b border-solid border-line flex justify-between items-center bg-blue-500/10">
+              <div className="flex items-center gap-2">
+                <Clock size={20} className="text-sky-500" />
+                <h3 className="m-0 text-[1.15rem] font-extrabold text-ink">
                   Set Order Calling Frequency
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setEditingSchedule(null)}
-                style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', fontSize: '1.2rem' }}
+                className="bg-transparent border-0 text-muted hover:text-ink cursor-pointer text-[1.2rem] p-1 rounded-lg hover:bg-raised transition-colors"
               >
                 ✕
               </button>
             </div>
 
-            <form onSubmit={handleSaveSchedule} style={{ padding: '1.5rem' }}>
+            <form onSubmit={handleSaveSchedule} className="p-6">
               {/* Partner Quick Summary */}
-              <div style={{
-                background: 'var(--bg-primary)',
-                padding: '0.75rem 1rem',
-                borderRadius: '8px',
-                border: '1px solid var(--border-light)',
-                marginBottom: '1.25rem'
-              }}>
-                <div style={{ fontWeight: 800, color: 'var(--text-primary)' }}>
+              <div className="bg-raised px-4 py-3 rounded-lg border border-solid border-line mb-5">
+                <div className="font-extrabold text-ink">
                   {editingSchedule.party?.firm_name}
                 </div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+                <div className="text-[0.78rem] text-muted mt-0.5 tabular-nums">
                   {editingSchedule.party?.party_universal_code} • {editingSchedule.party?.district_name}, {editingSchedule.party?.state_name}
                 </div>
               </div>
 
               {/* Frequency Selector */}
-              <div style={{ marginBottom: '1.25rem' }}>
-                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.4rem' }}>
+              <div className="mb-5">
+                <label className="block text-[0.82rem] font-bold text-muted mb-1.5">
                   Recurrence Frequency *
                 </label>
                 <select
                   value={formState.frequency_type}
                   onChange={e => setFormState({ ...formState, frequency_type: e.target.value })}
-                  style={{
-                    width: '100%',
-                    padding: '0.65rem 0.85rem',
-                    background: 'var(--bg-primary)',
-                    border: '1px solid var(--border-light)',
-                    borderRadius: '8px',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.88rem',
-                    fontWeight: 600
-                  }}
+                  className="crm-saas-input w-full px-3.5 py-2.5 border border-solid border-line-strong text-[0.88rem] font-semibold"
                 >
                   {FREQUENCY_OPTIONS.map(opt => (
                     <option key={opt.id} value={opt.id}>{opt.label}</option>
@@ -550,11 +465,11 @@ export default function OrderFrequencyMasterTable({
 
               {/* Weekly Day Selector */}
               {formState.frequency_type === 'WEEKLY' && (
-                <div style={{ marginBottom: '1.25rem' }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.4rem' }}>
+                <div className="mb-5">
+                  <label className="block text-[0.82rem] font-bold text-muted mb-1.5">
                     Select Calling Days of the Week:
                   </label>
-                  <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                  <div className="flex gap-2 flex-wrap">
                     {WEEKDAY_OPTIONS.map(day => {
                       const isSelected = formState.weekly_days.includes(day.id);
                       return (
@@ -562,16 +477,11 @@ export default function OrderFrequencyMasterTable({
                           key={day.id}
                           type="button"
                           onClick={() => toggleWeekday(day.id)}
-                          style={{
-                            padding: '0.45rem 0.85rem',
-                            borderRadius: '8px',
-                            border: isSelected ? '1px solid #3b82f6' : '1px solid var(--border-light)',
-                            background: isSelected ? '#2563eb' : 'var(--bg-primary)',
-                            color: isSelected ? '#fff' : 'var(--text-secondary)',
-                            fontWeight: 700,
-                            fontSize: '0.8rem',
-                            cursor: 'pointer'
-                          }}
+                          className={`px-3.5 py-2 rounded-lg border border-solid font-bold text-[0.8rem] cursor-pointer transition-colors ${
+                            isSelected
+                              ? 'border-blue-500 bg-blue-600 text-white'
+                              : 'border-line bg-raised text-muted hover:text-ink'
+                          }`}
                         >
                           {day.label}
                         </button>
@@ -583,8 +493,8 @@ export default function OrderFrequencyMasterTable({
 
               {/* Monthly Date Selector */}
               {formState.frequency_type === 'MONTHLY' && (
-                <div style={{ marginBottom: '1.25rem' }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.4rem' }}>
+                <div className="mb-5">
+                  <label className="block text-[0.82rem] font-bold text-muted mb-1.5">
                     Monthly Calling Date (Day of Month: 1 to 31):
                   </label>
                   <input
@@ -593,17 +503,9 @@ export default function OrderFrequencyMasterTable({
                     max="31"
                     value={formState.monthly_date}
                     onChange={e => setFormState({ ...formState, monthly_date: e.target.value })}
-                    style={{
-                      width: '100%',
-                      padding: '0.65rem 0.85rem',
-                      background: 'var(--bg-primary)',
-                      border: '1px solid var(--border-light)',
-                      borderRadius: '8px',
-                      color: 'var(--text-primary)',
-                      fontSize: '0.88rem'
-                    }}
+                    className="crm-saas-input w-full px-3.5 py-2.5 border border-solid border-line-strong text-[0.88rem] tabular-nums"
                   />
-                  <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.3rem' }}>
+                  <div className="text-[0.74rem] text-muted mt-1 tabular-nums">
                     Every month on the {formState.monthly_date}th date, a follow-up will be scheduled.
                   </div>
                 </div>
@@ -611,23 +513,15 @@ export default function OrderFrequencyMasterTable({
 
               {/* Half-Month Info */}
               {formState.frequency_type === 'HALF_MONTHLY' && (
-                <div style={{
-                  padding: '0.75rem 1rem',
-                  background: 'rgba(59,130,246,0.1)',
-                  borderRadius: '8px',
-                  border: '1px solid rgba(59,130,246,0.25)',
-                  marginBottom: '1.25rem',
-                  fontSize: '0.8rem',
-                  color: '#93c5fd'
-                }}>
+                <div className="px-4 py-3 bg-blue-500/10 rounded-lg border border-solid border-blue-500/25 mb-5 text-[0.8rem] text-blue-500">
                   📅 Fortnightly schedule: Calls will automatically trigger on the <strong>1st</strong> and <strong>16th</strong> of every month.
                 </div>
               )}
 
               {/* Custom Interval Days */}
               {formState.frequency_type === 'CUSTOM_DAYS' && (
-                <div style={{ marginBottom: '1.25rem' }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.4rem' }}>
+                <div className="mb-5">
+                  <label className="block text-[0.82rem] font-bold text-muted mb-1.5">
                     Call Interval in Days (e.g. 10, 20, 45):
                   </label>
                   <input
@@ -636,76 +530,42 @@ export default function OrderFrequencyMasterTable({
                     max="365"
                     value={formState.custom_interval_days}
                     onChange={e => setFormState({ ...formState, custom_interval_days: e.target.value })}
-                    style={{
-                      width: '100%',
-                      padding: '0.65rem 0.85rem',
-                      background: 'var(--bg-primary)',
-                      border: '1px solid var(--border-light)',
-                      borderRadius: '8px',
-                      color: 'var(--text-primary)',
-                      fontSize: '0.88rem'
-                    }}
+                    className="crm-saas-input w-full px-3.5 py-2.5 border border-solid border-line-strong text-[0.88rem] tabular-nums"
                   />
                 </div>
               )}
 
               {/* Live Preview Box */}
-              <div style={{
-                background: 'linear-gradient(135deg, rgba(16,185,129,0.1) 0%, rgba(5,150,105,0.05) 100%)',
-                padding: '0.85rem 1rem',
-                borderRadius: '10px',
-                border: '1px solid rgba(16,185,129,0.3)',
-                marginBottom: '1.25rem',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between'
-              }}>
+              <div className="bg-emerald-500/10 px-4 py-3.5 rounded-[10px] border border-solid border-emerald-500/30 mb-5 flex items-center justify-between">
                 <div>
-                  <div style={{ fontSize: '0.72rem', color: '#10b981', fontWeight: 700, textTransform: 'uppercase' }}>
+                  <div className="text-[0.72rem] text-emerald-500 font-bold uppercase tracking-wide">
                     Calculated Next Due Date (IST)
                   </div>
-                  <div style={{ fontSize: '1.15rem', fontWeight: 800, color: '#34d399', marginTop: '0.15rem' }}>
+                  <div className="text-[1.15rem] font-extrabold text-emerald-500 mt-0.5 tabular-nums">
                     {calculatedNextDuePreview}
                   </div>
                 </div>
-                <div style={{ fontSize: '1.5rem' }}>🔁</div>
+                <div className="text-2xl">🔁</div>
               </div>
 
               {saveSuccessMsg && (
-                <div style={{ padding: '0.6rem 1rem', background: 'rgba(16,185,129,0.2)', border: '1px solid #10b981', color: '#34d399', borderRadius: '8px', marginBottom: '1rem', fontSize: '0.84rem' }}>
+                <div className="px-4 py-2.5 bg-emerald-500/15 border border-solid border-emerald-500/50 text-emerald-500 rounded-lg mb-4 text-[0.84rem] font-medium">
                   ✓ {saveSuccessMsg}
                 </div>
               )}
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+              <div className="flex justify-end gap-3">
                 <button
                   type="button"
                   onClick={() => setEditingSchedule(null)}
-                  style={{
-                    padding: '0.6rem 1.2rem',
-                    background: 'transparent',
-                    border: '1px solid var(--border-light)',
-                    color: 'var(--text-secondary)',
-                    borderRadius: '8px',
-                    cursor: 'pointer',
-                    fontSize: '0.84rem'
-                  }}
+                  className="crm-saas-btn-secondary border border-solid border-line-strong px-5 py-2.5 text-[0.84rem] cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  style={{
-                    padding: '0.6rem 1.4rem',
-                    background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
-                    border: 'none',
-                    color: '#fff',
-                    fontWeight: 700,
-                    borderRadius: '8px',
-                    cursor: saving ? 'not-allowed' : 'pointer',
-                    fontSize: '0.84rem'
-                  }}
+                  className={`crm-saas-btn-primary border-0 px-5 py-2.5 text-[0.84rem] ${saving ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'}`}
                 >
                   {saving ? 'Saving Rule...' : 'Save Recurrence Rule'}
                 </button>

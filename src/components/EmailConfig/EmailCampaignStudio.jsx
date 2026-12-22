@@ -1,11 +1,13 @@
 'use client';
+import WorkspaceDataTable from '@/components/common/WorkspaceDataTable';
+import { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   Send, CheckCircle2, AlertCircle, Eye, RefreshCw, Check, ChevronRight, ChevronLeft,
   ShieldCheck, Mail, Megaphone, Filter, Clock, Calendar, Gauge, Plus, Search, Info, Save, Trash2, ChevronDown, X
 } from 'lucide-react';
-import { crmStyles } from '@/components/common/CRMDesignSystem';
+import { crmStyles, useCRMPageSize } from '@/components/common/CRMDesignSystem';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import { compileEmailTemplateHtml } from '@/utils/emailTemplateCompiler';
 import {
@@ -123,7 +125,8 @@ export default function EmailCampaignStudio({
   const [campaignSearchTerm, setCampaignSearchTerm] = useState('');
   const [campaignStatusFilter, setCampaignStatusFilter] = useState('ALL');
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(15);
+  const [pageSize, setPageSize] = useCRMPageSize(setCurrentPage);
+  const [campaignView, setCampaignView] = useTableViewPreference('email_campaigns');
 
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [editingCampaignId, setEditingCampaignId] = useState(null);
@@ -155,7 +158,7 @@ export default function EmailCampaignStudio({
   const [samplePreviewRecords, setSamplePreviewRecords] = useState([]);
   const [loadingPreviews, setLoadingPreviews] = useState(false);
   const [previewPage, setPreviewPage] = useState(1);
-  const [previewPageSize, setPreviewPageSize] = useState(25);
+  const [previewPageSize, setPreviewPageSize] = useCRMPageSize(setPreviewPage);
 
   const [testEmailAddr, setTestEmailAddr] = useState('');
   const [sendingTest, setSendingTest] = useState(false);
@@ -557,15 +560,10 @@ export default function EmailCampaignStudio({
   }, [filteredCampaigns, currentPage, pageSize]);
 
   const paginatedPreview = useMemo(() => {
-    if (previewPageSize === 'All') return samplePreviewRecords;
     const size = Number(previewPageSize) || 25;
     return samplePreviewRecords.slice((previewPage - 1) * size, previewPage * size);
   }, [samplePreviewRecords, previewPage, previewPageSize]);
 
-  const totalPreviewPages = useMemo(() => {
-    if (previewPageSize === 'All' || !samplePreviewRecords.length) return 1;
-    return Math.ceil(samplePreviewRecords.length / (Number(previewPageSize) || 25)) || 1;
-  }, [samplePreviewRecords, previewPageSize]);
 
   const activeSubFiltersText = useMemo(() => {
     const active = filterRules.filter(r => r.values && r.values.length > 0);
@@ -578,7 +576,7 @@ export default function EmailCampaignStudio({
   }, [filterRules, selectedAudience]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+    <div className="flex min-w-0 flex-col gap-2">
       {/* Hero Banner */}
       <div style={{
         background: 'linear-gradient(135deg, var(--bg-surface) 0%, rgba(59, 130, 246, 0.06) 100%)',
@@ -719,20 +717,18 @@ export default function EmailCampaignStudio({
             <option value="Cancelled">Cancelled</option>
             <option value="Failed">Failed</option>
           </select>
+          <TableViewToggle view={campaignView} onChange={setCampaignView} />
         </div>
 
-        <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 340px)', minHeight: '260px' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem', textAlign: 'left' }}>
-            <thead style={{ position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-              <tr>
-                <th style={{ padding: '0.85rem 1rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Campaign Name</th>
-                <th style={{ padding: '0.85rem 1rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Audience / Branch</th>
-                <th style={{ padding: '0.85rem 1rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Template</th>
-                <th style={{ padding: '0.85rem 1rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Delivery Stats</th>
-                <th style={{ padding: '0.85rem 1rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Status / Schedule</th>
-                <th style={{ padding: '0.85rem 1rem', fontWeight: 700, color: 'var(--text-secondary)', textAlign: 'right' }}>Actions</th>
-              </tr>
-            </thead>
+        <WorkspaceDataTable id="email_campaigns" label="Email campaigns" view={campaignView}
+          columns={[
+            ['name', 'Campaign Name', 210],
+            ['audience', 'Audience / Branch', 190],
+            ['template', 'Template', 170],
+            ['stats', 'Delivery Stats', 180],
+            ['status', 'Status / Schedule', 175],
+            ['actions', 'Actions', 128, 96, 'right']
+          ]}>
             <tbody>
               {paginatedCampaigns.length === 0 ? (
                 <tr>
@@ -810,8 +806,7 @@ export default function EmailCampaignStudio({
                 })
               )}
             </tbody>
-          </table>
-        </div>
+        </WorkspaceDataTable>
 
         <StandardTablePagination
           currentPage={currentPage}
@@ -1017,22 +1012,14 @@ export default function EmailCampaignStudio({
                   <div style={{ borderRadius: '10px', border: '1px solid var(--border-light)', overflow: 'hidden' }}>
                     <div style={{ padding: '0.65rem 1rem', backgroundColor: 'var(--bg-primary)', borderBottom: '1px solid var(--border-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8rem', fontWeight: 700 }}>
                       <span>Targeted Recipients Full Preview ({samplePreviewRecords.filter(r => r.email && r.email !== 'N/A').length} with email out of {samplePreviewRecords.length} loaded)</span>
-                      <select value={previewPageSize} onChange={e => { setPreviewPageSize(e.target.value); setPreviewPage(1); }} style={{ fontSize: '0.76rem', padding: '0.2rem 0.45rem', borderRadius: '4px', border: '1px solid var(--border-light)' }}>
-                        <option value={25}>25 rows</option>
-                        <option value={50}>50 rows</option>
-                        <option value="All">All</option>
-                      </select>
                     </div>
-                    <div style={{ maxHeight: '220px', overflowY: 'auto' }}>
-                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem' }}>
-                        <thead style={{ position: 'sticky', top: 0, backgroundColor: 'var(--bg-surface)', borderBottom: '1px solid var(--border-light)' }}>
-                          <tr>
-                            <th style={{ padding: '0.5rem 0.75rem', textAlign: 'left' }}>Recipient / Firm</th>
-                            <th style={{ padding: '0.5rem 0.75rem', textAlign: 'left' }}>Contact Person</th>
-                            <th style={{ padding: '0.5rem 0.75rem', textAlign: 'left' }}>Email Address</th>
-                            <th style={{ padding: '0.5rem 0.75rem', textAlign: 'left' }}>Tag / Branch</th>
-                          </tr>
-                        </thead>
+                    <WorkspaceDataTable id="email_campaigns_preview" label="Recipient preview" compact
+                      columns={[
+                        ['recipient', 'Recipient / Firm', 185],
+                        ['contact', 'Contact Person', 165],
+                        ['email', 'Email Address', 235],
+                        ['branch', 'Tag / Branch', 155]
+                      ]}>
                         <tbody>
                           {loadingPreviews ? (
                             <tr><td colSpan={4} style={{ padding: '1.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>Loading matching email recipients...</td></tr>
@@ -1047,33 +1034,11 @@ export default function EmailCampaignStudio({
                             </tr>
                           ))}
                         </tbody>
-                      </table>
-                    </div>
-                    {samplePreviewRecords.length > 0 && (
-                      <div style={{ padding: '0.5rem 1rem', backgroundColor: 'var(--bg-primary)', borderTop: '1px solid var(--border-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.76rem' }}>
-                        <span style={{ color: 'var(--text-secondary)' }}>
-                          Page <strong>{previewPage}</strong> of <strong>{totalPreviewPages}</strong> ({samplePreviewRecords.length} loaded)
-                        </span>
-                        <div style={{ display: 'flex', gap: '0.4rem' }}>
-                          <button
-                            type="button"
-                            onClick={() => setPreviewPage(p => Math.max(1, p - 1))}
-                            disabled={previewPage <= 1}
-                            style={{ padding: '0.25rem 0.6rem', borderRadius: '5px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', color: previewPage <= 1 ? 'var(--text-secondary)' : 'var(--text-primary)', cursor: previewPage <= 1 ? 'not-allowed' : 'pointer', fontWeight: 600 }}
-                          >
-                            &lt; Prev
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setPreviewPage(p => Math.min(totalPreviewPages, p + 1))}
-                            disabled={previewPage >= totalPreviewPages}
-                            style={{ padding: '0.25rem 0.6rem', borderRadius: '5px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', color: previewPage >= totalPreviewPages ? 'var(--text-secondary)' : 'var(--text-primary)', cursor: previewPage >= totalPreviewPages ? 'not-allowed' : 'pointer', fontWeight: 600 }}
-                          >
-                            Next &gt;
-                          </button>
-                        </div>
-                      </div>
-                    )}
+                    </WorkspaceDataTable>
+                  {samplePreviewRecords.length > 0 && (
+                    <StandardTablePagination currentPage={previewPage} totalRecords={samplePreviewRecords.length}
+                      pageSize={previewPageSize} onPageChange={setPreviewPage} onPageSizeChange={setPreviewPageSize} />
+                  )}
                   </div>
                 </div>
               )}

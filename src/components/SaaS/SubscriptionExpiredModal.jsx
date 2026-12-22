@@ -53,44 +53,17 @@ export default function SubscriptionExpiredModal({
   // Admin viewing /settings/subscription_billing to pay Proforma Invoice
   if (canManageBilling && allowBillingView) {
     return (
-      <div
-        style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          zIndex: 999998,
-          background: 'linear-gradient(90deg, #991b1b 0%, #dc2626 100%)',
-          color: '#ffffff',
-          padding: '0.55rem 1.25rem',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '0.75rem',
-          fontSize: '0.82rem',
-          boxShadow: '0 4px 12px rgba(0,0,0,0.2)'
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <ShieldAlert size={16} />
+      <div className="fixed top-0 inset-x-0 z-[999998] bg-gradient-to-r from-red-800 to-red-600 text-white px-5 py-2.5 flex items-center justify-between flex-wrap gap-3 text-[13px] shadow-md">
+        <div className="flex items-center gap-2">
+          <ShieldAlert size={16} className="shrink-0" />
           <span>
-            <strong>Subscription Expired ({validUntilFormatted}):</strong> Only Billing &amp; Proforma Invoice access is open until payment confirmation.
+            <strong className="tabular-nums">Subscription Expired ({validUntilFormatted}):</strong> Only Billing &amp; Proforma Invoice access is open until payment confirmation.
           </span>
         </div>
         <button
           type="button"
           onClick={() => onExitBillingView?.()}
-          style={{
-            backgroundColor: '#ffffff',
-            color: '#991b1b',
-            border: 'none',
-            borderRadius: '6px',
-            padding: '0.3rem 0.75rem',
-            fontSize: '0.76rem',
-            fontWeight: 700,
-            cursor: 'pointer'
-          }}
+          className="bg-white hover:bg-red-50 text-red-800 border-0 rounded-md px-3 py-1 text-xs font-bold cursor-pointer transition"
         >
           Back to Lock Screen
         </button>
@@ -104,7 +77,7 @@ export default function SubscriptionExpiredModal({
 
   return (
     <div className="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-[999999] flex items-center justify-center p-4 sm:p-6">
-      <div className="bg-surface border border-red-500/30 rounded-2xl w-full max-w-[520px] p-6 sm:p-10 text-center shadow-2xl">
+      <div className="bg-surface border border-solid border-red-500/30 rounded-2xl w-full max-w-[520px] p-6 sm:p-10 text-center shadow-2xl">
         <div className="w-16 h-16 bg-red-500/10 text-red-600 dark:text-red-400 rounded-full flex items-center justify-center mx-auto mb-6">
           <Lock size={32} />
         </div>
@@ -122,7 +95,7 @@ export default function SubscriptionExpiredModal({
             : 'Please contact your Workspace Administrator to renew your plan and restore access.'}
         </p>
 
-        <div className="bg-canvas rounded-xl border border-line p-4 mb-6 text-left text-[13px]">
+        <div className="bg-canvas rounded-xl border border-solid border-line p-4 mb-6 text-left text-[13px]">
           <div className="flex justify-between mb-1.5">
             <span className="text-muted">Plan Name:</span>
             <strong className="text-ink">{subscription.plan_name || 'Standard Plan'}</strong>
@@ -156,13 +129,13 @@ export default function SubscriptionExpiredModal({
                 onClick={() => {
                   window.dispatchEvent(new CustomEvent('open-saas-billing'));
                 }}
-                className="bg-blue-600 hover:bg-blue-500 text-white rounded-xl py-3 px-4 font-semibold text-sm cursor-pointer flex items-center justify-center gap-2 shadow-sm transition"
+                className="bg-blue-600 hover:bg-blue-500 text-white border-0 rounded-xl py-3 px-4 font-semibold text-sm cursor-pointer flex items-center justify-center gap-2 shadow-sm transition"
               >
                 <CreditCard size={18} /> <span>View Proforma Invoice &amp; Billing</span>
               </button>
             </>
           ) : (
-            <div className="py-3 px-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-[13px] font-semibold">
+            <div className="py-3 px-4 rounded-xl bg-red-500/10 border border-solid border-red-500/30 text-red-600 dark:text-red-400 text-[13px] font-semibold">
               Only your Workspace Administrator can renew the company subscription.
             </div>
           )}
@@ -170,7 +143,7 @@ export default function SubscriptionExpiredModal({
           <form action="/auth/logout" method="POST" className="w-full">
             <button
               type="submit"
-              className="w-full bg-canvas border border-line text-muted hover:text-ink rounded-xl py-3 font-medium text-sm cursor-pointer flex items-center justify-center gap-1.5 transition"
+              className="w-full bg-canvas border border-solid border-line text-muted hover:text-ink rounded-xl py-3 font-medium text-sm cursor-pointer flex items-center justify-center gap-1.5 transition"
             >
               <LogOut size={16} /> <span>Logout</span>
             </button>

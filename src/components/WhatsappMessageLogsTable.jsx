@@ -87,8 +87,7 @@ export default function WhatsappMessageLogsTable({ id, title, description, rows 
   const widths = useMemo(() => Object.fromEntries(columns.map(column => [column.id, column.width])), [columns]);
   const minimums = useMemo(() => Object.fromEntries(columns.map(column => [column.id, column.width <= 100 ? 70 : 100])), [columns]);
   const resize = useTableColumnResize(`crm_wa_premium_${id}_widths`, widths, minimums);
-  // Fill the card proportionally using only the columns that are actually shown.
-  // Saved pixel widths remain the minimum footprint and the resizer's preferences.
+  // Only the final column stretches. Its saved width still contributes to the minimum.
   const columnWidths = useMemo(() => columns.map(column => {
     const saved = Number(resize.colWidths[column.id]);
     return Math.max(minimums[column.id], Number.isFinite(saved) && saved > 0 ? saved : column.width);
@@ -99,13 +98,30 @@ export default function WhatsappMessageLogsTable({ id, title, description, rows 
   const changePage = useCallback(value => setPage({ filterKey, value }), [filterKey]);
   const changePageSize = useCallback(value => { setPageSize(value); setPage({ filterKey, value: 1 }); }, [filterKey]);
   return <div className="wa-log-table-card wa:overflow-hidden wa:rounded-xl wa:border wa:border-[var(--spc-view-border)] wa:bg-[var(--spc-view-surface)] wa:shadow-[0_1px_3px_rgba(0,0,0,0.05)] wa:transition-shadow wa:duration-200 wa:hover:shadow-[0_4px_12px_rgba(0,0,0,0.06)]">
-    <div className="wa:flex wa:items-center wa:justify-between wa:gap-3 wa:border-b wa:border-[var(--spc-view-border)] wa:px-4 wa:py-3.5"><div><h3 className="wa:m-0 wa:text-[13px] wa:font-semibold wa:tracking-tight wa:text-[color:var(--spc-view-text)]">{title}</h3>{description && <p className="wa:mt-0.5 wa:mb-0 wa:text-[11px] wa:text-[color:var(--spc-view-muted)]">{description}</p>}</div><span className="wa:shrink-0 wa:rounded-md wa:border wa:border-[var(--spc-view-border)] wa:bg-[var(--spc-view-canvas)] wa:px-2 wa:py-1 wa:font-mono wa:text-[10px] wa:tabular-nums wa:text-[color:var(--spc-view-muted)]">{rows.length.toLocaleString('en-IN')} records</span></div>
+    <div className="wa:flex wa:items-center wa:justify-between wa:gap-3 wa:border-b wa:border-[var(--spc-view-border)] wa:px-3 wa:py-2"><div><h3 className="wa:m-0 wa:text-[13px] wa:font-semibold wa:tracking-tight wa:text-[color:var(--spc-view-text)]">{title}</h3>{description && <p className="wa:mt-0.5 wa:mb-0 wa:text-[11px] wa:text-[color:var(--spc-view-muted)]">{description}</p>}</div><span className="wa:shrink-0 wa:rounded-md wa:border wa:border-[var(--spc-view-border)] wa:bg-[var(--spc-view-canvas)] wa:px-2 wa:py-1 wa:font-mono wa:text-[10px] wa:tabular-nums wa:text-[color:var(--spc-view-muted)]">{rows.length.toLocaleString('en-IN')} records</span></div>
     {loading && <div aria-label="Refreshing table" className="wa-loading-shimmer wa:h-0.5 wa:w-full" />}
-    <div className="wa-log-table-scroll wa:overflow-auto wa:overscroll-contain" style={{ maxHeight: compact ? 340 : 'calc(100vh - 440px)', minHeight: compact ? 150 : 310 }}>
+    <div className="wa-log-table-scroll wa:overflow-auto wa:overscroll-contain" style={{ maxHeight: compact ? 340 : 'clamp(15rem, 57dvh, 42rem)' }}>
       <table data-column-resize-managed="true" aria-label={title} aria-busy={loading} className="wa-log-table wa:table-fixed wa:text-left wa:text-xs wa:tabular-nums" style={{ width: '100%', minWidth: totalWidth, tableLayout: 'fixed' }}>
-        <colgroup>{columns.map((column, index) => <col key={column.id} style={{ width: `${columnWidths[index] / totalWidth * 100}%` }} />)}</colgroup>
-        <thead className="wa:sticky wa:top-0 wa:z-10 wa:bg-[var(--spc-view-canvas)] wa:backdrop-blur-md"><tr>{columns.map(column => <th key={column.id} scope="col" className="wa:sticky wa:top-0 wa:z-10 wa:h-11 wa:whitespace-nowrap wa:bg-[var(--spc-view-canvas)] wa:px-3.5 wa:text-[9px] wa:font-semibold wa:tracking-[0.075em] wa:text-[color:var(--spc-view-muted)] wa:uppercase" style={{ minWidth: minimums[column.id], boxShadow: 'inset 0 -1px 0 rgba(226, 232, 240, 0.85)' }}>{column.label}<span style={{ position: 'absolute', right: 4, top: 0, height: '100%', width: 12 }}><ColumnResizer colKey={column.id} isResizing={resize.resizingCol === column.id} onResizeStart={resize.handleResizeStart} onReset={resize.resetColWidth} /></span></th>)}</tr></thead>
-        <tbody>{visible.map(row => <tr key={row.id || row.key} className="wa:h-11 wa:transition-colors wa:duration-150 wa:hover:bg-[var(--spc-view-canvas)]">{columns.map(column => <td key={column.id} className="wa:h-11 wa:border-b wa:border-[var(--spc-view-border)] wa:px-3.5 wa:py-2.5 wa:align-middle wa:text-[color:var(--spc-view-muted)]">{column.render ? column.render(row) : typeof row[column.id] === 'number' ? <span className="wa:font-mono wa:font-medium wa:tabular-nums">{row[column.id].toLocaleString('en-IN')}</span> : row[column.id] || '—'}</td>)}</tr>)}
+      <colgroup>
+        {columns.map((column, index) => (
+          <col key={column.id} style={{ width: index === columns.length - 1 ? undefined : columnWidths[index] }} />
+        ))}
+      </colgroup>
+      <thead className="wa:sticky wa:top-0 wa:z-10 wa:bg-[var(--spc-view-canvas)]">
+        <tr>{columns.map((column, index) => (
+          <th key={column.id} scope="col" className="wa:sticky wa:top-0 wa:z-10 wa:h-10 wa:whitespace-normal wa:px-3 wa:text-[13px] wa:font-bold"
+            style={{ minWidth: minimums[column.id], boxShadow: 'inset 0 -1px 0 var(--spc-view-border)' }}>
+            {column.label}
+            {index < columns.length - 1 && (
+              <span style={{ position: 'absolute', right: 4, top: 0, height: '100%', width: 12 }}>
+                <ColumnResizer colKey={column.id} isResizing={resize.resizingCol === column.id}
+                  onResizeStart={resize.handleResizeStart} onReset={resize.resetColWidth} />
+              </span>
+            )}
+          </th>
+        ))}</tr>
+      </thead>
+        <tbody>{visible.map(row => <tr key={row.id || row.key} className="wa:h-10 wa:transition-colors wa:duration-150 wa:hover:bg-[var(--spc-view-canvas)]">{columns.map(column => <td key={column.id} className="wa:h-11 wa:border-b wa:border-[var(--spc-view-border)] wa:px-3.5 wa:py-2.5 wa:align-middle wa:text-[color:var(--spc-view-muted)]">{column.render ? column.render(row) : typeof row[column.id] === 'number' ? <span className="wa:font-mono wa:font-medium wa:tabular-nums">{row[column.id].toLocaleString('en-IN')}</span> : row[column.id] || '—'}</td>)}</tr>)}
           {!visible.length && loading && Array.from({ length: 5 }, (_, index) => <tr key={index} className="wa:h-11">{columns.map(column => <td key={column.id} className="wa:border-b wa:border-[var(--spc-view-border)] wa:px-3.5 wa:py-2.5"><div className="wa-loading-shimmer wa:h-3 wa:w-3/4 wa:rounded" /></td>)}</tr>)}
           {!visible.length && !loading && <tr><td colSpan={columns.length} className="wa:h-48 wa:text-center"><Inbox size={28} className="wa:mx-auto wa:mb-3 wa:text-[color:var(--spc-view-muted)]" /><p className="wa:m-0 wa:text-xs wa:font-medium wa:text-[color:var(--spc-view-muted)]">{emptyText}</p><p className="wa:mt-1 wa:text-[11px] wa:text-[color:var(--spc-view-muted)]">Try another date range or adjust your filters.</p></td></tr>}
         </tbody>

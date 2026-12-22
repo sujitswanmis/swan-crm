@@ -42,139 +42,67 @@ export default function ImpersonateModal({
   };
 
   return (
-    <div style={{
-      position: 'fixed',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      backgroundColor: 'rgba(15, 23, 42, 0.65)',
-      backdropFilter: 'blur(5px)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 1060,
-      padding: '1rem'
-    }}>
-      <div className="card" style={{
-        width: '100%',
-        maxWidth: '460px',
-        backgroundColor: 'var(--bg-surface)',
-        borderRadius: '16px',
-        boxShadow: '0 25px 60px -15px rgba(0, 0, 0, 0.35)',
-        border: '1px solid var(--border-light)',
-        overflow: 'hidden',
-        padding: 0
-      }}>
+    <div className="crm-saas-modal-backdrop z-[1060]">
+      <div className="crm-saas-modal w-full max-w-[460px] overflow-hidden p-0">
         {/* Header */}
-        <div style={{
-          padding: '1.25rem 1.5rem',
-          borderBottom: '1px solid var(--border-light)',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center'
-        }}>
+        <div className="flex items-center justify-between border-0 border-b border-solid border-line bg-raised px-6 py-5">
           <div>
-            <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <LogIn size={20} style={{ color: '#7c3aed' }} />
+            <h3 className="m-0 flex items-center gap-2 text-[1.1rem] font-bold text-ink">
+              <LogIn size={20} className="shrink-0 text-violet-600" />
               Login as User (Impersonate)
             </h3>
-            <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+            <p className="m-0 mt-1 text-[0.8rem] text-muted">
               Test & verify user portal view without requiring their password
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              cursor: 'pointer',
-              color: 'var(--text-secondary)',
-              padding: '0.35rem',
-              borderRadius: '6px'
-            }}
+            className="cursor-pointer rounded-md border-0 bg-transparent p-1.5 text-muted transition-colors hover:bg-surface hover:text-ink"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Content */}
-        <div style={{ padding: '1.5rem' }}>
+        <div className="p-6">
           {errorMsg && (
-            <div style={{
-              marginBottom: '1rem',
-              padding: '0.65rem 0.85rem',
-              borderRadius: '8px',
-              backgroundColor: '#fef2f2',
-              border: '1px solid #fecaca',
-              color: '#dc2626',
-              fontSize: '0.8rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem'
-            }}>
-              <AlertCircle size={16} />
+            <div className="mb-4 flex items-center gap-2 rounded-lg border border-solid border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-[0.8rem] text-red-600">
+              <AlertCircle size={16} className="shrink-0" />
               <span>{errorMsg}</span>
             </div>
           )}
 
           {successMsg && (
-            <div style={{
-              marginBottom: '1rem',
-              padding: '0.65rem 0.85rem',
-              borderRadius: '8px',
-              backgroundColor: '#ecfdf5',
-              border: '1px solid #a7f3d0',
-              color: '#059669',
-              fontSize: '0.8rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem'
-            }}>
-              <CheckCircle2 size={16} />
+            <div className="mb-4 flex items-center gap-2 rounded-lg border border-solid border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-[0.8rem] text-emerald-600">
+              <CheckCircle2 size={16} className="shrink-0" />
               <span>{successMsg}</span>
             </div>
           )}
 
-          <div style={{
-            padding: '1rem',
-            borderRadius: '10px',
-            backgroundColor: 'var(--bg-primary, #f8fafc)',
-            border: '1px solid var(--border-light)',
-            marginBottom: '1.25rem'
-          }}>
-            <div style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--text-primary)', marginBottom: '0.3rem' }}>
+          <div className="mb-5 rounded-[10px] border border-solid border-line bg-raised p-4">
+            <div className="mb-1 text-[0.92rem] font-bold text-ink">
               {user.emp_name || 'Unnamed User'}
             </div>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-              <span><strong>Email:</strong> {user.email || 'N/A'}</span>
+            <div className="flex flex-col gap-0.5 text-[0.8rem] text-muted">
+              <span className="break-all"><strong>Email:</strong> {user.email || 'N/A'}</span>
               <span><strong>Designation:</strong> {user.emp_designation || 'N/A'}</span>
               <span><strong>Department:</strong> {user.emp_department || 'N/A'}</span>
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.6rem', fontSize: '0.78rem', color: '#64748b', marginBottom: '1.5rem', lineHeight: 1.5 }}>
-            <ShieldAlert size={16} style={{ color: '#d97706', flexShrink: 0, marginTop: '2px' }} />
+          <div className="mb-6 flex items-start gap-2.5 text-[0.78rem] leading-normal text-muted">
+            <ShieldAlert size={16} className="mt-0.5 shrink-0 text-amber-600" />
             <span>
               This will launch a dedicated session in a <strong>new browser tab</strong>. Your current Master Admin tab remains completely untouched and secure.
             </span>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+          <div className="flex justify-end gap-3">
             <button
               type="button"
               onClick={onClose}
-              style={{
-                padding: '0.55rem 1.15rem',
-                borderRadius: '8px',
-                border: '1px solid var(--border-light)',
-                backgroundColor: 'transparent',
-                color: 'var(--text-primary)',
-                fontWeight: 600,
-                fontSize: '0.82rem',
-                cursor: 'pointer'
-              }}
+              className="crm-saas-btn-secondary cursor-pointer border border-solid border-line px-4 py-2 text-[0.82rem]"
             >
               Cancel
             </button>
@@ -183,19 +111,7 @@ export default function ImpersonateModal({
               type="button"
               disabled={loading || Boolean(successMsg)}
               onClick={handleConfirm}
-              style={{
-                padding: '0.55rem 1.4rem',
-                borderRadius: '8px',
-                border: 'none',
-                backgroundColor: '#7c3aed',
-                color: '#ffffff',
-                fontWeight: 600,
-                fontSize: '0.82rem',
-                cursor: loading ? 'not-allowed' : 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem'
-              }}
+              className="flex cursor-pointer items-center gap-2 rounded-xl border-0 bg-violet-600 px-5 py-2 text-[0.82rem] font-semibold text-white shadow-sm transition-colors hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loading ? <RefreshCw size={16} className="spin" /> : <LogIn size={16} />}
               Login in New Tab

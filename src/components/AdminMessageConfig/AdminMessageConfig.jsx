@@ -22,7 +22,7 @@ const ALL_ADMIN_MSG_TABS = [
   { id: 'rcs', label: 'RCS Configuration', icon: Globe }
 ];
 
-export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admin' }) {
+export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admin', masterView = false }) {
   const rLower = String(userRole || '').trim().toLowerCase();
   const isAdmin = !userRole || rLower === 'admin' || rLower === 'superadmin' || rLower === 'masteradmin' || rLower === 'super_admin' || rLower === 'master_admin';
   const visibleTabs = isAdmin ? ALL_ADMIN_MSG_TABS : filterVisibleSubTabs(moduleAccess, userRole, 'admin_message_config', ALL_ADMIN_MSG_TABS);
@@ -111,10 +111,14 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
     const dummy = {
       name: 'Pooja Verma',
       otp: '629104',
-      company: 'SuPuja Creations / Swan CRM',
-      email: 'pooja.verma@newswangroup.com',
+      company: selectedEmailTplKey === 'welcome_tenant' ? 'Sharma Enterprises Pvt Ltd' : 'SuPuja Creations / SPC Workplace',
+      email: selectedEmailTplKey === 'welcome_tenant' ? 'owner@sharmaenterprises.in' : 'pooja.verma@supujacreations.com',
       emp_id: 'SP-1008',
-      reset_link: 'https://crm.swangroup.com/auth/reset-password?token=sec_98124'
+      reset_link: 'https://app.supujacreations.com/auth/reset-password?token=sec_98124',
+      tenant_code: 'TNT00018',
+      trial_days: '3',
+      seats: '3',
+      login_url: 'https://app.supujacreations.com/login'
     };
 
     let subject = cur.subject || '';
@@ -132,6 +136,12 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
     <div className="w-full">
       
       {/* Header Banner */}
+      {masterView ? (
+        <div className="mb-4">
+          <h2 className="m-0 text-lg font-bold">Platform messaging &amp; OTPs</h2>
+          <p className="text-sm text-muted mt-1 mb-0">Manage delivery channels for verification codes, password resets and staff alerts.</p>
+        </div>
+      ) : (
       <div className="bg-gradient-to-br from-indigo-900 to-indigo-700 p-5 sm:p-7 rounded-2xl text-white mb-6 flex justify-between items-center flex-wrap gap-4 shadow-lg">
         <div>
           <div className="inline-flex items-center gap-1.5 bg-white/15 px-2.5 py-0.5 rounded-full text-xs font-bold tracking-wide mb-2">
@@ -145,7 +155,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
           </p>
         </div>
       </div>
-
+      )}
       {/* Tabs Navigation */}
       {visibleTabs.length === 0 ? (
         <div className="card p-10 text-center text-muted rounded-xl border border-line bg-surface">
@@ -153,7 +163,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
           <p className="text-sm m-0">You do not have permission to view any sub-tabs under Admin Message Config.</p>
         </div>
       ) : (
-        <div className="flex gap-2 border-b border-line mb-6 overflow-x-auto">
+        <div className={masterView ? 'crm-saas-pill-track w-full overflow-x-auto mb-4' : 'flex gap-2 border-b border-line mb-6 overflow-x-auto'}>
           {visibleTabs.map(tab => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
@@ -165,7 +175,8 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
                   setActiveTab(tab.id);
                   setTestResponse(null);
                 }}
-                className={`flex items-center gap-2 px-4 sm:px-5 py-3 bg-transparent border-b-[3px] text-[14px] cursor-pointer whitespace-nowrap transition shrink-0 ${
+                aria-pressed={masterView ? isActive : undefined}
+                className={masterView ? "flex items-center gap-2 px-4 py-2 rounded-lg border-0 text-sm cursor-pointer whitespace-nowrap shrink-0 bg-transparent text-muted aria-pressed:bg-surface aria-pressed:text-ink aria-pressed:font-semibold" : `flex items-center gap-2 px-4 sm:px-5 py-3 bg-transparent border-b-[3px] text-[14px] cursor-pointer whitespace-nowrap transition shrink-0 ${
                   isActive
                     ? 'border-indigo-700 dark:border-indigo-400 text-indigo-700 dark:text-indigo-400 font-bold'
                     : 'border-transparent text-muted hover:text-ink font-medium'
@@ -183,10 +194,10 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
       {/* 1. EMAIL SETUP TAB (SuPuja Creations Admin SMTP) */}
       {/* ========================================================================= */}
       {activeTab === 'email' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        <div className={masterView ? 'grid grid-cols-1 2xl:grid-cols-2 gap-4 items-start' : 'grid grid-cols-1 lg:grid-cols-2 gap-6 items-start'}>
           
           {/* SMTP Credentials Card */}
-          <div className="card" style={{ padding: '1.5rem', borderRadius: '12px' }}>
+          <div className={masterView ? "crm-saas-card min-w-0" : "card"} style={{ padding: '1.5rem', borderRadius: '12px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1.25rem' }}>
               <Mail size={20} style={{ color: '#4338ca' }} />
               <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700 }}>
@@ -198,7 +209,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
               These credentials are used exclusively by SuPuja Creations to send official employee invitations, password reset links, and authentication OTPs.
             </p>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.25rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: masterView ? 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))' : '1fr 1fr', gap: '1rem', marginBottom: '1.25rem' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '0.3rem' }}>
                   SMTP Host *
@@ -208,7 +219,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
                   value={config.email.host}
                   onChange={e => setConfig({ ...config, email: { ...config.email, host: e.target.value } })}
                   placeholder="smtp.gmail.com"
-                  style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
+                  className={masterView ? "crm-saas-input" : undefined} style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
                 />
               </div>
 
@@ -221,7 +232,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
                   value={config.email.port}
                   onChange={e => setConfig({ ...config, email: { ...config.email, port: Number(e.target.value) } })}
                   placeholder="587"
-                  style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
+                  className={masterView ? "crm-saas-input" : undefined} style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
                 />
               </div>
 
@@ -234,7 +245,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
                   value={config.email.username}
                   onChange={e => setConfig({ ...config, email: { ...config.email, username: e.target.value } })}
                   placeholder="admin@supujacreations.com"
-                  style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
+                  className={masterView ? "crm-saas-input" : undefined} style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
                 />
               </div>
 
@@ -248,7 +259,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
                     value={config.email.password}
                     onChange={e => setConfig({ ...config, email: { ...config.email, password: e.target.value } })}
                     placeholder="••••••••••••"
-                    style={{ width: '100%', padding: '0.55rem 2.2rem 0.55rem 0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
+                    className={masterView ? "crm-saas-input" : undefined} style={{ width: '100%', padding: '0.55rem 2.2rem 0.55rem 0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
                   />
                   <button
                     type="button"
@@ -271,7 +282,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
                   value={config.email.admin_sender_name}
                   onChange={e => setConfig({ ...config, email: { ...config.email, admin_sender_name: e.target.value } })}
                   placeholder="SuPuja Creations / CRM Admin"
-                  style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
+                  className={masterView ? "crm-saas-input" : undefined} style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
                 />
               </div>
 
@@ -284,7 +295,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
                   value={config.email.admin_email}
                   onChange={e => setConfig({ ...config, email: { ...config.email, admin_email: e.target.value } })}
                   placeholder="Leave blank to use Username"
-                  style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
+                  className={masterView ? "crm-saas-input" : undefined} style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
                 />
               </div>
             </div>
@@ -300,13 +311,13 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
                   value={testRecipient}
                   onChange={e => setTestRecipient(e.target.value)}
                   placeholder="Enter test email address..."
-                  style={{ flex: 1, padding: '0.5rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem', background: '#fff' }}
+                  className={masterView ? "crm-saas-input" : undefined} style={{ flex: 1, padding: '0.5rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem', background: '#fff' }}
                 />
                 <button
                   type="button"
                   onClick={() => handleTestDispatch('email')}
                   disabled={testingChannel || !testRecipient}
-                  style={{
+                  className={masterView ? "crm-saas-btn-primary" : undefined} style={{
                     padding: '0.5rem 1rem',
                     borderRadius: '6px',
                     backgroundColor: '#4338ca',
@@ -354,7 +365,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
           </div>
 
           {/* Account Security Templates & Live Preview */}
-          <div className="card" style={{ padding: '1.5rem', borderRadius: '12px' }}>
+          <div className={masterView ? "crm-saas-card min-w-0" : "card"} style={{ padding: '1.5rem', borderRadius: '12px' }}>
             <h3 style={{ margin: '0 0 1rem 0', fontSize: '1.1rem', fontWeight: 700 }}>
               Account Security Email Templates
             </h3>
@@ -364,7 +375,9 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
               {[
                 { id: 'password_reset_otp', label: '🔐 Password Reset OTP' },
                 { id: 'login_otp', label: '🔑 Login OTP' },
-                { id: 'welcome_employee', label: '👋 Welcome Employee' }
+                { id: 'signup_verification_otp', label: '📝 Workspace Signup OTP' },
+                { id: 'welcome_employee', label: '👋 Welcome Employee' },
+                { id: 'welcome_tenant', label: '🏢 Welcome Tenant' }
               ].map(t => (
                 <button
                   key={t.id}
@@ -399,7 +412,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
                   updated[selectedEmailTplKey] = { ...updated[selectedEmailTplKey], subject: e.target.value };
                   setConfig({ ...config, email: { ...config.email, templates: updated } });
                 }}
-                style={{ width: '100%', padding: '0.5rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
+                className={masterView ? "crm-saas-input" : undefined} style={{ width: '100%', padding: '0.5rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
               />
             </div>
 
@@ -416,7 +429,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
                   updated[selectedEmailTplKey] = { ...updated[selectedEmailTplKey], body: e.target.value };
                   setConfig({ ...config, email: { ...config.email, templates: updated } });
                 }}
-                style={{ width: '100%', padding: '0.5rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.82rem', fontFamily: 'inherit', lineHeight: '1.4' }}
+                className={masterView ? "crm-saas-input" : undefined} style={{ width: '100%', padding: '0.5rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.82rem', fontFamily: 'inherit', lineHeight: '1.4' }}
               />
             </div>
 
@@ -446,7 +459,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
       {/* 2. WHATSAPP OFFICIAL TAB (SuPuja Creations Admin API) */}
       {/* ========================================================================= */}
       {activeTab === 'wa_official' && (
-        <div className="card" style={{ padding: '1.75rem', borderRadius: '12px', maxWidth: '800px' }}>
+        <div className={masterView ? "crm-saas-card min-w-0" : "card"} style={{ padding: masterView ? 'clamp(14px, 3cqi, 24px)' : '1.75rem', borderRadius: '12px', maxWidth: '800px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1.25rem' }}>
             <MessageSquare size={22} style={{ color: '#25d366' }} />
             <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700 }}>
@@ -458,8 +471,8 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
             Meta Cloud API settings configured by SuPuja Creations for verified WhatsApp OTP dispatch and critical staff security alerts.
           </p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.25rem', marginBottom: '1.5rem' }}>
-            <div style={{ gridColumn: 'span 2' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: masterView ? 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))' : '1fr 1fr', gap: '1.25rem', marginBottom: '1.5rem' }}>
+            <div style={{ gridColumn: masterView ? '1 / -1' : 'span 2' }}>
               <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '0.3rem' }}>
                 Meta Permanent Access Token (SuPuja Creations System) *
               </label>
@@ -468,7 +481,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
                 value={config.wa_official.api_key}
                 onChange={e => setConfig({ ...config, wa_official: { ...config.wa_official, api_key: e.target.value } })}
                 placeholder="EAAGm0PX4ZC50BA..."
-                style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
+                className={masterView ? "crm-saas-input" : undefined} style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
               />
             </div>
 
@@ -481,7 +494,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
                 value={config.wa_official.phone_number_id}
                 onChange={e => setConfig({ ...config, wa_official: { ...config.wa_official, phone_number_id: e.target.value } })}
                 placeholder="109823485729102"
-                style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
+                className={masterView ? "crm-saas-input" : undefined} style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
               />
             </div>
 
@@ -494,7 +507,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
                 value={config.wa_official.waba_id}
                 onChange={e => setConfig({ ...config, wa_official: { ...config.wa_official, waba_id: e.target.value } })}
                 placeholder="209485729104820"
-                style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
+                className={masterView ? "crm-saas-input" : undefined} style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
               />
             </div>
 
@@ -507,7 +520,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
                 value={config.wa_official.otp_template_name}
                 onChange={e => setConfig({ ...config, wa_official: { ...config.wa_official, otp_template_name: e.target.value } })}
                 placeholder="supuja_admin_otp_auth"
-                style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
+                className={masterView ? "crm-saas-input" : undefined} style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
               />
             </div>
 
@@ -520,7 +533,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
                 value={config.wa_official.invite_template_name}
                 onChange={e => setConfig({ ...config, wa_official: { ...config.wa_official, invite_template_name: e.target.value } })}
                 placeholder="supuja_admin_employee_invite"
-                style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
+                className={masterView ? "crm-saas-input" : undefined} style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
               />
             </div>
           </div>
@@ -547,7 +560,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
       {/* 3. WHATSAPP UNOFFICIAL TAB */}
       {/* ========================================================================= */}
       {activeTab === 'wa_unofficial' && (
-        <div className="card" style={{ padding: '1.75rem', borderRadius: '12px', maxWidth: '850px' }}>
+        <div className={masterView ? "crm-saas-card min-w-0" : "card"} style={{ padding: masterView ? 'clamp(14px, 3cqi, 24px)' : '1.75rem', borderRadius: '12px', maxWidth: '850px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.75rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
               <Phone size={24} style={{ color: '#059669' }} />
@@ -576,7 +589,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.25rem', marginBottom: '1.5rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: masterView ? 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))' : '1fr 1fr', gap: '1.25rem', marginBottom: '1.5rem' }}>
             {/* BSP Provider Selection */}
             <div>
               <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '0.3rem' }}>
@@ -599,7 +612,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
                     }
                   });
                 }}
-                style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem', background: 'var(--bg-surface)' }}
+                className={masterView ? "crm-saas-input" : undefined} style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem', background: 'var(--bg-surface)' }}
               >
                 <option value="aknexus">AK Nexus (https://app.aknexus.in/api)</option>
                 <option value="saasyto">Saasyto (https://web.saasyto.com/api)</option>
@@ -626,7 +639,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
                       max_scanned_instances: parseInt(e.target.value, 10) || 0
                     }
                   })}
-                  style={{ width: '90px', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
+                  className={masterView ? "crm-saas-input" : undefined} style={{ width: '90px', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
                 />
                 <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
                   (0 = Unlimited accounts allowed)
@@ -635,7 +648,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
             </div>
 
             {/* Gateway Server Base URL */}
-            <div style={{ gridColumn: 'span 2' }}>
+            <div style={{ gridColumn: masterView ? '1 / -1' : 'span 2' }}>
               <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '0.3rem' }}>
                 Gateway Server Base URL *
               </label>
@@ -644,7 +657,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
                 value={config.wa_unofficial?.server_url || ''}
                 onChange={e => setConfig({ ...config, wa_unofficial: { ...config.wa_unofficial, server_url: e.target.value } })}
                 placeholder="https://app.aknexus.in/api"
-                style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
+                className={masterView ? "crm-saas-input" : undefined} style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
               />
               <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.2rem', display: 'block' }}>
                 API endpoints like <code>/create_instance</code>, <code>/get_qrcode</code>, and <code>/send</code> are queried from this base.
@@ -661,7 +674,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
                 value={config.wa_unofficial?.api_token || ''}
                 onChange={e => setConfig({ ...config, wa_unofficial: { ...config.wa_unofficial, api_token: e.target.value } })}
                 placeholder="e.g. 6abe519e92b26"
-                style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
+                className={masterView ? "crm-saas-input" : undefined} style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
               />
             </div>
 
@@ -675,7 +688,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
                 value={config.wa_unofficial?.instance_id || ''}
                 onChange={e => setConfig({ ...config, wa_unofficial: { ...config.wa_unofficial, instance_id: e.target.value } })}
                 placeholder="e.g. 6AD37D9D501B2"
-                style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
+                className={masterView ? "crm-saas-input" : undefined} style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
               />
             </div>
           </div>
@@ -691,7 +704,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
                 value={testRecipient}
                 onChange={e => setTestRecipient(e.target.value)}
                 placeholder="Enter recipient mobile with country code (e.g. 917261902348)..."
-                style={{ flex: 1, padding: '0.5rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem', background: '#fff' }}
+                className={masterView ? "crm-saas-input" : undefined} style={{ flex: 1, padding: '0.5rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem', background: '#fff' }}
               />
               <button
                 type="button"
@@ -749,7 +762,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
       {/* 4. SMS CONFIGURATION TAB */}
       {/* ========================================================================= */}
       {activeTab === 'sms' && (
-        <div className="card" style={{ padding: '1.75rem', borderRadius: '12px', maxWidth: '800px' }}>
+        <div className={masterView ? "crm-saas-card min-w-0" : "card"} style={{ padding: masterView ? 'clamp(14px, 3cqi, 24px)' : '1.75rem', borderRadius: '12px', maxWidth: '800px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1.25rem' }}>
             <FileText size={22} style={{ color: '#d97706' }} />
             <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700 }}>
@@ -761,8 +774,8 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
             Fast2SMS / Msg91 / DLT-approved SMS gateway settings for instant mobile OTP delivery during staff login and password resets.
           </p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.25rem', marginBottom: '1.5rem' }}>
-            <div style={{ gridColumn: 'span 2' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: masterView ? 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))' : '1fr 1fr', gap: '1.25rem', marginBottom: '1.5rem' }}>
+            <div style={{ gridColumn: masterView ? '1 / -1' : 'span 2' }}>
               <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '0.3rem' }}>
                 Gateway API Authorization Key *
               </label>
@@ -771,7 +784,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
                 value={config.sms.api_key}
                 onChange={e => setConfig({ ...config, sms: { ...config.sms, api_key: e.target.value } })}
                 placeholder="f2s_sec_api_key_..."
-                style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
+                className={masterView ? "crm-saas-input" : undefined} style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
               />
             </div>
 
@@ -784,7 +797,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
                 value={config.sms.sender_id}
                 onChange={e => setConfig({ ...config, sms: { ...config.sms, sender_id: e.target.value } })}
                 placeholder="SUPUJA"
-                style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
+                className={masterView ? "crm-saas-input" : undefined} style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
               />
             </div>
 
@@ -797,7 +810,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
                 value={config.sms.entity_id}
                 onChange={e => setConfig({ ...config, sms: { ...config.sms, entity_id: e.target.value } })}
                 placeholder="1401582910482019"
-                style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
+                className={masterView ? "crm-saas-input" : undefined} style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
               />
             </div>
 
@@ -810,11 +823,11 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
                 value={config.sms.otp_dlt_template_id}
                 onChange={e => setConfig({ ...config, sms: { ...config.sms, otp_dlt_template_id: e.target.value } })}
                 placeholder="1207161829104820"
-                style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
+                className={masterView ? "crm-saas-input" : undefined} style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
               />
             </div>
 
-            <div style={{ gridColumn: 'span 2' }}>
+            <div style={{ gridColumn: masterView ? '1 / -1' : 'span 2' }}>
               <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '0.3rem' }}>
                 Registered SMS Format
               </label>
@@ -822,7 +835,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
                 type="text"
                 value={config.sms.otp_sms_format}
                 onChange={e => setConfig({ ...config, sms: { ...config.sms, otp_sms_format: e.target.value } })}
-                style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
+                className={masterView ? "crm-saas-input" : undefined} style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
               />
             </div>
           </div>
@@ -846,7 +859,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
       {/* 5. RCS CONFIGURATION TAB */}
       {/* ========================================================================= */}
       {activeTab === 'rcs' && (
-        <div className="card" style={{ padding: '1.75rem', borderRadius: '12px', maxWidth: '800px' }}>
+        <div className={masterView ? "crm-saas-card min-w-0" : "card"} style={{ padding: masterView ? 'clamp(14px, 3cqi, 24px)' : '1.75rem', borderRadius: '12px', maxWidth: '800px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1.25rem' }}>
             <Globe size={22} style={{ color: '#2563eb' }} />
             <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700 }}>
@@ -858,7 +871,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
             Google Jibe / Verified RCS Agent for rich, branded OTP cards with action buttons directly in the Android Messages app.
           </p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.25rem', marginBottom: '1.5rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: masterView ? 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))' : '1fr 1fr', gap: '1.25rem', marginBottom: '1.5rem' }}>
             <div>
               <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '0.3rem' }}>
                 RCS Agent Bot ID *
@@ -868,7 +881,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
                 value={config.rcs.agent_id}
                 onChange={e => setConfig({ ...config, rcs: { ...config.rcs, agent_id: e.target.value } })}
                 placeholder="supuja-creations-rcs-bot"
-                style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
+                className={masterView ? "crm-saas-input" : undefined} style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
               />
             </div>
 
@@ -880,12 +893,12 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
                 type="text"
                 value={config.rcs.webhook_url}
                 onChange={e => setConfig({ ...config, rcs: { ...config.rcs, webhook_url: e.target.value } })}
-                placeholder="https://crm.swangroup.com/api/rcs-webhook"
-                style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
+                placeholder="https://app.supujacreations.com/api/rcs-webhook"
+                className={masterView ? "crm-saas-input" : undefined} style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
               />
             </div>
 
-            <div style={{ gridColumn: 'span 2' }}>
+            <div style={{ gridColumn: masterView ? '1 / -1' : 'span 2' }}>
               <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '0.3rem' }}>
                 RCS OAuth / Bearer Token
               </label>
@@ -894,7 +907,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
                 value={config.rcs.bearer_token}
                 onChange={e => setConfig({ ...config, rcs: { ...config.rcs, bearer_token: e.target.value } })}
                 placeholder="ya29.a0AfH6SM..."
-                style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
+                className={masterView ? "crm-saas-input" : undefined} style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }}
               />
             </div>
           </div>

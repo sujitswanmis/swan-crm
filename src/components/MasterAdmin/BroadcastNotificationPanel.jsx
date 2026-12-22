@@ -19,7 +19,7 @@ import {
 } from '@/app/actions/broadcastNotifications';
 import { NOTIFICATION_TYPES } from '@/components/common/BroadcastNotificationReceiver';
 import LivePlacementPreview from './LivePlacementPreview';
-import { ColumnResizer, useTableColumnResize } from '@/utils/tableColumnResize';
+import MasterDataTable from './MasterDataTable';
 import { NOTIFICATION_PLACEMENTS, NOTIFICATION_SIZES, NOTIFICATION_ANIMATIONS, NOTIFICATION_ANIMATION_SPEEDS, RECOMMENDED_NOTIFICATION_PLACEMENTS, normalizeNotificationPresentation } from '@/utils/notificationPresentation';
 
 const ist = value => value ? new Date(value).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) : '—';
@@ -34,7 +34,7 @@ function PlacementIllustration({ placement }) {
     full_screen: [6, 10, 84, 43]
   };
   const [x, y, width, height] = blocks[placement] || blocks.top_right;
-  return <svg width="76" height="48" viewBox="0 0 96 58" aria-hidden="true" focusable="false" style={{ flexShrink: 0 }}>
+  return <svg width="76" height="48" viewBox="0 0 96 58" aria-hidden="true" focusable="false" className="shrink-0">
     <rect x="1" y="1" width="94" height="56" rx="5" fill="var(--bg-primary, #f6f7fb)" stroke="var(--border-light, #dce3ed)" />
     <path d="M2 10h92M19 10v46" stroke="var(--border-light, #dce3ed)" />
     <path d="M26 20h25M26 28h25M26 36h18M26 44h28" stroke="var(--border-light, #dce3ed)" strokeWidth="3" />
@@ -163,41 +163,22 @@ async function readNotifications(params, signal) {
 }
 
 function ReportTable({ columns, rows, storageKey, maxHeight = '420px', activeMetric = null }) {
-  const defaults = useMemo(() => Object.fromEntries(columns.map(c => [c.key, c.width || 170])), [columns]);
-  const minimums = useMemo(() => Object.fromEntries(columns.map(c => [c.key, 90])), [columns]);
-  const resize = useTableColumnResize(storageKey, defaults, minimums);
   return (
-    <div style={{
-      overflowX: 'auto',
-      overflowY: 'auto',
-      maxHeight,
-      border: '1px solid var(--border-light,#e2e8f0)',
-      borderRadius: 10,
-      position: 'relative'
-    }}>
-      <table style={{ borderCollapse: 'collapse', tableLayout: 'fixed', width: resize.getTotalTableWidth() || '100%', minWidth: '100%', fontSize: 12 }}>
-        <thead style={{ position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-muted,#f1f5f9)' }}>
+    <MasterDataTable id="ConfigMaster/delivery" label="Recipient delivery report" tiles={false}
+      storageKey={storageKey} columnKeys={columns.map(c => c.key)} widths={columns.map(c => c.width || 170)}
+      minWidths={columns.map(() => 90)} maxHeight={maxHeight}>
+      <table className="w-full border-collapse text-xs">
+        <thead className="sticky top-0 z-10 bg-raised">
           <tr>
             {columns.map(c => {
               const isColActive = activeMetric && c.key === activeMetric;
+              const isLeft = ['workspace', 'location', 'user_name', 'email', 'location_name', 'workspace_name', 'emp_id'].includes(c.key);
               return (
                 <th
                   key={c.key}
-                  style={{
-                    position: 'sticky',
-                    top: 0,
-                    zIndex: 10,
-                    width: resize.colWidths?.[c.key] || c.width || 170,
-                    padding: '12px 16px',
-                    textAlign: ['workspace', 'location', 'user_name', 'email', 'location_name', 'workspace_name', 'emp_id'].includes(c.key) ? 'left' : 'center',
-                    background: isColActive ? '#e0e7ff' : 'var(--bg-muted,#f1f5f9)',
-                    color: isColActive ? '#3730a3' : 'inherit',
-                    borderBottom: '1px solid #cbd5e1',
-                    boxShadow: 'inset 0 -1px 0 #cbd5e1'
-                  }}
+                  className={`px-4 py-3 font-semibold ${isLeft ? 'text-left' : 'text-center'} ${isColActive ? 'bg-accent/10 text-accent' : 'bg-surface text-ink'}`}
                 >
                   {c.label}
-                  <ColumnResizer colKey={c.key} isResizing={resize.resizingCol === c.key} onResizeStart={resize.handleResizeStart} onReset={resize.resetColWidth} />
                 </th>
               );
             })}
@@ -205,21 +186,14 @@ function ReportTable({ columns, rows, storageKey, maxHeight = '420px', activeMet
         </thead>
         <tbody>
           {rows.map((row, i) => (
-            <tr key={row?.key || row?.user_id || i} style={{ background: i % 2 === 0 ? 'var(--bg-card,#fff)' : 'var(--bg-muted,#f8fafc)' }}>
+            <tr key={row?.key || row?.user_id || i} className={i % 2 === 0 ? 'bg-surface' : 'bg-raised/60'}>
               {columns.map(c => {
                 const isColActive = activeMetric && c.key === activeMetric;
+                const isLeft = ['workspace', 'location', 'user_name', 'email', 'location_name', 'workspace_name', 'emp_id'].includes(c.key);
                 return (
                   <td
                     key={c.key}
-                    style={{
-                      padding: '11px 16px',
-                      borderBottom: '1px solid var(--border-light,#e2e8f0)',
-                      overflowWrap: 'anywhere',
-                      verticalAlign: 'top',
-                      textAlign: ['workspace', 'location', 'user_name', 'email', 'location_name', 'workspace_name', 'emp_id'].includes(c.key) ? 'left' : 'center',
-                      background: isColActive ? 'rgba(238, 242, 255, 0.45)' : 'inherit',
-                      fontWeight: isColActive ? 700 : 'normal'
-                    }}
+                    className={`px-4 py-2.5 border-b border-solid border-line break-words align-top ${isLeft ? 'text-left' : 'text-center'} ${isColActive ? 'bg-indigo-500/10 font-bold' : 'font-normal'}`}
                   >
                     {c.render ? c.render(row) : (row?.[c.key] ?? '—')}
                   </td>
@@ -227,14 +201,10 @@ function ReportTable({ columns, rows, storageKey, maxHeight = '420px', activeMet
               })}
             </tr>
           ))}
+          {!rows.length && <tr><td className="p-5 text-center text-muted" colSpan={columns.length}>No records match this selection.</td></tr>}
         </tbody>
       </table>
-      {(!rows || !rows.length) && (
-        <p style={{ padding: '24px 16px', textAlign: 'center', color: 'var(--text-secondary,#64748b)', margin: 0 }}>
-          No records match this selection.
-        </p>
-      )}
-    </div>
+    </MasterDataTable>
   );
 }
 
@@ -259,8 +229,6 @@ export default function BroadcastNotificationPanel() {
   const [approvedAudience, setApprovedAudience] = useState(null);
   const [showEmployeeList, setShowEmployeeList] = useState(false);
   const [employeeSearch, setEmployeeSearch] = useState('');
-  const [employeePage, setEmployeePage] = useState(1);
-  const employeePageSize = 10;
 
   // Searchable Multi-Select States for Departments and Roles
   const [deptSearch, setDeptSearch] = useState('');
@@ -455,18 +423,10 @@ export default function BroadcastNotificationPanel() {
     );
   }, [recipients, employeeSearch]);
 
-  const paginatedPreviewEmployees = useMemo(() => {
-    const start = (employeePage - 1) * employeePageSize;
-    return filteredPreviewEmployees.slice(start, start + employeePageSize);
-  }, [filteredPreviewEmployees, employeePage]);
-
-  const totalEmployeePages = Math.max(1, Math.ceil(filteredPreviewEmployees.length / employeePageSize));
-
   function changeAudience(next) {
     setAudience(next);
     setApprovedAudience(null);
     setNotice('');
-    setEmployeePage(1);
     request.current = null;
   }
 
@@ -895,7 +855,7 @@ export default function BroadcastNotificationPanel() {
       label: 'Action Response',
       width: 160,
       render: row => {
-        if (!row.action_label && !row.read_at) return <span style={{ color: '#94a3b8' }}>—</span>;
+        if (!row.action_label && !row.read_at) return <span className="text-muted">—</span>;
         const isDanger = row.action_id === 'not_understand' || row.action_id === 'declined';
         const isSnooze = row.action_id === 'snooze';
         return (
@@ -910,16 +870,16 @@ export default function BroadcastNotificationPanel() {
       label: 'Employee Feedback',
       width: 240,
       render: row => row.feedback_text ? (
-        <span style={{ fontSize: 12, color: '#0f172a' }} title={row.feedback_text}>
+        <span className="text-xs text-ink" title={row.feedback_text}>
           💬 {row.feedback_text}
         </span>
-      ) : <span style={{ color: '#94a3b8' }}>—</span>
+      ) : <span className="text-muted">—</span>
     },
     {
       key: 'query_status',
       label: 'Query Status',
       width: 130,
-      render: row => row.feedback_text ? queryStatusBadge(row.query_status) : <span style={{ color: '#94a3b8' }}>—</span>
+      render: row => row.feedback_text ? queryStatusBadge(row.query_status) : <span className="text-muted">—</span>
     },
     {
       key: 'admin_action',
@@ -939,7 +899,7 @@ export default function BroadcastNotificationPanel() {
         >
           <MessageSquare size={12} /> {row.admin_reply ? 'View / Update' : 'Reply & Resolve'}
         </button>
-      ) : <span style={{ color: '#94a3b8' }}>—</span>
+      ) : <span className="text-muted">—</span>
     },
     { key: 'sent_at', label: 'Sent (IST)', width: 160, render: row => ist(row.sent_at) },
     { key: 'delivered_at', label: 'Delivered (IST)', width: 160, render: row => ist(row.delivered_at) },
@@ -948,11 +908,10 @@ export default function BroadcastNotificationPanel() {
 
   return (
     <div className="broadcast-panel">
-      {/* Intro Header */}
-      <div className="intro">
+      <div className="intro crm-saas-card">
         <div>
-          <h2><Bell size={22} /> User Notifications & Announcements</h2>
-          <p>Multi-tenant notification studio with audience targeting, employee feedback, acknowledgement tracking, and query resolution.</p>
+          <h2><Bell size={20} /> User notifications</h2>
+          <p>Choose recipients, preview your announcement and track responses.</p>
         </div>
         <span className="live-clock-tag">IST (Asia/Kolkata, UTC+5:30)</span>
       </div>
@@ -961,7 +920,7 @@ export default function BroadcastNotificationPanel() {
       {notice && <div className="feedback success" role="status"><CheckCircle2 size={16} /> {notice}</div>}
 
       {/* Main Mode Tabs */}
-      <div className="studio-mode-switcher">
+      <div className="studio-mode-switcher crm-saas-pill-track">
         <button
           type="button"
           className={`mode-tab-btn ${studioMode === 'compose' ? 'active' : ''}`}
@@ -971,7 +930,7 @@ export default function BroadcastNotificationPanel() {
         </button>
         <button
           type="button"
-          className={`mode-tab-btn ${studioMode === 'history' ? 'active' : ''}`}
+          className={`mode-tab-btn tabular-nums ${studioMode === 'history' ? 'active' : ''}`}
           onClick={() => { setStudioMode('history'); loadReport(reportId); }}
         >
           <BarChart3 size={15} /> Past Broadcasts & Reports ({history.length})
@@ -980,7 +939,7 @@ export default function BroadcastNotificationPanel() {
 
       {/* COMPOSER MODE */}
       {studioMode === 'compose' && (
-        <fieldset disabled={!!busy} style={{ border: 0, padding: 0, margin: 0 }}>
+        <fieldset disabled={!!busy} className="border-0 p-0 m-0">
           {/* 4-Step Sticky Stepper Header */}
           <div className="composer-stepper-sticky-wrap">
             <div className="composer-stepper">
@@ -1017,7 +976,7 @@ export default function BroadcastNotificationPanel() {
 
           {/* STEP 1: CHOOSE AUDIENCE */}
           {step === 1 && (
-            <section className="surface step-surface">
+            <section className="surface step-surface crm-saas-card">
               <div className="step-header-row">
                 <div>
                   <h3>Step 1 — Choose Audience & Recipients</h3>
@@ -1132,7 +1091,7 @@ export default function BroadcastNotificationPanel() {
                     </div>
 
                     <div className="searchable-filter-search-box">
-                      <Search size={13} style={{ color: '#94a3b8' }} />
+                      <Search size={13} className="text-muted shrink-0" />
                       <input
                         type="text"
                         placeholder="Search departments…"
@@ -1166,16 +1125,16 @@ export default function BroadcastNotificationPanel() {
                         );
                       })}
                       {!filteredDepartments.length && (
-                        <span style={{ fontSize: 11.5, color: '#94a3b8', padding: '4px 0' }}>No departments match "{deptSearch}"</span>
+                        <span className="text-[11.5px] text-muted py-1">No departments match "{deptSearch}"</span>
                       )}
                     </div>
                   </div>
 
-                  <div className="filter-block" style={{ marginTop: 14 }}>
+                  <div className="filter-block mt-3.5">
                     <div className="filter-header">
                       <div>
                         <strong>Filter by Role / Designation (Optional):</strong>
-                        <span className="selected-counter">
+                        <span className="selected-counter tabular-nums">
                           {audience.roles?.length > 0 ? `Selected: ${audience.roles.length} of ${distinctRoles.length}` : 'All Roles'}
                         </span>
                       </div>
@@ -1200,7 +1159,7 @@ export default function BroadcastNotificationPanel() {
                     </div>
 
                     <div className="searchable-filter-search-box">
-                      <Search size={13} style={{ color: '#94a3b8' }} />
+                      <Search size={13} className="text-muted shrink-0" />
                       <input
                         type="text"
                         placeholder="Search roles / designations…"
@@ -1234,12 +1193,12 @@ export default function BroadcastNotificationPanel() {
                         );
                       })}
                       {!filteredRoles.length && (
-                        <span style={{ fontSize: 11.5, color: '#94a3b8', padding: '4px 0' }}>No roles match "{roleSearch}"</span>
+                        <span className="text-[11.5px] text-muted py-1">No roles match "{roleSearch}"</span>
                       )}
                     </div>
                   </div>
 
-                  <div style={{ marginTop: 12 }}>
+                  <div className="mt-3">
                     <label className="checkbox-toggle-label">
                       <input
                         type="checkbox"
@@ -1258,15 +1217,15 @@ export default function BroadcastNotificationPanel() {
               {/* Recipient Count Summary Cards */}
               {audience.scope && (
                 <div className="stats stats-compact">
-                  <div><b>{recipients.length}</b><span>Targeted Users</span></div>
-                  <div><b>{onlineKnown ? onlineCount : '—'}</b><span>Online Now</span></div>
-                  <div><b>{onlineKnown ? recipients.length - onlineCount : '—'}</b><span>Offline / Away</span></div>
-                  <div><b>{unassigned}</b><span>Unassigned Location</span></div>
+                  <div><b className="tabular-nums">{recipients.length}</b><span>Targeted Users</span></div>
+                  <div><b className="tabular-nums">{onlineKnown ? onlineCount : '—'}</b><span>Online Now</span></div>
+                  <div><b className="tabular-nums">{onlineKnown ? recipients.length - onlineCount : '—'}</b><span>Offline / Away</span></div>
+                  <div><b className="tabular-nums">{unassigned}</b><span>Unassigned Location</span></div>
                 </div>
               )}
 
               {audience.scope && (
-                <p className="hint" style={{ fontSize: 11.5 }}>
+                <p className="hint text-[11.5px]">
                   * Note: Unassigned user accounts are included in the tenant recipient count. Resigned and held accounts are automatically excluded.
                 </p>
               )}
@@ -1285,12 +1244,12 @@ export default function BroadcastNotificationPanel() {
                   {showEmployeeList && (
                     <div className="employee-preview-container">
                       <div className="employee-search-bar">
-                        <Search size={14} style={{ color: '#64748b' }} />
+                        <Search size={14} className="text-muted shrink-0" />
                         <input
                           type="text"
                           placeholder="Search employee by name, ID, department or role…"
                           value={employeeSearch}
-                          onChange={e => { setEmployeeSearch(e.target.value); setEmployeePage(1); }}
+                          onChange={e => setEmployeeSearch(e.target.value)}
                         />
                         {employeeSearch && (
                           <button type="button" onClick={() => setEmployeeSearch('')} className="clear-search-btn">
@@ -1299,60 +1258,37 @@ export default function BroadcastNotificationPanel() {
                         )}
                       </div>
 
-                      <div style={{ overflowX: 'auto', border: '1px solid #e2e8f0', borderRadius: 8 }}>
-                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                      <MasterDataTable id="ConfigMaster/audience" label="Audience preview" tiles={false}
+                        key={JSON.stringify([employeeSearch, audience])} widths={[115, 180, 155, 150, 150, 120, 100]}>
+                        <table className="w-full border-collapse text-xs">
                           <thead>
-                            <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
-                              <th style={{ padding: '8px 12px', textAlign: 'left' }}>Emp ID</th>
-                              <th style={{ padding: '8px 12px', textAlign: 'left' }}>Employee Name</th>
-                              <th style={{ padding: '8px 12px', textAlign: 'left' }}>Company</th>
-                              <th style={{ padding: '8px 12px', textAlign: 'left' }}>Location</th>
-                              <th style={{ padding: '8px 12px', textAlign: 'left' }}>Department</th>
-                              <th style={{ padding: '8px 12px', textAlign: 'left' }}>Role</th>
-                              <th style={{ padding: '8px 12px', textAlign: 'center' }}>Online</th>
+                            <tr className="bg-raised border-b border-solid border-line">
+                              <th className="px-3 py-2 text-left font-semibold text-ink">Emp ID</th>
+                              <th className="px-3 py-2 text-left font-semibold text-ink">Employee Name</th>
+                              <th className="px-3 py-2 text-left font-semibold text-ink">Company</th>
+                              <th className="px-3 py-2 text-left font-semibold text-ink">Location</th>
+                              <th className="px-3 py-2 text-left font-semibold text-ink">Department</th>
+                              <th className="px-3 py-2 text-left font-semibold text-ink">Role</th>
+                              <th className="px-3 py-2 text-center font-semibold text-ink">Online</th>
                             </tr>
                           </thead>
                           <tbody>
-                            {paginatedPreviewEmployees.map(u => (
-                              <tr key={u.user_id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                                <td style={{ padding: '8px 12px', fontWeight: 600, color: '#4f46e5' }}>{u.emp_id || '—'}</td>
-                                <td style={{ padding: '8px 12px', fontWeight: 600 }}>{u.name}</td>
-                                <td style={{ padding: '8px 12px', color: '#64748b' }}>{u.workspace_name}</td>
-                                <td style={{ padding: '8px 12px', color: '#64748b' }}>{u.location_name}</td>
-                                <td style={{ padding: '8px 12px' }}>{u.department || '—'}</td>
-                                <td style={{ padding: '8px 12px' }}>{u.role || '—'}</td>
-                                <td style={{ padding: '8px 12px', textAlign: 'center' }}>
+                            {filteredPreviewEmployees.map(u => (
+                              <tr key={u.user_id} className="border-b border-solid border-line/60 hover:bg-raised/60">
+                                <td className="px-3 py-2 font-semibold text-accent tabular-nums">{u.emp_id || '—'}</td>
+                                <td className="px-3 py-2 font-semibold text-ink">{u.name}</td>
+                                <td className="px-3 py-2 text-muted">{u.workspace_name}</td>
+                                <td className="px-3 py-2 text-muted">{u.location_name}</td>
+                                <td className="px-3 py-2 text-ink">{u.department || '—'}</td>
+                                <td className="px-3 py-2 text-ink">{u.role || '—'}</td>
+                                <td className="px-3 py-2 text-center">
                                   {u.online ? <span className="online-dot" title="Online now" /> : <span className="offline-dot" title="Offline" />}
                                 </td>
                               </tr>
                             ))}
                           </tbody>
                         </table>
-                      </div>
-
-                      {totalEmployeePages > 1 && (
-                        <div className="mini-pagination">
-                          <span>Showing page {employeePage} of {totalEmployeePages} ({filteredPreviewEmployees.length} matching)</span>
-                          <div style={{ display: 'flex', gap: 4 }}>
-                            <button
-                              type="button"
-                              disabled={employeePage <= 1}
-                              onClick={() => setEmployeePage(p => p - 1)}
-                              className="page-pill-btn"
-                            >
-                              Prev
-                            </button>
-                            <button
-                              type="button"
-                              disabled={employeePage >= totalEmployeePages}
-                              onClick={() => setEmployeePage(p => p + 1)}
-                              className="page-pill-btn"
-                            >
-                              Next
-                            </button>
-                          </div>
-                        </div>
-                      )}
+                      </MasterDataTable>
                     </div>
                   )}
                 </div>
@@ -1381,7 +1317,7 @@ export default function BroadcastNotificationPanel() {
 
           {/* STEP 2: COMPOSE NOTIFICATION */}
           {step === 2 && (
-            <section className="surface step-surface">
+            <section className="surface step-surface crm-saas-card">
               <div className="step-header-row">
                 <div>
                   <h3>Step 2 — Compose Notification & Action Buttons</h3>
@@ -1397,11 +1333,8 @@ export default function BroadcastNotificationPanel() {
                     <button
                       key={t.id}
                       type="button"
-                      className={`type-select-card ${notificationType === t.id ? 'active' : ''}`}
-                      style={{
-                        borderColor: notificationType === t.id ? t.color : '#e2e8f0',
-                        background: notificationType === t.id ? t.bg : '#ffffff'
-                      }}
+                      className={`type-select-card bg-surface border-line ${notificationType === t.id ? 'active' : ''}`}
+                      style={notificationType === t.id ? { borderColor: t.color, background: t.bg } : undefined}
                       onClick={() => handleSelectNotificationType(t.id)}
                     >
                       <span className="type-card-icon">{t.icon}</span>
@@ -1415,10 +1348,10 @@ export default function BroadcastNotificationPanel() {
               </div>
 
               {/* Title & Live Counter */}
-              <div style={{ marginTop: 16 }}>
+              <div className="mt-4">
                 <div className="field-label-row">
                   <label>Notification Title (Required)</label>
-                  <span className="char-counter">{title.length} / 150</span>
+                  <span className="char-counter tabular-nums">{title.length} / 150</span>
                 </div>
                 <input
                   type="text"
@@ -1431,10 +1364,10 @@ export default function BroadcastNotificationPanel() {
               </div>
 
               {/* Message with Rich Formatting Toolbar */}
-              <div style={{ marginTop: 16 }}>
+              <div className="mt-4">
                 <div className="field-label-row">
                   <label>Notification Message (Required)</label>
-                  <span className="char-counter">{message.length} / 4,000</span>
+                  <span className="char-counter tabular-nums">{message.length} / 4,000</span>
                 </div>
 
                 <div className="formatting-toolbar">
@@ -1467,7 +1400,7 @@ export default function BroadcastNotificationPanel() {
               </div>
 
               {/* Action Buttons Mode Selector */}
-              <div className="advance-preset-tabs" style={{ marginTop: 20 }}>
+              <div className="advance-preset-tabs mt-5">
                 <div className="preset-tabs-header">
                   <strong>Response & Action Button Mode:</strong>
                   <span className="preset-subtitle">Configure employee response interaction</span>
@@ -1584,7 +1517,7 @@ export default function BroadcastNotificationPanel() {
                     )}
                   </div>
 
-                  <div className="toggles-grid" style={{ marginTop: 14 }}>
+                  <div className="toggles-grid mt-3.5">
                     <label className="checkbox-toggle-label">
                       <input
                         type="checkbox"
@@ -1701,7 +1634,7 @@ export default function BroadcastNotificationPanel() {
 
           {/* STEP 3: DELIVERY & BEHAVIOUR */}
           {step === 3 && (
-            <section className="surface step-surface">
+            <section className="surface step-surface crm-saas-card">
               <div className="step-header-row">
                 <div>
                   <h3>Step 3 — Delivery, Placement & Snooze Behaviour</h3>
@@ -1753,14 +1686,14 @@ export default function BroadcastNotificationPanel() {
               </div>
 
               {/* Color Theme */}
-              <div className="style-section-block" style={{ marginTop: 18 }}>
+              <div className="style-section-block mt-4.5">
                 <label className="field-group-label">Color Theme Accent:</label>
                 <div className="theme-options-grid">
                   {[
-                    { id: 'indigo', label: 'Indigo Modern', color: '#4f46e5' },
-                    { id: 'emerald', label: 'Emerald Success', color: '#059669' },
-                    { id: 'amber', label: 'Amber Warning', color: '#d97706' },
-                    { id: 'rose', label: 'Rose Alert', color: '#e11d48' }
+                    { id: 'indigo', label: 'Indigo Modern', dotClass: 'bg-indigo-600' },
+                    { id: 'emerald', label: 'Emerald Success', dotClass: 'bg-emerald-600' },
+                    { id: 'amber', label: 'Amber Warning', dotClass: 'bg-amber-600' },
+                    { id: 'rose', label: 'Rose Alert', dotClass: 'bg-rose-600' }
                   ].map(th => (
                     <button
                       key={th.id}
@@ -1768,7 +1701,7 @@ export default function BroadcastNotificationPanel() {
                       className={`theme-chip-btn ${colorTheme === th.id ? 'active' : ''}`}
                       onClick={() => setColorTheme(th.id)}
                     >
-                      <span className="theme-color-dot" style={{ background: th.color }} />
+                      <span className={`theme-color-dot ${th.dotClass}`} />
                       <span>{th.label}</span>
                     </button>
                   ))}
@@ -1776,7 +1709,7 @@ export default function BroadcastNotificationPanel() {
               </div>
 
               {/* Close Behaviour & Display Duration */}
-              <div className="form-grid" style={{ marginTop: 18 }}>
+              <div className="form-grid mt-4.5">
                 <label>
                   Close Behaviour
                   <select
@@ -1821,7 +1754,7 @@ export default function BroadcastNotificationPanel() {
               </div>
 
               {/* Remind Me Later / Snooze Policy */}
-              <div style={{ marginTop: 18 }}>
+              <div className="mt-4.5">
                 <label className="checkbox-toggle-label">
                   <input
                     type="checkbox"
@@ -1849,7 +1782,7 @@ export default function BroadcastNotificationPanel() {
 
           {/* STEP 4: REVIEW & PUBLISH */}
           {step === 4 && (
-            <section className="surface step-surface">
+            <section className="surface step-surface crm-saas-card">
               <div className="step-header-row">
                 <div>
                   <h3>Step 4 — Review, Test & Dispatch Announcement</h3>
@@ -1901,7 +1834,7 @@ export default function BroadcastNotificationPanel() {
                   <span className="preview-tag placement-tag">Placement: {PLACEMENT_LABELS[placementStyle] || placementStyle}</span>
                 </div>
 
-                <div style={{ width: '100%', display: 'flex', justifyContent: 'center' }}>
+                <div className="w-full flex justify-center">
                   {renderScreenSimulator(false)}
                 </div>
               </div>
@@ -1947,7 +1880,7 @@ export default function BroadcastNotificationPanel() {
                   <span><strong>Publish Immediately</strong> (Dispatches to eligible recipients now)</span>
                 </label>
 
-                <label className="radio-label" style={{ marginTop: 8 }}>
+                <label className="radio-label mt-2">
                   <input
                     type="radio"
                     name="schedule_choice"
@@ -1958,7 +1891,7 @@ export default function BroadcastNotificationPanel() {
                 </label>
 
                 {isScheduled && (
-                  <div style={{ marginTop: 10, paddingLeft: 24 }}>
+                  <div className="mt-2.5 pl-6">
                     <label>
                       Select Publish Time (IST / Asia/Kolkata):
                       <input
@@ -1969,7 +1902,7 @@ export default function BroadcastNotificationPanel() {
                       />
                     </label>
                     {!isScheduleValid && (
-                      <p style={{ color: '#ea580c', fontSize: 11.5, margin: '6px 0 0', fontWeight: 600 }}>
+                      <p className="text-orange-600 dark:text-orange-400 text-[11.5px] mt-1.5 mb-0 font-semibold">
                         ⚠️ Please choose a valid future date & time (at least 1 minute ahead in IST).
                       </p>
                     )}
@@ -2015,7 +1948,7 @@ export default function BroadcastNotificationPanel() {
               </div>
 
               {!approvedAudience && (
-                <p className="unverified-hint" style={{ marginTop: 10, textAlign: 'right' }}>
+                <p className="unverified-hint mt-2.5 mb-0 text-right inline-flex items-center justify-end gap-1.5 w-full text-xs text-amber-600 dark:text-amber-400 font-semibold">
                   <AlertTriangle size={14} /> Go to Step 1 and click "Verify Audience" before publishing.
                 </p>
               )}
@@ -2026,8 +1959,8 @@ export default function BroadcastNotificationPanel() {
 
       {/* Cross-Workspace All Users Confirmation Dialog */}
       {confirmOpen && (
-        <div className="modal-overlay" role="dialog" aria-modal="true">
-          <div className="modal-dialog">
+        <div className="modal-overlay crm-saas-modal-backdrop" role="dialog" aria-modal="true">
+          <div className="modal-dialog crm-saas-modal">
             <div className="modal-header">
               <h3><ShieldAlert size={18} color="#ea580c" /> Confirm Cross-Workspace Dispatch</h3>
               <button type="button" className="close-btn" onClick={() => setConfirmOpen(false)}><X size={18} /></button>
@@ -2066,13 +1999,13 @@ export default function BroadcastNotificationPanel() {
 
       {/* PAST BROADCASTS & REPORTS MODE */}
       {studioMode === 'history' && (
-        <section className="surface history-surface">
+        <section className="surface history-surface crm-saas-card">
           <div className="section-header-row">
             <div>
               <h3>Created Notifications Directory & Delivery Reports</h3>
               <p className="hint">View real-time delivery status, employee responses, feedback comments, and unresolved query resolutions.</p>
             </div>
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div className="flex gap-2">
               <button
                 type="button"
                 className="primary"
@@ -2113,7 +2046,7 @@ export default function BroadcastNotificationPanel() {
             </div>
 
             <div className="history-search-input">
-              <Search size={14} style={{ color: '#64748b' }} />
+              <Search size={14} className="text-muted shrink-0" />
               <input
                 type="text"
                 placeholder="Search past broadcasts…"
@@ -2126,20 +2059,21 @@ export default function BroadcastNotificationPanel() {
           {/* History Broadcast Table */}
           <div className="history-table-container">
             {!filteredHistory.length ? (
-              <p style={{ padding: '24px 16px', textAlign: 'center', color: '#64748b' }}>
+              <p className="py-6 px-4 m-0 text-center text-muted">
                 No notifications found in {historyFilter} status.
               </p>
             ) : (
-              <div style={{ overflowX: 'auto', border: '1px solid #e2e8f0', borderRadius: 8 }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+              <MasterDataTable id="ConfigMaster/history" label="Notification history" tiles={false}
+                key={JSON.stringify([historyFilter, historySearch])}>
+                <table className="w-full border-collapse text-xs">
                   <thead>
-                    <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
-                      <th style={{ padding: '10px 14px', textAlign: 'left' }}>Date (IST)</th>
-                      <th style={{ padding: '10px 14px', textAlign: 'left' }}>Title & Type</th>
-                      <th style={{ padding: '10px 14px', textAlign: 'left' }}>Audience</th>
-                      <th style={{ padding: '10px 14px', textAlign: 'left' }}>Recipients</th>
-                      <th style={{ padding: '10px 14px', textAlign: 'left' }}>Status</th>
-                      <th style={{ padding: '10px 14px', textAlign: 'center' }}>Actions</th>
+                    <tr className="bg-raised border-b border-solid border-line">
+                      <th className="px-3.5 py-2.5 text-left font-semibold text-ink">Date (IST)</th>
+                      <th className="px-3.5 py-2.5 text-left font-semibold text-ink">Title & Type</th>
+                      <th className="px-3.5 py-2.5 text-left font-semibold text-ink">Audience</th>
+                      <th className="px-3.5 py-2.5 text-left font-semibold text-ink">Recipients</th>
+                      <th className="px-3.5 py-2.5 text-left font-semibold text-ink">Status</th>
+                      <th className="px-3.5 py-2.5 text-center font-semibold text-ink">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -2152,24 +2086,24 @@ export default function BroadcastNotificationPanel() {
                           className={`history-row ${isSel ? 'row-selected' : ''}`}
                           onClick={() => selectNotification(h.id)}
                         >
-                          <td style={{ padding: '11px 14px', borderBottom: '1px solid #e2e8f0', whiteSpace: 'nowrap' }}>
+                          <td className="px-3.5 py-2.5 border-b border-solid border-line whitespace-nowrap tabular-nums">
                             {ist(h.created_at)}
                           </td>
-                          <td style={{ padding: '11px 14px', borderBottom: '1px solid #e2e8f0', maxWidth: 280 }}>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                              <strong style={{ color: isSel ? '#4f46e5' : '#0f172a' }}>{h.title}</strong>
-                              <span style={{ fontSize: 11, color: '#64748b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          <td className="px-3.5 py-2.5 border-b border-solid border-line max-w-[280px]">
+                            <div className="flex flex-col gap-0.5">
+                              <strong className={isSel ? 'text-accent' : 'text-ink'}>{h.title}</strong>
+                              <span className="text-[11px] text-muted overflow-hidden text-ellipsis whitespace-nowrap">
                                 {h.message}
                               </span>
                             </div>
                           </td>
-                          <td style={{ padding: '11px 14px', borderBottom: '1px solid #e2e8f0', color: '#475569' }}>
+                          <td className="px-3.5 py-2.5 border-b border-solid border-line text-muted">
                             {audienceLabel(h.audience)}
                           </td>
-                          <td style={{ padding: '11px 14px', borderBottom: '1px solid #e2e8f0', fontWeight: 700 }}>
+                          <td className="px-3.5 py-2.5 border-b border-solid border-line font-bold tabular-nums">
                             {h.recipient_count || 0} users
                           </td>
-                          <td style={{ padding: '11px 14px', borderBottom: '1px solid #e2e8f0' }}>
+                          <td className="px-3.5 py-2.5 border-b border-solid border-line">
                             <span className={`badge-status status-${hStatus}`}>
                               {hStatus === 'draft' ? '📝 Draft' :
                                hStatus === 'scheduled' ? '📅 Scheduled' :
@@ -2178,8 +2112,8 @@ export default function BroadcastNotificationPanel() {
                                hStatus === 'expired' ? '⚪ Expired' : '🟢 Active'}
                             </span>
                           </td>
-                          <td style={{ padding: '11px 14px', borderBottom: '1px solid #e2e8f0', textAlign: 'center' }}>
-                            <div style={{ display: 'flex', gap: 6, justifyContent: 'center' }} onClick={e => e.stopPropagation()}>
+                          <td className="px-3.5 py-2.5 border-b border-solid border-line text-center">
+                            <div className="flex gap-1.5 justify-center" onClick={e => e.stopPropagation()}>
                               <button
                                 type="button"
                                 className="action-icon-btn"
@@ -2213,23 +2147,23 @@ export default function BroadcastNotificationPanel() {
                     })}
                   </tbody>
                 </table>
-              </div>
+              </MasterDataTable>
             )}
           </div>
 
           {/* DETAILED BROADCAST REPORT & EMPLOYEE RESPONSES */}
-          <div ref={reportSectionRef} style={{ marginTop: 24 }}>
+          <div ref={reportSectionRef} className="mt-6">
             {report && (
               <div className="report-detail-wrapper">
                 {/* Scorecard Metrics Header */}
                 <div className="report-header-card">
                   <div>
                     <h4>{currentBroadcast?.title}</h4>
-                    <p style={{ margin: '3px 0 0', fontSize: 12, color: '#64748b' }}>
+                    <p className="mt-1 mb-0 text-xs text-muted tabular-nums">
                       Created: {ist(currentBroadcast?.created_at)} · Expires: {ist(currentBroadcast?.expires_at)}
                     </p>
                   </div>
-                  <div style={{ display: 'flex', gap: 8 }}>
+                  <div className="flex gap-2">
                     {currentBroadcast?.audience?.broadcast_status === 'active' && !expired && (
                       <button
                         type="button"
@@ -2273,31 +2207,31 @@ export default function BroadcastNotificationPanel() {
                 {/* Scorecards */}
                 <div className="report-scorecards-grid">
                   <div className={`scorecard ${reportMetric === 'total' ? 'active' : ''}`} onClick={() => setReportMetric('total')}>
-                    <span className="sc-count">{reportMetrics.total}</span>
+                    <span className="sc-count tabular-nums text-ink">{reportMetrics.total}</span>
                     <span className="sc-label">Targeted</span>
                   </div>
                   <div className={`scorecard ${reportMetric === 'delivered' ? 'active' : ''}`} onClick={() => setReportMetric('delivered')}>
-                    <span className="sc-count">{reportMetrics.delivered}</span>
+                    <span className="sc-count tabular-nums text-ink">{reportMetrics.delivered}</span>
                     <span className="sc-label">Delivered</span>
                   </div>
                   <div className={`scorecard ${reportMetric === 'viewed' ? 'active' : ''}`} onClick={() => setReportMetric('viewed')}>
-                    <span className="sc-count">{reportMetrics.viewed}</span>
+                    <span className="sc-count tabular-nums text-ink">{reportMetrics.viewed}</span>
                     <span className="sc-label">Viewed</span>
                   </div>
                   <div className={`scorecard ${reportMetric === 'read' ? 'active' : ''}`} onClick={() => setReportMetric('read')}>
-                    <span className="sc-count" style={{ color: '#059669' }}>{reportMetrics.read}</span>
+                    <span className="sc-count tabular-nums text-emerald-600 dark:text-emerald-400">{reportMetrics.read}</span>
                     <span className="sc-label">Acknowledged</span>
                   </div>
                   <div className={`scorecard ${reportMetric === 'pending' ? 'active' : ''}`} onClick={() => setReportMetric('pending')}>
-                    <span className="sc-count" style={{ color: '#ea580c' }}>{reportMetrics.pending}</span>
+                    <span className="sc-count tabular-nums text-orange-600 dark:text-orange-400">{reportMetrics.pending}</span>
                     <span className="sc-label">Pending</span>
                   </div>
                   <div className={`scorecard ${reportMetric === 'feedback' ? 'active' : ''}`} onClick={() => setReportMetric('feedback')}>
-                    <span className="sc-count" style={{ color: '#4f46e5' }}>{reportMetrics.feedback}</span>
+                    <span className="sc-count tabular-nums text-indigo-600 dark:text-indigo-400">{reportMetrics.feedback}</span>
                     <span className="sc-label">Feedback Received</span>
                   </div>
                   <div className={`scorecard ${reportMetric === 'unresolved' ? 'active' : ''}`} onClick={() => setReportMetric('unresolved')}>
-                    <span className="sc-count" style={{ color: '#dc2626' }}>{reportMetrics.unresolved}</span>
+                    <span className="sc-count tabular-nums text-rose-600 dark:text-rose-400">{reportMetrics.unresolved}</span>
                     <span className="sc-label">Unresolved Queries</span>
                   </div>
                 </div>
@@ -2305,7 +2239,7 @@ export default function BroadcastNotificationPanel() {
                 {/* Employee Response Table Filter & Search */}
                 <div className="employee-report-search-row">
                   <div className="emp-search-input">
-                    <Search size={14} style={{ color: '#64748b' }} />
+                    <Search size={14} className="text-muted shrink-0" />
                     <input
                       type="text"
                       placeholder="Search recipient by name, Emp ID, department or role…"
@@ -2313,13 +2247,13 @@ export default function BroadcastNotificationPanel() {
                       onChange={e => setEmployeeReportSearch(e.target.value)}
                     />
                   </div>
-                  <span className="filter-count-label">
+                  <span className="filter-count-label tabular-nums">
                     Showing <b>{filteredReportRows.length}</b> of <b>{reportRows.length}</b> recipients
                   </span>
                 </div>
 
                 {/* Paginated Resizable Employee Table */}
-                <ReportTable
+                <ReportTable key={JSON.stringify([reportId, reportMetric, employeeReportSearch])}
                   columns={employeeReportColumns}
                   rows={filteredReportRows}
                   storageKey="crm-broadcast-report-widths"
@@ -2334,8 +2268,8 @@ export default function BroadcastNotificationPanel() {
 
       {/* Admin Feedback Reply & Query Resolution Drawer */}
       {feedbackDrawer.open && feedbackDrawer.row && (
-        <div className="modal-overlay" role="dialog" aria-modal="true">
-          <div className="modal-dialog query-drawer">
+        <div className="modal-overlay crm-saas-modal-backdrop" role="dialog" aria-modal="true">
+          <div className="modal-dialog query-drawer crm-saas-modal">
             <div className="modal-header">
               <h3><MessageSquare size={17} color="#4f46e5" /> Employee Feedback & Query Resolution</h3>
               <button type="button" className="close-btn" onClick={() => setFeedbackDrawer(prev => ({ ...prev, open: false }))}><X size={18} /></button>
@@ -2344,9 +2278,9 @@ export default function BroadcastNotificationPanel() {
               <div className="employee-info-box">
                 <div>
                   <strong>{feedbackDrawer.row.user_name}</strong>
-                  <span style={{ fontSize: 12, color: '#64748b', marginLeft: 8 }}>({feedbackDrawer.row.emp_id || 'No ID'})</span>
+                  <span className="text-xs text-muted ml-2 tabular-nums">({feedbackDrawer.row.emp_id || 'No ID'})</span>
                 </div>
-                <div style={{ fontSize: 12, color: '#475569', marginTop: 4 }}>
+                <div className="text-xs text-muted mt-1">
                   {feedbackDrawer.row.workspace_name} · {feedbackDrawer.row.location_name} · {feedbackDrawer.row.department} · {feedbackDrawer.row.role}
                 </div>
               </div>
@@ -2354,10 +2288,10 @@ export default function BroadcastNotificationPanel() {
               <div className="query-content-box">
                 <span className="query-box-title">Employee's Concern / Feedback:</span>
                 <p className="query-text">"{feedbackDrawer.row.feedback_text}"</p>
-                <small style={{ color: '#94a3b8' }}>Submitted at: {ist(feedbackDrawer.row.responded_at || feedbackDrawer.row.read_at)}</small>
+                <small className="text-muted tabular-nums">Submitted at: {ist(feedbackDrawer.row.responded_at || feedbackDrawer.row.read_at)}</small>
               </div>
 
-              <div style={{ marginTop: 14 }}>
+              <div className="mt-3.5">
                 <label>
                   Update Query Status:
                   <select
@@ -2372,7 +2306,7 @@ export default function BroadcastNotificationPanel() {
                 </label>
               </div>
 
-              <div style={{ marginTop: 14 }}>
+              <div className="mt-3.5">
                 <label>Admin Reply to Employee:</label>
                 <textarea
                   rows={4}
@@ -2407,11 +2341,11 @@ export default function BroadcastNotificationPanel() {
       {/* STYLES */}
       <style jsx>{`
         .broadcast-panel {
-          padding: 16px;
+          min-width: 0;
           display: flex;
           flex-direction: column;
           gap: 16px;
-          background: #f8fafc;
+          background: transparent;
         }
         .broadcast-panel :global(button.primary),
         .broadcast-panel :global(button.secondary),
@@ -2459,12 +2393,14 @@ export default function BroadcastNotificationPanel() {
         .broadcast-panel :global(button.danger:disabled) { opacity: .5; cursor: not-allowed; box-shadow: none; }
         .intro {
           display: flex;
+          flex-wrap: wrap;
+          gap: 12px;
           justify-content: space-between;
           align-items: center;
           padding: 14px 18px;
-          background: #ffffff;
+          background: var(--bg-surface);
           border-radius: 12px;
-          border: 1px solid #e2e8f0;
+          border: 1px solid var(--border-light);
         }
         .intro h2 {
           display: flex;
@@ -2472,13 +2408,13 @@ export default function BroadcastNotificationPanel() {
           gap: 8px;
           font-size: 17px;
           font-weight: 700;
-          color: #0f172a;
+          color: var(--text-primary);
           margin: 0;
         }
         .intro p {
           margin: 4px 0 0;
           font-size: 13px;
-          color: #64748b;
+          color: var(--text-secondary);
         }
         .live-clock-tag {
           font-size: 11.5px;
@@ -2510,7 +2446,7 @@ export default function BroadcastNotificationPanel() {
         .studio-mode-switcher {
           display: flex;
           gap: 8px;
-          background: #e2e8f0;
+          background: var(--master-inset);
           padding: 4px;
           border-radius: 10px;
         }
@@ -2526,13 +2462,13 @@ export default function BroadcastNotificationPanel() {
           font-size: 13px;
           font-weight: 600;
           background: transparent;
-          color: #475569;
+          color: var(--text-secondary);
           cursor: pointer;
           transition: all 0.15s ease;
         }
         .mode-tab-btn.active {
-          background: #ffffff;
-          color: #4f46e5;
+          background: var(--bg-surface);
+          color: var(--master-accent);
           box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
         }
 
@@ -2541,7 +2477,7 @@ export default function BroadcastNotificationPanel() {
           position: sticky;
           top: 0;
           z-index: 20;
-          background: #f8fafc;
+          background: var(--master-inset);
           padding: 6px 0 12px;
         }
         .composer-stepper {
@@ -2554,7 +2490,7 @@ export default function BroadcastNotificationPanel() {
           align-items: center;
           gap: 10px;
           padding: 12px 14px;
-          background: #ffffff;
+          background: var(--bg-surface);
           border: 1.5px solid #e2e8f0;
           border-radius: 10px;
           cursor: pointer;
@@ -2563,7 +2499,7 @@ export default function BroadcastNotificationPanel() {
         }
         .step-pill-btn.active {
           border-color: #4f46e5;
-          background: #eef2ff;
+          background: var(--master-tint);
           box-shadow: 0 2px 6px rgba(79, 70, 229, 0.12);
         }
         .step-pill-btn.completed {
@@ -2600,21 +2536,21 @@ export default function BroadcastNotificationPanel() {
           gap: 5px;
           font-size: 12.5px;
           font-weight: 700;
-          color: #0f172a;
+          color: var(--text-primary);
         }
         .step-pill-btn.active .step-main-title {
           color: #4f46e5;
         }
         .step-sub-desc {
           font-size: 10.5px;
-          color: #64748b;
+          color: var(--text-secondary);
           margin-top: 1px;
         }
 
         /* Surface & Forms */
         .surface {
-          background: #ffffff;
-          border: 1px solid #e2e8f0;
+          background: var(--bg-surface);
+          border: 1px solid var(--border-light);
           border-radius: 12px;
           padding: 20px;
         }
@@ -2628,12 +2564,12 @@ export default function BroadcastNotificationPanel() {
           margin: 0;
           font-size: 16px;
           font-weight: 700;
-          color: #0f172a;
+          color: var(--text-primary);
         }
         .hint {
           margin: 4px 0 0;
           font-size: 12px;
-          color: #64748b;
+          color: var(--text-secondary);
         }
         .refresh-audience-mini-btn {
           display: inline-flex;
@@ -2670,14 +2606,14 @@ export default function BroadcastNotificationPanel() {
           border: 1px solid #cbd5e1;
           border-radius: 7px;
           font-size: 13px;
-          background: #ffffff;
-          color: #0f172a;
+          background: var(--bg-surface);
+          color: var(--text-primary);
           box-sizing: border-box;
           width: 100%;
         }
         select.select-unchosen {
           border-color: #6366f1;
-          background: #f8fafc;
+          background: var(--master-inset);
           font-weight: 600;
           color: #4338ca;
         }
@@ -2703,8 +2639,8 @@ export default function BroadcastNotificationPanel() {
         .branch-list-card {
           margin-top: 14px;
           padding: 12px;
-          background: #f8fafc;
-          border: 1px solid #e2e8f0;
+          background: var(--master-inset);
+          border: 1px solid var(--border-light);
           border-radius: 8px;
         }
         .branch-grid {
@@ -2718,7 +2654,7 @@ export default function BroadcastNotificationPanel() {
           align-items: center;
           gap: 6px;
           padding: 5px 10px;
-          background: #ffffff;
+          background: var(--bg-surface);
           border: 1px solid #cbd5e1;
           border-radius: 20px;
           font-size: 12px;
@@ -2729,8 +2665,8 @@ export default function BroadcastNotificationPanel() {
         .advanced-filters-section {
           margin-top: 14px;
           padding: 14px;
-          background: #f8fafc;
-          border: 1px solid #e2e8f0;
+          background: var(--master-inset);
+          border: 1px solid var(--border-light);
           border-radius: 8px;
         }
         .filter-block {
@@ -2774,7 +2710,7 @@ export default function BroadcastNotificationPanel() {
           align-items: center;
           gap: 6px;
           padding: 4px 8px;
-          background: #ffffff;
+          background: var(--bg-surface);
           border: 1px solid #cbd5e1;
           border-radius: 6px;
           margin: 4px 0 6px;
@@ -2804,7 +2740,7 @@ export default function BroadcastNotificationPanel() {
         .filter-chip {
           padding: 4px 10px;
           border: 1px solid #cbd5e1;
-          background: #ffffff;
+          background: var(--bg-surface);
           border-radius: 16px;
           font-size: 11.5px;
           font-weight: 500;
@@ -2832,8 +2768,8 @@ export default function BroadcastNotificationPanel() {
         }
         .stats-compact > div {
           padding: 12px;
-          background: #f8fafc;
-          border: 1px solid #e2e8f0;
+          background: var(--master-inset);
+          border: 1px solid var(--border-light);
           border-radius: 8px;
           display: flex;
           flex-direction: column;
@@ -2844,7 +2780,7 @@ export default function BroadcastNotificationPanel() {
         }
         .stats-compact span {
           font-size: 11px;
-          color: #64748b;
+          color: var(--text-secondary);
           margin-top: 2px;
         }
 
@@ -2874,7 +2810,7 @@ export default function BroadcastNotificationPanel() {
           align-items: center;
           gap: 8px;
           padding: 6px 12px;
-          background: #ffffff;
+          background: var(--bg-surface);
           border: 1px solid #cbd5e1;
           border-radius: 7px;
         }
@@ -2911,12 +2847,12 @@ export default function BroadcastNotificationPanel() {
           justify-content: space-between;
           align-items: center;
           font-size: 11.5px;
-          color: #64748b;
+          color: var(--text-secondary);
         }
         .page-pill-btn {
           padding: 3px 8px;
           border: 1px solid #cbd5e1;
-          background: #ffffff;
+          background: var(--bg-surface);
           border-radius: 4px;
           font-size: 11px;
           cursor: pointer;
@@ -2929,7 +2865,7 @@ export default function BroadcastNotificationPanel() {
           align-items: center;
           margin-top: 24px;
           padding-top: 16px;
-          border-top: 1px solid #e2e8f0;
+          border-top: 1px solid var(--border-light);
         }
         .btn-next-step, .btn-dispatch-large {
           display: inline-flex;
@@ -2999,7 +2935,7 @@ export default function BroadcastNotificationPanel() {
         .type-select-card p {
           margin: 2px 0 0;
           font-size: 10.5px;
-          color: #64748b;
+          color: var(--text-secondary);
         }
         .field-label-row {
           display: flex;
@@ -3030,7 +2966,7 @@ export default function BroadcastNotificationPanel() {
           color: #334155;
         }
         .formatting-toolbar button:hover {
-          background: #ffffff;
+          background: var(--bg-surface);
           border-color: #cbd5e1;
         }
         .composer-textarea {
@@ -3039,8 +2975,8 @@ export default function BroadcastNotificationPanel() {
 
         /* Preset Tabs */
         .advance-preset-tabs {
-          background: #f8fafc;
-          border: 1px solid #e2e8f0;
+          background: var(--master-inset);
+          border: 1px solid var(--border-light);
           border-radius: 8px;
           padding: 12px;
         }
@@ -3055,7 +2991,7 @@ export default function BroadcastNotificationPanel() {
           align-items: center;
           gap: 7px;
           padding: 8px 12px;
-          background: #ffffff;
+          background: var(--bg-surface);
           border: 1px solid #cbd5e1;
           border-radius: 7px;
           cursor: pointer;
@@ -3073,15 +3009,15 @@ export default function BroadcastNotificationPanel() {
         }
         .tab-btn-text small {
           font-size: 10px;
-          color: #64748b;
+          color: var(--text-secondary);
         }
 
         /* Button Studio */
         .button-studio {
           margin-top: 14px;
           padding: 14px;
-          background: #ffffff;
-          border: 1px solid #e2e8f0;
+          background: var(--bg-surface);
+          border: 1px solid var(--border-light);
           border-radius: 8px;
         }
         .button-list {
@@ -3098,7 +3034,7 @@ export default function BroadcastNotificationPanel() {
         .btn-index-badge {
           font-size: 11px;
           font-weight: 700;
-          color: #64748b;
+          color: var(--text-secondary);
           width: 60px;
         }
         .btn-label-input {
@@ -3110,7 +3046,7 @@ export default function BroadcastNotificationPanel() {
         .btn-delete-action, .btn-delete-proc {
           padding: 6px;
           border: 1px solid #cbd5e1;
-          background: #ffffff;
+          background: var(--bg-surface);
           border-radius: 6px;
           color: #ef4444;
           cursor: pointer;
@@ -3137,20 +3073,20 @@ export default function BroadcastNotificationPanel() {
         }
         .checkbox-toggle-label strong {
           font-size: 12.5px;
-          color: #0f172a;
+          color: var(--text-primary);
         }
         .checkbox-toggle-label p {
           margin: 2px 0 0;
           font-size: 11.5px;
-          color: #64748b;
+          color: var(--text-secondary);
         }
 
         /* Process Studio */
         .process-studio {
           margin-top: 14px;
           padding: 14px;
-          background: #ffffff;
-          border: 1px solid #e2e8f0;
+          background: var(--bg-surface);
+          border: 1px solid var(--border-light);
           border-radius: 8px;
         }
         .studio-top-bar {
@@ -3179,7 +3115,7 @@ export default function BroadcastNotificationPanel() {
         .proc-index-tag {
           font-size: 12px;
           font-weight: 700;
-          color: #64748b;
+          color: var(--text-secondary);
           width: 30px;
         }
         .proc-name-input {
@@ -3234,7 +3170,7 @@ export default function BroadcastNotificationPanel() {
         .placement-card p {
           margin: 4px 0 0;
           font-size: 11.5px;
-          color: #64748b;
+          color: var(--text-secondary);
         }
 
         /* Step 3 Live Placement Preview */
@@ -3242,7 +3178,7 @@ export default function BroadcastNotificationPanel() {
           margin-top: 14px;
           border: 1px dashed #cbd5e1;
           border-radius: 10px;
-          background: #f8fafc;
+          background: var(--master-inset);
           padding: 12px 14px;
         }
         .step3-preview-header {
@@ -3279,12 +3215,12 @@ export default function BroadcastNotificationPanel() {
           padding: 7px 14px;
           border: 1.5px solid #cbd5e1;
           border-radius: 20px;
-          background: #ffffff;
+          background: var(--bg-surface);
           font-size: 12px;
           cursor: pointer;
         }
         .theme-chip-btn.active {
-          border-color: #0f172a;
+          border-color: var(--text-primary);
           background: #f1f5f9;
           font-weight: 700;
         }
@@ -3305,7 +3241,7 @@ export default function BroadcastNotificationPanel() {
           gap: 5px;
           padding: 6px 12px;
           border: 1px solid #cbd5e1;
-          background: #ffffff;
+          background: var(--bg-surface);
           border-radius: 6px;
           font-size: 12px;
           font-weight: 600;
@@ -3321,10 +3257,10 @@ export default function BroadcastNotificationPanel() {
           align-items: center;
           gap: 10px;
           margin-bottom: 12px;
-          background: #ffffff;
+          background: var(--bg-surface);
           padding: 6px 12px;
           border-radius: 8px;
-          border: 1px solid #e2e8f0;
+          border: 1px solid var(--border-light);
           box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
           flex-wrap: wrap;
         }
@@ -3347,7 +3283,7 @@ export default function BroadcastNotificationPanel() {
           font-size: 12px;
           font-weight: 600;
           border: 1px solid #cbd5e1;
-          background: #f8fafc;
+          background: var(--master-inset);
           color: #334155;
           cursor: pointer;
           transition: all 0.15s ease;
@@ -3364,7 +3300,7 @@ export default function BroadcastNotificationPanel() {
         }
         .step4-preview-box {
           background: #f1f5f9;
-          border: 1px solid #e2e8f0;
+          border: 1px solid var(--border-light);
           border-radius: 10px;
           padding: 16px;
           display: flex;
@@ -3381,7 +3317,7 @@ export default function BroadcastNotificationPanel() {
           font-weight: 700;
           padding: 3px 8px;
           border-radius: 12px;
-          background: #ffffff;
+          background: var(--bg-surface);
           border: 1px solid #cbd5e1;
           color: #475569;
         }
@@ -3391,14 +3327,14 @@ export default function BroadcastNotificationPanel() {
           width: 100%;
           border-radius: 10px;
           border: 1px solid #cbd5e1;
-          background: #ffffff;
+          background: var(--bg-surface);
           box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.12);
           overflow: hidden;
           transition: all 0.2s ease;
         }
         .sim-desktop-window-bar {
           background: #f1f5f9;
-          border-bottom: 1px solid #e2e8f0;
+          border-bottom: 1px solid var(--border-light);
           padding: 8px 12px;
           display: flex;
           align-items: center;
@@ -3417,12 +3353,12 @@ export default function BroadcastNotificationPanel() {
         .window-dot.yellow { background: #f59e0b; }
         .window-dot.green { background: #10b981; }
         .sim-desktop-url-pill {
-          background: #ffffff;
+          background: var(--bg-surface);
           border: 1px solid #cbd5e1;
           border-radius: 14px;
           padding: 2px 12px;
           font-size: 11px;
-          color: #64748b;
+          color: var(--text-secondary);
           font-family: monospace;
           flex: 1;
           max-width: 320px;
@@ -3443,7 +3379,7 @@ export default function BroadcastNotificationPanel() {
         .sim-desktop-screen-surface {
           position: relative;
           min-height: 380px;
-          background: #f8fafc;
+          background: var(--master-inset);
           overflow: hidden;
         }
 
@@ -3457,8 +3393,8 @@ export default function BroadcastNotificationPanel() {
         }
         .sim-mock-sidebar {
           width: 70px;
-          background: #ffffff;
-          border-right: 1px solid #e2e8f0;
+          background: var(--bg-surface);
+          border-right: 1px solid var(--border-light);
           padding: 10px 8px;
           display: flex;
           flex-direction: column;
@@ -3490,10 +3426,10 @@ export default function BroadcastNotificationPanel() {
           display: flex;
           justify-content: space-between;
           align-items: center;
-          background: #ffffff;
+          background: var(--bg-surface);
           padding: 8px 12px;
           border-radius: 6px;
-          border: 1px solid #e2e8f0;
+          border: 1px solid var(--border-light);
         }
         .sim-mock-searchbar {
           width: 140px;
@@ -3514,13 +3450,13 @@ export default function BroadcastNotificationPanel() {
         }
         .sim-mock-kpi-card {
           height: 48px;
-          background: #ffffff;
-          border: 1px solid #e2e8f0;
+          background: var(--bg-surface);
+          border: 1px solid var(--border-light);
           border-radius: 6px;
         }
         .sim-mock-datatable {
-          background: #ffffff;
-          border: 1px solid #e2e8f0;
+          background: var(--bg-surface);
+          border: 1px solid var(--border-light);
           border-radius: 6px;
           padding: 8px;
           display: flex;
@@ -3593,7 +3529,7 @@ export default function BroadcastNotificationPanel() {
           width: 360px;
           border: 10px solid #1e293b;
           border-radius: 32px;
-          background: #ffffff;
+          background: var(--bg-surface);
           box-shadow: 0 15px 35px rgba(0, 0, 0, 0.25);
           overflow: hidden;
           position: relative;
@@ -3616,7 +3552,7 @@ export default function BroadcastNotificationPanel() {
         .sim-mobile-screen {
           position: relative;
           min-height: 480px;
-          background: #f8fafc;
+          background: var(--master-inset);
           overflow: hidden;
         }
         .sim-mobile-mock-appbar {
@@ -3624,17 +3560,17 @@ export default function BroadcastNotificationPanel() {
           justify-content: space-between;
           align-items: center;
           padding: 8px 12px;
-          background: #ffffff;
-          border-bottom: 1px solid #e2e8f0;
+          background: var(--bg-surface);
+          border-bottom: 1px solid var(--border-light);
         }
         .sim-mobile-app-title {
           font-size: 12px;
           font-weight: 700;
-          color: #0f172a;
+          color: var(--text-primary);
         }
         .sim-mobile-app-badge {
           font-size: 10px;
-          color: #64748b;
+          color: var(--text-secondary);
           background: #f1f5f9;
           padding: 2px 6px;
           border-radius: 4px;
@@ -3654,14 +3590,14 @@ export default function BroadcastNotificationPanel() {
         }
         .mock-mobile-kpi {
           height: 46px;
-          background: #ffffff;
-          border: 1px solid #e2e8f0;
+          background: var(--bg-surface);
+          border: 1px solid var(--border-light);
           border-radius: 6px;
         }
         .mock-mobile-card-item {
           height: 70px;
-          background: #ffffff;
-          border: 1px solid #e2e8f0;
+          background: var(--bg-surface);
+          border: 1px solid var(--border-light);
           border-radius: 8px;
         }
 
@@ -3717,15 +3653,15 @@ export default function BroadcastNotificationPanel() {
         }
         .summary-card {
           padding: 12px;
-          background: #f8fafc;
-          border: 1px solid #e2e8f0;
+          background: var(--master-inset);
+          border: 1px solid var(--border-light);
           border-radius: 8px;
           font-size: 12px;
         }
         .summary-card strong {
           display: block;
           margin-bottom: 6px;
-          color: #0f172a;
+          color: var(--text-primary);
         }
         .summary-card p {
           margin: 3px 0;
@@ -3734,7 +3670,7 @@ export default function BroadcastNotificationPanel() {
         .schedule-box {
           margin-top: 16px;
           padding: 14px;
-          background: #ffffff;
+          background: var(--bg-surface);
           border: 1px solid #cbd5e1;
           border-radius: 8px;
         }
@@ -3750,7 +3686,7 @@ export default function BroadcastNotificationPanel() {
           align-items: center;
           margin-top: 20px;
           padding-top: 16px;
-          border-top: 1px solid #e2e8f0;
+          border-top: 1px solid var(--border-light);
         }
         .step4-right-buttons {
           display: flex;
@@ -3759,7 +3695,7 @@ export default function BroadcastNotificationPanel() {
         .btn-draft, .btn-test {
           padding: 10px 16px;
           border: 1px solid #cbd5e1;
-          background: #ffffff;
+          background: var(--bg-surface);
           border-radius: 8px;
           font-size: 13px;
           font-weight: 600;
@@ -3780,7 +3716,7 @@ export default function BroadcastNotificationPanel() {
         .history-tab-btn {
           padding: 6px 12px;
           border: 1px solid #cbd5e1;
-          background: #ffffff;
+          background: var(--bg-surface);
           border-radius: 6px;
           font-size: 12px;
           font-weight: 600;
@@ -3799,7 +3735,7 @@ export default function BroadcastNotificationPanel() {
           padding: 6px 12px;
           border: 1px solid #cbd5e1;
           border-radius: 6px;
-          background: #ffffff;
+          background: var(--bg-surface);
           width: 240px;
         }
         .history-search-input input {
@@ -3822,7 +3758,7 @@ export default function BroadcastNotificationPanel() {
         .action-icon-btn {
           padding: 5px;
           border: 1px solid #cbd5e1;
-          background: #ffffff;
+          background: var(--bg-surface);
           border-radius: 4px;
           color: #475569;
           cursor: pointer;
@@ -3844,14 +3780,14 @@ export default function BroadcastNotificationPanel() {
           justify-content: space-between;
           align-items: center;
           padding: 16px;
-          background: #f8fafc;
-          border: 1px solid #e2e8f0;
+          background: var(--master-inset);
+          border: 1px solid var(--border-light);
           border-radius: 8px;
         }
         .report-header-card h4 {
           margin: 0;
           font-size: 16px;
-          color: #0f172a;
+          color: var(--text-primary);
         }
         .history-table-container th { white-space: nowrap; word-break: normal; overflow-wrap: normal; }
         .history-table-container table { min-width: 760px; }
@@ -3863,7 +3799,7 @@ export default function BroadcastNotificationPanel() {
         }
         .scorecard {
           padding: 10px;
-          background: #ffffff;
+          background: var(--bg-surface);
           border: 1.5px solid #e2e8f0;
           border-radius: 8px;
           text-align: center;
@@ -3878,11 +3814,10 @@ export default function BroadcastNotificationPanel() {
           display: block;
           font-size: 18px;
           font-weight: 800;
-          color: #0f172a;
         }
         .sc-label {
           font-size: 10.5px;
-          color: #64748b;
+          color: var(--text-secondary);
         }
         .employee-report-search-row {
           display: flex;
@@ -3897,7 +3832,7 @@ export default function BroadcastNotificationPanel() {
           padding: 6px 12px;
           border: 1px solid #cbd5e1;
           border-radius: 6px;
-          background: #ffffff;
+          background: var(--bg-surface);
           width: 300px;
         }
         .emp-search-input input {
@@ -3909,7 +3844,7 @@ export default function BroadcastNotificationPanel() {
         }
         .filter-count-label {
           font-size: 12px;
-          color: #64748b;
+          color: var(--text-secondary);
         }
 
         /* Badges */
@@ -3923,7 +3858,7 @@ export default function BroadcastNotificationPanel() {
         .status-active, .status-read { background: #ecfdf5; color: #059669; }
         .status-delivered { background: #eff6ff; color: #2563eb; }
         .status-pending { background: #fffbeb; color: #d97706; }
-        .status-expired, .status-cancelled { background: #f1f5f9; color: #64748b; }
+        .status-expired, .status-cancelled { background: #f1f5f9; color: var(--text-secondary); }
         .status-draft { background: #f5f3ff; color: #7c3aed; }
         .status-scheduled { background: #e0f2fe; color: #0284c7; }
 
@@ -3948,7 +3883,7 @@ export default function BroadcastNotificationPanel() {
         .query-open { background: #fee2e2; color: #dc2626; }
         .query-progress { background: #fef3c7; color: #b45309; }
         .query-resolved { background: #d1fae5; color: #047857; }
-        .query-closed { background: #f1f5f9; color: #64748b; }
+        .query-closed { background: #f1f5f9; color: var(--text-secondary); }
 
         .reply-query-btn {
           display: inline-flex;
@@ -3981,7 +3916,7 @@ export default function BroadcastNotificationPanel() {
           padding: 16px;
         }
         .modal-dialog {
-          background: #ffffff;
+          background: var(--bg-surface);
           border-radius: 14px;
           width: min(540px, calc(100vw - 32px));
           max-height: 90vh;
@@ -3993,7 +3928,7 @@ export default function BroadcastNotificationPanel() {
           justify-content: space-between;
           align-items: center;
           padding: 16px 20px;
-          border-bottom: 1px solid #e2e8f0;
+          border-bottom: 1px solid var(--border-light);
         }
         .modal-header h3 {
           margin: 0;
@@ -4016,8 +3951,8 @@ export default function BroadcastNotificationPanel() {
           justify-content: flex-end;
           gap: 8px;
           padding: 14px 20px;
-          border-top: 1px solid #e2e8f0;
-          background: #f8fafc;
+          border-top: 1px solid var(--border-light);
+          background: var(--master-inset);
         }
         .warning-callout {
           background: #fff7ed;
@@ -4035,24 +3970,24 @@ export default function BroadcastNotificationPanel() {
           font-size: 12.5px;
         }
         .confirm-summary-grid div {
-          background: #f8fafc;
+          background: var(--master-inset);
           padding: 8px 12px;
           border-radius: 6px;
-          border: 1px solid #e2e8f0;
+          border: 1px solid var(--border-light);
         }
         .confirm-summary-grid span {
           display: block;
           font-size: 11px;
-          color: #64748b;
+          color: var(--text-secondary);
         }
         .btn-confirm-send {
           background: #ea580c !important;
         }
         .employee-info-box {
-          background: #f8fafc;
+          background: var(--master-inset);
           padding: 12px;
           border-radius: 8px;
-          border: 1px solid #e2e8f0;
+          border: 1px solid var(--border-light);
           margin-bottom: 12px;
         }
         .query-content-box {

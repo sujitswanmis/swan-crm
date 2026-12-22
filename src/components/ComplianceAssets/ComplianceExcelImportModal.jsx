@@ -199,19 +199,21 @@ export default function ComplianceExcelImportModal({
   };
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.58)', zIndex: 1300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div style={{ background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)', borderRadius: 14, width: '100%', maxWidth: 820, maxHeight: '90vh', overflowY: 'auto', padding: 20, boxShadow: '0 24px 60px rgba(0,0,0,0.35)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <FileSpreadsheet size={18} color="#0f766e" />
-            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>Import Excel / CSV — Compliance &amp; Assets</h3>
+    <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px] z-[1300] flex items-center justify-center p-4">
+      <div className="bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl w-full max-w-[840px] max-h-[90vh] overflow-y-auto p-6 shadow-2xl">
+        <div className="flex justify-between items-center pb-4 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)]">
+          <div className="flex items-center gap-2.5">
+            <span className="w-9 h-9 rounded-xl bg-teal-50 text-teal-700 inline-flex items-center justify-center shrink-0">
+              <FileSpreadsheet size={18} />
+            </span>
+            <h3 className="m-0 text-base font-extrabold tracking-tight">Import Excel / CSV — Compliance &amp; Assets</h3>
           </div>
-          <button type="button" onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b' }}><X size={18} /></button>
+          <button type="button" onClick={onClose} className="w-8 h-8 rounded-lg inline-flex items-center justify-center bg-transparent hover:bg-[var(--spc-view-raised,#f1f5f9)] border-0 cursor-pointer text-[var(--spc-view-muted,#64748b)]"><X size={18} /></button>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 10, alignItems: 'end', marginBottom: 14 }}>
+        <div className="grid grid-cols-[1fr_auto] gap-3 items-end mb-4">
           <div>
-            <label style={{ display: 'block', fontSize: 11, fontWeight: 700, marginBottom: 4 }}>Target Tab / Dataset</label>
+            <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Target Tab / Dataset</label>
             <select
               value={datasetKey}
               onChange={(e) => {
@@ -221,7 +223,7 @@ export default function ComplianceExcelImportModal({
                 setFileName('');
                 setResultReport(null);
               }}
-              style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', fontSize: 13, background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)' }}
+              className="w-full px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] text-[13px] bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
             >
               {options.map((opt) => (
                 <option key={opt.key} value={opt.key}>{opt.label}</option>
@@ -231,38 +233,38 @@ export default function ComplianceExcelImportModal({
           <button
             type="button"
             onClick={() => downloadImportTemplateExcel(datasetKey, { branches, employees, assets, customCategories })}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '9px 14px', borderRadius: 8, border: '1px solid #0f766e', background: '#f0fdfa', color: '#0f766e', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold cursor-pointer transition-colors"
           >
             <Download size={14} /> Sample Template (.xlsx)
           </button>
         </div>
 
-        <div style={{ border: '1.5px dashed #cbd5e1', borderRadius: 10, padding: 16, textAlign: 'center', background: 'var(--spc-view-bg, #f8fafc)', marginBottom: 14 }}>
-          <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>
+        <div className="border-[1.5px] border-dashed border-[var(--spc-view-border,#cbd5e1)] rounded-2xl p-6 text-center bg-[var(--spc-view-raised,#f8fafc)]/70 mb-4">
+          <div className="text-sm font-bold text-[var(--spc-view-text,#0f172a)] mb-1.5">
             {fileName ? `Selected: ${fileName}` : `Upload .xlsx or .csv for ${schema?.label || 'Master Multi-Sheet Workbook'}`}
           </div>
-          <div style={{ fontSize: 11, color: '#64748b', marginBottom: 10 }}>
+          <div className="text-xs text-[var(--spc-view-muted,#64748b)] mb-4">
             Dates evaluated in IST (YYYY-MM-DD or DD-MM-YYYY). Existing Reference No / Asset Tag rows update safely without duplicates.
           </div>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 16px', borderRadius: 8, background: '#1e3a8a', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+          <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors">
             <Upload size={14} /> Choose Excel / CSV File
-            <input type="file" accept=".xlsx,.xls,.csv" style={{ display: 'none' }} onChange={handleFileChange} />
+            <input type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleFileChange} />
           </label>
         </div>
 
         {parseErr && (
-          <div style={{ padding: 12, borderRadius: 8, background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b', fontSize: 12, fontWeight: 600, marginBottom: 12 }}>
+          <div className="p-3.5 rounded-xl bg-red-50 border border-solid border-red-200 text-red-800 text-xs font-semibold mb-4">
             {parseErr}
           </div>
         )}
 
         {resultReport && (
-          <div style={{ padding: 12, borderRadius: 10, background: '#ecfdf5', border: '1px solid #a7f3d0', color: '#065f46', fontSize: 12, marginBottom: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800, marginBottom: 4 }}>
+          <div className="p-3.5 rounded-xl bg-emerald-50 border border-solid border-emerald-200 text-emerald-900 text-xs mb-4">
+            <div className="flex items-center gap-1.5 font-bold mb-1">
               <CheckCircle2 size={15} /> Import Summary: {resultReport.created} Created · {resultReport.updated} Updated · {resultReport.skipped} Skipped
             </div>
             {resultReport.errors.length > 0 && (
-              <ul style={{ margin: '6px 0 0', paddingLeft: 18, color: '#991b1b', fontSize: 11 }}>
+              <ul className="mt-1.5 mb-0 pl-5 text-red-800 text-[11px]">
                 {resultReport.errors.map((e, i) => <li key={i}>{e}</li>)}
               </ul>
             )}
@@ -270,11 +272,11 @@ export default function ComplianceExcelImportModal({
         )}
 
         {parsed && flatSummary.groups.length > 0 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, padding: '8px 12px', borderRadius: 8, background: '#f1f5f9', fontSize: 12, fontWeight: 700 }}>
+          <div className="flex flex-col gap-3.5">
+            <div className="flex justify-between items-center flex-wrap gap-2 px-3.5 py-2.5 rounded-xl bg-[var(--spc-view-raised,#f1f5f9)] border border-solid border-[var(--spc-view-border,#e2e8f0)] text-xs font-semibold tabular-nums">
               <span>Parsed Rows: {flatSummary.total} · Ready to Import: {flatSummary.valid}</span>
               {flatSummary.invalid > 0 && (
-                <span style={{ color: '#b91c1c', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <span className="text-red-700 inline-flex items-center gap-1">
                   <AlertTriangle size={13} /> {flatSummary.invalid} Invalid (will be skipped)
                 </span>
               )}
@@ -283,7 +285,7 @@ export default function ComplianceExcelImportModal({
             {flatSummary.groups.map((grp) => {
               const cols = COMPLIANCE_IMPORT_SCHEMAS[grp.key]?.columns?.slice(0, 6) || [];
               return (
-                <div key={grp.key} style={{ border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10, overflow: 'hidden' }}>
+                <div key={grp.key}>
                   <DetailGrid key={fileName + grp.key} name={`preview-${grp.key}`}
                     title={`${grp.label} · ${grp.validRows.length} valid / ${grp.rows.length} total`}
                     rows={grp.rows} columns={[
@@ -296,15 +298,17 @@ export default function ComplianceExcelImportModal({
           </div>
         )}
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
-          <button type="button" onClick={onClose} style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', background: 'transparent', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+        <div className="flex justify-end gap-2.5 mt-5 pt-4 border-0 border-t border-solid border-[var(--spc-view-border,#e2e8f0)]">
+          <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] text-xs font-semibold cursor-pointer transition-colors">
             Close
           </button>
           <button
             type="button"
             disabled={importing || flatSummary.valid === 0}
             onClick={handleRunImport}
-            style={{ padding: '8px 16px', borderRadius: 8, border: 'none', background: '#0f766e', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer', opacity: importing || flatSummary.valid === 0 ? 0.5 : 1 }}
+            className={`px-4 py-2 rounded-xl border-0 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors ${
+              importing || flatSummary.valid === 0 ? 'opacity-50' : 'opacity-100'
+            }`}
           >
             {importing ? 'Importing...' : `Import ${flatSummary.valid} Valid Row(s)`}
           </button>

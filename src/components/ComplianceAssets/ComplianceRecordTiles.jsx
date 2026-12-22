@@ -14,7 +14,7 @@ export function useComplianceView(name) {
   const [view, setView] = useTableViewPreference(id);
   return {
     props: { id, view, hideToggle: true },
-    toggle: <TableViewToggle view={view} onChange={setView} style={{ marginLeft: 'auto' }} />,
+    toggle: <TableViewToggle view={view} onChange={setView} />,
   };
 }
 
@@ -46,29 +46,36 @@ export function DetailGrid({ name, title, rows, columns }) {
     Object.fromEntries(columns.map(c => [c.key, 72])),
   ], [columns]);
   const resize = useTableColumnResize(`crm_comp_${name}_widths`, defaults, minimum);
-  return <>
-    <div className={styles.toolbar}><strong>{title}</strong>{layout.toggle}</div>
-    <div style={{ maxHeight: '42vh', overflow: 'auto' }}>
-      <MobileTableView {...layout.props}>
-        <table data-column-resize-managed="true" style={{ width: '100%', tableLayout: 'fixed', minWidth: Object.values(resize.colWidths).reduce((a,b) => a + b, 0) }}>
-          <thead><tr>{columns.map((c, idx) => {
-            const isLast = idx === columns.length - 1;
-            return (
-              <th key={c.key} style={{ ...STICKY_TH_BASE_STYLE, padding: 8, ...(isLast ? {} : { width: resize.colWidths[c.key] }) }}>
-                {c.header}
-                {!isLast && (
-                  <ColumnResizer colKey={c.key} isResizing={resize.resizingCol === c.key}
-                    onResizeStart={resize.handleResizeStart} onReset={resize.resetColWidth} />
-                )}
-              </th>
-            );
-          })}</tr></thead>
-          <tbody>{pagination.visibleRows.map((row, index) => <tr key={row.id || index}>
-            {columns.map(c => <td key={c.key} style={{ padding: 8 }}>{c.render ? c.render(row) : String(row[c.key] ?? '—')}</td>)}
-          </tr>)}</tbody>
-        </table>
-      </MobileTableView>
+  return (
+    <div className="rounded-2xl border border-solid border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-surface,#fff)] overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+      <div className={styles.toolbar}>
+        <strong className="text-[13px] font-bold text-[var(--spc-view-text,#0f172a)]">{title}</strong>
+        {layout.toggle}
+      </div>
+      <div className="max-h-[42vh] overflow-auto">
+        <MobileTableView {...layout.props}>
+          <table data-column-resize-managed="true" className="w-full table-fixed border-collapse text-xs" style={{ minWidth: Object.values(resize.colWidths).reduce((a,b) => a + b, 0) }}>
+            <thead><tr className="bg-[var(--spc-view-raised,#f8fafc)] text-left text-[11px] font-semibold uppercase tracking-wider text-[var(--spc-view-muted,#64748b)]">{columns.map((c, idx) => {
+              const isLast = idx === columns.length - 1;
+              return (
+                <th key={c.key} className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, ...(isLast ? {} : { width: resize.colWidths[c.key] }) }}>
+                  {c.header}
+                  {!isLast && (
+                    <ColumnResizer colKey={c.key} isResizing={resize.resizingCol === c.key}
+                      onResizeStart={resize.handleResizeStart} onReset={resize.resetColWidth} />
+                  )}
+                </th>
+              );
+            })}</tr></thead>
+            <tbody>{pagination.visibleRows.map((row, index) => <tr key={row.id || index} className="border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)] hover:bg-[var(--spc-view-info-bg,#f8fafc)] transition-colors">
+              {columns.map(c => <td key={c.key} className="px-3 py-2.5 text-[var(--spc-view-text,#0f172a)]">{c.render ? c.render(row) : String(row[c.key] ?? '—')}</td>)}
+            </tr>)}</tbody>
+          </table>
+        </MobileTableView>
+      </div>
+      <div className="border-0 border-t border-solid border-[var(--spc-view-border,#e2e8f0)] px-3 py-1.5">
+        <StandardTablePagination {...pagination} />
+      </div>
     </div>
-    <StandardTablePagination {...pagination} />
-  </>;
+  );
 }

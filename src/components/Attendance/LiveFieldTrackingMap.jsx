@@ -21,7 +21,7 @@ import StandardTablePagination from '@/components/common/StandardTablePagination
 import { snapRouteSegmentsToRoad, haversineMeters } from '@/utils/routeGeometryMatcher';
 import { getUserBranchAccess, matchesUserBranchMembership } from '@/utils/branchAccess';
 import {
-  TrackingHeader, TrackingSummary, TrackingActivityPanel, TrackingPositionInfo,
+  TrackingHeader, TrackingSummary, TrackingMetrics, TrackingActivityPanel, TrackingPositionInfo,
   TrackingMapToolbar, TrackingRouteDock, TrackingPlaybackControls, TrackingRangeOverview
 } from '@/components/FieldForce/FieldTrackingDashboardUI';
 import trackingStyles from '@/components/FieldForce/LiveTrackingDashboard.module.css';
@@ -29,7 +29,7 @@ import LiveFleetTrackingTab, { resolveDisplayBranchName } from '@/components/Fie
 import { deriveTrackingDeviceStatus } from '@/components/FieldForce/trackingDeviceStatus';
 import {
   resolveTrackingDateRange, enumerateTrackingDates, fetchTrackingDay, peekTrackingDay,
-  loadTrackingRange, summarizeTrackingRange, getTrackingOverviewRuns, nextTrackingPlaybackDay
+  loadTrackingRange, summarizeTrackingRange, getTrackingOverviewRuns, nextTrackingPlaybackDay, trackedDistanceKm
 } from '@/components/FieldForce/trackingDateRanges';
 
 const EMPTY_TRACKING_RANGE_ENTRIES = Object.freeze({});
@@ -68,17 +68,19 @@ const MAP_TILE_STYLES = {
   }
 };
 
-const DEFAULT_VOUCHER_WIDTHS = {
-  employee: 200,
-  date: 120,
-  vehicle: 110,
-  roadKm: 110,
-  physicalVisits: 130,
-  ratePerKm: 100,
-  totalConveyance: 140,
-  status: 120,
-  actions: 140
-};
+const VOUCHER_COLUMNS = [
+  ['employee', 'Executive Name', 200, 128],
+  ['date', 'Date (IST)', 120, 105],
+  ['vehicle', 'Vehicle', 110, 88],
+  ['roadKm', 'Road KM', 110, 84],
+  ['physicalVisits', 'Physical Visits', 130, 92],
+  ['ratePerKm', 'Rate / KM', 100, 85],
+  ['totalConveyance', 'Total TA/DA (₹)', 140, 106],
+  ['status', 'Approval Status', 135, 110],
+  ['actions', 'Actions', 164, 164],
+];
+const DEFAULT_VOUCHER_WIDTHS = Object.fromEntries(VOUCHER_COLUMNS.map(([key, , width]) => [key, width]));
+const MIN_VOUCHER_WIDTHS = Object.fromEntries(VOUCHER_COLUMNS.map(([key, , , min]) => [key, min]));
 
 // Angle/Bearing calculation in degrees (0 to 360) between two coordinates
 function calculateBearing(lat1, lon1, lat2, lon2) {
@@ -165,7 +167,7 @@ function collectBlindGapSegments(polyline, splitInfo, filterMode = 'ALL') {
     const leg = splitInfo?.hasReturnTrip && i > splitInfo.turnaroundIdx ? 'RETURN' : 'GOING';
     if (filterMode !== 'ALL' && leg !== filterMode) continue;
     const isBlindOffline = isTrueBlindGapEdge(prev, cur);
-    if (isBlindOffline && haversineMeters(prev?.lat, prev?.lng, cur?.lat, cur?.lng) >= 30) {
+    if (isBlindOffline && !cur.offDutyBreak && !cur.suspectJump && cur.gapMeters !== 0 && haversineMeters(prev?.lat, prev?.lng, cur?.lat, cur?.lng) >= 30) {
       gaps.push({ prev, cur, leg, idx: i });
     }
   }
@@ -178,7 +180,7 @@ function placeRoadDirectionalChevrons(L, targetGroup, coordRuns, {
   originCoord = null,
   destCoord = null,
   turnaroundCoord = null,
-  maxMarkers = 24
+  maxMarkers = 24, compact = false
 } = {}) {
   if (!L || !targetGroup || !Array.isArray(coordRuns) || coordRuns.length === 0) return;
 
@@ -191,13 +193,13 @@ function placeRoadDirectionalChevrons(L, targetGroup, coordRuns, {
   }
   if (totalMeters < 110) return;
 
-  const spacing = Math.max(130, Math.round(totalMeters / 16));
+  const spacing = Math.max(compact ? 360 : 130, Math.round(totalMeters / (compact ? maxMarkers : 16)));
   let distSinceArrow = spacing * 0.55;
   let placedCount = 0;
   const bgHex = isReturn ? '#ec4899' : isEstimated ? '#9333ea' : '#2563eb';
   const legLabel = isReturn
-    ? (isEstimated ? 'Return (Estimated Road • GPS Off)' : 'Return (Inward)')
-    : (isEstimated ? 'Going (Estimated Road • GPS Off)' : 'Going (Outward)');
+    ? (isEstimated ? compact ? 'Return (estimated road)' : 'Return (Estimated Road • GPS Off)' : 'Return (Inward)')
+    : (isEstimated ? compact ? 'Going (estimated road)' : 'Going (Estimated Road • GPS Off)' : 'Going (Outward)');
   const iconEmoji = isReturn ? '🩷' : isEstimated ? '🟣' : '🔵';
 
   for (const run of coordRuns) {
@@ -291,14 +293,14 @@ export function computeRouteSignature(data) {
   return Array.isArray(data.activityTimeline) ? `${signature}|activity:${JSON.stringify(data.activityTimeline.map(event => [
     event.type, event.startTime || event.checkInTime, event.endTime || event.checkOutTime,
     event.durationMins, event.distanceKm, event.visitCode, event.partyName, event.visitType,
-    event.fullAddress, event.locationName, event.lat, event.lng, event.offlineRecorded, event.isGeofenceFlagged, event.shiftName
+    event.fullAddress, event.locationName, event.lat, event.lng, event.offlineRecorded, event.isGeofenceFlagged, event.shiftName, event.suspectJump
   ]))}` : signature;
 }
 
 /**
  * Computes edge playback timings so road segments move smoothly while genuine stays (2m to 10h+) hold visibly instead of skipping.
  */
-export function buildPlaybackEdgeModel(polyline, timeline = []) {
+export function buildPlaybackEdgeModel(polyline, timeline = [], strict = false) {
   const count = Array.isArray(polyline) ? polyline.length : 0;
   if (count < 2) {
     return { edges: [], totalDurationSec: 0 };
@@ -329,7 +331,7 @@ export function buildPlaybackEdgeModel(polyline, timeline = []) {
     if (gapMs > 0) {
       for (const st of stoppages) {
         const overlapMs = Math.min(t2, st.endMs) - Math.max(t1, st.startMs);
-        const insideWindow = overlapMs >= Math.min(gapMs * 0.45, 45000) || (t1 >= st.startMs - 60000 && t2 <= st.endMs + 60000);
+        const insideWindow = strict ? t1 >= st.startMs && t2 <= st.endMs : overlapMs >= Math.min(gapMs * 0.45, 45000) || (t1 >= st.startMs - 60000 && t2 <= st.endMs + 60000);
         if (!insideWindow) continue;
         const nearStopMarker =
           st.lat != null && st.lng != null
@@ -350,8 +352,8 @@ export function buildPlaybackEdgeModel(polyline, timeline = []) {
       gapMs,
       distMeters,
       matchedStop,
-      isStopCandidate: Boolean(matchedStop || isDirectStay),
-      isLowSpeedMicro: distMeters <= 80 && Number(p1.speed || 0) <= 4 && Number(p2.speed || 0) <= 4 && gapMs > 0
+      isStopCandidate: strict ? Boolean(matchedStop && !p2.isBlindGap) : Boolean(matchedStop || isDirectStay),
+      isLowSpeedMicro: !strict && distMeters <= 80 && Number(p1.speed || 0) <= 4 && Number(p2.speed || 0) <= 4 && gapMs > 0
     });
   }
 
@@ -631,6 +633,50 @@ function parseRadarTabFromUrl() {
   return 'LIVE_TRACKING';
 }
 
+function getRadarMetrics(employees, nowMs) {
+  let online = 0;
+  let moving = 0;
+  for (const employee of employees) {
+    if (employee.recorded_at && Math.max(0, Math.floor((nowMs - Date.parse(employee.recorded_at)) / 1000)) <= LIVE_OFFLINE_THRESHOLD_SEC) online++;
+    if (employee.is_moving) moving++;
+  }
+  return [
+    { label: 'Field employees', value: employees.length, Icon: User },
+    { label: 'Online now', value: online, Icon: Wifi, tone: 'healthy' },
+    { label: 'Moving', value: moving, Icon: Navigation, tone: 'info' },
+    { label: 'Stationary', value: employees.length - moving, Icon: MapPin, tone: 'muted' },
+  ];
+}
+
+function getVoucherMetrics(rows) {
+  const counts = { PENDING: 0, APPROVED: 0, REJECTED: 0 };
+  for (const row of rows) {
+    if (Object.hasOwn(counts, row.approval_status)) counts[row.approval_status]++;
+  }
+  return [
+    { label: 'Total vouchers', value: rows.length, Icon: Calendar },
+    { label: 'Approved', value: counts.APPROVED, Icon: CheckCircle, tone: 'healthy' },
+    { label: 'Pending approval', value: counts.PENDING, Icon: Clock, tone: 'warning' },
+    { label: 'Rejected', value: counts.REJECTED, Icon: XCircle, tone: 'critical' },
+  ];
+}
+
+// Use the same approximate coordinate regions for the counts and their employee lists.
+function groupRadarEmployees(employees) {
+  const groups = { Punjab: [], Haryana: [], 'Delhi NCR': [], 'Uttar Pradesh': [], Rajasthan: [], Maharashtra: [], Other: [] };
+  for (const employee of employees) {
+    const { latitude: lat, longitude: lng } = employee;
+    if (lat >= 30 && lat <= 32.5 && lng >= 74.5 && lng <= 76.9) groups.Punjab.push(employee);
+    else if (lat >= 28 && lat <= 30.5 && lng >= 75.5 && lng <= 77.5) groups.Haryana.push(employee);
+    else if (lat >= 28.4 && lat <= 28.9 && lng >= 76.8 && lng <= 77.4) groups['Delhi NCR'].push(employee);
+    else if (lat >= 24 && lat <= 30 && lng >= 77 && lng <= 84.5) groups['Uttar Pradesh'].push(employee);
+    else if (lat >= 24.5 && lat <= 30 && lng >= 69.5 && lng <= 77) groups.Rajasthan.push(employee);
+    else if (lat >= 15.5 && lat <= 22 && lng >= 72.5 && lng <= 80.5) groups.Maharashtra.push(employee);
+    else groups.Other.push(employee);
+  }
+  return groups;
+}
+
 export default function LiveFieldTrackingMap({ company = 'New Swan Group', branchCode = null, currentUserRole = 'ADMIN', tenantId = null, onOpenDeviceHealth = null, presentation = 'legacy', branchAccess = null, adminCompanyFilter = 'All' }) {
   const isFieldForcePresentation = presentation === 'field-force';
   const effectiveBranchAccess = useMemo(() => {
@@ -727,8 +773,13 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
     return '';
   });
 
-  const [routeData, setRouteData] = useState(null);
+  const [loadedRoute, setRouteData] = useState(null);
+  // A pending request or an old selection must not draw another employee's route.
+  const routeData = !isFieldForcePresentation || (loadedRoute?.userId === selectedUserId && loadedRoute?.date === selectedDate)
+    ? loadedRoute : null;
   const routeDataRef = useRef(null);
+  // A heartbeat can change while the entire map geometry stays identical.
+  const [mobileReport, setMobileReport] = useState(null);
   const [deviceHealthState, setDeviceHealthState] = useState({ userId: '', summary: null });
   const [loadingRoute, setLoadingRoute] = useState(false);
 
@@ -868,8 +919,8 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
 
   const routeSplitInfo = useMemo(() => splitGoingAndReturnRoute(routeData?.polyline), [routeData?.polyline]);
   const playbackModel = useMemo(
-    () => buildPlaybackEdgeModel(routeData?.polyline, routeData?.timeline),
-    [routeData?.polyline, routeData?.timeline]
+    () => buildPlaybackEdgeModel(routeData?.polyline, routeData?.timeline, isFieldForcePresentation),
+    [routeData?.polyline, routeData?.timeline, isFieldForcePresentation]
   );
   const effectiveTripFilter = routeSplitInfo.hasReturnTrip || (isFieldForcePresentation && routeTripFilter === 'GOING') ? routeTripFilter : 'ALL';
 
@@ -938,6 +989,8 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
   const [radarEmployees, setRadarEmployees] = useState([]);
   const [loadingRadar, setLoadingRadar] = useState(false);
   const [selectedStateFilter, setSelectedStateFilter] = useState('ALL');
+  const [fleetToolbarHost, setFleetToolbarHost] = useState(null);
+  const [fleetSummaryHost, setFleetSummaryHost] = useState(null);
 
   // 3. Conveyance Vouchers State
   const [vouchers, setVouchers] = useState([]);
@@ -954,10 +1007,10 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
     return 25;
   });
 
-  const { colWidths, resizingCol, handleResizeStart, resetColumnWidth } = useTableColumnResize(
-    'live_conveyance_vouchers_table',
-    DEFAULT_VOUCHER_WIDTHS
+  const { colWidths, resizingCol, handleResizeStart, resetColWidth } = useTableColumnResize(
+    'live_conveyance_vouchers_table', DEFAULT_VOUCHER_WIDTHS, MIN_VOUCHER_WIDTHS
   );
+  const [highlightedVoucher, setHighlightedVoucher] = useState(null);
 
   // -------------------------------------------------------------
   // Initial Data Fetching & Dynamic Leaflet Loader (Resilient Multi-CDN)
@@ -1131,7 +1184,7 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
   const loadEmployeeRoute = useCallback(async (userId, dateStr, { silent = false, forceFresh = false } = {}) => {
     if (!isValidExecUuid(userId)) return;
     const cacheKey = `${userId}_${dateStr}`;
-    const storagePrefix = isFieldForcePresentation ? 'crm_cached_field_force_route_v5_' : 'crm_cached_route_v3_';
+    const storagePrefix = isFieldForcePresentation ? 'crm_cached_field_force_route_v7_' : 'crm_cached_route_v3_';
     const storageKey = `${storagePrefix}${cacheKey}`;
     const todayIST = getTodayISTDateStr();
 
@@ -1193,9 +1246,9 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
         ? await fetchTrackingDay(userId, dateStr, getFieldForce360Route, { forceFresh })
         : await getEmployee360Route(userId, dateStr);
       if (reqSeq !== routeFetchSeqRef.current) return;
-      if (data?.polyline && data.polyline.length >= 2 && !data.routeCleaned && !data.isRoadSnapped) {
+      if (!isFieldForcePresentation && data?.polyline && data.polyline.length >= 2 && !data.routeCleaned && !data.isRoadSnapped) {
         try {
-          const clientSnapped = await snapRouteSegmentsToRoad(data.polyline, { rejectUnsupportedDetours: isFieldForcePresentation });
+          const clientSnapped = await snapRouteSegmentsToRoad(data.polyline);
           if (reqSeq !== routeFetchSeqRef.current) return;
           if (clientSnapped?.polyline?.length > 0) {
             data.polyline = clientSnapped.polyline;
@@ -1225,6 +1278,9 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
             localStorage.setItem(storageKey, JSON.stringify(compactData));
           } catch (_) {}
         }
+      }
+      if (isFieldForcePresentation) {
+        setMobileReport(data ? { userId: data.userId, date: data.date, at: data.mobileSessionLastActive } : null);
       }
       if (computeRouteSignature(data) !== computeRouteSignature(routeDataRef.current)) {
         routeDataRef.current = data;
@@ -1609,6 +1665,7 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
     let totalEstMeters = 0;
     let gapRendered = 0;
     let hasReturnGap = false;
+    const legMeters = { GOING: 0, RETURN: 0 };
     const originCoord = poly[0] ? [Number(poly[0].lat), Number(poly[0].lng)] : null;
     const destCoord = poly[poly.length - 1] ? [Number(poly[poly.length - 1].lat), Number(poly[poly.length - 1].lng)] : null;
     const turnaroundCoord = split.hasReturnTrip && poly[split.turnaroundIdx]
@@ -1635,7 +1692,7 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
             if (res.ok) {
               const json = await res.json();
               const validRoutes = Array.isArray(json?.routes)
-                ? json.routes.filter(r => Array.isArray(r?.geometry?.coordinates) && r.geometry.coordinates.length >= 2)
+                ? json.routes.filter(r => (!isFieldForcePresentation || (Number.isFinite(r.distance) && r.distance > 0)) && Array.isArray(r?.geometry?.coordinates) && r.geometry.coordinates.length >= 2)
                 : [];
               const route = validRoutes.reduce(
                 (best, r) => (Number(r.distance ?? Infinity) < Number(best?.distance ?? Infinity) ? r : best),
@@ -1660,6 +1717,7 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
           if (cached?.latLngs?.length >= 2) {
             const segEstKm = (cached.distance / 1000).toFixed(2);
             totalEstMeters += cached.distance;
+            legMeters[leg] += cached.distance;
             gapRendered++;
             if (isRetGap) hasReturnGap = true;
             hideOfflineGapChordForSegment(startPt, endPt);
@@ -1685,7 +1743,9 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
               lineCap: 'round'
             })
               .bindPopup(
-                isRetGap
+                isFieldForcePresentation
+                  ? `<b>${isRetGap ? 'Return Route' : 'Going Route'} (estimated)</b><br/>Possible road · ~${segEstKm} km<br/>${gapTimeRange}<br/>Excluded from tracked distance`
+                  : isRetGap
                   ? `<b>🩷 Return Route (Estimated along Road • GPS Off)</b><br/><span style="color:#64748b;font-size:11px;">Shortest return road path: ~${segEstKm} km<br/>Gap Window: ${gapTimeRange}<br/>Note: Billing stays strictly verified Road KM</span>`
                   : `<b>🟣 Estimated Road Preview (GPS Off)</b><br/><span style="color:#64748b;font-size:11px;">Shortest OSRM road suggestion: ~${segEstKm} km<br/>Gap Window: ${gapTimeRange}</span>`
               )
@@ -1697,7 +1757,7 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
               originCoord,
               destCoord,
               turnaroundCoord,
-              maxMarkers: 14
+              maxMarkers: isFieldForcePresentation ? 1 : 14, compact: isFieldForcePresentation
             });
           }
         } catch (_) {}
@@ -1707,6 +1767,10 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
         setEstimateSummary({
           distanceKm: Number((totalEstMeters / 1000).toFixed(2)),
           segmentCount: gapRendered,
+          goingKm: Number((legMeters.GOING / 1000).toFixed(2)),
+          returnKm: Number((legMeters.RETURN / 1000).toFixed(2)),
+          requested: blindGaps.length,
+          filter: activeFilter, userId: data.userId, date: data.date,
           hasReturnGap,
           noGaps: gapRendered === 0
         });
@@ -1714,7 +1778,7 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
     } finally {
       if (seq === estimateSeqRef.current) setLoadingEstimate(false);
     }
-  }, [restoreOfflineGapChords, hideOfflineGapChordForSegment, effectiveTripFilter]);
+  }, [restoreOfflineGapChords, hideOfflineGapChordForSegment, effectiveTripFilter, isFieldForcePresentation]);
 
   const handleToggleEstimateRoute = useCallback(() => {
     const next = !showEstimateRouteRef.current;
@@ -1745,8 +1809,9 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
     const p2 = polyline[nextIdx];
 
     const edgeInfo = idx < total - 1 ? playbackModelRef.current?.edges?.[idx] : null;
+    const unknownEdge = isFieldForcePresentation && nextIdx > idx && isTrueBlindGapEdge(p1, p2);
     const isDwellEdge = Boolean(edgeInfo?.isStoppageDwell);
-    const visualFrac = isDwellEdge ? (frac < 0.94 ? 0 : (frac - 0.94) / 0.06) : frac;
+    const visualFrac = unknownEdge ? 0 : isDwellEdge ? (frac < 0.94 ? 0 : (frac - 0.94) / 0.06) : frac;
     const baseLat = isDwellEdge && !isNaN(edgeInfo.anchorLat) ? edgeInfo.anchorLat : Number(p1.lat);
     const baseLng = isDwellEdge && !isNaN(edgeInfo.anchorLng) ? edgeInfo.anchorLng : Number(p1.lng);
 
@@ -1785,7 +1850,10 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
     setCurrentTelemetry({
       lat,
       lng,
-      speed: interpSpeed,
+      speed: unknownEdge ? null : interpSpeed,
+      isGap: unknownEdge,
+      suspectJump: unknownEdge && Boolean(p2.suspectJump),
+      offDutyBreak: unknownEdge && Boolean(p2.offDutyBreak),
       time: interpTime,
       bearing: brng,
       isOffline: isCurrentOffline,
@@ -1834,7 +1902,7 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
       const activeFilter = splitMeta.hasReturnTrip ? effectiveTripFilterRef.current : 'ALL';
       const startWalkIdx = activeFilter === 'RETURN' ? splitMeta.turnaroundIdx : 0;
       const walkEndIdx = activeFilter === 'GOING' ? Math.min(idx, splitMeta.turnaroundIdx) : idx;
-      if ((isCurrentOffline && showEstimateRouteRef.current) || idx < startWalkIdx) {
+      if ((isCurrentOffline && (isFieldForcePresentation || showEstimateRouteRef.current)) || idx < startWalkIdx) {
         traveledTrailRef.current.setStyle({ opacity: 0 });
       } else {
         const runs = [];
@@ -1842,7 +1910,7 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
         for (let k = startWalkIdx + 1; k <= walkEndIdx; k++) {
           const pt = polyline[k];
           const isGapEdge = isTrueBlindGapEdge(polyline[k - 1], pt);
-          if (isGapEdge && showEstimateRouteRef.current) {
+          if (isGapEdge && (isFieldForcePresentation || showEstimateRouteRef.current)) {
             if (curRun.length >= 2) runs.push(curRun);
             curRun = [[Number(pt.lat), Number(pt.lng)]];
           } else {
@@ -1862,7 +1930,7 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
         });
       }
     }
-  }, [isPlaying]);
+  }, [isPlaying, isFieldForcePresentation]);
 
   // 60 FPS requestAnimationFrame Smooth Road Playback Engine (honors genuine stoppage dwells)
   useEffect(() => {
@@ -1934,6 +2002,8 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
 
   // Update Route Polyline, Directional Chevrons, Turnaround Beacon & Markers on Map
   useEffect(() => {
+    // Invalidate previews for a previous selection before drawing this one.
+    estimateSeqRef.current++;
     if (!mapInstanceRef.current || !markersGroupRef.current || !window.L) return;
 
     markersGroupRef.current.clearLayers();
@@ -1958,7 +2028,7 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
         for (let i = 1; i < coords.length; i++) {
           const pt = validPoints[i];
           const isGap = isTrueBlindGapEdge(validPoints[i - 1], pt);
-          const mode = isGap ? 'OFFLINE_GAP' : 'TRACKED_ROAD';
+          const mode = pt.offDutyBreak || pt.suspectJump || pt.gapMeters === 0 ? 'BREAK' : isGap ? 'OFFLINE_GAP' : 'TRACKED_ROAD';
           const tripLeg = hasReturnTrip && i > turnaroundIdx ? 'RETURN' : 'GOING';
           const prevCoord = coords[i - 1];
           const curCoord = coords[i];
@@ -1995,7 +2065,7 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
           lineCap: 'round'
         };
         const visibleSegments = segments.filter(
-          seg => activeFilter === 'ALL' || seg.tripLeg === activeFilter
+          seg => seg.mode !== 'BREAK' && (activeFilter === 'ALL' || seg.tripLeg === activeFilter)
         );
         const orderedSegments = [
           ...visibleSegments.filter(s => s.tripLeg === 'GOING'),
@@ -2014,7 +2084,7 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
             originCoord,
             destCoord,
             turnaroundCoord,
-            maxMarkers: 24
+            maxMarkers: isFieldForcePresentation ? 7 : 24, compact: isFieldForcePresentation
           });
         };
 
@@ -2044,7 +2114,9 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
                 opacity: 0.92,
                 dashArray: '8, 6'
               })
-              .bindPopup(`<b>🟠 Offline Gap (GPS/Data Off)${isReturn ? ' • Return Leg' : ''}</b><br/><span style="color:#64748b;font-size:11px;">Direct estimate — actual road not tracked during signal loss<br/>Time: ${timeRange}</span>`)
+              .bindPopup(isFieldForcePresentation
+                ? `<b>GPS gap · ${isReturn ? 'Return' : 'Going'}</b><br/>Straight line only · excluded from tracked distance<br/>${timeRange}`
+                : `<b>🟠 Offline Gap (GPS/Data Off)${isReturn ? ' • Return Leg' : ''}</b><br/><span style="color:#64748b;font-size:11px;">Direct estimate — actual road not tracked during signal loss<br/>Time: ${timeRange}</span>`)
               .addTo(markersGroupRef.current);
               offlineGapLayersRef.current.push({ layer: gapPoly, p1, p2 });
             }
@@ -2111,7 +2183,7 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
         });
         const startMarker = window.L.marker(coords[0], { icon: startIcon, zIndexOffset: 950 })
           .bindTooltip(`🚩 Start (Origin) • ${startTimeIST}`, { direction: 'top', offset: [0, -12] })
-          .bindPopup(`<b>🚩 ${isSinglePunch ? 'Attendance Punch In (On Duty)' : 'Route Start Point (Origin)'}</b><br/><span style="color:#64748b;font-size:11px;">Time: ${startTimeIST}</span>`)
+          .bindPopup(`<b>🚩 ${isFieldForcePresentation ? 'First GPS point' : isSinglePunch ? 'Attendance Punch In (On Duty)' : 'Route Start Point (Origin)'}</b><br/><span style="color:#64748b;font-size:11px;">Time: ${startTimeIST}</span>`)
           .addTo(markersGroupRef.current);
 
         const fitKey = `${routeData.userId || ''}_${routeData.date || ''}`;
@@ -2310,6 +2382,8 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
     // Coordinate Estimated Gap Road rendering strictly AFTER offlineGapLayersRef is populated
     let estCancelled = false;
     estimateGroupRef.current?.clearLayers();
+    setEstimateSummary(null);
+    setLoadingEstimate(false);
     if (showEstimateRouteRef.current && routeData?.polyline) {
       Promise.resolve().then(() => {
         if (!estCancelled && showEstimateRouteRef.current) {
@@ -2323,7 +2397,7 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
     return () => {
       estCancelled = true;
     };
-  }, [routeData, leafletReady, activeMainTab, effectiveTripFilter, routeSplitInfo, renderEstimatedGapPreview, restoreOfflineGapChords]);
+  }, [routeData, leafletReady, activeMainTab, effectiveTripFilter, routeSplitInfo, renderEstimatedGapPreview, restoreOfflineGapChords, isFieldForcePresentation]);
 
   // Presentation-only latest-position following; route geometry and refresh cadence stay unchanged.
   useEffect(() => {
@@ -2349,40 +2423,9 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
   // -------------------------------------------------------------
   // All-India State Clustered Counts
   // -------------------------------------------------------------
-  const stateClusters = React.useMemo(() => {
-    // Basic approximate mapping of coordinates to Northern/Indian states
-    const clusters = {
-      'Punjab': { count: 0, lat: 31.1471, lng: 75.3412 },
-      'Haryana': { count: 0, lat: 29.0588, lng: 76.0856 },
-      'Delhi NCR': { count: 0, lat: 28.7041, lng: 77.1025 },
-      'Uttar Pradesh': { count: 0, lat: 26.8467, lng: 80.9462 },
-      'Rajasthan': { count: 0, lat: 27.0238, lng: 74.2179 },
-      'Maharashtra': { count: 0, lat: 19.7515, lng: 75.7139 },
-      'Other': { count: 0, lat: 22.5937, lng: 78.9629 }
-    };
-
-    radarEmployees.forEach(emp => {
-      const lat = emp.latitude;
-      const lng = emp.longitude;
-      if (lat >= 30.0 && lat <= 32.5 && lng >= 74.5 && lng <= 76.9) {
-        clusters['Punjab'].count++;
-      } else if (lat >= 28.0 && lat <= 30.5 && lng >= 75.5 && lng <= 77.5) {
-        clusters['Haryana'].count++;
-      } else if (lat >= 28.4 && lat <= 28.9 && lng >= 76.8 && lng <= 77.4) {
-        clusters['Delhi NCR'].count++;
-      } else if (lat >= 24.0 && lat <= 30.0 && lng >= 77.0 && lng <= 84.5) {
-        clusters['Uttar Pradesh'].count++;
-      } else if (lat >= 24.5 && lat <= 30.0 && lng >= 69.5 && lng <= 77.0) {
-        clusters['Rajasthan'].count++;
-      } else if (lat >= 15.5 && lat <= 22.0 && lng >= 72.5 && lng <= 80.5) {
-        clusters['Maharashtra'].count++;
-      } else {
-        clusters['Other'].count++;
-      }
-    });
-
-    return clusters;
-  }, [radarEmployees]);
+  const stateClusters = useMemo(() => groupRadarEmployees(radarEmployees), [radarEmployees]);
+  const visibleRadarEmployees = isFieldForcePresentation && selectedStateFilter !== 'ALL'
+    ? stateClusters[selectedStateFilter] || [] : radarEmployees;
 
   // -------------------------------------------------------------
   // Conveyance Voucher Approval Handler
@@ -2449,13 +2492,21 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
   });
   const totalRecords = filteredVouchers.length;
   const totalPages = Math.ceil(totalRecords / rowsPerPage) || 1;
-  const paginatedVouchers = filteredVouchers.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
+  const voucherPage = Math.min(currentPage, totalPages);
+  const paginatedVouchers = filteredVouchers.slice((voucherPage - 1) * rowsPerPage, voucherPage * rowsPerPage);
+  const voucherWidth = key => Math.max(MIN_VOUCHER_WIDTHS[key], Number(colWidths[key]) || DEFAULT_VOUCHER_WIDTHS[key]);
 
   const currentRunnerPoint = routeData?.polyline?.[playbackIndex] || null;
   const presentationRoute = routeData?.userId === selectedUserId && routeData?.date === selectedDate ? routeData : null;
-  const presentationStatus = useMemo(() => deriveTrackingDeviceStatus(computeEmployeeLiveDeviceStatus(
-    presentationRoute, selectedDate, liveNowMs, selectedEmployee
-  ), presentationRoute, selectedDeviceHealth, liveNowMs), [presentationRoute, selectedDate, liveNowMs, selectedEmployee, selectedDeviceHealth]);
+  const presentationStatus = useMemo(() => {
+    const session = mobileReport?.userId === selectedUserId && mobileReport?.date === selectedDate
+      ? mobileReport.at : presentationRoute?.mobileSessionLastActive;
+    const base = computeEmployeeLiveDeviceStatus(presentationRoute, selectedDate, liveNowMs, selectedEmployee);
+    const status = deriveTrackingDeviceStatus(base, {
+      lastPing: presentationRoute?.lastPing, mobileSessionLastActive: session,
+    }, selectedDeviceHealth, liveNowMs);
+    return { ...status, asOfMs: liveNowMs, mobileSessionLastActive: session };
+  }, [presentationRoute, selectedDate, liveNowMs, selectedEmployee, selectedDeviceHealth, selectedUserId, mobileReport]);
 
   const cachedRangeEntries = useMemo(() => {
     if (!hasTrackingRange) return EMPTY_TRACKING_RANGE_ENTRIES;
@@ -2487,6 +2538,7 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
   const handlePresentationEmployee = useCallback((userId) => {
     stopRangePlayback();
     setIsPlaying(false);
+    rangePendingFocusRef.current = null;
     routeFetchSeqRef.current++;
     setSelectedUserId(userId);
     setRouteTripFilter('ALL');
@@ -2497,22 +2549,26 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
     if (!trackingRangeDates.includes(day)) return;
     stopRangePlayback();
     setIsPlaying(false);
+    rangePendingFocusRef.current = null;
+    if (day !== selectedDate) routeFetchSeqRef.current++;
     setSelectedDate(day);
     setRouteTripFilter('ALL');
     setSelectedTimelineEvent(null);
     setTrackingViewMode('playback');
-  }, [trackingRangeDates, stopRangePlayback]);
+  }, [selectedDate, trackingRangeDates, stopRangePlayback]);
   useEffect(() => { rangeSelectDayRef.current = handleRangeDay; }, [handleRangeDay]);
   const handlePresentationDate = useCallback((selection) => {
     if (!selection?.startDate || !selection?.endDate) return;
     stopRangePlayback();
     setIsPlaying(false);
+    rangePendingFocusRef.current = null;
     routeFetchSeqRef.current++;
     if (activeMainTab === '360_PLAYBACK') {
       setTrackingRange(selection);
       setShowAllRangeDays(true);
       rangeLastFitKeyRef.current = '';
     }
+    if (activeMainTab === 'CONVEYANCE_VOUCHERS') setCurrentPage(1);
     setSelectedDate(selection.startDate);
     setRouteTripFilter('ALL');
     setSelectedTimelineEvent(null);
@@ -2600,18 +2656,38 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
     }
     setIsPlaying(value => !value);
   }, [presentationRoute, isPlaying, effectiveTripFilter, routeSplitInfo, updateRunnerPosition, rangePlaybackActive, stopRangePlayback]);
-  const handlePresentationEvent = useCallback((event, index) => {
-    const lat = Number(event.lat);
-    const lng = Number(event.lng);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-    if (hasTrackingRange && event.trackingDate && event.trackingDate !== selectedDate) {
-      rangePendingFocusRef.current = { date: event.trackingDate, lat, lng };
-      handleRangeDay(event.trackingDate);
-    } else {
-      try { mapInstanceRef.current?.flyTo([lat, lng], Math.max(15, mapInstanceRef.current.getZoom()), { duration: 0.4 }); } catch (_) {}
+  const focusRouteEvent = useCallback(({ event, index }) => {
+    const points = presentationRoute?.polyline || [];
+    const timestamp = Date.parse(event.startTime || event.checkInTime);
+    if (points.length && Number.isFinite(timestamp)) {
+      // Use the edge beginning at the event, including the last fix before a gap.
+      const next = points.findIndex(p => Date.parse(p.time) > timestamp);
+      handlePresentationSeek(next < 0 ? points.length - 1 : Math.max(0, next - 1));
     }
     setSelectedTimelineEvent(index);
-  }, [hasTrackingRange, selectedDate, handleRangeDay]);
+    try {
+      mapInstanceRef.current?.flyTo([Number(event.lat), Number(event.lng)], 16, { duration: 0.4 });
+    } catch (_) {}
+  }, [presentationRoute, handlePresentationSeek]);
+
+  const handlePresentationEvent = useCallback((event, index) => {
+    if (event.lat == null || event.lng == null || !Number.isFinite(Number(event.lat)) || !Number.isFinite(Number(event.lng))) return;
+    const date = event.trackingDate || selectedDate;
+    const focus = { date, userId: selectedUserId, event, index };
+    stopRangePlayback();
+    setIsPlaying(false);
+    setTrackingViewMode('playback');
+    if (hasTrackingRange && date !== selectedDate) {
+      handleRangeDay(date);
+      rangePendingFocusRef.current = focus;
+    } else if (effectiveTripFilter !== 'ALL' || !leafletReady) {
+      rangePendingFocusRef.current = focus;
+      setRouteTripFilter('ALL');
+    } else {
+      rangePendingFocusRef.current = null;
+      focusRouteEvent(focus);
+    }
+  }, [selectedDate, selectedUserId, stopRangePlayback, hasTrackingRange, handleRangeDay, effectiveTripFilter, leafletReady, focusRouteEvent]);
   const handleActivityToggle = useCallback(() => setActivityExpanded(value => !value), []);
   const handlePresentationTripFilter = useCallback((filter) => {
     if (filter === 'RETURN' && !routeSplitInfo.hasReturnTrip) return;
@@ -2718,7 +2794,7 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
       for (const run of runs) {
         const color = run.kind === 'return' ? '#ec4899' : run.kind === 'gap' ? '#ea580c' : run.kind === 'offline' ? '#d97706' : '#2563eb';
         const line = L.polyline(run.coords, { color, weight: 3, opacity: 0.5, dashArray: run.kind === 'gap' || run.kind === 'return' ? '6, 6' : null })
-          .bindTooltip(`${date} | ${Number(data.totalKm || 0).toFixed(2)} km | Select this day`).addTo(group);
+          .bindTooltip(`${date} | ${trackedDistanceKm(data)?.toFixed(2) ?? "—"} km tracked | Select this day`).addTo(group);
         line.on?.('click', () => rangeSelectDayRef.current?.(date));
         line.bringToBack?.();
       }
@@ -2734,13 +2810,15 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
 
   useEffect(() => {
     const focus = rangePendingFocusRef.current;
-    if (!focus || focus.date !== presentationRoute?.date || !leafletReady) return undefined;
+    if (!focus || focus.userId !== presentationRoute?.userId || focus.date !== presentationRoute?.date ||
+        !leafletReady || effectiveTripFilter !== 'ALL') return undefined;
     const frame = requestAnimationFrame(() => {
-      try { mapInstanceRef.current?.flyTo([focus.lat, focus.lng], 16, { duration: 0.4 }); } catch (_) {}
+      if (rangePendingFocusRef.current !== focus) return;
       rangePendingFocusRef.current = null;
+      focusRouteEvent(focus);
     });
     return () => cancelAnimationFrame(frame);
-  }, [presentationRoute, leafletReady]);
+  }, [presentationRoute, leafletReady, effectiveTripFilter, focusRouteEvent]);
 
   useEffect(() => () => {
     rangeOverviewGroupRef.current?.clearLayers();
@@ -2748,13 +2826,38 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
     rangeOverviewDayLayersRef.current.clear();
   }, []);
 
+  const voucherSearchControl = activeMainTab === 'CONVEYANCE_VOUCHERS' && (
+    <div className={trackingStyles.voucherSearch}>
+      <Search size={15} aria-hidden="true" />
+      <input type="search" aria-label="Search vouchers by executive or phone"
+        placeholder={isFieldForcePresentation ? 'Name or phone...' : 'Search executive or phone...'} value={voucherSearch}
+        onChange={event => { setVoucherSearch(event.target.value); setCurrentPage(1); }} />
+    </div>
+  );
+  const voucherExportControl = activeMainTab === 'CONVEYANCE_VOUCHERS' && (
+    <button onClick={handleExportConveyanceCSV} type="button" className={trackingStyles.exportButton}
+      aria-label="Export to Excel / CSV" title="Export to Excel / CSV">
+      <Download size={14} aria-hidden="true" /><span>{isFieldForcePresentation ? 'Export CSV' : 'Export to Excel / CSV'}</span>
+    </button>
+  );
+
   return (
     <div className={isFieldForcePresentation ? trackingStyles.dashboard : undefined} data-map-fullscreen={isFieldForcePresentation && isMapFullscreen ? 'true' : undefined} style={isFieldForcePresentation ? undefined : { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 'calc(100vh - 120px)', background: 'var(--bg-canvas, #f8fafc)' }}>
       {/* Top Header & View Switcher */}
       {isFieldForcePresentation ? (
         <TrackingHeader employees={activeEmployeesList} selectedId={selectedUserId} onEmployeeChange={handlePresentationEmployee}
           date={selectedDate} range={trackingRange} onDateChange={handlePresentationDate} tab={activeMainTab} onTabChange={handlePresentationMainTab}
-          onRefresh={handlePresentationRefresh} busy={loadingRoute || syncingRoute || loadingRadar || loadingVouchers} mode={trackingViewMode} />
+          fleetToolbarRef={setFleetToolbarHost} fleetSummaryRef={setFleetSummaryHost} stateClusters={stateClusters} selectedState={selectedStateFilter}
+          onStateChange={setSelectedStateFilter} voucherSearch={voucherSearchControl} voucherExport={voucherExportControl}
+          onRefresh={handlePresentationRefresh} mode={trackingViewMode}
+          busy={activeMainTab === '360_PLAYBACK' ? loadingRoute || syncingRoute : activeMainTab === 'CONVEYANCE_VOUCHERS' ? loadingVouchers : loadingRadar}>
+          {activeMainTab === '360_PLAYBACK' && (
+            <TrackingSummary data={rangeSummary || presentationRoute} status={hasTrackingRange ? rangeStatus : presentationStatus}
+              rangeSummary={rangeSummary} speedStats={!hasTrackingRange && presentationRoute ? routeSpeedStats : null} />
+          )}
+          {activeMainTab === 'ALL_INDIA_RADAR' && <TrackingMetrics label="Cluster summary" metrics={getRadarMetrics(visibleRadarEmployees, liveNowMs)} loading={loadingRadar} />}
+          {activeMainTab === 'CONVEYANCE_VOUCHERS' && <TrackingMetrics label="Voucher summary" metrics={getVoucherMetrics(filteredVouchers)} loading={loadingVouchers} />}
+        </TrackingHeader>
       ) : (
       <div style={{
         background: '#ffffff',
@@ -2912,10 +3015,6 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
         </div>
       </div>
       )}
-      {isFieldForcePresentation && activeMainTab === '360_PLAYBACK' && (
-        <TrackingSummary data={rangeSummary || presentationRoute} status={hasTrackingRange ? rangeStatus : presentationStatus} rangeSummary={rangeSummary} speedStats={!hasTrackingRange && presentationRoute ? routeSpeedStats : null} />
-      )}
-
       {hasTrackingRange && (
         <TrackingRangeOverview range={trackingRange} dates={trackingRangeDates} entries={rangeEntries} selectedDate={selectedDate}
           onDayChange={handleRangeDay} completed={rangeSummary.loadedDays + rangeSummary.failedDays} loading={rangeIsLoading}
@@ -2928,6 +3027,8 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
       {/* ============================================================= */}
       {activeMainTab === 'LIVE_TRACKING' && (
         <LiveFleetTrackingTab
+          toolbarHost={isFieldForcePresentation ? fleetToolbarHost : undefined}
+          summaryHost={fleetSummaryHost}
           radarEmployees={radarEmployees}
           activeEmployeesList={activeEmployeesList}
           selectedCompany={selectedCompany}
@@ -3533,8 +3634,9 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
                 <>
                   <TrackingPositionInfo mode={trackingViewMode} data={presentationRoute} telemetry={presentationRoute ? currentTelemetry : null} point={presentationRoute?.polyline?.[playbackIndex]} status={presentationStatus} date={selectedDate} onModeChange={handlePresentationMode} />
                   {leafletReady && <TrackingMapToolbar mapStyle={mapStyle} onStyleChange={setMapStyle} onRecenter={handleRecenterRoute} fullscreen={isMapFullscreen} onFullscreen={handleToggleFullscreen} estimate={showEstimateRoute} onEstimate={handleToggleEstimateRoute} loadingEstimate={loadingEstimate} />}
-                  {presentationRoute?.polyline?.length > 1 && <TrackingRouteDock hasReturn={routeSplitInfo.hasReturnTrip} filter={effectiveTripFilter} onFilter={handlePresentationTripFilter} estimate={showEstimateRoute} summary={estimateSummary} />}
-                  {routeData && !presentationRoute && <div role="status" className={trackingStyles.mapSelectionLoading}>Loading selected employee route...</div>}
+                  {presentationRoute?.polyline?.length > 1 && <TrackingRouteDock hasReturn={routeSplitInfo.hasReturnTrip} filter={effectiveTripFilter} onFilter={handlePresentationTripFilter} estimate={showEstimateRoute} summary={estimateSummary?.userId === selectedUserId && estimateSummary?.date === selectedDate &&
+                    estimateSummary.filter === (routeSplitInfo.hasReturnTrip ? effectiveTripFilter : 'ALL') ? estimateSummary : null} />}
+                  {loadedRoute && !presentationRoute && loadingRoute && <div role="status" className={trackingStyles.mapSelectionLoading}>Loading selected employee route...</div>}
                 </>
               )}
 
@@ -4180,77 +4282,33 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
       {/* VIEW 2: ALL-INDIA CLUSTER RADAR MAP (SCREENSHOT 2)            */}
       {/* ============================================================= */}
       {activeMainTab === 'ALL_INDIA_RADAR' && (
-        <div style={{ flex: 1, padding: 20, display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {/* State Bubbles Row (Screenshot 2 Match) */}
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+        <div className={trackingStyles.viewContent}>
+          {!isFieldForcePresentation && <div className={trackingStyles.stateRow} role="group" aria-label="State counts">
             {Object.entries(stateClusters).map(([stateName, cluster]) => (
-              <div
-                key={stateName}
-                onClick={() => setSelectedStateFilter(stateName)}
-                style={{
-                  background: selectedStateFilter === stateName ? '#2563eb' : '#ffffff',
-                  color: selectedStateFilter === stateName ? '#ffffff' : '#0f172a',
-                  border: `1.5px solid ${selectedStateFilter === stateName ? '#2563eb' : '#e2e8f0'}`,
-                  borderRadius: 12,
-                  padding: '12px 18px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 12,
-                  cursor: 'pointer',
-                  boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
-                }}
-              >
-                <div>
-                  <div style={{ fontSize: 11, fontWeight: 600, opacity: 0.85 }}>{stateName}</div>
-                  <div style={{ fontSize: 20, fontWeight: 800 }}>{cluster.count}</div>
-                </div>
-                <div style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: '50%',
-                  background: selectedStateFilter === stateName ? 'rgba(255,255,255,0.2)' : '#eff6ff',
-                  color: selectedStateFilter === stateName ? '#ffffff' : '#2563eb',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontWeight: 700,
-                  fontSize: 12
-                }}>
-                  {cluster.count}
-                </div>
-              </div>
+              <button key={stateName} type="button" aria-pressed={selectedStateFilter === stateName}
+                onClick={() => setSelectedStateFilter(stateName)}>
+                {stateName}<strong>{cluster.length}</strong>
+              </button>
             ))}
-          </div>
+          </div>}
 
           {/* Active Field Personnel List */}
-          <div style={{ background: '#ffffff', borderRadius: 12, border: '1px solid #e2e8f0', flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-            <div style={{ padding: '14px 18px', borderBottom: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ fontWeight: 700, fontSize: 14, color: '#0f172a' }}>
-                Field Force Distribution ({radarEmployees.filter(e => e.recorded_at && Math.max(0, Math.floor((liveNowMs - new Date(e.recorded_at).getTime()) / 1000)) <= LIVE_OFFLINE_THRESHOLD_SEC).length} Online Now • {radarEmployees.length} Active Today)
-              </div>
+          <div className={trackingStyles.panel}>
+            <div className={isFieldForcePresentation ? trackingStyles.srOnly : trackingStyles.distributionHeading}>
+                Field Force Distribution ({visibleRadarEmployees.filter(e => e.recorded_at && Math.max(0, Math.floor((liveNowMs - new Date(e.recorded_at).getTime()) / 1000)) <= LIVE_OFFLINE_THRESHOLD_SEC).length} Online Now • {visibleRadarEmployees.length} Active Today)
             </div>
-
-            <div style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 12 }}>
-                {radarEmployees.map((emp, idx) => {
+            <div className={trackingStyles.distribution}>
+                {isFieldForcePresentation && !visibleRadarEmployees.length && !loadingRadar && (
+                  <p className={trackingStyles.emptySmall}>No field employees in this selection.</p>
+                )}
+                {visibleRadarEmployees.map((emp, idx) => {
                   const empGapSec = emp.recorded_at ? Math.max(0, Math.floor((liveNowMs - new Date(emp.recorded_at).getTime()) / 1000)) : null;
                   const isEmpOnline = empGapSec != null && empGapSec <= LIVE_OFFLINE_THRESHOLD_SEC;
                   return (
-                  <div
-                    key={idx}
-                    style={{
-                      background: '#f8fafc',
-                      borderRadius: 10,
-                      padding: 14,
-                      border: `1px solid ${isEmpOnline ? '#bbf7d0' : '#fed7aa'}`,
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 8
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                      <span style={{ fontWeight: 700, fontSize: 14, color: '#0f172a' }}>{emp.name}</span>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <div key={emp.user_id || idx} className={trackingStyles.personCard} data-online={isEmpOnline}>
+                    <div className={trackingStyles.personLine}>
+                      <strong>{emp.name}</strong>
+                      <div className={trackingStyles.personLine}>
                         <span style={{
                           fontSize: 10,
                           fontWeight: 700,
@@ -4274,11 +4332,11 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
                       </div>
                     </div>
 
-                    <div style={{ fontSize: 12, color: '#64748b' }}>
+                    <div className={trackingStyles.detail}>
                       Role: <strong>{emp.role}</strong> • Branch: {emp.branch_code || 'Main Plant'}
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 11, color: '#475569', paddingTop: 6, borderTop: '1px solid #e2e8f0' }}>
+                    <div className={trackingStyles.personStats}>
                       <span>Speed: {emp.speed_kmh} km/h</span>
                       <span>Battery: {emp.battery_pct != null ? `${emp.battery_pct}%` : 'N/A'}</span>
                       <span>{emp.recorded_at ? new Date(emp.recorded_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : '-'}</span>
@@ -4286,7 +4344,6 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
                   </div>
                   );
                 })}
-              </div>
             </div>
           </div>
         </div>
@@ -4296,134 +4353,67 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
       {/* VIEW 3: DAILY CONVEYANCE & TA/DA VOUCHERS (ACCOUNTS EXPORT)   */}
       {/* ============================================================= */}
       {activeMainTab === 'CONVEYANCE_VOUCHERS' && (
-        <div style={{ flex: 1, padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {/* Controls Bar */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <div style={{ position: 'relative', width: 260 }}>
-                <Search size={14} color="#94a3b8" style={{ position: 'absolute', left: 10, top: 10 }} />
-                <input
-                  type="text"
-                  placeholder="Search executive or phone..."
-                  value={voucherSearch}
-                  onChange={(e) => { setVoucherSearch(e.target.value); setCurrentPage(1); }}
-                  style={{
-                    width: '100%',
-                    padding: '7px 10px 7px 32px',
-                    borderRadius: 8,
-                    border: '1px solid #cbd5e1',
-                    fontSize: 13,
-                    boxSizing: 'border-box'
-                  }}
-                />
-              </div>
-            </div>
-
-            <button
-              onClick={handleExportConveyanceCSV}
-              style={{
-                background: '#16a34a',
-                color: '#ffffff',
-                border: 'none',
-                padding: '8px 16px',
-                borderRadius: 8,
-                fontSize: 13,
-                fontWeight: 700,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                boxShadow: '0 2px 6px rgba(22,163,74,0.3)'
-              }}
-            >
-              <Download size={14} />
-              Export to Excel / CSV
-            </button>
-          </div>
+        <div className={trackingStyles.viewContent}>
+          {!isFieldForcePresentation && <div className={trackingStyles.voucherTools}>
+            {voucherSearchControl}
+            {voucherExportControl}
+          </div>}
 
           {/* Standard Resizable Table with Sticky Header */}
-          <div style={{
-            background: '#ffffff',
-            borderRadius: 12,
-            border: '1px solid #e2e8f0',
-            overflow: 'hidden',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
-          }}>
-            <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 310px)', minHeight: '380px' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: 13 }}>
+          <div className={trackingStyles.panel}>
+            <div className={trackingStyles.tableScroll} role="region" aria-label="Daily conveyance vouchers" tabIndex={0}>
+              <table className={trackingStyles.vouchers} data-column-resize-managed="true" aria-label="TA/DA vouchers"
+                style={{ minWidth: VOUCHER_COLUMNS.reduce((sum, [key]) => sum + voucherWidth(key), 0) }}>
                 <thead>
-                  <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
-                    <th style={{ width: colWidths.employee, position: 'sticky', top: 0, zIndex: 10, background: '#f8fafc', padding: '10px 14px', fontWeight: 700, color: '#475569' }}>
-                      Executive Name
-                      <ColumnResizer colKey="employee" onResizeStart={handleResizeStart} onReset={resetColumnWidth} isResizing={resizingCol === 'employee'} />
-                    </th>
-                    <th style={{ width: colWidths.date, position: 'sticky', top: 0, zIndex: 10, background: '#f8fafc', padding: '10px 14px', fontWeight: 700, color: '#475569' }}>
-                      Date (IST)
-                      <ColumnResizer colKey="date" onResizeStart={handleResizeStart} onReset={resetColumnWidth} isResizing={resizingCol === 'date'} />
-                    </th>
-                    <th style={{ width: colWidths.vehicle, position: 'sticky', top: 0, zIndex: 10, background: '#f8fafc', padding: '10px 14px', fontWeight: 700, color: '#475569' }}>
-                      Vehicle
-                      <ColumnResizer colKey="vehicle" onResizeStart={handleResizeStart} onReset={resetColumnWidth} isResizing={resizingCol === 'vehicle'} />
-                    </th>
-                    <th style={{ width: colWidths.roadKm, position: 'sticky', top: 0, zIndex: 10, background: '#f8fafc', padding: '10px 14px', fontWeight: 700, color: '#475569' }}>
-                      Road KM
-                      <ColumnResizer colKey="roadKm" onResizeStart={handleResizeStart} onReset={resetColumnWidth} isResizing={resizingCol === 'roadKm'} />
-                    </th>
-                    <th style={{ width: colWidths.physicalVisits, position: 'sticky', top: 0, zIndex: 10, background: '#f8fafc', padding: '10px 14px', fontWeight: 700, color: '#475569' }}>
-                      Physical Visits
-                      <ColumnResizer colKey="physicalVisits" onResizeStart={handleResizeStart} onReset={resetColumnWidth} isResizing={resizingCol === 'physicalVisits'} />
-                    </th>
-                    <th style={{ width: colWidths.ratePerKm, position: 'sticky', top: 0, zIndex: 10, background: '#f8fafc', padding: '10px 14px', fontWeight: 700, color: '#475569' }}>
-                      Rate / KM
-                      <ColumnResizer colKey="ratePerKm" onResizeStart={handleResizeStart} onReset={resetColumnWidth} isResizing={resizingCol === 'ratePerKm'} />
-                    </th>
-                    <th style={{ width: colWidths.totalConveyance, position: 'sticky', top: 0, zIndex: 10, background: '#f8fafc', padding: '10px 14px', fontWeight: 700, color: '#475569' }}>
-                      Total TA/DA (₹)
-                      <ColumnResizer colKey="totalConveyance" onResizeStart={handleResizeStart} onReset={resetColumnWidth} isResizing={resizingCol === 'totalConveyance'} />
-                    </th>
-                    <th style={{ width: colWidths.status, position: 'sticky', top: 0, zIndex: 10, background: '#f8fafc', padding: '10px 14px', fontWeight: 700, color: '#475569' }}>
-                      Approval Status
-                      <ColumnResizer colKey="status" onResizeStart={handleResizeStart} onReset={resetColumnWidth} isResizing={resizingCol === 'status'} />
-                    </th>
-                    <th style={{ width: colWidths.actions, position: 'sticky', top: 0, zIndex: 10, background: '#f8fafc', padding: '10px 14px', fontWeight: 700, color: '#475569' }}>
-                      Actions
-                      <ColumnResizer colKey="actions" onResizeStart={handleResizeStart} onReset={resetColumnWidth} isResizing={resizingCol === 'actions'} />
-                    </th>
+                  <tr>
+                    {VOUCHER_COLUMNS.map(([key, label, , min], index) => {
+                      const last = index === VOUCHER_COLUMNS.length - 1;
+                      return (
+                        <th key={key} scope="col" style={{ width: last ? undefined : voucherWidth(key), minWidth: min }}>
+                          {label}
+                          {!last && <ColumnResizer colKey={key} onResizeStart={handleResizeStart}
+                            onReset={resetColWidth} isResizing={resizingCol === key} />}
+                        </th>
+                      );
+                    })}
                   </tr>
                 </thead>
                 <tbody>
                   {loadingVouchers ? (
                     <tr>
-                      <td colSpan={9} style={{ textAlign: 'center', padding: '30px', color: '#64748b' }}>
+                      <td colSpan={9} style={{ textAlign: 'center', padding: '30px', color: 'var(--text-secondary)' }}>
                         Loading vouchers...
                       </td>
                     </tr>
                   ) : paginatedVouchers.length === 0 ? (
                     <tr>
-                      <td colSpan={9} style={{ textAlign: 'center', padding: '30px', color: '#94a3b8' }}>
+                      <td colSpan={9} style={{ textAlign: 'center', padding: '30px', color: 'var(--text-secondary)' }}>
                         No conveyance vouchers found for this date.
                       </td>
                     </tr>
                   ) : (
-                    paginatedVouchers.map((v, idx) => (
-                      <tr key={idx} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                        <td style={{ padding: '10px 14px' }}>
-                          <div style={{ fontWeight: 600, color: '#0f172a' }}>{v.employee_name}</div>
-                          <div style={{ fontSize: 11, color: '#64748b' }}>{v.phone || v.role}</div>
+                    paginatedVouchers.map(v => (
+                      <tr key={v.id} data-highlighted={highlightedVoucher === v.id || undefined}
+                        onClick={event => {
+                          if (!event.target.closest('button, a, input, select, textarea')) setHighlightedVoucher(v.id);
+                        }}>
+                        <td>
+                          <strong>{v.employee_name}</strong>
+                          <div className={trackingStyles.detail}>{v.phone || v.role}</div>
                         </td>
-                        <td style={{ padding: '10px 14px', color: '#334155' }}>{v.date}</td>
-                        <td style={{ padding: '10px 14px' }}>
+                        <td>{v.date}</td>
+                        <td>
                           <span style={{ background: v.vehicle_type === 'NONE' ? '#f1f5f9' : '#eff6ff', color: v.vehicle_type === 'NONE' ? '#475569' : '#1d4ed8', padding: '2px 8px', borderRadius: 4, fontSize: 11, fontWeight: 700 }}>
                             {v.vehicle_type === 'NONE' ? 'None' : v.vehicle_type}
                           </span>
                         </td>
-                        <td style={{ padding: '10px 14px', fontWeight: 700, color: '#0f172a' }}>{v.total_km} km</td>
-                        <td style={{ padding: '10px 14px', color: '#16a34a', fontWeight: 600 }}>{v.physical_visits_count || 0}</td>
-                        <td style={{ padding: '10px 14px' }}>₹{v.conveyance_rate_per_km ?? 0}</td>
-                        <td style={{ padding: '10px 14px', fontWeight: 800, color: '#047857' }}>
+                        <td><strong>{v.total_km} km</strong></td>
+                        <td>{v.physical_visits_count || 0}</td>
+                        <td>₹{v.conveyance_rate_per_km ?? 0}</td>
+                        <td className={trackingStyles.amount}>
                           ₹{v.total_conveyance_amount ?? (((v.total_km || 0) * (v.conveyance_rate_per_km ?? 0)) + (v.daily_allowance ?? (v.vehicle_type === 'NONE' ? 0 : 150))).toFixed(2)}
                         </td>
-                        <td style={{ padding: '10px 14px' }}>
+                        <td>
                           <span style={{
                             fontSize: 11,
                             fontWeight: 700,
@@ -4435,9 +4425,9 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
                             {v.approval_status}
                           </span>
                         </td>
-                        <td style={{ padding: '10px 14px' }}>
+                        <td>
                           {v.approval_status === 'PENDING' ? (
-                            <div style={{ display: 'flex', gap: 6 }}>
+                            <div className={trackingStyles.voucherActions}>
                               <button
                                 onClick={() => handleVoucherStatus(v.id, 'APPROVED')}
                                 style={{ background: '#16a34a', color: '#ffffff', border: 'none', borderRadius: 4, padding: '4px 8px', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
@@ -4452,7 +4442,7 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
                               </button>
                             </div>
                           ) : (
-                            <span style={{ fontSize: 11, color: '#94a3b8' }}>Processed</span>
+                            <span className={trackingStyles.detail}>Processed</span>
                           )}
                         </td>
                       </tr>
@@ -4464,7 +4454,7 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
 
             {/* Standard Unified Bottom Navigation Bar */}
             <StandardTablePagination
-              currentPage={currentPage}
+              currentPage={voucherPage}
               totalRecords={totalRecords}
               pageSize={rowsPerPage === 'All' ? 100000 : Number(rowsPerPage)}
               onPageChange={setCurrentPage}

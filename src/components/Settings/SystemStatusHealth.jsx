@@ -1,6 +1,6 @@
 'use client';
 
-import MobileTableView from '@/components/common/MobileTableView';
+import MasterDataTable from '../MasterAdmin/MasterDataTable';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Activity, Database, Wifi, HardDrive, PhoneCall, MessageSquare,
@@ -1283,7 +1283,7 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
   const handleExportReport = () => {
     try {
       const report = {
-        title: 'Swan CRM System Health & Supabase Operational Audit Report',
+        title: 'SPC Workplace System Health & Supabase Operational Audit Report',
         generatedAtIST: formatISTTimestamp(new Date()),
         overallHealthScore: healthScore + '%',
         browserInfo: {
@@ -1905,60 +1905,45 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
   }, [supaUsage?.recentAuditLogs, supabaseLogFilter, supabaseLogSearch, supabaseDatePreset]);
 
   return (
-    <div style={{ width: '100%', boxSizing: 'border-box' }}>
+    <div className="w-full min-w-0">
       
       {/* Top Header Banner */}
-      <div style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        gap: '1rem',
-        marginBottom: '1.25rem',
-        paddingBottom: '1rem',
-        borderBottom: '1px solid var(--border-color, #e2e8f0)'
-      }}>
+      <div className="crm-saas-card flex flex-wrap items-center justify-between gap-4 p-4 sm:p-5 mb-4">
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.25rem' }}>
-            <div style={{
-              width: '42px',
-              height: '42px',
-              borderRadius: '12px',
-              backgroundColor: overallState === 'healthy' ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: overallState === 'healthy' ? '#10b981' : '#ef4444'
-            }}>
+          <div className="flex items-center gap-3 mb-1">
+            <div className={`w-[42px] h-[42px] rounded-xl flex items-center justify-center shrink-0 ${
+              overallState === 'healthy'
+                ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                : 'bg-red-500/15 text-red-600 dark:text-red-400'
+            }`}>
               <Activity size={24} />
             </div>
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                <h2 style={{ fontSize: '1.45rem', fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>
-                  System Health & Live Status
+              <div className="flex items-center flex-wrap gap-2">
+                <h2 className="m-0 text-lg font-bold text-ink">
+                  System health
                 </h2>
-                <span style={{
-                  padding: '0.15rem 0.55rem',
-                  borderRadius: '12px',
-                  fontSize: '0.75rem',
-                  fontWeight: 800,
-                  backgroundColor: overallState === 'healthy' ? '#10b981' : overallState === 'degraded' ? '#f59e0b' : '#ef4444',
-                  color: '#ffffff'
-                }}>
+                <span className={`px-2 py-0.5 rounded-full text-xs font-extrabold text-white ${
+                  overallState === 'healthy'
+                    ? 'bg-emerald-500'
+                    : overallState === 'degraded'
+                      ? 'bg-amber-500'
+                      : 'bg-red-500'
+                }`}>
                   {overallState === 'healthy' ? 'ALL SYSTEMS NORMAL' : overallState === 'degraded' ? 'ANOMALIES DETECTED' : 'CRITICAL ISSUES'}
                 </span>
               </div>
-              <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                Full-spectrum operational doctor: Supabase Usage & Logs, Leads Pipeline, Telephony, Attendance & Live Error Feed.
+              <p className="m-0 text-[0.85rem] text-muted">
+                Monitor database usage, lead processing, telephony, attendance and application errors.
               </p>
             </div>
           </div>
         </div>
 
         {/* Global Action Toolbar */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+        <div className="flex items-center gap-2.5 flex-wrap">
           {lastChecked && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', color: 'var(--text-secondary)', marginRight: '0.25rem' }}>
+            <div className="flex items-center gap-1.5 text-[0.8rem] text-muted mr-1 tabular-nums">
               <Clock size={14} />
               <span>Checked: {formatISTTimestamp(lastChecked)}</span>
             </div>
@@ -1967,41 +1952,21 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
           <button
             type="button"
             onClick={handleExportReport}
-            style={{
-              padding: '0.45rem 0.85rem',
-              borderRadius: '6px',
-              border: '1px solid var(--border-color, #e2e8f0)',
-              backgroundColor: 'var(--card-bg, #ffffff)',
-              color: 'var(--text-primary)',
-              fontSize: '0.82rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.4rem'
-            }}
+            className="crm-saas-btn-secondary border border-solid border-line-strong px-3.5 py-2 text-[0.82rem] font-semibold cursor-pointer inline-flex items-center gap-1.5"
             title="Copy complete JSON diagnostic report with IST timestamp"
           >
-            {reportCopied ? <Check size={14} color="#10b981" /> : <Copy size={14} />}
+            {reportCopied ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} />}
             {reportCopied ? 'Report Copied!' : 'Copy Health Report'}
           </button>
 
           <button
             type="button"
             onClick={() => setAutoRefresh(!autoRefresh)}
-            style={{
-              padding: '0.45rem 0.85rem',
-              borderRadius: '6px',
-              border: '1px solid var(--border-color, #e2e8f0)',
-              backgroundColor: autoRefresh ? 'rgba(59, 130, 246, 0.1)' : 'var(--card-bg, #ffffff)',
-              color: autoRefresh ? '#2563eb' : 'var(--text-primary)',
-              fontSize: '0.82rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.4rem'
-            }}
+            className={`px-3.5 py-2 rounded-xl border border-solid text-[0.82rem] font-semibold cursor-pointer inline-flex items-center gap-1.5 transition-colors ${
+              autoRefresh
+                ? 'border-blue-500/40 bg-blue-500/10 text-blue-600 dark:text-blue-400'
+                : 'border-line-strong bg-surface text-ink hover:bg-raised'
+            }`}
           >
             <Zap size={14} />
             Auto-Refresh (45s): {autoRefresh ? 'ON' : 'OFF'}
@@ -2011,21 +1976,7 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
             type="button"
             onClick={runAllChecks}
             disabled={isRunning}
-            style={{
-              padding: '0.5rem 1.15rem',
-              borderRadius: '6px',
-              backgroundColor: '#2563eb',
-              color: '#ffffff',
-              border: 'none',
-              fontSize: '0.85rem',
-              fontWeight: 700,
-              cursor: isRunning ? 'not-allowed' : 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-              boxShadow: '0 2px 4px rgba(37, 99, 235, 0.25)',
-              opacity: isRunning ? 0.7 : 1
-            }}
+            className="crm-saas-btn-primary border-0 px-4.5 py-2 text-[0.85rem] font-bold cursor-pointer inline-flex items-center gap-2 disabled:cursor-not-allowed disabled:opacity-70"
           >
             <RefreshCw size={15} className={isRunning ? 'spin' : ''} />
             {isRunning ? 'Running Deep Diagnostics...' : 'Run Diagnostics'}
@@ -2035,27 +1986,15 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
 
       {/* Self-Healing Feedback Banner */}
       {selfHealingState.message && (
-        <div style={{
-          padding: '0.75rem 1rem',
-          borderRadius: '8px',
-          backgroundColor: '#eff6ff',
-          border: '1px solid #bfdbfe',
-          color: '#1e40af',
-          fontSize: '0.85rem',
-          fontWeight: 600,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginBottom: '1rem'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+        <div className="px-4 py-3 rounded-xl bg-blue-500/15 border border-solid border-blue-500/30 text-blue-700 dark:text-blue-300 text-[0.85rem] font-semibold flex items-center justify-between mb-4 gap-2">
+          <div className="flex items-center gap-2">
             <Wrench size={16} />
             <span>{selfHealingState.message}</span>
           </div>
           <button
             type="button"
             onClick={() => setSelfHealingState({ active: false, action: '', message: '' })}
-            style={{ background: 'none', border: 'none', color: '#1e40af', cursor: 'pointer', fontWeight: 700 }}
+            className="bg-transparent border-0 text-current cursor-pointer font-bold text-lg leading-none px-1"
           >
             ×
           </button>
@@ -2063,15 +2002,7 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
       )}
 
       {/* Navigation Sub-Tabs */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: '0.5rem',
-        borderBottom: '2px solid var(--border-color, #e2e8f0)',
-        marginBottom: '1.5rem',
-        overflowX: 'auto',
-        paddingBottom: '2px'
-      }}>
+      <div className="crm-saas-pill-track w-full max-w-full overflow-x-auto mb-4">
         {[
           { id: 'overview', label: '🏥 Overview & Alerts', badge: allAnomalies.length },
           { id: 'schema_doctor', label: '🔬 Database Schema Doctor', badge: schemaIssuesCount || null },
@@ -2087,33 +2018,19 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
             <button
               key={tab.id}
               type="button"
+              aria-pressed={isActive}
               onClick={() => handleSelectTab(tab.id)}
-              style={{
-                padding: '0.65rem 1.1rem',
-                border: 'none',
-                borderBottom: isActive ? '3px solid #2563eb' : '3px solid transparent',
-                backgroundColor: 'transparent',
-                color: isActive ? '#2563eb' : 'var(--text-secondary)',
-                fontWeight: isActive ? 700 : 500,
-                fontSize: '0.88rem',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                whiteSpace: 'nowrap',
-                transition: 'all 0.15s ease'
-              }}
+              className={`px-4 py-2.5 border-0 rounded-lg text-[0.88rem] cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap transition-all ${
+                isActive
+                  ? 'bg-surface text-accent font-bold shadow-sm'
+                  : 'bg-transparent text-muted hover:text-ink font-medium'
+              }`}
             >
               <span>{tab.label}</span>
               {typeof tab.badge === 'number' && tab.badge > 0 && (
-                <span style={{
-                  padding: '0.1rem 0.45rem',
-                  borderRadius: '10px',
-                  fontSize: '0.72rem',
-                  fontWeight: 800,
-                  backgroundColor: tab.id === 'errors' ? '#ef4444' : tab.id === 'supabase' ? '#2563eb' : '#f59e0b',
-                  color: '#ffffff'
-                }}>
+                <span className={`px-1.5 py-0.5 rounded-full text-[0.72rem] font-extrabold text-white tabular-nums ${
+                  tab.id === 'errors' ? 'bg-red-500' : tab.id === 'supabase' ? 'bg-blue-600' : 'bg-amber-500'
+                }`}>
                   {tab.badge}
                 </span>
               )}
@@ -2129,76 +2046,49 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
         <div>
           {/* Master Anomaly Center */}
           {allAnomalies.length > 0 ? (
-            <div style={{
-              padding: '1.25rem 1.5rem',
-              borderRadius: '10px',
-              backgroundColor: 'rgba(239, 68, 68, 0.04)',
-              border: '2px solid #ef4444',
-              marginBottom: '1.5rem',
-              boxShadow: '0 4px 12px rgba(239, 68, 68, 0.08)'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.75rem' }}>
-                <div style={{
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '50%',
-                  backgroundColor: '#ef4444',
-                  color: '#ffffff',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}>
+            <div className="px-6 py-5 rounded-2xl bg-red-500/5 border-2 border-solid border-red-500 mb-6 shadow-sm">
+              <div className="flex items-center gap-2.5 mb-3">
+                <div className="w-8 h-8 rounded-full bg-red-500 text-white flex items-center justify-center shrink-0">
                   <AlertTriangle size={18} />
                 </div>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: '#b91c1c' }}>
+                  <h3 className="m-0 text-[1.1rem] font-extrabold text-red-600 dark:text-red-400 tabular-nums">
                     Active Operational Anomalies Detected ({allAnomalies.length})
                   </h3>
-                  <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                  <p className="m-0 text-[0.82rem] text-muted">
                     Immediate attention recommended — issues detected in core employee workflows or data pipelines.
                   </p>
                 </div>
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+              <div className="flex flex-col gap-2.5">
                 {allAnomalies.map(issue => (
                   <div
                     key={issue.id}
-                    style={{
-                      padding: '0.85rem 1rem',
-                      borderRadius: '8px',
-                      backgroundColor: 'var(--card-bg, #ffffff)',
-                      border: `1px solid ${issue.severity === 'CRITICAL' ? '#fca5a5' : '#fcd34d'}`,
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '0.75rem'
-                    }}
+                    className={`px-4 py-3.5 rounded-xl bg-surface border border-solid flex flex-wrap items-center justify-between gap-3 ${
+                      issue.severity === 'CRITICAL' ? 'border-red-500/40' : 'border-amber-500/40'
+                    }`}
                   >
-                    <div style={{ flex: '1 1 320px' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.2rem' }}>
-                        <span style={{
-                          padding: '0.15rem 0.45rem',
-                          borderRadius: '4px',
-                          fontSize: '0.7rem',
-                          fontWeight: 800,
-                          backgroundColor: issue.severity === 'CRITICAL' ? '#ef4444' : '#f59e0b',
-                          color: '#ffffff'
-                        }}>
+                    <div className="flex-1 min-w-[280px]">
+                      <div className="flex items-center flex-wrap gap-2 mb-0.5">
+                        <span className={`px-2 py-0.5 rounded text-[0.7rem] font-extrabold text-white ${
+                          issue.severity === 'CRITICAL' ? 'bg-red-500' : 'bg-amber-500'
+                        }`}>
                           {issue.severity}
                         </span>
-                        <span style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--text-primary)' }}>
+                        <span className="font-bold text-[0.92rem] text-ink">
                           {issue.title}
                         </span>
-                        <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                        <span className="text-xs text-muted">
                           [{issue.category}]
                         </span>
                       </div>
-                      <div style={{ fontSize: '0.82rem', color: issue.severity === 'CRITICAL' ? '#dc2626' : '#d97706', fontWeight: 500 }}>
+                      <div className={`text-[0.82rem] font-medium ${
+                        issue.severity === 'CRITICAL' ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-400'
+                      }`}>
                         <strong>Cause:</strong> {issue.rootCause}
                       </div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+                      <div className="text-xs text-muted mt-0.5">
                         <strong>Impact:</strong> {issue.impact}
                       </div>
                     </div>
@@ -2207,22 +2097,13 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
               </div>
             </div>
           ) : (
-            <div style={{
-              padding: '1.15rem 1.5rem',
-              borderRadius: '10px',
-              backgroundColor: 'rgba(16, 185, 129, 0.08)',
-              border: '1px solid #10b981',
-              marginBottom: '1.5rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.75rem'
-            }}>
-              <CheckCircle2 size={26} color="#10b981" />
+            <div className="px-6 py-4 rounded-2xl bg-emerald-500/10 border border-solid border-emerald-500/40 mb-6 flex items-center gap-3">
+              <CheckCircle2 size={26} className="text-emerald-500 shrink-0" />
               <div>
-                <div style={{ fontWeight: 800, fontSize: '1rem', color: '#065f46' }}>
+                <div className="font-extrabold text-base text-emerald-700 dark:text-emerald-300">
                   All Core Systems & Operational Workflows Running Smoothly (0 Anomalies)
                 </div>
-                <div style={{ fontSize: '0.82rem', color: '#047857' }}>
+                <div className="text-[0.82rem] text-emerald-600 dark:text-emerald-400">
                   Leads assignment, Softphone calling, Attendance logging, and Database latency are within optimal SLAs.
                 </div>
               </div>
@@ -2230,127 +2111,77 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
           )}
 
           {/* Quick Pulse Metric Strip */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-            gap: '1rem',
-            marginBottom: '1.5rem'
-          }}>
-            <div style={{
-              padding: '1.1rem',
-              borderRadius: '10px',
-              backgroundColor: 'var(--card-bg, #ffffff)',
-              border: '1px solid var(--border-color, #e2e8f0)',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
-            }}>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>SYSTEM HEALTH SCORE</div>
-              <div style={{ fontSize: '1.8rem', fontWeight: 800, color: healthScore > 85 ? '#10b981' : healthScore > 70 ? '#f59e0b' : '#ef4444', marginTop: '0.2rem' }}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
+            <div className="crm-saas-card p-4">
+              <div className="text-xs text-muted font-semibold">SYSTEM HEALTH SCORE</div>
+              <div className={`text-3xl font-extrabold mt-1 tabular-nums ${
+                healthScore > 85 ? 'text-emerald-500' : healthScore > 70 ? 'text-amber-500' : 'text-red-500'
+              }`}>
                 {healthScore}%
               </div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+              <div className="text-xs text-muted mt-1 tabular-nums">
                 {operationalCount} of {totalCount} systems optimal
               </div>
             </div>
 
-            <div style={{
-              padding: '1.1rem',
-              borderRadius: '10px',
-              backgroundColor: 'var(--card-bg, #ffffff)',
-              border: '1px solid var(--border-color, #e2e8f0)',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
-            }}>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>LEADS IN PIPELINE</div>
-              <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#2563eb', marginTop: '0.2rem' }}>
+            <div className="crm-saas-card p-4">
+              <div className="text-xs text-muted font-semibold">LEADS IN PIPELINE</div>
+              <div className="text-3xl font-extrabold text-blue-600 dark:text-blue-400 mt-1 tabular-nums">
                 {sChecks?.leadsDoctor?.totalLeads ? sChecks.leadsDoctor.totalLeads.toLocaleString() : 'Loading...'}
               </div>
-              <div style={{ fontSize: '0.75rem', color: sChecks?.leadsDoctor?.unassignedLeads > 50 ? '#ef4444' : 'var(--text-secondary)', marginTop: '0.2rem' }}>
+              <div className={`text-xs mt-1 tabular-nums ${
+                sChecks?.leadsDoctor?.unassignedLeads > 50 ? 'text-red-500' : 'text-muted'
+              }`}>
                 {sChecks?.leadsDoctor?.unassignedLeads || 0} Unassigned Leads
               </div>
             </div>
 
-            <div style={{
-              padding: '1.1rem',
-              borderRadius: '10px',
-              backgroundColor: 'var(--card-bg, #ffffff)',
-              border: '1px solid var(--border-color, #e2e8f0)',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
-            }}>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>CALLS LOGGED TODAY</div>
-              <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#059669', marginTop: '0.2rem' }}>
+            <div className="crm-saas-card p-4">
+              <div className="text-xs text-muted font-semibold">CALLS LOGGED TODAY</div>
+              <div className="text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
                 {sChecks?.telephonyDoctor?.callsToday || 0}
               </div>
-              <div style={{ fontSize: '0.75rem', color: sChecks?.telephonyDoctor?.failedCallsToday > 5 ? '#ef4444' : 'var(--text-secondary)', marginTop: '0.2rem' }}>
+              <div className={`text-xs mt-1 tabular-nums ${
+                sChecks?.telephonyDoctor?.failedCallsToday > 5 ? 'text-red-500' : 'text-muted'
+              }`}>
                 {sChecks?.telephonyDoctor?.failedCallsToday || 0} Failed / Dropped
               </div>
             </div>
 
-            <div style={{
-              padding: '1.1rem',
-              borderRadius: '10px',
-              backgroundColor: 'var(--card-bg, #ffffff)',
-              border: '1px solid var(--border-color, #e2e8f0)',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
-            }}>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>ATTENDANCE TODAY</div>
-              <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#d97706', marginTop: '0.2rem' }}>
+            <div className="crm-saas-card p-4">
+              <div className="text-xs text-muted font-semibold">ATTENDANCE TODAY</div>
+              <div className="text-3xl font-extrabold text-amber-600 dark:text-amber-400 mt-1 tabular-nums">
                 {sChecks?.attendanceDoctor?.punchedInToday || 0}
               </div>
-              <div style={{ fontSize: '0.75rem', color: sChecks?.attendanceDoctor?.unclosedPastShifts > 0 ? '#ef4444' : 'var(--text-secondary)', marginTop: '0.2rem' }}>
+              <div className={`text-xs mt-1 tabular-nums ${
+                sChecks?.attendanceDoctor?.unclosedPastShifts > 0 ? 'text-red-500' : 'text-muted'
+              }`}>
                 {sChecks?.attendanceDoctor?.unclosedPastShifts || 0} Unclosed Past Shifts
               </div>
             </div>
 
-            <div style={{
-              padding: '1.1rem',
-              borderRadius: '10px',
-              backgroundColor: 'var(--card-bg, #ffffff)',
-              border: '1px solid var(--border-color, #e2e8f0)',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
-            }}>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>SUPABASE DATABASE ROWS</div>
-              <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#7c3aed', marginTop: '0.2rem' }}>
+            <div className="crm-saas-card p-4">
+              <div className="text-xs text-muted font-semibold">SUPABASE DATABASE ROWS</div>
+              <div className="text-3xl font-extrabold text-purple-600 dark:text-purple-400 mt-1 tabular-nums">
                 {supaUsage?.databaseBreakdown?.totalIndexedRows ? supaUsage.databaseBreakdown.totalIndexedRows.toLocaleString() : 'Checking...'}
               </div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+              <div className="text-xs text-muted mt-1 tabular-nums">
                 Across {supaUsage?.databaseBreakdown?.tables?.length || 7} core tables
               </div>
             </div>
           </div>
 
           {/* Self-Healing Fast Actions Strip */}
-          <div style={{
-            padding: '0.9rem 1.25rem',
-            borderRadius: '8px',
-            backgroundColor: 'var(--card-bg, #ffffff)',
-            border: '1px solid var(--border-color, #e2e8f0)',
-            marginBottom: '1.5rem',
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '0.75rem'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-              <Wrench size={16} color="#2563eb" />
+          <div className="crm-saas-card px-5 py-3.5 mb-6 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-[0.85rem] font-bold text-ink">
+              <Wrench size={16} className="text-blue-600 dark:text-blue-400" />
               <span>Self-Healing Operations Toolkit:</span>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <div className="flex items-center gap-2 flex-wrap">
               <button
                 type="button"
                 onClick={handleClearCache}
-                style={{
-                  padding: '0.4rem 0.8rem',
-                  borderRadius: '6px',
-                  border: '1px solid var(--border-color, #e2e8f0)',
-                  backgroundColor: 'var(--card-bg, #ffffff)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.8rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.35rem'
-                }}
+                className="crm-saas-btn-secondary border border-solid border-line-strong px-3 py-1.5 text-[0.8rem] font-semibold cursor-pointer inline-flex items-center gap-1.5"
               >
                 <Trash2 size={13} />
                 Purge & Re-index Cache
@@ -2358,19 +2189,7 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
               <button
                 type="button"
                 onClick={handleFlushSyncQueue}
-                style={{
-                  padding: '0.4rem 0.8rem',
-                  borderRadius: '6px',
-                  border: '1px solid var(--border-color, #e2e8f0)',
-                  backgroundColor: 'var(--card-bg, #ffffff)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.8rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.35rem'
-                }}
+                className="crm-saas-btn-secondary border border-solid border-line-strong px-3 py-1.5 text-[0.8rem] font-semibold cursor-pointer inline-flex items-center gap-1.5"
               >
                 <RefreshCw size={13} />
                 Flush Offline Sync Queue
@@ -2378,19 +2197,7 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
               <button
                 type="button"
                 onClick={handleRequestMic}
-                style={{
-                  padding: '0.4rem 0.8rem',
-                  borderRadius: '6px',
-                  border: '1px solid var(--border-color, #e2e8f0)',
-                  backgroundColor: 'var(--card-bg, #ffffff)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.8rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.35rem'
-                }}
+                className="crm-saas-btn-secondary border border-solid border-line-strong px-3 py-1.5 text-[0.8rem] font-semibold cursor-pointer inline-flex items-center gap-1.5"
               >
                 <Mic size={13} />
                 Test Microphone Device
@@ -2406,77 +2213,43 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
       {activeTab === 'schema_doctor' && (
         <div>
           {/* Header Strip */}
-          <div style={{
-            padding: '1.25rem 1.5rem',
-            borderRadius: '10px',
-            backgroundColor: 'var(--card-bg, #ffffff)',
-            border: '1px solid var(--border-color, #e2e8f0)',
-            marginBottom: '1.25rem',
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '1rem'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-              <div style={{
-                width: '42px',
-                height: '42px',
-                borderRadius: '10px',
-                backgroundColor: schemaIssuesCount > 0 ? 'rgba(239, 68, 68, 0.12)' : 'rgba(16, 185, 129, 0.12)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: schemaIssuesCount > 0 ? '#ef4444' : '#10b981'
-              }}>
+          <div className="crm-saas-card px-6 py-5 mb-5 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5">
+              <div className={`w-[42px] h-[42px] rounded-xl flex items-center justify-center shrink-0 ${
+                schemaIssuesCount > 0
+                  ? 'bg-red-500/15 text-red-600 dark:text-red-400'
+                  : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+              }`}>
                 <Database size={22} />
               </div>
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="m-0 text-[1.15rem] font-extrabold text-ink">
                     🔬 Database Schema & Table Doctor
                   </h3>
-                  <span style={{
-                    padding: '0.15rem 0.5rem',
-                    borderRadius: '12px',
-                    fontSize: '0.72rem',
-                    fontWeight: 800,
-                    backgroundColor: schemaIssuesCount === 0 ? '#10b981' : '#ef4444',
-                    color: '#ffffff'
-                  }}>
+                  <span className={`px-2 py-0.5 rounded-full text-[0.72rem] font-extrabold text-white tabular-nums ${
+                    schemaIssuesCount === 0 ? 'bg-emerald-500' : 'bg-red-500'
+                  }`}>
                     {schemaIssuesCount === 0 ? 'ALL TABLES & COLUMNS INTACT' : `${schemaIssuesCount} SCHEMA ANOMALIES`}
                   </span>
                 </div>
-                <p style={{ margin: '0.2rem 0 0', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                <p className="m-0 mt-1 text-[0.82rem] text-muted">
                   Live PostgreSQL schema validator inspecting core tables, required columns, RLS permissions, and auto-generating repair SQL.
                 </p>
               </div>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <div className="flex items-center gap-3 flex-wrap">
               {schemaLastScanned && (
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                  Scanned: <strong>{schemaLastScanned}</strong>
+                <div className="text-[0.78rem] text-muted tabular-nums">
+                  Scanned: <strong className="text-ink">{schemaLastScanned}</strong>
                 </div>
               )}
               <button
                 type="button"
                 onClick={runSchemaDiagnosticScan}
                 disabled={isScanningSchema}
-                style={{
-                  padding: '0.45rem 1rem',
-                  borderRadius: '6px',
-                  backgroundColor: '#2563eb',
-                  color: '#ffffff',
-                  border: 'none',
-                  fontSize: '0.82rem',
-                  fontWeight: 700,
-                  cursor: isScanningSchema ? 'not-allowed' : 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.45rem',
-                  opacity: isScanningSchema ? 0.7 : 1
-                }}
+                className="crm-saas-btn-primary border-0 px-4 py-2 text-[0.82rem] font-bold cursor-pointer inline-flex items-center gap-2 disabled:cursor-not-allowed disabled:opacity-70"
               >
                 <RefreshCw size={14} className={isScanningSchema ? 'spin' : ''} />
                 {isScanningSchema ? 'Scanning Database Schema...' : 'Re-Scan Schema Now'}
@@ -2485,14 +2258,7 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
           </div>
 
           {/* Sub-Mode Switcher (Tables | Tools & Integrations | Pages & Forms Matrix | Live Form Submits) */}
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            marginBottom: '1.25rem',
-            overflowX: 'auto',
-            paddingBottom: '4px'
-          }}>
+          <div className="flex items-center gap-2 mb-5 overflow-x-auto pb-1">
             {[
               { id: 'schema_tables', label: `🔬 Database Tables (${CRITICAL_CRM_TABLES.length})`, badge: schemaIssuesCount },
               { id: 'tools', label: `🧰 CRM Tools & Integrations (${CRM_TOOLS_CATALOG.length})`, badge: toolsIssuesCount },
@@ -2505,32 +2271,15 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
                   key={m.id}
                   type="button"
                   onClick={() => setSchemaDoctorSubMode(m.id)}
-                  style={{
-                    padding: '0.55rem 1rem',
-                    borderRadius: '8px',
-                    border: isSelected ? '2px solid #2563eb' : '1px solid var(--border-color, #e2e8f0)',
-                    backgroundColor: isSelected ? 'rgba(37, 99, 235, 0.1)' : 'var(--card-bg, #ffffff)',
-                    color: isSelected ? '#2563eb' : 'var(--text-secondary)',
-                    fontWeight: isSelected ? 800 : 600,
-                    fontSize: '0.84rem',
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.45rem',
-                    whiteSpace: 'nowrap',
-                    transition: 'all 0.15s ease'
-                  }}
+                  className={`px-4 py-2 rounded-lg text-[0.84rem] cursor-pointer inline-flex items-center gap-2 whitespace-nowrap transition-all border border-solid tabular-nums ${
+                    isSelected
+                      ? 'border-blue-600 bg-blue-500/15 text-blue-600 dark:text-blue-400 font-extrabold'
+                      : 'border-line bg-surface text-muted hover:text-ink font-semibold'
+                  }`}
                 >
                   <span>{m.label}</span>
                   {typeof m.badge === 'number' && m.badge > 0 && (
-                    <span style={{
-                      backgroundColor: '#ef4444',
-                      color: '#ffffff',
-                      fontSize: '0.7rem',
-                      fontWeight: 800,
-                      padding: '0.1rem 0.45rem',
-                      borderRadius: '10px'
-                    }}>
+                    <span className="bg-red-500 text-white text-[0.7rem] font-extrabold px-1.5 py-0.5 rounded-full tabular-nums">
                       {m.badge}
                     </span>
                   )}
@@ -2543,70 +2292,51 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
           {schemaDoctorSubMode === 'schema_tables' && (
             <div>
               {/* 4 Summary KPI Cards */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-            gap: '1rem',
-            marginBottom: '1.25rem'
-          }}>
-            <div style={{
-              padding: '1.15rem',
-              borderRadius: '8px',
-              backgroundColor: 'var(--card-bg, #ffffff)',
-              border: '1px solid var(--border-color, #e2e8f0)'
-            }}>
-              <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>MONITORED TABLES</div>
-              <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#2563eb', margin: '0.35rem 0' }}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+            <div className="crm-saas-card p-4">
+              <div className="text-[0.78rem] font-semibold text-muted">MONITORED TABLES</div>
+              <div className="text-3xl font-extrabold text-blue-600 dark:text-blue-400 my-1.5 tabular-nums">
                 {CRITICAL_CRM_TABLES.length}
               </div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+              <div className="text-[0.78rem] text-muted">
                 Core Sales, Workforce & Multi-Tenant tables
               </div>
             </div>
 
-            <div style={{
-              padding: '1.15rem',
-              borderRadius: '8px',
-              backgroundColor: 'var(--card-bg, #ffffff)',
-              border: '1px solid var(--border-color, #e2e8f0)'
-            }}>
-              <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>100% HEALTHY TABLES</div>
-              <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#10b981', margin: '0.35rem 0' }}>
+            <div className="crm-saas-card p-4">
+              <div className="text-[0.78rem] font-semibold text-muted">100% HEALTHY TABLES</div>
+              <div className="text-3xl font-extrabold text-emerald-500 my-1.5 tabular-nums">
                 {schemaResults.filter(r => r.status === 'healthy').length}
               </div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+              <div className="text-[0.78rem] text-muted">
                 Tables & columns verified intact
               </div>
             </div>
 
-            <div style={{
-              padding: '1.15rem',
-              borderRadius: '8px',
-              backgroundColor: schemaIssuesCount > 0 ? 'rgba(239, 68, 68, 0.05)' : 'var(--card-bg, #ffffff)',
-              border: `1px solid ${schemaIssuesCount > 0 ? '#ef4444' : 'var(--border-color, #e2e8f0)'}`
-            }}>
-              <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>DETECTED GAPS / ERRORS</div>
-              <div style={{ fontSize: '1.85rem', fontWeight: 800, color: schemaIssuesCount > 0 ? '#dc2626' : '#10b981', margin: '0.35rem 0' }}>
+            <div className={`rounded-2xl p-4 border border-solid ${
+              schemaIssuesCount > 0 ? 'bg-red-500/10 border-red-500/40' : 'crm-saas-card'
+            }`}>
+              <div className="text-[0.78rem] font-semibold text-muted">DETECTED GAPS / ERRORS</div>
+              <div className={`text-3xl font-extrabold my-1.5 tabular-nums ${
+                schemaIssuesCount > 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-500'
+              }`}>
                 {schemaIssuesCount}
               </div>
-              <div style={{ fontSize: '0.78rem', color: schemaIssuesCount > 0 ? '#dc2626' : 'var(--text-secondary)' }}>
+              <div className={`text-[0.78rem] ${
+                schemaIssuesCount > 0 ? 'text-red-600 dark:text-red-400' : 'text-muted'
+              }`}>
                 {schemaIssuesCount > 0 ? 'Action required: Missing table/column' : 'Zero schema defects found'}
               </div>
             </div>
 
-            <div style={{
-              padding: '1.15rem',
-              borderRadius: '8px',
-              backgroundColor: 'var(--card-bg, #ffffff)',
-              border: '1px solid var(--border-color, #e2e8f0)'
-            }}>
-              <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>AVG SCHEMA QUERY PING</div>
-              <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#6366f1', margin: '0.35rem 0' }}>
+            <div className="crm-saas-card p-4">
+              <div className="text-[0.78rem] font-semibold text-muted">AVG SCHEMA QUERY PING</div>
+              <div className="text-3xl font-extrabold text-indigo-500 my-1.5 tabular-nums">
                 {schemaResults.length > 0
                   ? Math.round(schemaResults.reduce((sum, r) => sum + (r.latency || 0), 0) / schemaResults.length)
                   : 0} ms
               </div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+              <div className="text-[0.78rem] text-muted">
                 Real-time PostgREST response latency
               </div>
             </div>
@@ -2614,25 +2344,14 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
 
           {/* Actionable Fix Banner if Gaps Detected */}
           {schemaIssuesCount > 0 && (
-            <div style={{
-              padding: '1rem 1.25rem',
-              borderRadius: '8px',
-              backgroundColor: 'rgba(239, 68, 68, 0.08)',
-              border: '1px solid rgba(239, 68, 68, 0.35)',
-              marginBottom: '1.25rem',
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '1rem'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                <ShieldAlert size={22} color="#dc2626" />
+            <div className="px-5 py-4 rounded-xl bg-red-500/10 border border-solid border-red-500/35 mb-5 flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-2.5">
+                <ShieldAlert size={22} className="text-red-600 dark:text-red-400 shrink-0" />
                 <div>
-                  <div style={{ fontWeight: 800, fontSize: '0.92rem', color: '#dc2626' }}>
+                  <div className="font-extrabold text-[0.92rem] text-red-600 dark:text-red-400 tabular-nums">
                     {schemaIssuesCount} Database Schema Inconsistencies Detected!
                   </div>
-                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                  <div className="text-[0.8rem] text-muted">
                     Copy the auto-generated SQL repair scripts below and run them in Supabase SQL Editor to resolve all gaps immediately.
                   </div>
                 </div>
@@ -2651,19 +2370,7 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
                     setTimeout(() => setCopiedFixId(null), 3000);
                   }
                 }}
-                style={{
-                  padding: '0.45rem 0.9rem',
-                  borderRadius: '6px',
-                  backgroundColor: '#dc2626',
-                  color: '#ffffff',
-                  border: 'none',
-                  fontSize: '0.82rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem'
-                }}
+                className="px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white border-0 text-[0.82rem] font-bold cursor-pointer inline-flex items-center gap-1.5 transition-colors"
               >
                 {copiedFixId === 'all' ? <Check size={14} /> : <Copy size={14} />}
                 {copiedFixId === 'all' ? 'All Fix SQL Copied!' : 'Copy All Repair SQL'}
@@ -2672,53 +2379,23 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
           )}
 
           {/* Table Container Card */}
-          <div style={{
-            borderRadius: '10px',
-            backgroundColor: 'var(--card-bg, #ffffff)',
-            border: '1px solid var(--border-color, #e2e8f0)',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
-            overflow: 'hidden'
-          }}>
+          <div className="crm-saas-card overflow-hidden">
             {/* Filter and Search Bar */}
-            <div style={{
-              padding: '0.9rem 1.25rem',
-              borderBottom: '1px solid var(--border-color, #e2e8f0)',
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '0.75rem',
-              backgroundColor: 'var(--card-bg-subtle, #f8fafc)'
-            }}>
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                padding: '0.35rem 0.65rem',
-                borderRadius: '6px',
-                border: '1px solid var(--border-color, #e2e8f0)',
-                backgroundColor: 'var(--card-bg, #ffffff)'
-              }}>
-                <Search size={14} color="var(--text-secondary)" />
+            <div className="px-5 py-3.5 border-0 border-b border-solid border-line flex flex-wrap items-center justify-between gap-3 bg-raised">
+              <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-solid border-line bg-surface">
+                <Search size={14} className="text-muted shrink-0" />
                 <input
                   type="text"
                   placeholder="Filter table, column or category..."
                   value={schemaSearch}
                   onChange={(e) => setSchemaSearch(e.target.value)}
-                  style={{
-                    border: 'none',
-                    outline: 'none',
-                    background: 'transparent',
-                    fontSize: '0.8rem',
-                    color: 'var(--text-primary)',
-                    width: '240px'
-                  }}
+                  className="border-0 bg-transparent text-[0.8rem] text-ink w-60 outline-none"
                 />
                 {schemaSearch && (
                   <button
                     type="button"
                     onClick={() => setSchemaSearch('')}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', fontSize: '0.8rem' }}
+                    className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink text-sm leading-none p-0"
                   >
                     ×
                   </button>
@@ -2726,8 +2403,8 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
               </div>
 
               {/* Status Filter Pills */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Status:</span>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-xs font-bold text-muted">Status:</span>
                 {[
                   { id: 'all', label: `All Tables (${schemaResults.length || CRITICAL_CRM_TABLES.length})` },
                   { id: 'issues', label: `Issues Only (${schemaIssuesCount})` },
@@ -2737,16 +2414,11 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
                     key={f.id}
                     type="button"
                     onClick={() => setSchemaFilter(f.id)}
-                    style={{
-                      padding: '0.3rem 0.7rem',
-                      borderRadius: '20px',
-                      fontSize: '0.76rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      border: schemaFilter === f.id ? '2px solid #2563eb' : '1px solid var(--border-color, #e2e8f0)',
-                      backgroundColor: schemaFilter === f.id ? 'rgba(37, 99, 235, 0.1)' : 'var(--card-bg, #ffffff)',
-                      color: schemaFilter === f.id ? '#2563eb' : 'var(--text-secondary)'
-                    }}
+                    className={`px-3 py-1 rounded-full text-[0.76rem] font-bold cursor-pointer border border-solid transition-colors tabular-nums ${
+                      schemaFilter === f.id
+                        ? 'border-blue-600 bg-blue-500/15 text-blue-600 dark:text-blue-400'
+                        : 'border-line bg-surface text-muted hover:text-ink'
+                    }`}
                   >
                     {f.label}
                   </button>
@@ -2755,24 +2427,16 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
             </div>
 
             {/* Diagnostic Table with Sticky Header */}
-            <div style={{ maxHeight: 'calc(100vh - 360px)', minHeight: '340px', overflow: 'auto' }}>
-              <MobileTableView id="Settings/SystemStatusHealth-SchemaDoctor">
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
+            <div className="min-w-0">
+              <MasterDataTable id="Settings/SystemStatusHealth-SchemaDoctor" label="Database schema" key={JSON.stringify([schemaSearch, schemaFilter])} widths={[220, 310, 100, 170, 150]}>
+                <table className="w-full border-collapse text-[0.82rem]">
                   <thead>
-                    <tr style={{
-                      position: 'sticky',
-                      top: 0,
-                      zIndex: 10,
-                      backgroundColor: 'var(--card-bg, #ffffff)',
-                      boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)',
-                      textAlign: 'left',
-                      color: 'var(--text-secondary)'
-                    }}>
-                      <th style={{ padding: '0.65rem 0.85rem', width: '220px' }}>TABLE & MODULE</th>
-                      <th style={{ padding: '0.65rem 0.85rem' }}>REQUIRED SCHEMATIC COLUMNS</th>
-                      <th style={{ padding: '0.65rem 0.85rem', width: '100px', textAlign: 'right' }}>PING</th>
-                      <th style={{ padding: '0.65rem 0.85rem', width: '170px' }}>STATUS & HEALTH</th>
-                      <th style={{ padding: '0.65rem 0.85rem', width: '150px', textAlign: 'center' }}>ACTION</th>
+                    <tr className="sticky top-0 z-10 bg-raised border-0 border-b border-solid border-line text-left text-muted text-xs">
+                      <th className="py-2.5 px-3.5 w-[220px]">TABLE & MODULE</th>
+                      <th className="py-2.5 px-3.5">REQUIRED SCHEMATIC COLUMNS</th>
+                      <th className="py-2.5 px-3.5 w-[100px] text-right">PING</th>
+                      <th className="py-2.5 px-3.5 w-[170px]">STATUS & HEALTH</th>
+                      <th className="py-2.5 px-3.5 w-[150px] text-center">ACTION</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -2785,43 +2449,36 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
                       return (
                         <tr
                           key={res.table}
-                          style={{
-                            borderBottom: '1px solid var(--border-color, #f1f5f9)',
-                            backgroundColor: isHealthy ? 'transparent' : 'rgba(239, 68, 68, 0.03)',
-                            transition: 'background-color 0.15s ease'
-                          }}
+                          className={`border-0 border-b border-solid border-line transition-colors ${
+                            isHealthy ? 'hover:bg-raised/50' : 'bg-red-500/5'
+                          }`}
                         >
                           {/* Table Name */}
-                          <td style={{ padding: '0.75rem 0.85rem', verticalAlign: 'top' }}>
-                            <div style={{ fontWeight: 800, fontFamily: 'monospace', fontSize: '0.86rem', color: isHealthy ? '#0f172a' : '#dc2626' }}>
+                          <td className="py-3 px-3.5 align-top">
+                            <div className={`font-extrabold font-mono text-[0.86rem] ${isHealthy ? 'text-ink' : 'text-red-600 dark:text-red-400'}`}>
                               {res.table}
                             </div>
-                            <div style={{ fontSize: '0.72rem', color: '#6366f1', fontWeight: 600, marginTop: '0.15rem' }}>
+                            <div className="text-[0.72rem] text-indigo-600 dark:text-indigo-400 font-semibold mt-0.5">
                               {res.category}
                             </div>
-                            <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+                            <div className="text-[0.72rem] text-muted mt-0.5">
                               {res.description}
                             </div>
                           </td>
 
                           {/* Columns */}
-                          <td style={{ padding: '0.75rem 0.85rem', verticalAlign: 'top' }}>
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem' }}>
+                          <td className="py-3 px-3.5 align-top">
+                            <div className="flex flex-wrap gap-1">
                               {res.requiredColumns.map(col => {
                                 const isColMissing = res.missingColumns?.includes(col);
                                 return (
                                   <span
                                     key={col}
-                                    style={{
-                                      padding: '0.1rem 0.4rem',
-                                      borderRadius: '4px',
-                                      fontSize: '0.72rem',
-                                      fontFamily: 'monospace',
-                                      fontWeight: isColMissing ? 800 : 500,
-                                      backgroundColor: isColMissing ? 'rgba(239, 68, 68, 0.15)' : 'rgba(100, 116, 139, 0.08)',
-                                      color: isColMissing ? '#dc2626' : 'var(--text-primary)',
-                                      border: isColMissing ? '1px solid #ef4444' : '1px solid transparent'
-                                    }}
+                                    className={`px-1.5 py-0.5 rounded text-[0.72rem] font-mono border border-solid ${
+                                      isColMissing
+                                        ? 'font-extrabold bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/40'
+                                        : 'font-medium bg-slate-500/10 text-ink border-transparent'
+                                    }`}
                                   >
                                     {isColMissing ? `❌ ${col}` : col}
                                   </span>
@@ -2829,87 +2486,47 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
                               })}
                             </div>
                             {res.errorMsg && (
-                              <div style={{ fontSize: '0.74rem', color: '#dc2626', fontWeight: 600, marginTop: '0.35rem' }}>
+                              <div className="text-[0.74rem] text-red-600 dark:text-red-400 font-semibold mt-1.5">
                                 {res.errorMsg}
                               </div>
                             )}
                           </td>
 
                           {/* Ping */}
-                          <td style={{ padding: '0.75rem 0.85rem', verticalAlign: 'top', textAlign: 'right' }}>
-                            <span style={{ fontWeight: 700, fontFamily: 'monospace', color: res.latency < 300 ? '#10b981' : '#f59e0b' }}>
+                          <td className="py-3 px-3.5 align-top text-right tabular-nums">
+                            <span className={`font-bold font-mono ${res.latency < 300 ? 'text-emerald-500' : 'text-amber-500'}`}>
                               {res.latency != null ? `${res.latency} ms` : '—'}
                             </span>
                           </td>
 
                           {/* Status */}
-                          <td style={{ padding: '0.75rem 0.85rem', verticalAlign: 'top' }}>
+                          <td className="py-3 px-3.5 align-top">
                             {isHealthy && (
-                              <span style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.3rem',
-                                padding: '0.2rem 0.55rem',
-                                borderRadius: '12px',
-                                fontSize: '0.72rem',
-                                fontWeight: 800,
-                                backgroundColor: 'rgba(16, 185, 129, 0.12)',
-                                color: '#059669'
-                              }}>
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[0.72rem] font-extrabold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
                                 <CheckCircle2 size={12} /> {res.isServerSecured ? '200 OK (SERVER SECURED)' : '200 OK (INTACT)'}
                               </span>
                             )}
                             {isMissingTable && (
-                              <span style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.3rem',
-                                padding: '0.2rem 0.55rem',
-                                borderRadius: '12px',
-                                fontSize: '0.72rem',
-                                fontWeight: 800,
-                                backgroundColor: 'rgba(239, 68, 68, 0.12)',
-                                color: '#dc2626'
-                              }}>
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[0.72rem] font-extrabold bg-red-500/15 text-red-700 dark:text-red-300">
                                 <XCircle size={12} /> 404 TABLE MISSING
                               </span>
                             )}
                             {isMissingCol && (
-                              <span style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.3rem',
-                                padding: '0.2rem 0.55rem',
-                                borderRadius: '12px',
-                                fontSize: '0.72rem',
-                                fontWeight: 800,
-                                backgroundColor: 'rgba(245, 158, 11, 0.12)',
-                                color: '#d97706'
-                              }}>
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[0.72rem] font-extrabold bg-amber-500/15 text-amber-700 dark:text-amber-300">
                                 <AlertTriangle size={12} /> 42703 COLUMN GAP
                               </span>
                             )}
                             {isRls && (
-                              <span style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.3rem',
-                                padding: '0.2rem 0.55rem',
-                                borderRadius: '12px',
-                                fontSize: '0.72rem',
-                                fontWeight: 800,
-                                backgroundColor: 'rgba(239, 68, 68, 0.12)',
-                                color: '#dc2626'
-                              }}>
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[0.72rem] font-extrabold bg-red-500/15 text-red-700 dark:text-red-300">
                                 <Lock size={12} /> 403 RLS BLOCKED
                               </span>
                             )}
                           </td>
 
                           {/* Action */}
-                          <td style={{ padding: '0.75rem 0.85rem', verticalAlign: 'top', textAlign: 'center' }}>
+                          <td className="py-3 px-3.5 align-top text-center">
                             {isHealthy ? (
-                              <span style={{ fontSize: '0.75rem', color: '#10b981', fontWeight: 600 }}>
+                              <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
                                 ✓ Verified
                               </span>
                             ) : res.fixSql ? (
@@ -2920,25 +2537,13 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
                                   setCopiedFixId(res.table);
                                   setTimeout(() => setCopiedFixId(null), 2500);
                                 }}
-                                style={{
-                                  padding: '0.3rem 0.65rem',
-                                  borderRadius: '5px',
-                                  border: '1px solid #dc2626',
-                                  backgroundColor: 'rgba(239, 68, 68, 0.08)',
-                                  color: '#dc2626',
-                                  fontSize: '0.74rem',
-                                  fontWeight: 700,
-                                  cursor: 'pointer',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '0.3rem'
-                                }}
+                                className="px-2.5 py-1 rounded-md border border-solid border-red-500/50 bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/20 text-[0.74rem] font-bold cursor-pointer inline-flex items-center gap-1 transition-colors"
                               >
                                 {copiedFixId === res.table ? <Check size={12} /> : <Copy size={12} />}
                                 {copiedFixId === res.table ? 'Copied!' : 'Copy Fix SQL'}
                               </button>
                             ) : (
-                              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>—</span>
+                              <span className="text-xs text-muted">—</span>
                             )}
                           </td>
                         </tr>
@@ -2946,7 +2551,7 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
                     })}
                   </tbody>
                 </table>
-              </MobileTableView>
+              </MasterDataTable>
             </div>
           </div>
         </div>
@@ -2956,129 +2561,80 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
       {schemaDoctorSubMode === 'tools' && (
         <div>
           {/* 4 Summary KPI Cards for Tools */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-            gap: '1rem',
-            marginBottom: '1.25rem'
-          }}>
-            <div style={{
-              padding: '1.15rem',
-              borderRadius: '8px',
-              backgroundColor: 'var(--card-bg, #ffffff)',
-              border: '1px solid var(--border-color, #e2e8f0)'
-            }}>
-              <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>TOTAL CRM TOOLS</div>
-              <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#2563eb', margin: '0.35rem 0' }}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+            <div className="crm-saas-card p-4">
+              <div className="text-[0.78rem] font-semibold text-muted">TOTAL CRM TOOLS</div>
+              <div className="text-3xl font-extrabold text-blue-600 dark:text-blue-400 my-1.5 tabular-nums">
                 {CRM_TOOLS_CATALOG.length}
               </div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+              <div className="text-[0.78rem] text-muted">
                 Telephony, AI, Gateways, Sync & Storage
               </div>
             </div>
 
-            <div style={{
-              padding: '1.15rem',
-              borderRadius: '8px',
-              backgroundColor: 'var(--card-bg, #ffffff)',
-              border: '1px solid var(--border-color, #e2e8f0)'
-            }}>
-              <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>READY & OPERATIONAL</div>
-              <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#10b981', margin: '0.35rem 0' }}>
+            <div className="crm-saas-card p-4">
+              <div className="text-[0.78rem] font-semibold text-muted">READY & OPERATIONAL</div>
+              <div className="text-3xl font-extrabold text-emerald-500 my-1.5 tabular-nums">
                 {CRM_TOOLS_CATALOG.filter(t => toolsResults[t.id]?.status === 'operational').length}
               </div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+              <div className="text-[0.78rem] text-muted">
                 Tools actively responsive & healthy
               </div>
             </div>
 
-            <div style={{
-              padding: '1.15rem',
-              borderRadius: '8px',
-              backgroundColor: toolsIssuesCount > 0 ? 'rgba(239, 68, 68, 0.05)' : 'var(--card-bg, #ffffff)',
-              border: `1px solid ${toolsIssuesCount > 0 ? '#ef4444' : 'var(--border-color, #e2e8f0)'}`
-            }}>
-              <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>ISSUES / WARNINGS</div>
-              <div style={{ fontSize: '1.85rem', fontWeight: 800, color: toolsIssuesCount > 0 ? '#dc2626' : '#10b981', margin: '0.35rem 0' }}>
+            <div className={`rounded-2xl p-4 border border-solid ${
+              toolsIssuesCount > 0 ? 'bg-red-500/10 border-red-500/40' : 'crm-saas-card'
+            }`}>
+              <div className="text-[0.78rem] font-semibold text-muted">ISSUES / WARNINGS</div>
+              <div className={`text-3xl font-extrabold my-1.5 tabular-nums ${
+                toolsIssuesCount > 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-500'
+              }`}>
                 {toolsIssuesCount}
               </div>
-              <div style={{ fontSize: '0.78rem', color: toolsIssuesCount > 0 ? '#dc2626' : 'var(--text-secondary)' }}>
+              <div className={`text-[0.78rem] ${
+                toolsIssuesCount > 0 ? 'text-red-600 dark:text-red-400' : 'text-muted'
+              }`}>
                 {toolsIssuesCount > 0 ? 'Tools requiring credential or config check' : 'Zero tool failures detected'}
               </div>
             </div>
 
-            <div style={{
-              padding: '1.15rem',
-              borderRadius: '8px',
-              backgroundColor: 'var(--card-bg, #ffffff)',
-              border: '1px solid var(--border-color, #e2e8f0)'
-            }}>
-              <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>DIAGNOSTIC STATUS</div>
-              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#6366f1', margin: '0.65rem 0 0.35rem' }}>
+            <div className="crm-saas-card p-4">
+              <div className="text-[0.78rem] font-semibold text-muted">DIAGNOSTIC STATUS</div>
+              <div className="text-xl font-extrabold text-indigo-500 mt-2.5 mb-1.5">
                 {toolsLastTested ? 'Tested Live' : 'Not Tested'}
               </div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+              <div className="text-[0.78rem] text-muted tabular-nums">
                 {toolsLastTested ? toolsLastTested : 'Click "Test All Tools Now" to ping'}
               </div>
             </div>
           </div>
 
           {/* Tools Filter Bar */}
-          <div style={{
-            borderRadius: '10px',
-            backgroundColor: 'var(--card-bg, #ffffff)',
-            border: '1px solid var(--border-color, #e2e8f0)',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
-            overflow: 'hidden'
-          }}>
-            <div style={{
-              padding: '0.9rem 1.25rem',
-              borderBottom: '1px solid var(--border-color, #e2e8f0)',
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '0.75rem',
-              backgroundColor: 'var(--card-bg-subtle, #f8fafc)'
-            }}>
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                padding: '0.35rem 0.65rem',
-                borderRadius: '6px',
-                border: '1px solid var(--border-color, #e2e8f0)',
-                backgroundColor: 'var(--card-bg, #ffffff)'
-              }}>
-                <Search size={14} color="var(--text-secondary)" />
+          <div className="crm-saas-card overflow-hidden">
+            <div className="px-5 py-3.5 border-0 border-b border-solid border-line flex flex-wrap items-center justify-between gap-3 bg-raised">
+              <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-solid border-line bg-surface">
+                <Search size={14} className="text-muted shrink-0" />
                 <input
                   type="text"
                   placeholder="Filter tool by name, category or desc..."
                   value={toolsSearch}
                   onChange={(e) => setToolsSearch(e.target.value)}
-                  style={{
-                    border: 'none',
-                    outline: 'none',
-                    background: 'transparent',
-                    fontSize: '0.8rem',
-                    color: 'var(--text-primary)',
-                    width: '240px'
-                  }}
+                  className="border-0 bg-transparent text-[0.8rem] text-ink w-60 outline-none"
                 />
                 {toolsSearch && (
                   <button
                     type="button"
                     onClick={() => setToolsSearch('')}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', fontSize: '0.8rem' }}
+                    className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink text-sm leading-none p-0"
                   >
                     ×
                   </button>
                 )}
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Status:</span>
+              <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-xs font-bold text-muted">Status:</span>
                   {[
                     { id: 'all', label: `All Tools (${CRM_TOOLS_CATALOG.length})` },
                     { id: 'issues', label: `Issues (${toolsIssuesCount})` },
@@ -3088,16 +2644,11 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
                       key={f.id}
                       type="button"
                       onClick={() => setToolsFilter(f.id)}
-                      style={{
-                        padding: '0.3rem 0.7rem',
-                        borderRadius: '20px',
-                        fontSize: '0.76rem',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        border: toolsFilter === f.id ? '2px solid #2563eb' : '1px solid var(--border-color, #e2e8f0)',
-                        backgroundColor: toolsFilter === f.id ? 'rgba(37, 99, 235, 0.1)' : 'var(--card-bg, #ffffff)',
-                        color: toolsFilter === f.id ? '#2563eb' : 'var(--text-secondary)'
-                      }}
+                      className={`px-3 py-1 rounded-full text-[0.76rem] font-bold cursor-pointer border border-solid transition-colors tabular-nums ${
+                        toolsFilter === f.id
+                          ? 'border-blue-600 bg-blue-500/15 text-blue-600 dark:text-blue-400'
+                          : 'border-line bg-surface text-muted hover:text-ink'
+                      }`}
                     >
                       {f.label}
                     </button>
@@ -3108,19 +2659,7 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
                   type="button"
                   onClick={runToolsDiagnosticTest}
                   disabled={isTestingTools}
-                  style={{
-                    padding: '0.4rem 0.9rem',
-                    borderRadius: '6px',
-                    backgroundColor: '#2563eb',
-                    color: '#ffffff',
-                    border: 'none',
-                    fontSize: '0.8rem',
-                    fontWeight: 700,
-                    cursor: isTestingTools ? 'not-allowed' : 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.4rem'
-                  }}
+                  className="crm-saas-btn-primary border-0 px-3.5 py-1.5 text-[0.8rem] font-bold cursor-pointer inline-flex items-center gap-1.5 disabled:cursor-not-allowed disabled:opacity-70"
                 >
                   <RefreshCw size={13} className={isTestingTools ? 'spin' : ''} />
                   {isTestingTools ? 'Testing All Tools...' : 'Test All CRM Tools Now'}
@@ -3129,24 +2668,16 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
             </div>
 
             {/* Tools Grid Table with Sticky Header */}
-            <div style={{ maxHeight: 'calc(100vh - 360px)', minHeight: '340px', overflow: 'auto' }}>
-              <MobileTableView id="Settings/SystemStatusHealth-ToolsDoctor">
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
+            <div className="min-w-0">
+              <MasterDataTable id="Settings/SystemStatusHealth-ToolsDoctor" label="Tool diagnostics" key={JSON.stringify([toolsSearch, toolsFilter])}>
+                <table className="w-full border-collapse text-[0.82rem]">
                   <thead>
-                    <tr style={{
-                      position: 'sticky',
-                      top: 0,
-                      zIndex: 10,
-                      backgroundColor: 'var(--card-bg, #ffffff)',
-                      boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)',
-                      textAlign: 'left',
-                      color: 'var(--text-secondary)'
-                    }}>
-                      <th style={{ padding: '0.65rem 0.85rem', width: '260px' }}>TOOL & CATEGORY</th>
-                      <th style={{ padding: '0.65rem 0.85rem' }}>CAPABILITY & DESCRIPTION</th>
-                      <th style={{ padding: '0.65rem 0.85rem', width: '180px' }}>ENDPOINT / INTERFACE</th>
-                      <th style={{ padding: '0.65rem 0.85rem', width: '90px', textAlign: 'right' }}>PING</th>
-                      <th style={{ padding: '0.65rem 0.85rem', width: '150px', textAlign: 'center' }}>LIVE HEALTH</th>
+                    <tr className="sticky top-0 z-10 bg-raised border-0 border-b border-solid border-line text-left text-muted text-xs">
+                      <th className="py-2.5 px-3.5 w-[260px]">TOOL & CATEGORY</th>
+                      <th className="py-2.5 px-3.5">CAPABILITY & DESCRIPTION</th>
+                      <th className="py-2.5 px-3.5 w-[180px]">ENDPOINT / INTERFACE</th>
+                      <th className="py-2.5 px-3.5 w-[90px] text-right">PING</th>
+                      <th className="py-2.5 px-3.5 w-[150px] text-center">LIVE HEALTH</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -3160,111 +2691,57 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
                       return (
                         <tr
                           key={tool.id}
-                          style={{
-                            borderBottom: '1px solid var(--border-color, #f1f5f9)',
-                            backgroundColor: isErr ? 'rgba(239, 68, 68, 0.04)' : isWarn ? 'rgba(245, 158, 11, 0.04)' : 'transparent',
-                            transition: 'background-color 0.15s ease'
-                          }}
+                          className={`border-0 border-b border-solid border-line transition-colors ${
+                            isErr ? 'bg-red-500/5' : isWarn ? 'bg-amber-500/5' : 'hover:bg-raised/50'
+                          }`}
                         >
-                          <td style={{ padding: '0.75rem 0.85rem', verticalAlign: 'top' }}>
-                            <div style={{ fontWeight: 800, fontSize: '0.86rem', color: isErr ? '#dc2626' : 'var(--text-primary)' }}>
+                          <td className="py-3 px-3.5 align-top">
+                            <div className={`font-extrabold text-[0.86rem] ${isErr ? 'text-red-600 dark:text-red-400' : 'text-ink'}`}>
                               {tool.name}
                             </div>
-                            <div style={{
-                              display: 'inline-block',
-                              fontSize: '0.7rem',
-                              fontWeight: 700,
-                              color: '#2563eb',
-                              backgroundColor: 'rgba(37, 99, 235, 0.08)',
-                              padding: '0.1rem 0.45rem',
-                              borderRadius: '10px',
-                              marginTop: '0.25rem'
-                            }}>
+                            <div className="inline-block text-[0.7rem] font-bold text-blue-600 dark:text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded-full mt-1">
                               {tool.category}
                             </div>
                           </td>
 
-                          <td style={{ padding: '0.75rem 0.85rem', verticalAlign: 'top' }}>
-                            <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                          <td className="py-3 px-3.5 align-top">
+                            <div className="text-[0.8rem] text-muted">
                               {tool.description}
                             </div>
                             {res?.details && (
-                              <div style={{
-                                fontSize: '0.74rem',
-                                fontWeight: 600,
-                                marginTop: '0.25rem',
-                                color: isErr ? '#dc2626' : isWarn ? '#b45309' : '#059669'
-                              }}>
+                              <div className={`text-[0.74rem] font-semibold mt-1 ${
+                                isErr ? 'text-red-600 dark:text-red-400' : isWarn ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-600 dark:text-emerald-400'
+                              }`}>
                                 Diagnostic: {res.details}
                               </div>
                             )}
                           </td>
 
-                          <td style={{ padding: '0.75rem 0.85rem', verticalAlign: 'top', fontFamily: 'monospace', fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                          <td className="py-3 px-3.5 align-top font-mono text-[0.76rem] text-muted">
                             {tool.endpoint}
                           </td>
 
-                          <td style={{ padding: '0.75rem 0.85rem', verticalAlign: 'top', textAlign: 'right', fontWeight: 700 }}>
+                          <td className="py-3 px-3.5 align-top text-right font-bold tabular-nums text-ink">
                             {typeof res?.latency === 'number' ? `${res.latency} ms` : '—'}
                           </td>
 
-                          <td style={{ padding: '0.75rem 0.85rem', verticalAlign: 'top', textAlign: 'center' }}>
+                          <td className="py-3 px-3.5 align-top text-center">
                             {!res ? (
-                              <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>Pending Test</span>
+                              <span className="text-[0.74rem] text-muted">Pending Test</span>
                             ) : isOper ? (
-                              <span style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.25rem',
-                                padding: '0.2rem 0.55rem',
-                                borderRadius: '12px',
-                                fontSize: '0.72rem',
-                                fontWeight: 800,
-                                backgroundColor: 'rgba(16, 185, 129, 0.12)',
-                                color: '#059669'
-                              }}>
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[0.72rem] font-extrabold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
                                 <CheckCircle2 size={12} /> OPERATIONAL
                               </span>
                             ) : isNotice ? (
-                              <span style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.25rem',
-                                padding: '0.2rem 0.55rem',
-                                borderRadius: '12px',
-                                fontSize: '0.72rem',
-                                fontWeight: 800,
-                                backgroundColor: 'rgba(59, 130, 246, 0.12)',
-                                color: '#2563eb'
-                              }}>
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[0.72rem] font-extrabold bg-blue-500/15 text-blue-700 dark:text-blue-300">
                                 <Info size={12} /> READY (CONFIG)
                               </span>
                             ) : isWarn ? (
-                              <span style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.25rem',
-                                padding: '0.2rem 0.55rem',
-                                borderRadius: '12px',
-                                fontSize: '0.72rem',
-                                fontWeight: 800,
-                                backgroundColor: 'rgba(245, 158, 11, 0.12)',
-                                color: '#d97706'
-                              }}>
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[0.72rem] font-extrabold bg-amber-500/15 text-amber-700 dark:text-amber-300">
                                 <AlertTriangle size={12} /> CHECK CONFIG
                               </span>
                             ) : (
-                              <span style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.25rem',
-                                padding: '0.2rem 0.55rem',
-                                borderRadius: '12px',
-                                fontSize: '0.72rem',
-                                fontWeight: 800,
-                                backgroundColor: 'rgba(239, 68, 68, 0.12)',
-                                color: '#dc2626'
-                              }}>
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[0.72rem] font-extrabold bg-red-500/15 text-red-700 dark:text-red-300">
                                 <XCircle size={12} /> FAILURE
                               </span>
                             )}
@@ -3274,7 +2751,7 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
                     })}
                   </tbody>
                 </table>
-              </MobileTableView>
+              </MasterDataTable>
             </div>
           </div>
         </div>
@@ -3284,68 +2761,43 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
       {schemaDoctorSubMode === 'pages_forms' && (
         <div>
           {/* 4 Summary KPI Cards for Pages & Forms */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-            gap: '1rem',
-            marginBottom: '1.25rem'
-          }}>
-            <div style={{
-              padding: '1.15rem',
-              borderRadius: '8px',
-              backgroundColor: 'var(--card-bg, #ffffff)',
-              border: '1px solid var(--border-color, #e2e8f0)'
-            }}>
-              <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>MONITORED CRM FORMS</div>
-              <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#2563eb', margin: '0.35rem 0' }}>
+          <div className="grid gap-4 mb-5 grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))]">
+            <div className="crm-saas-card p-[1.15rem]">
+              <div className="text-[0.78rem] font-semibold text-muted">MONITORED CRM FORMS</div>
+              <div className="text-[1.85rem] font-extrabold text-blue-600 dark:text-blue-400 my-1.5 tabular-nums">
                 {CRM_PAGES_AND_FORMS_REGISTRY.length}
               </div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+              <div className="text-[0.78rem] text-muted">
                 Core Forms across all modules & sub-tabs
               </div>
             </div>
 
-            <div style={{
-              padding: '1.15rem',
-              borderRadius: '8px',
-              backgroundColor: 'var(--card-bg, #ffffff)',
-              border: '1px solid var(--border-color, #e2e8f0)'
-            }}>
-              <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>100% HEALTHY SCHEMAS</div>
-              <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#10b981', margin: '0.35rem 0' }}>
+            <div className="crm-saas-card p-[1.15rem]">
+              <div className="text-[0.78rem] font-semibold text-muted">100% HEALTHY SCHEMAS</div>
+              <div className="text-[1.85rem] font-extrabold text-emerald-600 dark:text-emerald-400 my-1.5 tabular-nums">
                 {CRM_PAGES_AND_FORMS_REGISTRY.filter(r => pageAuditResults[r.id]?.status === 'healthy').length}
               </div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+              <div className="text-[0.78rem] text-muted">
                 Forms with intact tables & payload fields
               </div>
             </div>
 
-            <div style={{
-              padding: '1.15rem',
-              borderRadius: '8px',
-              backgroundColor: pageDefectsCount > 0 ? 'rgba(239, 68, 68, 0.05)' : 'var(--card-bg, #ffffff)',
-              border: `1px solid ${pageDefectsCount > 0 ? '#ef4444' : 'var(--border-color, #e2e8f0)'}`
-            }}>
-              <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>DETECTED FORM DEFECTS</div>
-              <div style={{ fontSize: '1.85rem', fontWeight: 800, color: pageDefectsCount > 0 ? '#dc2626' : '#10b981', margin: '0.35rem 0' }}>
+            <div className={`crm-saas-card p-[1.15rem] ${pageDefectsCount > 0 ? 'bg-red-500/5 border-red-500!' : ''}`}>
+              <div className="text-[0.78rem] font-semibold text-muted">DETECTED FORM DEFECTS</div>
+              <div className={`text-[1.85rem] font-extrabold my-1.5 tabular-nums ${pageDefectsCount > 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
                 {pageDefectsCount}
               </div>
-              <div style={{ fontSize: '0.78rem', color: pageDefectsCount > 0 ? '#dc2626' : 'var(--text-secondary)' }}>
+              <div className={`text-[0.78rem] ${pageDefectsCount > 0 ? 'text-red-600 dark:text-red-400' : 'text-muted'}`}>
                 {pageDefectsCount > 0 ? 'Forms with missing table/column dependencies!' : 'Zero form defects detected'}
               </div>
             </div>
 
-            <div style={{
-              padding: '1.15rem',
-              borderRadius: '8px',
-              backgroundColor: 'var(--card-bg, #ffffff)',
-              border: '1px solid var(--border-color, #e2e8f0)'
-            }}>
-              <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>PRE-PUBLISH AUDIT STATUS</div>
-              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#6366f1', margin: '0.65rem 0 0.35rem' }}>
+            <div className="crm-saas-card p-[1.15rem]">
+              <div className="text-[0.78rem] font-semibold text-muted">PRE-PUBLISH AUDIT STATUS</div>
+              <div className="text-[1.25rem] font-extrabold text-indigo-600 dark:text-indigo-400 mt-2.5 mb-1.5">
                 {pagesLastAudited ? 'Audit Complete' : 'Not Audited'}
               </div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+              <div className="text-[0.78rem] text-muted tabular-nums">
                 {pagesLastAudited ? pagesLastAudited : 'Run audit before publishing changes'}
               </div>
             </div>
@@ -3353,22 +2805,13 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
 
           {/* Action Banner if Defect Found */}
           {pageDefectsCount > 0 && (
-            <div style={{
-              padding: '1rem 1.25rem',
-              borderRadius: '8px',
-              backgroundColor: 'rgba(239, 68, 68, 0.08)',
-              border: '1px solid rgba(239, 68, 68, 0.35)',
-              marginBottom: '1.25rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.75rem'
-            }}>
-              <ShieldAlert size={24} color="#dc2626" />
+            <div className="px-5 py-4 rounded-xl bg-red-500/10 border border-solid border-red-500/35 mb-5 flex items-center gap-3">
+              <ShieldAlert size={24} className="text-red-600 dark:text-red-400 shrink-0" />
               <div>
-                <div style={{ fontWeight: 800, fontSize: '0.92rem', color: '#dc2626' }}>
+                <div className="font-extrabold text-[0.92rem] text-red-600 dark:text-red-400 tabular-nums">
                   {pageDefectsCount} Forms Have Broken Backend Schemas or Missing Columns!
                 </div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                <div className="text-[0.8rem] text-muted">
                   An AI agent or recent code update has altered columns or tables required by these forms. Do NOT publish until resolved!
                 </div>
               </div>
@@ -3376,71 +2819,33 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
           )}
 
           {/* Page & Forms Table Card */}
-          <div style={{
-            borderRadius: '10px',
-            backgroundColor: 'var(--card-bg, #ffffff)',
-            border: '1px solid var(--border-color, #e2e8f0)',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
-            overflow: 'hidden'
-          }}>
-            <div style={{
-              padding: '0.9rem 1.25rem',
-              borderBottom: '1px solid var(--border-color, #e2e8f0)',
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '0.75rem',
-              backgroundColor: 'var(--card-bg-subtle, #f8fafc)'
-            }}>
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                padding: '0.35rem 0.65rem',
-                borderRadius: '6px',
-                border: '1px solid var(--border-color, #e2e8f0)',
-                backgroundColor: 'var(--card-bg, #ffffff)'
-              }}>
-                <Search size={14} color="var(--text-secondary)" />
+          <div className="crm-saas-card overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-solid border-line flex flex-wrap items-center justify-between gap-3 bg-raised">
+              <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-solid border-line bg-surface">
+                <Search size={14} className="text-muted shrink-0" />
                 <input
                   type="text"
                   placeholder="Search page, tab, form, button or field..."
                   value={pageSearch}
                   onChange={(e) => setPageSearch(e.target.value)}
-                  style={{
-                    border: 'none',
-                    outline: 'none',
-                    background: 'transparent',
-                    fontSize: '0.8rem',
-                    color: 'var(--text-primary)',
-                    width: '260px'
-                  }}
+                  className="border-0 bg-transparent text-[0.8rem] text-ink w-[260px] focus:outline-none"
                 />
                 {pageSearch && (
                   <button
                     type="button"
                     onClick={() => setPageSearch('')}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', fontSize: '0.8rem' }}
+                    className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink text-[0.8rem] p-0"
                   >
                     ×
                   </button>
                 )}
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <div className="flex items-center gap-2 flex-wrap">
                 <select
                   value={pageModuleFilter}
                   onChange={(e) => setPageModuleFilter(e.target.value)}
-                  style={{
-                    padding: '0.35rem 0.65rem',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-color, #e2e8f0)',
-                    backgroundColor: 'var(--card-bg, #ffffff)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.8rem',
-                    fontWeight: 600
-                  }}
+                  className="crm-saas-input px-2.5 py-1.5 text-[0.8rem] font-semibold"
                 >
                   <option value="all">All Modules</option>
                   <option value="Sales & Pipeline">Sales & Pipeline</option>
@@ -3459,19 +2864,7 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
                   type="button"
                   onClick={runPrePublishPageAudit}
                   disabled={isAuditingPages}
-                  style={{
-                    padding: '0.4rem 0.9rem',
-                    borderRadius: '6px',
-                    backgroundColor: '#059669',
-                    color: '#ffffff',
-                    border: 'none',
-                    fontSize: '0.8rem',
-                    fontWeight: 700,
-                    cursor: isAuditingPages ? 'not-allowed' : 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.4rem'
-                  }}
+                  className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 disabled:cursor-not-allowed text-white border-0 text-[0.8rem] font-bold cursor-pointer inline-flex items-center gap-1.5 transition-colors"
                 >
                   <ShieldCheck size={14} className={isAuditingPages ? 'spin' : ''} />
                   {isAuditingPages ? 'Auditing All Forms & Schemas...' : '⚡ Run Pre-Publish Audit on All Forms'}
@@ -3480,24 +2873,16 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
             </div>
 
             {/* Pages & Forms Table */}
-            <div style={{ maxHeight: 'calc(100vh - 360px)', minHeight: '340px', overflow: 'auto' }}>
-              <MobileTableView id="Settings/SystemStatusHealth-PageFormsDoctor">
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
+            <div className="min-w-0">
+              <MasterDataTable id="Settings/SystemStatusHealth-PageFormsDoctor" label="Page and form audits" key={JSON.stringify([pageSearch, pageModuleFilter])}>
+                <table className="w-full border-collapse text-[0.82rem]">
                   <thead>
-                    <tr style={{
-                      position: 'sticky',
-                      top: 0,
-                      zIndex: 10,
-                      backgroundColor: 'var(--card-bg, #ffffff)',
-                      boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)',
-                      textAlign: 'left',
-                      color: 'var(--text-secondary)'
-                    }}>
-                      <th style={{ padding: '0.65rem 0.85rem', width: '210px' }}>MODULE & PAGE</th>
-                      <th style={{ padding: '0.65rem 0.85rem', width: '220px' }}>TAB & FORM NAME</th>
-                      <th style={{ padding: '0.65rem 0.85rem' }}>SUBMIT BUTTON & PAYLOAD FIELDS</th>
-                      <th style={{ padding: '0.65rem 0.85rem', width: '150px' }}>TARGET TABLE</th>
-                      <th style={{ padding: '0.65rem 0.85rem', width: '170px', textAlign: 'center' }}>PRE-PUBLISH HEALTH</th>
+                    <tr className="sticky top-0 z-10 bg-surface border-b border-solid border-line text-left text-muted">
+                      <th className="py-2.5 px-3.5 w-[210px] font-semibold">MODULE & PAGE</th>
+                      <th className="py-2.5 px-3.5 w-[220px] font-semibold">TAB & FORM NAME</th>
+                      <th className="py-2.5 px-3.5 font-semibold">SUBMIT BUTTON & PAYLOAD FIELDS</th>
+                      <th className="py-2.5 px-3.5 w-[150px] font-semibold">TARGET TABLE</th>
+                      <th className="py-2.5 px-3.5 w-[170px] text-center font-semibold">PRE-PUBLISH HEALTH</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -3510,100 +2895,62 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
                       return (
                         <tr
                           key={item.id}
-                          style={{
-                            borderBottom: '1px solid var(--border-color, #f1f5f9)',
-                            backgroundColor: isBroken || isMissingTable ? 'rgba(239, 68, 68, 0.05)' : 'transparent',
-                            transition: 'background-color 0.15s ease'
-                          }}
+                          className={`border-b border-solid border-line/60 transition-colors ${isBroken || isMissingTable ? 'bg-red-500/5' : 'hover:bg-raised/60'}`}
                         >
-                          <td style={{ padding: '0.75rem 0.85rem', verticalAlign: 'top' }}>
-                            <div style={{ fontWeight: 800, fontSize: '0.86rem', color: isBroken ? '#dc2626' : 'var(--text-primary)' }}>
+                          <td className="py-3 px-3.5 align-top">
+                            <div className={`font-extrabold text-[0.86rem] ${isBroken ? 'text-red-600 dark:text-red-400' : 'text-ink'}`}>
                               {item.pageName}
                             </div>
-                            <div style={{ fontSize: '0.72rem', color: '#6366f1', fontWeight: 600, marginTop: '0.15rem' }}>
+                            <div className="text-[0.72rem] text-indigo-600 dark:text-indigo-400 font-semibold mt-0.5">
                               {item.module}
                             </div>
                           </td>
 
-                          <td style={{ padding: '0.75rem 0.85rem', verticalAlign: 'top' }}>
-                            <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.82rem' }}>
+                          <td className="py-3 px-3.5 align-top">
+                            <div className="font-bold text-ink text-[0.82rem]">
                               {item.formName}
                             </div>
-                            <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
+                            <div className="text-[0.72rem] text-muted mt-0.5">
                               Tab: <strong>{item.tab}</strong>
                             </div>
                           </td>
 
-                          <td style={{ padding: '0.75rem 0.85rem', verticalAlign: 'top' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginBottom: '0.35rem' }}>
-                              <span style={{
-                                padding: '0.15rem 0.5rem',
-                                borderRadius: '5px',
-                                fontSize: '0.74rem',
-                                fontWeight: 700,
-                                backgroundColor: 'rgba(37, 99, 235, 0.1)',
-                                color: '#2563eb'
-                              }}>
+                          <td className="py-3 px-3.5 align-top">
+                            <div className="flex items-center gap-1.5 mb-1.5">
+                              <span className="px-2 py-0.5 rounded-[5px] text-[0.74rem] font-bold bg-blue-500/10 text-blue-700 dark:text-blue-300">
                                 [{item.buttonLabel}]
                               </span>
                             </div>
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.25rem' }}>
+                            <div className="flex flex-wrap gap-1">
                               {item.fields.map(f => (
                                 <span
                                   key={f}
-                                  style={{
-                                    padding: '0.1rem 0.35rem',
-                                    borderRadius: '3px',
-                                    fontSize: '0.7rem',
-                                    fontFamily: 'monospace',
-                                    backgroundColor: 'var(--card-bg-subtle, #f1f5f9)',
-                                    color: 'var(--text-secondary)'
-                                  }}
+                                  className="px-1.5 py-0.5 rounded-[3px] text-[0.7rem] font-mono bg-raised text-muted"
                                 >
                                   {f}
                                 </span>
                               ))}
                             </div>
                             {res?.errorMsg && (
-                              <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#dc2626', marginTop: '0.3rem' }}>
+                              <div className="text-[0.72rem] font-bold text-red-600 dark:text-red-400 mt-1">
                                 ⚠️ {res.errorMsg}
                               </div>
                             )}
                           </td>
 
-                          <td style={{ padding: '0.75rem 0.85rem', verticalAlign: 'top', fontFamily: 'monospace', fontSize: '0.78rem' }}>
+                          <td className="py-3 px-3.5 align-top font-mono text-[0.78rem] text-ink">
                             <code>{item.targetTable}</code>
                           </td>
 
-                          <td style={{ padding: '0.75rem 0.85rem', verticalAlign: 'top', textAlign: 'center' }}>
+                          <td className="py-3 px-3.5 align-top text-center">
                             {!res ? (
-                              <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>Click Run Audit</span>
+                              <span className="text-[0.74rem] text-muted">Click Run Audit</span>
                             ) : isHealthy ? (
-                              <span style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.25rem',
-                                padding: '0.2rem 0.55rem',
-                                borderRadius: '12px',
-                                fontSize: '0.72rem',
-                                fontWeight: 800,
-                                backgroundColor: 'rgba(16, 185, 129, 0.12)',
-                                color: '#059669'
-                              }}>
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[0.72rem] font-extrabold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
                                 <CheckCircle2 size={12} /> VERIFIED INTACT
                               </span>
                             ) : (
-                              <span style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.25rem',
-                                padding: '0.2rem 0.55rem',
-                                borderRadius: '12px',
-                                fontSize: '0.72rem',
-                                fontWeight: 800,
-                                backgroundColor: 'rgba(239, 68, 68, 0.12)',
-                                color: '#dc2626'
-                              }}>
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[0.72rem] font-extrabold bg-red-500/15 text-red-700 dark:text-red-300">
                                 <AlertOctagon size={12} /> DEFECT DETECTED
                               </span>
                             )}
@@ -3613,7 +2960,7 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
                     })}
                   </tbody>
                 </table>
-              </MobileTableView>
+              </MasterDataTable>
             </div>
           </div>
         </div>
@@ -3623,131 +2970,76 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
       {schemaDoctorSubMode === 'submit_logs' && (
         <div>
           {/* 4 Summary KPI Cards for Submissions */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-            gap: '1rem',
-            marginBottom: '1.25rem'
-          }}>
-            <div style={{
-              padding: '1.15rem',
-              borderRadius: '8px',
-              backgroundColor: 'var(--card-bg, #ffffff)',
-              border: '1px solid var(--border-color, #e2e8f0)'
-            }}>
-              <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>TOTAL SUBMISSIONS LOGGED</div>
-              <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#2563eb', margin: '0.35rem 0' }}>
+          <div className="grid gap-4 mb-5 grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))]">
+            <div className="crm-saas-card p-[1.15rem]">
+              <div className="text-[0.78rem] font-semibold text-muted">TOTAL SUBMISSIONS LOGGED</div>
+              <div className="text-[1.85rem] font-extrabold text-blue-600 dark:text-blue-400 my-1.5 tabular-nums">
                 {formSubmitLogs.length}
               </div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+              <div className="text-[0.78rem] text-muted">
                 Button submit events recorded across pages
               </div>
             </div>
 
-            <div style={{
-              padding: '1.15rem',
-              borderRadius: '8px',
-              backgroundColor: 'var(--card-bg, #ffffff)',
-              border: '1px solid var(--border-color, #e2e8f0)'
-            }}>
-              <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>SUCCESSFUL SUBMISSIONS</div>
-              <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#10b981', margin: '0.35rem 0' }}>
+            <div className="crm-saas-card p-[1.15rem]">
+              <div className="text-[0.78rem] font-semibold text-muted">SUCCESSFUL SUBMISSIONS</div>
+              <div className="text-[1.85rem] font-extrabold text-emerald-600 dark:text-emerald-400 my-1.5 tabular-nums">
                 {formSubmitLogs.filter(l => l.status === 'success').length}
               </div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+              <div className="text-[0.78rem] text-muted">
                 Operations committed with 200 OK
               </div>
             </div>
 
-            <div style={{
-              padding: '1.15rem',
-              borderRadius: '8px',
-              backgroundColor: formSubmitLogs.filter(l => l.status === 'error').length > 0 ? 'rgba(239, 68, 68, 0.05)' : 'var(--card-bg, #ffffff)',
-              border: `1px solid ${formSubmitLogs.filter(l => l.status === 'error').length > 0 ? '#ef4444' : 'var(--border-color, #e2e8f0)'}`
-            }}>
-              <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>SUBMISSION ERRORS / FAILURES</div>
-              <div style={{ fontSize: '1.85rem', fontWeight: 800, color: formSubmitLogs.filter(l => l.status === 'error').length > 0 ? '#dc2626' : '#10b981', margin: '0.35rem 0' }}>
+            <div className={`crm-saas-card p-[1.15rem] ${formSubmitLogs.filter(l => l.status === 'error').length > 0 ? 'bg-red-500/5 border-red-500!' : ''}`}>
+              <div className="text-[0.78rem] font-semibold text-muted">SUBMISSION ERRORS / FAILURES</div>
+              <div className={`text-[1.85rem] font-extrabold my-1.5 tabular-nums ${formSubmitLogs.filter(l => l.status === 'error').length > 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
                 {formSubmitLogs.filter(l => l.status === 'error').length}
               </div>
-              <div style={{ fontSize: '0.78rem', color: formSubmitLogs.filter(l => l.status === 'error').length > 0 ? '#dc2626' : 'var(--text-secondary)' }}>
+              <div className={`text-[0.78rem] ${formSubmitLogs.filter(l => l.status === 'error').length > 0 ? 'text-red-600 dark:text-red-400' : 'text-muted'}`}>
                 {formSubmitLogs.filter(l => l.status === 'error').length > 0 ? 'Submissions failed with schema or API errors' : 'Zero form submit errors recorded'}
               </div>
             </div>
 
-            <div style={{
-              padding: '1.15rem',
-              borderRadius: '8px',
-              backgroundColor: 'var(--card-bg, #ffffff)',
-              border: '1px solid var(--border-color, #e2e8f0)'
-            }}>
-              <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>SUCCESS RATE</div>
-              <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#6366f1', margin: '0.35rem 0' }}>
+            <div className="crm-saas-card p-[1.15rem]">
+              <div className="text-[0.78rem] font-semibold text-muted">SUCCESS RATE</div>
+              <div className="text-[1.85rem] font-extrabold text-indigo-600 dark:text-indigo-400 my-1.5 tabular-nums">
                 {formSubmitLogs.length > 0
                   ? `${Math.round((formSubmitLogs.filter(l => l.status === 'success').length / formSubmitLogs.length) * 100)}%`
                   : '100%'}
               </div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+              <div className="text-[0.78rem] text-muted">
                 Form submit reliability index
               </div>
             </div>
           </div>
 
           {/* Submissions Table Card */}
-          <div style={{
-            borderRadius: '10px',
-            backgroundColor: 'var(--card-bg, #ffffff)',
-            border: '1px solid var(--border-color, #e2e8f0)',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
-            overflow: 'hidden'
-          }}>
-            <div style={{
-              padding: '0.9rem 1.25rem',
-              borderBottom: '1px solid var(--border-color, #e2e8f0)',
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '0.75rem',
-              backgroundColor: 'var(--card-bg-subtle, #f8fafc)'
-            }}>
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                padding: '0.35rem 0.65rem',
-                borderRadius: '6px',
-                border: '1px solid var(--border-color, #e2e8f0)',
-                backgroundColor: 'var(--card-bg, #ffffff)'
-              }}>
-                <Search size={14} color="var(--text-secondary)" />
+          <div className="crm-saas-card overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-solid border-line flex flex-wrap items-center justify-between gap-3 bg-raised">
+              <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-solid border-line bg-surface">
+                <Search size={14} className="text-muted shrink-0" />
                 <input
                   type="text"
                   placeholder="Search submit log by page, form, error..."
                   value={submitLogSearch}
                   onChange={(e) => setSubmitLogSearch(e.target.value)}
-                  style={{
-                    border: 'none',
-                    outline: 'none',
-                    background: 'transparent',
-                    fontSize: '0.8rem',
-                    color: 'var(--text-primary)',
-                    width: '240px'
-                  }}
+                  className="border-0 bg-transparent text-[0.8rem] text-ink w-[240px] focus:outline-none"
                 />
                 {submitLogSearch && (
                   <button
                     type="button"
                     onClick={() => setSubmitLogSearch('')}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', fontSize: '0.8rem' }}
+                    className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink text-[0.8rem] p-0"
                   >
                     ×
                   </button>
                 )}
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <div className="flex items-center gap-2 flex-wrap">
                 {/* Status filter */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <div className="flex items-center gap-1.5">
                   {[
                     { id: 'all', label: `All (${formSubmitLogs.length})` },
                     { id: 'errors', label: `Errors Only (${formSubmitLogs.filter(l => l.status === 'error').length})` },
@@ -3757,16 +3049,11 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
                       key={f.id}
                       type="button"
                       onClick={() => setSubmitLogFilter(f.id)}
-                      style={{
-                        padding: '0.25rem 0.65rem',
-                        borderRadius: '16px',
-                        fontSize: '0.74rem',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        border: submitLogFilter === f.id ? '2px solid #2563eb' : '1px solid var(--border-color, #e2e8f0)',
-                        backgroundColor: submitLogFilter === f.id ? 'rgba(37, 99, 235, 0.1)' : 'var(--card-bg, #ffffff)',
-                        color: submitLogFilter === f.id ? '#2563eb' : 'var(--text-secondary)'
-                      }}
+                      className={`px-2.5 py-1 rounded-full text-[0.74rem] font-bold cursor-pointer border-solid tabular-nums transition-colors ${
+                        submitLogFilter === f.id
+                          ? 'border-2 border-blue-600 bg-blue-500/10 text-blue-700 dark:text-blue-300'
+                          : 'border border-line bg-surface text-muted hover:bg-raised'
+                      }`}
                     >
                       {f.label}
                     </button>
@@ -3774,7 +3061,7 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
                 </div>
 
                 {/* Quick IST Date Presets */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                <div className="flex items-center gap-1">
                   {[
                     { id: 'all', label: 'All' },
                     { id: 'today', label: 'Today' },
@@ -3785,16 +3072,11 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
                       key={dp.id}
                       type="button"
                       onClick={() => setSubmitLogDatePreset(dp.id)}
-                      style={{
-                        padding: '0.25rem 0.5rem',
-                        borderRadius: '14px',
-                        fontSize: '0.72rem',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        border: submitLogDatePreset === dp.id ? '1.5px solid #059669' : '1px solid var(--border-color, #e2e8f0)',
-                        backgroundColor: submitLogDatePreset === dp.id ? 'rgba(5, 150, 105, 0.12)' : 'var(--card-bg, #ffffff)',
-                        color: submitLogDatePreset === dp.id ? '#059669' : 'var(--text-secondary)'
-                      }}
+                      className={`px-2 py-1 rounded-full text-[0.72rem] font-semibold cursor-pointer border-solid transition-colors ${
+                        submitLogDatePreset === dp.id
+                          ? 'border-[1.5px] border-emerald-600 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                          : 'border border-line bg-surface text-muted hover:bg-raised'
+                      }`}
                     >
                       {dp.label}
                     </button>
@@ -3817,16 +3099,7 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
                       table: 'attendance_regularization_requests'
                     });
                   }}
-                  style={{
-                    padding: '0.35rem 0.75rem',
-                    borderRadius: '6px',
-                    border: '1px solid #10b981',
-                    backgroundColor: 'rgba(16, 185, 129, 0.1)',
-                    color: '#059669',
-                    fontSize: '0.76rem',
-                    fontWeight: 700,
-                    cursor: 'pointer'
-                  }}
+                  className="px-3 py-1.5 rounded-lg border border-solid border-emerald-500 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-[0.76rem] font-bold cursor-pointer transition-colors"
                 >
                   + Simulate Test Submit
                 </button>
@@ -3835,19 +3108,7 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
                   <button
                     type="button"
                     onClick={() => clearFormSubmissionLogs()}
-                    style={{
-                      padding: '0.35rem 0.7rem',
-                      borderRadius: '6px',
-                      border: '1px solid var(--border-color, #e2e8f0)',
-                      backgroundColor: 'transparent',
-                      color: 'var(--text-secondary)',
-                      fontSize: '0.76rem',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.3rem'
-                    }}
+                    className="px-2.5 py-1.5 rounded-lg border border-solid border-line bg-transparent hover:bg-raised text-muted text-[0.76rem] font-semibold cursor-pointer inline-flex items-center gap-1 transition-colors"
                   >
                     <Trash2 size={12} /> Clear Log
                   </button>
@@ -3856,36 +3117,28 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
             </div>
 
             {/* Submissions List Table */}
-            <div style={{ maxHeight: 'calc(100vh - 360px)', minHeight: '340px', overflow: 'auto' }}>
+            <div className="min-w-0">
               {filteredFormSubmitLogs.length === 0 ? (
-                <div style={{ padding: '3rem 1.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-                  <CheckCircle2 size={36} color="#10b981" style={{ margin: '0 auto 0.75rem' }} />
-                  <div style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--text-primary)' }}>
+                <div className="py-12 px-6 text-center text-muted">
+                  <CheckCircle2 size={36} className="text-emerald-500 mx-auto mb-3" />
+                  <div className="font-bold text-base text-ink">
                     No Form Submissions In This Filter
                   </div>
-                  <div style={{ fontSize: '0.8rem', marginTop: '0.25rem' }}>
+                  <div className="text-[0.8rem] mt-1">
                     Form submits and button clicks across the CRM will be recorded here automatically.
                   </div>
                 </div>
               ) : (
-                <MobileTableView id="Settings/SystemStatusHealth-SubmitLogsTable">
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
+                <MasterDataTable id="Settings/SystemStatusHealth-SubmitLogsTable" label="Form submissions" key={JSON.stringify([submitLogSearch, submitLogFilter, submitLogDatePreset])}>
+                  <table className="w-full border-collapse text-[0.82rem]">
                     <thead>
-                      <tr style={{
-                        position: 'sticky',
-                        top: 0,
-                        zIndex: 10,
-                        backgroundColor: 'var(--card-bg, #ffffff)',
-                        boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)',
-                        textAlign: 'left',
-                        color: 'var(--text-secondary)'
-                      }}>
-                        <th style={{ padding: '0.65rem 0.85rem', width: '160px' }}>TIMESTAMP (IST)</th>
-                        <th style={{ padding: '0.65rem 0.85rem', width: '220px' }}>PAGE & SUB-PAGE / TAB</th>
-                        <th style={{ padding: '0.65rem 0.85rem', width: '200px' }}>FORM & SUBMIT BUTTON</th>
-                        <th style={{ padding: '0.65rem 0.85rem' }}>SUBMITTED FIELDS</th>
-                        <th style={{ padding: '0.65rem 0.85rem', width: '130px', textAlign: 'center' }}>OUTCOME STATUS</th>
-                        <th style={{ padding: '0.65rem 0.85rem', width: '220px' }}>ERROR / DIAGNOSTICS</th>
+                      <tr className="sticky top-0 z-10 bg-surface border-b border-solid border-line text-left text-muted">
+                        <th className="py-2.5 px-3.5 w-[160px] font-semibold">TIMESTAMP (IST)</th>
+                        <th className="py-2.5 px-3.5 w-[220px] font-semibold">PAGE & SUB-PAGE / TAB</th>
+                        <th className="py-2.5 px-3.5 w-[200px] font-semibold">FORM & SUBMIT BUTTON</th>
+                        <th className="py-2.5 px-3.5 font-semibold">SUBMITTED FIELDS</th>
+                        <th className="py-2.5 px-3.5 w-[130px] text-center font-semibold">OUTCOME STATUS</th>
+                        <th className="py-2.5 px-3.5 w-[220px] font-semibold">ERROR / DIAGNOSTICS</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -3894,61 +3147,43 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
                         return (
                           <tr
                             key={log.id}
-                            style={{
-                              borderBottom: '1px solid var(--border-color, #f1f5f9)',
-                              backgroundColor: isSuccess ? 'transparent' : 'rgba(239, 68, 68, 0.05)',
-                              transition: 'background-color 0.15s ease'
-                            }}
+                            className={`border-b border-solid border-line/60 transition-colors ${isSuccess ? 'hover:bg-raised/60' : 'bg-red-500/5'}`}
                           >
-                            <td style={{ padding: '0.75rem 0.85rem', verticalAlign: 'top', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                            <td className="py-3 px-3.5 align-top text-xs text-muted tabular-nums">
                               {log.timestamp}
                             </td>
 
-                            <td style={{ padding: '0.75rem 0.85rem', verticalAlign: 'top' }}>
-                              <div style={{ fontWeight: 800, fontSize: '0.84rem', color: isSuccess ? 'var(--text-primary)' : '#dc2626' }}>
+                            <td className="py-3 px-3.5 align-top">
+                              <div className={`font-extrabold text-[0.84rem] ${isSuccess ? 'text-ink' : 'text-red-600 dark:text-red-400'}`}>
                                 {log.page}
                               </div>
                               {log.tab && (
-                                <div style={{ fontSize: '0.72rem', color: '#6366f1', fontWeight: 600, marginTop: '0.15rem' }}>
+                                <div className="text-[0.72rem] text-indigo-600 dark:text-indigo-400 font-semibold mt-0.5">
                                   Tab: {log.tab}
                                 </div>
                               )}
-                              <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginTop: '0.1rem' }}>
+                              <div className="text-[0.7rem] text-muted mt-0.5">
                                 Module: {log.module}
                               </div>
                             </td>
 
-                            <td style={{ padding: '0.75rem 0.85rem', verticalAlign: 'top' }}>
-                              <div style={{ fontWeight: 700, fontSize: '0.8rem', color: 'var(--text-primary)' }}>
+                            <td className="py-3 px-3.5 align-top">
+                              <div className="font-bold text-[0.8rem] text-ink">
                                 {log.formName}
                               </div>
-                              <div style={{ marginTop: '0.25rem' }}>
-                                <span style={{
-                                  padding: '0.1rem 0.45rem',
-                                  borderRadius: '4px',
-                                  fontSize: '0.72rem',
-                                  fontWeight: 700,
-                                  backgroundColor: 'rgba(37, 99, 235, 0.1)',
-                                  color: '#2563eb'
-                                }}>
+                              <div className="mt-1">
+                                <span className="px-2 py-0.5 rounded text-[0.72rem] font-bold bg-blue-500/10 text-blue-700 dark:text-blue-300">
                                   [{log.buttonLabel}]
                                 </span>
                               </div>
                             </td>
 
-                            <td style={{ padding: '0.75rem 0.85rem', verticalAlign: 'top' }}>
-                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.25rem' }}>
+                            <td className="py-3 px-3.5 align-top">
+                              <div className="flex flex-wrap gap-1">
                                 {Array.isArray(log.fields) && log.fields.map(f => (
                                   <span
                                     key={f}
-                                    style={{
-                                      padding: '0.1rem 0.35rem',
-                                      borderRadius: '3px',
-                                      fontSize: '0.7rem',
-                                      fontFamily: 'monospace',
-                                      backgroundColor: 'var(--card-bg-subtle, #f1f5f9)',
-                                      color: 'var(--text-secondary)'
-                                    }}
+                                    className="px-1.5 py-0.5 rounded-[3px] text-[0.7rem] font-mono bg-raised text-muted"
                                   >
                                     {f}
                                   </span>
@@ -3956,45 +3191,25 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
                               </div>
                             </td>
 
-                            <td style={{ padding: '0.75rem 0.85rem', verticalAlign: 'top', textAlign: 'center' }}>
+                            <td className="py-3 px-3.5 align-top text-center">
                               {isSuccess ? (
-                                <span style={{
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '0.25rem',
-                                  padding: '0.2rem 0.55rem',
-                                  borderRadius: '12px',
-                                  fontSize: '0.72rem',
-                                  fontWeight: 800,
-                                  backgroundColor: 'rgba(16, 185, 129, 0.12)',
-                                  color: '#059669'
-                                }}>
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[0.72rem] font-extrabold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
                                   <CheckCircle2 size={12} /> SUCCESS
                                 </span>
                               ) : (
-                                <span style={{
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '0.25rem',
-                                  padding: '0.2rem 0.55rem',
-                                  borderRadius: '12px',
-                                  fontSize: '0.72rem',
-                                  fontWeight: 800,
-                                  backgroundColor: 'rgba(239, 68, 68, 0.12)',
-                                  color: '#dc2626'
-                                }}>
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[0.72rem] font-extrabold bg-red-500/15 text-red-700 dark:text-red-300 tabular-nums">
                                   <XCircle size={12} /> ERROR ({log.responseCode})
                                 </span>
                               )}
                             </td>
 
-                            <td style={{ padding: '0.75rem 0.85rem', verticalAlign: 'top' }}>
+                            <td className="py-3 px-3.5 align-top">
                               {log.error ? (
-                                <div style={{ fontSize: '0.74rem', color: '#dc2626', fontWeight: 600, wordBreak: 'break-word', fontFamily: 'monospace' }}>
+                                <div className="text-[0.74rem] text-red-600 dark:text-red-400 font-semibold break-words font-mono">
                                   {log.error}
                                 </div>
                               ) : (
-                                <span style={{ fontSize: '0.74rem', color: '#059669', fontWeight: 600 }}>
+                                <span className="text-[0.74rem] text-emerald-600 dark:text-emerald-400 font-semibold">
                                   Committed cleanly
                                 </span>
                               )}
@@ -4004,7 +3219,7 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
                       })}
                     </tbody>
                   </table>
-                </MobileTableView>
+                </MasterDataTable>
               )}
             </div>
           </div>
@@ -4019,56 +3234,36 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
       {activeTab === 'supabase' && (
         <div>
           {/* Top Supabase Project Meta Strip */}
-          <div style={{
-            padding: '1rem 1.25rem',
-            borderRadius: '10px',
-            backgroundColor: 'var(--card-bg, #ffffff)',
-            border: '1px solid var(--border-color, #e2e8f0)',
-            marginBottom: '1.25rem',
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '1rem'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <div style={{
-                width: '36px',
-                height: '36px',
-                borderRadius: '8px',
-                backgroundColor: 'rgba(37, 99, 235, 0.12)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: '#2563eb'
-              }}>
+          <div className="crm-saas-card px-5 py-4 mb-5 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-lg bg-blue-500/15 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
                 <Database size={20} />
               </div>
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <span style={{ fontWeight: 800, fontSize: '1.05rem', color: 'var(--text-primary)' }}>
+                <div className="flex items-center gap-2">
+                  <span className="font-extrabold text-[1.05rem] text-ink">
                     Supabase Project: {supaUsage?.projectRef || 'Configured'}
                   </span>
-                  <span style={{ padding: '0.1rem 0.4rem', borderRadius: '4px', fontSize: '0.7rem', fontWeight: 800, backgroundColor: '#10b981', color: '#fff' }}>
+                  <span className="px-1.5 py-0.5 rounded text-[0.7rem] font-extrabold bg-emerald-600 text-white">
                     ONLINE
                   </span>
                 </div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                <div className="text-[0.8rem] text-muted">
                   Endpoint: {supaUsage?.endpoint || 'Connecting...'}
                 </div>
               </div>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>POSTGREST LATENCY</div>
-                <div style={{ fontWeight: 800, fontSize: '0.95rem', color: components.db_connection.latency < 500 ? '#10b981' : '#f59e0b' }}>
+            <div className="flex items-center gap-5">
+              <div className="text-right">
+                <div className="text-xs text-muted">POSTGREST LATENCY</div>
+                <div className={`font-extrabold text-[0.95rem] tabular-nums ${components.db_connection.latency < 500 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
                   {components.db_connection.latency ? `${components.db_connection.latency} ms` : 'Measuring...'}
                 </div>
               </div>
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>SERVICE ROLE AUTH</div>
-                <div style={{ fontWeight: 800, fontSize: '0.95rem', color: '#10b981' }}>
+              <div className="text-right">
+                <div className="text-xs text-muted">SERVICE ROLE AUTH</div>
+                <div className="font-extrabold text-[0.95rem] text-emerald-600 dark:text-emerald-400">
                   ACTIVE (ADMIN)
                 </div>
               </div>
@@ -4076,144 +3271,97 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
           </div>
 
           {/* 4 Supabase Usage KPI Cards */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-            gap: '1rem',
-            marginBottom: '1.5rem'
-          }}>
+          <div className="grid gap-4 mb-6 grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))]">
             {/* Database Row Volume */}
-            <div style={{
-              padding: '1.25rem',
-              borderRadius: '10px',
-              backgroundColor: 'var(--card-bg, #ffffff)',
-              border: '1px solid var(--border-color, #e2e8f0)',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-secondary)', fontSize: '0.82rem', fontWeight: 600 }}>
-                <Database size={16} color="#2563eb" />
+            <div className="crm-saas-card p-5">
+              <div className="flex items-center gap-2 text-muted text-[0.82rem] font-semibold">
+                <Database size={16} className="text-blue-600 dark:text-blue-400" />
                 <span>DATABASE TOTAL ROWS</span>
               </div>
-              <div style={{ fontSize: '2.1rem', fontWeight: 800, color: '#2563eb', margin: '0.4rem 0' }}>
+              <div className="text-[2.1rem] font-extrabold text-blue-600 dark:text-blue-400 my-1.5 tabular-nums">
                 {supaUsage?.databaseBreakdown?.totalIndexedRows ? supaUsage.databaseBreakdown.totalIndexedRows.toLocaleString() : '0'}
               </div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+              <div className="text-[0.8rem] text-muted">
                 Indexed records across core operational tables
               </div>
             </div>
 
             {/* Storage Buckets MB */}
-            <div style={{
-              padding: '1.25rem',
-              borderRadius: '10px',
-              backgroundColor: 'var(--card-bg, #ffffff)',
-              border: '1px solid var(--border-color, #e2e8f0)',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-secondary)', fontSize: '0.82rem', fontWeight: 600 }}>
-                <FolderArchive size={16} color="#059669" />
+            <div className="crm-saas-card p-5">
+              <div className="flex items-center gap-2 text-muted text-[0.82rem] font-semibold">
+                <FolderArchive size={16} className="text-emerald-600 dark:text-emerald-400" />
                 <span>STORAGE BUCKETS USAGE</span>
               </div>
-              <div style={{ fontSize: '2.1rem', fontWeight: 800, color: '#059669', margin: '0.4rem 0' }}>
+              <div className="text-[2.1rem] font-extrabold text-emerald-600 dark:text-emerald-400 my-1.5 tabular-nums">
                 {supaUsage?.storageUsage?.totalMb || 0} MB
               </div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+              <div className="text-[0.8rem] text-muted tabular-nums">
                 {supaUsage?.storageUsage?.totalFiles || 0} files in {supaUsage?.storageUsage?.totalBuckets || 0} buckets
               </div>
             </div>
 
             {/* Auth Users */}
-            <div style={{
-              padding: '1.25rem',
-              borderRadius: '10px',
-              backgroundColor: 'var(--card-bg, #ffffff)',
-              border: '1px solid var(--border-color, #e2e8f0)',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-secondary)', fontSize: '0.82rem', fontWeight: 600 }}>
-                <Users size={16} color="#7c3aed" />
+            <div className="crm-saas-card p-5">
+              <div className="flex items-center gap-2 text-muted text-[0.82rem] font-semibold">
+                <Users size={16} className="text-violet-600 dark:text-violet-400" />
                 <span>AUTH USERS REGISTERED</span>
               </div>
-              <div style={{ fontSize: '2.1rem', fontWeight: 800, color: '#7c3aed', margin: '0.4rem 0' }}>
+              <div className="text-[2.1rem] font-extrabold text-violet-600 dark:text-violet-400 my-1.5 tabular-nums">
                 {supaUsage?.authUsers?.totalAccounts || 0}
               </div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+              <div className="text-[0.8rem] text-muted tabular-nums">
                 {supaUsage?.authUsers?.active24h || 0} employees active in last 24 hours
               </div>
             </div>
 
             {/* Total Audit Events */}
-            <div style={{
-              padding: '1.25rem',
-              borderRadius: '10px',
-              backgroundColor: 'var(--card-bg, #ffffff)',
-              border: '1px solid var(--border-color, #e2e8f0)',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-secondary)', fontSize: '0.82rem', fontWeight: 600 }}>
-                <ShieldCheck size={16} color="#d97706" />
+            <div className="crm-saas-card p-5">
+              <div className="flex items-center gap-2 text-muted text-[0.82rem] font-semibold">
+                <ShieldCheck size={16} className="text-amber-600 dark:text-amber-400" />
                 <span>AUDIT TRAIL EVENTS</span>
               </div>
-              <div style={{ fontSize: '2.1rem', fontWeight: 800, color: '#d97706', margin: '0.4rem 0' }}>
+              <div className="text-[2.1rem] font-extrabold text-amber-600 dark:text-amber-400 my-1.5 tabular-nums">
                 {sChecks?.sessionsSecurityDoctor?.auditLogsToday ? sChecks.sessionsSecurityDoctor.auditLogsToday.toLocaleString() : '45,500+'}
               </div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+              <div className="text-[0.8rem] text-muted">
                 Recorded user changes & security events
               </div>
             </div>
           </div>
 
           {/* Middle Two-Column Grid: Storage Buckets & Table Volumes */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))',
-            gap: '1.25rem',
-            marginBottom: '1.5rem'
-          }}>
+          <div className="grid gap-5 mb-6 grid-cols-[repeat(auto-fit,minmax(min(100%,420px),1fr))]">
             {/* Storage Buckets List */}
-            <div style={{
-              padding: '1.25rem',
-              borderRadius: '10px',
-              backgroundColor: 'var(--card-bg, #ffffff)',
-              border: '1px solid var(--border-color, #e2e8f0)'
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-                <div style={{ fontWeight: 800, fontSize: '0.98rem', color: 'var(--text-primary)' }}>
+            <div className="crm-saas-card p-5">
+              <div className="flex justify-between items-center mb-4">
+                <div className="font-extrabold text-[0.98rem] text-ink">
                   📦 Supabase Storage Buckets Breakdown
                 </div>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                <span className="text-[0.78rem] text-muted tabular-nums">
                   Total: {supaUsage?.storageUsage?.totalBuckets || 0} Buckets
                 </span>
               </div>
 
               {supaUsage?.storageUsage?.buckets && supaUsage.storageUsage.buckets.length > 0 ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                <div className="flex flex-col gap-2.5">
                   {supaUsage.storageUsage.buckets.map(b => (
                     <div
                       key={b.name}
-                      style={{
-                        padding: '0.75rem 1rem',
-                        borderRadius: '6px',
-                        border: '1px solid var(--border-color, #f1f5f9)',
-                        backgroundColor: 'var(--card-bg, #f8fafc)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between'
-                      }}
+                      className="px-4 py-3 rounded-lg border border-solid border-line bg-raised flex items-center justify-between"
                     >
                       <div>
-                        <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-primary)' }}>
+                        <div className="font-bold text-[0.88rem] text-ink">
                           📁 {b.name}
                         </div>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                        <div className="text-xs text-muted">
                           {b.public ? 'Public Access' : 'Private RLS Protected'}
                         </div>
                       </div>
-                      <div style={{ textAlign: 'right' }}>
-                        <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#059669' }}>
+                      <div className="text-right tabular-nums">
+                        <div className="font-bold text-[0.88rem] text-emerald-600 dark:text-emerald-400">
                           {b.mb} MB
                         </div>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                        <div className="text-xs text-muted">
                           {b.filesCount} file{b.filesCount === 1 ? '' : 's'}
                         </div>
                       </div>
@@ -4221,61 +3369,49 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
                   ))}
                 </div>
               ) : (
-                <div style={{ padding: '1rem', textAlign: 'center', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
+                <div className="p-4 text-center text-muted text-[0.85rem]">
                   No storage buckets detected or scan pending.
                 </div>
               )}
             </div>
 
             {/* Database Table Volume Distribution */}
-            <div style={{
-              padding: '1.25rem',
-              borderRadius: '10px',
-              backgroundColor: 'var(--card-bg, #ffffff)',
-              border: '1px solid var(--border-color, #e2e8f0)'
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-                <div style={{ fontWeight: 800, fontSize: '0.98rem', color: 'var(--text-primary)' }}>
+            <div className="crm-saas-card p-5">
+              <div className="flex justify-between items-center mb-4">
+                <div className="font-extrabold text-[0.98rem] text-ink">
                   📊 Database Table-by-Table Volume Meter
                 </div>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                <span className="text-[0.78rem] text-muted tabular-nums">
                   {(supaUsage?.databaseBreakdown?.totalIndexedRows || 0).toLocaleString()} Total Rows
                 </span>
               </div>
 
               {supaUsage?.databaseBreakdown?.tables && supaUsage.databaseBreakdown.tables.length > 0 ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                <div className="flex flex-col gap-3">
                   {supaUsage.databaseBreakdown.tables.map(tbl => {
                     const total = supaUsage.databaseBreakdown.totalIndexedRows || 1;
                     const percent = Math.min(100, Math.round((tbl.count / total) * 100));
 
                     return (
                       <div key={tbl.table}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', marginBottom: '0.25rem' }}>
-                          <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{tbl.label} ({tbl.table})</span>
-                          <span style={{ fontWeight: 700, color: 'var(--text-secondary)' }}>
+                        <div className="flex justify-between text-[0.8rem] mb-1">
+                          <span className="font-semibold text-ink">{tbl.label} ({tbl.table})</span>
+                          <span className="font-bold text-muted tabular-nums">
                             {tbl.count.toLocaleString()} rows ({percent}%)
                           </span>
                         </div>
-                        <div style={{
-                          height: '7px',
-                          borderRadius: '4px',
-                          backgroundColor: 'var(--border-color, #e2e8f0)',
-                          overflow: 'hidden'
-                        }}>
-                          <div style={{
-                            width: `${Math.max(2, percent)}%`,
-                            height: '100%',
-                            backgroundColor: percent > 40 ? '#2563eb' : percent > 15 ? '#3b82f6' : '#60a5fa',
-                            borderRadius: '4px'
-                          }} />
+                        <div className="h-[7px] rounded bg-line overflow-hidden">
+                          <div
+                            className={`h-full rounded ${percent > 40 ? 'bg-blue-600' : percent > 15 ? 'bg-blue-500' : 'bg-blue-400'}`}
+                            style={{ width: `${Math.max(2, percent)}%` }}
+                          />
                         </div>
                       </div>
                     );
                   })}
                 </div>
               ) : (
-                <div style={{ padding: '1rem', textAlign: 'center', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
+                <div className="p-4 text-center text-muted text-[0.85rem]">
                   Calculating table row distributions...
                 </div>
               )}
@@ -4283,66 +3419,36 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
           </div>
 
           {/* LIVE SUPABASE ACTIVITY & AUDIT LOGS EXPLORER */}
-          <div style={{
-            padding: '1.25rem 1.5rem',
-            borderRadius: '10px',
-            backgroundColor: 'var(--card-bg, #ffffff)',
-            border: '1px solid var(--border-color, #e2e8f0)',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
-          }}>
-            <div style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '1rem',
-              marginBottom: '1rem',
-              paddingBottom: '0.75rem',
-              borderBottom: '1px solid var(--border-color, #e2e8f0)'
-            }}>
+          <div className="crm-saas-card px-6 py-5">
+            <div className="flex flex-wrap items-center justify-between gap-4 mb-4 pb-3 border-b border-solid border-line">
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <ShieldCheck size={20} color="#2563eb" />
-                  <h3 style={{ fontSize: '1.15rem', fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>
+                <div className="flex items-center gap-2">
+                  <ShieldCheck size={20} className="text-blue-600 dark:text-blue-400" />
+                  <h3 className="text-[1.15rem] font-extrabold m-0 text-ink">
                     Live Supabase Activity & Audit Logs Explorer
                   </h3>
                 </div>
-                <p style={{ margin: '0.2rem 0 0', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                <p className="mt-1 mb-0 text-[0.8rem] text-muted">
                   Real-time events stream directly from Supabase database with employee attribution and IST timestamps.
                 </p>
               </div>
 
               {/* Search & Filter Controls */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  padding: '0.35rem 0.65rem',
-                  borderRadius: '6px',
-                  border: '1px solid var(--border-color, #e2e8f0)',
-                  backgroundColor: 'var(--card-bg, #ffffff)'
-                }}>
-                  <Search size={14} color="var(--text-secondary)" />
+              <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-solid border-line bg-surface">
+                  <Search size={14} className="text-muted shrink-0" />
                   <input
                     type="text"
                     placeholder="Search logs or employee..."
                     value={supabaseLogSearch}
                     onChange={(e) => setSupabaseLogSearch(e.target.value)}
-                    style={{
-                      border: 'none',
-                      outline: 'none',
-                      background: 'transparent',
-                      fontSize: '0.8rem',
-                      color: 'var(--text-primary)',
-                      width: '170px'
-                    }}
+                    className="border-0 bg-transparent text-[0.8rem] text-ink w-[170px] focus:outline-none"
                   />
                   {supabaseLogSearch && (
                     <button
                       type="button"
                       onClick={() => setSupabaseLogSearch('')}
-                      style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', fontSize: '0.8rem' }}
+                      className="bg-transparent border-0 cursor-pointer text-muted hover:text-ink text-[0.8rem] p-0"
                     >
                       ×
                     </button>
@@ -4350,8 +3456,8 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
                 </div>
 
                 {/* Date Presets (Strict IST) */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}>
+                <div className="flex items-center gap-1 flex-wrap">
+                  <span className="text-xs font-bold text-muted inline-flex items-center gap-0.5">
                     <Calendar size={13} />
                   </span>
                   {[
@@ -4365,16 +3471,11 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
                       key={dp.id}
                       type="button"
                       onClick={() => setSupabaseDatePreset(dp.id)}
-                      style={{
-                        padding: '0.25rem 0.55rem',
-                        borderRadius: '16px',
-                        fontSize: '0.74rem',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        border: supabaseDatePreset === dp.id ? '1.5px solid #059669' : '1px solid var(--border-color, #e2e8f0)',
-                        backgroundColor: supabaseDatePreset === dp.id ? 'rgba(5, 150, 105, 0.12)' : 'var(--card-bg, #ffffff)',
-                        color: supabaseDatePreset === dp.id ? '#059669' : 'var(--text-secondary)'
-                      }}
+                      className={`px-2 py-1 rounded-full text-[0.74rem] font-semibold cursor-pointer border-solid transition-colors ${
+                        supabaseDatePreset === dp.id
+                          ? 'border-[1.5px] border-emerald-600 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                          : 'border border-line bg-surface text-muted hover:bg-raised'
+                      }`}
                     >
                       {dp.label}
                     </button>
@@ -4387,16 +3488,11 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
                     key={f}
                     type="button"
                     onClick={() => setSupabaseLogFilter(f)}
-                    style={{
-                      padding: '0.35rem 0.75rem',
-                      borderRadius: '20px',
-                      fontSize: '0.78rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      border: supabaseLogFilter === f ? '2px solid #2563eb' : '1px solid var(--border-color, #e2e8f0)',
-                      backgroundColor: supabaseLogFilter === f ? 'rgba(37, 99, 235, 0.1)' : 'var(--card-bg, #ffffff)',
-                      color: supabaseLogFilter === f ? '#2563eb' : 'var(--text-primary)'
-                    }}
+                    className={`px-3 py-1.5 rounded-full text-[0.78rem] font-bold cursor-pointer border-solid transition-colors ${
+                      supabaseLogFilter === f
+                        ? 'border-2 border-blue-600 bg-blue-500/10 text-blue-700 dark:text-blue-300'
+                        : 'border border-line bg-surface text-ink hover:bg-raised'
+                    }`}
                   >
                     {f === 'all' ? 'All Logs' : f === 'stage' ? 'Stage Changes' : f === 'note' ? 'Notes' : 'Deletes'}
                   </button>
@@ -4406,15 +3502,16 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
 
             {/* Logs Table */}
             {filteredSupabaseLogs.length > 0 ? (
-              <div style={{ maxHeight: '420px', overflowY: 'auto' }}>
-                <MobileTableView id="Settings/SystemStatusHealth-1"><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
+              <div className="min-w-0">
+                <MasterDataTable id="Settings/SystemStatusHealth-1" label="Database activity" maxHeight="420px" key={JSON.stringify([supabaseLogSearch, supabaseLogFilter, supabaseDatePreset])}>
+                  <table className="w-full border-collapse text-sm">
                   <thead>
-                    <tr style={{ borderBottom: '2px solid var(--border-color, #e2e8f0)', textAlign: 'left', color: 'var(--text-secondary)' }}>
-                      <th style={{ padding: '0.6rem 0.75rem', width: '190px' }}>TIMESTAMP (IST)</th>
-                      <th style={{ padding: '0.6rem 0.75rem', width: '180px' }}>EMPLOYEE / USER</th>
-                      <th style={{ padding: '0.6rem 0.75rem', width: '150px' }}>ACTION</th>
-                      <th style={{ padding: '0.6rem 0.75rem' }}>TARGET / ACTIVITY DETAILS</th>
-                      <th style={{ padding: '0.6rem 0.75rem', width: '130px' }}>SOURCE / IP</th>
+                    <tr className="border-b-2 border-solid border-line text-left text-muted">
+                      <th className="py-2.5 px-3 w-[190px] font-semibold">TIMESTAMP (IST)</th>
+                      <th className="py-2.5 px-3 w-[180px] font-semibold">EMPLOYEE / USER</th>
+                      <th className="py-2.5 px-3 w-[150px] font-semibold">ACTION</th>
+                      <th className="py-2.5 px-3 font-semibold">TARGET / ACTIVITY DETAILS</th>
+                      <th className="py-2.5 px-3 w-[130px] font-semibold">SOURCE / IP</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -4426,43 +3523,41 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
                       return (
                         <tr
                           key={log.id}
-                          style={{
-                            borderBottom: '1px solid var(--border-color, #f1f5f9)',
-                            transition: 'background-color 0.15s ease'
-                          }}
+                          className="border-b border-solid border-line/60 hover:bg-raised/60 transition-colors"
                         >
-                          <td style={{ padding: '0.65rem 0.75rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+                          <td className="py-2.5 px-3 text-muted whitespace-nowrap tabular-nums">
                             {formatISTTimestamp(log.created_at)}
                           </td>
-                          <td style={{ padding: '0.65rem 0.75rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                          <td className="py-2.5 px-3 font-semibold text-ink">
                             {log.emp_name || log.email || 'System'}
                           </td>
-                          <td style={{ padding: '0.65rem 0.75rem' }}>
-                            <span style={{
-                              padding: '0.15rem 0.5rem',
-                              borderRadius: '4px',
-                              fontSize: '0.72rem',
-                              fontWeight: 700,
-                              backgroundColor: isDelete ? 'rgba(239, 68, 68, 0.12)' : isStage ? 'rgba(37, 99, 235, 0.12)' : isNote ? 'rgba(16, 185, 129, 0.12)' : 'rgba(100, 116, 139, 0.12)',
-                              color: isDelete ? '#dc2626' : isStage ? '#2563eb' : isNote ? '#059669' : '#475569'
-                            }}>
+                          <td className="py-2.5 px-3">
+                            <span className={`px-2 py-0.5 rounded text-[0.72rem] font-bold ${
+                              isDelete
+                                ? 'bg-red-500/15 text-red-700 dark:text-red-300'
+                                : isStage
+                                  ? 'bg-blue-500/15 text-blue-700 dark:text-blue-300'
+                                  : isNote
+                                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                    : 'bg-slate-500/15 text-muted'
+                            }`}>
                               {log.action}
                             </span>
                           </td>
-                          <td style={{ padding: '0.65rem 0.75rem', color: 'var(--text-primary)', wordBreak: 'break-word', lineHeight: 1.4 }}>
+                          <td className="py-2.5 px-3 text-ink break-words leading-snug">
                             {log.target}
                           </td>
-                          <td style={{ padding: '0.65rem 0.75rem', color: 'var(--text-secondary)', fontSize: '0.75rem' }}>
+                          <td className="py-2.5 px-3 text-muted text-xs tabular-nums">
                             {log.ip_address || 'Web App'}
                           </td>
                         </tr>
                       );
                     })}
                   </tbody>
-                </table></MobileTableView>
+                </table></MasterDataTable>
               </div>
             ) : (
-              <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
+              <div className="p-8 text-center text-muted text-[0.85rem]">
                 No audit logs match the current search or filter criteria.
               </div>
             )}
@@ -4475,86 +3570,61 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
       {/* ========================================================================= */}
       {activeTab === 'leads' && (
         <div>
-          <div style={{ marginBottom: '1.25rem' }}>
-            <h3 style={{ fontSize: '1.15rem', fontWeight: 800, margin: '0 0 0.25rem', color: 'var(--text-primary)' }}>
+          <div className="mb-5">
+            <h3 className="text-[1.15rem] font-extrabold mt-0 mb-1 text-ink">
               🎯 Lead Pipeline & Data Quality Diagnostics
             </h3>
-            <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+            <p className="m-0 text-[0.85rem] text-muted">
               Continuous audit of lead distribution, unassigned bottlenecks, stale records, and lead note activity.
             </p>
           </div>
 
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-            gap: '1rem',
-            marginBottom: '1.5rem'
-          }}>
+          <div className="grid gap-4 mb-6 grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))]">
             {/* Total Leads Card */}
-            <div style={{
-              padding: '1.25rem',
-              borderRadius: '8px',
-              backgroundColor: 'var(--card-bg, #ffffff)',
-              border: '1px solid var(--border-color, #e2e8f0)'
-            }}>
-              <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>TOTAL REPOSITORY LEADS</div>
-              <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0.4rem 0' }}>
+            <div className="crm-saas-card p-5">
+              <div className="text-[0.82rem] font-semibold text-muted">TOTAL REPOSITORY LEADS</div>
+              <div className="text-[2rem] font-extrabold text-ink my-1.5 tabular-nums">
                 {sChecks?.leadsDoctor?.totalLeads ? sChecks.leadsDoctor.totalLeads.toLocaleString() : '...'}
               </div>
-              <div style={{ fontSize: '0.8rem', color: '#059669', fontWeight: 600 }}>
+              <div className="text-[0.8rem] text-emerald-600 dark:text-emerald-400 font-semibold tabular-nums">
                 +{sChecks?.leadsDoctor?.leadsToday || 0} leads added today (IST)
               </div>
             </div>
 
             {/* Unassigned Leads Alert Card */}
-            <div style={{
-              padding: '1.25rem',
-              borderRadius: '8px',
-              backgroundColor: (sChecks?.leadsDoctor?.unassignedLeads || 0) > 50 ? 'rgba(239, 68, 68, 0.05)' : 'var(--card-bg, #ffffff)',
-              border: `1px solid ${(sChecks?.leadsDoctor?.unassignedLeads || 0) > 50 ? '#ef4444' : 'var(--border-color, #e2e8f0)'}`
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>UNASSIGNED LEADS (NO OWNER)</span>
+            <div className={`crm-saas-card p-5 ${(sChecks?.leadsDoctor?.unassignedLeads || 0) > 50 ? 'bg-red-500/5 border-red-500!' : ''}`}>
+              <div className="flex justify-between items-center">
+                <span className="text-[0.82rem] font-semibold text-muted">UNASSIGNED LEADS (NO OWNER)</span>
                 {(sChecks?.leadsDoctor?.unassignedLeads || 0) > 50 && (
-                  <span style={{ padding: '0.15rem 0.45rem', borderRadius: '4px', fontSize: '0.7rem', fontWeight: 800, backgroundColor: '#ef4444', color: '#fff' }}>ATTENTION</span>
+                  <span className="px-2 py-0.5 rounded text-[0.7rem] font-extrabold bg-red-600 text-white">ATTENTION</span>
                 )}
               </div>
-              <div style={{ fontSize: '2rem', fontWeight: 800, color: (sChecks?.leadsDoctor?.unassignedLeads || 0) > 50 ? '#dc2626' : 'var(--text-primary)', margin: '0.4rem 0' }}>
+              <div className={`text-[2rem] font-extrabold my-1.5 tabular-nums ${(sChecks?.leadsDoctor?.unassignedLeads || 0) > 50 ? 'text-red-600 dark:text-red-400' : 'text-ink'}`}>
                 {sChecks?.leadsDoctor?.unassignedLeads ? sChecks.leadsDoctor.unassignedLeads.toLocaleString() : '0'}
               </div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+              <div className="text-[0.8rem] text-muted">
                 {(sChecks?.leadsDoctor?.unassignedLeads || 0) > 0 ? 'Requires auto-distribution to sales agents' : 'All leads properly distributed'}
               </div>
             </div>
 
             {/* Stale Leads Card */}
-            <div style={{
-              padding: '1.25rem',
-              borderRadius: '8px',
-              backgroundColor: 'var(--card-bg, #ffffff)',
-              border: '1px solid var(--border-color, #e2e8f0)'
-            }}>
-              <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>STALE LEADS (&gt;14 DAYS NO TOUCH)</div>
-              <div style={{ fontSize: '2rem', fontWeight: 800, color: (sChecks?.leadsDoctor?.staleLeads || 0) > 500 ? '#d97706' : 'var(--text-primary)', margin: '0.4rem 0' }}>
+            <div className="crm-saas-card p-5">
+              <div className="text-[0.82rem] font-semibold text-muted">STALE LEADS (&gt;14 DAYS NO TOUCH)</div>
+              <div className={`text-[2rem] font-extrabold my-1.5 tabular-nums ${(sChecks?.leadsDoctor?.staleLeads || 0) > 500 ? 'text-amber-600 dark:text-amber-400' : 'text-ink'}`}>
                 {sChecks?.leadsDoctor?.staleLeads ? sChecks.leadsDoctor.staleLeads.toLocaleString() : '0'}
               </div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+              <div className="text-[0.8rem] text-muted">
                 Untouched in follow-up pipeline
               </div>
             </div>
 
             {/* Freshness Card */}
-            <div style={{
-              padding: '1.25rem',
-              borderRadius: '8px',
-              backgroundColor: 'var(--card-bg, #ffffff)',
-              border: '1px solid var(--border-color, #e2e8f0)'
-            }}>
-              <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>LATEST LEAD INFLOW</div>
-              <div style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0.6rem 0' }}>
+            <div className="crm-saas-card p-5">
+              <div className="text-[0.82rem] font-semibold text-muted">LATEST LEAD INFLOW</div>
+              <div className="text-base font-bold text-ink my-2.5 tabular-nums">
                 {sChecks?.leadsDoctor?.latestLeadCreated ? formatISTTimestamp(new Date(sChecks.leadsDoctor.latestLeadCreated)) : 'N/A'}
               </div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+              <div className="text-[0.8rem] text-muted tabular-nums">
                 Notes table latency: {components.notes_table.latency ? `${components.notes_table.latency}ms` : 'OK'}
               </div>
             </div>
@@ -4567,89 +3637,55 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
       {/* ========================================================================= */}
       {activeTab === 'telephony' && (
         <div>
-          <div style={{ marginBottom: '1.25rem' }}>
-            <h3 style={{ fontSize: '1.15rem', fontWeight: 800, margin: '0 0 0.25rem', color: 'var(--text-primary)' }}>
+          <div className="mb-5">
+            <h3 className="text-[1.15rem] font-extrabold mt-0 mb-1 text-ink">
               📞 Calling & Telephony Health Doctor
             </h3>
-            <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+            <p className="m-0 text-[0.85rem] text-muted">
               Real-time monitoring of Plivo Softphone API, WebRTC audio hardware, SIP endpoints, and live call sessions.
             </p>
           </div>
 
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-            gap: '1rem',
-            marginBottom: '1.5rem'
-          }}>
-            <div style={{
-              padding: '1.25rem',
-              borderRadius: '8px',
-              backgroundColor: 'var(--card-bg, #ffffff)',
-              border: '1px solid var(--border-color, #e2e8f0)'
-            }}>
-              <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>CALLS LOGGED TODAY</div>
-              <div style={{ fontSize: '2rem', fontWeight: 800, color: '#2563eb', margin: '0.4rem 0' }}>
+          <div className="grid gap-4 mb-6 grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))]">
+            <div className="crm-saas-card p-5">
+              <div className="text-[0.82rem] font-semibold text-muted">CALLS LOGGED TODAY</div>
+              <div className="text-[2rem] font-extrabold text-blue-600 dark:text-blue-400 my-1.5 tabular-nums">
                 {sChecks?.telephonyDoctor?.callsToday || 0}
               </div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+              <div className="text-[0.8rem] text-muted">
                 Across all softphone agents
               </div>
             </div>
 
-            <div style={{
-              padding: '1.25rem',
-              borderRadius: '8px',
-              backgroundColor: (sChecks?.telephonyDoctor?.failedCallsToday || 0) > 5 ? 'rgba(239, 68, 68, 0.05)' : 'var(--card-bg, #ffffff)',
-              border: `1px solid ${(sChecks?.telephonyDoctor?.failedCallsToday || 0) > 5 ? '#ef4444' : 'var(--border-color, #e2e8f0)'}`
-            }}>
-              <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>FAILED / DROPPED CALLS TODAY</div>
-              <div style={{ fontSize: '2rem', fontWeight: 800, color: (sChecks?.telephonyDoctor?.failedCallsToday || 0) > 5 ? '#dc2626' : 'var(--text-primary)', margin: '0.4rem 0' }}>
+            <div className={`crm-saas-card p-5 ${(sChecks?.telephonyDoctor?.failedCallsToday || 0) > 5 ? 'bg-red-500/5 border-red-500!' : ''}`}>
+              <div className="text-[0.82rem] font-semibold text-muted">FAILED / DROPPED CALLS TODAY</div>
+              <div className={`text-[2rem] font-extrabold my-1.5 tabular-nums ${(sChecks?.telephonyDoctor?.failedCallsToday || 0) > 5 ? 'text-red-600 dark:text-red-400' : 'text-ink'}`}>
                 {sChecks?.telephonyDoctor?.failedCallsToday || 0}
               </div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+              <div className="text-[0.8rem] text-muted">
                 Busy, Rejected, or No-Answer calls
               </div>
             </div>
 
-            <div style={{
-              padding: '1.25rem',
-              borderRadius: '8px',
-              backgroundColor: 'var(--card-bg, #ffffff)',
-              border: '1px solid var(--border-color, #e2e8f0)'
-            }}>
-              <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>REGISTERED CALL AGENTS</div>
-              <div style={{ fontSize: '2rem', fontWeight: 800, color: '#059669', margin: '0.4rem 0' }}>
+            <div className="crm-saas-card p-5">
+              <div className="text-[0.82rem] font-semibold text-muted">REGISTERED CALL AGENTS</div>
+              <div className="text-[2rem] font-extrabold text-emerald-600 dark:text-emerald-400 my-1.5 tabular-nums">
                 {sChecks?.telephonyDoctor?.totalRegisteredAgents || 0}
               </div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+              <div className="text-[0.8rem] text-muted">
                 Configured in Plivo Call Registry
               </div>
             </div>
 
-            <div style={{
-              padding: '1.25rem',
-              borderRadius: '8px',
-              backgroundColor: components.microphone_permission.status === 'error' ? 'rgba(239, 68, 68, 0.05)' : 'var(--card-bg, #ffffff)',
-              border: `1px solid ${components.microphone_permission.status === 'error' ? '#ef4444' : 'var(--border-color, #e2e8f0)'}`
-            }}>
-              <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>BROWSER MICROPHONE STATUS</div>
-              <div style={{ fontSize: '1.2rem', fontWeight: 800, color: components.microphone_permission.status === 'operational' ? '#059669' : '#dc2626', margin: '0.6rem 0' }}>
+            <div className={`crm-saas-card p-5 ${components.microphone_permission.status === 'error' ? 'bg-red-500/5 border-red-500!' : ''}`}>
+              <div className="text-[0.82rem] font-semibold text-muted">BROWSER MICROPHONE STATUS</div>
+              <div className={`text-[1.2rem] font-extrabold my-2.5 ${components.microphone_permission.status === 'operational' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
                 {components.microphone_permission.status === 'operational' ? 'GRANTED & READY' : 'PERMISSION BLOCKED'}
               </div>
               <button
                 type="button"
                 onClick={handleRequestMic}
-                style={{
-                  padding: '0.3rem 0.6rem',
-                  borderRadius: '4px',
-                  backgroundColor: '#2563eb',
-                  color: '#fff',
-                  border: 'none',
-                  fontSize: '0.75rem',
-                  fontWeight: 600,
-                  cursor: 'pointer'
-                }}
+                className="crm-saas-btn-primary px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
               >
                 Re-test Hardware Mic
               </button>
@@ -4663,77 +3699,52 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
       {/* ========================================================================= */}
       {activeTab === 'workforce' && (
         <div>
-          <div style={{ marginBottom: '1.25rem' }}>
-            <h3 style={{ fontSize: '1.15rem', fontWeight: 800, margin: '0 0 0.25rem', color: 'var(--text-primary)' }}>
+          <div className="mb-5">
+            <h3 className="text-[1.15rem] font-extrabold mt-0 mb-1 text-ink">
               👥 Attendance, Sessions & Workforce Diagnostics
             </h3>
-            <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+            <p className="m-0 text-[0.85rem] text-muted">
               Auditing employee presence, unclosed shifts, pending regularizations, and active browser sessions.
             </p>
           </div>
 
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-            gap: '1rem',
-            marginBottom: '1.5rem'
-          }}>
-            <div style={{
-              padding: '1.25rem',
-              borderRadius: '8px',
-              backgroundColor: 'var(--card-bg, #ffffff)',
-              border: '1px solid var(--border-color, #e2e8f0)'
-            }}>
-              <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>PUNCHED IN TODAY (IST)</div>
-              <div style={{ fontSize: '2rem', fontWeight: 800, color: '#059669', margin: '0.4rem 0' }}>
+          <div className="grid gap-4 mb-6 grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))]">
+            <div className="crm-saas-card p-5">
+              <div className="text-[0.82rem] font-semibold text-muted">PUNCHED IN TODAY (IST)</div>
+              <div className="text-[2rem] font-extrabold text-emerald-600 dark:text-emerald-400 my-1.5 tabular-nums">
                 {sChecks?.attendanceDoctor?.punchedInToday || 0}
               </div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+              <div className="text-[0.8rem] text-muted tabular-nums">
                 {sChecks?.attendanceDoctor?.punchedOutToday || 0} have already punched out
               </div>
             </div>
 
-            <div style={{
-              padding: '1.25rem',
-              borderRadius: '8px',
-              backgroundColor: (sChecks?.attendanceDoctor?.unclosedPastShifts || 0) > 0 ? 'rgba(245, 158, 11, 0.05)' : 'var(--card-bg, #ffffff)',
-              border: `1px solid ${(sChecks?.attendanceDoctor?.unclosedPastShifts || 0) > 0 ? '#f59e0b' : 'var(--border-color, #e2e8f0)'}`
-            }}>
-              <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>UNCLOSED PAST SHIFTS (NO OUT-PUNCH)</div>
-              <div style={{ fontSize: '2rem', fontWeight: 800, color: (sChecks?.attendanceDoctor?.unclosedPastShifts || 0) > 0 ? '#d97706' : 'var(--text-primary)', margin: '0.4rem 0' }}>
+            <div className={`crm-saas-card p-5 ${(sChecks?.attendanceDoctor?.unclosedPastShifts || 0) > 0 ? 'bg-amber-500/5 border-amber-500!' : ''}`}>
+              <div className="text-[0.82rem] font-semibold text-muted">UNCLOSED PAST SHIFTS (NO OUT-PUNCH)</div>
+              <div className={`text-[2rem] font-extrabold my-1.5 tabular-nums ${(sChecks?.attendanceDoctor?.unclosedPastShifts || 0) > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-ink'}`}>
                 {sChecks?.attendanceDoctor?.unclosedPastShifts || 0}
               </div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+              <div className="text-[0.8rem] text-muted">
                 Employees who forgot to punch out on previous days
               </div>
             </div>
 
-            <div style={{
-              padding: '1.25rem',
-              borderRadius: '8px',
-              backgroundColor: 'var(--card-bg, #ffffff)',
-              border: '1px solid var(--border-color, #e2e8f0)'
-            }}>
-              <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>PENDING REGULARIZATIONS</div>
-              <div style={{ fontSize: '2rem', fontWeight: 800, color: '#2563eb', margin: '0.4rem 0' }}>
+            <div className="crm-saas-card p-5">
+              <div className="text-[0.82rem] font-semibold text-muted">PENDING REGULARIZATIONS</div>
+              <div className="text-[2rem] font-extrabold text-blue-600 dark:text-blue-400 my-1.5 tabular-nums">
                 {sChecks?.attendanceDoctor?.pendingRegularizations || 0}
               </div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+              <div className="text-[0.8rem] text-muted">
                 Awaiting manager approval
               </div>
             </div>
 
-            <div style={{
-              padding: '1.25rem',
-              borderRadius: '8px',
-              backgroundColor: 'var(--card-bg, #ffffff)',
-              border: '1px solid var(--border-color, #e2e8f0)'
-            }}>
-              <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)' }}>OVERDUE OPERATIONAL TASKS</div>
-              <div style={{ fontSize: '2rem', fontWeight: 800, color: (sChecks?.tasksChecklistsDoctor?.overdueTasks || 0) > 10 ? '#dc2626' : 'var(--text-primary)', margin: '0.4rem 0' }}>
+            <div className="crm-saas-card p-5">
+              <div className="text-[0.82rem] font-semibold text-muted">OVERDUE OPERATIONAL TASKS</div>
+              <div className={`text-[2rem] font-extrabold my-1.5 tabular-nums ${(sChecks?.tasksChecklistsDoctor?.overdueTasks || 0) > 10 ? 'text-red-600 dark:text-red-400' : 'text-ink'}`}>
                 {sChecks?.tasksChecklistsDoctor?.overdueTasks || 0}
               </div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+              <div className="text-[0.8rem] text-muted tabular-nums">
                 {sChecks?.tasksChecklistsDoctor?.pendingTasks || 0} total active tasks pending
               </div>
             </div>
@@ -4746,46 +3757,35 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
       {/* ========================================================================= */}
       {activeTab === 'infra' && (
         <div>
-          <div style={{ marginBottom: '1.25rem' }}>
-            <h3 style={{ fontSize: '1.15rem', fontWeight: 800, margin: '0 0 0.25rem', color: 'var(--text-primary)' }}>
+          <div className="mb-5">
+            <h3 className="text-[1.15rem] font-extrabold mt-0 mb-1 text-ink">
               ⚙️ Database, Storage & Cloud Infrastructure
             </h3>
-            <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+            <p className="m-0 text-[0.85rem] text-muted">
               Hardware metrics, storage buckets, offline caches, and individual subsystem latency benchmarks.
             </p>
           </div>
 
           {/* Server Info Card */}
-          <div style={{
-            padding: '1.25rem',
-            borderRadius: '8px',
-            backgroundColor: 'var(--card-bg, #ffffff)',
-            border: '1px solid var(--border-color, #e2e8f0)',
-            marginBottom: '1.5rem',
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '1rem'
-          }}>
+          <div className="crm-saas-card p-5 mb-6 flex flex-wrap items-center justify-between gap-4">
             <div>
-              <div style={{ fontWeight: 800, fontSize: '1.05rem', color: 'var(--text-primary)' }}>
+              <div className="font-extrabold text-[1.05rem] text-ink">
                 Next.js Node Server Runtime ({sChecks?.server?.nodeVersion || 'Node.js'})
               </div>
-              <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+              <div className="text-[0.85rem] text-muted mt-1 tabular-nums">
                 Server IST Clock: {sChecks?.server?.istTimestamp || 'Synchronized'} · Uptime: {Math.round((sChecks?.server?.uptimeSeconds || 0) / 60)} minutes
               </div>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>HEAP MEMORY</div>
-                <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#2563eb' }}>
+            <div className="flex items-center gap-4">
+              <div className="text-right">
+                <div className="text-[0.78rem] text-muted">HEAP MEMORY</div>
+                <div className="font-bold text-[0.95rem] text-blue-600 dark:text-blue-400 tabular-nums">
                   {sChecks?.server?.memory?.heapUsedMb || 0} MB / {sChecks?.server?.memory?.heapTotalMb || 0} MB
                 </div>
               </div>
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>STORAGE BUCKETS</div>
-                <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#059669' }}>
+              <div className="text-right">
+                <div className="text-[0.78rem] text-muted">STORAGE BUCKETS</div>
+                <div className="font-bold text-[0.95rem] text-emerald-600 dark:text-emerald-400 tabular-nums">
                   {sChecks?.storageDoctor?.bucketsCount || 0} Connected
                 </div>
               </div>
@@ -4793,11 +3793,7 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
           </div>
 
           {/* Subsystem Cards Grid */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))',
-            gap: '1rem'
-          }}>
+          <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,360px),1fr))]">
             {componentList.map(item => {
               const isOp = item.status === 'operational';
               const isWarn = item.status === 'warning';
@@ -4807,41 +3803,25 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
               return (
                 <div
                   key={item.id}
-                  style={{
-                    padding: '1rem',
-                    borderRadius: '8px',
-                    border: `1px solid ${isErr ? '#fca5a5' : isWarn ? '#fcd34d' : 'var(--border-color, #e2e8f0)'}`,
-                    backgroundColor: 'var(--card-bg, #ffffff)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between',
-                    boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
-                  }}
+                  className={`crm-saas-card p-4 flex flex-col justify-between ${
+                    isErr ? 'border-red-400/70!' : isWarn ? 'border-amber-400/70!' : ''
+                  }`}
                 >
                   <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.5rem', gap: '0.5rem' }}>
-                      <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-primary)', lineHeight: 1.3 }}>
+                    <div className="flex justify-between items-start mb-2 gap-2">
+                      <div className="font-bold text-[0.9rem] text-ink leading-snug">
                         {item.name}
                       </div>
 
-                      <div style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '0.3rem',
-                        padding: '0.2rem 0.55rem',
-                        borderRadius: '12px',
-                        fontSize: '0.75rem',
-                        fontWeight: 700,
-                        backgroundColor: isOp
-                          ? 'rgba(16, 185, 129, 0.12)'
+                      <div className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold whitespace-nowrap ${
+                        isOp
+                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                           : isWarn
-                            ? 'rgba(245, 158, 11, 0.12)'
+                            ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
                             : isErr
-                              ? 'rgba(239, 68, 68, 0.12)'
-                              : 'rgba(59, 130, 246, 0.12)',
-                        color: isOp ? '#059669' : isWarn ? '#d97706' : isErr ? '#dc2626' : '#2563eb',
-                        whiteSpace: 'nowrap'
-                      }}>
+                              ? 'bg-red-500/15 text-red-700 dark:text-red-300'
+                              : 'bg-blue-500/15 text-blue-700 dark:text-blue-300'
+                      }`}>
                         {isOp && <Check size={12} strokeWidth={3} />}
                         {isWarn && <AlertTriangle size={12} />}
                         {isErr && <XCircle size={12} />}
@@ -4850,46 +3830,24 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
                       </div>
                     </div>
 
-                    <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.4, marginBottom: '0.5rem' }}>
+                    <div className="text-[0.8rem] text-muted leading-snug mb-2">
                       {item.details}
                     </div>
 
                     {item.error && (
-                      <div style={{
-                        padding: '0.5rem 0.75rem',
-                        borderRadius: '6px',
-                        backgroundColor: 'rgba(239, 68, 68, 0.08)',
-                        border: '1px solid rgba(239, 68, 68, 0.25)',
-                        fontSize: '0.75rem',
-                        color: '#b91c1c',
-                        marginBottom: '0.5rem',
-                        wordBreak: 'break-word',
-                        fontFamily: 'monospace'
-                      }}>
+                      <div className="px-3 py-2 rounded-md bg-red-500/10 border border-solid border-red-500/25 text-xs text-red-700 dark:text-red-300 mb-2 break-words font-mono">
                         {item.error}
                       </div>
                     )}
                   </div>
 
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    paddingTop: '0.5rem',
-                    borderTop: '1px solid var(--border-color, #f1f5f9)',
-                    fontSize: '0.75rem',
-                    color: 'var(--text-secondary)'
-                  }}>
+                  <div className="flex items-center justify-between pt-2 border-t border-solid border-line/60 text-xs text-muted">
                     <div>
                       {typeof item.latency === 'number' ? (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                          <span style={{
-                            display: 'inline-block',
-                            width: '7px',
-                            height: '7px',
-                            borderRadius: '50%',
-                            backgroundColor: item.latency < 400 ? '#10b981' : item.latency < 1200 ? '#f59e0b' : '#ef4444'
-                          }} />
+                        <span className="inline-flex items-center gap-1.5 tabular-nums">
+                          <span className={`inline-block w-[7px] h-[7px] rounded-full ${
+                            item.latency < 400 ? 'bg-emerald-500' : item.latency < 1200 ? 'bg-amber-500' : 'bg-red-500'
+                          }`} />
                           {item.latency} ms
                         </span>
                       ) : (
@@ -4909,29 +3867,20 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
       {/* ========================================================================= */}
       {activeTab === 'errors' && (
         <div>
-          <div style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '0.75rem',
-            marginBottom: '1rem',
-            paddingBottom: '0.75rem',
-            borderBottom: '1px solid var(--border-color, #e2e8f0)'
-          }}>
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-solid border-line">
             <div>
-              <h3 style={{ fontSize: '1.15rem', fontWeight: 800, margin: '0 0 0.25rem', color: 'var(--text-primary)' }}>
+              <h3 className="text-[1.15rem] font-extrabold mt-0 mb-1 text-ink tabular-nums">
                 🚨 Live Application Exceptions & Error Terminal ({filteredRuntimeErrors.length})
               </h3>
-              <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+              <p className="m-0 text-[0.85rem] text-muted">
                 Automatic real-time trap for unhandled JavaScript errors, promise rejections, and network API drops across the app.
               </p>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <div className="flex items-center gap-2 flex-wrap">
               {/* Quick Date Presets */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}>
+              <div className="flex items-center gap-1 flex-wrap">
+                <span className="text-xs font-bold text-muted inline-flex items-center gap-0.5">
                   <Calendar size={13} />
                 </span>
                 {[
@@ -4945,16 +3894,11 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
                     key={dp.id}
                     type="button"
                     onClick={() => setErrorDatePreset(dp.id)}
-                    style={{
-                      padding: '0.25rem 0.55rem',
-                      borderRadius: '16px',
-                      fontSize: '0.74rem',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      border: errorDatePreset === dp.id ? '1.5px solid #059669' : '1px solid var(--border-color, #e2e8f0)',
-                      backgroundColor: errorDatePreset === dp.id ? 'rgba(5, 150, 105, 0.12)' : 'var(--card-bg, #ffffff)',
-                      color: errorDatePreset === dp.id ? '#059669' : 'var(--text-secondary)'
-                    }}
+                    className={`px-2 py-1 rounded-full text-[0.74rem] font-semibold cursor-pointer border-solid transition-colors ${
+                      errorDatePreset === dp.id
+                        ? 'border-[1.5px] border-emerald-600 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                        : 'border border-line bg-surface text-muted hover:bg-raised'
+                    }`}
                   >
                     {dp.label}
                   </button>
@@ -4965,19 +3909,7 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
                 <button
                   type="button"
                   onClick={() => setRuntimeErrors([])}
-                  style={{
-                    padding: '0.4rem 0.8rem',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-color, #e2e8f0)',
-                    backgroundColor: 'transparent',
-                    color: 'var(--text-secondary)',
-                    fontSize: '0.8rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.35rem'
-                  }}
+                  className="px-3 py-1.5 rounded-lg border border-solid border-line bg-transparent hover:bg-raised text-muted text-[0.8rem] font-semibold cursor-pointer inline-flex items-center gap-1.5 transition-colors"
                 >
                   <Trash2 size={13} /> Clear Log
                 </button>
@@ -4986,48 +3918,33 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
           </div>
 
           {filteredRuntimeErrors.length === 0 ? (
-            <div style={{
-              padding: '3rem 1.5rem',
-              textAlign: 'center',
-              backgroundColor: 'var(--card-bg, #ffffff)',
-              borderRadius: '10px',
-              border: '1px solid var(--border-color, #e2e8f0)',
-              color: 'var(--text-secondary)',
-              fontSize: '0.9rem'
-            }}>
-              <CheckCircle2 size={40} color="#10b981" style={{ margin: '0 auto 0.75rem' }} />
-              <div style={{ fontWeight: 700, fontSize: '1.05rem', color: 'var(--text-primary)' }}>
+            <div className="crm-saas-card py-12 px-6 text-center text-muted text-[0.9rem]">
+              <CheckCircle2 size={40} className="text-emerald-500 mx-auto mb-3" />
+              <div className="font-bold text-[1.05rem] text-ink">
                 Zero Runtime Exceptions Captured
               </div>
-              <div style={{ maxWidth: '500px', margin: '0.25rem auto 0', fontSize: '0.82rem' }}>
+              <div className="max-w-[500px] mx-auto mt-1 text-[0.82rem]">
                 {errorDatePreset === 'all'
                   ? 'No unhandled JavaScript exceptions, network drops, or promise failures have been recorded during this session.'
                   : `No runtime exceptions recorded for the selected period (${errorDatePreset.toUpperCase()}).`}
               </div>
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+            <div className="flex flex-col gap-2.5">
               {filteredRuntimeErrors.map(err => (
                 <div
                   key={err.id}
-                  style={{
-                    padding: '0.9rem 1.15rem',
-                    borderRadius: '8px',
-                    backgroundColor: 'rgba(239, 68, 68, 0.05)',
-                    border: '1px solid rgba(239, 68, 68, 0.25)',
-                    fontSize: '0.82rem',
-                    fontFamily: 'monospace'
-                  }}
+                  className="px-4 py-3.5 rounded-lg bg-red-500/5 border border-solid border-red-500/25 text-[0.82rem] font-mono"
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
-                    <span style={{ fontWeight: 800, color: '#dc2626' }}>[{err.type}] {err.filename}</span>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{err.timestamp}</span>
+                  <div className="flex justify-between items-center mb-1.5">
+                    <span className="font-extrabold text-red-600 dark:text-red-400">[{err.type}] {err.filename}</span>
+                    <span className="text-xs text-muted tabular-nums">{err.timestamp}</span>
                   </div>
-                  <div style={{ color: 'var(--text-primary)', wordBreak: 'break-word', fontWeight: 600 }}>
+                  <div className="text-ink break-words font-semibold">
                     {err.message}
                   </div>
                   {err.lineno && (
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
+                    <div className="text-[0.72rem] text-muted mt-1 tabular-nums">
                       Line: {err.lineno}, Col: {err.colno}
                     </div>
                   )}

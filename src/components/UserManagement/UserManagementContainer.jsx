@@ -1139,9 +1139,9 @@ export default function UserManagementContainer({
       )}
 
       {/* Unified Single-Row Top Bar: Borderless Sub-Tabs (Left) + Context Badges, View Toggle & Refresh (Right) */}
-      <div className="rounded-xl border border-line bg-surface px-2.5 py-2 shadow-xs flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <div className="crm-saas-card px-2.5 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
         {/* Left: Segmented Subpage Navigation Bar */}
-        <div className="um-mobile-subtabs mobile-scroll-row inline-flex items-center gap-1 bg-canvas p-1 rounded-lg border border-line overflow-x-auto max-w-full">
+        <div className="um-mobile-subtabs mobile-scroll-row crm-saas-pill-track overflow-x-auto max-w-full">
           {visibleSubpages.map(sub => {
             const Icon = sub.icon;
             const isActive = activeTab === sub.id;
@@ -1159,10 +1159,9 @@ export default function UserManagementContainer({
                   type="button"
                   data-flat="true"
                   onClick={() => handleTabSwitch(sub.id)}
-                  style={isActive ? { color: 'var(--crm-theme-on-accent, #ffffff)' } : undefined}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[12px] cursor-pointer transition-all whitespace-nowrap shrink-0 ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-solid text-[12px] cursor-pointer transition-all whitespace-nowrap shrink-0 ${
                     isActive
-                      ? 'border-accent bg-accent text-white font-semibold shadow-xs'
+                      ? 'border-accent bg-accent text-[var(--crm-theme-on-accent,#ffffff)] font-semibold shadow-xs'
                       : 'border-transparent bg-transparent text-muted hover:text-ink hover:bg-surface/80 font-medium'
                   }`}
                 >
@@ -1172,7 +1171,7 @@ export default function UserManagementContainer({
                     <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold tabular-nums ${
                       isActive
                         ? 'bg-white/25 text-white'
-                        : 'bg-surface text-ink border border-line'
+                        : 'bg-surface text-ink border border-solid border-line'
                     }`}>
                       {sub.badge}
                     </span>
@@ -1186,17 +1185,17 @@ export default function UserManagementContainer({
         {/* Right: Staff Summary Pill (staff tabs only) + Table/Tiles Toggle + Refresh */}
         <div className="flex items-center gap-1.5 flex-wrap ml-auto shrink-0">
           {activeTab !== 'audit' && (
-            <div className="hidden lg:inline-flex items-center gap-1.5 rounded-full border border-line bg-canvas px-2.5 py-1 text-[11px] font-semibold text-ink tabular-nums">
+            <div className="hidden lg:inline-flex items-center gap-1.5 rounded-full border border-solid border-line bg-canvas px-2.5 py-1 text-[11px] font-semibold text-ink tabular-nums">
               <span>{internalStaffSummary.total} Staff</span>
               <span className="text-line-strong">·</span>
-              <span className="inline-flex items-center gap-1 text-emerald-600">
+              <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                 {internalStaffSummary.active} Active
               </span>
               {internalStaffSummary.pendingApproval > 0 && (
                 <>
                   <span className="text-line-strong">·</span>
-                  <span className="text-amber-600">{internalStaffSummary.pendingApproval} Pending</span>
+                  <span className="text-amber-700 dark:text-amber-300">{internalStaffSummary.pendingApproval} Pending</span>
                 </>
               )}
             </div>
@@ -1213,7 +1212,7 @@ export default function UserManagementContainer({
             data-flat="true"
             onClick={handleTopRefresh}
             title="Refresh Active Tab"
-            className="h-8 px-2.5 rounded-lg border border-line bg-canvas/80 hover:bg-canvas hover:border-line-strong text-ink text-[12px] font-semibold cursor-pointer inline-flex items-center gap-1.5 transition"
+            className="crm-saas-btn-secondary h-8 px-2.5 text-[12px] cursor-pointer inline-flex items-center gap-1.5"
           >
             <RefreshCw size={13} className={(loading || topRefreshing) ? 'animate-spin' : ''} />
             <span className="hidden sm:inline">Refresh</span>
@@ -1224,8 +1223,8 @@ export default function UserManagementContainer({
       {/* Tab Content Rendering */}
       <div className="flex-1 w-full min-w-0">
         {!visibleSubpages.some(t => t.id === activeTab) && (
-          <div className="rounded-2xl bg-surface border border-line px-8 py-14 text-center shadow-xs">
-            <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-rose-500/12 text-rose-600 border border-rose-500/25 flex items-center justify-center">
+          <div className="crm-saas-card px-8 py-14 text-center">
+            <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-red-500/12 text-red-700 dark:text-red-300 border border-solid border-red-500/25 flex items-center justify-center">
               <Shield size={28} />
             </div>
             <h3 className="m-0 text-lg font-bold text-ink">Access Restricted</h3>

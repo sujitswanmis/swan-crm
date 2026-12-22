@@ -1914,18 +1914,18 @@ export default function ChecklistModule({
   };
 
   return (
-    <div className="p-0 flex flex-col gap-2.5 h-full overflow-y-auto">
+    <div className="p-0 flex flex-col gap-3.5 h-full overflow-y-auto text-ink">
       
       {/* Toast Alert */}
       {successMsg && (
-        <div className="px-4 py-2.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 rounded-lg flex items-center gap-2 font-medium text-[13px]">
-          <CheckCircle2 size={16} className="shrink-0" />
+        <div className="px-4 py-3 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-solid border-emerald-500/30 rounded-xl flex items-center gap-2.5 font-semibold text-xs shadow-xs">
+          <CheckCircle2 size={16} className="shrink-0 text-emerald-600" />
           <span>{successMsg}</span>
         </div>
       )}
       {errorMsg && (
-        <div className="px-4 py-2.5 bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/30 rounded-lg flex items-center gap-2 font-medium text-[13px]">
-          <AlertCircle size={16} className="shrink-0" />
+        <div className="px-4 py-3 bg-red-500/10 text-red-700 dark:text-red-400 border border-solid border-red-500/30 rounded-xl flex items-center gap-2.5 font-semibold text-xs shadow-xs">
+          <AlertCircle size={16} className="shrink-0 text-red-600" />
           <span>{errorMsg}</span>
         </div>
       )}
@@ -1936,43 +1936,51 @@ export default function ChecklistModule({
           background: 'var(--crm-config-banner-background, linear-gradient(135deg, #1e293b 0%, #0f172a 100%))',
           color: 'var(--crm-config-banner-text, #ffffff)',
           borderColor: 'var(--crm-config-banner-badge-border, transparent)',
-          boxShadow: 'var(--crm-config-banner-shadow, 0 4px 12px rgba(0,0,0,0.1))'
+          boxShadow: 'var(--crm-config-banner-shadow, 0 4px 14px rgba(15,23,42,0.1))'
         }}
-        className="border px-4 py-3.5 sm:px-5 sm:py-4 rounded-xl flex flex-wrap justify-between items-center gap-3 sm:gap-4"
+        className="border border-solid px-5 py-4 rounded-2xl flex flex-wrap justify-between items-center gap-4"
       >
         <div className="flex-1 min-w-[240px]">
-          <div className="flex items-center gap-2.5 mb-0.5 flex-wrap">
-            <CheckSquare size={22} className="shrink-0" />
-            <h1 className="text-lg sm:text-xl font-bold m-0 leading-tight">Smart Checklist Management</h1>
+          <div className="flex items-center gap-2.5 mb-1 flex-wrap">
+            <div
+              style={{
+                background: 'var(--crm-config-banner-badge-bg, rgba(59, 130, 246, 0.2))',
+                borderColor: 'var(--crm-config-banner-badge-border, rgba(59, 130, 246, 0.35))'
+              }}
+              className="w-8 h-8 rounded-xl border border-solid flex items-center justify-center shrink-0"
+            >
+              <CheckSquare size={17} />
+            </div>
+            <h1 className="text-lg sm:text-xl font-bold m-0 leading-tight tracking-tight">Smart Checklist Management</h1>
             <span
               style={{
                 background: 'var(--crm-config-banner-badge-bg, rgba(59, 130, 246, 0.2))',
                 color: 'var(--crm-config-banner-badge-text, #93c5fd)',
                 borderColor: 'var(--crm-config-banner-badge-border, rgba(59, 130, 246, 0.4))'
               }}
-              className="text-[11px] font-semibold px-2 py-0.5 rounded-md border inline-flex items-center gap-1 whitespace-nowrap max-w-full overflow-hidden text-ellipsis"
+              className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full border border-solid inline-flex items-center gap-1 whitespace-nowrap max-w-full overflow-hidden text-ellipsis"
             >
-              <Building size={13} className="shrink-0" />
+              <Building size={12} className="shrink-0" />
               <span>Workspace: {userCompany || 'Default'}</span>
             </span>
           </div>
-          <p style={{ color: 'var(--crm-config-banner-muted, rgba(255,255,255,0.85))' }} className="mt-0.5 mb-0 text-[13px] leading-snug">
+          <p style={{ color: 'var(--crm-config-banner-muted, rgba(255,255,255,0.82))' }} className="mt-0.5 mb-0 text-xs sm:text-[13px] leading-snug">
             Daily, Weekly, 15-Day, Monthly, Quarterly, 6-Month, &amp; 1-Year Recurring Operations Engine
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           {isManager && (
             <button
               type="button"
               onClick={handleOpenNewTemplate}
               style={{
-                background: 'var(--crm-theme-accent, #3b82f6)',
-                color: 'var(--crm-theme-on-accent, #fff)'
+                background: 'var(--crm-theme-accent, #4f46e5)',
+                color: 'var(--crm-theme-on-accent, #ffffff)'
               }}
-              className="px-4 py-2 rounded-lg inline-flex items-center gap-1.5 font-semibold text-[13px] whitespace-nowrap shrink-0 cursor-pointer hover:opacity-95 transition"
+              className="border-0 px-4 py-2 rounded-xl inline-flex items-center gap-1.5 font-semibold text-xs whitespace-nowrap shrink-0 cursor-pointer shadow-xs hover:opacity-95 active:scale-[0.99] transition-all"
             >
-              <Plus size={16} /> <span>Create Template</span>
+              <Plus size={15} /> <span>Create Template</span>
             </button>
           )}
           <button
@@ -1991,42 +1999,33 @@ export default function ChecklistModule({
               }
             }}
             style={{
-              background: 'var(--crm-theme-raised, rgba(255,255,255,0.15))',
-              color: 'var(--crm-config-banner-text, #fff)',
-              borderColor: 'var(--crm-theme-border, rgba(255,255,255,0.2))'
+              background: 'var(--crm-theme-raised, rgba(255,255,255,0.14))',
+              color: 'var(--crm-config-banner-text, #ffffff)',
+              borderColor: 'var(--crm-theme-border, rgba(255,255,255,0.22))'
             }}
-            className="border px-3.5 py-2 rounded-lg cursor-pointer inline-flex items-center gap-1.5 text-[13px] font-semibold whitespace-nowrap shrink-0 hover:opacity-90 transition"
+            className="border border-solid px-3.5 py-2 rounded-xl cursor-pointer inline-flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap shrink-0 hover:opacity-90 transition-all"
           >
-            <RefreshCw size={15} className={loading ? 'animate-spin' : ''} /> <span>Refresh</span>
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> <span>Refresh</span>
           </button>
         </div>
       </div>
 
       {/* Frequency Pill Bar (for My Checklists, Templates, Compliance) */}
       {activeTab !== 'dashboard' && (
-        <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', alignItems: 'center' }}>
-          <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary, #64748b)', marginRight: '0.4rem' }}>
-            Schedule Frequencies:
+        <div className="crm-saas-card px-3.5 py-2.5 flex gap-1.5 flex-wrap items-center">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-muted mr-1.5">
+            Schedule Frequencies
           </span>
 
           {/* ALL CHECKLISTS PILL TAB */}
           <button
+            type="button"
             onClick={() => setSelectedFrequency('ALL')}
-            style={{
-              background: selectedFrequency === 'ALL' ? '#6366f1' : 'var(--bg-secondary, #f8fafc)',
-              color: selectedFrequency === 'ALL' ? '#ffffff' : 'var(--text-primary, #1e293b)',
-              border: selectedFrequency === 'ALL' ? '1px solid #6366f1' : '1px solid var(--border-color, #e2e8f0)',
-              padding: '0.32rem 0.8rem',
-              borderRadius: '20px',
-              fontSize: '0.8rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.35rem',
-              transition: 'all 0.15s ease',
-              boxShadow: selectedFrequency === 'ALL' ? '0 2px 5px rgba(99,102,241,0.3)' : 'none'
-            }}
+            className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid transition-all ${
+              selectedFrequency === 'ALL'
+                ? 'bg-accent text-white border-accent shadow-xs'
+                : 'bg-raised text-ink border-line hover:bg-surface'
+            }`}
           >
             <span>📋</span>
             <span>All Checklists</span>
@@ -2037,22 +2036,18 @@ export default function ChecklistModule({
             return (
               <button
                 key={freq.id}
+                type="button"
                 onClick={() => setSelectedFrequency(freq.id)}
-                style={{
-                  background: isSelected ? freq.badgeColor : 'var(--bg-secondary, #f8fafc)',
-                  color: isSelected ? '#ffffff' : 'var(--text-primary, #1e293b)',
-                  border: isSelected ? `1px solid ${freq.badgeColor}` : '1px solid var(--border-color, #e2e8f0)',
-                  padding: '0.32rem 0.75rem',
-                  borderRadius: '20px',
-                  fontSize: '0.8rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  transition: 'all 0.15s ease',
-                  boxShadow: isSelected ? `0 2px 5px ${freq.badgeColor}35` : 'none'
-                }}
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid transition-all ${
+                  isSelected
+                    ? 'text-white shadow-xs'
+                    : 'bg-raised text-ink border-line hover:bg-surface'
+                }`}
+                style={isSelected ? {
+                  backgroundColor: freq.badgeColor,
+                  borderColor: freq.badgeColor,
+                  boxShadow: `0 2px 6px ${freq.badgeColor}38`
+                } : undefined}
               >
                 <span>{freq.icon}</span>
                 <span>{freq.label}</span>
@@ -2066,94 +2061,64 @@ export default function ChecklistModule({
       {/* TAB 0: CHECKLIST DASHBOARD (PERFORMANCE & ANALYTICS)                      */}
       {/* ========================================================================= */}
       {activeTab === 'dashboard' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+        <div className="flex flex-col gap-4">
           {/* Top Filter & Scope Header */}
-          <div style={{
-            background: 'var(--card-bg, #ffffff)',
-            border: '1px solid var(--border-color, #e2e8f0)',
-            borderRadius: '12px',
-            padding: '1.25rem',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '1rem',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
-          }}>
-            <div>
-              <h2 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-primary, #0f172a)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <TrendingUp size={22} color="#3b82f6" /> Checklist Performance & Compliance Analytics
-              </h2>
-              <p style={{ margin: '0.25rem 0 0', fontSize: '0.85rem', color: 'var(--text-secondary, #64748b)' }}>
-                {dashboardScope === 'MY_PERFORMANCE'
-                  ? `Personal compliance score, on-time punctuality & completion rate for ${userName}`
-                  : `Company-wide accountability overview, team rankings & department compliance`}
-              </p>
+          <div className="crm-saas-card p-5 flex justify-between items-center flex-wrap gap-4">
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-accent/10 border border-solid border-accent/25 text-accent flex items-center justify-center shrink-0">
+                <TrendingUp size={20} />
+              </div>
+              <div className="min-w-0">
+                <h2 className="m-0 text-base sm:text-lg font-bold text-ink tracking-tight">
+                  Checklist Performance &amp; Compliance Analytics
+                </h2>
+                <p className="mt-0.5 mb-0 text-xs sm:text-[13px] text-muted">
+                  {dashboardScope === 'MY_PERFORMANCE'
+                    ? `Personal compliance score, on-time punctuality & completion rate for ${userName}`
+                    : `Company-wide accountability overview, team rankings & department compliance`}
+                </p>
+              </div>
             </div>
 
             {/* Controls: Scope Switcher & Timeframe Selector */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <div className="flex items-center gap-2.5 flex-wrap">
               {/* Scope Switcher (for Admin/Manager) */}
               {isManager && (
-                <div style={{ display: 'flex', background: 'var(--bg-secondary, #f1f5f9)', padding: '0.2rem', borderRadius: '8px', border: '1px solid var(--border-color, #cbd5e1)' }}>
+                <div className="crm-saas-pill-track">
                   <button
                     type="button"
                     onClick={() => setDashboardScope('COMPANY_WIDE')}
-                    style={{
-                      background: dashboardScope === 'COMPANY_WIDE' ? '#3b82f6' : 'transparent',
-                      color: dashboardScope === 'COMPANY_WIDE' ? '#ffffff' : 'var(--text-secondary, #64748b)',
-                      border: 'none',
-                      borderRadius: '6px',
-                      padding: '0.35rem 0.75rem',
-                      fontSize: '0.8rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.3rem'
-                    }}
+                    className={`border-0 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 transition-all ${
+                      dashboardScope === 'COMPANY_WIDE'
+                        ? 'bg-accent text-white shadow-xs'
+                        : 'bg-transparent text-muted hover:text-ink'
+                    }`}
                   >
-                    <Building size={14} /> Company
+                    <Building size={13} /> Company
                   </button>
                   {isReportingManager && (
                     <button
                       type="button"
                       onClick={() => setDashboardScope('MY_TEAM')}
-                      style={{
-                        background: dashboardScope === 'MY_TEAM' ? '#3b82f6' : 'transparent',
-                        color: dashboardScope === 'MY_TEAM' ? '#ffffff' : 'var(--text-secondary, #64748b)',
-                        border: 'none',
-                        borderRadius: '6px',
-                        padding: '0.35rem 0.75rem',
-                        fontSize: '0.8rem',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.3rem'
-                      }}
+                      className={`border-0 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 transition-all ${
+                        dashboardScope === 'MY_TEAM'
+                          ? 'bg-accent text-white shadow-xs'
+                          : 'bg-transparent text-muted hover:text-ink'
+                      }`}
                     >
-                      <User size={14} /> My Team
+                      <User size={13} /> My Team
                     </button>
                   )}
                   <button
                     type="button"
                     onClick={() => setDashboardScope('MY_PERFORMANCE')}
-                    style={{
-                      background: dashboardScope === 'MY_PERFORMANCE' ? '#3b82f6' : 'transparent',
-                      color: dashboardScope === 'MY_PERFORMANCE' ? '#ffffff' : 'var(--text-secondary, #64748b)',
-                      border: 'none',
-                      borderRadius: '6px',
-                      padding: '0.35rem 0.75rem',
-                      fontSize: '0.8rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.3rem'
-                    }}
+                    className={`border-0 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 transition-all ${
+                      dashboardScope === 'MY_PERFORMANCE'
+                        ? 'bg-accent text-white shadow-xs'
+                        : 'bg-transparent text-muted hover:text-ink'
+                    }`}
                   >
-                    <Award size={14} /> My Score
+                    <Award size={13} /> My Score
                   </button>
                 </div>
               )}
@@ -2177,15 +2142,7 @@ export default function ChecklistModule({
                 <select
                   value={dashboardDeptFilter}
                   onChange={(e) => setDashboardDeptFilter(e.target.value)}
-                  style={{
-                    padding: '0.4rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-color, #cbd5e1)',
-                    background: 'var(--bg-secondary, #f8fafc)',
-                    fontSize: '0.82rem',
-                    fontWeight: 600,
-                    color: 'var(--text-primary, #1e293b)'
-                  }}
+                  className="crm-saas-input px-3 py-2 text-xs font-semibold cursor-pointer"
                 >
                   <option value="ALL">All Departments</option>
                   {availableDepartments.map(d => (
@@ -2199,281 +2156,197 @@ export default function ChecklistModule({
           {/* KPI METRIC CARDS ROW */}
           {dashboardScope === 'MY_PERFORMANCE' ? (
             /* 1. PERSONAL METRIC CARDS (EMPLOYEE VIEW) */
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem' }}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
               {/* Card 1: My Compliance Score */}
-              <div style={{
-                background: 'linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%)',
-                border: '1px solid #bfdbfe',
-                borderRadius: '12px',
-                padding: '1.2rem',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.5rem',
-                boxShadow: '0 2px 5px rgba(59,130,246,0.08)'
-              }}>
-                <div style={{ fontSize: '0.8rem', fontWeight: 800, color: '#1e40af', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span>🏆 MY COMPLIANCE SCORE</span>
-                  <span style={{ fontSize: '0.75rem', background: '#3b82f6', color: '#fff', padding: '0.15rem 0.5rem', borderRadius: '12px' }}>
+              <div className="crm-saas-card crm-saas-card-interactive p-4 flex flex-col justify-between gap-2.5 border-blue-500/30 bg-blue-500/5">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 flex items-center justify-between gap-2">
+                  <span>🏆 My Compliance</span>
+                  <span className="text-[10px] font-bold bg-blue-600 text-white px-2 py-0.5 rounded-full whitespace-nowrap">
                     {analyticsData.myScore >= 90 ? '🌟 Star' : analyticsData.myScore >= 75 ? '👍 Good' : '🚨 Low'}
                   </span>
                 </div>
-                <div style={{ fontSize: '2.2rem', fontWeight: 900, color: '#1d4ed8' }}>
+                <div className="text-3xl font-extrabold text-blue-600 dark:text-blue-400 tabular-nums tracking-tight">
                   {analyticsData.myScore}%
                 </div>
-                <div style={{ width: '100%', height: '7px', background: '#bfdbfe', borderRadius: '4px', overflow: 'hidden' }}>
-                  <div style={{
-                    width: `${analyticsData.myScore}%`,
-                    height: '100%',
-                    background: analyticsData.myScore >= 90 ? '#16a34a' : analyticsData.myScore >= 75 ? '#f59e0b' : '#dc2626',
-                    transition: 'width 0.4s ease'
-                  }} />
+                <div className="w-full h-1.5 bg-blue-500/20 rounded-full overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all duration-300 ${
+                      analyticsData.myScore >= 90 ? 'bg-emerald-500' : analyticsData.myScore >= 75 ? 'bg-amber-500' : 'bg-red-500'
+                    }`}
+                    style={{ width: `${analyticsData.myScore}%` }}
+                  />
                 </div>
-                <div style={{ fontSize: '0.75rem', color: '#1e40af', marginTop: '0.2rem' }}>
+                <div className="text-[11px] text-muted tabular-nums">
                   {analyticsData.myCompleted} completed out of {analyticsData.myAssigned} assigned
                 </div>
               </div>
 
               {/* Card 2: Total Assigned */}
-              <div style={{
-                background: 'var(--card-bg, #ffffff)',
-                border: '1px solid var(--border-color, #e2e8f0)',
-                borderRadius: '12px',
-                padding: '1.2rem',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.4rem',
-                boxShadow: '0 2px 4px rgba(0,0,0,0.03)'
-              }}>
-                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary, #64748b)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <Layers size={16} color="#3b82f6" /> MY ASSIGNED SLOTS
+              <div className="crm-saas-card crm-saas-card-interactive p-4 flex flex-col justify-between gap-2">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
+                  <Layers size={14} className="text-blue-500" /> My Assigned Slots
                 </div>
-                <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--text-primary, #0f172a)' }}>
+                <div className="text-3xl font-extrabold text-ink tabular-nums tracking-tight">
                   {analyticsData.myAssigned}
                 </div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary, #64748b)' }}>
+                <div className="text-[11px] text-muted">
                   Scheduled slots for you
                 </div>
               </div>
 
               {/* Card 3: Completed On-Time */}
-              <div style={{
-                background: '#f0fdf4',
-                border: '1px solid #bbf7d0',
-                borderRadius: '12px',
-                padding: '1.2rem',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.4rem',
-                boxShadow: '0 2px 4px rgba(0,0,0,0.03)'
-              }}>
-                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#166534', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <CheckCircle2 size={16} color="#16a34a" /> COMPLETED ON-TIME
+              <div className="crm-saas-card crm-saas-card-interactive p-4 flex flex-col justify-between gap-2 border-emerald-500/30 bg-emerald-500/5">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                  <CheckCircle2 size={14} className="text-emerald-500" /> Completed On-Time
                 </div>
-                <div style={{ fontSize: '2rem', fontWeight: 800, color: '#15803d' }}>
+                <div className="text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums tracking-tight">
                   {analyticsData.myCompletedOnTime}
                 </div>
-                <div style={{ fontSize: '0.75rem', color: '#166534' }}>
+                <div className="text-[11px] text-muted">
                   Submitted within buffer window
                 </div>
               </div>
 
               {/* Card 4: Completed Late */}
-              <div style={{
-                background: analyticsData.myCompletedLate > 0 ? '#fffbeb' : 'var(--bg-secondary, #f8fafc)',
-                border: analyticsData.myCompletedLate > 0 ? '1.5px solid #fde68a' : '1px solid var(--border-color, #e2e8f0)',
-                borderRadius: '12px',
-                padding: '1.2rem',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.4rem',
-                boxShadow: '0 2px 4px rgba(0,0,0,0.03)'
-              }}>
-                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: analyticsData.myCompletedLate > 0 ? '#92400e' : 'var(--text-secondary, #64748b)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <Clock size={16} color={analyticsData.myCompletedLate > 0 ? '#d97706' : '#94a3b8'} /> COMPLETED LATE
+              <div className={`crm-saas-card crm-saas-card-interactive p-4 flex flex-col justify-between gap-2 ${
+                analyticsData.myCompletedLate > 0 ? 'border-amber-500/35 bg-amber-500/5' : ''
+              }`}>
+                <div className={`text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${
+                  analyticsData.myCompletedLate > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-muted'
+                }`}>
+                  <Clock size={14} className={analyticsData.myCompletedLate > 0 ? 'text-amber-500' : 'text-muted'} /> Completed Late
                 </div>
-                <div style={{ fontSize: '2rem', fontWeight: 800, color: analyticsData.myCompletedLate > 0 ? '#d97706' : 'var(--text-primary, #0f172a)' }}>
+                <div className={`text-3xl font-extrabold tabular-nums tracking-tight ${
+                  analyticsData.myCompletedLate > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-ink'
+                }`}>
                   {analyticsData.myCompletedLate}
                 </div>
-                <div style={{ fontSize: '0.75rem', color: analyticsData.myCompletedLate > 0 ? '#78350f' : 'var(--text-secondary, #64748b)' }}>
+                <div className="text-[11px] text-muted">
                   Submitted past buffer window
                 </div>
               </div>
 
               {/* Card 5: Missed / Expired Slots */}
-              <div style={{
-                background: analyticsData.myMissedToday > 0 ? '#fef2f2' : 'var(--bg-secondary, #f8fafc)',
-                border: analyticsData.myMissedToday > 0 ? '1.5px solid #fca5a5' : '1px solid var(--border-color, #e2e8f0)',
-                borderRadius: '12px',
-                padding: '1.2rem',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.4rem',
-                boxShadow: '0 2px 4px rgba(0,0,0,0.03)'
-              }}>
-                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: analyticsData.myMissedToday > 0 ? '#991b1b' : 'var(--text-secondary, #64748b)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <AlertTriangle size={16} color={analyticsData.myMissedToday > 0 ? '#dc2626' : '#94a3b8'} /> MISSED / EXPIRED
+              <div className={`crm-saas-card crm-saas-card-interactive p-4 flex flex-col justify-between gap-2 ${
+                analyticsData.myMissedToday > 0 ? 'border-red-500/35 bg-red-500/5' : ''
+              }`}>
+                <div className={`text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${
+                  analyticsData.myMissedToday > 0 ? 'text-red-600 dark:text-red-400' : 'text-muted'
+                }`}>
+                  <AlertTriangle size={14} className={analyticsData.myMissedToday > 0 ? 'text-red-500' : 'text-muted'} /> Missed / Expired
                 </div>
-                <div style={{ fontSize: '2rem', fontWeight: 800, color: analyticsData.myMissedToday > 0 ? '#dc2626' : 'var(--text-primary, #0f172a)' }}>
+                <div className={`text-3xl font-extrabold tabular-nums tracking-tight ${
+                  analyticsData.myMissedToday > 0 ? 'text-red-600 dark:text-red-400' : 'text-ink'
+                }`}>
                   {analyticsData.myMissedToday}
                 </div>
-                <div style={{ fontSize: '0.75rem', color: analyticsData.myMissedToday > 0 ? '#b91c1c' : 'var(--text-secondary, #64748b)' }}>
+                <div className="text-[11px] text-muted">
                   Slots expired without submission
                 </div>
               </div>
             </div>
           ) : (
             /* 2. COMPANY / TEAM METRIC CARDS (ADMIN & MANAGER VIEW) */
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem' }}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5">
               {/* Card 1: Company Compliance Score */}
-              <div style={{
-                background: 'linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%)',
-                border: '1px solid #bfdbfe',
-                borderRadius: '12px',
-                padding: '1.2rem',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.5rem',
-                boxShadow: '0 2px 5px rgba(59,130,246,0.08)'
-              }}>
-                <div style={{ fontSize: '0.8rem', fontWeight: 800, color: '#1e40af', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem', flexWrap: 'wrap' }}>
-                  <span>🏢 OVERALL COMPLIANCE</span>
-                  <span style={{
-                    fontSize: '0.75rem',
-                    background: analyticsData.companyScore >= 90 ? '#16a34a' : analyticsData.companyScore >= 75 ? '#d97706' : '#dc2626',
-                    color: '#fff',
-                    padding: '0.18rem 0.55rem',
-                    borderRadius: '999px',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.25rem',
-                    whiteSpace: 'nowrap',
-                    flexShrink: 0
-                  }}>
+              <div className="crm-saas-card crm-saas-card-interactive p-4 flex flex-col justify-between gap-2.5 border-blue-500/30 bg-blue-500/5">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 flex items-center justify-between gap-1.5 flex-wrap">
+                  <span>🏢 Compliance</span>
+                  <span className={`text-[10px] font-bold text-white px-2 py-0.5 rounded-full inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${
+                    analyticsData.companyScore >= 90 ? 'bg-emerald-600' : analyticsData.companyScore >= 75 ? 'bg-amber-600' : 'bg-red-600'
+                  }`}>
                     {analyticsData.companyScore >= 90 ? '🌟 Healthy' : analyticsData.companyScore >= 75 ? '⚠️ Moderate' : '🚨 Critical'}
                   </span>
                 </div>
-                <div style={{ fontSize: '2.2rem', fontWeight: 900, color: '#1d4ed8' }}>
+                <div className="text-3xl font-extrabold text-blue-600 dark:text-blue-400 tabular-nums tracking-tight">
                   {analyticsData.companyScore}%
                 </div>
-                <div style={{ width: '100%', height: '7px', background: '#bfdbfe', borderRadius: '4px', overflow: 'hidden' }}>
-                  <div style={{
-                    width: `${analyticsData.companyScore}%`,
-                    height: '100%',
-                    background: analyticsData.companyScore >= 90 ? '#16a34a' : analyticsData.companyScore >= 75 ? '#f59e0b' : '#dc2626',
-                    transition: 'width 0.4s ease'
-                  }} />
+                <div className="w-full h-1.5 bg-blue-500/20 rounded-full overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all duration-300 ${
+                      analyticsData.companyScore >= 90 ? 'bg-emerald-500' : analyticsData.companyScore >= 75 ? 'bg-amber-500' : 'bg-red-500'
+                    }`}
+                    style={{ width: `${analyticsData.companyScore}%` }}
+                  />
                 </div>
-                <div style={{ fontSize: '0.75rem', color: '#1e40af', marginTop: '0.2rem' }}>
+                <div className="text-[11px] text-muted tabular-nums">
                   {analyticsData.companyCompleted} done / {analyticsData.totalCompanyAssigned} assigned
                 </div>
               </div>
 
               {/* Card 2: Total Assigned */}
-              <div style={{
-                background: 'var(--card-bg, #ffffff)',
-                border: '1px solid var(--border-color, #e2e8f0)',
-                borderRadius: '12px',
-                padding: '1.2rem',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.4rem',
-                boxShadow: '0 2px 4px rgba(0,0,0,0.03)'
-              }}>
-                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary, #64748b)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <Layers size={16} color="#3b82f6" /> TOTAL ASSIGNED SLOTS
+              <div className="crm-saas-card crm-saas-card-interactive p-4 flex flex-col justify-between gap-2">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
+                  <Layers size={14} className="text-blue-500" /> Total Assigned
                 </div>
-                <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--text-primary, #0f172a)' }}>
+                <div className="text-3xl font-extrabold text-ink tabular-nums tracking-tight">
                   {analyticsData.totalCompanyAssigned}
                 </div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary, #64748b)' }}>
+                <div className="text-[11px] text-muted">
                   Across all active staff
                 </div>
               </div>
 
               {/* Card 3: Total On-Time Completed */}
-              <div style={{
-                background: '#f0fdf4',
-                border: '1px solid #bbf7d0',
-                borderRadius: '12px',
-                padding: '1.2rem',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.4rem',
-                boxShadow: '0 2px 4px rgba(0,0,0,0.03)'
-              }}>
-                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#166534', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <CheckCircle2 size={16} color="#16a34a" /> ON-TIME SUBMISSIONS
+              <div className="crm-saas-card crm-saas-card-interactive p-4 flex flex-col justify-between gap-2 border-emerald-500/30 bg-emerald-500/5">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                  <CheckCircle2 size={14} className="text-emerald-500" /> On-Time
                 </div>
-                <div style={{ fontSize: '2rem', fontWeight: 800, color: '#15803d' }}>
+                <div className="text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums tracking-tight">
                   {analyticsData.totalCompanyOnTime ?? 0}
                 </div>
-                <div style={{ fontSize: '0.75rem', color: '#166534' }}>
-                  Completed inside buffer window
+                <div className="text-[11px] text-muted">
+                  Inside buffer window
                 </div>
               </div>
 
               {/* Card 4: Total Late Completed */}
-              <div style={{
-                background: (analyticsData.totalCompanyLate || 0) > 0 ? '#fffbeb' : 'var(--bg-secondary, #f8fafc)',
-                border: (analyticsData.totalCompanyLate || 0) > 0 ? '1.5px solid #fde68a' : '1px solid var(--border-color, #e2e8f0)',
-                borderRadius: '12px',
-                padding: '1.2rem',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.4rem',
-                boxShadow: '0 2px 4px rgba(0,0,0,0.03)'
-              }}>
-                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: (analyticsData.totalCompanyLate || 0) > 0 ? '#92400e' : 'var(--text-secondary, #64748b)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <Clock size={16} color={(analyticsData.totalCompanyLate || 0) > 0 ? '#d97706' : '#94a3b8'} /> LATE / DELAYED
+              <div className={`crm-saas-card crm-saas-card-interactive p-4 flex flex-col justify-between gap-2 ${
+                (analyticsData.totalCompanyLate || 0) > 0 ? 'border-amber-500/35 bg-amber-500/5' : ''
+              }`}>
+                <div className={`text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${
+                  (analyticsData.totalCompanyLate || 0) > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-muted'
+                }`}>
+                  <Clock size={14} className={(analyticsData.totalCompanyLate || 0) > 0 ? 'text-amber-500' : 'text-muted'} /> Late / Delayed
                 </div>
-                <div style={{ fontSize: '2rem', fontWeight: 800, color: (analyticsData.totalCompanyLate || 0) > 0 ? '#d97706' : 'var(--text-primary, #0f172a)' }}>
+                <div className={`text-3xl font-extrabold tabular-nums tracking-tight ${
+                  (analyticsData.totalCompanyLate || 0) > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-ink'
+                }`}>
                   {analyticsData.totalCompanyLate ?? 0}
                 </div>
-                <div style={{ fontSize: '0.75rem', color: analyticsData.totalCompanyLate > 0 ? '#78350f' : 'var(--text-secondary, #64748b)' }}>
-                  Submitted after buffer window
+                <div className="text-[11px] text-muted">
+                  After buffer window
                 </div>
               </div>
 
               {/* Card 5: Total Missed */}
-              <div style={{
-                background: analyticsData.companyMissed > 0 ? '#fef2f2' : 'var(--bg-secondary, #f8fafc)',
-                border: analyticsData.companyMissed > 0 ? '1.5px solid #fca5a5' : '1px solid var(--border-color, #e2e8f0)',
-                borderRadius: '12px',
-                padding: '1.2rem',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.4rem',
-                boxShadow: '0 2px 4px rgba(0,0,0,0.03)'
-              }}>
-                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: analyticsData.companyMissed > 0 ? '#991b1b' : 'var(--text-secondary, #64748b)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <AlertTriangle size={16} color={analyticsData.companyMissed > 0 ? '#dc2626' : '#94a3b8'} /> TOTAL MISSED SLOTS
+              <div className={`crm-saas-card crm-saas-card-interactive p-4 flex flex-col justify-between gap-2 ${
+                analyticsData.companyMissed > 0 ? 'border-red-500/35 bg-red-500/5' : ''
+              }`}>
+                <div className={`text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${
+                  analyticsData.companyMissed > 0 ? 'text-red-600 dark:text-red-400' : 'text-muted'
+                }`}>
+                  <AlertTriangle size={14} className={analyticsData.companyMissed > 0 ? 'text-red-500' : 'text-muted'} /> Total Missed
                 </div>
-                <div style={{ fontSize: '2rem', fontWeight: 800, color: analyticsData.companyMissed > 0 ? '#dc2626' : 'var(--text-primary, #0f172a)' }}>
+                <div className={`text-3xl font-extrabold tabular-nums tracking-tight ${
+                  analyticsData.companyMissed > 0 ? 'text-red-600 dark:text-red-400' : 'text-ink'
+                }`}>
                   {analyticsData.companyMissed}
                 </div>
-                <div style={{ fontSize: '0.75rem', color: analyticsData.companyMissed > 0 ? '#b91c1c' : 'var(--text-secondary, #64748b)' }}>
+                <div className="text-[11px] text-muted">
                   Expired without filling
                 </div>
               </div>
 
               {/* Card 6: Active Participating Employees */}
-              <div style={{
-                background: 'var(--bg-secondary, #f8fafc)',
-                border: '1px solid var(--border-color, #e2e8f0)',
-                borderRadius: '12px',
-                padding: '1.2rem',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.4rem',
-                boxShadow: '0 2px 4px rgba(0,0,0,0.03)'
-              }}>
-                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary, #64748b)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <User size={16} color="#6366f1" /> ASSIGNED STAFF
+              <div className="crm-saas-card crm-saas-card-interactive p-4 flex flex-col justify-between gap-2">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
+                  <User size={14} className="text-indigo-500" /> Assigned Staff
                 </div>
-                <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--text-primary, #0f172a)' }}>
+                <div className="text-3xl font-extrabold text-ink tabular-nums tracking-tight">
                   {analyticsData.activeEmployeesCount}
                 </div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary, #64748b)' }}>
+                <div className="text-[11px] text-muted">
                   Employees with checklists
                 </div>
               </div>
@@ -2483,51 +2356,32 @@ export default function ChecklistModule({
           {/* MIDDLE SECTION: BREAKDOWN CARDS */}
           {dashboardScope === 'MY_PERFORMANCE' ? (
             /* Personal Breakdown Table & Recent Activity */
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '1.25rem' }}>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               {/* Left: My Checklists Breakdown */}
-              <div style={{
-                background: 'var(--card-bg, #ffffff)',
-                border: '1px solid var(--border-color, #e2e8f0)',
-                borderRadius: '12px',
-                padding: '1.25rem',
-                boxShadow: '0 2px 6px rgba(0,0,0,0.03)'
-              }}>
-                <h3 style={{ margin: '0 0 1rem', fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary, #0f172a)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <div className="crm-saas-card p-5">
+                <h3 className="m-0 mb-4 text-sm sm:text-base font-bold text-ink flex items-center gap-2 tracking-tight">
                   <span>📋</span> My Checklists Performance Breakdown
                 </h3>
 
                 {analyticsData.myChecklistsBreakdown.length === 0 ? (
-                  <div style={{ textAlign: 'center', padding: '2.5rem 1rem', color: 'var(--text-secondary, #64748b)', fontSize: '0.88rem' }}>
+                  <div className="text-center py-10 px-4 text-muted text-xs">
                     No submission history recorded in this timeframe.
                   </div>
                 ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                  <div className="flex flex-col gap-2.5">
                     {analyticsData.myChecklistsBreakdown.map((item, idx) => (
-                      <div key={idx} style={{
-                        background: 'var(--bg-secondary, #f8fafc)',
-                        border: '1px solid var(--border-color, #e2e8f0)',
-                        borderRadius: '8px',
-                        padding: '0.75rem 1rem',
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        gap: '0.5rem'
-                      }}>
-                        <div>
-                          <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-primary, #0f172a)' }}>
+                      <div key={idx} className="bg-raised border border-solid border-line rounded-xl px-4 py-3 flex justify-between items-center gap-3">
+                        <div className="min-w-0">
+                          <div className="font-bold text-sm text-ink truncate">
                             {item.title}
                           </div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary, #64748b)', marginTop: '0.15rem' }}>
+                          <div className="text-xs text-muted mt-0.5">
                             {item.frequency} • {item.department} • Total: {item.total} runs
                           </div>
                         </div>
 
-                        <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.2rem' }}>
-                          <span style={{
-                            fontSize: '0.85rem',
-                            fontWeight: 800,
-                            color: '#16a34a'
-                          }}>
+                        <div className="text-right shrink-0">
+                          <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border border-solid border-emerald-500/25 tabular-nums">
                             {item.total} Completed
                           </span>
                         </div>
@@ -2538,51 +2392,29 @@ export default function ChecklistModule({
               </div>
 
               {/* Right: My Recent Activity Timeline */}
-              <div style={{
-                background: 'var(--card-bg, #ffffff)',
-                border: '1px solid var(--border-color, #e2e8f0)',
-                borderRadius: '12px',
-                padding: '1.25rem',
-                boxShadow: '0 2px 6px rgba(0,0,0,0.03)'
-              }}>
-                <h3 style={{ margin: '0 0 1rem', fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary, #0f172a)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <div className="crm-saas-card p-5">
+                <h3 className="m-0 mb-4 text-sm sm:text-base font-bold text-ink flex items-center gap-2 tracking-tight">
                   <span>🕒</span> My Recent Execution History
                 </h3>
 
                 {analyticsData.myRecentLogs.length === 0 ? (
-                  <div style={{ textAlign: 'center', padding: '2.5rem 1rem', color: 'var(--text-secondary, #64748b)', fontSize: '0.88rem' }}>
+                  <div className="text-center py-10 px-4 text-muted text-xs">
                     No recent submissions found.
                   </div>
                 ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                  <div className="flex flex-col gap-2.5">
                     {analyticsData.myRecentLogs.map((log, idx) => (
-                      <div key={idx} style={{
-                        borderLeft: '3px solid #10b981',
-                        background: 'var(--bg-secondary, #f8fafc)',
-                        padding: '0.6rem 0.85rem',
-                        borderRadius: '0 8px 8px 0',
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        gap: '0.5rem'
-                      }}>
-                        <div>
-                          <div style={{ fontWeight: 700, fontSize: '0.85rem', color: 'var(--text-primary, #0f172a)' }}>
+                      <div key={idx} className="border-0 border-l-[3px] border-solid border-emerald-500 bg-raised px-3.5 py-2.5 rounded-r-xl flex justify-between items-center gap-3">
+                        <div className="min-w-0">
+                          <div className="font-bold text-xs sm:text-sm text-ink truncate">
                             {log.template_title || 'Checklist Execution'}
                           </div>
-                          <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary, #64748b)', marginTop: '0.1rem' }}>
+                          <div className="text-[11px] text-muted mt-0.5 tabular-nums">
                             {log.submitted_at ? new Date(log.submitted_at).toLocaleString('en-IN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Recently'}
                           </div>
                         </div>
 
-                        <span style={{
-                          fontSize: '0.75rem',
-                          fontWeight: 700,
-                          padding: '0.2rem 0.55rem',
-                          borderRadius: '12px',
-                          background: '#dcfce7',
-                          color: '#166534'
-                        }}>
+                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border border-solid border-emerald-500/25 whitespace-nowrap shrink-0">
                           ✓ Completed
                         </span>
                       </div>
@@ -2595,57 +2427,39 @@ export default function ChecklistModule({
             /* Company / Team Visualizations */
             <>
               {/* Department Compliance Grid & Delay Bottlenecks */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '1.25rem', alignItems: 'stretch' }}>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
                 {/* Department Compliance Distribution */}
-                <div style={{
-                  background: 'var(--card-bg, #ffffff)',
-                  border: '1px solid var(--border-color, #e2e8f0)',
-                  borderRadius: '12px',
-                  padding: '1.25rem',
-                  boxShadow: '0 2px 6px rgba(0,0,0,0.03)',
-                  display: 'flex',
-                  flexDirection: 'column'
-                }}>
-                  <h3 style={{ margin: '0 0 1rem', fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary, #0f172a)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                    <Building size={18} color="#3b82f6" /> Department-wise Executions
+                <div className="crm-saas-card p-5 flex flex-col">
+                  <h3 className="m-0 mb-4 text-sm sm:text-base font-bold text-ink flex items-center gap-2 tracking-tight">
+                    <Building size={17} className="text-accent" /> Department-wise Executions
                   </h3>
 
                   {analyticsData.departmentStats.length === 0 ? (
-                    <div style={{ textAlign: 'center', padding: '2.5rem 1rem', color: 'var(--text-secondary, #64748b)', fontSize: '0.88rem', flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <div className="text-center py-10 px-4 text-muted text-xs flex-1 flex items-center justify-center">
                       No department data available in this timeframe.
                     </div>
                   ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', flex: 1, maxHeight: '340px', overflowY: 'auto' }}>
+                    <div className="flex flex-col gap-2.5 flex-1 max-h-[340px] overflow-y-auto pr-1">
                       {analyticsData.departmentStats.map((dept, idx) => (
-                        <div key={idx} style={{
-                          background: 'var(--bg-secondary, #f8fafc)',
-                          border: '1px solid var(--border-color, #e2e8f0)',
-                          borderRadius: '8px',
-                          padding: '0.75rem 1rem',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: '0.35rem'
-                        }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <span style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-primary, #0f172a)' }}>
+                        <div key={idx} className="bg-raised border border-solid border-line rounded-xl px-4 py-3 flex flex-col gap-2">
+                          <div className="flex justify-between items-center gap-2">
+                            <span className="font-bold text-xs sm:text-sm text-ink truncate">
                               🏢 {dept.name}
                             </span>
-                            <span style={{
-                              fontWeight: 800,
-                              fontSize: '0.85rem',
-                              color: dept.complianceRate >= 90 ? '#16a34a' : dept.complianceRate >= 70 ? '#d97706' : '#dc2626'
-                            }}>
+                            <span className={`font-bold text-xs tabular-nums whitespace-nowrap ${
+                              dept.complianceRate >= 90 ? 'text-emerald-600 dark:text-emerald-400' : dept.complianceRate >= 70 ? 'text-amber-600 dark:text-amber-400' : 'text-red-600 dark:text-red-400'
+                            }`}>
                               {dept.totalCompleted} / {dept.totalAssigned} ({dept.complianceRate}%)
                             </span>
                           </div>
 
-                          <div style={{ width: '100%', height: '6px', background: '#e2e8f0', borderRadius: '3px', overflow: 'hidden' }}>
-                            <div style={{
-                              width: `${dept.complianceRate}%`,
-                              height: '100%',
-                              background: dept.complianceRate >= 90 ? '#16a34a' : dept.complianceRate >= 70 ? '#f59e0b' : '#dc2626',
-                              transition: 'width 0.3s ease'
-                            }} />
+                          <div className="w-full h-1.5 bg-line rounded-full overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all duration-300 ${
+                                dept.complianceRate >= 90 ? 'bg-emerald-500' : dept.complianceRate >= 70 ? 'bg-amber-500' : 'bg-red-500'
+                              }`}
+                              style={{ width: `${dept.complianceRate}%` }}
+                            />
                           </div>
                         </div>
                       ))}
@@ -2654,54 +2468,30 @@ export default function ChecklistModule({
                 </div>
 
                 {/* Top Active Checklists */}
-                <div style={{
-                  background: 'var(--card-bg, #ffffff)',
-                  border: '1px solid var(--border-color, #e2e8f0)',
-                  borderRadius: '12px',
-                  padding: '1.25rem',
-                  boxShadow: '0 2px 6px rgba(0,0,0,0.03)',
-                  display: 'flex',
-                  flexDirection: 'column'
-                }}>
-                  <h3 style={{ margin: '0 0 1rem', fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary, #0f172a)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                    <Layers size={18} color="#3b82f6" /> Top Executed Checklist Templates
+                <div className="crm-saas-card p-5 flex flex-col">
+                  <h3 className="m-0 mb-4 text-sm sm:text-base font-bold text-ink flex items-center gap-2 tracking-tight">
+                    <Layers size={17} className="text-accent" /> Top Executed Checklist Templates
                   </h3>
 
                   {analyticsData.topChecklists.length === 0 ? (
-                    <div style={{ textAlign: 'center', padding: '2.5rem 1rem', color: 'var(--text-secondary, #64748b)', fontSize: '0.88rem', flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <div className="text-center py-10 px-4 text-muted text-xs flex-1 flex items-center justify-center">
                       No checklists recorded in this timeframe.
                     </div>
                   ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', flex: 1, maxHeight: '340px', overflowY: 'auto' }}>
+                    <div className="flex flex-col gap-2.5 flex-1 max-h-[340px] overflow-y-auto pr-1">
                       {analyticsData.topChecklists.map((item, idx) => (
-                        <div key={idx} style={{
-                          background: 'var(--bg-secondary, #f8fafc)',
-                          border: '1px solid var(--border-color, #e2e8f0)',
-                          borderRadius: '8px',
-                          padding: '0.75rem 1rem',
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          gap: '0.5rem'
-                        }}>
-                          <div>
-                            <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-primary, #0f172a)' }}>
+                        <div key={idx} className="bg-raised border border-solid border-line rounded-xl px-4 py-3 flex justify-between items-center gap-3">
+                          <div className="min-w-0">
+                            <div className="font-bold text-xs sm:text-sm text-ink truncate">
                               {item.title}
                             </div>
-                            <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary, #64748b)', marginTop: '0.1rem' }}>
+                            <div className="text-[11px] text-muted mt-0.5">
                               Frequency: {item.frequency}
                             </div>
                           </div>
 
-                          <div style={{ textAlign: 'right' }}>
-                            <span style={{
-                              fontSize: '0.78rem',
-                              fontWeight: 800,
-                              background: '#dcfce7',
-                              color: '#166534',
-                              padding: '0.25rem 0.6rem',
-                              borderRadius: '12px'
-                            }}>
+                          <div className="text-right shrink-0">
+                            <span className="text-xs font-bold bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border border-solid border-emerald-500/25 px-2.5 py-1 rounded-full tabular-nums">
                               {item.total} Done
                             </span>
                           </div>
@@ -2713,44 +2503,31 @@ export default function ChecklistModule({
               </div>
 
               {/* BOTTOM SECTION: EMPLOYEE COMPLIANCE LEADERBOARD TABLE */}
-              <div style={{
-                background: 'var(--card-bg, #ffffff)',
-                border: '1px solid var(--border-color, #e2e8f0)',
-                borderRadius: '12px',
-                padding: '1.25rem',
-                boxShadow: '0 2px 6px rgba(0,0,0,0.03)'
-              }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
+              <div className="crm-saas-card p-5">
+                <div className="flex justify-between items-center flex-wrap gap-3 mb-4">
                   <div>
-                    <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary, #0f172a)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      <Award size={20} color="#f59e0b" /> Employee Compliance Leaderboard & Accountability Ranking
+                    <h3 className="m-0 text-sm sm:text-base font-bold text-ink flex items-center gap-2 tracking-tight">
+                      <Award size={18} className="text-amber-500" /> Employee Compliance Leaderboard &amp; Accountability Ranking
                     </h3>
-                    <p style={{ margin: '0.2rem 0 0', fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)' }}>
-                      Rankings based on overall checklist completion rate & on-time punctuality in the selected timeframe
+                    <p className="mt-0.5 mb-0 text-xs text-muted">
+                      Rankings based on overall checklist completion rate &amp; on-time punctuality in the selected timeframe
                     </p>
                   </div>
 
                   {/* Search and score filter */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                      <Search size={14} style={{ position: 'absolute', left: '0.6rem', color: '#94a3b8' }} />
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <div className="relative flex items-center">
+                      <Search size={14} className="absolute left-3 text-muted pointer-events-none" />
                       <input
                         type="text"
                         placeholder="Search employee..."
                         value={dashboardSearchEmployee}
                         onChange={(e) => setDashboardSearchEmployee(e.target.value)}
-                        style={{
-                          padding: '0.4rem 0.65rem 0.4rem 1.8rem',
-                          borderRadius: '8px',
-                          border: '1px solid var(--border-color, #cbd5e1)',
-                          background: 'var(--bg-secondary, #f8fafc)',
-                          fontSize: '0.82rem',
-                          color: 'var(--text-primary, #1e293b)'
-                        }}
+                        className="crm-saas-input pl-8 pr-3 py-1.5 text-xs w-48 sm:w-56"
                       />
                     </div>
 
-                    <div style={{ display: 'flex', background: 'var(--bg-secondary, #f1f5f9)', padding: '0.15rem', borderRadius: '6px' }}>
+                    <div className="crm-saas-pill-track">
                       {[
                         { id: 'ALL', label: 'All Staff' },
                         { id: 'HIGH', label: '⭐ >90%' },
@@ -2761,16 +2538,11 @@ export default function ChecklistModule({
                           key={f.id}
                           type="button"
                           onClick={() => setDashboardLeaderboardScoreFilter(f.id)}
-                          style={{
-                            background: dashboardLeaderboardScoreFilter === f.id ? '#ffffff' : 'transparent',
-                            color: dashboardLeaderboardScoreFilter === f.id ? '#0f172a' : 'var(--text-secondary, #64748b)',
-                            border: 'none',
-                            borderRadius: '4px',
-                            padding: '0.25rem 0.5rem',
-                            fontSize: '0.75rem',
-                            fontWeight: 700,
-                            cursor: 'pointer'
-                          }}
+                          className={`border-0 rounded-lg px-2.5 py-1 text-[11px] font-semibold cursor-pointer transition-all ${
+                            dashboardLeaderboardScoreFilter === f.id
+                              ? 'bg-surface text-ink shadow-xs'
+                              : 'bg-transparent text-muted hover:text-ink'
+                          }`}
                         >
                           {f.label}
                         </button>
@@ -2780,88 +2552,85 @@ export default function ChecklistModule({
                 </div>
 
                 {analyticsData.leaderboard.length === 0 ? (
-                  <div style={{ textAlign: 'center', padding: '3rem 1rem', color: 'var(--text-secondary, #64748b)', fontSize: '0.88rem' }}>
+                  <div className="text-center py-12 px-4 text-muted text-xs">
                     No employee submission records found matching your filters.
                   </div>
                 ) : (
-                  <div style={{ overflowX: 'auto' }}>
-                    <MobileTableView id="Checklist/ChecklistModule-1"><table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+                  <div className="overflow-x-auto rounded-xl border border-solid border-line">
+                    <MobileTableView id="Checklist/ChecklistModule-1"><table className="w-full border-collapse text-left">
                       <thead>
-                        <tr style={{ background: 'var(--bg-secondary, #f8fafc)', borderBottom: '2px solid var(--border-color, #e2e8f0)' }}>
-                          <th style={{ padding: '0.75rem 1rem', fontSize: '0.78rem', fontWeight: 800, color: 'var(--text-secondary, #64748b)' }}>RANK</th>
-                          <th style={{ padding: '0.75rem 1rem', fontSize: '0.78rem', fontWeight: 800, color: 'var(--text-secondary, #64748b)' }}>EMPLOYEE</th>
-                          <th style={{ padding: '0.75rem 1rem', fontSize: '0.78rem', fontWeight: 800, color: 'var(--text-secondary, #64748b)' }}>DEPARTMENT</th>
-                          <th style={{ padding: '0.75rem 1rem', fontSize: '0.78rem', fontWeight: 800, color: 'var(--text-secondary, #64748b)', textAlign: 'center', minWidth: '100px', whiteSpace: 'nowrap' }}>ASSIGNED</th>
-                          <th style={{ padding: '0.75rem 1rem', fontSize: '0.78rem', fontWeight: 800, color: '#166534', textAlign: 'center', minWidth: '95px', whiteSpace: 'nowrap' }}>🟢 ON-TIME</th>
-                          <th style={{ padding: '0.75rem 1rem', fontSize: '0.78rem', fontWeight: 800, color: '#92400e', textAlign: 'center', minWidth: '95px', whiteSpace: 'nowrap' }}>⚠️ DELAYED</th>
-                          <th style={{ padding: '0.75rem 1rem', fontSize: '0.78rem', fontWeight: 800, color: '#991b1b', textAlign: 'center', minWidth: '95px', whiteSpace: 'nowrap' }}>❌ MISSED</th>
-                          <th style={{ padding: '0.75rem 1rem', fontSize: '0.78rem', fontWeight: 800, color: 'var(--text-secondary, #64748b)', minWidth: '160px' }}>COMPLIANCE SCORE</th>
-                          <th style={{ padding: '0.75rem 1rem', fontSize: '0.78rem', fontWeight: 800, color: 'var(--text-secondary, #64748b)', textAlign: 'center' }}>STATUS</th>
+                        <tr className="bg-raised border-0 border-b border-solid border-line">
+                          <th className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-muted">Rank</th>
+                          <th className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-muted">Employee</th>
+                          <th className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-muted">Department</th>
+                          <th className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-muted text-center min-w-[96px] whitespace-nowrap">Assigned</th>
+                          <th className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 text-center min-w-[96px] whitespace-nowrap">🟢 On-Time</th>
+                          <th className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 text-center min-w-[96px] whitespace-nowrap">⚠️ Delayed</th>
+                          <th className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-red-600 dark:text-red-400 text-center min-w-[96px] whitespace-nowrap">❌ Missed</th>
+                          <th className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-muted min-w-[160px]">Compliance Score</th>
+                          <th className="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-muted text-center">Status</th>
                         </tr>
                       </thead>
                       <tbody>
                         {analyticsData.leaderboard.map((emp, idx) => {
                           const rankIcon = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
                           return (
-                            <tr key={emp.email} style={{
-                              borderBottom: '1px solid var(--border-color, #f1f5f9)',
-                              transition: 'background 0.15s ease'
-                            }}>
-                              <td style={{ padding: '0.75rem 1rem', fontWeight: 800, fontSize: '0.9rem' }}>
+                            <tr key={emp.email} className="border-0 border-b border-solid border-line last:border-b-0 hover:bg-raised/60 transition-colors">
+                              <td className="px-4 py-3 font-bold text-sm tabular-nums text-ink">
                                 {rankIcon}
                               </td>
-                              <td style={{ padding: '0.75rem 1rem' }}>
-                                <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-primary, #0f172a)' }}>
+                              <td className="px-4 py-3">
+                                <div className="font-semibold text-sm text-ink">
                                   {emp.name}
                                 </div>
-                                <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary, #64748b)' }}>
+                                <div className="text-[11px] text-muted">
                                   {emp.email}
                                 </div>
                               </td>
-                              <td style={{ padding: '0.75rem 1rem', fontSize: '0.82rem', color: 'var(--text-primary, #334155)' }}>
+                              <td className="px-4 py-3 text-xs text-muted">
                                 {emp.department}
                               </td>
-                              <td style={{ padding: '0.75rem 1rem', textAlign: 'center', fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-primary, #0f172a)' }}>
+                              <td className="px-4 py-3 text-center font-bold text-sm tabular-nums text-ink">
                                 {emp.assigned}
                               </td>
-                              <td style={{ padding: '0.75rem 1rem', textAlign: 'center', fontWeight: 700, fontSize: '0.88rem', color: '#16a34a' }}>
+                              <td className="px-4 py-3 text-center font-bold text-sm tabular-nums text-emerald-600 dark:text-emerald-400">
                                 {emp.completedOnTime}
                               </td>
-                              <td style={{ padding: '0.75rem 1rem', textAlign: 'center', fontWeight: 700, fontSize: '0.88rem', color: emp.completedLate > 0 ? '#d97706' : 'var(--text-secondary, #94a3b8)' }}>
+                              <td className={`px-4 py-3 text-center font-bold text-sm tabular-nums ${
+                                emp.completedLate > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-muted'
+                              }`}>
                                 {emp.completedLate}
                               </td>
-                              <td style={{ padding: '0.75rem 1rem', textAlign: 'center', fontWeight: 700, fontSize: '0.88rem', color: emp.missed > 0 ? '#dc2626' : 'var(--text-secondary, #94a3b8)' }}>
+                              <td className={`px-4 py-3 text-center font-bold text-sm tabular-nums ${
+                                emp.missed > 0 ? 'text-red-600 dark:text-red-400' : 'text-muted'
+                              }`}>
                                 {emp.missed}
                               </td>
-                              <td style={{ padding: '0.75rem 1rem', minWidth: '150px' }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                  <div style={{ flex: 1, height: '6px', background: '#e2e8f0', borderRadius: '3px', overflow: 'hidden' }}>
-                                    <div style={{
-                                      width: `${emp.complianceRate}%`,
-                                      height: '100%',
-                                      background: emp.complianceRate >= 90 ? '#16a34a' : emp.complianceRate >= 75 ? '#f59e0b' : '#dc2626'
-                                    }} />
+                              <td className="px-4 py-3 min-w-[150px]">
+                                <div className="flex items-center gap-2.5">
+                                  <div className="flex-1 h-1.5 bg-line rounded-full overflow-hidden">
+                                    <div
+                                      className={`h-full rounded-full ${
+                                        emp.complianceRate >= 90 ? 'bg-emerald-500' : emp.complianceRate >= 75 ? 'bg-amber-500' : 'bg-red-500'
+                                      }`}
+                                      style={{ width: `${emp.complianceRate}%` }}
+                                    />
                                   </div>
-                                  <span style={{
-                                    fontWeight: 800,
-                                    fontSize: '0.85rem',
-                                    color: emp.complianceRate >= 90 ? '#16a34a' : emp.complianceRate >= 75 ? '#d97706' : '#dc2626',
-                                    minWidth: '38px',
-                                    textAlign: 'right'
-                                  }}>
+                                  <span className={`font-bold text-xs tabular-nums min-w-[38px] text-right ${
+                                    emp.complianceRate >= 90 ? 'text-emerald-600 dark:text-emerald-400' : emp.complianceRate >= 75 ? 'text-amber-600 dark:text-amber-400' : 'text-red-600 dark:text-red-400'
+                                  }`}>
                                     {emp.complianceRate}%
                                   </span>
                                 </div>
                               </td>
-                              <td style={{ padding: '0.75rem 1rem', textAlign: 'center' }}>
-                                <span style={{
-                                  fontSize: '0.72rem',
-                                  fontWeight: 800,
-                                  padding: '0.2rem 0.55rem',
-                                  borderRadius: '12px',
-                                  background: emp.rating === 'STAR' ? '#dcfce7' : emp.rating === 'RELIABLE' ? '#fef3c7' : '#fee2e2',
-                                  color: emp.rating === 'STAR' ? '#166534' : emp.rating === 'RELIABLE' ? '#92400e' : '#991b1b'
-                                }}>
+                              <td className="px-4 py-3 text-center">
+                                <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border border-solid whitespace-nowrap ${
+                                  emp.rating === 'STAR'
+                                    ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/25'
+                                    : emp.rating === 'RELIABLE'
+                                      ? 'bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/25'
+                                      : 'bg-red-500/12 text-red-700 dark:text-red-400 border-red-500/25'
+                                }`}>
                                   {emp.rating === 'STAR' ? '🌟 Star' : emp.rating === 'RELIABLE' ? '👍 Reliable' : '🚨 At Risk'}
                                 </span>
                               </td>
@@ -2882,49 +2651,33 @@ export default function ChecklistModule({
       {/* TAB 1: MY CHECKLISTS (EMPLOYEE EXECUTION STATION)                         */}
       {/* ========================================================================= */}
       {activeTab === 'my_checklists' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+        <div className="flex flex-col gap-3.5">
           {/* ========================================================================= */}
           {/* 1. TOP SECTION: CHECKLIST DASHBOARD & DATE NAVIGATOR                      */}
           {/* ========================================================================= */}
-          <div style={{
-            background: 'var(--card-bg, #ffffff)',
-            border: '1px solid var(--border-color, #e2e8f0)',
-            borderRadius: '12px',
-            padding: '0.75rem 1rem',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '0.55rem',
-            boxShadow: '0 2px 10px rgba(0,0,0,0.03)'
-          }}>
+          <div className="crm-saas-card p-4 sm:p-5 flex flex-col gap-3.5">
             {/* Row 1: Title + Quick Date Navigation Bar */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
-              <div>
-                <h2 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary, #0f172a)', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                  <span>📊</span> Checklist Execution Dashboard
-                </h2>
-                <p style={{ margin: '0.2rem 0 0', fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)' }}>
-                  Live time-window schedule monitoring & daily compliance rate for {userName}
-                </p>
+            <div className="flex justify-between items-center flex-wrap gap-3">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-accent/10 border border-solid border-accent/25 text-accent flex items-center justify-center shrink-0 text-base">
+                  📊
+                </div>
+                <div className="min-w-0">
+                  <h2 className="m-0 text-base sm:text-lg font-bold text-ink tracking-tight">
+                    Checklist Execution Dashboard
+                  </h2>
+                  <p className="mt-0.5 mb-0 text-xs text-muted">
+                    Live time-window schedule monitoring &amp; daily compliance rate for {userName}
+                  </p>
+                </div>
               </div>
 
               {/* Date Navigator Controls */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+              <div className="flex items-center gap-1.5 flex-wrap">
                 <button
                   type="button"
                   onClick={() => handleShiftDate(-1)}
-                  style={{
-                    background: 'var(--bg-secondary, #f1f5f9)',
-                    border: '1px solid var(--border-color, #cbd5e1)',
-                    color: 'var(--text-primary, #1e293b)',
-                    borderRadius: '8px',
-                    padding: '0.4rem 0.65rem',
-                    fontSize: '0.8rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.25rem'
-                  }}
+                  className="crm-saas-btn-secondary px-3 py-1.5 text-xs font-semibold cursor-pointer inline-flex items-center gap-1"
                   title="Previous Day"
                 >
                   <ChevronLeft size={14} /> Yesterday
@@ -2933,19 +2686,11 @@ export default function ChecklistModule({
                 <button
                   type="button"
                   onClick={handleSetToday}
-                  style={{
-                    background: isToday ? '#16a34a' : 'var(--bg-secondary, #f1f5f9)',
-                    color: isToday ? '#ffffff' : 'var(--text-primary, #1e293b)',
-                    border: isToday ? '1px solid #15803d' : '1px solid var(--border-color, #cbd5e1)',
-                    borderRadius: '8px',
-                    padding: '0.4rem 0.8rem',
-                    fontSize: '0.8rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.3rem'
-                  }}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid transition-all ${
+                    isToday
+                      ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                      : 'bg-raised text-ink border-line hover:bg-surface'
+                  }`}
                 >
                   <Calendar size={13} /> Today
                 </button>
@@ -2953,40 +2698,19 @@ export default function ChecklistModule({
                 <button
                   type="button"
                   onClick={() => handleShiftDate(1)}
-                  style={{
-                    background: 'var(--bg-secondary, #f1f5f9)',
-                    border: '1px solid var(--border-color, #cbd5e1)',
-                    color: 'var(--text-primary, #1e293b)',
-                    borderRadius: '8px',
-                    padding: '0.4rem 0.65rem',
-                    fontSize: '0.8rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.25rem'
-                  }}
+                  className="crm-saas-btn-secondary px-3 py-1.5 text-xs font-semibold cursor-pointer inline-flex items-center gap-1"
                   title="Next Day"
                 >
                   Tomorrow <ChevronRight size={14} />
                 </button>
 
                 {/* Calendar Date Picker Input */}
-                <div style={{ display: 'flex', alignItems: 'center', position: 'relative' }}>
+                <div className="flex items-center relative">
                   <input
                     type="date"
                     value={dashboardDate}
                     onChange={(e) => setDashboardDate(e.target.value)}
-                    style={{
-                      padding: '0.35rem 0.6rem',
-                      borderRadius: '8px',
-                      border: '1px solid var(--border-color, #cbd5e1)',
-                      fontSize: '0.82rem',
-                      fontWeight: 700,
-                      color: 'var(--text-primary, #0f172a)',
-                      background: 'var(--bg-secondary, #f8fafc)',
-                      cursor: 'pointer'
-                    }}
+                    className="crm-saas-input px-2.5 py-1.5 text-xs font-semibold cursor-pointer tabular-nums"
                   />
                 </div>
               </div>
@@ -2994,17 +2718,7 @@ export default function ChecklistModule({
 
             {/* Row 2: Status Notice Banner (if past date, future date, Sunday or Holiday) */}
             {isPastDate && (
-              <div style={{
-                background: '#eff6ff',
-                border: '1px solid #bfdbfe',
-                borderRadius: '8px',
-                padding: '0.55rem 0.85rem',
-                fontSize: '0.82rem',
-                color: '#1e40af',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem'
-              }}>
+              <div className="bg-blue-500/8 border border-solid border-blue-500/25 rounded-xl px-3.5 py-2.5 text-xs text-blue-700 dark:text-blue-300 flex items-center gap-2">
                 <span>📜</span>
                 <span>
                   <strong>Historical View ({new Date(`${dashboardDate}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })}):</strong> Showing past checklist records in <strong>View-Only Mode</strong>. Past expired slots are closed for submissions.
@@ -3013,18 +2727,8 @@ export default function ChecklistModule({
             )}
 
             {isFutureDate && (
-              <div style={{
-                background: '#f8fafc',
-                border: '1px solid #cbd5e1',
-                borderRadius: '8px',
-                padding: '0.55rem 0.85rem',
-                fontSize: '0.82rem',
-                color: '#475569',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem'
-              }}>
-                <Lock size={15} />
+              <div className="bg-raised border border-solid border-line rounded-xl px-3.5 py-2.5 text-xs text-muted flex items-center gap-2">
+                <Lock size={14} className="shrink-0" />
                 <span>
                   <strong>Upcoming Schedule ({new Date(`${dashboardDate}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })}):</strong> Checklists will unlock and become fillable on this scheduled date.
                 </span>
@@ -3032,40 +2736,33 @@ export default function ChecklistModule({
             )}
 
             {/* Row 3: 7 High-Impact KPI Metric Cards (Interactive Clickable Filters) */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '0.75rem' }}>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2.5">
               {/* Card 1: TOTAL SLOTS */}
               <div
                 role="button"
                 tabIndex={0}
                 onClick={() => setDashboardStatusFilter('ALL')}
                 title="Click to show all scheduled slots"
-                style={{
-                  background: dashboardStatusFilter === 'ALL' ? '#eff6ff' : 'var(--bg-secondary, #f8fafc)',
-                  border: dashboardStatusFilter === 'ALL' ? '2px solid #6366f1' : '1px solid var(--border-color, #e2e8f0)',
-                  borderRadius: '10px',
-                  padding: '0.85rem',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '0.25rem',
-                  cursor: 'pointer',
-                  userSelect: 'none',
-                  transition: 'all 0.15s ease',
-                  boxShadow: dashboardStatusFilter === 'ALL' ? '0 0 0 3px rgba(99,102,241,0.22), 0 4px 12px rgba(99,102,241,0.12)' : 'none',
-                  position: 'relative'
-                }}
+                className={`rounded-xl p-3 flex flex-col gap-1 cursor-pointer select-none transition-all border border-solid ${
+                  dashboardStatusFilter === 'ALL'
+                    ? 'bg-indigo-500/10 border-indigo-500 ring-2 ring-indigo-500/20 shadow-xs'
+                    : 'bg-raised border-line hover:border-indigo-500/40'
+                }`}
               >
-                <div style={{ fontSize: '0.75rem', fontWeight: 700, color: dashboardStatusFilter === 'ALL' ? '#4f46e5' : 'var(--text-secondary, #64748b)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.3rem' }}>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}><span>📋</span> TOTAL SLOTS</span>
+                <div className={`text-[11px] font-bold uppercase tracking-wide flex items-center justify-between gap-1 ${
+                  dashboardStatusFilter === 'ALL' ? 'text-indigo-600 dark:text-indigo-400' : 'text-muted'
+                }`}>
+                  <span className="inline-flex items-center gap-1"><span>📋</span> Total</span>
                   {dashboardStatusFilter === 'ALL' && (
-                    <span style={{ fontSize: '0.62rem', background: '#6366f1', color: '#fff', padding: '0.1rem 0.35rem', borderRadius: '4px', fontWeight: 800 }}>ACTIVE</span>
+                    <span className="text-[9px] bg-indigo-600 text-white px-1.5 py-0.5 rounded font-bold">ON</span>
                   )}
                 </div>
-                <div style={{ fontSize: '1.4rem', fontWeight: 800, color: dashboardStatusFilter === 'ALL' ? '#4338ca' : 'var(--text-primary, #0f172a)' }}>
+                <div className={`text-xl font-extrabold tabular-nums ${
+                  dashboardStatusFilter === 'ALL' ? 'text-indigo-600 dark:text-indigo-400' : 'text-ink'
+                }`}>
                   {dashboardMetrics.total}
                 </div>
-                <div style={{ fontSize: '0.72rem', color: dashboardStatusFilter === 'ALL' ? '#4f46e5' : 'var(--text-secondary, #64748b)', fontWeight: dashboardStatusFilter === 'ALL' ? 600 : 400 }}>
-                  Scheduled slots
-                </div>
+                <div className="text-[11px] text-muted">Scheduled slots</div>
               </div>
 
               {/* Card 2: Open Now (Active On-Time) */}
@@ -3074,70 +2771,56 @@ export default function ChecklistModule({
                 tabIndex={0}
                 onClick={() => setDashboardStatusFilter(dashboardStatusFilter === 'OPEN_NOW' ? 'ALL' : 'OPEN_NOW')}
                 title="Click to filter by open checklists in buffer window"
-                style={{
-                  background: dashboardStatusFilter === 'OPEN_NOW' ? '#dcfce7' : (dashboardMetrics.openOnTime > 0 ? '#f0fdf4' : 'var(--bg-secondary, #f8fafc)'),
-                  border: dashboardStatusFilter === 'OPEN_NOW' ? '2.5px solid #16a34a' : (dashboardMetrics.openOnTime > 0 ? '1.5px solid #86efac' : '1px solid var(--border-color, #e2e8f0)'),
-                  borderRadius: '10px',
-                  padding: '0.85rem',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '0.25rem',
-                  cursor: 'pointer',
-                  userSelect: 'none',
-                  transition: 'all 0.15s ease',
-                  boxShadow: dashboardStatusFilter === 'OPEN_NOW' ? '0 0 0 3px rgba(34,197,94,0.28), 0 4px 14px rgba(34,197,94,0.18)' : 'none',
-                  position: 'relative'
-                }}
+                className={`rounded-xl p-3 flex flex-col gap-1 cursor-pointer select-none transition-all border border-solid ${
+                  dashboardStatusFilter === 'OPEN_NOW'
+                    ? 'bg-emerald-500/15 border-emerald-600 ring-2 ring-emerald-500/25 shadow-xs'
+                    : dashboardMetrics.openOnTime > 0
+                      ? 'bg-emerald-500/8 border-emerald-500/35 hover:border-emerald-500'
+                      : 'bg-raised border-line hover:border-emerald-500/40'
+                }`}
               >
-                <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#166534', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.3rem' }}>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}><span>🟢</span> OPEN NOW</span>
+                <div className="text-[11px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-400 flex items-center justify-between gap-1">
+                  <span className="inline-flex items-center gap-1"><span>🟢</span> Open</span>
                   {dashboardStatusFilter === 'OPEN_NOW' && (
-                    <span style={{ fontSize: '0.62rem', background: '#16a34a', color: '#fff', padding: '0.1rem 0.35rem', borderRadius: '4px', fontWeight: 800 }}>ACTIVE</span>
+                    <span className="text-[9px] bg-emerald-600 text-white px-1.5 py-0.5 rounded font-bold">ON</span>
                   )}
                 </div>
-                <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#16a34a' }}>
+                <div className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
                   {dashboardMetrics.openOnTime}
                 </div>
-                <div style={{ fontSize: '0.72rem', color: '#15803d', fontWeight: 600 }}>
-                  In buffer window
-                </div>
+                <div className="text-[11px] text-emerald-700/80 dark:text-emerald-400/80 font-medium">In buffer window</div>
               </div>
 
-              {/* Card 3: Late Allowed (Past Buffer, Delayed Submission Allowed) */}
+              {/* Card 3: Late Allowed */}
               <div
                 role="button"
                 tabIndex={0}
                 onClick={() => setDashboardStatusFilter(dashboardStatusFilter === 'LATE_ALLOWED' ? 'ALL' : 'LATE_ALLOWED')}
                 title="Click to filter by late allowed checklists"
-                style={{
-                  background: dashboardStatusFilter === 'LATE_ALLOWED' ? '#fef3c7' : (dashboardMetrics.activeDelayed > 0 ? '#fffbeb' : 'var(--bg-secondary, #f8fafc)'),
-                  border: dashboardStatusFilter === 'LATE_ALLOWED' ? '2.5px solid #d97706' : (dashboardMetrics.activeDelayed > 0 ? '1.5px solid #fde68a' : '1px solid var(--border-color, #e2e8f0)'),
-                  borderRadius: '10px',
-                  padding: '0.85rem',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '0.25rem',
-                  cursor: 'pointer',
-                  userSelect: 'none',
-                  transition: 'all 0.15s ease',
-                  boxShadow: dashboardStatusFilter === 'LATE_ALLOWED' ? '0 0 0 3px rgba(217,119,6,0.28), 0 4px 14px rgba(217,119,6,0.18)' : 'none',
-                  position: 'relative'
-                }}
+                className={`rounded-xl p-3 flex flex-col gap-1 cursor-pointer select-none transition-all border border-solid ${
+                  dashboardStatusFilter === 'LATE_ALLOWED'
+                    ? 'bg-amber-500/15 border-amber-600 ring-2 ring-amber-500/25 shadow-xs'
+                    : dashboardMetrics.activeDelayed > 0
+                      ? 'bg-amber-500/8 border-amber-500/35 hover:border-amber-500'
+                      : 'bg-raised border-line hover:border-amber-500/40'
+                }`}
               >
-                <div style={{ fontSize: '0.75rem', fontWeight: 700, color: dashboardMetrics.activeDelayed > 0 ? '#92400e' : 'var(--text-secondary, #64748b)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.3rem' }}>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                    <Clock size={13} color={dashboardMetrics.activeDelayed > 0 ? '#d97706' : '#94a3b8'} /> LATE ALLOWED
+                <div className={`text-[11px] font-bold uppercase tracking-wide flex items-center justify-between gap-1 ${
+                  dashboardMetrics.activeDelayed > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-muted'
+                }`}>
+                  <span className="inline-flex items-center gap-1">
+                    <Clock size={12} className={dashboardMetrics.activeDelayed > 0 ? 'text-amber-500' : 'text-muted'} /> Late
                   </span>
                   {dashboardStatusFilter === 'LATE_ALLOWED' && (
-                    <span style={{ fontSize: '0.62rem', background: '#d97706', color: '#fff', padding: '0.1rem 0.35rem', borderRadius: '4px', fontWeight: 800 }}>ACTIVE</span>
+                    <span className="text-[9px] bg-amber-600 text-white px-1.5 py-0.5 rounded font-bold">ON</span>
                   )}
                 </div>
-                <div style={{ fontSize: '1.4rem', fontWeight: 800, color: dashboardMetrics.activeDelayed > 0 ? '#d97706' : 'var(--text-primary, #0f172a)' }}>
+                <div className={`text-xl font-extrabold tabular-nums ${
+                  dashboardMetrics.activeDelayed > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-ink'
+                }`}>
                   {dashboardMetrics.activeDelayed}
                 </div>
-                <div style={{ fontSize: '0.72rem', color: dashboardMetrics.activeDelayed > 0 ? '#78350f' : 'var(--text-secondary, #64748b)', fontWeight: 600 }}>
-                  Fill with delay tag
-                </div>
+                <div className="text-[11px] text-muted">Fill with delay tag</div>
               </div>
 
               {/* Card 4: Completed */}
@@ -3146,31 +2829,22 @@ export default function ChecklistModule({
                 tabIndex={0}
                 onClick={() => setDashboardStatusFilter(dashboardStatusFilter === 'COMPLETED' ? 'ALL' : 'COMPLETED')}
                 title="Click to filter by completed checklists"
-                style={{
-                  background: dashboardStatusFilter === 'COMPLETED' ? '#dcfce7' : '#f0fdf4',
-                  border: dashboardStatusFilter === 'COMPLETED' ? '2.5px solid #15803d' : '1px solid #bbf7d0',
-                  borderRadius: '10px',
-                  padding: '0.85rem',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '0.25rem',
-                  cursor: 'pointer',
-                  userSelect: 'none',
-                  transition: 'all 0.15s ease',
-                  boxShadow: dashboardStatusFilter === 'COMPLETED' ? '0 0 0 3px rgba(22,128,61,0.25), 0 4px 14px rgba(22,128,61,0.18)' : 'none',
-                  position: 'relative'
-                }}
+                className={`rounded-xl p-3 flex flex-col gap-1 cursor-pointer select-none transition-all border border-solid ${
+                  dashboardStatusFilter === 'COMPLETED'
+                    ? 'bg-emerald-500/15 border-emerald-600 ring-2 ring-emerald-500/25 shadow-xs'
+                    : 'bg-emerald-500/6 border-emerald-500/25 hover:border-emerald-500/50'
+                }`}
               >
-                <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#15803d', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.3rem' }}>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}><span>✓</span> COMPLETED</span>
+                <div className="text-[11px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-400 flex items-center justify-between gap-1">
+                  <span className="inline-flex items-center gap-1"><span>✓</span> Done</span>
                   {dashboardStatusFilter === 'COMPLETED' && (
-                    <span style={{ fontSize: '0.62rem', background: '#15803d', color: '#fff', padding: '0.1rem 0.35rem', borderRadius: '4px', fontWeight: 800 }}>ACTIVE</span>
+                    <span className="text-[9px] bg-emerald-700 text-white px-1.5 py-0.5 rounded font-bold">ON</span>
                   )}
                 </div>
-                <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#16a34a' }}>
+                <div className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
                   {dashboardMetrics.completed}
                 </div>
-                <div style={{ fontSize: '0.72rem', color: '#166534' }}>
+                <div className="text-[11px] text-muted tabular-nums">
                   {dashboardMetrics.completedOnTime} on-time • {dashboardMetrics.completedLate} late
                 </div>
               </div>
@@ -3181,33 +2855,22 @@ export default function ChecklistModule({
                 tabIndex={0}
                 onClick={() => setDashboardStatusFilter(dashboardStatusFilter === 'UPCOMING' ? 'ALL' : 'UPCOMING')}
                 title="Click to filter by upcoming locked checklists"
-                style={{
-                  background: dashboardStatusFilter === 'UPCOMING' ? '#e2e8f0' : 'var(--bg-secondary, #f8fafc)',
-                  border: dashboardStatusFilter === 'UPCOMING' ? '2.5px solid #475569' : '1px solid var(--border-color, #e2e8f0)',
-                  borderRadius: '10px',
-                  padding: '0.85rem',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '0.25rem',
-                  cursor: 'pointer',
-                  userSelect: 'none',
-                  transition: 'all 0.15s ease',
-                  boxShadow: dashboardStatusFilter === 'UPCOMING' ? '0 0 0 3px rgba(71,85,105,0.25), 0 4px 12px rgba(71,85,105,0.15)' : 'none',
-                  position: 'relative'
-                }}
+                className={`rounded-xl p-3 flex flex-col gap-1 cursor-pointer select-none transition-all border border-solid ${
+                  dashboardStatusFilter === 'UPCOMING'
+                    ? 'bg-slate-500/15 border-slate-500 ring-2 ring-slate-500/20 shadow-xs'
+                    : 'bg-raised border-line hover:border-slate-400'
+                }`}
               >
-                <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary, #64748b)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.3rem' }}>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}><Lock size={12} /> UPCOMING</span>
+                <div className="text-[11px] font-bold uppercase tracking-wide text-muted flex items-center justify-between gap-1">
+                  <span className="inline-flex items-center gap-1"><Lock size={11} /> Upcoming</span>
                   {dashboardStatusFilter === 'UPCOMING' && (
-                    <span style={{ fontSize: '0.62rem', background: '#475569', color: '#fff', padding: '0.1rem 0.35rem', borderRadius: '4px', fontWeight: 800 }}>ACTIVE</span>
+                    <span className="text-[9px] bg-slate-600 text-white px-1.5 py-0.5 rounded font-bold">ON</span>
                   )}
                 </div>
-                <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text-primary, #334155)' }}>
+                <div className="text-xl font-extrabold text-ink tabular-nums">
                   {dashboardMetrics.locked}
                 </div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary, #64748b)' }}>
-                  Opens at slot time
-                </div>
+                <div className="text-[11px] text-muted">Opens at slot time</div>
               </div>
 
               {/* Card 6: Missed / Expired */}
@@ -3216,33 +2879,24 @@ export default function ChecklistModule({
                 tabIndex={0}
                 onClick={() => setDashboardStatusFilter(dashboardStatusFilter === 'EXPIRED' ? 'ALL' : 'EXPIRED')}
                 title="Click to filter by missed/expired checklists"
-                style={{
-                  background: dashboardStatusFilter === 'EXPIRED' ? '#fee2e2' : (dashboardMetrics.expired > 0 ? '#fef2f2' : 'var(--bg-secondary, #f8fafc)'),
-                  border: dashboardStatusFilter === 'EXPIRED' ? '2.5px solid #dc2626' : (dashboardMetrics.expired > 0 ? '1.5px solid #fca5a5' : '1px solid var(--border-color, #e2e8f0)'),
-                  borderRadius: '10px',
-                  padding: '0.85rem',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '0.25rem',
-                  cursor: 'pointer',
-                  userSelect: 'none',
-                  transition: 'all 0.15s ease',
-                  boxShadow: dashboardStatusFilter === 'EXPIRED' ? '0 0 0 3px rgba(220,38,38,0.25), 0 4px 14px rgba(220,38,38,0.18)' : 'none',
-                  position: 'relative'
-                }}
+                className={`rounded-xl p-3 flex flex-col gap-1 cursor-pointer select-none transition-all border border-solid ${
+                  dashboardStatusFilter === 'EXPIRED'
+                    ? 'bg-red-500/15 border-red-600 ring-2 ring-red-500/25 shadow-xs'
+                    : dashboardMetrics.expired > 0
+                      ? 'bg-red-500/8 border-red-500/35 hover:border-red-500'
+                      : 'bg-raised border-line hover:border-red-500/40'
+                }`}
               >
-                <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#991b1b', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.3rem' }}>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}><span>❌</span> MISSED / EXPIRED</span>
+                <div className="text-[11px] font-bold uppercase tracking-wide text-red-700 dark:text-red-400 flex items-center justify-between gap-1">
+                  <span className="inline-flex items-center gap-1"><span>❌</span> Missed</span>
                   {dashboardStatusFilter === 'EXPIRED' && (
-                    <span style={{ fontSize: '0.62rem', background: '#dc2626', color: '#fff', padding: '0.1rem 0.35rem', borderRadius: '4px', fontWeight: 800 }}>ACTIVE</span>
+                    <span className="text-[9px] bg-red-600 text-white px-1.5 py-0.5 rounded font-bold">ON</span>
                   )}
                 </div>
-                <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#dc2626' }}>
+                <div className="text-xl font-extrabold text-red-600 dark:text-red-400 tabular-nums">
                   {dashboardMetrics.expired}
                 </div>
-                <div style={{ fontSize: '0.72rem', color: '#b91c1c' }}>
-                  Window closed
-                </div>
+                <div className="text-[11px] text-red-600/80 dark:text-red-400/80">Window closed</div>
               </div>
 
               {/* Card 7: Compliance Rate */}
@@ -3251,68 +2905,47 @@ export default function ChecklistModule({
                 tabIndex={0}
                 onClick={() => setDashboardStatusFilter(dashboardStatusFilter === 'COMPLETED' ? 'ALL' : 'COMPLETED')}
                 title="Click to view completed checklists"
-                style={{
-                  background: '#faf5ff',
-                  border: '1px solid #e9d5ff',
-                  borderRadius: '10px',
-                  padding: '0.85rem',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '0.25rem',
-                  cursor: 'pointer',
-                  userSelect: 'none',
-                  transition: 'all 0.15s ease'
-                }}
+                className="rounded-xl p-3 flex flex-col gap-1 cursor-pointer select-none transition-all border border-solid border-purple-500/30 bg-purple-500/8 hover:border-purple-500/50"
               >
-                <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#7e22ce', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                  <Award size={13} /> COMPLIANCE
+                <div className="text-[11px] font-bold uppercase tracking-wide text-purple-700 dark:text-purple-400 flex items-center gap-1">
+                  <Award size={12} /> Score
                 </div>
-                <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#9333ea' }}>
+                <div className="text-xl font-extrabold text-purple-600 dark:text-purple-400 tabular-nums">
                   {dashboardMetrics.complianceRate}%
                 </div>
-                <div style={{ width: '100%', height: '5px', background: '#e9d5ff', borderRadius: '3px', overflow: 'hidden', marginTop: '0.15rem' }}>
-                  <div style={{ width: `${dashboardMetrics.complianceRate}%`, height: '100%', background: '#9333ea', transition: 'width 0.3s ease' }} />
+                <div className="w-full h-1.5 bg-purple-500/20 rounded-full overflow-hidden mt-0.5">
+                  <div
+                    className="h-full bg-purple-600 rounded-full transition-all duration-300"
+                    style={{ width: `${dashboardMetrics.complianceRate}%` }}
+                  />
                 </div>
               </div>
             </div>
           </div>
 
           {loading && liveDashboardChecklists.length === 0 && (
-            <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-secondary, #64748b)' }}>
-              <RefreshCw className="spin" size={32} style={{ margin: '0 auto 1rem' }} />
-              <p>Loading scheduled checklists...</p>
+            <div className="crm-saas-card text-center py-12 px-4 text-muted">
+              <RefreshCw className="animate-spin mx-auto mb-3 text-accent" size={28} />
+              <p className="m-0 text-xs font-medium">Loading scheduled checklists...</p>
             </div>
           )}
 
           {!loading && liveDashboardChecklists.length === 0 && (
-            <div style={{
-              background: 'var(--bg-secondary, #f8fafc)',
-              border: '1px dashed var(--border-color, #cbd5e1)',
-              borderRadius: '12px',
-              padding: '3.5rem 2rem',
-              textAlign: 'center',
-              color: 'var(--text-secondary, #64748b)'
-            }}>
-              <CheckSquare size={48} style={{ opacity: 0.4, margin: '0 auto 1rem' }} />
-              <h3 style={{ margin: '0 0 0.5rem', fontWeight: 600 }}>No Checklists Scheduled for this Date</h3>
-              <p style={{ margin: 0, fontSize: '0.9rem' }}>
+            <div className="bg-surface border-2 border-dashed border-line rounded-2xl py-14 px-6 text-center text-muted flex flex-col items-center gap-2">
+              <div className="w-12 h-12 rounded-2xl bg-raised border border-solid border-line flex items-center justify-center mb-1">
+                <CheckSquare size={24} className="text-muted opacity-60" />
+              </div>
+              <h3 className="m-0 text-base font-bold text-ink">No Checklists Scheduled for this Date</h3>
+              <p className="m-0 text-xs max-w-md leading-relaxed">
                 No active {selectedFrequency === 'ALL' ? 'scheduled' : selectedFrequency.toLowerCase()} checklists found for {new Date(`${dashboardDate}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })}.
               </p>
               {isManager && (
                 <button
+                  type="button"
                   onClick={handleOpenNewTemplate}
-                  style={{
-                    marginTop: '1.25rem',
-                    background: '#3b82f6',
-                    color: '#fff',
-                    border: 'none',
-                    padding: '0.5rem 1.25rem',
-                    borderRadius: '8px',
-                    cursor: 'pointer',
-                    fontWeight: 600
-                  }}
+                  className="crm-saas-btn-primary mt-3 px-4 py-2 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
                 >
-                  Create First Checklist Template
+                  <Plus size={14} /> Create First Checklist Template
                 </button>
               )}
             </div>
@@ -3321,44 +2954,31 @@ export default function ChecklistModule({
           {liveDashboardChecklists.length > 0 && (
             <>
               {/* View Mode Toggle Header */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', margin: '0.25rem 0' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary, #64748b)' }}>
-                    Showing <strong>{filteredDashboardChecklists.length}</strong> {dashboardStatusFilter !== 'ALL' ? (
-                      <span style={{
-                        background: dashboardStatusFilter === 'OPEN_NOW' ? '#dcfce7' : dashboardStatusFilter === 'LATE_ALLOWED' ? '#fef3c7' : dashboardStatusFilter === 'COMPLETED' ? '#dcfce7' : dashboardStatusFilter === 'EXPIRED' ? '#fee2e2' : '#e2e8f0',
-                        color: dashboardStatusFilter === 'OPEN_NOW' ? '#15803d' : dashboardStatusFilter === 'LATE_ALLOWED' ? '#92400e' : dashboardStatusFilter === 'COMPLETED' ? '#166534' : dashboardStatusFilter === 'EXPIRED' ? '#991b1b' : '#334155',
-                        padding: '0.15rem 0.5rem',
-                        borderRadius: '6px',
-                        fontSize: '0.78rem',
-                        fontWeight: 700,
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '0.25rem'
-                      }}>
+              <div className="flex justify-between items-center flex-wrap gap-2.5 px-0.5">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs font-medium text-muted">
+                    Showing <strong className="text-ink tabular-nums">{filteredDashboardChecklists.length}</strong> {dashboardStatusFilter !== 'ALL' ? (
+                      <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold inline-flex items-center gap-1 border border-solid ${
+                        dashboardStatusFilter === 'OPEN_NOW'
+                          ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/25'
+                          : dashboardStatusFilter === 'LATE_ALLOWED'
+                            ? 'bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/25'
+                            : dashboardStatusFilter === 'COMPLETED'
+                              ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/25'
+                              : dashboardStatusFilter === 'EXPIRED'
+                                ? 'bg-red-500/12 text-red-700 dark:text-red-400 border-red-500/25'
+                                : 'bg-raised text-ink border-line'
+                      }`}>
                         {getStatusFilterLabel(dashboardStatusFilter)}
                       </span>
-                    ) : null} of <strong>{liveDashboardChecklists.length}</strong> scheduled checklists for <strong>{selectedFrequency === 'ALL' ? 'All Frequencies' : selectedFrequency}</strong>
+                    ) : null} of <strong className="text-ink tabular-nums">{liveDashboardChecklists.length}</strong> scheduled checklists for <strong className="text-ink">{selectedFrequency === 'ALL' ? 'All Frequencies' : selectedFrequency}</strong>
                   </span>
 
                   {dashboardStatusFilter !== 'ALL' && (
                     <button
                       type="button"
                       onClick={() => setDashboardStatusFilter('ALL')}
-                      style={{
-                        background: '#f1f5f9',
-                        border: '1px solid #cbd5e1',
-                        borderRadius: '6px',
-                        padding: '0.2rem 0.6rem',
-                        fontSize: '0.75rem',
-                        fontWeight: 700,
-                        color: '#475569',
-                        cursor: 'pointer',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '0.25rem',
-                        transition: 'all 0.15s ease'
-                      }}
+                      className="crm-saas-btn-secondary px-2.5 py-1 text-[11px] font-semibold cursor-pointer inline-flex items-center gap-1"
                       title="Clear filter and show all slots"
                     >
                       ✕ Clear Filter ({liveDashboardChecklists.length} Total)
@@ -3366,89 +2986,51 @@ export default function ChecklistModule({
                   )}
 
                   {loading && (
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.72rem', color: '#2563eb', padding: '0.15rem 0.5rem', borderRadius: '6px', background: 'rgba(37,99,235,0.08)', fontWeight: 600 }}>
-                      <RefreshCw size={11} className="spin" /> Syncing...
+                    <span className="inline-flex items-center gap-1.5 text-[11px] text-accent px-2.5 py-0.5 rounded-full bg-accent/10 font-semibold">
+                      <RefreshCw size={11} className="animate-spin" /> Syncing...
                     </span>
                   )}
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', background: 'var(--bg-secondary, #f1f5f9)', padding: '0.2rem', borderRadius: '8px', border: '1px solid var(--border-color, #cbd5e1)' }}>
+                <div className="crm-saas-pill-track">
                   <button
                     type="button"
                     onClick={() => setMyChecklistsViewMode('tiles')}
-                    style={{
-                      background: myChecklistsViewMode === 'tiles' ? '#ffffff' : 'transparent',
-                      color: myChecklistsViewMode === 'tiles' ? '#0f172a' : '#64748b',
-                      border: 'none',
-                      borderRadius: '6px',
-                      padding: '0.35rem 0.75rem',
-                      fontSize: '0.82rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.35rem',
-                      boxShadow: myChecklistsViewMode === 'tiles' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-                      transition: 'all 0.15s ease'
-                    }}
+                    className={`border-0 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 transition-all ${
+                      myChecklistsViewMode === 'tiles'
+                        ? 'bg-surface text-ink shadow-xs'
+                        : 'bg-transparent text-muted hover:text-ink'
+                    }`}
                   >
-                    <LayoutGrid size={15} /> Tiles
+                    <LayoutGrid size={14} /> Tiles
                   </button>
                   <button
                     type="button"
                     onClick={() => setMyChecklistsViewMode('table')}
-                    style={{
-                      background: myChecklistsViewMode === 'table' ? '#ffffff' : 'transparent',
-                      color: myChecklistsViewMode === 'table' ? '#0f172a' : '#64748b',
-                      border: 'none',
-                      borderRadius: '6px',
-                      padding: '0.35rem 0.75rem',
-                      fontSize: '0.82rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.35rem',
-                      boxShadow: myChecklistsViewMode === 'table' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-                      transition: 'all 0.15s ease'
-                    }}
+                    className={`border-0 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 transition-all ${
+                      myChecklistsViewMode === 'table'
+                        ? 'bg-surface text-ink shadow-xs'
+                        : 'bg-transparent text-muted hover:text-ink'
+                    }`}
                   >
-                    <List size={15} /> Table
+                    <List size={14} /> Table
                   </button>
                 </div>
               </div>
 
               {filteredDashboardChecklists.length === 0 ? (
-                <div style={{
-                  background: 'var(--bg-secondary, #f8fafc)',
-                  border: '1px dashed var(--border-color, #cbd5e1)',
-                  borderRadius: '12px',
-                  padding: '3rem 2rem',
-                  textAlign: 'center',
-                  color: 'var(--text-secondary, #64748b)',
-                  margin: '1.25rem 0'
-                }}>
-                  <Clock size={42} style={{ opacity: 0.35, margin: '0 auto 0.75rem', color: '#64748b' }} />
-                  <h3 style={{ margin: '0 0 0.5rem', fontWeight: 700, color: 'var(--text-primary, #1e293b)' }}>
-                    No Checklists Found for "{getStatusFilterLabel(dashboardStatusFilter)}"
+                <div className="bg-surface border-2 border-dashed border-line rounded-2xl py-12 px-6 text-center text-muted my-2 flex flex-col items-center gap-2">
+                  <Clock size={36} className="opacity-35 mb-1 text-muted" />
+                  <h3 className="m-0 text-sm sm:text-base font-bold text-ink">
+                    No Checklists Found for &quot;{getStatusFilterLabel(dashboardStatusFilter)}&quot;
                   </h3>
-                  <p style={{ margin: '0 0 1.25rem', fontSize: '0.9rem', maxWidth: '500px', marginLeft: 'auto', marginRight: 'auto' }}>
+                  <p className="m-0 mb-2 text-xs max-w-md leading-relaxed">
                     There are <strong>{liveDashboardChecklists.length}</strong> total slots scheduled for {new Date(`${dashboardDate}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}, but none currently match the selected <strong>{getStatusFilterLabel(dashboardStatusFilter)}</strong> status.
                   </p>
                   <button
                     type="button"
                     onClick={() => setDashboardStatusFilter('ALL')}
-                    style={{
-                      background: 'var(--primary-color, #2563eb)',
-                      color: '#ffffff',
-                      border: 'none',
-                      padding: '0.55rem 1.4rem',
-                      borderRadius: '8px',
-                      cursor: 'pointer',
-                      fontWeight: 700,
-                      fontSize: '0.88rem',
-                      boxShadow: '0 2px 6px rgba(37,99,235,0.25)'
-                    }}
+                    className="crm-saas-btn-primary px-4 py-2 text-xs font-semibold cursor-pointer"
                   >
                     View All {liveDashboardChecklists.length} Scheduled Slots
                   </button>
@@ -3457,332 +3039,7 @@ export default function ChecklistModule({
                 <>
                   {/* 1. TILES VIEW */}
                   {myChecklistsViewMode === 'tiles' && (
-                    <div className={tileStyles.customGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '1.25rem' }}>
-                      {filteredDashboardChecklists.map((item, idx) => {
-                    const tmpl = item.template;
-                    const isCompleted = item.status === 'COMPLETED';
-                    const percent = item.stats.percent;
-                    const humanPeriod = getHumanPeriodLabel(tmpl.frequency, item.currentPeriodKey);
-                    const freqMeta = FREQUENCIES_CONFIG.find(f => f.id === tmpl.frequency) || FREQUENCIES_CONFIG[0];
-                    const delayInfo = item.delayInfo || {};
-                    const isLocked = delayInfo.isBeforeStart;
-                    const isActive = delayInfo.isActive;
-                    const isExpired = delayInfo.isExpired;
-                    const isDelayedCompleted = isCompleted && delayInfo.isDelayed;
-
-                    return (
-                      <div
-                        key={`${tmpl.id}_${item.currentPeriodKey || item.slotInfo?.slot_id || item.slotIndex || idx}`}
-                        className={tileStyles.customCard}
-                        style={{
-                          background: isLocked
-                            ? '#f8fafc'
-                            : isExpired
-                            ? '#fff5f5'
-                            : isActive
-                            ? '#ffffff'
-                            : isCompleted
-                            ? '#f0fdf4'
-                            : 'var(--card-bg, #ffffff)',
-                          border: isLocked
-                            ? '1px dashed #cbd5e1'
-                            : isExpired
-                            ? '1.5px solid #f87171'
-                            : isActive
-                            ? '2px solid #22c55e'
-                            : isCompleted
-                            ? '1px solid #86efac'
-                            : '1px solid var(--border-color, #e2e8f0)',
-                          borderRadius: '12px',
-                          padding: '1.25rem',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: '1rem',
-                          boxShadow: isActive
-                            ? '0 4px 16px rgba(34,197,94,0.18)'
-                            : isExpired
-                            ? '0 4px 12px rgba(239,68,68,0.12)'
-                            : '0 2px 8px rgba(0,0,0,0.04)',
-                          opacity: isLocked ? 0.82 : 1,
-                          position: 'relative'
-                        }}
-                      >
-                        {/* Top status bar */}
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.4rem' }}>
-                          <div className={tileStyles.customWrap} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                            <span style={{
-                              background: `${freqMeta.badgeColor}15`,
-                              color: freqMeta.badgeColor,
-                              padding: '0.25rem 0.6rem',
-                              borderRadius: '6px',
-                              fontSize: '0.75rem',
-                              fontWeight: 700,
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '0.25rem'
-                            }}>
-                              {freqMeta.icon} {tmpl.frequency}
-                            </span>
-                            {(tmpl.completion_mode === 'ANY_ONE' || item.completion_mode === 'ANY_ONE') && (
-                              <span style={{
-                                background: '#ccfbf1',
-                                color: '#0f766e',
-                                border: '1px solid #99f6e4',
-                                padding: '0.2rem 0.5rem',
-                                borderRadius: '6px',
-                                fontSize: '0.7rem',
-                                fontWeight: 800
-                              }} title="Assigned logon me se koi bhi 1 complete karega to sabke liye complete ho jayegi">
-                                🤝 Any 1 Completes
-                              </span>
-                            )}
-                            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)' }}>
-                              {tmpl.department}
-                            </span>
-                          </div>
-
-                          {/* Status Badges */}
-                          <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
-                            {isCompleted ? (
-                              <span style={{
-                                background: isDelayedCompleted ? '#fef3c7' : '#dcfce7',
-                                color: isDelayedCompleted ? '#92400e' : '#166534',
-                                border: isDelayedCompleted ? '1px solid #fde68a' : '1px solid #bbf7d0',
-                                padding: '0.25rem 0.6rem',
-                                borderRadius: '12px',
-                                fontSize: '0.75rem',
-                                fontWeight: 700
-                              }}>
-                                {item.isCompletedByTeammate
-                                  ? (isDelayedCompleted ? `⚠️ Done by ${item.completedByName}` : `✓ Completed by ${item.completedByName}`)
-                                  : (isDelayedCompleted ? `⚠️ Done (${delayInfo.delayText || 'Delayed'})` : '✓ Completed (On Time)')}
-                              </span>
-                            ) : isLocked ? (
-                              <span style={{
-                                background: '#f1f5f9',
-                                color: '#475569',
-                                border: '1px solid #cbd5e1',
-                                padding: '0.25rem 0.6rem',
-                                borderRadius: '12px',
-                                fontSize: '0.75rem',
-                                fontWeight: 700,
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '0.25rem'
-                              }}>
-                                <Lock size={12} /> Opens at {delayInfo.formattedStart}
-                              </span>
-                            ) : isActive ? (
-                              <span style={{
-                                background: delayInfo.badgeStatus === 'DELAYED_OPEN' ? '#fef3c7' : '#dcfce7',
-                                color: delayInfo.badgeStatus === 'DELAYED_OPEN' ? '#92400e' : '#166534',
-                                border: delayInfo.badgeStatus === 'DELAYED_OPEN' ? '1px solid #fde68a' : '1px solid #86efac',
-                                padding: '0.25rem 0.6rem',
-                                borderRadius: '12px',
-                                fontSize: '0.75rem',
-                                fontWeight: 700,
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '0.25rem'
-                              }}>
-                                {delayInfo.badgeStatus === 'DELAYED_OPEN' ? `⚠️ Late Allowed (${delayInfo.delayMinutes}m overdue)` : `🟢 Open Now`}
-                              </span>
-                            ) : isExpired ? (
-                              <span style={{
-                                background: '#fee2e2',
-                                color: '#991b1b',
-                                border: '1px solid #fca5a5',
-                                padding: '0.25rem 0.6rem',
-                                borderRadius: '12px',
-                                fontSize: '0.75rem',
-                                fontWeight: 700,
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '0.25rem'
-                              }}>
-                                ❌ Expired / Missed
-                              </span>
-                            ) : (
-                              <span style={{
-                                background: percent > 0 ? '#fef3c7' : '#f1f5f9',
-                                color: percent > 0 ? '#92400e' : '#475569',
-                                padding: '0.25rem 0.6rem',
-                                borderRadius: '12px',
-                                fontSize: '0.75rem',
-                                fontWeight: 700
-                              }}>
-                                {percent > 0 ? 'In Progress' : 'Pending'}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Title & Period */}
-                        <div>
-                          <h3 style={{ margin: '0 0 0.25rem', fontSize: '1.05rem', fontWeight: 600 }}>{tmpl.title}</h3>
-                          <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary, #64748b)' }}>
-                            {tmpl.description || 'Routine operational checklist items'}
-                          </p>
-                        </div>
-
-                        {/* Meta info & Cutoff tracking */}
-                        <div className={tileStyles.customWrap} style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          fontSize: '0.8rem',
-                          color: isExpired ? '#991b1b' : isActive ? '#166534' : isLocked ? '#64748b' : 'var(--text-secondary, #64748b)',
-                          background: isExpired ? '#fef2f2' : isActive ? '#f0fdf4' : isLocked ? '#f8fafc' : 'var(--bg-secondary, #f8fafc)',
-                          border: isExpired ? '1px solid #fecaca' : isActive ? '1px solid #bbf7d0' : '1px solid var(--border-color, #e2e8f0)',
-                          padding: '0.6rem 0.75rem',
-                          borderRadius: '8px'
-                        }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                            <Calendar size={14} />
-                            <span>{humanPeriod}</span>
-                          </div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 600 }}>
-                            <Clock size={14} />
-                            {isLocked ? (
-                              <span>Opens: {delayInfo.formattedStart}</span>
-                            ) : isActive ? (
-                              <span>Window Closes: {delayInfo.formattedExpire}</span>
-                            ) : isExpired ? (
-                              <span>Expired at: {delayInfo.formattedExpire}</span>
-                            ) : (
-                              <span>Cutoff: {tmpl.due_time || '18:00'}</span>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Progress Bar */}
-                        <div>
-                          <div className={tileStyles.customWrap} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', fontWeight: 600, marginBottom: '0.35rem' }}>
-                            <span>Progress</span>
-                            <span>{item.stats.completedCount} of {item.stats.totalCount} items ({percent}%)</span>
-                          </div>
-                          <div style={{ width: '100%', height: '8px', background: 'var(--border-color, #e2e8f0)', borderRadius: '4px', overflow: 'hidden' }}>
-                            <div style={{
-                              width: `${percent}%`,
-                              height: '100%',
-                              background: isCompleted ? '#22c55e' : isExpired ? '#ef4444' : isActive ? '#16a34a' : '#94a3b8',
-                              transition: 'width 0.3s ease'
-                            }} />
-                          </div>
-                        </div>
-
-                        {/* Action Button */}
-                        <button
-                          className={tileStyles.customActions}
-                          onClick={() => {
-                            if (isLocked) return;
-                            handleOpenExecution(item);
-                          }}
-                          disabled={isLocked}
-                          style={{
-                            background: isCompleted
-                              ? '#f0fdf4'
-                              : isLocked
-                              ? '#e2e8f0'
-                              : isExpired
-                              ? '#fee2e2'
-                              : delayInfo.badgeStatus === 'DELAYED_OPEN'
-                              ? '#d97706'
-                              : '#16a34a',
-                            color: isCompleted
-                              ? '#166534'
-                              : isLocked
-                              ? '#64748b'
-                              : isExpired
-                              ? '#991b1b'
-                              : '#ffffff',
-                            border: isCompleted
-                              ? '1px solid #bbf7d0'
-                              : isExpired
-                              ? '1px solid #fca5a5'
-                              : 'none',
-                            padding: '0.65rem 1rem',
-                            borderRadius: '8px',
-                            fontWeight: 700,
-                            fontSize: '0.9rem',
-                            cursor: isLocked ? 'not-allowed' : 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: '0.5rem',
-                            marginTop: 'auto',
-                            boxShadow: isActive ? (delayInfo.badgeStatus === 'DELAYED_OPEN' ? '0 2px 8px rgba(217,119,6,0.3)' : '0 2px 8px rgba(22,163,74,0.3)') : 'none'
-                          }}
-                        >
-                          {isCompleted ? (
-                            <>
-                              <Lock size={16} /> {item.isCompletedByTeammate ? `View Completed by ${item.completedByName} (Locked)` : 'View Submitted Checklist (Locked)'}
-                            </>
-                          ) : isLocked ? (
-                            <>
-                              <Lock size={16} /> Locked (Opens at {delayInfo.formattedStart})
-                            </>
-                          ) : isExpired ? (
-                            <>
-                              <AlertTriangle size={16} /> Window Expired (Missed)
-                            </>
-                          ) : delayInfo.badgeStatus === 'DELAYED_OPEN' ? (
-                            <>
-                              <Clock size={16} /> ⚠️ Submit with Late Tag ({delayInfo.delayMinutes}m overdue)
-                            </>
-                          ) : (
-                            <>
-                              <CheckSquare size={16} /> Fill & Complete Checklist
-                            </>
-                          )}
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* 2. TABLE VIEW */}
-              {myChecklistsViewMode === 'table' && (
-                <div style={{ overflowX: 'auto', overflowY: 'auto', maxHeight: 'calc(100vh - 355px)', minHeight: '260px', background: 'var(--card-bg, #ffffff)', border: '1px solid var(--border-color, #e2e8f0)', borderRadius: '12px', position: 'relative' }}>
-                  <MobileTableView id="Checklist/ChecklistModule-2"><table style={{ width: `${getMyChecklistTotalWidth()}px`, minWidth: '100%', tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
-                    <thead style={{ position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-secondary, #f8fafc)' }}>
-                      <tr style={{ background: 'var(--bg-secondary, #f8fafc)', borderBottom: '1px solid var(--border-color, #e2e8f0)', color: 'var(--text-secondary, #64748b)' }}>
-                        <th style={{ position: 'sticky', top: 0, zIndex: 10, width: `${myChecklistColWidths.sr || 60}px`, padding: '0.75rem 0.5rem', textAlign: 'center', background: 'var(--bg-secondary, #f8fafc)', boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', whiteSpace: 'nowrap' }}>#</div>
-                          <ColumnResizer columnKey="sr" isResizing={isMyChecklistResizing('sr')} onMouseDown={(e) => handleMyChecklistResizeStart('sr', e)} onTouchStart={(e) => handleMyChecklistTouchStart('sr', e)} onDoubleClick={() => handleMyChecklistReset('sr')} />
-                        </th>
-                        <th style={{ position: 'sticky', top: 0, zIndex: 10, width: `${myChecklistColWidths.title}px`, padding: '0.75rem 1rem', background: 'var(--bg-secondary, #f8fafc)', boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Checklist Title</div>
-                          <ColumnResizer columnKey="title" isResizing={isMyChecklistResizing('title')} onMouseDown={(e) => handleMyChecklistResizeStart('title', e)} onTouchStart={(e) => handleMyChecklistTouchStart('title', e)} onDoubleClick={() => handleMyChecklistReset('title')} />
-                        </th>
-                        <th style={{ position: 'sticky', top: 0, zIndex: 10, width: `${myChecklistColWidths.frequency}px`, padding: '0.75rem 1rem', background: 'var(--bg-secondary, #f8fafc)', boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Frequency & Department</div>
-                          <ColumnResizer columnKey="frequency" isResizing={isMyChecklistResizing('frequency')} onMouseDown={(e) => handleMyChecklistResizeStart('frequency', e)} onTouchStart={(e) => handleMyChecklistTouchStart('frequency', e)} onDoubleClick={() => handleMyChecklistReset('frequency')} />
-                        </th>
-                        <th style={{ position: 'sticky', top: 0, zIndex: 10, width: `${myChecklistColWidths.period}px`, padding: '0.75rem 1rem', background: 'var(--bg-secondary, #f8fafc)', boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Period / Date</div>
-                          <ColumnResizer columnKey="period" isResizing={isMyChecklistResizing('period')} onMouseDown={(e) => handleMyChecklistResizeStart('period', e)} onTouchStart={(e) => handleMyChecklistTouchStart('period', e)} onDoubleClick={() => handleMyChecklistReset('period')} />
-                        </th>
-                        <th style={{ position: 'sticky', top: 0, zIndex: 10, width: `${myChecklistColWidths.cutoff}px`, padding: '0.75rem 1rem', background: 'var(--bg-secondary, #f8fafc)', boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Cutoff / Time Window</div>
-                          <ColumnResizer columnKey="cutoff" isResizing={isMyChecklistResizing('cutoff')} onMouseDown={(e) => handleMyChecklistResizeStart('cutoff', e)} onTouchStart={(e) => handleMyChecklistTouchStart('cutoff', e)} onDoubleClick={() => handleMyChecklistReset('cutoff')} />
-                        </th>
-                        <th style={{ position: 'sticky', top: 0, zIndex: 10, width: `${myChecklistColWidths.progress}px`, padding: '0.75rem 1rem', background: 'var(--bg-secondary, #f8fafc)', boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Progress</div>
-                          <ColumnResizer columnKey="progress" isResizing={isMyChecklistResizing('progress')} onMouseDown={(e) => handleMyChecklistResizeStart('progress', e)} onTouchStart={(e) => handleMyChecklistTouchStart('progress', e)} onDoubleClick={() => handleMyChecklistReset('progress')} />
-                        </th>
-                        <th style={{ position: 'sticky', top: 0, zIndex: 10, width: `${myChecklistColWidths.status}px`, padding: '0.75rem 1rem', background: 'var(--bg-secondary, #f8fafc)', boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Status</div>
-                          <ColumnResizer columnKey="status" isResizing={isMyChecklistResizing('status')} onMouseDown={(e) => handleMyChecklistResizeStart('status', e)} onTouchStart={(e) => handleMyChecklistTouchStart('status', e)} onDoubleClick={() => handleMyChecklistReset('status')} />
-                        </th>
-                        <th style={{ position: 'sticky', top: 0, zIndex: 10, width: `${myChecklistColWidths.action}px`, padding: '0.75rem 1rem', textAlign: 'right', background: 'var(--bg-secondary, #f8fafc)', boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Action</div>
-                          <ColumnResizer columnKey="action" isResizing={isMyChecklistResizing('action')} onMouseDown={(e) => handleMyChecklistResizeStart('action', e)} onTouchStart={(e) => handleMyChecklistTouchStart('action', e)} onDoubleClick={() => handleMyChecklistReset('action')} />
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
+                    <div className={`${tileStyles.customGrid} grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4`}>
                       {filteredDashboardChecklists.map((item, idx) => {
                         const tmpl = item.template;
                         const isCompleted = item.status === 'COMPLETED';
@@ -3796,274 +3053,414 @@ export default function ChecklistModule({
                         const isDelayedCompleted = isCompleted && delayInfo.isDelayed;
 
                         return (
-                          <tr
+                          <div
                             key={`${tmpl.id}_${item.currentPeriodKey || item.slotInfo?.slot_id || item.slotIndex || idx}`}
-                            style={{
-                              borderBottom: '1px solid var(--border-color, #e2e8f0)',
-                              background: isLocked
-                                ? '#f8fafc'
+                            className={`${tileStyles.customCard} crm-saas-card crm-saas-card-interactive p-5 flex flex-col gap-3.5 relative ${
+                              isLocked
+                                ? 'bg-raised border-dashed border-line opacity-85'
                                 : isExpired
-                                ? '#fff5f5'
-                                : isActive
-                                ? '#f0fdf4'
-                                : isCompleted
-                                ? '#f0fdf4'
-                                : 'transparent',
-                              opacity: isLocked ? 0.82 : 1
-                            }}
+                                  ? 'border-red-500/45 bg-red-500/5'
+                                  : isActive
+                                    ? 'border-emerald-500/60 ring-1 ring-emerald-500/20'
+                                    : isCompleted
+                                      ? 'border-emerald-500/35 bg-emerald-500/5'
+                                      : ''
+                            }`}
                           >
-                            <td style={{ padding: '0.85rem 0.5rem', textAlign: 'center', verticalAlign: 'top', fontWeight: 600, color: 'var(--text-secondary, #64748b)', fontSize: '0.82rem' }}>
-                              {idx + 1}
-                            </td>
-                            <td style={{ padding: '0.85rem 1rem', verticalAlign: 'top', whiteSpace: 'normal', wordBreak: 'break-word' }} title={`${tmpl.title} - ${tmpl.description || tmpl.department}`}>
-                              <div style={{ fontWeight: 700, color: 'var(--text-primary, #1e293b)', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.3 }}>{tmpl.title}</div>
-                              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.3, marginTop: '0.2rem' }}>
-                                {tmpl.description || tmpl.department}
-                              </div>
-                            </td>
-                            <td style={{ padding: '0.85rem 1rem', verticalAlign: 'top', whiteSpace: 'normal', wordBreak: 'break-word' }} title={`${tmpl.frequency} | ${tmpl.department}`}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-                                <span style={{
-                                  background: `${freqMeta.badgeColor}15`,
-                                  color: freqMeta.badgeColor,
-                                  padding: '0.2rem 0.5rem',
-                                  borderRadius: '6px',
-                                  fontSize: '0.75rem',
-                                  fontWeight: 700,
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '0.25rem',
-                                  whiteSpace: 'nowrap'
-                                }}>
+                            {/* Top status bar */}
+                            <div className="flex justify-between items-start flex-wrap gap-2">
+                              <div className={`${tileStyles.customWrap} flex items-center gap-1.5 flex-wrap`}>
+                                <span
+                                  className="px-2.5 py-0.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1"
+                                  style={{
+                                    backgroundColor: `${freqMeta.badgeColor}18`,
+                                    color: freqMeta.badgeColor
+                                  }}
+                                >
                                   {freqMeta.icon} {tmpl.frequency}
                                 </span>
                                 {(tmpl.completion_mode === 'ANY_ONE' || item.completion_mode === 'ANY_ONE') && (
-                                  <span style={{
-                                    background: '#ccfbf1',
-                                    color: '#0f766e',
-                                    border: '1px solid #99f6e4',
-                                    padding: '0.15rem 0.4rem',
-                                    borderRadius: '5px',
-                                    fontSize: '0.68rem',
-                                    fontWeight: 800,
-                                    whiteSpace: 'nowrap'
-                                  }}>
+                                  <span
+                                    className="bg-teal-500/12 text-teal-700 dark:text-teal-400 border border-solid border-teal-500/30 px-2 py-0.5 rounded-lg text-[10px] font-bold"
+                                    title="Assigned logon me se koi bhi 1 complete karega to sabke liye complete ho jayegi"
+                                  >
                                     🤝 Any 1 Completes
                                   </span>
                                 )}
-                                <span style={{ fontSize: '0.78rem', color: '#64748b', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.3 }}>{tmpl.department}</span>
+                                <span className="text-xs text-muted font-medium">
+                                  {tmpl.department}
+                                </span>
                               </div>
-                            </td>
-                            <td style={{ padding: '0.85rem 1rem', fontSize: '0.82rem', fontWeight: 600, verticalAlign: 'top', whiteSpace: 'normal', wordBreak: 'break-word' }} title={humanPeriod}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', whiteSpace: 'nowrap' }}>
-                                <Calendar size={13} color="#f59e0b" />
+
+                              {/* Status Badges */}
+                              <div className="flex gap-1.5 flex-wrap">
+                                {isCompleted ? (
+                                  <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border border-solid ${
+                                    isDelayedCompleted
+                                      ? 'bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/30'
+                                      : 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
+                                  }`}>
+                                    {item.isCompletedByTeammate
+                                      ? (isDelayedCompleted ? `⚠️ Done by ${item.completedByName}` : `✓ Completed by ${item.completedByName}`)
+                                      : (isDelayedCompleted ? `⚠️ Done (${delayInfo.delayText || 'Delayed'})` : '✓ Completed (On Time)')}
+                                  </span>
+                                ) : isLocked ? (
+                                  <span className="bg-raised text-muted border border-solid border-line px-2.5 py-0.5 rounded-full text-[11px] font-bold inline-flex items-center gap-1">
+                                    <Lock size={11} /> Opens at {delayInfo.formattedStart}
+                                  </span>
+                                ) : isActive ? (
+                                  <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border border-solid inline-flex items-center gap-1 ${
+                                    delayInfo.badgeStatus === 'DELAYED_OPEN'
+                                      ? 'bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/30'
+                                      : 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
+                                  }`}>
+                                    {delayInfo.badgeStatus === 'DELAYED_OPEN' ? `⚠️ Late Allowed (${delayInfo.delayMinutes}m overdue)` : `🟢 Open Now`}
+                                  </span>
+                                ) : isExpired ? (
+                                  <span className="bg-red-500/12 text-red-700 dark:text-red-400 border border-solid border-red-500/30 px-2.5 py-0.5 rounded-full text-[11px] font-bold inline-flex items-center gap-1">
+                                    ❌ Expired / Missed
+                                  </span>
+                                ) : (
+                                  <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border border-solid ${
+                                    percent > 0
+                                      ? 'bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/30'
+                                      : 'bg-raised text-muted border-line'
+                                  }`}>
+                                    {percent > 0 ? 'In Progress' : 'Pending'}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Title & Period */}
+                            <div>
+                              <h3 className="m-0 mb-1 text-[15px] font-bold text-ink tracking-tight leading-snug">{tmpl.title}</h3>
+                              <p className="m-0 text-xs text-muted leading-relaxed">
+                                {tmpl.description || 'Routine operational checklist items'}
+                              </p>
+                            </div>
+
+                            {/* Meta info & Cutoff tracking */}
+                            <div className={`${tileStyles.customWrap} flex justify-between items-center text-xs px-3 py-2 rounded-xl border border-solid tabular-nums ${
+                              isExpired
+                                ? 'text-red-700 dark:text-red-400 bg-red-500/8 border-red-500/25'
+                                : isActive
+                                  ? 'text-emerald-700 dark:text-emerald-400 bg-emerald-500/8 border-emerald-500/25'
+                                  : 'text-muted bg-raised border-line'
+                            }`}>
+                              <div className="flex items-center gap-1.5">
+                                <Calendar size={13} />
                                 <span>{humanPeriod}</span>
                               </div>
-                            </td>
-                            <td style={{
-                              padding: '0.85rem 1rem',
-                              fontSize: '0.85rem',
-                              fontWeight: isExpired ? 700 : 600,
-                              color: isExpired ? '#991b1b' : isActive ? '#166534' : 'inherit',
-                              verticalAlign: 'top',
-                              whiteSpace: 'normal',
-                              wordBreak: 'break-word'
-                            }} title={`${delayInfo.formattedStart || tmpl.due_time || '18:00'} - ${delayInfo.formattedExpire || '18:20'}`}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                              <div className="flex items-center gap-1.5 font-semibold">
                                 <Clock size={13} />
-                                <span>{delayInfo.formattedStart || tmpl.due_time || '18:00'} - {delayInfo.formattedExpire || '18:20'}</span>
-                              </div>
-                              {isLocked ? (
-                                <div style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 600, marginTop: '0.15rem' }}>
-                                  🔒 Opens in {formatDurationHuman(delayInfo.remainingLockMs)}
-                                </div>
-                              ) : isActive ? (
-                                <div style={{ fontSize: '0.72rem', color: '#16a34a', fontWeight: 700, marginTop: '0.15rem' }}>
-                                  🟢 {formatDurationHuman(delayInfo.remainingWindowMs)} left to submit
-                                </div>
-                              ) : isExpired ? (
-                                <div style={{ fontSize: '0.72rem', color: '#dc2626', fontWeight: 600, marginTop: '0.15rem' }}>
-                                  ❌ Window Closed at {delayInfo.formattedExpire}
-                                </div>
-                              ) : null}
-                            </td>
-                            <td style={{ padding: '0.85rem 1rem', verticalAlign: 'top' }}>
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', width: '130px' }}>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', fontWeight: 700 }}>
-                                  <span>{item.stats.completedCount}/{item.stats.totalCount}</span>
-                                  <span>{percent}%</span>
-                                </div>
-                                <div style={{ width: '100%', height: '6px', background: '#e2e8f0', borderRadius: '3px', overflow: 'hidden' }}>
-                                  <div style={{
-                                    width: `${percent}%`,
-                                    height: '100%',
-                                    background: isCompleted ? '#22c55e' : isExpired ? '#ef4444' : isActive ? '#16a34a' : '#94a3b8'
-                                  }} />
-                                </div>
-                              </div>
-                            </td>
-                            <td style={{ padding: '0.85rem 1rem', verticalAlign: 'top' }}>
-                              {isCompleted ? (
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', alignItems: 'flex-start' }}>
-                                  <span style={{
-                                    background: isDelayedCompleted ? '#fef3c7' : '#dcfce7',
-                                    color: isDelayedCompleted ? '#92400e' : '#166534',
-                                    border: isDelayedCompleted ? '1px solid #fde68a' : '1px solid #bbf7d0',
-                                    padding: '0.2rem 0.55rem',
-                                    borderRadius: '10px',
-                                    fontSize: '0.75rem',
-                                    fontWeight: 700
-                                  }}>
-                                    {isDelayedCompleted ? `⚠️ Done (Delayed)` : '✓ Completed (On Time)'}
-                                  </span>
-                                  {item.isCompletedByTeammate && item.completedByName && (
-                                    <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#0f766e' }}>
-                                      🤝 by {item.completedByName}
-                                    </span>
-                                  )}
-                                </div>
-                              ) : isLocked ? (
-                                <span style={{
-                                  background: '#f1f5f9',
-                                  color: '#475569',
-                                  border: '1px solid #cbd5e1',
-                                  padding: '0.2rem 0.55rem',
-                                  borderRadius: '10px',
-                                  fontSize: '0.75rem',
-                                  fontWeight: 700,
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '0.25rem'
-                                }}>
-                                  <Lock size={11} /> Locked
-                                </span>
-                              ) : delayInfo.badgeStatus === 'DELAYED_OPEN' ? (
-                                <span style={{
-                                  background: '#fef3c7',
-                                  color: '#92400e',
-                                  border: '1px solid #fde68a',
-                                  padding: '0.2rem 0.55rem',
-                                  borderRadius: '10px',
-                                  fontSize: '0.75rem',
-                                  fontWeight: 700,
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '0.25rem'
-                                }}>
-                                  <Clock size={11} color="#d97706" /> ⚠️ Late Allowed ({delayInfo.delayMinutes}m)
-                                </span>
-                              ) : isActive ? (
-                                <span style={{
-                                  background: '#dcfce7',
-                                  color: '#166534',
-                                  border: '1px solid #86efac',
-                                  padding: '0.2rem 0.55rem',
-                                  borderRadius: '10px',
-                                  fontSize: '0.75rem',
-                                  fontWeight: 700,
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '0.25rem'
-                                }}>
-                                  🟢 Open Now
-                                </span>
-                              ) : isExpired ? (
-                                <span style={{
-                                  background: '#fee2e2',
-                                  color: '#991b1b',
-                                  border: '1px solid #fca5a5',
-                                  padding: '0.2rem 0.55rem',
-                                  borderRadius: '10px',
-                                  fontSize: '0.75rem',
-                                  fontWeight: 700,
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '0.25rem'
-                                }}>
-                                  ❌ Expired / Missed
-                                </span>
-                              ) : (
-                                <span style={{
-                                  background: '#f1f5f9',
-                                  color: '#475569',
-                                  padding: '0.2rem 0.55rem',
-                                  borderRadius: '10px',
-                                  fontSize: '0.75rem',
-                                  fontWeight: 700
-                                }}>
-                                  Pending
-                                </span>
-                              )}
-                            </td>
-                            <td style={{ padding: '0.85rem 1rem', textAlign: 'right', verticalAlign: 'top' }}>
-                              <button
-                                onClick={() => {
-                                  if (isLocked) return;
-                                  handleOpenExecution(item);
-                                }}
-                                disabled={isLocked}
-                                style={{
-                                  background: isCompleted
-                                    ? '#f0fdf4'
-                                    : isLocked
-                                    ? '#e2e8f0'
-                                    : isExpired
-                                    ? '#fee2e2'
-                                    : delayInfo.badgeStatus === 'DELAYED_OPEN'
-                                    ? '#d97706'
-                                    : '#16a34a',
-                                  color: isCompleted
-                                    ? '#166534'
-                                    : isLocked
-                                    ? '#64748b'
-                                    : isExpired
-                                    ? '#991b1b'
-                                    : '#ffffff',
-                                  border: isCompleted
-                                    ? '1px solid #bbf7d0'
-                                    : isExpired
-                                    ? '1px solid #fca5a5'
-                                    : 'none',
-                                  padding: '0.4rem 0.9rem',
-                                  borderRadius: '6px',
-                                  fontWeight: 700,
-                                  fontSize: '0.8rem',
-                                  cursor: isLocked ? 'not-allowed' : 'pointer',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '0.35rem'
-                                }}
-                              >
-                                {isCompleted ? (
-                                  <>
-                                    <Lock size={13} /> {item.isCompletedByTeammate ? `View (${item.completedByName})` : 'View (Locked)'}
-                                  </>
-                                ) : isLocked ? (
-                                  <>
-                                    <Lock size={13} /> Locked
-                                  </>
+                                {isLocked ? (
+                                  <span>Opens: {delayInfo.formattedStart}</span>
+                                ) : isActive ? (
+                                  <span>Window Closes: {delayInfo.formattedExpire}</span>
                                 ) : isExpired ? (
-                                  <>
-                                    <AlertTriangle size={13} /> Expired
-                                  </>
-                                ) : delayInfo.badgeStatus === 'DELAYED_OPEN' ? (
-                                  <>
-                                    <Clock size={13} /> ⚠️ Submit Late
-                                  </>
+                                  <span>Expired at: {delayInfo.formattedExpire}</span>
                                 ) : (
-                                  <>
-                                    <CheckSquare size={13} /> Fill Checklist
-                                  </>
+                                  <span>Cutoff: {tmpl.due_time || '18:00'}</span>
                                 )}
-                              </button>
-                            </td>
-                          </tr>
+                              </div>
+                            </div>
+
+                            {/* Progress Bar */}
+                            <div>
+                              <div className={`${tileStyles.customWrap} flex justify-between text-xs font-semibold mb-1.5 text-ink tabular-nums`}>
+                                <span className="text-muted">Progress</span>
+                                <span>{item.stats.completedCount} of {item.stats.totalCount} items ({percent}%)</span>
+                              </div>
+                              <div className="w-full h-1.5 bg-line rounded-full overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full transition-all duration-300 ${
+                                    isCompleted ? 'bg-emerald-500' : isExpired ? 'bg-red-500' : isActive ? 'bg-emerald-600' : 'bg-slate-400'
+                                  }`}
+                                  style={{ width: `${percent}%` }}
+                                />
+                              </div>
+                            </div>
+
+                            {/* Action Button */}
+                            <button
+                              type="button"
+                              className={`${tileStyles.customActions} mt-auto px-4 py-2.5 rounded-xl font-semibold text-xs flex items-center justify-center gap-2 transition-all ${
+                                isCompleted
+                                  ? 'bg-emerald-500/10 hover:bg-emerald-500/18 text-emerald-700 dark:text-emerald-400 border border-solid border-emerald-500/30 cursor-pointer'
+                                  : isLocked
+                                    ? 'bg-raised text-muted border border-solid border-line cursor-not-allowed opacity-75'
+                                    : isExpired
+                                      ? 'bg-red-500/10 hover:bg-red-500/18 text-red-700 dark:text-red-400 border border-solid border-red-500/30 cursor-pointer'
+                                      : delayInfo.badgeStatus === 'DELAYED_OPEN'
+                                        ? 'border-0 bg-gradient-to-br from-amber-500 to-amber-600 text-white shadow-xs hover:opacity-95 cursor-pointer'
+                                        : 'border-0 bg-gradient-to-br from-emerald-600 to-emerald-700 text-white shadow-xs hover:opacity-95 cursor-pointer'
+                              }`}
+                              onClick={() => {
+                                if (isLocked) return;
+                                handleOpenExecution(item);
+                              }}
+                              disabled={isLocked}
+                            >
+                              {isCompleted ? (
+                                <>
+                                  <Lock size={14} /> {item.isCompletedByTeammate ? `View Completed by ${item.completedByName} (Locked)` : 'View Submitted Checklist (Locked)'}
+                                </>
+                              ) : isLocked ? (
+                                <>
+                                  <Lock size={14} /> Locked (Opens at {delayInfo.formattedStart})
+                                </>
+                              ) : isExpired ? (
+                                <>
+                                  <AlertTriangle size={14} /> Window Expired (Missed)
+                                </>
+                              ) : delayInfo.badgeStatus === 'DELAYED_OPEN' ? (
+                                <>
+                                  <Clock size={14} /> ⚠️ Submit with Late Tag ({delayInfo.delayMinutes}m overdue)
+                                </>
+                              ) : (
+                                <>
+                                  <CheckSquare size={14} /> Fill &amp; Complete Checklist
+                                </>
+                              )}
+                            </button>
+                          </div>
                         );
                       })}
-                    </tbody>
-                  </table></MobileTableView>
-                </div>
-              )}
+                    </div>
+                  )}
+
+                  {/* 2. TABLE VIEW */}
+                  {myChecklistsViewMode === 'table' && (
+                    <div className="crm-saas-card overflow-auto max-h-[calc(100vh-355px)] min-h-[260px] relative">
+                      <MobileTableView id="Checklist/ChecklistModule-2"><table
+                        className="min-w-full table-fixed border-collapse text-left text-xs sm:text-[13px]"
+                        style={{ width: `${getMyChecklistTotalWidth()}px` }}
+                      >
+                        <thead className="sticky top-0 z-10 bg-raised">
+                          <tr className="bg-raised border-0 border-b border-solid border-line text-muted">
+                            <th className="sticky top-0 z-10 px-2 py-3 text-center bg-raised text-[11px] font-bold uppercase tracking-wider border-0 border-b border-solid border-line" style={{ width: `${myChecklistColWidths.sr || 60}px` }}>
+                              <div className="flex items-center justify-center w-full whitespace-nowrap">#</div>
+                              <ColumnResizer columnKey="sr" isResizing={isMyChecklistResizing('sr')} onMouseDown={(e) => handleMyChecklistResizeStart('sr', e)} onTouchStart={(e) => handleMyChecklistTouchStart('sr', e)} onDoubleClick={() => handleMyChecklistReset('sr')} />
+                            </th>
+                            <th className="sticky top-0 z-10 px-4 py-3 bg-raised text-[11px] font-bold uppercase tracking-wider border-0 border-b border-solid border-line" style={{ width: `${myChecklistColWidths.title}px` }}>
+                              <div className="flex items-center w-full whitespace-normal break-words leading-tight">Checklist Title</div>
+                              <ColumnResizer columnKey="title" isResizing={isMyChecklistResizing('title')} onMouseDown={(e) => handleMyChecklistResizeStart('title', e)} onTouchStart={(e) => handleMyChecklistTouchStart('title', e)} onDoubleClick={() => handleMyChecklistReset('title')} />
+                            </th>
+                            <th className="sticky top-0 z-10 px-4 py-3 bg-raised text-[11px] font-bold uppercase tracking-wider border-0 border-b border-solid border-line" style={{ width: `${myChecklistColWidths.frequency}px` }}>
+                              <div className="flex items-center w-full whitespace-normal break-words leading-tight">Frequency &amp; Department</div>
+                              <ColumnResizer columnKey="frequency" isResizing={isMyChecklistResizing('frequency')} onMouseDown={(e) => handleMyChecklistResizeStart('frequency', e)} onTouchStart={(e) => handleMyChecklistTouchStart('frequency', e)} onDoubleClick={() => handleMyChecklistReset('frequency')} />
+                            </th>
+                            <th className="sticky top-0 z-10 px-4 py-3 bg-raised text-[11px] font-bold uppercase tracking-wider border-0 border-b border-solid border-line" style={{ width: `${myChecklistColWidths.period}px` }}>
+                              <div className="flex items-center w-full whitespace-normal break-words leading-tight">Period / Date</div>
+                              <ColumnResizer columnKey="period" isResizing={isMyChecklistResizing('period')} onMouseDown={(e) => handleMyChecklistResizeStart('period', e)} onTouchStart={(e) => handleMyChecklistTouchStart('period', e)} onDoubleClick={() => handleMyChecklistReset('period')} />
+                            </th>
+                            <th className="sticky top-0 z-10 px-4 py-3 bg-raised text-[11px] font-bold uppercase tracking-wider border-0 border-b border-solid border-line" style={{ width: `${myChecklistColWidths.cutoff}px` }}>
+                              <div className="flex items-center w-full whitespace-normal break-words leading-tight">Cutoff / Time Window</div>
+                              <ColumnResizer columnKey="cutoff" isResizing={isMyChecklistResizing('cutoff')} onMouseDown={(e) => handleMyChecklistResizeStart('cutoff', e)} onTouchStart={(e) => handleMyChecklistTouchStart('cutoff', e)} onDoubleClick={() => handleMyChecklistReset('cutoff')} />
+                            </th>
+                            <th className="sticky top-0 z-10 px-4 py-3 bg-raised text-[11px] font-bold uppercase tracking-wider border-0 border-b border-solid border-line" style={{ width: `${myChecklistColWidths.progress}px` }}>
+                              <div className="flex items-center w-full whitespace-normal break-words leading-tight">Progress</div>
+                              <ColumnResizer columnKey="progress" isResizing={isMyChecklistResizing('progress')} onMouseDown={(e) => handleMyChecklistResizeStart('progress', e)} onTouchStart={(e) => handleMyChecklistTouchStart('progress', e)} onDoubleClick={() => handleMyChecklistReset('progress')} />
+                            </th>
+                            <th className="sticky top-0 z-10 px-4 py-3 bg-raised text-[11px] font-bold uppercase tracking-wider border-0 border-b border-solid border-line" style={{ width: `${myChecklistColWidths.status}px` }}>
+                              <div className="flex items-center w-full whitespace-normal break-words leading-tight">Status</div>
+                              <ColumnResizer columnKey="status" isResizing={isMyChecklistResizing('status')} onMouseDown={(e) => handleMyChecklistResizeStart('status', e)} onTouchStart={(e) => handleMyChecklistTouchStart('status', e)} onDoubleClick={() => handleMyChecklistReset('status')} />
+                            </th>
+                            <th className="sticky top-0 z-10 px-4 py-3 text-right bg-raised text-[11px] font-bold uppercase tracking-wider border-0 border-b border-solid border-line" style={{ width: `${myChecklistColWidths.action}px` }}>
+                              <div className="flex items-center justify-end w-full whitespace-normal break-words leading-tight">Action</div>
+                              <ColumnResizer columnKey="action" isResizing={isMyChecklistResizing('action')} onMouseDown={(e) => handleMyChecklistResizeStart('action', e)} onTouchStart={(e) => handleMyChecklistTouchStart('action', e)} onDoubleClick={() => handleMyChecklistReset('action')} />
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filteredDashboardChecklists.map((item, idx) => {
+                            const tmpl = item.template;
+                            const isCompleted = item.status === 'COMPLETED';
+                            const percent = item.stats.percent;
+                            const humanPeriod = getHumanPeriodLabel(tmpl.frequency, item.currentPeriodKey);
+                            const freqMeta = FREQUENCIES_CONFIG.find(f => f.id === tmpl.frequency) || FREQUENCIES_CONFIG[0];
+                            const delayInfo = item.delayInfo || {};
+                            const isLocked = delayInfo.isBeforeStart;
+                            const isActive = delayInfo.isActive;
+                            const isExpired = delayInfo.isExpired;
+                            const isDelayedCompleted = isCompleted && delayInfo.isDelayed;
+
+                            return (
+                              <tr
+                                key={`${tmpl.id}_${item.currentPeriodKey || item.slotInfo?.slot_id || item.slotIndex || idx}`}
+                                className={`border-0 border-b border-solid border-line last:border-b-0 transition-colors ${
+                                  isLocked
+                                    ? 'bg-raised/70 opacity-80'
+                                    : isExpired
+                                      ? 'bg-red-500/5 hover:bg-red-500/10'
+                                      : isActive || isCompleted
+                                        ? 'bg-emerald-500/5 hover:bg-emerald-500/10'
+                                        : 'hover:bg-raised/60'
+                                }`}
+                              >
+                                <td className="px-2 py-3 text-center align-top font-semibold text-muted text-xs tabular-nums">
+                                  {idx + 1}
+                                </td>
+                                <td className="px-4 py-3 align-top whitespace-normal break-words" title={`${tmpl.title} - ${tmpl.description || tmpl.department}`}>
+                                  <div className="font-bold text-ink leading-snug">{tmpl.title}</div>
+                                  <div className="text-[11px] text-muted leading-snug mt-0.5">
+                                    {tmpl.description || tmpl.department}
+                                  </div>
+                                </td>
+                                <td className="px-4 py-3 align-top whitespace-normal break-words" title={`${tmpl.frequency} | ${tmpl.department}`}>
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span
+                                      className="px-2 py-0.5 rounded-md text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap"
+                                      style={{
+                                        backgroundColor: `${freqMeta.badgeColor}18`,
+                                        color: freqMeta.badgeColor
+                                      }}
+                                    >
+                                      {freqMeta.icon} {tmpl.frequency}
+                                    </span>
+                                    {(tmpl.completion_mode === 'ANY_ONE' || item.completion_mode === 'ANY_ONE') && (
+                                      <span className="bg-teal-500/12 text-teal-700 dark:text-teal-400 border border-solid border-teal-500/25 px-1.5 py-0.5 rounded text-[10px] font-bold whitespace-nowrap">
+                                        🤝 Any 1 Completes
+                                      </span>
+                                    )}
+                                    <span className="text-xs text-muted leading-snug">{tmpl.department}</span>
+                                  </div>
+                                </td>
+                                <td className="px-4 py-3 text-xs font-semibold align-top whitespace-normal break-words text-ink" title={humanPeriod}>
+                                  <div className="flex items-center gap-1.5 whitespace-nowrap">
+                                    <Calendar size={13} className="text-amber-500 shrink-0" />
+                                    <span>{humanPeriod}</span>
+                                  </div>
+                                </td>
+                                <td
+                                  className={`px-4 py-3 text-xs align-top whitespace-normal break-words tabular-nums ${
+                                    isExpired ? 'font-bold text-red-700 dark:text-red-400' : isActive ? 'font-semibold text-emerald-700 dark:text-emerald-400' : 'font-semibold text-ink'
+                                  }`}
+                                  title={`${delayInfo.formattedStart || tmpl.due_time || '18:00'} - ${delayInfo.formattedExpire || '18:20'}`}
+                                >
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <Clock size={12} />
+                                    <span>{delayInfo.formattedStart || tmpl.due_time || '18:00'} - {delayInfo.formattedExpire || '18:20'}</span>
+                                  </div>
+                                  {isLocked ? (
+                                    <div className="text-[11px] text-muted font-medium mt-0.5">
+                                      🔒 Opens in {formatDurationHuman(delayInfo.remainingLockMs)}
+                                    </div>
+                                  ) : isActive ? (
+                                    <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold mt-0.5">
+                                      🟢 {formatDurationHuman(delayInfo.remainingWindowMs)} left to submit
+                                    </div>
+                                  ) : isExpired ? (
+                                    <div className="text-[11px] text-red-600 dark:text-red-400 font-semibold mt-0.5">
+                                      ❌ Window Closed at {delayInfo.formattedExpire}
+                                    </div>
+                                  ) : null}
+                                </td>
+                                <td className="px-4 py-3 align-top">
+                                  <div className="flex flex-col gap-1 w-[124px]">
+                                    <div className="flex justify-between text-[11px] font-bold text-ink tabular-nums">
+                                      <span>{item.stats.completedCount}/{item.stats.totalCount}</span>
+                                      <span>{percent}%</span>
+                                    </div>
+                                    <div className="w-full h-1.5 bg-line rounded-full overflow-hidden">
+                                      <div
+                                        className={`h-full rounded-full ${
+                                          isCompleted ? 'bg-emerald-500' : isExpired ? 'bg-red-500' : isActive ? 'bg-emerald-600' : 'bg-slate-400'
+                                        }`}
+                                        style={{ width: `${percent}%` }}
+                                      />
+                                    </div>
+                                  </div>
+                                </td>
+                                <td className="px-4 py-3 align-top">
+                                  {isCompleted ? (
+                                    <div className="flex flex-col gap-1 items-start">
+                                      <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border border-solid whitespace-nowrap ${
+                                        isDelayedCompleted
+                                          ? 'bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/30'
+                                          : 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
+                                      }`}>
+                                        {isDelayedCompleted ? `⚠️ Done (Delayed)` : '✓ Completed (On Time)'}
+                                      </span>
+                                      {item.isCompletedByTeammate && item.completedByName && (
+                                        <span className="text-[10px] font-bold text-teal-600 dark:text-teal-400">
+                                          🤝 by {item.completedByName}
+                                        </span>
+                                      )}
+                                    </div>
+                                  ) : isLocked ? (
+                                    <span className="bg-raised text-muted border border-solid border-line px-2.5 py-0.5 rounded-full text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap">
+                                      <Lock size={11} /> Locked
+                                    </span>
+                                  ) : delayInfo.badgeStatus === 'DELAYED_OPEN' ? (
+                                    <span className="bg-amber-500/12 text-amber-700 dark:text-amber-400 border border-solid border-amber-500/30 px-2.5 py-0.5 rounded-full text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap">
+                                      <Clock size={11} /> ⚠️ Late Allowed ({delayInfo.delayMinutes}m)
+                                    </span>
+                                  ) : isActive ? (
+                                    <span className="bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-solid border-emerald-500/30 px-2.5 py-0.5 rounded-full text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap">
+                                      🟢 Open Now
+                                    </span>
+                                  ) : isExpired ? (
+                                    <span className="bg-red-500/12 text-red-700 dark:text-red-400 border border-solid border-red-500/30 px-2.5 py-0.5 rounded-full text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap">
+                                      ❌ Expired / Missed
+                                    </span>
+                                  ) : (
+                                    <span className="bg-raised text-muted border border-solid border-line px-2.5 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap">
+                                      Pending
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="px-4 py-3 text-right align-top">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (isLocked) return;
+                                      handleOpenExecution(item);
+                                    }}
+                                    disabled={isLocked}
+                                    className={`px-3 py-1.5 rounded-lg font-semibold text-xs inline-flex items-center gap-1.5 whitespace-nowrap transition-all ${
+                                      isCompleted
+                                        ? 'bg-emerald-500/10 hover:bg-emerald-500/18 text-emerald-700 dark:text-emerald-400 border border-solid border-emerald-500/30 cursor-pointer'
+                                        : isLocked
+                                          ? 'bg-raised text-muted border border-solid border-line cursor-not-allowed opacity-75'
+                                          : isExpired
+                                            ? 'bg-red-500/10 hover:bg-red-500/18 text-red-700 dark:text-red-400 border border-solid border-red-500/30 cursor-pointer'
+                                            : delayInfo.badgeStatus === 'DELAYED_OPEN'
+                                              ? 'border-0 bg-amber-600 hover:bg-amber-700 text-white cursor-pointer'
+                                              : 'border-0 bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer'
+                                    }`}
+                                  >
+                                    {isCompleted ? (
+                                      <>
+                                        <Lock size={12} /> {item.isCompletedByTeammate ? `View (${item.completedByName})` : 'View (Locked)'}
+                                      </>
+                                    ) : isLocked ? (
+                                      <>
+                                        <Lock size={12} /> Locked
+                                      </>
+                                    ) : isExpired ? (
+                                      <>
+                                        <AlertTriangle size={12} /> Expired
+                                      </>
+                                    ) : delayInfo.badgeStatus === 'DELAYED_OPEN' ? (
+                                      <>
+                                        <Clock size={12} /> ⚠️ Submit Late
+                                      </>
+                                    ) : (
+                                      <>
+                                        <CheckSquare size={12} /> Fill Checklist
+                                      </>
+                                    )}
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table></MobileTableView>
+                    </div>
+                  )}
                 </>
               )}
             </>
@@ -4118,19 +3515,19 @@ export default function ChecklistModule({
           : filteredTemplates.slice(tmplStartIndex, tmplStartIndex + effectivePageSize);
 
         return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+          <div className="flex flex-col gap-3.5">
+            <div className="crm-saas-card p-4 flex justify-between items-center flex-wrap gap-3">
               <div>
-                <h2 style={{ fontSize: '1.2rem', fontWeight: 600, margin: 0 }}>Checklist Templates Repository</h2>
-                <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary, #64748b)', margin: 0 }}>
+                <h2 className="text-base sm:text-lg font-bold m-0 text-ink tracking-tight">Checklist Templates Repository</h2>
+                <p className="text-xs text-muted mt-0.5 mb-0">
                   Configure multi-frequency recurring checklists, duplicate templates, and manage Active, Inactive, or Draft status.
                 </p>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+              <div className="flex items-center gap-2 flex-wrap">
                 {/* Search Bar for Templates */}
-                <div style={{ position: 'relative', minWidth: '220px', maxWidth: '340px' }}>
-                  <Search size={15} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+                <div className="relative min-w-[220px] max-w-[340px]">
+                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                   <input
                     type="text"
                     placeholder="Search templates, dept, employee..."
@@ -4139,15 +3536,7 @@ export default function ChecklistModule({
                       setTemplateSearchQuery(e.target.value);
                       setTemplatePage(1);
                     }}
-                    style={{
-                      padding: '0.5rem 2rem 0.5rem 2.1rem',
-                      borderRadius: '8px',
-                      border: '1px solid var(--border-color, #cbd5e1)',
-                      background: 'var(--card-bg, #ffffff)',
-                      fontSize: '0.85rem',
-                      width: '100%',
-                      outline: 'none'
-                    }}
+                    className="crm-saas-input pl-8 pr-8 py-2 text-xs w-full"
                   />
                   {templateSearchQuery && (
                     <button
@@ -4156,7 +3545,7 @@ export default function ChecklistModule({
                         setTemplateSearchQuery('');
                         setTemplatePage(1);
                       }}
-                      style={{ position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)', border: 'none', background: 'transparent', cursor: 'pointer', color: '#94a3b8', padding: 0 }}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 border-0 bg-transparent cursor-pointer text-muted hover:text-ink p-0 flex items-center"
                       title="Clear search"
                     >
                       <X size={14} />
@@ -4170,15 +3559,7 @@ export default function ChecklistModule({
                     setTemplateStatusFilter(e.target.value);
                     setTemplatePage(1);
                   }}
-                  style={{
-                    padding: '0.5rem 0.85rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-color, #cbd5e1)',
-                    background: 'var(--card-bg, #ffffff)',
-                    fontSize: '0.85rem',
-                    fontWeight: 600,
-                    cursor: 'pointer'
-                  }}
+                  className="crm-saas-input px-3 py-2 text-xs font-semibold cursor-pointer"
                 >
                   <option value="ALL">All Statuses ({templates.length})</option>
                   <option value="ACTIVE">🟢 Active ({activeCount})</option>
@@ -4187,61 +3568,54 @@ export default function ChecklistModule({
                 </select>
 
                 <button
+                  type="button"
                   onClick={handleOpenNewTemplate}
-                  style={{
-                    background: '#3b82f6',
-                    color: '#fff',
-                    border: 'none',
-                    padding: '0.5rem 1.25rem',
-                    borderRadius: '8px',
-                    cursor: 'pointer',
-                    fontWeight: 600,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.4rem'
-                  }}
+                  className="crm-saas-btn-primary px-3.5 py-2 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
                 >
-                  <Plus size={16} /> Add New Template
+                  <Plus size={15} /> Add New Template
                 </button>
 
                 <TableViewToggle view={templateTableView} onChange={setTemplateTableView} />
               </div>
             </div>
 
-            <div style={{ overflowX: 'auto', overflowY: 'auto', maxHeight: 'calc(100vh - 305px)', minHeight: '280px', background: 'var(--card-bg, #ffffff)', border: '1px solid var(--border-color, #e2e8f0)', borderRadius: '12px', position: 'relative' }}>
-              <MobileTableView id="Checklist/ChecklistModule-3" view={templateTableView} hideToggle={true}><table style={{ width: `${getTemplateTotalWidth()}px`, minWidth: '100%', tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
-                <thead style={{ position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-secondary, #f8fafc)' }}>
-                  <tr style={{ background: 'var(--bg-secondary, #f8fafc)', borderBottom: '1px solid var(--border-color, #e2e8f0)', color: 'var(--text-secondary, #64748b)' }}>
-                    <th style={{ position: 'sticky', top: 0, zIndex: 10, width: `${templateColWidths.sr || 60}px`, padding: '0.75rem 0.5rem', textAlign: 'center', background: 'var(--bg-secondary, #f8fafc)', boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', whiteSpace: 'nowrap' }}>#</div>
+            <div className="crm-saas-card overflow-auto max-h-[calc(100vh-305px)] min-h-[280px] relative">
+              <MobileTableView id="Checklist/ChecklistModule-3" view={templateTableView} hideToggle={true}><table
+                className="min-w-full table-fixed border-collapse text-left text-xs sm:text-[13px]"
+                style={{ width: `${getTemplateTotalWidth()}px` }}
+              >
+                <thead className="sticky top-0 z-10 bg-raised">
+                  <tr className="bg-raised border-0 border-b border-solid border-line text-muted">
+                    <th className="sticky top-0 z-10 px-2 py-3 text-center bg-raised text-[11px] font-bold uppercase tracking-wider border-0 border-b border-solid border-line" style={{ width: `${templateColWidths.sr || 60}px` }}>
+                      <div className="flex items-center justify-center w-full whitespace-nowrap">#</div>
                       <ColumnResizer columnKey="sr" isResizing={isTemplateResizing('sr')} onMouseDown={(e) => handleTemplateResizeStart('sr', e)} onTouchStart={(e) => handleTemplateTouchStart('sr', e)} onDoubleClick={() => handleTemplateReset('sr')} />
                     </th>
-                    <th style={{ position: 'sticky', top: 0, zIndex: 10, width: `${templateColWidths.title}px`, padding: '0.75rem 1rem', background: 'var(--bg-secondary, #f8fafc)', boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Title & Description</div>
+                    <th className="sticky top-0 z-10 px-4 py-3 bg-raised text-[11px] font-bold uppercase tracking-wider border-0 border-b border-solid border-line" style={{ width: `${templateColWidths.title}px` }}>
+                      <div className="flex items-center w-full whitespace-normal break-words leading-tight">Title &amp; Description</div>
                       <ColumnResizer columnKey="title" isResizing={isTemplateResizing('title')} onMouseDown={(e) => handleTemplateResizeStart('title', e)} onTouchStart={(e) => handleTemplateTouchStart('title', e)} onDoubleClick={() => handleTemplateReset('title')} />
                     </th>
-                    <th style={{ position: 'sticky', top: 0, zIndex: 10, width: `${templateColWidths.frequency}px`, padding: '0.75rem 1rem', background: 'var(--bg-secondary, #f8fafc)', boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Recurrence Frequency</div>
+                    <th className="sticky top-0 z-10 px-4 py-3 bg-raised text-[11px] font-bold uppercase tracking-wider border-0 border-b border-solid border-line" style={{ width: `${templateColWidths.frequency}px` }}>
+                      <div className="flex items-center w-full whitespace-normal break-words leading-tight">Recurrence Frequency</div>
                       <ColumnResizer columnKey="frequency" isResizing={isTemplateResizing('frequency')} onMouseDown={(e) => handleTemplateResizeStart('frequency', e)} onTouchStart={(e) => handleTemplateTouchStart('frequency', e)} onDoubleClick={() => handleTemplateReset('frequency')} />
                     </th>
-                    <th style={{ position: 'sticky', top: 0, zIndex: 10, width: `${templateColWidths.timing}px`, padding: '0.75rem 1rem', background: 'var(--bg-secondary, #f8fafc)', boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Time / Days / Date</div>
+                    <th className="sticky top-0 z-10 px-4 py-3 bg-raised text-[11px] font-bold uppercase tracking-wider border-0 border-b border-solid border-line" style={{ width: `${templateColWidths.timing}px` }}>
+                      <div className="flex items-center w-full whitespace-normal break-words leading-tight">Time / Days / Date</div>
                       <ColumnResizer columnKey="timing" isResizing={isTemplateResizing('timing')} onMouseDown={(e) => handleTemplateResizeStart('timing', e)} onTouchStart={(e) => handleTemplateTouchStart('timing', e)} onDoubleClick={() => handleTemplateReset('timing')} />
                     </th>
-                    <th style={{ position: 'sticky', top: 0, zIndex: 10, width: `${templateColWidths.assigned}px`, padding: '0.75rem 1rem', background: 'var(--bg-secondary, #f8fafc)', boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Assigned To</div>
+                    <th className="sticky top-0 z-10 px-4 py-3 bg-raised text-[11px] font-bold uppercase tracking-wider border-0 border-b border-solid border-line" style={{ width: `${templateColWidths.assigned}px` }}>
+                      <div className="flex items-center w-full whitespace-normal break-words leading-tight">Assigned To</div>
                       <ColumnResizer columnKey="assigned" isResizing={isTemplateResizing('assigned')} onMouseDown={(e) => handleTemplateResizeStart('assigned', e)} onTouchStart={(e) => handleTemplateTouchStart('assigned', e)} onDoubleClick={() => handleTemplateReset('assigned')} />
                     </th>
-                    <th style={{ position: 'sticky', top: 0, zIndex: 10, width: `${templateColWidths.questions}px`, padding: '0.75rem 1rem', background: 'var(--bg-secondary, #f8fafc)', boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Questions / Items</div>
+                    <th className="sticky top-0 z-10 px-4 py-3 bg-raised text-[11px] font-bold uppercase tracking-wider border-0 border-b border-solid border-line" style={{ width: `${templateColWidths.questions}px` }}>
+                      <div className="flex items-center w-full whitespace-normal break-words leading-tight">Questions / Items</div>
                       <ColumnResizer columnKey="questions" isResizing={isTemplateResizing('questions')} onMouseDown={(e) => handleTemplateResizeStart('questions', e)} onTouchStart={(e) => handleTemplateTouchStart('questions', e)} onDoubleClick={() => handleTemplateReset('questions')} />
                     </th>
-                    <th style={{ position: 'sticky', top: 0, zIndex: 10, width: `${templateColWidths.status}px`, padding: '0.75rem 1rem', background: 'var(--bg-secondary, #f8fafc)', boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Status</div>
+                    <th className="sticky top-0 z-10 px-4 py-3 bg-raised text-[11px] font-bold uppercase tracking-wider border-0 border-b border-solid border-line" style={{ width: `${templateColWidths.status}px` }}>
+                      <div className="flex items-center w-full whitespace-normal break-words leading-tight">Status</div>
                       <ColumnResizer columnKey="status" isResizing={isTemplateResizing('status')} onMouseDown={(e) => handleTemplateResizeStart('status', e)} onTouchStart={(e) => handleTemplateTouchStart('status', e)} onDoubleClick={() => handleTemplateReset('status')} />
                     </th>
-                    <th style={{ position: 'sticky', top: 0, zIndex: 10, width: `${templateColWidths.actions}px`, padding: '0.75rem 1rem', textAlign: 'right', background: 'var(--bg-secondary, #f8fafc)', boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Actions</div>
+                    <th className="sticky top-0 z-10 px-4 py-3 text-right bg-raised text-[11px] font-bold uppercase tracking-wider border-0 border-b border-solid border-line" style={{ width: `${templateColWidths.actions}px` }}>
+                      <div className="flex items-center justify-end w-full whitespace-normal break-words leading-tight">Actions</div>
                       <ColumnResizer columnKey="actions" isResizing={isTemplateResizing('actions')} onMouseDown={(e) => handleTemplateResizeStart('actions', e)} onTouchStart={(e) => handleTemplateTouchStart('actions', e)} onDoubleClick={() => handleTemplateReset('actions')} />
                     </th>
                   </tr>
@@ -4249,8 +3623,8 @@ export default function ChecklistModule({
                 <tbody>
                   {displayedTemplates.length === 0 && (
                     <tr>
-                      <td colSpan={8} style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--text-secondary, #64748b)' }}>
-                        No templates found matching your search and filter criteria. Click "Add New Template" to create one.
+                      <td colSpan={8} className="py-12 px-4 text-center text-muted text-xs">
+                        No templates found matching your search and filter criteria. Click &quot;Add New Template&quot; to create one.
                       </td>
                     </tr>
                   )}
@@ -4259,10 +3633,6 @@ export default function ChecklistModule({
                     const s = (tmpl.status || (tmpl.is_active ? 'ACTIVE' : 'INACTIVE')).toUpperCase();
                     const isAct = s === 'ACTIVE';
                     const isDrf = s === 'DRAFT';
-
-                    const bg = isAct ? '#dcfce7' : isDrf ? '#fef3c7' : '#fee2e2';
-                    const color = isAct ? '#166534' : isDrf ? '#92400e' : '#991b1b';
-                    const border = isAct ? '#86efac' : isDrf ? '#fcd34d' : '#fca5a5';
 
                     const repCount = tmpl.daily_repetition_count || tmpl.schedule_config?.daily_repetition_count || 1;
                     const slots = (Array.isArray(tmpl.daily_slots) && tmpl.daily_slots.length > 0)
@@ -4275,50 +3645,46 @@ export default function ChecklistModule({
                     const includeHolidays = tmpl.include_holidays !== undefined ? tmpl.include_holidays : (tmpl.schedule_config?.include_holidays !== undefined ? tmpl.schedule_config.include_holidays : false);
 
                     return (
-                      <tr key={tmpl.id} style={{ borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>
-                        <td style={{ padding: '0.85rem 0.5rem', textAlign: 'center', verticalAlign: 'top', fontWeight: 600, color: 'var(--text-secondary, #64748b)', fontSize: '0.82rem' }}>
+                      <tr key={tmpl.id} className="border-0 border-b border-solid border-line last:border-b-0 hover:bg-raised/60 transition-colors">
+                        <td className="px-2 py-3 text-center align-top font-semibold text-muted text-xs tabular-nums">
                           {tmplStartIndex + idx + 1}
                         </td>
-                        <td style={{ padding: '0.85rem 1rem', verticalAlign: 'top', whiteSpace: 'normal', wordBreak: 'break-word' }}>
-                          <div style={{ fontWeight: 600, color: 'var(--text-primary, #1e293b)', wordBreak: 'break-word', lineHeight: 1.3 }}>{tmpl.title}</div>
-                          <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)', wordBreak: 'break-word', lineHeight: 1.3, marginTop: '0.2rem' }}>{tmpl.description || tmpl.department}</div>
+                        <td className="px-4 py-3 align-top whitespace-normal break-words">
+                          <div className="font-semibold text-ink leading-snug">{tmpl.title}</div>
+                          <div className="text-[11px] text-muted leading-snug mt-0.5">{tmpl.description || tmpl.department}</div>
                         </td>
 
                         {/* Recurrence Frequency */}
-                        <td style={{ padding: '0.85rem 1rem', verticalAlign: 'top', whiteSpace: 'normal', wordBreak: 'break-word' }}>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', alignItems: 'flex-start' }}>
-                            <span style={{
-                              background: `${freqMeta.badgeColor}15`,
-                              color: freqMeta.badgeColor,
-                              padding: '0.2rem 0.55rem',
-                              borderRadius: '6px',
-                              fontSize: '0.78rem',
-                              fontWeight: 700,
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '0.3rem'
-                            }}>
+                        <td className="px-4 py-3 align-top whitespace-normal break-words">
+                          <div className="flex flex-col gap-1.5 items-start">
+                            <span
+                              className="px-2 py-0.5 rounded-md text-[11px] font-bold inline-flex items-center gap-1"
+                              style={{
+                                backgroundColor: `${freqMeta.badgeColor}18`,
+                                color: freqMeta.badgeColor
+                              }}
+                            >
                               {freqMeta.icon} {tmpl.frequency}
                               {tmpl.frequency === 'DAILY' && repCount > 1 && (
-                                <span style={{ background: '#e0f2fe', color: '#0369a1', padding: '0.1rem 0.35rem', borderRadius: '4px', fontSize: '0.7rem', fontWeight: 800 }}>
+                                <span className="bg-sky-500/15 text-sky-700 dark:text-sky-400 px-1.5 py-0.5 rounded text-[10px] font-bold">
                                   {repCount}x / Day
                                 </span>
                               )}
                             </span>
 
-                            <div style={{ display: 'flex', gap: '0.25rem', flexWrap: 'wrap' }}>
+                            <div className="flex gap-1 flex-wrap">
                               {!includeSundays && (
-                                <span style={{ fontSize: '0.68rem', background: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca', padding: '0.1rem 0.35rem', borderRadius: '4px', fontWeight: 700 }}>
+                                <span className="text-[10px] bg-red-500/10 text-red-700 dark:text-red-400 border border-solid border-red-500/25 px-1.5 py-0.5 rounded font-semibold">
                                   Skip Sun
                                 </span>
                               )}
                               {!includeHolidays && (
-                                <span style={{ fontSize: '0.68rem', background: '#fffbeb', color: '#b45309', border: '1px solid #fde68a', padding: '0.1rem 0.35rem', borderRadius: '4px', fontWeight: 700 }}>
+                                <span className="text-[10px] bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-solid border-amber-500/25 px-1.5 py-0.5 rounded font-semibold">
                                   Skip Hol
                                 </span>
                               )}
                               {Boolean(tmpl.allow_delayed_submission || tmpl.schedule_config?.allow_delayed_submission) && (
-                                <span style={{ fontSize: '0.68rem', background: '#fef3c7', color: '#92400e', border: '1px solid #fde68a', padding: '0.1rem 0.35rem', borderRadius: '4px', fontWeight: 700 }}>
+                                <span className="text-[10px] bg-amber-500/12 text-amber-700 dark:text-amber-400 border border-solid border-amber-500/30 px-1.5 py-0.5 rounded font-semibold">
                                   ⚠️ Delay OK
                                 </span>
                               )}
@@ -4327,11 +3693,11 @@ export default function ChecklistModule({
                                 const isBeforeCut = String(tmpl.window_mode || tmpl.schedule_config?.window_mode || '').toUpperCase() === 'BEFORE_CUTOFF';
                                 return (
                                   <>
-                                    <span style={{ fontSize: '0.68rem', background: '#f1f5f9', color: '#334155', border: '1px solid #cbd5e1', padding: '0.1rem 0.35rem', borderRadius: '4px', fontWeight: 700 }} title={`Submission window buffer: ${buf} mins`}>
+                                    <span className="text-[10px] bg-raised text-ink border border-solid border-line px-1.5 py-0.5 rounded font-semibold" title={`Submission window buffer: ${buf} mins`}>
                                       ⏳ {formatDurationHuman(buf * 60000)}
                                     </span>
                                     {isBeforeCut && (
-                                      <span style={{ fontSize: '0.68rem', background: '#ede9fe', color: '#5b21b6', border: '1px solid #ddd6fe', padding: '0.1rem 0.35rem', borderRadius: '4px', fontWeight: 700 }} title="Window opens before cutoff time">
+                                      <span className="text-[10px] bg-violet-500/12 text-violet-700 dark:text-violet-400 border border-solid border-violet-500/25 px-1.5 py-0.5 rounded font-semibold" title="Window opens before cutoff time">
                                         🏁 Before Cutoff
                                       </span>
                                     )}
@@ -4339,7 +3705,7 @@ export default function ChecklistModule({
                                 );
                               })()}
                               {String(tmpl.completion_mode || tmpl.schedule_config?.completion_mode || '').toUpperCase() === 'ANY_ONE' && (
-                                <span style={{ fontSize: '0.68rem', background: '#ccfbf1', color: '#0f766e', border: '1px solid #99f6e4', padding: '0.1rem 0.35rem', borderRadius: '4px', fontWeight: 700 }} title="Any 1 employee from assigned group completes for everyone">
+                                <span className="text-[10px] bg-teal-500/12 text-teal-700 dark:text-teal-400 border border-solid border-teal-500/25 px-1.5 py-0.5 rounded font-semibold" title="Any 1 employee from assigned group completes for everyone">
                                   🤝 Any 1 Completes
                                 </span>
                               )}
@@ -4348,28 +3714,20 @@ export default function ChecklistModule({
                         </td>
 
                         {/* Time / Days / Date */}
-                        <td style={{ padding: '0.85rem 1rem', verticalAlign: 'top', whiteSpace: 'normal', wordBreak: 'break-word' }}>
+                        <td className="px-4 py-3 align-top whitespace-normal break-words tabular-nums">
                           {tmpl.frequency === 'DAILY' ? (
                             repCount === 1 ? (
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.85rem', fontWeight: 600 }}>
-                                <Clock size={14} color="#0284c7" />
+                              <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
+                                <Clock size={13} className="text-sky-600" />
                                 <span>{tmpl.due_time || slots[0]?.due_time || '18:00'}</span>
                               </div>
                             ) : (
-                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.25rem', maxWidth: '240px' }}>
+                              <div className="flex flex-wrap gap-1 max-w-[240px]">
                                 {slots.map((sl, slIdx) => (
                                   <span
                                     key={sl.slot_id || slIdx}
                                     title={`${sl.label || `Slot ${slIdx + 1}`}: ${sl.due_time}`}
-                                    style={{
-                                      background: '#f0fdf4',
-                                      border: '1px solid #bbf7d0',
-                                      color: '#15803d',
-                                      fontSize: '0.72rem',
-                                      fontWeight: 700,
-                                      padding: '0.15rem 0.4rem',
-                                      borderRadius: '4px'
-                                    }}
+                                    className="bg-emerald-500/10 border border-solid border-emerald-500/25 text-emerald-700 dark:text-emerald-400 text-[11px] font-bold px-1.5 py-0.5 rounded"
                                   >
                                     {sl.due_time}
                                   </span>
@@ -4377,71 +3735,71 @@ export default function ChecklistModule({
                               </div>
                             )
                           ) : tmpl.frequency === 'WEEKLY' ? (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.82rem', fontWeight: 600, color: '#1e293b' }}>
-                                <Calendar size={13} color="#10b981" />
+                            <div className="flex flex-col gap-0.5">
+                              <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
+                                <Calendar size={12} className="text-emerald-500" />
                                 <span>{(tmpl.days_of_week || ['Monday']).join(', ')}</span>
                               </div>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.75rem', color: '#64748b' }}>
-                                <Clock size={12} />
+                              <div className="flex items-center gap-1 text-[11px] text-muted">
+                                <Clock size={11} />
                                 <span>{tmpl.due_time || '18:00'}</span>
                               </div>
                             </div>
                           ) : tmpl.frequency === 'FORTNIGHTLY' ? (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#8b5cf6' }}>1st & 16th Cycle</span>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.75rem', color: '#64748b' }}>
-                                <Clock size={12} />
+                            <div className="flex flex-col gap-0.5">
+                              <span className="text-xs font-semibold text-violet-600 dark:text-violet-400">1st &amp; 16th Cycle</span>
+                              <div className="flex items-center gap-1 text-[11px] text-muted">
+                                <Clock size={11} />
                                 <span>{tmpl.due_time || '18:00'}</span>
                               </div>
                             </div>
                           ) : tmpl.frequency === 'MONTHLY' ? (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#f59e0b' }}>
+                            <div className="flex flex-col gap-0.5">
+                              <span className="text-xs font-semibold text-amber-600 dark:text-amber-400">
                                 Day {tmpl.day_of_month || 1} of Month
                               </span>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.75rem', color: '#64748b' }}>
-                                <Clock size={12} />
+                              <div className="flex items-center gap-1 text-[11px] text-muted">
+                                <Clock size={11} />
                                 <span>{tmpl.due_time || '18:00'}</span>
                               </div>
                             </div>
                           ) : tmpl.frequency === 'QUARTERLY' ? (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#be185d' }}>
+                            <div className="flex flex-col gap-0.5">
+                              <span className="text-xs font-semibold text-pink-600 dark:text-pink-400">
                                 Month {tmpl.quarter_month || 3} • Day {tmpl.day_of_month || 1}
                               </span>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.75rem', color: '#64748b' }}>
-                                <Clock size={12} />
+                              <div className="flex items-center gap-1 text-[11px] text-muted">
+                                <Clock size={11} />
                                 <span>{tmpl.due_time || '18:00'}</span>
                               </div>
                             </div>
                           ) : tmpl.frequency === 'HALF_YEARLY' ? (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#0e7490' }}>
+                            <div className="flex flex-col gap-0.5">
+                              <span className="text-xs font-semibold text-cyan-600 dark:text-cyan-400">
                                 Month {tmpl.half_yearly_month || 6} • Day {tmpl.day_of_month || 1}
                               </span>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.75rem', color: '#64748b' }}>
-                                <Clock size={12} />
+                              <div className="flex items-center gap-1 text-[11px] text-muted">
+                                <Clock size={11} />
                                 <span>{tmpl.due_time || '18:00'}</span>
                               </div>
                             </div>
                           ) : tmpl.frequency === 'YEARLY' ? (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#4338ca' }}>
+                            <div className="flex flex-col gap-0.5">
+                              <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">
                                 {['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][(tmpl.month_of_year || 12) - 1]} • Day {tmpl.day_of_month || 1}
                               </span>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.75rem', color: '#64748b' }}>
-                                <Clock size={12} />
+                              <div className="flex items-center gap-1 text-[11px] text-muted">
+                                <Clock size={11} />
                                 <span>{tmpl.due_time || '18:00'}</span>
                               </div>
                             </div>
                           ) : (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>
+                            <div className="flex flex-col gap-0.5">
+                              <span className="text-xs font-semibold text-muted">
                                 Day {tmpl.day_of_month || 1}
                               </span>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.75rem', color: '#64748b' }}>
-                                <Clock size={12} />
+                              <div className="flex items-center gap-1 text-[11px] text-muted">
+                                <Clock size={11} />
                                 <span>{tmpl.due_time || '18:00'}</span>
                               </div>
                             </div>
@@ -4449,77 +3807,63 @@ export default function ChecklistModule({
                         </td>
 
                         {/* Assigned To */}
-                        <td style={{ padding: '0.85rem 1rem', verticalAlign: 'top', whiteSpace: 'normal', wordBreak: 'break-word' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
-                            <User size={14} style={{ opacity: 0.7 }} />
-                            <span style={{ wordBreak: 'break-word', lineHeight: 1.3 }}>{tmpl.assigned_type === 'ALL' ? 'All Staff' : tmpl.assigned_employee_name || tmpl.assigned_employee_email}</span>
+                        <td className="px-4 py-3 align-top whitespace-normal break-words text-xs text-ink">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <User size={13} className="text-muted shrink-0" />
+                            <span className="leading-snug">{tmpl.assigned_type === 'ALL' ? 'All Staff' : tmpl.assigned_employee_name || tmpl.assigned_employee_email}</span>
                           </div>
                         </td>
 
                         {/* Questions / Items */}
-                        <td style={{ padding: '0.85rem 1rem', verticalAlign: 'top' }}>
-                          <span style={{ background: 'var(--bg-primary, #f1f5f9)', color: 'var(--text-primary)', padding: '0.2rem 0.5rem', borderRadius: '4px', fontWeight: 600, fontSize: '0.8rem' }}>
+                        <td className="px-4 py-3 align-top">
+                          <span className="bg-raised text-ink border border-solid border-line px-2 py-0.5 rounded-md font-semibold text-xs tabular-nums">
                             {(tmpl.items || []).length} items
                           </span>
                         </td>
-                        <td style={{ padding: '0.85rem 1rem', verticalAlign: 'top' }}>
+                        <td className="px-4 py-3 align-top">
                           <select
                             value={s}
                             disabled={togglingStatusId === tmpl.id}
                             onChange={(e) => handleSetStatus(tmpl, e.target.value)}
-                            style={{
-                              background: bg,
-                              color: color,
-                              border: `1.5px solid ${border}`,
-                              padding: '0.3rem 0.65rem',
-                              borderRadius: '12px',
-                              fontSize: '0.78rem',
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                              outline: 'none',
-                              boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
-                            }}
+                            className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer outline-none border border-solid transition-colors ${
+                              isAct
+                                ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/35'
+                                : isDrf
+                                  ? 'bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/35'
+                                  : 'bg-red-500/12 text-red-700 dark:text-red-400 border-red-500/35'
+                            }`}
                             title="Click to switch status directly"
                           >
-                            <option value="ACTIVE" style={{ background: '#ffffff', color: '#166534', fontWeight: 700 }}>🟢 Active</option>
-                            <option value="INACTIVE" style={{ background: '#ffffff', color: '#991b1b', fontWeight: 700 }}>🔴 Inactive</option>
-                            <option value="DRAFT" style={{ background: '#ffffff', color: '#92400e', fontWeight: 700 }}>📝 Draft</option>
+                            <option value="ACTIVE" className="bg-surface text-emerald-700 font-semibold">🟢 Active</option>
+                            <option value="INACTIVE" className="bg-surface text-red-700 font-semibold">🔴 Inactive</option>
+                            <option value="DRAFT" className="bg-surface text-amber-700 font-semibold">📝 Draft</option>
                           </select>
                         </td>
-                        <td style={{ padding: '0.85rem 1rem', textAlign: 'right', verticalAlign: 'top' }}>
-                          <div style={{ display: 'flex', gap: '0.55rem', justifyContent: 'flex-end', alignItems: 'center' }}>
+                        <td className="px-4 py-3 text-right align-top">
+                          <div className="flex gap-1.5 justify-end items-center">
                             <button
+                              type="button"
                               onClick={() => handleCopyTemplate(tmpl)}
-                              style={{
-                                background: '#ecfdf5',
-                                border: '1px solid #a7f3d0',
-                                color: '#059669',
-                                cursor: 'pointer',
-                                padding: '0.3rem 0.5rem',
-                                borderRadius: '6px',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.25rem',
-                                fontSize: '0.78rem',
-                                fontWeight: 600
-                              }}
+                              className="bg-emerald-500/10 hover:bg-emerald-500/18 border border-solid border-emerald-500/30 text-emerald-700 dark:text-emerald-400 cursor-pointer px-2 py-1 rounded-lg inline-flex items-center gap-1 text-[11px] font-semibold transition-colors"
                               title="Copy / Duplicate this template with same assigned employees"
                             >
-                              <Copy size={13} /> Copy
+                              <Copy size={12} /> Copy
                             </button>
                             <button
+                              type="button"
                               onClick={() => handleEditTemplate(tmpl)}
-                              style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#3b82f6', padding: '0.25rem' }}
+                              className="bg-transparent hover:bg-blue-500/10 border-0 rounded-lg cursor-pointer text-blue-600 p-1.5 transition-colors"
                               title="Edit Template"
                             >
-                              <Edit3 size={16} />
+                              <Edit3 size={15} />
                             </button>
                             <button
+                              type="button"
                               onClick={() => handleDeleteTemplate(tmpl.id)}
-                              style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#ef4444', padding: '0.25rem' }}
+                              className="bg-transparent hover:bg-red-500/10 border-0 rounded-lg cursor-pointer text-red-500 p-1.5 transition-colors"
                               title="Delete Template"
                             >
-                              <Trash2 size={16} />
+                              <Trash2 size={15} />
                             </button>
                           </div>
                         </td>
@@ -4610,19 +3954,19 @@ export default function ChecklistModule({
         const paginatedLogs = filteredLogs.slice(startIndex, endIndex);
 
         return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+          <div className="flex flex-col gap-3.5">
             {/* Header & Reporting Team Switcher */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+            <div className="flex justify-between items-center flex-wrap gap-3">
               <div>
-                <h2 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0, color: 'var(--text-primary, #0f172a)' }}>
-                  🛡️ Compliance & Sign-Off Dashboard
+                <h2 className="text-base sm:text-lg font-bold m-0 text-ink tracking-tight">
+                  🛡️ Compliance &amp; Sign-Off Dashboard
                 </h2>
-                <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)', margin: '0.15rem 0 0 0' }}>
+                <p className="text-xs text-muted mt-0.5 mb-0">
                   Audit employee checklist completions, check submitted photos/readings, and sign off.
                 </p>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+              <div className="flex items-center gap-2 flex-wrap">
                 {myReportingTeam.length > 0 && (
                   <select
                     value={complianceTeamFilter}
@@ -4630,16 +3974,7 @@ export default function ChecklistModule({
                       setComplianceTeamFilter(e.target.value);
                       setCompliancePage(1);
                     }}
-                    style={{
-                      padding: '0.35rem 0.75rem',
-                      borderRadius: '8px',
-                      border: '1.5px solid #3b82f6',
-                      background: '#eff6ff',
-                      color: '#1d4ed8',
-                      fontWeight: 700,
-                      fontSize: '0.8rem',
-                      cursor: 'pointer'
-                    }}
+                    className="px-3 py-1.5 rounded-xl border border-solid border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-400 font-bold text-xs cursor-pointer outline-none"
                   >
                     <option value="MY_TEAM">👥 My Reporting Team ({myReportingTeam.length} Members)</option>
                     {isAdmin && <option value="ALL">🏢 All Company Submissions</option>}
@@ -4649,19 +3984,7 @@ export default function ChecklistModule({
                 <button
                   type="button"
                   onClick={() => loadCompliance(false)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.35rem',
-                    padding: '0.35rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-color, #cbd5e1)',
-                    background: 'var(--card-bg, #ffffff)',
-                    color: 'var(--text-primary, #1e293b)',
-                    fontSize: '0.8rem',
-                    fontWeight: 600,
-                    cursor: 'pointer'
-                  }}
+                  className="crm-saas-btn-secondary px-3 py-1.5 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
                 >
                   <RefreshCw size={13} /> Refresh
                 </button>
@@ -4669,34 +3992,12 @@ export default function ChecklistModule({
             </div>
 
             {/* Quick Date Presets & Filter Card */}
-            <div style={{
-              background: 'var(--card-bg, #ffffff)',
-              border: '1px solid var(--border-color, #e2e8f0)',
-              borderRadius: '10px',
-              padding: '0.5rem 0.75rem',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '0.45rem'
-            }}>
+            <div className="crm-saas-card p-3.5 flex flex-col gap-3">
               {/* Row 1: Quick Date Presets Bar */}
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: '0.5rem'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
-                  <span style={{
-                    fontSize: '0.78rem',
-                    fontWeight: 700,
-                    color: '#1e293b',
-                    marginRight: '0.2rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.25rem'
-                  }}>
-                    <Calendar size={13} style={{ color: '#0284c7' }} /> 📅 Quick Date:
+              <div className="flex items-center justify-between flex-wrap gap-2.5">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-muted mr-1 inline-flex items-center gap-1">
+                    <Calendar size={13} className="text-sky-600" /> Quick Date
                   </span>
 
                   {[
@@ -4715,18 +4016,11 @@ export default function ChecklistModule({
                         key={p.id}
                         type="button"
                         onClick={() => handleCompliancePresetChange(p.id)}
-                        style={{
-                          padding: '0.22rem 0.55rem',
-                          borderRadius: '20px',
-                          border: isSelected ? '1.5px solid #0284c7' : '1px solid var(--border-color, #e2e8f0)',
-                          background: isSelected ? '#0284c7' : 'var(--bg-secondary, #f8fafc)',
-                          color: isSelected ? '#ffffff' : 'var(--text-secondary, #475569)',
-                          fontSize: '0.75rem',
-                          fontWeight: isSelected ? 700 : 500,
-                          cursor: 'pointer',
-                          transition: 'all 0.15s ease',
-                          boxShadow: isSelected ? '0 1px 3px rgba(2, 132, 199, 0.3)' : 'none'
-                        }}
+                        className={`px-2.5 py-1 rounded-full text-xs cursor-pointer border border-solid transition-all ${
+                          isSelected
+                            ? 'bg-sky-600 text-white border-sky-600 font-semibold shadow-xs'
+                            : 'bg-raised text-muted border-line font-medium hover:text-ink hover:bg-surface'
+                        }`}
                       >
                         {p.label}
                       </button>
@@ -4734,7 +4028,7 @@ export default function ChecklistModule({
                   })}
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                <div className="flex items-center gap-2">
                   <DateRangePicker
                     preset={complianceDatePreset}
                     startDate={complianceStartDate}
@@ -4747,19 +4041,11 @@ export default function ChecklistModule({
               </div>
 
               {/* Row 2: Search, Status Filter, Timing Filter & KPI Badges */}
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: '0.5rem',
-                borderTop: '1px solid var(--border-color, #f1f5f9)',
-                paddingTop: '0.45rem'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', flex: '1 1 auto' }}>
+              <div className="flex items-center justify-between flex-wrap gap-2.5 border-0 border-t border-solid border-line pt-3">
+                <div className="flex items-center gap-2 flex-wrap flex-auto">
                   {/* Search Bar */}
-                  <div style={{ position: 'relative', minWidth: '220px', maxWidth: '320px', flex: '1 1 220px' }}>
-                    <Search size={14} style={{ position: 'absolute', left: '8px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+                  <div className="relative min-w-[220px] max-w-[320px] flex-1">
+                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                     <input
                       type="text"
                       placeholder="Search employee, checklist, dept..."
@@ -4768,15 +4054,7 @@ export default function ChecklistModule({
                         setComplianceSearchQuery(e.target.value);
                         setCompliancePage(1);
                       }}
-                      style={{
-                        width: '100%',
-                        padding: '0.35rem 1.8rem 0.35rem 1.8rem',
-                        borderRadius: '6px',
-                        border: '1px solid var(--border-color, #cbd5e1)',
-                        fontSize: '0.8rem',
-                        background: 'var(--bg-secondary, #f8fafc)',
-                        color: 'var(--text-primary, #0f172a)'
-                      }}
+                      className="crm-saas-input w-full pl-8 pr-8 py-1.5 text-xs"
                     />
                     {complianceSearchQuery && (
                       <button
@@ -4785,16 +4063,7 @@ export default function ChecklistModule({
                           setComplianceSearchQuery('');
                           setCompliancePage(1);
                         }}
-                        style={{
-                          position: 'absolute',
-                          right: '6px',
-                          top: '50%',
-                          transform: 'translateY(-50%)',
-                          background: 'transparent',
-                          border: 'none',
-                          cursor: 'pointer',
-                          color: '#94a3b8'
-                        }}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-0 flex items-center"
                       >
                         <X size={13} />
                       </button>
@@ -4808,16 +4077,7 @@ export default function ChecklistModule({
                       setComplianceStatusFilter(e.target.value);
                       setCompliancePage(1);
                     }}
-                    style={{
-                      padding: '0.35rem 0.65rem',
-                      borderRadius: '6px',
-                      border: '1px solid var(--border-color, #cbd5e1)',
-                      fontSize: '0.78rem',
-                      fontWeight: 600,
-                      background: 'var(--bg-secondary, #f8fafc)',
-                      color: 'var(--text-primary, #1e293b)',
-                      cursor: 'pointer'
-                    }}
+                    className="crm-saas-input px-3 py-1.5 text-xs font-semibold cursor-pointer"
                   >
                     <option value="ALL">All Status</option>
                     <option value="PENDING">⏳ Pending Review</option>
@@ -4831,16 +4091,7 @@ export default function ChecklistModule({
                       setComplianceTimingFilter(e.target.value);
                       setCompliancePage(1);
                     }}
-                    style={{
-                      padding: '0.35rem 0.65rem',
-                      borderRadius: '6px',
-                      border: '1px solid var(--border-color, #cbd5e1)',
-                      fontSize: '0.78rem',
-                      fontWeight: 600,
-                      background: 'var(--bg-secondary, #f8fafc)',
-                      color: 'var(--text-primary, #1e293b)',
-                      cursor: 'pointer'
-                    }}
+                    className="crm-saas-input px-3 py-1.5 text-xs font-semibold cursor-pointer"
                   >
                     <option value="ALL">All Timings</option>
                     <option value="ON_TIME">✓ On Time Only</option>
@@ -4849,26 +4100,18 @@ export default function ChecklistModule({
                 </div>
 
                 {/* KPI Summary Badges */}
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  flexWrap: 'wrap',
-                  fontSize: '0.75rem',
-                  fontWeight: 600,
-                  color: 'var(--text-secondary, #64748b)'
-                }}>
-                  <span style={{ background: '#f1f5f9', padding: '0.18rem 0.5rem', borderRadius: '5px' }}>
-                    Total: <strong style={{ color: '#0f172a' }}>{totalSubmissions}</strong>
+                <div className="flex items-center gap-1.5 flex-wrap text-xs font-semibold text-muted tabular-nums">
+                  <span className="bg-raised border border-solid border-line px-2.5 py-1 rounded-lg">
+                    Total: <strong className="text-ink">{totalSubmissions}</strong>
                   </span>
-                  <span style={{ background: '#fef3c7', color: '#92400e', padding: '0.18rem 0.5rem', borderRadius: '5px' }}>
+                  <span className="bg-amber-500/12 text-amber-700 dark:text-amber-400 border border-solid border-amber-500/25 px-2.5 py-1 rounded-lg">
                     ⏳ Pending: <strong>{pendingCount}</strong>
                   </span>
-                  <span style={{ background: '#dcfce7', color: '#166534', padding: '0.18rem 0.5rem', borderRadius: '5px' }}>
+                  <span className="bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-solid border-emerald-500/25 px-2.5 py-1 rounded-lg">
                     ✅ Approved: <strong>{approvedCount}</strong>
                   </span>
                   {delayedCount > 0 && (
-                    <span style={{ background: '#fee2e2', color: '#991b1b', padding: '0.18rem 0.5rem', borderRadius: '5px' }}>
+                    <span className="bg-red-500/12 text-red-700 dark:text-red-400 border border-solid border-red-500/25 px-2.5 py-1 rounded-lg">
                       ⚠️ Delayed: <strong>{delayedCount}</strong>
                     </span>
                   )}
@@ -4880,44 +4123,47 @@ export default function ChecklistModule({
             </div>
 
             {/* Submissions Table */}
-            <div style={{ overflowX: 'auto', overflowY: 'auto', maxHeight: 'calc(100vh - 355px)', minHeight: '260px', background: 'var(--card-bg, #ffffff)', border: '1px solid var(--border-color, #e2e8f0)', borderRadius: '12px', position: 'relative' }}>
-              <MobileTableView id="Checklist/ChecklistModule-4" view={complianceTableView} hideToggle={true}><table style={{ width: `${getLogsTotalWidth()}px`, minWidth: '100%', tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
-                <thead style={{ position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-secondary, #f8fafc)' }}>
-                  <tr style={{ background: 'var(--bg-secondary, #f8fafc)', borderBottom: '1px solid var(--border-color, #e2e8f0)', color: 'var(--text-secondary, #64748b)' }}>
-                    <th style={{ position: 'sticky', top: 0, zIndex: 10, width: `${logsColWidths.sr || 60}px`, padding: '0.75rem 0.5rem', textAlign: 'center', background: 'var(--bg-secondary, #f8fafc)', boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', whiteSpace: 'nowrap' }}>#</div>
+            <div className="crm-saas-card overflow-auto max-h-[calc(100vh-355px)] min-h-[260px] relative">
+              <MobileTableView id="Checklist/ChecklistModule-4" view={complianceTableView} hideToggle={true}><table
+                className="min-w-full table-fixed border-collapse text-left text-xs sm:text-[13px]"
+                style={{ width: `${getLogsTotalWidth()}px` }}
+              >
+                <thead className="sticky top-0 z-10 bg-raised">
+                  <tr className="bg-raised border-0 border-b border-solid border-line text-muted">
+                    <th className="sticky top-0 z-10 px-2 py-3 text-center bg-raised text-[11px] font-bold uppercase tracking-wider border-0 border-b border-solid border-line" style={{ width: `${logsColWidths.sr || 60}px` }}>
+                      <div className="flex items-center justify-center w-full whitespace-nowrap">#</div>
                       <ColumnResizer columnKey="sr" isResizing={isLogsResizing('sr')} onMouseDown={(e) => handleLogsResizeStart('sr', e)} onTouchStart={(e) => handleLogsTouchStart('sr', e)} onDoubleClick={() => handleLogsReset('sr')} />
                     </th>
-                    <th style={{ position: 'sticky', top: 0, zIndex: 10, width: `${logsColWidths.employee}px`, padding: '0.75rem 1rem', background: 'var(--bg-secondary, #f8fafc)', boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Employee</div>
+                    <th className="sticky top-0 z-10 px-4 py-3 bg-raised text-[11px] font-bold uppercase tracking-wider border-0 border-b border-solid border-line" style={{ width: `${logsColWidths.employee}px` }}>
+                      <div className="flex items-center w-full whitespace-normal break-words leading-tight">Employee</div>
                       <ColumnResizer columnKey="employee" isResizing={isLogsResizing('employee')} onMouseDown={(e) => handleLogsResizeStart('employee', e)} onTouchStart={(e) => handleLogsTouchStart('employee', e)} onDoubleClick={() => handleLogsReset('employee')} />
                     </th>
-                    <th style={{ position: 'sticky', top: 0, zIndex: 10, width: `${logsColWidths.checklist}px`, padding: '0.75rem 1rem', background: 'var(--bg-secondary, #f8fafc)', boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Checklist</div>
+                    <th className="sticky top-0 z-10 px-4 py-3 bg-raised text-[11px] font-bold uppercase tracking-wider border-0 border-b border-solid border-line" style={{ width: `${logsColWidths.checklist}px` }}>
+                      <div className="flex items-center w-full whitespace-normal break-words leading-tight">Checklist</div>
                       <ColumnResizer columnKey="checklist" isResizing={isLogsResizing('checklist')} onMouseDown={(e) => handleLogsResizeStart('checklist', e)} onTouchStart={(e) => handleLogsTouchStart('checklist', e)} onDoubleClick={() => handleLogsReset('checklist')} />
                     </th>
-                    <th style={{ position: 'sticky', top: 0, zIndex: 10, width: `${logsColWidths.period}px`, padding: '0.75rem 1rem', background: 'var(--bg-secondary, #f8fafc)', boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Period</div>
+                    <th className="sticky top-0 z-10 px-4 py-3 bg-raised text-[11px] font-bold uppercase tracking-wider border-0 border-b border-solid border-line" style={{ width: `${logsColWidths.period}px` }}>
+                      <div className="flex items-center w-full whitespace-normal break-words leading-tight">Period</div>
                       <ColumnResizer columnKey="period" isResizing={isLogsResizing('period')} onMouseDown={(e) => handleLogsResizeStart('period', e)} onTouchStart={(e) => handleLogsTouchStart('period', e)} onDoubleClick={() => handleLogsReset('period')} />
                     </th>
-                    <th style={{ position: 'sticky', top: 0, zIndex: 10, width: `${logsColWidths.submitted_at}px`, padding: '0.75rem 1rem', background: 'var(--bg-secondary, #f8fafc)', boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Submitted At</div>
+                    <th className="sticky top-0 z-10 px-4 py-3 bg-raised text-[11px] font-bold uppercase tracking-wider border-0 border-b border-solid border-line" style={{ width: `${logsColWidths.submitted_at}px` }}>
+                      <div className="flex items-center w-full whitespace-normal break-words leading-tight">Submitted At</div>
                       <ColumnResizer columnKey="submitted_at" isResizing={isLogsResizing('submitted_at')} onMouseDown={(e) => handleLogsResizeStart('submitted_at', e)} onTouchStart={(e) => handleLogsTouchStart('submitted_at', e)} onDoubleClick={() => handleLogsReset('submitted_at')} />
                     </th>
-                    <th style={{ position: 'sticky', top: 0, zIndex: 10, width: `${logsColWidths.timing}px`, padding: '0.75rem 1rem', background: 'var(--bg-secondary, #f8fafc)', boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Timing & Delay</div>
+                    <th className="sticky top-0 z-10 px-4 py-3 bg-raised text-[11px] font-bold uppercase tracking-wider border-0 border-b border-solid border-line" style={{ width: `${logsColWidths.timing}px` }}>
+                      <div className="flex items-center w-full whitespace-normal break-words leading-tight">Timing &amp; Delay</div>
                       <ColumnResizer columnKey="timing" isResizing={isLogsResizing('timing')} onMouseDown={(e) => handleLogsResizeStart('timing', e)} onTouchStart={(e) => handleLogsTouchStart('timing', e)} onDoubleClick={() => handleLogsReset('timing')} />
                     </th>
-                    <th style={{ position: 'sticky', top: 0, zIndex: 10, width: `${logsColWidths.score}px`, padding: '0.75rem 1rem', background: 'var(--bg-secondary, #f8fafc)', boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Score</div>
+                    <th className="sticky top-0 z-10 px-4 py-3 bg-raised text-[11px] font-bold uppercase tracking-wider border-0 border-b border-solid border-line" style={{ width: `${logsColWidths.score}px` }}>
+                      <div className="flex items-center w-full whitespace-normal break-words leading-tight">Score</div>
                       <ColumnResizer columnKey="score" isResizing={isLogsResizing('score')} onMouseDown={(e) => handleLogsResizeStart('score', e)} onTouchStart={(e) => handleLogsTouchStart('score', e)} onDoubleClick={() => handleLogsReset('score')} />
                     </th>
-                    <th style={{ position: 'sticky', top: 0, zIndex: 10, width: `${logsColWidths.verification}px`, padding: '0.75rem 1rem', background: 'var(--bg-secondary, #f8fafc)', boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Verification</div>
+                    <th className="sticky top-0 z-10 px-4 py-3 bg-raised text-[11px] font-bold uppercase tracking-wider border-0 border-b border-solid border-line" style={{ width: `${logsColWidths.verification}px` }}>
+                      <div className="flex items-center w-full whitespace-normal break-words leading-tight">Verification</div>
                       <ColumnResizer columnKey="verification" isResizing={isLogsResizing('verification')} onMouseDown={(e) => handleLogsResizeStart('verification', e)} onTouchStart={(e) => handleLogsTouchStart('verification', e)} onDoubleClick={() => handleLogsReset('verification')} />
                     </th>
-                    <th style={{ position: 'sticky', top: 0, zIndex: 10, width: `${logsColWidths.action}px`, padding: '0.75rem 1rem', textAlign: 'right', background: 'var(--bg-secondary, #f8fafc)', boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', width: '100%', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Action</div>
+                    <th className="sticky top-0 z-10 px-4 py-3 text-right bg-raised text-[11px] font-bold uppercase tracking-wider border-0 border-b border-solid border-line" style={{ width: `${logsColWidths.action}px` }}>
+                      <div className="flex items-center justify-end w-full whitespace-normal break-words leading-tight">Action</div>
                       <ColumnResizer columnKey="action" isResizing={isLogsResizing('action')} onMouseDown={(e) => handleLogsResizeStart('action', e)} onTouchStart={(e) => handleLogsTouchStart('action', e)} onDoubleClick={() => handleLogsReset('action')} />
                     </th>
                   </tr>
@@ -4925,10 +4171,10 @@ export default function ChecklistModule({
                 <tbody>
                   {paginatedLogs.length === 0 && (
                     <tr>
-                      <td colSpan={9} style={{ padding: '3rem 1rem', textAlign: 'center', color: 'var(--text-secondary, #64748b)' }}>
-                        <div style={{ fontSize: '1.75rem', marginBottom: '0.5rem' }}>🔍</div>
-                        <div style={{ fontWeight: 600, fontSize: '0.95rem', color: 'var(--text-primary, #1e293b)' }}>No submissions found</div>
-                        <div style={{ fontSize: '0.85rem' }}>Try adjusting your date range, search query, or status filter.</div>
+                      <td colSpan={9} className="py-12 px-4 text-center text-muted">
+                        <div className="text-2xl mb-1.5">🔍</div>
+                        <div className="font-bold text-sm text-ink">No submissions found</div>
+                        <div className="text-xs mt-0.5">Try adjusting your date range, search query, or status filter.</div>
                       </td>
                     </tr>
                   )}
@@ -4938,129 +4184,76 @@ export default function ChecklistModule({
                     const isRejected = log.verification_status === 'REJECTED';
                     const isDelayed = log.delayInfo?.isDelayed;
                     return (
-                      <tr key={log.id} style={{ borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>
-                        <td style={{ padding: '0.85rem 0.5rem', textAlign: 'center', verticalAlign: 'top', fontWeight: 600, color: 'var(--text-secondary, #64748b)', fontSize: '0.82rem' }}>
+                      <tr key={log.id} className="border-0 border-b border-solid border-line last:border-b-0 hover:bg-raised/60 transition-colors">
+                        <td className="px-2 py-3 text-center align-top font-semibold text-muted text-xs tabular-nums">
                           {startIndex + idx + 1}
                         </td>
-                        <td style={{ padding: '0.85rem 1rem', verticalAlign: 'top', whiteSpace: 'normal', wordBreak: 'break-word' }}>
-                          <div style={{ fontWeight: 600, color: 'var(--text-primary, #0f172a)', wordBreak: 'break-word', lineHeight: 1.3 }}>{log.employee_name}</div>
-                          <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)', wordBreak: 'break-word', lineHeight: 1.3, marginTop: '0.15rem' }} title={log.employee_email}>{log.employee_email}</div>
+                        <td className="px-4 py-3 align-top whitespace-normal break-words">
+                          <div className="font-semibold text-ink leading-snug">{log.employee_name}</div>
+                          <div className="text-[11px] text-muted leading-snug mt-0.5" title={log.employee_email}>{log.employee_email}</div>
                           {log.department && (
-                            <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.15rem', wordBreak: 'break-word' }}>🏢 {log.department}</div>
+                            <div className="text-[11px] text-muted mt-0.5">🏢 {log.department}</div>
                           )}
                         </td>
-                        <td style={{ padding: '0.85rem 1rem', verticalAlign: 'top', whiteSpace: 'normal', wordBreak: 'break-word' }}>
-                          <div style={{ fontWeight: 600, color: 'var(--text-primary, #0f172a)', wordBreak: 'break-word', lineHeight: 1.3 }}>{log.template_title}</div>
-                          <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap', alignItems: 'center', marginTop: '0.2rem' }}>
-                            <span style={{
-                              fontSize: '0.72rem',
-                              color: '#0284c7',
-                              background: '#e0f2fe',
-                              padding: '0.15rem 0.45rem',
-                              borderRadius: '4px',
-                              fontWeight: 700,
-                              display: 'inline-block'
-                            }}>
+                        <td className="px-4 py-3 align-top whitespace-normal break-words">
+                          <div className="font-semibold text-ink leading-snug">{log.template_title}</div>
+                          <div className="flex gap-1.5 flex-wrap items-center mt-1">
+                            <span className="text-[10px] text-sky-700 dark:text-sky-400 bg-sky-500/12 border border-solid border-sky-500/25 px-1.5 py-0.5 rounded font-bold inline-block">
                               {log.frequency}
                             </span>
                             {log.completion_mode === 'ANY_ONE' && (
-                              <span style={{
-                                fontSize: '0.68rem',
-                                color: '#0f766e',
-                                background: '#ccfbf1',
-                                border: '1px solid #99f6e4',
-                                padding: '0.12rem 0.4rem',
-                                borderRadius: '4px',
-                                fontWeight: 700
-                              }}>
+                              <span className="text-[10px] text-teal-700 dark:text-teal-400 bg-teal-500/12 border border-solid border-teal-500/25 px-1.5 py-0.5 rounded font-bold">
                                 🤝 Shared (Any 1)
                               </span>
                             )}
                           </div>
                         </td>
-                        <td style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', verticalAlign: 'top', whiteSpace: 'normal', wordBreak: 'break-word' }}>
+                        <td className="px-4 py-3 text-xs align-top whitespace-normal break-words text-ink">
                           {humanPeriod}
                         </td>
-                        <td style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', color: 'var(--text-secondary, #64748b)', verticalAlign: 'top', whiteSpace: 'normal', wordBreak: 'break-word' }}>
+                        <td className="px-4 py-3 text-xs text-muted align-top whitespace-normal break-words tabular-nums">
                           {log.submitted_at ? new Date(log.submitted_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) : 'N/A'}
                         </td>
-                        <td style={{ padding: '0.85rem 1rem', verticalAlign: 'top' }}>
+                        <td className="px-4 py-3 align-top">
                           {isDelayed ? (
-                            <span style={{
-                              background: '#fee2e2',
-                              color: '#991b1b',
-                              border: '1px solid #fca5a5',
-                              padding: '0.2rem 0.5rem',
-                              borderRadius: '6px',
-                              fontWeight: 700,
-                              fontSize: '0.75rem',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '0.25rem'
-                            }}>
+                            <span className="bg-red-500/12 text-red-700 dark:text-red-400 border border-solid border-red-500/25 px-2 py-0.5 rounded-full font-bold text-[11px] inline-flex items-center gap-1 whitespace-nowrap">
                               ⚠️ {log.delayInfo?.delayText || 'Delayed'}
                             </span>
                           ) : (
-                            <span style={{
-                              background: '#dcfce7',
-                              color: '#166534',
-                              border: '1px solid #bbf7d0',
-                              padding: '0.2rem 0.5rem',
-                              borderRadius: '6px',
-                              fontWeight: 700,
-                              fontSize: '0.75rem',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '0.25rem'
-                            }}>
+                            <span className="bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-solid border-emerald-500/25 px-2 py-0.5 rounded-full font-bold text-[11px] inline-flex items-center gap-1 whitespace-nowrap">
                               ✓ On Time
                             </span>
                           )}
                         </td>
-                        <td style={{ padding: '0.85rem 1rem', verticalAlign: 'top' }}>
-                          <span style={{
-                            background: log.status === 'COMPLETED' ? '#dcfce7' : '#fef3c7',
-                            color: log.status === 'COMPLETED' ? '#166534' : '#92400e',
-                            padding: '0.2rem 0.5rem',
-                            borderRadius: '6px',
-                            fontWeight: 700,
-                            fontSize: '0.75rem'
-                          }}>
+                        <td className="px-4 py-3 align-top">
+                          <span className={`px-2 py-0.5 rounded-md font-bold text-[11px] tabular-nums border border-solid ${
+                            log.status === 'COMPLETED'
+                              ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/25'
+                              : 'bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/25'
+                          }`}>
                             {log.items_completed_count}/{log.items_total_count} Done
                           </span>
                         </td>
-                        <td style={{ padding: '0.85rem 1rem', verticalAlign: 'top' }}>
-                          <span style={{
-                            background: isApproved ? '#dcfce7' : isRejected ? '#fee2e2' : '#fef3c7',
-                            color: isApproved ? '#166534' : isRejected ? '#991b1b' : '#92400e',
-                            border: `1px solid ${isApproved ? '#bbf7d0' : isRejected ? '#fca5a5' : '#fde68a'}`,
-                            padding: '0.2rem 0.5rem',
-                            borderRadius: '12px',
-                            fontSize: '0.75rem',
-                            fontWeight: 700
-                          }}>
+                        <td className="px-4 py-3 align-top">
+                          <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border border-solid whitespace-nowrap ${
+                            isApproved
+                              ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/25'
+                              : isRejected
+                                ? 'bg-red-500/12 text-red-700 dark:text-red-400 border-red-500/25'
+                                : 'bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/25'
+                          }`}>
                             {log.verification_status || 'PENDING'}
                           </span>
                         </td>
-                        <td style={{ padding: '0.85rem 1rem', textAlign: 'right', verticalAlign: 'top' }}>
+                        <td className="px-4 py-3 text-right align-top">
                           <button
+                            type="button"
                             onClick={() => handleOpenVerify(log)}
-                            style={{
-                              background: isApproved ? '#059669' : '#2563eb',
-                              color: '#fff',
-                              border: 'none',
-                              padding: '0.38rem 0.85rem',
-                              borderRadius: '6px',
-                              cursor: 'pointer',
-                              fontSize: '0.8rem',
-                              fontWeight: 700,
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '0.35rem',
-                              boxShadow: '0 1px 2px rgba(0,0,0,0.1)'
-                            }}
+                            className={`border-0 text-white px-3 py-1.5 rounded-lg cursor-pointer text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs transition-all hover:opacity-95 whitespace-nowrap ${
+                              isApproved ? 'bg-emerald-600' : 'bg-accent'
+                            }`}
                           >
-                            <ShieldCheck size={14} /> Review & Verify
+                            <ShieldCheck size={13} /> Review &amp; Verify
                           </button>
                         </td>
                       </tr>
@@ -5090,70 +4283,38 @@ export default function ChecklistModule({
       {/* MODAL 1: CHECKLIST EXECUTION (FILL & SUBMIT)                               */}
       {/* ========================================================================= */}
       {executingChecklist && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(0,0,0,0.5)',
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
-          zIndex: 9999,
-          padding: '1rem'
-        }}>
-          <div style={{
-            background: 'var(--card-bg, #ffffff)',
-            borderRadius: '14px',
-            width: '100%',
-            maxWidth: '650px',
-            maxHeight: '90vh',
-            display: 'flex',
-            flexDirection: 'column',
-            overflow: 'hidden',
-            boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)'
-          }}>
+        <div className="crm-saas-modal-backdrop fixed inset-0 z-[9999] flex justify-center items-center p-4">
+          <div className="crm-saas-modal w-full max-w-[650px] max-h-[90vh] flex flex-col overflow-hidden">
             {/* Header */}
-            <div style={{ padding: '1.25rem 1.5rem', background: '#1e293b', color: '#ffffff', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div>
-                <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700 }}>{executingChecklist.template.title}</h3>
-                <div style={{ fontSize: '0.85rem', opacity: 0.85, marginTop: '0.2rem' }}>
+            <div className="px-5 py-4 bg-surface border-0 border-b border-solid border-line flex justify-between items-center gap-3">
+              <div className="min-w-0">
+                <h3 className="m-0 text-base sm:text-lg font-bold text-ink tracking-tight truncate">{executingChecklist.template.title}</h3>
+                <div className="text-xs text-muted mt-0.5">
                   {executingChecklist.template.frequency} • {getHumanPeriodLabel(executingChecklist.template.frequency, executingChecklist.currentPeriodKey)}
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setExecutingChecklist(null)}
-                style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer' }}
+                className="w-8 h-8 rounded-lg border border-solid border-line bg-raised text-muted hover:text-ink cursor-pointer flex items-center justify-center shrink-0 transition-colors"
               >
-                <X size={20} />
+                <X size={16} />
               </button>
             </div>
 
             {/* Questions Body */}
-            <div style={{ padding: '1.5rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            <div className="p-5 overflow-y-auto flex flex-col gap-4">
               {/* In-Modal Error Banner */}
               {executionError && (
-                <div style={{
-                  padding: '0.85rem 1rem',
-                  background: '#fef2f2',
-                  color: '#991b1b',
-                  border: '1.5px solid #f87171',
-                  borderRadius: '8px',
-                  fontSize: '0.88rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '0.6rem'
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                    <AlertTriangle size={20} style={{ flexShrink: 0, color: '#dc2626' }} />
-                    <div style={{ fontWeight: 600 }}>{executionError}</div>
+                <div className="px-4 py-3 bg-red-500/10 text-red-700 dark:text-red-400 border border-solid border-red-500/35 rounded-xl text-xs flex items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2.5">
+                    <AlertTriangle size={18} className="shrink-0 text-red-600" />
+                    <div className="font-semibold">{executionError}</div>
                   </div>
                   <button
                     type="button"
                     onClick={() => setExecutionError('')}
-                    style={{ background: 'none', border: 'none', color: '#991b1b', cursor: 'pointer', fontWeight: 'bold', fontSize: '1.2rem', padding: '0 4px', lineHeight: 1 }}
+                    className="bg-transparent border-0 text-red-700 dark:text-red-400 cursor-pointer font-bold text-lg px-1 leading-none"
                     title="Dismiss"
                   >
                     ×
@@ -5170,18 +4331,8 @@ export default function ChecklistModule({
 
                 if (isAlreadyCompleted) {
                   return (
-                    <div style={{
-                      padding: '0.75rem 1rem',
-                      background: '#f0fdf4',
-                      color: '#166534',
-                      border: '1.5px solid #86efac',
-                      borderRadius: '8px',
-                      fontSize: '0.85rem',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.6rem'
-                    }}>
-                      <Lock size={18} style={{ flexShrink: 0 }} />
+                    <div className="px-4 py-3 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-solid border-emerald-500/30 rounded-xl text-xs flex items-center gap-2.5">
+                      <Lock size={16} className="shrink-0" />
                       <div>
                         <strong>
                           {executingChecklist.isCompletedByTeammate
@@ -5198,18 +4349,8 @@ export default function ChecklistModule({
 
                 if (isExpired) {
                   return (
-                    <div style={{
-                      padding: '0.85rem 1rem',
-                      background: '#fef2f2',
-                      color: '#991b1b',
-                      border: '1.5px solid #f87171',
-                      borderRadius: '8px',
-                      fontSize: '0.88rem',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.6rem'
-                    }}>
-                      <AlertTriangle size={20} style={{ flexShrink: 0, color: '#dc2626' }} />
+                    <div className="px-4 py-3 bg-red-500/10 text-red-700 dark:text-red-400 border border-solid border-red-500/30 rounded-xl text-xs flex items-center gap-2.5">
+                      <AlertTriangle size={18} className="shrink-0 text-red-600" />
                       <div>
                         <strong>❌ Submission Window Expired (Missed):</strong> This checklist slot closed at <strong>{delayInfo.formattedExpire || 'Window End'}</strong>.
                         The buffer window has expired. Submissions are strictly locked and no longer accepted.
@@ -5220,20 +4361,10 @@ export default function ChecklistModule({
 
                 if (isLocked) {
                   return (
-                    <div style={{
-                      padding: '0.85rem 1rem',
-                      background: '#f8fafc',
-                      color: '#475569',
-                      border: '1.5px solid #cbd5e1',
-                      borderRadius: '8px',
-                      fontSize: '0.88rem',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.6rem'
-                    }}>
-                      <Lock size={18} style={{ flexShrink: 0 }} />
+                    <div className="px-4 py-3 bg-raised text-muted border border-solid border-line rounded-xl text-xs flex items-center gap-2.5">
+                      <Lock size={16} className="shrink-0" />
                       <div>
-                        <strong>🔒 Checklist Locked:</strong> This checklist slot opens at <strong>{delayInfo.formattedStart}</strong>.
+                        <strong className="text-ink">🔒 Checklist Locked:</strong> This checklist slot opens at <strong>{delayInfo.formattedStart}</strong>.
                         You cannot submit before the scheduled slot time.
                       </div>
                     </div>
@@ -5241,18 +4372,12 @@ export default function ChecklistModule({
                 }
 
                 return (
-                  <div style={{
-                    padding: '0.75rem 1rem',
-                    background: delayInfo.badgeStatus === 'DELAYED_OPEN' ? '#fef3c7' : '#f0fdf4',
-                    color: delayInfo.badgeStatus === 'DELAYED_OPEN' ? '#92400e' : '#166534',
-                    border: delayInfo.badgeStatus === 'DELAYED_OPEN' ? '1.5px solid #fde68a' : '1.5px solid #86efac',
-                    borderRadius: '8px',
-                    fontSize: '0.85rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.6rem'
-                  }}>
-                    <Clock size={16} style={{ flexShrink: 0, color: delayInfo.badgeStatus === 'DELAYED_OPEN' ? '#d97706' : '#16a34a' }} />
+                  <div className={`px-4 py-3 rounded-xl border border-solid text-xs flex items-center gap-2.5 ${
+                    delayInfo.badgeStatus === 'DELAYED_OPEN'
+                      ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30'
+                      : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
+                  }`}>
+                    <Clock size={16} className="shrink-0" />
                     <div>
                       {delayInfo.badgeStatus === 'DELAYED_OPEN' ? (
                         <>
@@ -5278,27 +4403,19 @@ export default function ChecklistModule({
                   return (
                     <div
                       key={item.id || idx}
-                      style={{
-                        background: 'var(--bg-secondary, #f8fafc)',
-                        border: '1px solid var(--border-color, #e2e8f0)',
-                        borderRadius: '8px',
-                        padding: '1rem',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '0.5rem'
-                      }}
+                      className="bg-raised border border-solid border-line rounded-xl p-4 flex flex-col gap-2"
                     >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                        <label style={{ fontWeight: 600, fontSize: '0.95rem', color: 'var(--text-primary, #1e293b)' }}>
-                          {idx + 1}. {item.title} {item.is_required && !isBlocked && <span style={{ color: '#ef4444' }}>*</span>}
+                      <div className="flex justify-between items-start gap-2">
+                        <label className="font-semibold text-sm text-ink leading-snug">
+                          {idx + 1}. {item.title} {item.is_required && !isBlocked && <span className="text-red-500">*</span>}
                         </label>
-                        <span style={{ fontSize: '0.75rem', background: '#e2e8f0', padding: '0.15rem 0.4rem', borderRadius: '4px', fontWeight: 600, color: '#475569' }}>
+                        <span className="text-[11px] bg-surface border border-solid border-line px-2 py-0.5 rounded-md font-semibold text-muted whitespace-nowrap shrink-0">
                           {CHECKLIST_ITEM_TYPES.find(t => t.id === item.type)?.label || item.type || 'Done / Not Done'}
                         </span>
                       </div>
 
                       {item.standard_guideline && (
-                        <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)', fontStyle: 'italic' }}>
+                        <p className="m-0 text-xs text-muted italic">
                           SOP: {item.standard_guideline}
                         </p>
                       )}
@@ -5339,30 +4456,18 @@ export default function ChecklistModule({
                         const isOpt2Selected = val === opt2Val || val === false || val === 'false' || val === opt2Label || val === 'NO' || val === 'no';
 
                         return (
-                          <div style={{ display: 'flex', gap: '0.6rem', marginTop: '0.35rem', flexWrap: 'wrap' }}>
+                          <div className="flex gap-2.5 mt-1 flex-wrap">
                             <button
                               type="button"
                               disabled={isBlocked}
                               onClick={() => handleResponseChange(item.id, opt1Val)}
-                              style={{
-                                flex: 1,
-                                minWidth: '130px',
-                                padding: '0.6rem 0.85rem',
-                                borderRadius: '8px',
-                                fontWeight: 700,
-                                fontSize: '0.88rem',
-                                cursor: isBlocked ? 'not-allowed' : 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                gap: '0.45rem',
-                                transition: 'all 0.15s ease',
-                                border: isOpt1Selected ? '2px solid #16a34a' : '1.5px solid #cbd5e1',
-                                background: isOpt1Selected ? '#dcfce7' : '#ffffff',
-                                color: isOpt1Selected ? '#15803d' : '#475569',
-                                boxShadow: isOpt1Selected ? '0 2px 4px rgba(22, 163, 74, 0.15)' : 'none',
-                                opacity: isBlocked && !isOpt1Selected ? 0.45 : 1
-                              }}
+                              className={`flex-1 min-w-[130px] px-3.5 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all border border-solid ${
+                                isBlocked ? 'cursor-not-allowed' : 'cursor-pointer'
+                              } ${
+                                isOpt1Selected
+                                  ? 'border-emerald-600 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 ring-1 ring-emerald-500/30 shadow-xs'
+                                  : 'border-line bg-surface text-muted hover:text-ink'
+                              } ${isBlocked && !isOpt1Selected ? 'opacity-45' : ''}`}
                             >
                               <span>{icon1}</span> {opt1Label}
                             </button>
@@ -5371,25 +4476,13 @@ export default function ChecklistModule({
                               type="button"
                               disabled={isBlocked}
                               onClick={() => handleResponseChange(item.id, opt2Val)}
-                              style={{
-                                flex: 1,
-                                minWidth: '130px',
-                                padding: '0.6rem 0.85rem',
-                                borderRadius: '8px',
-                                fontWeight: 700,
-                                fontSize: '0.88rem',
-                                cursor: isBlocked ? 'not-allowed' : 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                gap: '0.45rem',
-                                transition: 'all 0.15s ease',
-                                border: isOpt2Selected ? '2px solid #dc2626' : '1.5px solid #cbd5e1',
-                                background: isOpt2Selected ? '#fee2e2' : '#ffffff',
-                                color: isOpt2Selected ? '#b91c1c' : '#475569',
-                                boxShadow: isOpt2Selected ? '0 2px 4px rgba(220, 38, 38, 0.15)' : 'none',
-                                opacity: isBlocked && !isOpt2Selected ? 0.45 : 1
-                              }}
+                              className={`flex-1 min-w-[130px] px-3.5 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all border border-solid ${
+                                isBlocked ? 'cursor-not-allowed' : 'cursor-pointer'
+                              } ${
+                                isOpt2Selected
+                                  ? 'border-red-600 bg-red-500/15 text-red-700 dark:text-red-400 ring-1 ring-red-500/30 shadow-xs'
+                                  : 'border-line bg-surface text-muted hover:text-ink'
+                              } ${isBlocked && !isOpt2Selected ? 'opacity-45' : ''}`}
                             >
                               <span>{icon2}</span> {opt2Label}
                             </button>
@@ -5404,15 +4497,7 @@ export default function ChecklistModule({
                           placeholder="Enter measured reading / count..."
                           value={val || ''}
                           onChange={(e) => handleResponseChange(item.id, e.target.value)}
-                          style={{
-                            padding: '0.55rem',
-                            borderRadius: '6px',
-                            border: '1px solid var(--border-color, #cbd5e1)',
-                            width: '100%',
-                            fontSize: '0.9rem',
-                            background: isBlocked ? '#f1f5f9' : '#fff',
-                            cursor: isBlocked ? 'not-allowed' : 'text'
-                          }}
+                          className={`crm-saas-input px-3 py-2 w-full text-xs ${isBlocked ? 'opacity-65 cursor-not-allowed' : ''}`}
                         />
                       )}
 
@@ -5423,15 +4508,7 @@ export default function ChecklistModule({
                           placeholder="Paste image / attachment link or notes..."
                           value={val || ''}
                           onChange={(e) => handleResponseChange(item.id, e.target.value)}
-                          style={{
-                            padding: '0.55rem',
-                            borderRadius: '6px',
-                            border: '1px solid var(--border-color, #cbd5e1)',
-                            width: '100%',
-                            fontSize: '0.9rem',
-                            background: isBlocked ? '#f1f5f9' : '#fff',
-                            cursor: isBlocked ? 'not-allowed' : 'text'
-                          }}
+                          className={`crm-saas-input px-3 py-2 w-full text-xs ${isBlocked ? 'opacity-65 cursor-not-allowed' : ''}`}
                         />
                       )}
 
@@ -5442,15 +4519,7 @@ export default function ChecklistModule({
                           rows={2}
                           value={val || ''}
                           onChange={(e) => handleResponseChange(item.id, e.target.value)}
-                          style={{
-                            padding: '0.55rem',
-                            borderRadius: '6px',
-                            border: '1px solid var(--border-color, #cbd5e1)',
-                            width: '100%',
-                            fontSize: '0.9rem',
-                            background: isBlocked ? '#f1f5f9' : '#fff',
-                            cursor: isBlocked ? 'not-allowed' : 'text'
-                          }}
+                          className={`crm-saas-input px-3 py-2 w-full text-xs resize-y ${isBlocked ? 'opacity-65 cursor-not-allowed' : ''}`}
                         />
                       )}
                     </div>
@@ -5460,7 +4529,7 @@ export default function ChecklistModule({
 
               {/* Overall Summary Notes */}
               <div>
-                <label style={{ fontWeight: 600, fontSize: '0.9rem', display: 'block', marginBottom: '0.35rem' }}>
+                <label className="font-semibold text-xs text-ink block mb-1.5">
                   Overall Remarks / Notes:
                 </label>
                 <textarea
@@ -5473,15 +4542,11 @@ export default function ChecklistModule({
                   rows={2}
                   value={execNotes}
                   onChange={(e) => setExecNotes(e.target.value)}
-                  style={{
-                    padding: '0.55rem',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-color, #cbd5e1)',
-                    width: '100%',
-                    fontSize: '0.9rem',
-                    background: (executingChecklist.status === 'COMPLETED' || executingChecklist.submission?.status === 'COMPLETED' || executingChecklist.delayInfo?.isExpired || executingChecklist.delayInfo?.isBeforeStart) ? '#f1f5f9' : '#fff',
-                    cursor: (executingChecklist.status === 'COMPLETED' || executingChecklist.submission?.status === 'COMPLETED' || executingChecklist.delayInfo?.isExpired || executingChecklist.delayInfo?.isBeforeStart) ? 'not-allowed' : 'text'
-                  }}
+                  className={`crm-saas-input px-3 py-2 w-full text-xs resize-y ${
+                    (executingChecklist.status === 'COMPLETED' || executingChecklist.submission?.status === 'COMPLETED' || executingChecklist.delayInfo?.isExpired || executingChecklist.delayInfo?.isBeforeStart)
+                      ? 'opacity-65 cursor-not-allowed'
+                      : ''
+                  }`}
                 />
               </div>
             </div>
@@ -5495,21 +4560,14 @@ export default function ChecklistModule({
 
               if (isAlreadyCompleted) {
                 return (
-                  <div style={{ padding: '1rem 1.5rem', background: 'var(--bg-secondary, #f8fafc)', borderTop: '1px solid var(--border-color, #e2e8f0)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '0.85rem', color: '#166534', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      <CheckCircle2 size={16} /> Submission Recorded ({executingChecklist.submission?.items_completed_count || executingChecklist.items.length}/{executingChecklist.items.length} Items Done)
+                  <div className="px-5 py-3.5 bg-raised border-0 border-t border-solid border-line flex justify-between items-center gap-3">
+                    <span className="text-xs text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1.5">
+                      <CheckCircle2 size={15} /> Submission Recorded ({executingChecklist.submission?.items_completed_count || executingChecklist.items.length}/{executingChecklist.items.length} Items Done)
                     </span>
                     <button
+                      type="button"
                       onClick={() => setExecutingChecklist(null)}
-                      style={{
-                        background: '#3b82f6',
-                        color: '#ffffff',
-                        border: 'none',
-                        padding: '0.55rem 1.5rem',
-                        borderRadius: '8px',
-                        cursor: 'pointer',
-                        fontWeight: 600
-                      }}
+                      className="crm-saas-btn-primary px-5 py-2 text-xs font-semibold cursor-pointer"
                     >
                       Close
                     </button>
@@ -5519,21 +4577,14 @@ export default function ChecklistModule({
 
               if (isExpired) {
                 return (
-                  <div style={{ padding: '1rem 1.5rem', background: '#fef2f2', borderTop: '1px solid #fecaca', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '0.85rem', color: '#991b1b', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      <AlertTriangle size={16} /> Window Closed at {delayInfo.formattedExpire} (Missed)
+                  <div className="px-5 py-3.5 bg-red-500/8 border-0 border-t border-solid border-red-500/25 flex justify-between items-center gap-3">
+                    <span className="text-xs text-red-700 dark:text-red-400 font-bold flex items-center gap-1.5">
+                      <AlertTriangle size={15} /> Window Closed at {delayInfo.formattedExpire} (Missed)
                     </span>
                     <button
+                      type="button"
                       onClick={() => setExecutingChecklist(null)}
-                      style={{
-                        background: '#dc2626',
-                        color: '#ffffff',
-                        border: 'none',
-                        padding: '0.55rem 1.5rem',
-                        borderRadius: '8px',
-                        cursor: 'pointer',
-                        fontWeight: 600
-                      }}
+                      className="border-0 bg-red-600 hover:bg-red-700 text-white px-5 py-2 rounded-xl cursor-pointer text-xs font-semibold transition-colors"
                     >
                       Close
                     </button>
@@ -5543,21 +4594,14 @@ export default function ChecklistModule({
 
               if (isLocked) {
                 return (
-                  <div style={{ padding: '1rem 1.5rem', background: 'var(--bg-secondary, #f8fafc)', borderTop: '1px solid var(--border-color, #e2e8f0)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '0.85rem', color: '#475569', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      <Lock size={16} /> Locked until {delayInfo.formattedStart}
+                  <div className="px-5 py-3.5 bg-raised border-0 border-t border-solid border-line flex justify-between items-center gap-3">
+                    <span className="text-xs text-muted font-bold flex items-center gap-1.5">
+                      <Lock size={15} /> Locked until {delayInfo.formattedStart}
                     </span>
                     <button
+                      type="button"
                       onClick={() => setExecutingChecklist(null)}
-                      style={{
-                        background: '#64748b',
-                        color: '#ffffff',
-                        border: 'none',
-                        padding: '0.55rem 1.5rem',
-                        borderRadius: '8px',
-                        cursor: 'pointer',
-                        fontWeight: 600
-                      }}
+                      className="crm-saas-btn-secondary px-5 py-2 text-xs font-semibold cursor-pointer"
                     >
                       Close
                     </button>
@@ -5566,38 +4610,22 @@ export default function ChecklistModule({
               }
 
               return (
-                <div style={{ padding: '1rem 1.5rem', background: 'var(--bg-secondary, #f8fafc)', borderTop: '1px solid var(--border-color, #e2e8f0)', display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+                <div className="px-5 py-3.5 bg-raised border-0 border-t border-solid border-line flex justify-end gap-2.5">
                   <button
+                    type="button"
                     onClick={() => setExecutingChecklist(null)}
-                    style={{
-                      background: 'none',
-                      border: '1px solid var(--border-color, #cbd5e1)',
-                      padding: '0.55rem 1.25rem',
-                      borderRadius: '8px',
-                      cursor: 'pointer',
-                      fontWeight: 600
-                    }}
+                    className="crm-saas-btn-secondary px-4 py-2 text-xs font-semibold cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
+                    type="button"
                     onClick={handleSubmitExecution}
                     disabled={savingSubmission}
-                    style={{
-                      background: '#16a34a',
-                      color: '#ffffff',
-                      border: 'none',
-                      padding: '0.55rem 1.5rem',
-                      borderRadius: '8px',
-                      cursor: 'pointer',
-                      fontWeight: 600,
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.4rem'
-                    }}
+                    className="border-0 bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2 rounded-xl cursor-pointer text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs transition-all disabled:opacity-60"
                   >
-                    {savingSubmission ? <RefreshCw className="spin" size={16} /> : <Check size={16} />}
-                    Submit & Complete
+                    {savingSubmission ? <RefreshCw className="animate-spin" size={14} /> : <Check size={14} />}
+                    Submit &amp; Complete
                   </button>
                 </div>
               );
@@ -5610,37 +4638,15 @@ export default function ChecklistModule({
       {/* MODAL 2: TEMPLATE BUILDER                                                 */}
       {/* ========================================================================= */}
       {templateModalOpen && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(0,0,0,0.5)',
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
-          zIndex: 9999,
-          padding: '1rem'
-        }}>
-          <div style={{
-            background: 'var(--card-bg, #ffffff)',
-            borderRadius: '14px',
-            width: '100%',
-            maxWidth: '750px',
-            maxHeight: '92vh',
-            display: 'flex',
-            flexDirection: 'column',
-            overflow: 'hidden',
-            boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)'
-          }}>
+        <div className="crm-saas-modal-backdrop fixed inset-0 z-[9999] flex justify-center items-center p-4">
+          <div className="crm-saas-modal w-full max-w-[760px] max-h-[92vh] flex flex-col overflow-hidden">
             {/* Header */}
-            <div style={{ padding: '1.25rem 1.5rem', background: '#0f172a', color: '#ffffff', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700 }}>
+            <div className="px-5 py-4 bg-surface border-0 border-b border-solid border-line flex justify-between items-center gap-3 flex-wrap">
+              <h3 className="m-0 text-base sm:text-lg font-bold text-ink tracking-tight">
                 {editingTemplate ? 'Edit Checklist Template' : 'Create Recurring Checklist Template'}
               </h3>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Status:</span>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-medium text-muted">Status:</span>
                 <select
                   value={(templateForm.status || (templateForm.is_active ? 'ACTIVE' : 'INACTIVE')).toUpperCase()}
                   onChange={(e) => setTemplateForm(prev => ({
@@ -5648,37 +4654,34 @@ export default function ChecklistModule({
                     status: e.target.value,
                     is_active: e.target.value === 'ACTIVE'
                   }))}
-                  style={{
-                    background: (templateForm.status || 'ACTIVE') === 'ACTIVE' ? '#166534' : (templateForm.status || 'ACTIVE') === 'DRAFT' ? '#92400e' : '#991b1b',
-                    color: '#ffffff',
-                    border: '1px solid rgba(255,255,255,0.25)',
-                    padding: '0.3rem 0.75rem',
-                    borderRadius: '12px',
-                    fontSize: '0.78rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    outline: 'none'
-                  }}
+                  className={`px-3 py-1 rounded-full text-xs font-bold cursor-pointer outline-none border border-solid ${
+                    (templateForm.status || 'ACTIVE') === 'ACTIVE'
+                      ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/35'
+                      : (templateForm.status || 'ACTIVE') === 'DRAFT'
+                        ? 'bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/35'
+                        : 'bg-red-500/12 text-red-700 dark:text-red-400 border-red-500/35'
+                  }`}
                 >
-                  <option value="ACTIVE" style={{ background: '#0f172a', color: '#fff' }}>🟢 Active (Published)</option>
-                  <option value="INACTIVE" style={{ background: '#0f172a', color: '#fff' }}>🔴 Inactive (Paused)</option>
-                  <option value="DRAFT" style={{ background: '#0f172a', color: '#fff' }}>📝 Draft (Work in Progress)</option>
+                  <option value="ACTIVE" className="bg-surface text-ink">🟢 Active (Published)</option>
+                  <option value="INACTIVE" className="bg-surface text-ink">🔴 Inactive (Paused)</option>
+                  <option value="DRAFT" className="bg-surface text-ink">📝 Draft (Work in Progress)</option>
                 </select>
                 <button
+                  type="button"
                   onClick={() => setTemplateModalOpen(false)}
-                  style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer', marginLeft: '0.25rem' }}
+                  className="w-8 h-8 rounded-lg border border-solid border-line bg-raised text-muted hover:text-ink cursor-pointer flex items-center justify-center transition-colors"
                 >
-                  <X size={20} />
+                  <X size={16} />
                 </button>
               </div>
             </div>
 
             {/* Template Form Body */}
-            <div style={{ padding: '1.5rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            <div className="p-5 overflow-y-auto flex flex-col gap-4">
               {/* Row 1: Title & Department */}
-              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '1rem' }}>
-                <div>
-                  <label style={{ fontWeight: 600, fontSize: '0.85rem', display: 'block', marginBottom: '0.35rem' }}>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                <div className="sm:col-span-2">
+                  <label className="font-semibold text-xs text-ink block mb-1.5">
                     Checklist Title *
                   </label>
                   <input
@@ -5686,28 +4689,18 @@ export default function ChecklistModule({
                     placeholder="e.g. Daily Store Opening & Cleanliness Audit"
                     value={templateForm.title}
                     onChange={(e) => setTemplateForm(prev => ({ ...prev, title: e.target.value }))}
-                    style={{ padding: '0.6rem', borderRadius: '6px', border: '1px solid var(--border-color, #cbd5e1)', width: '100%' }}
+                    className="crm-saas-input px-3 py-2 w-full text-xs sm:text-sm"
                   />
                 </div>
 
                 <div>
-                  <label style={{ fontWeight: 600, fontSize: '0.85rem', display: 'block', marginBottom: '0.35rem', color: 'var(--text-primary, #1e293b)' }}>
+                  <label className="font-semibold text-xs text-ink block mb-1.5">
                     🏢 Target Department *
                   </label>
                   <select
                     value={templateForm.department || ''}
                     onChange={(e) => setTemplateForm(prev => ({ ...prev, department: e.target.value }))}
-                    style={{
-                      padding: '0.6rem',
-                      borderRadius: '6px',
-                      border: '1px solid var(--border-color, #cbd5e1)',
-                      width: '100%',
-                      background: 'var(--card-bg, #ffffff)',
-                      color: 'var(--text-primary, #1e293b)',
-                      fontSize: '0.9rem',
-                      fontWeight: 600,
-                      cursor: 'pointer'
-                    }}
+                    className="crm-saas-input px-3 py-2 w-full text-xs sm:text-sm font-semibold cursor-pointer"
                     required
                   >
                     <option value="">-- Select Department (From Settings Master) --</option>
@@ -5720,10 +4713,10 @@ export default function ChecklistModule({
 
               {/* Row 2: Recurrence Frequency Selector */}
               <div>
-                <label style={{ fontWeight: 700, fontSize: '0.88rem', display: 'block', marginBottom: '0.4rem', color: 'var(--text-primary, #1e293b)' }}>
+                <label className="font-bold text-xs text-ink block mb-2">
                   🔄 Recurrence Frequency *
                 </label>
-                <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                <div className="flex gap-2 flex-wrap">
                   {FREQUENCIES_CONFIG.map(freq => {
                     const isSelected = templateForm.frequency === freq.id;
                     return (
@@ -5742,20 +4735,16 @@ export default function ChecklistModule({
                             due_time: slots[0]?.due_time || prev.due_time || '18:00'
                           }));
                         }}
-                        style={{
-                          padding: '0.4rem 0.85rem',
-                          borderRadius: '8px',
-                          fontSize: '0.82rem',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                          border: isSelected ? `2px solid ${freq.badgeColor}` : '1px solid var(--border-color, #cbd5e1)',
-                          background: isSelected ? `${freq.badgeColor}15` : 'var(--card-bg, #ffffff)',
-                          color: isSelected ? freq.badgeColor : 'var(--text-secondary, #64748b)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.35rem',
-                          transition: 'all 0.15s ease'
-                        }}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid transition-all ${
+                          isSelected
+                            ? 'shadow-xs'
+                            : 'bg-surface text-muted border-line hover:text-ink hover:bg-raised'
+                        }`}
+                        style={isSelected ? {
+                          borderColor: freq.badgeColor,
+                          backgroundColor: `${freq.badgeColor}18`,
+                          color: freq.badgeColor
+                        } : undefined}
                       >
                         <span>{freq.icon}</span>
                         <span>{freq.label}</span>
@@ -5767,18 +4756,18 @@ export default function ChecklistModule({
 
               {/* Dynamic Frequency Settings Box */}
               {templateForm.frequency === 'DAILY' && (
-                <div style={{ background: '#f0f9ff', padding: '1rem', borderRadius: '10px', border: '1px solid #bae6fd', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                <div className="bg-sky-500/8 p-4 rounded-xl border border-solid border-sky-500/25 flex flex-col gap-3">
+                  <div className="flex justify-between items-center flex-wrap gap-2">
                     <div>
-                      <span style={{ fontWeight: 700, fontSize: '0.9rem', color: '#0369a1', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                      <span className="font-bold text-xs sm:text-sm text-sky-700 dark:text-sky-400 flex items-center gap-1.5">
                         ☀️ Daily Repetition (1 Din Me Kitni Bar?)
                       </span>
-                      <p style={{ fontSize: '0.78rem', color: '#0284c7', margin: 0 }}>
+                      <p className="text-xs text-sky-600/90 dark:text-sky-400/80 m-0 mt-0.5">
                         Select how many times per day this checklist must be performed and submitted.
                       </p>
                     </div>
 
-                    <div style={{ display: 'flex', gap: '0.25rem', flexWrap: 'wrap', maxWidth: '650px' }}>
+                    <div className="flex gap-1 flex-wrap max-w-[650px]">
                       {Array.from({ length: 18 }, (_, i) => i + 1).map(count => {
                         const isChosen = (templateForm.daily_repetition_count || 1) === count;
                         return (
@@ -5794,17 +4783,11 @@ export default function ChecklistModule({
                                 due_time: newSlots[0]?.due_time || prev.due_time || '18:00'
                               }));
                             }}
-                            style={{
-                              padding: '0.3rem 0.55rem',
-                              borderRadius: '6px',
-                              fontSize: '0.8rem',
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                              border: isChosen ? '2px solid #0284c7' : '1px solid #cbd5e1',
-                              background: isChosen ? '#0284c7' : '#ffffff',
-                              color: isChosen ? '#ffffff' : '#334155',
-                              transition: 'all 0.15s ease'
-                            }}
+                            className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer border border-solid tabular-nums transition-all ${
+                              isChosen
+                                ? 'border-sky-600 bg-sky-600 text-white shadow-xs'
+                                : 'border-line bg-surface text-ink hover:bg-raised'
+                            }`}
                           >
                             {count}
                           </button>
@@ -5815,8 +4798,8 @@ export default function ChecklistModule({
 
                   {/* If repetition == 1, show standard single Start / Cutoff Time picker */}
                   {(templateForm.daily_repetition_count || 1) === 1 && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap', marginTop: '0.2rem' }}>
-                      <span style={{ fontSize: '0.85rem', fontWeight: 600, color: '#0369a1' }}>
+                    <div className="flex items-center gap-2.5 flex-wrap pt-1">
+                      <span className="text-xs font-semibold text-sky-700 dark:text-sky-400">
                         {templateForm.window_mode === 'BEFORE_CUTOFF' ? 'Daily Cutoff (Closing) Time:' : 'Daily Start (Open) Time:'}
                       </span>
                       <input
@@ -5830,7 +4813,7 @@ export default function ChecklistModule({
                             daily_slots: [{ slot_id: 'S1', label: 'Daily Cutoff', due_time: val }]
                           }));
                         }}
-                        style={{ padding: '0.4rem 0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.85rem', fontWeight: 700 }}
+                        className="crm-saas-input px-2.5 py-1.5 text-xs font-bold tabular-nums"
                       />
                       <button
                         type="button"
@@ -5846,16 +4829,7 @@ export default function ChecklistModule({
                             enforce_office_hours: true
                           }));
                         }}
-                        style={{
-                          padding: '0.35rem 0.65rem',
-                          borderRadius: '6px',
-                          border: '1px solid #0ea5e9',
-                          background: '#ffffff',
-                          color: '#0369a1',
-                          fontSize: '0.76rem',
-                          fontWeight: 700,
-                          cursor: 'pointer'
-                        }}
+                        className="px-2.5 py-1.5 rounded-lg border border-solid border-sky-500/40 bg-surface hover:bg-sky-500/10 text-sky-700 dark:text-sky-400 text-xs font-semibold cursor-pointer transition-colors"
                         title={`Set window across full Office Shift (${officeShiftBounds.displayRange})`}
                       >
                         🏢 Full Shift ({officeShiftBounds.startTime} – {officeShiftBounds.endTime})
@@ -5865,9 +4839,9 @@ export default function ChecklistModule({
 
                   {/* If repetition > 1, show individual slot cards */}
                   {(templateForm.daily_repetition_count || 1) > 1 && (
-                    <div style={{ background: '#ffffff', borderRadius: '8px', padding: '0.75rem', border: '1px solid #e0f2fe', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-                        <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#0369a1' }}>
+                    <div className="bg-surface rounded-xl p-3.5 border border-solid border-line flex flex-col gap-2.5">
+                      <div className="flex justify-between items-center flex-wrap gap-2">
+                        <span className="text-xs font-bold text-sky-700 dark:text-sky-400">
                           ⏰ Execution Time Slots ({templateForm.daily_slots?.length || templateForm.daily_repetition_count} Separate Checklists / Day)
                         </span>
                         <button
@@ -5880,17 +4854,17 @@ export default function ChecklistModule({
                               due_time: resetSlots[0]?.due_time || prev.due_time
                             }));
                           }}
-                          style={{ background: 'none', border: 'none', color: '#0284c7', fontSize: '0.75rem', cursor: 'pointer', fontWeight: 600 }}
+                          className="bg-transparent border-0 text-sky-600 dark:text-sky-400 text-xs cursor-pointer font-semibold hover:underline"
                         >
                           ⚡ Auto-distribute in Shift ({officeShiftBounds.startTime} - {officeShiftBounds.endTime})
                         </button>
                       </div>
 
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '0.5rem' }}>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                         {(templateForm.daily_slots || []).map((slot, sIdx) => (
-                          <div key={slot.slot_id || sIdx} style={{ background: '#f8fafc', padding: '0.5rem', borderRadius: '6px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                              <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#475569' }}>
+                          <div key={slot.slot_id || sIdx} className="bg-raised p-2.5 rounded-lg border border-solid border-line flex flex-col gap-1.5">
+                            <div className="flex justify-between items-center gap-2">
+                              <span className="text-xs font-bold text-muted">
                                 Slot #{sIdx + 1} ({slot.slot_id})
                               </span>
                               <input
@@ -5901,7 +4875,7 @@ export default function ChecklistModule({
                                   updated[sIdx] = { ...updated[sIdx], due_time: e.target.value };
                                   setTemplateForm(prev => ({ ...prev, daily_slots: updated }));
                                 }}
-                                style={{ padding: '0.25rem 0.45rem', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '0.8rem', fontWeight: 700 }}
+                                className="crm-saas-input px-2 py-1 text-xs font-bold tabular-nums"
                               />
                             </div>
                             <input
@@ -5913,7 +4887,7 @@ export default function ChecklistModule({
                                 updated[sIdx] = { ...updated[sIdx], label: e.target.value };
                                 setTemplateForm(prev => ({ ...prev, daily_slots: updated }));
                               }}
-                              style={{ padding: '0.3rem 0.5rem', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '0.78rem' }}
+                              className="crm-saas-input px-2 py-1 text-xs w-full"
                             />
                           </div>
                         ))}
@@ -5924,11 +4898,11 @@ export default function ChecklistModule({
               )}
 
               {templateForm.frequency === 'WEEKLY' && (
-                <div style={{ background: '#f0fdf4', padding: '1rem', borderRadius: '10px', border: '1px solid #bbf7d0', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                  <span style={{ fontWeight: 700, fontSize: '0.9rem', color: '#166534' }}>
-                    🗓️ Weekly Scheduling (Select Active Days & Cutoff Time)
+                <div className="bg-emerald-500/8 p-4 rounded-xl border border-solid border-emerald-500/25 flex flex-col gap-2.5">
+                  <span className="font-bold text-xs sm:text-sm text-emerald-700 dark:text-emerald-400">
+                    🗓️ Weekly Scheduling (Select Active Days &amp; Cutoff Time)
                   </span>
-                  <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                  <div className="flex gap-1.5 flex-wrap">
                     {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(dayName => {
                       const isSelected = (templateForm.days_of_week || ['Monday']).includes(dayName);
                       return (
@@ -5942,66 +4916,61 @@ export default function ChecklistModule({
                               return { ...prev, days_of_week: next.length > 0 ? next : [dayName] };
                             });
                           }}
-                          style={{
-                            padding: '0.35rem 0.75rem',
-                            borderRadius: '6px',
-                            fontSize: '0.8rem',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            border: isSelected ? '2px solid #16a34a' : '1px solid #cbd5e1',
-                            background: isSelected ? '#16a34a' : '#ffffff',
-                            color: isSelected ? '#ffffff' : '#334155'
-                          }}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer border border-solid transition-all ${
+                            isSelected
+                              ? 'border-emerald-600 bg-emerald-600 text-white shadow-xs'
+                              : 'border-line bg-surface text-ink hover:bg-raised'
+                          }`}
                         >
                           {dayName.slice(0, 3)}
                         </button>
                       );
                     })}
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.25rem' }}>
-                    <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#166534' }}>Weekly Cutoff Time:</span>
+                  <div className="flex items-center gap-2 pt-1">
+                    <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">Weekly Cutoff Time:</span>
                     <input
                       type="time"
                       value={templateForm.due_time || '18:00'}
                       onChange={(e) => setTemplateForm(prev => ({ ...prev, due_time: e.target.value }))}
-                      style={{ padding: '0.35rem 0.6rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.85rem', fontWeight: 700 }}
+                      className="crm-saas-input px-2.5 py-1.5 text-xs font-bold tabular-nums"
                     />
                   </div>
                 </div>
               )}
 
               {templateForm.frequency === 'FORTNIGHTLY' && (
-                <div style={{ background: '#faf5ff', padding: '1rem', borderRadius: '10px', border: '1px solid #e9d5ff', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                  <span style={{ fontWeight: 700, fontSize: '0.9rem', color: '#6b21a8' }}>
+                <div className="bg-purple-500/8 p-4 rounded-xl border border-solid border-purple-500/25 flex flex-col gap-2">
+                  <span className="font-bold text-xs sm:text-sm text-purple-700 dark:text-purple-400">
                     🌓 15 Days (Fortnightly) Scheduling
                   </span>
-                  <p style={{ fontSize: '0.8rem', color: '#7e22ce', margin: 0 }}>
+                  <p className="text-xs text-muted m-0">
                     This checklist triggers twice a month (Period 1: 1st - 15th, Period 2: 16th - Month End).
                   </p>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.25rem' }}>
-                    <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#6b21a8' }}>Period Cutoff Time:</span>
+                  <div className="flex items-center gap-2 pt-1">
+                    <span className="text-xs font-semibold text-purple-700 dark:text-purple-400">Period Cutoff Time:</span>
                     <input
                       type="time"
                       value={templateForm.due_time || '18:00'}
                       onChange={(e) => setTemplateForm(prev => ({ ...prev, due_time: e.target.value }))}
-                      style={{ padding: '0.35rem 0.6rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.85rem', fontWeight: 700 }}
+                      className="crm-saas-input px-2.5 py-1.5 text-xs font-bold tabular-nums"
                     />
                   </div>
                 </div>
               )}
 
               {templateForm.frequency === 'MONTHLY' && (
-                <div style={{ background: '#fffbeb', padding: '1rem', borderRadius: '10px', border: '1px solid #fde68a', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                  <span style={{ fontWeight: 700, fontSize: '0.9rem', color: '#b45309' }}>
-                    📆 Monthly Scheduling (Select Target Date & Cutoff Time)
+                <div className="bg-amber-500/8 p-4 rounded-xl border border-solid border-amber-500/25 flex flex-col gap-2.5">
+                  <span className="font-bold text-xs sm:text-sm text-amber-700 dark:text-amber-400">
+                    📆 Monthly Scheduling (Select Target Date &amp; Cutoff Time)
                   </span>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#92400e' }}>Due on Day:</span>
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-semibold text-amber-700 dark:text-amber-400">Due on Day:</span>
                       <select
                         value={templateForm.day_of_month || 1}
                         onChange={(e) => setTemplateForm(prev => ({ ...prev, day_of_month: parseInt(e.target.value, 10) }))}
-                        style={{ padding: '0.4rem 0.75rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontWeight: 700, fontSize: '0.85rem' }}
+                        className="crm-saas-input px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
                       >
                         {Array.from({ length: 31 }, (_, i) => i + 1).map(day => (
                           <option key={day} value={day}>
@@ -6011,13 +4980,13 @@ export default function ChecklistModule({
                       </select>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#92400e' }}>Cutoff Time:</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-semibold text-amber-700 dark:text-amber-400">Cutoff Time:</span>
                       <input
                         type="time"
                         value={templateForm.due_time || '18:00'}
                         onChange={(e) => setTemplateForm(prev => ({ ...prev, due_time: e.target.value }))}
-                        style={{ padding: '0.35rem 0.6rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.85rem', fontWeight: 700 }}
+                        className="crm-saas-input px-2.5 py-1.5 text-xs font-bold tabular-nums"
                       />
                     </div>
                   </div>
@@ -6025,20 +4994,20 @@ export default function ChecklistModule({
               )}
 
               {templateForm.frequency === 'QUARTERLY' && (
-                <div style={{ background: '#fdf2f8', padding: '1rem', borderRadius: '10px', border: '1px solid #fbcfe8', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                  <span style={{ fontWeight: 700, fontSize: '0.9rem', color: '#be185d' }}>
+                <div className="bg-pink-500/8 p-4 rounded-xl border border-solid border-pink-500/25 flex flex-col gap-2.5">
+                  <span className="font-bold text-xs sm:text-sm text-pink-700 dark:text-pink-400">
                     📊 Quarterly Scheduling (Every 3 Months)
                   </span>
-                  <p style={{ fontSize: '0.8rem', color: '#9d174d', margin: 0 }}>
-                    Triggers once every quarter (Q1: Jan-Mar, Q2: Apr-Jun, Q3: Jul-Sep, Q4: Oct-Dec). Select target month, due date & cutoff time:
+                  <p className="text-xs text-muted m-0">
+                    Triggers once every quarter (Q1: Jan-Mar, Q2: Apr-Jun, Q3: Jul-Sep, Q4: Oct-Dec). Select target month, due date &amp; cutoff time:
                   </p>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginTop: '0.25rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#9d174d' }}>Quarter Month:</span>
+                  <div className="flex items-center gap-3 flex-wrap pt-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-semibold text-pink-700 dark:text-pink-400">Quarter Month:</span>
                       <select
                         value={templateForm.quarter_month || 3}
                         onChange={(e) => setTemplateForm(prev => ({ ...prev, quarter_month: parseInt(e.target.value, 10) }))}
-                        style={{ padding: '0.4rem 0.75rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontWeight: 700, fontSize: '0.85rem' }}
+                        className="crm-saas-input px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
                       >
                         <option value={1}>1st Month (Jan / Apr / Jul / Oct)</option>
                         <option value={2}>2nd Month (Feb / May / Aug / Nov)</option>
@@ -6046,12 +5015,12 @@ export default function ChecklistModule({
                       </select>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#9d174d' }}>Due on Day:</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-semibold text-pink-700 dark:text-pink-400">Due on Day:</span>
                       <select
                         value={templateForm.day_of_month || 1}
                         onChange={(e) => setTemplateForm(prev => ({ ...prev, day_of_month: parseInt(e.target.value, 10) }))}
-                        style={{ padding: '0.4rem 0.75rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontWeight: 700, fontSize: '0.85rem' }}
+                        className="crm-saas-input px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
                       >
                         {Array.from({ length: 31 }, (_, i) => i + 1).map(day => (
                           <option key={day} value={day}>
@@ -6061,13 +5030,13 @@ export default function ChecklistModule({
                       </select>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#9d174d' }}>Cutoff Time:</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-semibold text-pink-700 dark:text-pink-400">Cutoff Time:</span>
                       <input
                         type="time"
                         value={templateForm.due_time || '18:00'}
                         onChange={(e) => setTemplateForm(prev => ({ ...prev, due_time: e.target.value }))}
-                        style={{ padding: '0.35rem 0.6rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.85rem', fontWeight: 700 }}
+                        className="crm-saas-input px-2.5 py-1.5 text-xs font-bold tabular-nums"
                       />
                     </div>
                   </div>
@@ -6075,36 +5044,36 @@ export default function ChecklistModule({
               )}
 
               {templateForm.frequency === 'HALF_YEARLY' && (
-                <div style={{ background: '#ecfeff', padding: '1rem', borderRadius: '10px', border: '1px solid #a5f3fc', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                  <span style={{ fontWeight: 700, fontSize: '0.9rem', color: '#0e7490' }}>
+                <div className="bg-cyan-500/8 p-4 rounded-xl border border-solid border-cyan-500/25 flex flex-col gap-2.5">
+                  <span className="font-bold text-xs sm:text-sm text-cyan-700 dark:text-cyan-400">
                     🏢 6 Months (Half-Yearly) Scheduling
                   </span>
-                  <p style={{ fontSize: '0.8rem', color: '#155e75', margin: 0 }}>
-                    Triggers twice a year (1st Half: Jan-Jun, 2nd Half: Jul-Dec). Select target month, due date & cutoff time:
+                  <p className="text-xs text-muted m-0">
+                    Triggers twice a year (1st Half: Jan-Jun, 2nd Half: Jul-Dec). Select target month, due date &amp; cutoff time:
                   </p>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginTop: '0.25rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#155e75' }}>Half-Year Month:</span>
+                  <div className="flex items-center gap-3 flex-wrap pt-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-semibold text-cyan-700 dark:text-cyan-400">Half-Year Month:</span>
                       <select
                         value={templateForm.half_yearly_month || 6}
                         onChange={(e) => setTemplateForm(prev => ({ ...prev, half_yearly_month: parseInt(e.target.value, 10) }))}
-                        style={{ padding: '0.4rem 0.75rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontWeight: 700, fontSize: '0.85rem' }}
+                        className="crm-saas-input px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
                       >
-                        <option value={1}>1st Month (January & July)</option>
-                        <option value={2}>2nd Month (February & August)</option>
-                        <option value={3}>3rd Month (March & September)</option>
-                        <option value={4}>4th Month (April & October)</option>
-                        <option value={5}>5th Month (May & November)</option>
-                        <option value={6}>6th Month / Half-Year End (June & December)</option>
+                        <option value={1}>1st Month (January &amp; July)</option>
+                        <option value={2}>2nd Month (February &amp; August)</option>
+                        <option value={3}>3rd Month (March &amp; September)</option>
+                        <option value={4}>4th Month (April &amp; October)</option>
+                        <option value={5}>5th Month (May &amp; November)</option>
+                        <option value={6}>6th Month / Half-Year End (June &amp; December)</option>
                       </select>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#155e75' }}>Due on Day:</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-semibold text-cyan-700 dark:text-cyan-400">Due on Day:</span>
                       <select
                         value={templateForm.day_of_month || 1}
                         onChange={(e) => setTemplateForm(prev => ({ ...prev, day_of_month: parseInt(e.target.value, 10) }))}
-                        style={{ padding: '0.4rem 0.75rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontWeight: 700, fontSize: '0.85rem' }}
+                        className="crm-saas-input px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
                       >
                         {Array.from({ length: 31 }, (_, i) => i + 1).map(day => (
                           <option key={day} value={day}>
@@ -6114,13 +5083,13 @@ export default function ChecklistModule({
                       </select>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#155e75' }}>Cutoff Time:</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-semibold text-cyan-700 dark:text-cyan-400">Cutoff Time:</span>
                       <input
                         type="time"
                         value={templateForm.due_time || '18:00'}
                         onChange={(e) => setTemplateForm(prev => ({ ...prev, due_time: e.target.value }))}
-                        style={{ padding: '0.35rem 0.6rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.85rem', fontWeight: 700 }}
+                        className="crm-saas-input px-2.5 py-1.5 text-xs font-bold tabular-nums"
                       />
                     </div>
                   </div>
@@ -6128,20 +5097,20 @@ export default function ChecklistModule({
               )}
 
               {templateForm.frequency === 'YEARLY' && (
-                <div style={{ background: '#eef2ff', padding: '1rem', borderRadius: '10px', border: '1px solid #c7d2fe', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                  <span style={{ fontWeight: 700, fontSize: '0.9rem', color: '#4338ca' }}>
+                <div className="bg-indigo-500/8 p-4 rounded-xl border border-solid border-indigo-500/25 flex flex-col gap-2.5">
+                  <span className="font-bold text-xs sm:text-sm text-indigo-700 dark:text-indigo-400">
                     🏆 1 Year (Annual) Scheduling
                   </span>
-                  <p style={{ fontSize: '0.8rem', color: '#3730a3', margin: 0 }}>
+                  <p className="text-xs text-muted m-0">
                     Triggers once every year. Select the target month, due date and cutoff time:
                   </p>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginTop: '0.25rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#3730a3' }}>Target Month:</span>
+                  <div className="flex items-center gap-3 flex-wrap pt-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-semibold text-indigo-700 dark:text-indigo-400">Target Month:</span>
                       <select
                         value={templateForm.month_of_year || 12}
                         onChange={(e) => setTemplateForm(prev => ({ ...prev, month_of_year: parseInt(e.target.value, 10) }))}
-                        style={{ padding: '0.4rem 0.75rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontWeight: 700, fontSize: '0.85rem' }}
+                        className="crm-saas-input px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
                       >
                         {[
                           { id: 1, name: 'January' },
@@ -6162,12 +5131,12 @@ export default function ChecklistModule({
                       </select>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#3730a3' }}>Due on Day:</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-semibold text-indigo-700 dark:text-indigo-400">Due on Day:</span>
                       <select
                         value={templateForm.day_of_month || 1}
                         onChange={(e) => setTemplateForm(prev => ({ ...prev, day_of_month: parseInt(e.target.value, 10) }))}
-                        style={{ padding: '0.4rem 0.75rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontWeight: 700, fontSize: '0.85rem' }}
+                        className="crm-saas-input px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
                       >
                         {Array.from({ length: 31 }, (_, i) => i + 1).map(day => (
                           <option key={day} value={day}>
@@ -6177,13 +5146,13 @@ export default function ChecklistModule({
                       </select>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#3730a3' }}>Cutoff Time:</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-semibold text-indigo-700 dark:text-indigo-400">Cutoff Time:</span>
                       <input
                         type="time"
                         value={templateForm.due_time || '18:00'}
                         onChange={(e) => setTemplateForm(prev => ({ ...prev, due_time: e.target.value }))}
-                        style={{ padding: '0.35rem 0.6rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.85rem', fontWeight: 700 }}
+                        className="crm-saas-input px-2.5 py-1.5 text-xs font-bold tabular-nums"
                       />
                     </div>
                   </div>
@@ -6191,47 +5160,35 @@ export default function ChecklistModule({
               )}
 
               {/* Sunday & Holiday Scheduling Rules */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 {/* Sunday Rule */}
-                <div style={{ background: 'var(--bg-secondary, #f8fafc)', padding: '0.85rem', borderRadius: '10px', border: '1px solid var(--border-color, #e2e8f0)', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary, #1e293b)' }}>
+                <div className="bg-raised p-3.5 rounded-xl border border-solid border-line flex flex-col gap-1.5">
+                  <span className="text-xs font-bold text-ink">
                     📅 Sunday Checklist Rule
                   </span>
-                  <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)' }}>
+                  <span className="text-[11px] text-muted">
                     Should this checklist be required on Sundays?
                   </span>
-                  <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.2rem' }}>
+                  <div className="flex gap-2 mt-1">
                     <button
                       type="button"
                       onClick={() => setTemplateForm(prev => ({ ...prev, include_sundays: true }))}
-                      style={{
-                        flex: 1,
-                        padding: '0.4rem',
-                        borderRadius: '6px',
-                        fontSize: '0.8rem',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        border: templateForm.include_sundays !== false ? '2px solid #16a34a' : '1px solid #cbd5e1',
-                        background: templateForm.include_sundays !== false ? '#dcfce7' : '#ffffff',
-                        color: templateForm.include_sundays !== false ? '#166534' : '#64748b'
-                      }}
+                      className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-bold cursor-pointer border border-solid transition-all ${
+                        templateForm.include_sundays !== false
+                          ? 'border-emerald-600 bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
+                          : 'border-line bg-surface text-muted hover:text-ink'
+                      }`}
                     >
                       ✅ Yes (Include)
                     </button>
                     <button
                       type="button"
                       onClick={() => setTemplateForm(prev => ({ ...prev, include_sundays: false }))}
-                      style={{
-                        flex: 1,
-                        padding: '0.4rem',
-                        borderRadius: '6px',
-                        fontSize: '0.8rem',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        border: templateForm.include_sundays === false ? '2px solid #dc2626' : '1px solid #cbd5e1',
-                        background: templateForm.include_sundays === false ? '#fee2e2' : '#ffffff',
-                        color: templateForm.include_sundays === false ? '#991b1b' : '#64748b'
-                      }}
+                      className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-bold cursor-pointer border border-solid transition-all ${
+                        templateForm.include_sundays === false
+                          ? 'border-red-600 bg-red-500/12 text-red-700 dark:text-red-400'
+                          : 'border-line bg-surface text-muted hover:text-ink'
+                      }`}
                     >
                       ❌ No (Skip Sundays)
                     </button>
@@ -6239,45 +5196,33 @@ export default function ChecklistModule({
                 </div>
 
                 {/* Holiday Rule */}
-                <div style={{ background: 'var(--bg-secondary, #f8fafc)', padding: '0.85rem', borderRadius: '10px', border: '1px solid var(--border-color, #e2e8f0)', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary, #1e293b)' }}>
+                <div className="bg-raised p-3.5 rounded-xl border border-solid border-line flex flex-col gap-1.5">
+                  <span className="text-xs font-bold text-ink">
                     🎉 Public / Company Holidays Rule
                   </span>
-                  <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)' }}>
-                    Should this checklist run on national & company holidays?
+                  <span className="text-[11px] text-muted">
+                    Should this checklist run on national &amp; company holidays?
                   </span>
-                  <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.2rem' }}>
+                  <div className="flex gap-2 mt-1">
                     <button
                       type="button"
                       onClick={() => setTemplateForm(prev => ({ ...prev, include_holidays: true }))}
-                      style={{
-                        flex: 1,
-                        padding: '0.4rem',
-                        borderRadius: '6px',
-                        fontSize: '0.8rem',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        border: templateForm.include_holidays === true ? '2px solid #16a34a' : '1px solid #cbd5e1',
-                        background: templateForm.include_holidays === true ? '#dcfce7' : '#ffffff',
-                        color: templateForm.include_holidays === true ? '#166534' : '#64748b'
-                      }}
+                      className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-bold cursor-pointer border border-solid transition-all ${
+                        templateForm.include_holidays === true
+                          ? 'border-emerald-600 bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
+                          : 'border-line bg-surface text-muted hover:text-ink'
+                      }`}
                     >
                       ✅ Yes (Include)
                     </button>
                     <button
                       type="button"
                       onClick={() => setTemplateForm(prev => ({ ...prev, include_holidays: false }))}
-                      style={{
-                        flex: 1,
-                        padding: '0.4rem',
-                        borderRadius: '6px',
-                        fontSize: '0.8rem',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        border: templateForm.include_holidays !== true ? '2px solid #dc2626' : '1px solid #cbd5e1',
-                        background: templateForm.include_holidays !== true ? '#fee2e2' : '#ffffff',
-                        color: templateForm.include_holidays !== true ? '#991b1b' : '#64748b'
-                      }}
+                      className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-bold cursor-pointer border border-solid transition-all ${
+                        templateForm.include_holidays !== true
+                          ? 'border-red-600 bg-red-500/12 text-red-700 dark:text-red-400'
+                          : 'border-line bg-surface text-muted hover:text-ink'
+                      }`}
                     >
                       ❌ No (Skip Holidays)
                     </button>
@@ -6346,75 +5291,58 @@ export default function ChecklistModule({
                 const firstWin = computedWindows[0];
                 const isNonDailyAfterStart = templateForm.frequency !== 'DAILY' && activeWindowMode !== 'BEFORE_CUTOFF';
 
-                // Smart fit helper: calculate max buffer remaining inside shift when rep==1
                 const canFitEndMinutes = activeWindowMode === 'AFTER_START' && firstWin && firstWin.anchorMins >= officeShiftBounds.startMins && firstWin.anchorMins < officeShiftBounds.endMins
                   ? (officeShiftBounds.endMins - firstWin.anchorMins)
                   : null;
 
                 return (
-                  <div style={{ background: 'var(--bg-secondary, #f8fafc)', padding: '0.85rem', borderRadius: '10px', border: '1px solid var(--border-color, #e2e8f0)', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.4rem' }}>
+                  <div className="bg-raised p-4 rounded-xl border border-solid border-line flex flex-col gap-3">
+                    <div className="flex justify-between items-start flex-wrap gap-2">
                       <div>
-                        <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary, #1e293b)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                        <span className="text-xs font-bold text-ink flex items-center gap-1.5">
                           ⏳ Submission Window Buffer Time (Checklist kitni der tak khuli rahegi?)
                         </span>
-                        <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary, #64748b)' }}>
+                        <span className="text-[11px] text-muted block mt-0.5">
                           {activeWindowMode === 'BEFORE_CUTOFF'
                             ? 'Cutoff time se itne minutes pehle checklist unlock hogi aur exact Cutoff par close hogi.'
                             : 'Slot time par checklist unlock hogi aur Buffer time ke baad Expired / Missed mark ho jayegi.'}
                         </span>
                       </div>
-                      <span style={{
-                        fontSize: '0.72rem',
-                        fontWeight: 700,
-                        background: '#e0f2fe',
-                        color: '#0369a1',
-                        border: '1px solid #bae6fd',
-                        padding: '0.2rem 0.55rem',
-                        borderRadius: '6px'
-                      }}>
+                      <span className="text-[11px] font-bold bg-sky-500/12 text-sky-700 dark:text-sky-400 border border-solid border-sky-500/25 px-2.5 py-1 rounded-lg tabular-nums">
                         🏢 Office Shift: {officeShiftBounds.displayRange} ({officeShiftBounds.durationMins}m)
                       </span>
                     </div>
 
-                    {/* Window Timing Mode Selector (Start Time + Buffer vs Buffer Before Cutoff) */}
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.45rem' }}>
+                    {/* Window Timing Mode Selector */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <button
                         type="button"
                         onClick={() => setTemplateForm(prev => ({ ...prev, window_mode: 'AFTER_START' }))}
-                        style={{
-                          textAlign: 'left',
-                          padding: '0.45rem 0.7rem',
-                          borderRadius: '8px',
-                          cursor: 'pointer',
-                          border: activeWindowMode !== 'BEFORE_CUTOFF' ? '2px solid #2563eb' : '1px solid #cbd5e1',
-                          background: activeWindowMode !== 'BEFORE_CUTOFF' ? '#eff6ff' : '#ffffff',
-                          color: activeWindowMode !== 'BEFORE_CUTOFF' ? '#1e3a8a' : '#475569'
-                        }}
+                        className={`text-left px-3 py-2 rounded-xl cursor-pointer border border-solid transition-all ${
+                          activeWindowMode !== 'BEFORE_CUTOFF'
+                            ? 'border-blue-600 bg-blue-500/10 text-blue-700 dark:text-blue-300 ring-1 ring-blue-500/20'
+                            : 'border-line bg-surface text-muted hover:text-ink'
+                        }`}
                       >
-                        <div style={{ fontSize: '0.78rem', fontWeight: 800 }}>🟢 Opens At Slot Time (Standard)</div>
-                        <div style={{ fontSize: '0.7rem', opacity: 0.85 }}>Time par khulegi ➔ + Buffer par close hogi</div>
+                        <div className="text-xs font-bold">🟢 Opens At Slot Time (Standard)</div>
+                        <div className="text-[11px] opacity-85 mt-0.5">Time par khulegi ➔ + Buffer par close hogi</div>
                       </button>
                       <button
                         type="button"
                         onClick={() => setTemplateForm(prev => ({ ...prev, window_mode: 'BEFORE_CUTOFF' }))}
-                        style={{
-                          textAlign: 'left',
-                          padding: '0.45rem 0.7rem',
-                          borderRadius: '8px',
-                          cursor: 'pointer',
-                          border: activeWindowMode === 'BEFORE_CUTOFF' ? '2px solid #7c3aed' : '1px solid #cbd5e1',
-                          background: activeWindowMode === 'BEFORE_CUTOFF' ? '#f5f3ff' : '#ffffff',
-                          color: activeWindowMode === 'BEFORE_CUTOFF' ? '#4c1d95' : '#475569'
-                        }}
+                        className={`text-left px-3 py-2 rounded-xl cursor-pointer border border-solid transition-all ${
+                          activeWindowMode === 'BEFORE_CUTOFF'
+                            ? 'border-violet-600 bg-violet-500/10 text-violet-700 dark:text-violet-300 ring-1 ring-violet-500/20'
+                            : 'border-line bg-surface text-muted hover:text-ink'
+                        }`}
                       >
-                        <div style={{ fontSize: '0.78rem', fontWeight: 800 }}>🏁 Complete Before Cutoff</div>
-                        <div style={{ fontSize: '0.7rem', opacity: 0.85 }}>Cutoff se pehle khuli rahegi ➔ Cutoff par close</div>
+                        <div className="text-xs font-bold">🏁 Complete Before Cutoff</div>
+                        <div className="text-[11px] opacity-85 mt-0.5">Cutoff se pehle khuli rahegi ➔ Cutoff par close</div>
                       </button>
                     </div>
 
                     {/* Preset Buffer Buttons (15m to 8 Hours) */}
-                    <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                    <div className="flex gap-1.5 flex-wrap">
                       {bufferPresets.map(buf => {
                         const isSelected = validCustomBuf === buf.mins;
                         return (
@@ -6425,16 +5353,11 @@ export default function ChecklistModule({
                               setCustomBufferInput(String(buf.mins));
                               setTemplateForm(prev => ({ ...prev, buffer_minutes: buf.mins }));
                             }}
-                            style={{
-                              padding: '0.35rem 0.7rem',
-                              borderRadius: '6px',
-                              fontSize: '0.78rem',
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                              border: isSelected ? '2px solid #2563eb' : '1px solid #cbd5e1',
-                              background: isSelected ? '#eff6ff' : '#ffffff',
-                              color: isSelected ? '#1d4ed8' : '#475569'
-                            }}
+                            className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer border border-solid transition-all ${
+                              isSelected
+                                ? 'border-blue-600 bg-blue-500/12 text-blue-700 dark:text-blue-400'
+                                : 'border-line bg-surface text-muted hover:text-ink'
+                            }`}
                           >
                             {buf.label}
                           </button>
@@ -6443,8 +5366,8 @@ export default function ChecklistModule({
                     </div>
 
                     {/* Custom Minutes Input Row + Full Shift Button */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', paddingTop: '0.2rem' }}>
-                      <label htmlFor="custom_buffer_minutes_input" style={{ fontSize: '0.78rem', fontWeight: 700, color: '#334155' }}>
+                    <div className="flex items-center gap-2 flex-wrap pt-1">
+                      <label htmlFor="custom_buffer_minutes_input" className="text-xs font-bold text-ink">
                         ✏️ Custom Minutes:
                       </label>
                       <input
@@ -6462,17 +5385,11 @@ export default function ChecklistModule({
                             setTemplateForm(prev => ({ ...prev, buffer_minutes: num }));
                           }
                         }}
-                        style={{
-                          width: '105px',
-                          padding: '0.35rem 0.55rem',
-                          borderRadius: '6px',
-                          border: validCustomBuf ? '1.5px solid #2563eb' : '1.5px solid #dc2626',
-                          fontSize: '0.82rem',
-                          fontWeight: 700,
-                          background: '#ffffff'
-                        }}
+                        className={`crm-saas-input w-[108px] px-2.5 py-1.5 text-xs font-bold tabular-nums ${
+                          validCustomBuf ? 'border-blue-500/60' : 'border-red-500'
+                        }`}
                       />
-                      <span style={{ fontSize: '0.75rem', fontWeight: 700, color: validCustomBuf ? '#0f766e' : '#dc2626' }}>
+                      <span className={`text-xs font-bold tabular-nums ${validCustomBuf ? 'text-teal-600 dark:text-teal-400' : 'text-red-600'}`}>
                         {validCustomBuf ? `= ${formatDurationHuman(validCustomBuf * 60000)}` : 'Enter 1–1440 mins'}
                       </span>
 
@@ -6489,17 +5406,7 @@ export default function ChecklistModule({
                               : prev.daily_slots
                           }));
                         }}
-                        style={{
-                          marginLeft: 'auto',
-                          padding: '0.3rem 0.6rem',
-                          borderRadius: '6px',
-                          border: '1px solid #99f6e4',
-                          background: '#f0fdfa',
-                          color: '#0f766e',
-                          fontSize: '0.74rem',
-                          fontWeight: 700,
-                          cursor: 'pointer'
-                        }}
+                        className="ml-auto px-2.5 py-1.5 rounded-lg border border-solid border-teal-500/35 bg-teal-500/10 hover:bg-teal-500/18 text-teal-700 dark:text-teal-400 text-xs font-semibold cursor-pointer transition-colors"
                         title={`Set buffer to full ${officeShiftBounds.durationMins} mins (${officeShiftBounds.displayRange})`}
                       >
                         ⚡ Use Full Shift ({officeShiftBounds.durationMins}m)
@@ -6507,30 +5414,26 @@ export default function ChecklistModule({
                     </div>
 
                     {/* Office Shift Guard Checkbox & Live Window Preview */}
-                    <div style={{
-                      background: (templateForm.enforce_office_hours && (anyOutsideShift || anyMidnight) && !isNonDailyAfterStart) ? '#fef2f2' : '#ffffff',
-                      border: (templateForm.enforce_office_hours && (anyOutsideShift || anyMidnight) && !isNonDailyAfterStart) ? '1.5px solid #fca5a5' : '1px solid #e2e8f0',
-                      borderRadius: '8px',
-                      padding: '0.65rem 0.75rem',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '0.45rem'
-                    }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem' }}>
-                        <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#0f172a' }}>
+                    <div className={`rounded-xl px-3.5 py-2.5 border border-solid flex flex-col gap-2 ${
+                      (templateForm.enforce_office_hours && (anyOutsideShift || anyMidnight) && !isNonDailyAfterStart)
+                        ? 'bg-red-500/8 border-red-500/35'
+                        : 'bg-surface border-line'
+                    }`}>
+                      <div className="flex justify-between items-center flex-wrap gap-2">
+                        <div className="text-xs font-semibold text-ink tabular-nums">
                           {isNonDailyAfterStart ? (
-                            <span style={{ color: '#0369a1' }}>
-                              ℹ️ Weekly/Monthly Note: Checklist Cutoff Day par 12:00 AM se {firstWin?.closeStr || templateForm.due_time} tak open rehti hai. X ghante pehle open rakhne ke liye "🏁 Complete Before Cutoff" chunein.
+                            <span className="text-sky-700 dark:text-sky-400">
+                              ℹ️ Weekly/Monthly Note: Checklist Cutoff Day par 12:00 AM se {firstWin?.closeStr || templateForm.due_time} tak open rehti hai. X ghante pehle open rakhne ke liye &quot;🏁 Complete Before Cutoff&quot; chunein.
                             </span>
                           ) : (
                             <span>
                               🕒 Live Window Preview:{' '}
                               {computedWindows.length === 1 ? (
-                                <strong style={{ color: (anyOutsideShift && templateForm.enforce_office_hours) ? '#dc2626' : '#15803d' }}>
+                                <strong className={(anyOutsideShift && templateForm.enforce_office_hours) ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}>
                                   {firstWin.openStr} ➔ {firstWin.closeStr} ({formatDurationHuman(previewBuf * 60000)})
                                 </strong>
                               ) : (
-                                <strong style={{ color: (anyOutsideShift && templateForm.enforce_office_hours) ? '#dc2626' : '#15803d' }}>
+                                <strong className={(anyOutsideShift && templateForm.enforce_office_hours) ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}>
                                   {computedWindows.slice(0, 3).map((w, i) => `#${i + 1}: ${w.openStr}–${w.closeStr}`).join(' | ')}
                                   {computedWindows.length > 3 ? ` (+${computedWindows.length - 3} more)` : ''}
                                 </strong>
@@ -6539,12 +5442,12 @@ export default function ChecklistModule({
                           )}
                         </div>
 
-                        <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.74rem', fontWeight: 700, color: '#334155', cursor: 'pointer' }}>
+                        <label className="flex items-center gap-1.5 text-xs font-semibold text-ink cursor-pointer">
                           <input
                             type="checkbox"
                             checked={Boolean(templateForm.enforce_office_hours)}
                             onChange={(e) => setTemplateForm(prev => ({ ...prev, enforce_office_hours: e.target.checked }))}
-                            style={{ cursor: 'pointer', accentColor: '#2563eb' }}
+                            className="cursor-pointer accent-blue-600"
                           />
                           Keep inside Office Shift ({officeShiftBounds.startTime}–{officeShiftBounds.endTime})
                         </label>
@@ -6552,14 +5455,16 @@ export default function ChecklistModule({
 
                       {/* Shift / Midnight / Overlap Warnings + 1-Click Auto Fix */}
                       {!isNonDailyAfterStart && (anyOutsideShift || anyMidnight) && (
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.45rem', fontSize: '0.75rem', color: templateForm.enforce_office_hours ? '#991b1b' : '#92400e' }}>
+                        <div className={`flex items-center justify-between flex-wrap gap-2 text-xs ${
+                          templateForm.enforce_office_hours ? 'text-red-700 dark:text-red-400' : 'text-amber-700 dark:text-amber-400'
+                        }`}>
                           <span>
                             {anyMidnight
                               ? `⚠️ Window midnight cross kar rahi hai (Next Day/Prev Day) aur Office Shift (${officeShiftBounds.displayRange}) ke bahar hai.`
                               : `⚠️ Window Office Shift (${officeShiftBounds.displayRange}) ke bahar jaa rahi hai.`}
                           </span>
                           {(templateForm.daily_repetition_count || 1) === 1 && (
-                            <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                            <div className="flex gap-1.5 flex-wrap">
                               {canFitEndMinutes && canFitEndMinutes >= 1 && (
                                 <button
                                   type="button"
@@ -6567,16 +5472,7 @@ export default function ChecklistModule({
                                     setCustomBufferInput(String(canFitEndMinutes));
                                     setTemplateForm(prev => ({ ...prev, buffer_minutes: canFitEndMinutes }));
                                   }}
-                                  style={{
-                                    padding: '0.22rem 0.55rem',
-                                    borderRadius: '5px',
-                                    border: '1px solid #2563eb',
-                                    background: '#eff6ff',
-                                    color: '#1d4ed8',
-                                    fontSize: '0.72rem',
-                                    fontWeight: 700,
-                                    cursor: 'pointer'
-                                  }}
+                                  className="px-2.5 py-1 rounded-lg border border-solid border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-400 text-[11px] font-bold cursor-pointer"
                                 >
                                   ✂️ Fit till {officeShiftBounds.endTime} ({canFitEndMinutes}m)
                                 </button>
@@ -6592,16 +5488,7 @@ export default function ChecklistModule({
                                       daily_slots: [{ slot_id: 'S1', label: 'Daily Cutoff', due_time: officeShiftBounds.endTime }]
                                     }));
                                   }}
-                                  style={{
-                                    padding: '0.22rem 0.55rem',
-                                    borderRadius: '5px',
-                                    border: '1px solid #7c3aed',
-                                    background: '#f5f3ff',
-                                    color: '#5b21b6',
-                                    fontSize: '0.72rem',
-                                    fontWeight: 700,
-                                    cursor: 'pointer'
-                                  }}
+                                  className="px-2.5 py-1 rounded-lg border border-solid border-violet-500/40 bg-violet-500/10 text-violet-700 dark:text-violet-400 text-[11px] font-bold cursor-pointer"
                                 >
                                   🏁 Switch to Cutoff {officeShiftBounds.endTime}
                                 </button>
@@ -6612,7 +5499,7 @@ export default function ChecklistModule({
                       )}
 
                       {hasSlotOverlap && (
-                        <div style={{ fontSize: '0.74rem', color: '#92400e', background: '#fffbeb', padding: '0.3rem 0.5rem', borderRadius: '5px', border: '1px solid #fde68a', fontWeight: 600 }}>
+                        <div className="text-xs text-amber-700 dark:text-amber-400 bg-amber-500/10 px-2.5 py-1.5 rounded-lg border border-solid border-amber-500/25 font-semibold">
                           ⚠️ Multi-Slot Overlap: Buffer ({previewBuf}m) 2 slots ke gap se zyada hai — ek slot close hone se pehle agla slot open ho jayega.
                         </div>
                       )}
@@ -6622,28 +5509,25 @@ export default function ChecklistModule({
               })()}
 
               {/* Delayed / Late Submission Setting Toggle */}
-              <div style={{
-                background: templateForm.allow_delayed_submission ? '#fef3c7' : 'var(--bg-secondary, #f8fafc)',
-                padding: '0.85rem',
-                borderRadius: '10px',
-                border: templateForm.allow_delayed_submission ? '1.5px solid #fde68a' : '1px solid var(--border-color, #e2e8f0)',
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: '0.75rem',
-                transition: 'all 0.2s ease'
-              }}>
+              <div className={`p-3.5 rounded-xl border border-solid flex items-start gap-3 transition-all ${
+                templateForm.allow_delayed_submission
+                  ? 'bg-amber-500/10 border-amber-500/35'
+                  : 'bg-raised border-line'
+              }`}>
                 <input
                   type="checkbox"
                   id="allow_delayed_submission_toggle"
                   checked={Boolean(templateForm.allow_delayed_submission)}
                   onChange={(e) => setTemplateForm(prev => ({ ...prev, allow_delayed_submission: e.target.checked }))}
-                  style={{ width: '18px', height: '18px', marginTop: '0.15rem', cursor: 'pointer', accentColor: '#d97706' }}
+                  className="w-4 h-4 mt-0.5 cursor-pointer accent-amber-600 shrink-0"
                 />
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', cursor: 'pointer' }}>
-                  <label htmlFor="allow_delayed_submission_toggle" style={{ fontSize: '0.88rem', fontWeight: 700, color: templateForm.allow_delayed_submission ? '#92400e' : 'var(--text-primary, #1e293b)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <div className="flex flex-col gap-0.5 cursor-pointer">
+                  <label htmlFor="allow_delayed_submission_toggle" className={`text-xs sm:text-sm font-bold cursor-pointer flex items-center gap-1.5 ${
+                    templateForm.allow_delayed_submission ? 'text-amber-700 dark:text-amber-400' : 'text-ink'
+                  }`}>
                     <span>⚠️ Allow Late / Delayed Submissions (Delay Submission Option)</span>
                   </label>
-                  <span style={{ fontSize: '0.78rem', color: templateForm.allow_delayed_submission ? '#78350f' : 'var(--text-secondary, #64748b)' }}>
+                  <span className="text-xs text-muted">
                     {templateForm.allow_delayed_submission
                       ? '✓ Enabled: Buffer time khatam hone ke baad bhi checklist submit ki ja sakegi (Dashboard me "Completed Late / Delayed" tag ke sath record hogi).'
                       : '✗ Disabled (Strict Window): Buffer time cross hone par slot lock ho jayega aur "Expired / Missed" mark ho jayega.'}
@@ -6652,12 +5536,12 @@ export default function ChecklistModule({
               </div>
 
               {/* Row 3: Assignment Target Selector (Single, Multi, All Staff) */}
-              <div style={{ background: 'var(--bg-secondary, #f8fafc)', padding: '0.85rem', borderRadius: '10px', border: '1px solid var(--border-color, #e2e8f0)', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-                  <label style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-primary, #1e293b)' }}>
+              <div className="bg-raised p-4 rounded-xl border border-solid border-line flex flex-col gap-3">
+                <div className="flex justify-between items-center flex-wrap gap-2">
+                  <label className="font-bold text-xs sm:text-sm text-ink">
                     Assign Checklist To:
                   </label>
-                  <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                  <div className="flex gap-1.5 flex-wrap">
                     <button
                       type="button"
                       onClick={() => setTemplateForm(prev => ({
@@ -6667,16 +5551,11 @@ export default function ChecklistModule({
                         completion_mode: 'INDIVIDUAL',
                         assigned_employee_email: (prev.assigned_employee_email || '').split(',')[0] || userEmail || ''
                       }))}
-                      style={{
-                        padding: '0.35rem 0.75rem',
-                        borderRadius: '6px',
-                        fontSize: '0.8rem',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        border: templateForm.assignment_mode === 'SINGLE' ? '1.5px solid #3b82f6' : '1px solid #cbd5e1',
-                        background: templateForm.assignment_mode === 'SINGLE' ? '#eff6ff' : '#ffffff',
-                        color: templateForm.assignment_mode === 'SINGLE' ? '#1d4ed8' : '#64748b'
-                      }}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer border border-solid transition-all ${
+                        templateForm.assignment_mode === 'SINGLE'
+                          ? 'border-blue-500 bg-blue-500/12 text-blue-700 dark:text-blue-400'
+                          : 'border-line bg-surface text-muted hover:text-ink'
+                      }`}
                     >
                       👤 Single Employee
                     </button>
@@ -6687,16 +5566,11 @@ export default function ChecklistModule({
                         assignment_mode: 'MULTI',
                         assigned_type: 'EMPLOYEE'
                       }))}
-                      style={{
-                        padding: '0.35rem 0.75rem',
-                        borderRadius: '6px',
-                        fontSize: '0.8rem',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        border: templateForm.assignment_mode === 'MULTI' ? '1.5px solid #3b82f6' : '1px solid #cbd5e1',
-                        background: templateForm.assignment_mode === 'MULTI' ? '#eff6ff' : '#ffffff',
-                        color: templateForm.assignment_mode === 'MULTI' ? '#1d4ed8' : '#64748b'
-                      }}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer border border-solid transition-all ${
+                        templateForm.assignment_mode === 'MULTI'
+                          ? 'border-blue-500 bg-blue-500/12 text-blue-700 dark:text-blue-400'
+                          : 'border-line bg-surface text-muted hover:text-ink'
+                      }`}
                     >
                       👥 Multiple Employees (Select 5, 10, 15+ Staff)
                     </button>
@@ -6709,16 +5583,11 @@ export default function ChecklistModule({
                         assigned_employee_email: '',
                         assigned_employee_name: 'All Staff'
                       }))}
-                      style={{
-                        padding: '0.35rem 0.75rem',
-                        borderRadius: '6px',
-                        fontSize: '0.8rem',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        border: templateForm.assignment_mode === 'ALL' ? '1.5px solid #8b5cf6' : '1px solid #cbd5e1',
-                        background: templateForm.assignment_mode === 'ALL' ? '#f5f3ff' : '#ffffff',
-                        color: templateForm.assignment_mode === 'ALL' ? '#6d28d9' : '#64748b'
-                      }}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer border border-solid transition-all ${
+                        templateForm.assignment_mode === 'ALL'
+                          ? 'border-violet-500 bg-violet-500/12 text-violet-700 dark:text-violet-400'
+                          : 'border-line bg-surface text-muted hover:text-ink'
+                      }`}
                     >
                       🏢 All Staff (Company-Wide)
                     </button>
@@ -6741,8 +5610,8 @@ export default function ChecklistModule({
                         }));
                       }}
                     />
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary, #64748b)', marginTop: '4px' }}>
-                      ℹ️ This checklist will appear only in this selected employee's personal dashboard.
+                    <div className="text-[11px] text-muted mt-1.5">
+                      ℹ️ This checklist will appear only in this selected employee&apos;s personal dashboard.
                     </div>
                   </div>
                 )}
@@ -6771,59 +5640,49 @@ export default function ChecklistModule({
                 )}
 
                 {templateForm.assignment_mode === 'ALL' && (
-                  <div style={{ padding: '0.6rem 0.85rem', background: '#f5f3ff', border: '1px solid #ddd6fe', borderRadius: '8px', fontSize: '0.85rem', color: '#6d28d9', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <div className="px-3.5 py-2.5 bg-violet-500/10 border border-solid border-violet-500/25 rounded-xl text-xs text-violet-700 dark:text-violet-300 flex items-center gap-2">
                     <span>🏢</span>
                     <span><strong>Company-Wide Assignment:</strong> Every employee in the company is included in this checklist schedule.</span>
                   </div>
                 )}
 
                 {(templateForm.assignment_mode === 'MULTI' || templateForm.assignment_mode === 'ALL') && (
-                  <div style={{
-                    background: templateForm.completion_mode === 'ANY_ONE' ? '#f0fdfa' : '#eff6ff',
-                    border: templateForm.completion_mode === 'ANY_ONE' ? '1.5px solid #5eead4' : '1px solid #bfdbfe',
-                    borderRadius: '8px',
-                    padding: '0.75rem',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '0.5rem'
-                  }}>
-                    <div style={{ fontSize: '0.82rem', fontWeight: 800, color: templateForm.completion_mode === 'ANY_ONE' ? '#0f766e' : '#1e40af', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                  <div className={`rounded-xl p-3.5 border border-solid flex flex-col gap-2.5 ${
+                    templateForm.completion_mode === 'ANY_ONE'
+                      ? 'bg-teal-500/8 border-teal-500/30'
+                      : 'bg-blue-500/8 border-blue-500/25'
+                  }`}>
+                    <div className={`text-xs font-bold flex items-center gap-1.5 ${
+                      templateForm.completion_mode === 'ANY_ONE' ? 'text-teal-700 dark:text-teal-400' : 'text-blue-700 dark:text-blue-400'
+                    }`}>
                       <span>🎯 Completion Rule (Group me kaise complete ho?)</span>
                     </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.5rem' }}>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <button
                         type="button"
                         onClick={() => setTemplateForm(prev => ({ ...prev, completion_mode: 'INDIVIDUAL' }))}
-                        style={{
-                          textAlign: 'left',
-                          padding: '0.55rem 0.75rem',
-                          borderRadius: '8px',
-                          cursor: 'pointer',
-                          border: templateForm.completion_mode !== 'ANY_ONE' ? '2px solid #2563eb' : '1px solid #cbd5e1',
-                          background: templateForm.completion_mode !== 'ANY_ONE' ? '#ffffff' : 'rgba(255,255,255,0.7)',
-                          color: templateForm.completion_mode !== 'ANY_ONE' ? '#1e3a8a' : '#475569'
-                        }}
+                        className={`text-left px-3 py-2.5 rounded-xl cursor-pointer border border-solid transition-all ${
+                          templateForm.completion_mode !== 'ANY_ONE'
+                            ? 'border-blue-600 bg-surface text-blue-700 dark:text-blue-300 ring-1 ring-blue-500/20'
+                            : 'border-line bg-surface/70 text-muted hover:text-ink'
+                        }`}
                       >
-                        <div style={{ fontSize: '0.8rem', fontWeight: 800 }}>🔒 Everyone Separately (Default)</div>
-                        <div style={{ fontSize: '0.72rem', opacity: 0.85, marginTop: '0.15rem' }}>
+                        <div className="text-xs font-bold">🔒 Everyone Separately (Default)</div>
+                        <div className="text-[11px] opacity-85 mt-0.5">
                           Har selected employee ko apni-apni checklist alag se submit karni hogi.
                         </div>
                       </button>
                       <button
                         type="button"
                         onClick={() => setTemplateForm(prev => ({ ...prev, completion_mode: 'ANY_ONE' }))}
-                        style={{
-                          textAlign: 'left',
-                          padding: '0.55rem 0.75rem',
-                          borderRadius: '8px',
-                          cursor: 'pointer',
-                          border: templateForm.completion_mode === 'ANY_ONE' ? '2px solid #0d9488' : '1px solid #cbd5e1',
-                          background: templateForm.completion_mode === 'ANY_ONE' ? '#ffffff' : 'rgba(255,255,255,0.7)',
-                          color: templateForm.completion_mode === 'ANY_ONE' ? '#134e4a' : '#475569'
-                        }}
+                        className={`text-left px-3 py-2.5 rounded-xl cursor-pointer border border-solid transition-all ${
+                          templateForm.completion_mode === 'ANY_ONE'
+                            ? 'border-teal-600 bg-surface text-teal-700 dark:text-teal-300 ring-1 ring-teal-500/20'
+                            : 'border-line bg-surface/70 text-muted hover:text-ink'
+                        }`}
                       >
-                        <div style={{ fontSize: '0.8rem', fontWeight: 800 }}>🤝 Anyone Completes = Done for All</div>
-                        <div style={{ fontSize: '0.72rem', opacity: 0.85, marginTop: '0.15rem' }}>
+                        <div className="text-xs font-bold">🤝 Anyone Completes = Done for All</div>
+                        <div className="text-[11px] opacity-85 mt-0.5">
                           Assigned logon me se koi 1 bhi complete karega to sabke liye complete ho jayegi.
                         </div>
                       </button>
@@ -6834,77 +5693,60 @@ export default function ChecklistModule({
 
               {/* Items / Questions Builder */}
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                  <label style={{ fontWeight: 700, fontSize: '0.95rem' }}>
+                <div className="flex justify-between items-center mb-2.5">
+                  <label className="font-bold text-sm text-ink">
                     Checklist Questions / Sub-items ({templateForm.items.length})
                   </label>
                   <button
+                    type="button"
                     onClick={handleAddItemToTemplate}
-                    style={{
-                      background: '#f1f5f9',
-                      border: '1px solid #cbd5e1',
-                      padding: '0.35rem 0.75rem',
-                      borderRadius: '6px',
-                      cursor: 'pointer',
-                      fontSize: '0.8rem',
-                      fontWeight: 600,
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.3rem'
-                    }}
+                    className="crm-saas-btn-secondary px-3 py-1.5 text-xs font-semibold cursor-pointer inline-flex items-center gap-1"
                   >
                     <Plus size={14} /> Add Item
                   </button>
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                <div className="flex flex-col gap-2.5">
                   {templateForm.items.map((item, idx) => (
                     <div
                       key={item.id || idx}
-                      style={{
-                        display: 'grid',
-                        gridTemplateColumns: '2fr 1fr auto auto',
-                        gap: '0.75rem',
-                        alignItems: 'center',
-                        background: 'var(--bg-secondary, #f8fafc)',
-                        padding: '0.75rem',
-                        borderRadius: '8px',
-                        border: '1px solid var(--border-color, #e2e8f0)'
-                      }}
+                      className="grid grid-cols-1 sm:grid-cols-[2fr_1fr_auto_auto] gap-2.5 items-center bg-raised p-3 rounded-xl border border-solid border-line"
                     >
                       <input
                         type="text"
                         placeholder={`Question / Step #${idx + 1}...`}
                         value={item.title}
                         onChange={(e) => handleUpdateTemplateItem(idx, 'title', e.target.value)}
-                        style={{ padding: '0.5rem', borderRadius: '6px', border: '1px solid #cbd5e1', width: '100%' }}
+                        className="crm-saas-input px-3 py-2 w-full text-xs"
                       />
 
                       <select
                         value={item.type || 'done_not_done'}
                         onChange={(e) => handleUpdateTemplateItem(idx, 'type', e.target.value)}
-                        style={{ padding: '0.5rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontWeight: 500, fontSize: '0.85rem' }}
+                        className="crm-saas-input px-2.5 py-2 text-xs font-medium cursor-pointer"
                       >
                         {CHECKLIST_ITEM_TYPES.map(t => (
                           <option key={t.id} value={t.id}>{t.label}</option>
                         ))}
                       </select>
 
-                      <label style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.8rem', cursor: 'pointer' }}>
+                      <label className="flex items-center gap-1.5 text-xs text-ink font-medium cursor-pointer whitespace-nowrap">
                         <input
                           type="checkbox"
                           checked={item.is_required}
                           onChange={(e) => handleUpdateTemplateItem(idx, 'is_required', e.target.checked)}
+                          className="cursor-pointer accent-indigo-600"
                         />
                         Required
                       </label>
 
                       <button
+                        type="button"
                         onClick={() => handleRemoveTemplateItem(idx)}
-                        style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer' }}
+                        className="bg-transparent hover:bg-red-500/10 border-0 rounded-lg text-red-500 p-1.5 cursor-pointer flex items-center justify-center transition-colors"
                         title="Remove question"
                       >
-                        <Trash2 size={16} />
+                        <Trash2 size={15} />
                       </button>
                     </div>
                   ))}
@@ -6913,35 +5755,20 @@ export default function ChecklistModule({
             </div>
 
             {/* Footer */}
-            <div style={{ padding: '1rem 1.5rem', background: 'var(--bg-secondary, #f8fafc)', borderTop: '1px solid var(--border-color, #e2e8f0)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+            <div className="px-5 py-3.5 bg-raised border-0 border-t border-solid border-line flex justify-between items-center flex-wrap gap-2.5">
               <button
                 type="button"
                 onClick={() => setTemplateModalOpen(false)}
-                style={{
-                  background: 'none',
-                  border: '1px solid var(--border-color, #cbd5e1)',
-                  padding: '0.55rem 1.25rem',
-                  borderRadius: '8px',
-                  cursor: 'pointer',
-                  fontWeight: 600
-                }}
+                className="crm-saas-btn-secondary px-4 py-2 text-xs font-semibold cursor-pointer"
               >
                 Cancel
               </button>
 
-              <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
+              <div className="flex gap-2 flex-wrap">
                 <button
                   type="button"
                   onClick={() => handleSaveTemplate('DRAFT')}
-                  style={{
-                    background: '#fef3c7',
-                    color: '#92400e',
-                    border: '1px solid #fcd34d',
-                    padding: '0.55rem 1.15rem',
-                    borderRadius: '8px',
-                    cursor: 'pointer',
-                    fontWeight: 600
-                  }}
+                  className="bg-amber-500/12 hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-solid border-amber-500/35 px-3.5 py-2 rounded-xl cursor-pointer text-xs font-semibold transition-colors"
                   title="Save as work-in-progress draft without assigning"
                 >
                   📝 Save as Draft
@@ -6949,15 +5776,7 @@ export default function ChecklistModule({
                 <button
                   type="button"
                   onClick={() => handleSaveTemplate('INACTIVE')}
-                  style={{
-                    background: '#fee2e2',
-                    color: '#991b1b',
-                    border: '1px solid #fca5a5',
-                    padding: '0.55rem 1.15rem',
-                    borderRadius: '8px',
-                    cursor: 'pointer',
-                    fontWeight: 600
-                  }}
+                  className="bg-red-500/12 hover:bg-red-500/20 text-red-700 dark:text-red-400 border border-solid border-red-500/35 px-3.5 py-2 rounded-xl cursor-pointer text-xs font-semibold transition-colors"
                   title="Save but keep paused/inactive"
                 >
                   🔴 Save as Inactive
@@ -6965,20 +5784,9 @@ export default function ChecklistModule({
                 <button
                   type="button"
                   onClick={() => handleSaveTemplate('ACTIVE')}
-                  style={{
-                    background: '#22c55e',
-                    color: '#ffffff',
-                    border: 'none',
-                    padding: '0.55rem 1.4rem',
-                    borderRadius: '8px',
-                    cursor: 'pointer',
-                    fontWeight: 600,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.4rem'
-                  }}
+                  className="border-0 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl cursor-pointer text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs transition-all"
                 >
-                  <Check size={16} /> 🟢 Publish & Activate
+                  <Check size={14} /> 🟢 Publish &amp; Activate
                 </button>
               </div>
             </div>
@@ -6990,72 +5798,55 @@ export default function ChecklistModule({
       {/* MODAL 3: MANAGER VERIFICATION SIGN-OFF                                    */}
       {/* ========================================================================= */}
       {verifyModalOpen && verifyingSubmission && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(0,0,0,0.5)',
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
-          zIndex: 9999,
-          padding: '1rem'
-        }}>
-          <div style={{
-            background: 'var(--card-bg, #ffffff)',
-            borderRadius: '14px',
-            width: '100%',
-            maxWidth: '550px',
-            display: 'flex',
-            flexDirection: 'column',
-            overflow: 'hidden',
-            boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)'
-          }}>
-            <div style={{ padding: '1.25rem 1.5rem', background: '#1e293b', color: '#ffffff', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700 }}>Review Checklist Submission</h3>
-              <button onClick={() => setVerifyModalOpen(false)} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer' }}>
-                <X size={20} />
+        <div className="crm-saas-modal-backdrop fixed inset-0 z-[9999] flex justify-center items-center p-4">
+          <div className="crm-saas-modal w-full max-w-[550px] flex flex-col overflow-hidden">
+            <div className="px-5 py-4 bg-surface border-0 border-b border-solid border-line flex justify-between items-center gap-3">
+              <h3 className="m-0 text-base sm:text-lg font-bold text-ink tracking-tight">Review Checklist Submission</h3>
+              <button
+                type="button"
+                onClick={() => setVerifyModalOpen(false)}
+                className="w-8 h-8 rounded-lg border border-solid border-line bg-raised text-muted hover:text-ink cursor-pointer flex items-center justify-center transition-colors"
+              >
+                <X size={16} />
               </button>
             </div>
 
-            <div style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <div>
-                <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)' }}>Employee:</span>
-                <div style={{ fontWeight: 600 }}>{verifyingSubmission.employee_name} ({verifyingSubmission.employee_email})</div>
-              </div>
-
-              <div>
-                <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)' }}>Checklist:</span>
-                <div style={{ fontWeight: 600 }}>{verifyingSubmission.template_title} ({verifyingSubmission.frequency})</div>
+            <div className="p-5 flex flex-col gap-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-raised p-3.5 rounded-xl border border-solid border-line">
+                <div>
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-muted block">Employee</span>
+                  <div className="font-semibold text-xs sm:text-sm text-ink mt-0.5">{verifyingSubmission.employee_name}</div>
+                  <div className="text-[11px] text-muted truncate">{verifyingSubmission.employee_email}</div>
+                </div>
+                <div>
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-muted block">Checklist</span>
+                  <div className="font-semibold text-xs sm:text-sm text-ink mt-0.5">{verifyingSubmission.template_title}</div>
+                  <div className="text-[11px] text-muted">{verifyingSubmission.frequency}</div>
+                </div>
               </div>
 
               {verifyingSubmission.responses && Object.keys(verifyingSubmission.responses).length > 0 && (
                 <div>
-                  <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)', fontWeight: 600, display: 'block', marginBottom: '0.4rem' }}>
+                  <span className="text-xs text-muted font-semibold block mb-1.5">
                     Item Responses ({Object.keys(verifyingSubmission.responses).length}):
                   </span>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', maxHeight: '180px', overflowY: 'auto', background: 'var(--bg-secondary, #f8fafc)', padding: '0.6rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                  <div className="flex flex-col gap-1 max-h-[180px] overflow-y-auto bg-raised p-2.5 rounded-xl border border-solid border-line">
                     {Object.entries(verifyingSubmission.responses).map(([k, v], idx) => {
                       let displayVal = String(v);
-                      let badgeBg = '#f1f5f9';
-                      let badgeColor = '#334155';
+                      let badgeTone = 'bg-surface text-ink border-line';
 
                       if (v === 'DONE' || v === true || v === 'true' || v === 'WORKING' || v === 'UPDATED' || v === 'COMPLETED' || v === 'YES') {
-                        badgeBg = '#dcfce7';
-                        badgeColor = '#15803d';
+                        badgeTone = 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/25';
                         displayVal = v === 'WORKING' ? '🟢 Working' : v === 'UPDATED' ? '✅ Updated' : v === 'COMPLETED' ? '✅ Completed' : '✅ Done';
                       } else if (v === 'NOT_DONE' || v === false || v === 'false' || v === 'NOT_WORKING' || v === 'NOT_UPDATED' || v === 'NOT_COMPLETED' || v === 'NO') {
-                        badgeBg = '#fee2e2';
-                        badgeColor = '#b91c1c';
+                        badgeTone = 'bg-red-500/12 text-red-700 dark:text-red-400 border-red-500/25';
                         displayVal = v === 'NOT_WORKING' ? '🔴 Not Working' : v === 'NOT_UPDATED' ? '❌ Not Updated' : v === 'NOT_COMPLETED' ? '❌ Not Completed' : '❌ Not Done';
                       }
 
                       return (
-                        <div key={k} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem', padding: '0.25rem 0.4rem', borderBottom: '1px solid #e2e8f0' }}>
-                          <span style={{ color: '#475569' }}>Item #{idx + 1}</span>
-                          <span style={{ background: badgeBg, color: badgeColor, fontWeight: 700, padding: '0.15rem 0.5rem', borderRadius: '6px' }}>
+                        <div key={k} className="flex justify-between items-center text-xs px-2 py-1.5 border-0 border-b border-solid border-line last:border-b-0">
+                          <span className="text-muted font-medium">Item #{idx + 1}</span>
+                          <span className={`font-bold px-2 py-0.5 rounded-md border border-solid ${badgeTone}`}>
                             {displayVal}
                           </span>
                         </div>
@@ -7066,14 +5857,14 @@ export default function ChecklistModule({
               )}
 
               <div>
-                <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)' }}>Employee Submission Notes:</span>
-                <div style={{ background: 'var(--bg-secondary, #f8fafc)', padding: '0.6rem', borderRadius: '6px', fontSize: '0.85rem' }}>
+                <span className="text-xs font-semibold text-muted block mb-1">Employee Submission Notes:</span>
+                <div className="bg-raised border border-solid border-line px-3 py-2 rounded-xl text-xs text-ink">
                   {verifyingSubmission.submission_notes || 'No remarks submitted.'}
                 </div>
               </div>
 
               <div>
-                <label style={{ fontWeight: 600, fontSize: '0.85rem', display: 'block', marginBottom: '0.35rem' }}>
+                <label className="font-semibold text-xs text-ink block mb-1.5">
                   Manager Remarks / Feedback:
                 </label>
                 <textarea
@@ -7081,39 +5872,25 @@ export default function ChecklistModule({
                   rows={2}
                   value={verifyRemarks}
                   onChange={(e) => setVerifyRemarks(e.target.value)}
-                  style={{ padding: '0.55rem', borderRadius: '6px', border: '1px solid #cbd5e1', width: '100%' }}
+                  className="crm-saas-input px-3 py-2 w-full text-xs resize-y"
                 />
               </div>
             </div>
 
-            <div style={{ padding: '1rem 1.5rem', background: 'var(--bg-secondary, #f8fafc)', borderTop: '1px solid var(--border-color, #e2e8f0)', display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+            <div className="px-5 py-3.5 bg-raised border-0 border-t border-solid border-line flex justify-end gap-2.5">
               <button
+                type="button"
                 onClick={() => handleSaveVerification('REVISION_REQUESTED')}
-                style={{
-                  background: '#ef4444',
-                  color: '#fff',
-                  border: 'none',
-                  padding: '0.55rem 1.2rem',
-                  borderRadius: '8px',
-                  cursor: 'pointer',
-                  fontWeight: 600
-                }}
+                className="border-0 bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-xl cursor-pointer text-xs font-semibold transition-colors"
               >
                 Request Revision
               </button>
               <button
+                type="button"
                 onClick={() => handleSaveVerification('APPROVED')}
-                style={{
-                  background: '#22c55e',
-                  color: '#fff',
-                  border: 'none',
-                  padding: '0.55rem 1.5rem',
-                  borderRadius: '8px',
-                  cursor: 'pointer',
-                  fontWeight: 600
-                }}
+                className="border-0 bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2 rounded-xl cursor-pointer text-xs font-semibold shadow-xs transition-colors"
               >
-                Approve & Sign Off
+                Approve &amp; Sign Off
               </button>
             </div>
           </div>

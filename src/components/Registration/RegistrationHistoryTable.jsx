@@ -3,11 +3,13 @@
 import { useMemo, useState } from 'react';
 import { RotateCcw, Trash2, Loader2, X, AlertTriangle } from 'lucide-react';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
-import useTableColumnResize, { ColumnResizer } from '@/utils/tableColumnResize';
+import styles from '@/components/Sales/SalesWorkspace.module.css';
+import { SalesTableHead, tableWidth } from '@/components/Sales/SalesDataTable';
+import useTableColumnResize from '@/utils/tableColumnResize';
 import { restoreArchivedLeadsBatch, permanentlyDeleteArchivedLeadsBatch } from '@/app/actions/leadEngine';
 
 const widths = { select: 44, company: 280, contact: 230, location: 180, status: 220, actor: 180, date: 180, reason: 300, actions: 190 };
-const cell = { padding: '0.75rem 1rem', borderBottom: '1px solid var(--border-light)', overflowWrap: 'anywhere' };
+const cellClass = 'px-4 py-3 border-0 border-b border-solid border-line [overflow-wrap:anywhere] text-ink';
 
 export default function RegistrationHistoryTable({
   view,
@@ -35,7 +37,7 @@ export default function RegistrationHistoryTable({
   const [purgeConfirmText, setPurgeConfirmText] = useState('');
   const [purgeError, setPurgeError] = useState('');
 
-  const resizing = useTableColumnResize(`crm_registration_${view}_widths`, widths);
+  const resizing = useTableColumnResize(`crm_registration_${view}_widths`, widths, { select: 44 });
   const deleted = view === 'deleted';
   const showDeletedControls = deleted && (canRestore || canPermanentDelete);
 
@@ -163,38 +165,26 @@ export default function RegistrationHistoryTable({
           aria-label={`Select ${row.company || row.name || row.id}`}
           checked={selectedIdSet.has(row.id)}
           onChange={() => toggleSelectRow(row.id)}
-          style={{ width: 16, height: 16, cursor: 'pointer' }}
+          className="h-4 w-4 cursor-pointer accent-accent border-0"
         />
       );
     }
-    if (key === 'company') return <><strong>{row.company || row.name || 'Unnamed Lead'}</strong>{row.lead_ref_id && <div>#{row.lead_ref_id}</div>}</>;
-    if (key === 'contact') return <>{row.name || '—'}<div>{row.phone || '—'}</div></>;
+    if (key === 'company') return <><strong className="text-ink">{row.company || row.name || 'Unnamed Lead'}</strong>{row.lead_ref_id && <div className="text-xs text-muted tabular-nums">#{row.lead_ref_id}</div>}</>;
+    if (key === 'contact') return <>{row.name || '—'}<div className="text-xs text-muted tabular-nums">{row.phone || '—'}</div></>;
     if (key === 'location') return [row.city_name, row.state_name].filter(Boolean).join(', ') || '—';
     if (key === 'status') return row.status || '—';
     if (key === 'reason') return row.registration_delete_reason || '—';
     if (key === 'actor') return (deleted ? row.registration_deleted_by : row.registration_submitted_by) || '—';
     if (key === 'actions') {
       return (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+        <div className="flex flex-wrap items-center gap-1.5">
           {canRestore && (
             <button
               type="button"
               disabled={actionBusy}
               onClick={() => handleRestore([row.id])}
               title="Restore lead"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.25rem',
-                padding: '0.28rem 0.55rem',
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                borderRadius: 6,
-                border: '1px solid #059669',
-                background: 'var(--bg-surface)',
-                color: '#047857',
-                cursor: actionBusy ? 'not-allowed' : 'pointer'
-              }}
+              className={`inline-flex items-center gap-1 rounded-md border border-solid border-emerald-500/40 bg-emerald-500/10 px-2 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300 transition-colors hover:bg-emerald-500/20 ${actionBusy ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
             >
               <RotateCcw size={13} /> Restore
             </button>
@@ -205,19 +195,7 @@ export default function RegistrationHistoryTable({
               disabled={actionBusy}
               onClick={() => openPurgeModal([row.id])}
               title="Delete permanently"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.25rem',
-                padding: '0.28rem 0.55rem',
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                borderRadius: 6,
-                border: '1px solid #dc2626',
-                background: '#dc2626',
-                color: '#ffffff',
-                cursor: actionBusy ? 'not-allowed' : 'pointer'
-              }}
+              className={`inline-flex items-center gap-1 rounded-md border border-solid border-red-600 bg-red-600 px-2 py-1 text-xs font-semibold text-white transition-colors hover:bg-red-700 ${actionBusy ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
             >
               <Trash2 size={13} /> Delete
             </button>
@@ -226,16 +204,16 @@ export default function RegistrationHistoryTable({
       );
     }
     const date = deleted ? row.registration_deleted_at : row.registration_submitted_at;
-    return date ? new Date(date).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'short', timeStyle: 'short' }) : '—';
+    return <span className="tabular-nums">{date ? new Date(date).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'short', timeStyle: 'short' }) : '—'}</span>;
   };
 
   return <div>
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '0.85rem' }}>
-      <h3 style={{ margin: 0 }}>{deleted ? 'Lead Deleted' : 'Lead Submitted'} ({rows.length})</h3>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+    <div className={styles.toolbar}>
+      <h3 className="m-0 text-ink tabular-nums">{deleted ? 'Lead Deleted' : 'Lead Submitted'} ({rows.length})</h3>
+      <div className="flex flex-wrap items-center gap-2">
         {showDeletedControls && validSelectedIds.length > 0 && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', padding: '0.3rem 0.6rem', borderRadius: 8, border: '1px solid var(--border-light)', background: 'var(--bg-primary)' }}>
-            <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-solid border-line bg-raised px-2.5 py-1">
+            <span className="text-[0.8rem] font-semibold text-ink tabular-nums">
               {validSelectedIds.length} selected
             </span>
             {canRestore && (
@@ -243,19 +221,7 @@ export default function RegistrationHistoryTable({
                 type="button"
                 disabled={actionBusy}
                 onClick={() => handleRestore(validSelectedIds)}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.3rem',
-                  padding: '0.32rem 0.65rem',
-                  fontSize: '0.78rem',
-                  fontWeight: 600,
-                  borderRadius: 6,
-                  border: 'none',
-                  background: '#059669',
-                  color: '#ffffff',
-                  cursor: actionBusy ? 'not-allowed' : 'pointer'
-                }}
+                className={`inline-flex items-center gap-1 rounded-md border-0 bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white tabular-nums transition-colors hover:bg-emerald-700 ${actionBusy ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
               >
                 {actionBusy ? <Loader2 size={13} className="animate-spin" /> : <RotateCcw size={13} />}
                 Restore ({validSelectedIds.length})
@@ -266,19 +232,7 @@ export default function RegistrationHistoryTable({
                 type="button"
                 disabled={actionBusy}
                 onClick={() => openPurgeModal(validSelectedIds)}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.3rem',
-                  padding: '0.32rem 0.65rem',
-                  fontSize: '0.78rem',
-                  fontWeight: 600,
-                  borderRadius: 6,
-                  border: 'none',
-                  background: '#dc2626',
-                  color: '#ffffff',
-                  cursor: actionBusy ? 'not-allowed' : 'pointer'
-                }}
+                className={`inline-flex items-center gap-1 rounded-md border-0 bg-red-600 px-2.5 py-1 text-xs font-semibold text-white tabular-nums transition-colors hover:bg-red-700 ${actionBusy ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
               >
                 <Trash2 size={13} /> Delete Permanently ({validSelectedIds.length})
               </button>
@@ -287,63 +241,45 @@ export default function RegistrationHistoryTable({
               type="button"
               disabled={actionBusy}
               onClick={() => setSelectedIds([])}
-              style={{
-                padding: '0.3rem 0.5rem',
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                borderRadius: 6,
-                border: '1px solid var(--border-light)',
-                background: 'var(--bg-surface)',
-                color: 'var(--text-secondary)',
-                cursor: 'pointer'
-              }}
+              className="crm-saas-btn-secondary cursor-pointer px-2 py-1 text-xs font-semibold"
             >
               Clear
             </button>
           </div>
         )}
-        <input aria-label="Search registration history" placeholder="Search name, phone, lead number..." value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} style={{ padding: '0.5rem', border: '1px solid var(--border-light)', borderRadius: 6, background: 'var(--bg-surface)', color: 'var(--text-primary)' }} />
+        <input aria-label="Search registration history" placeholder="Search name, phone, lead number..." value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} className="crm-saas-input px-2.5 py-1.5 text-sm" />
       </div>
     </div>
 
     {actionMessage && (
       <div
         role={actionMessage.type === 'error' ? 'alert' : 'status'}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '0.75rem',
-          padding: '0.55rem 0.8rem',
-          marginBottom: '0.75rem',
-          borderRadius: 8,
-          fontSize: '0.84rem',
-          fontWeight: 600,
-          border: `1px solid ${actionMessage.type === 'error' ? '#fca5a5' : '#6ee7b7'}`,
-          backgroundColor: actionMessage.type === 'error' ? '#fef2f2' : '#ecfdf5',
-          color: actionMessage.type === 'error' ? '#991b1b' : '#065f46'
-        }}
+        className={`mb-3 flex items-center justify-between gap-3 rounded-lg border border-solid px-3 py-2 text-[0.84rem] font-semibold ${
+          actionMessage.type === 'error'
+            ? 'border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300'
+            : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+        }`}
       >
         <span>{actionMessage.text}</span>
-        <button type="button" onClick={() => setActionMessage(null)} aria-label="Dismiss message" style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', padding: 2 }}>
+        <button type="button" onClick={() => setActionMessage(null)} aria-label="Dismiss message" className="cursor-pointer border-0 bg-transparent p-0.5 text-current hover:opacity-75">
           <X size={15} />
         </button>
       </div>
     )}
 
     {showDeletedControls && isAllPageSelected && filtered.length > visible.length && (
-      <div style={{ padding: '0.5rem 1rem', marginBottom: '0.5rem', borderRadius: 8, border: '1px solid var(--border-light)', background: 'var(--th-filtered-bg, var(--bg-primary))', textAlign: 'center', fontSize: '0.84rem', color: 'var(--text-primary)' }}>
+      <div className="mb-2 rounded-lg border border-solid border-accent/30 bg-accent/10 px-4 py-2 text-center text-[0.84rem] text-ink">
         {isAllFilteredSelected ? (
           <span>
-            All <strong>{filtered.length}</strong> deleted leads matching current search are selected.{' '}
-            <button type="button" onClick={() => setSelectedIds([])} style={{ background: 'transparent', border: 'none', color: 'var(--accent-color, #2563eb)', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}>
+            All <strong className="tabular-nums">{filtered.length}</strong> deleted leads matching current search are selected.{' '}
+            <button type="button" onClick={() => setSelectedIds([])} className="cursor-pointer border-0 bg-transparent font-bold text-accent underline hover:opacity-80">
               Clear selection
             </button>
           </span>
         ) : (
           <span>
-            All <strong>{visible.length}</strong> deleted leads on this page are selected.{' '}
-            <button type="button" onClick={selectAllFiltered} style={{ background: 'transparent', border: 'none', color: 'var(--accent-color, #2563eb)', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}>
+            All <strong className="tabular-nums">{visible.length}</strong> deleted leads on this page are selected.{' '}
+            <button type="button" onClick={selectAllFiltered} className="cursor-pointer border-0 bg-transparent font-bold text-accent underline hover:opacity-80">
               Select all {filtered.length} matching deleted leads
             </button>
           </span>
@@ -351,64 +287,39 @@ export default function RegistrationHistoryTable({
       </div>
     )}
 
-    {error && <p role="alert">{error} <button type="button" onClick={onRetry}>Retry</button></p>}
-    {loading && <p role="status">Updating records…</p>}
-    <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 350px)', minHeight: 380, border: '1px solid var(--border-light)', borderRadius: 8 }}>
-      <table style={{ tableLayout: 'fixed', borderCollapse: 'separate', borderSpacing: 0, width: columns.reduce((sum, [key]) => sum + (resizing.colWidths[key] || widths[key] || 150), 0), minWidth: '100%', textAlign: 'left', fontSize: '0.88rem' }}>
-        <thead style={{ position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface)' }}><tr>{columns.map(([key, label]) => <th key={key} style={{ ...cell, position: 'sticky', top: 0, zIndex: 10, width: resizing.colWidths[key] || widths[key] || 150, backgroundColor: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-          {key === 'select' ? (
+    {error && <p role="alert" className="m-0 mb-2 text-sm text-red-600 dark:text-red-400">{error} <button type="button" onClick={onRetry} className="crm-saas-btn-secondary cursor-pointer px-2 py-1 text-xs">Retry</button></p>}
+    {loading && <p role="status" className="m-0 mb-2 text-sm text-muted">Updating records…</p>}
+    <div className={`${styles.viewport} max-h-[max(16rem,calc(100dvh-350px))]`}>
+      <table data-column-resize-managed="true" className="w-full table-fixed border-collapse" style={{ minWidth: tableWidth(columns, resizing.colWidths) }}>
+        <SalesTableHead columns={columns} resize={resizing} minimums={{ select: 44 }}
+          renderLabel={(key, label) => key === 'select' ? (
             <input
               type="checkbox"
               aria-label="Select all deleted leads on this page"
               checked={isAllPageSelected}
               onChange={toggleSelectPage}
-              style={{ width: 16, height: 16, cursor: 'pointer' }}
+              className="h-4 w-4 cursor-pointer accent-accent border-0"
             />
-          ) : (
-            <>
-              {label}
-              <ColumnResizer colKey={key} isResizing={resizing.resizingCol === key} onResizeStart={resizing.handleResizeStart} onReset={resizing.resetColWidth} />
-            </>
-          )}
-        </th>)}</tr></thead>
-        <tbody>{visible.map(row => <tr key={row.id}>{columns.map(([key]) => <td key={key} style={cell}>{value(row, key)}</td>)}</tr>)}</tbody>
+          ) : label}
+        />
+        <tbody>{visible.map(row => <tr key={row.id} className="transition-colors hover:bg-raised">{columns.map(([key]) => <td key={key} className={cellClass}>{value(row, key)}</td>)}</tr>)}</tbody>
       </table>
-      {filtered.length === 0 && <p style={{ padding: '2rem', textAlign: 'center' }}>No {deleted ? 'deleted' : 'submitted'} leads found.</p>}
+      {filtered.length === 0 && <p className="m-0 p-8 text-center text-muted">No {deleted ? 'deleted' : 'submitted'} leads found.</p>}
     </div>
     <StandardTablePagination currentPage={safePage} totalRecords={filtered.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={size => { setPageSize(size); setPage(1); }} />
 
     {purgeTargetIds.length > 0 && (
-      <div
+      <div className={`crm-saas-modal-backdrop z-[9999] ${styles.backdrop}`}
         role="dialog"
         aria-modal="true"
         aria-label="Permanently delete archived leads"
-        style={{
-          position: 'fixed',
-          inset: 0,
-          zIndex: 9999,
-          backgroundColor: 'rgba(15, 23, 42, 0.58)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '1rem'
-        }}
         onClick={() => { if (!actionBusy) setPurgeTargetIds([]); }}
       >
-        <div
+        <div className={`crm-saas-modal w-full max-w-[460px] p-5 ${styles.dialog}`}
           onClick={(e) => e.stopPropagation()}
-          style={{
-            width: '100%',
-            maxWidth: '460px',
-            backgroundColor: 'var(--bg-surface, #ffffff)',
-            color: 'var(--text-primary, #0f172a)',
-            border: '1px solid var(--border-light, #e2e8f0)',
-            borderRadius: '12px',
-            padding: '1.25rem',
-            boxShadow: '0 20px 50px rgba(0, 0, 0, 0.25)'
-          }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', marginBottom: '0.5rem' }}>
-            <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#dc2626', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+          <div className="mb-2 flex items-center justify-between gap-3">
+            <h3 className="m-0 flex items-center gap-1.5 text-[1.05rem] font-bold text-red-600 dark:text-red-400 tabular-nums">
               <AlertTriangle size={18} /> Delete Permanently ({purgeTargetIds.length})
             </h3>
             <button
@@ -416,15 +327,15 @@ export default function RegistrationHistoryTable({
               disabled={actionBusy}
               onClick={() => setPurgeTargetIds([])}
               aria-label="Close permanent delete dialog"
-              style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)', cursor: actionBusy ? 'not-allowed' : 'pointer', padding: '0.2rem' }}
+              className={`border-0 bg-transparent p-1 text-muted hover:text-ink ${actionBusy ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
             >
               <X size={18} />
             </button>
           </div>
-          <p style={{ margin: '0 0 0.85rem 0', fontSize: '0.85rem', color: 'var(--text-secondary, #475569)', lineHeight: 1.45 }}>
-            This will permanently delete <strong>{purgeTargetIds.length}</strong> archived lead{purgeTargetIds.length > 1 ? 's' : ''} and their notes from the database. An audit log snapshot will be saved, but <strong>this action cannot be undone</strong>.
+          <p className="m-0 mb-3.5 text-[0.85rem] leading-[1.45] text-muted">
+            This will permanently delete <strong className="tabular-nums text-ink">{purgeTargetIds.length}</strong> archived lead{purgeTargetIds.length > 1 ? 's' : ''} and their notes from the database. An audit log snapshot will be saved, but <strong className="text-ink">this action cannot be undone</strong>.
           </p>
-          <label htmlFor="purge-confirm-input" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '0.35rem', color: 'var(--text-primary, #0f172a)' }}>
+          <label htmlFor="purge-confirm-input" className="mb-1.5 block text-[0.8rem] font-semibold text-ink">
             Type <strong>DELETE</strong> to confirm
           </label>
           <input
@@ -435,38 +346,19 @@ export default function RegistrationHistoryTable({
             value={purgeConfirmText}
             onChange={(e) => { setPurgeConfirmText(e.target.value); if (purgeError) setPurgeError(''); }}
             placeholder="DELETE"
-            style={{
-              width: '100%',
-              boxSizing: 'border-box',
-              padding: '0.55rem 0.75rem',
-              borderRadius: 8,
-              border: '1px solid var(--border-light, #cbd5e1)',
-              backgroundColor: 'var(--bg-primary, #f8fafc)',
-              color: 'var(--text-primary, #0f172a)',
-              fontSize: '0.88rem',
-              fontWeight: 600
-            }}
+            className="crm-saas-input box-border w-full bg-raised px-3 py-2 text-[0.88rem] font-semibold"
           />
           {purgeError && (
-            <p role="alert" style={{ margin: '0.5rem 0 0 0', fontSize: '0.8rem', color: '#dc2626', fontWeight: 600 }}>
+            <p role="alert" className="m-0 mt-2 text-[0.8rem] font-semibold text-red-600 dark:text-red-400">
               {purgeError}
             </p>
           )}
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '1rem' }}>
+          <div className="mt-4 flex justify-end gap-2">
             <button
               type="button"
               disabled={actionBusy}
               onClick={() => setPurgeTargetIds([])}
-              style={{
-                padding: '0.5rem 0.9rem',
-                borderRadius: 8,
-                border: '1px solid var(--border-light, #cbd5e1)',
-                backgroundColor: 'var(--bg-surface, #ffffff)',
-                color: 'var(--text-primary, #0f172a)',
-                fontSize: '0.82rem',
-                fontWeight: 600,
-                cursor: actionBusy ? 'not-allowed' : 'pointer'
-              }}
+              className={`crm-saas-btn-secondary px-3.5 py-2 text-[0.82rem] font-semibold ${actionBusy ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
             >
               Cancel
             </button>
@@ -474,19 +366,11 @@ export default function RegistrationHistoryTable({
               type="button"
               disabled={actionBusy || purgeConfirmText.trim().toUpperCase() !== 'DELETE'}
               onClick={confirmPermanentDelete}
-              style={{
-                padding: '0.5rem 0.95rem',
-                borderRadius: 8,
-                border: 'none',
-                backgroundColor: actionBusy || purgeConfirmText.trim().toUpperCase() !== 'DELETE' ? '#fca5a5' : '#b91c1c',
-                color: '#ffffff',
-                fontSize: '0.82rem',
-                fontWeight: 700,
-                cursor: actionBusy || purgeConfirmText.trim().toUpperCase() !== 'DELETE' ? 'not-allowed' : 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.35rem'
-              }}
+              className={`inline-flex items-center gap-1.5 rounded-lg border-0 px-4 py-2 text-[0.82rem] font-bold text-white tabular-nums transition-colors ${
+                actionBusy || purgeConfirmText.trim().toUpperCase() !== 'DELETE'
+                  ? 'cursor-not-allowed bg-red-400/70'
+                  : 'cursor-pointer bg-red-700 hover:bg-red-800'
+              }`}
             >
               {actionBusy ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
               {actionBusy ? 'Deleting...' : `Delete Forever (${purgeTargetIds.length})`}

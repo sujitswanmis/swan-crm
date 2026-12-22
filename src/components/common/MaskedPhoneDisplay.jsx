@@ -112,7 +112,7 @@ export default function MaskedPhoneDisplay({
   }, [phone]);
 
   if (!singleNumber) {
-    return <span style={{ color: 'var(--text-secondary)', fontSize: size === 'sm' ? '0.74rem' : '0.82rem' }}>-</span>;
+    return <span className={`text-muted tabular-nums ${size === 'sm' ? 'text-[0.74rem]' : 'text-[0.82rem]'}`}>-</span>;
   }
 
   // Clean digits
@@ -173,69 +173,34 @@ export default function MaskedPhoneDisplay({
   };
 
   const isSmall = size === 'sm';
-  const iconBtnSize = isSmall ? '20px' : '22px';
-  const fontSize = isSmall ? '0.74rem' : '0.82rem';
+  const btnSizeClass = isSmall ? 'h-5 w-5' : 'h-[22px] w-[22px]';
+  const textSizeClass = isSmall ? 'text-[0.74rem]' : 'text-[0.82rem]';
+  const hasCustomTextColor = Boolean(textColor && textColor !== 'var(--text-primary)');
 
   return (
     <div
-      className={className}
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md ${
+        showBorder ? 'border border-solid border-line bg-raised px-1.5 py-0.5' : 'border-0 bg-transparent p-0'
+      } ${className}`.trim()}
       onClick={e => e.stopPropagation()}
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: '4px',
-        whiteSpace: 'nowrap',
-        backgroundColor: showBorder ? 'var(--bg-primary, rgba(255,255,255,0.03))' : 'transparent',
-        border: showBorder ? '1px solid var(--border-light, rgba(255,255,255,0.1))' : 'none',
-        padding: showBorder ? '0.15rem 0.35rem' : 0,
-        borderRadius: '6px',
-        ...style
-      }}
+      style={style}
     >
       {/* 1. Calling Icon */}
       <button
         type="button"
         onClick={handleCall}
         title={`Call ${isRevealed ? singleNumber : maskedText} via Softphone`}
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          width: iconBtnSize,
-          height: iconBtnSize,
-          borderRadius: '5px',
-          border: '1px solid #10b981',
-          background: 'rgba(16, 185, 129, 0.12)',
-          color: '#10b981',
-          cursor: 'pointer',
-          padding: 0,
-          flexShrink: 0,
-          transition: 'all 0.15s ease'
-        }}
-        onMouseEnter={e => {
-          e.currentTarget.style.background = '#10b981';
-          e.currentTarget.style.color = '#ffffff';
-          e.currentTarget.style.transform = 'scale(1.08)';
-        }}
-        onMouseLeave={e => {
-          e.currentTarget.style.background = 'rgba(16, 185, 129, 0.12)';
-          e.currentTarget.style.color = '#10b981';
-          e.currentTarget.style.transform = 'scale(1)';
-        }}
+        className={`inline-flex shrink-0 items-center justify-center rounded-[5px] border border-solid border-emerald-500 bg-emerald-500/12 p-0 text-emerald-500 transition-all duration-150 hover:scale-[1.08] hover:bg-emerald-500 hover:text-white active:scale-95 cursor-pointer ${btnSizeClass}`}
       >
         <Phone size={isSmall ? 10 : 11} strokeWidth={2.5} />
       </button>
 
       {/* 2. Number display (xxxxxx4578 or full number) */}
       <span
-        style={{
-          fontFamily: 'monospace',
-          fontSize: fontSize,
-          fontWeight: 600,
-          color: isRevealed ? textColor : 'var(--text-secondary, #94a3b8)',
-          letterSpacing: isRevealed ? 'normal' : '0.3px',
-          userSelect: 'all'
-        }}
+        className={`font-mono font-semibold tabular-nums select-all ${textSizeClass} ${
+          isRevealed ? 'text-ink tracking-normal' : 'text-muted tracking-[0.3px]'
+        }`}
+        style={isRevealed && hasCustomTextColor ? { color: textColor } : undefined}
         title={isRevealed ? singleNumber : 'Click eye icon to reveal full number'}
       >
         {displayText}
@@ -246,33 +211,11 @@ export default function MaskedPhoneDisplay({
         type="button"
         onClick={handleToggleReveal}
         title={isRevealed ? "Hide number" : "Show full number"}
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          width: iconBtnSize,
-          height: iconBtnSize,
-          borderRadius: '4px',
-          border: isRevealed ? '1px solid rgba(56, 189, 248, 0.4)' : '1px solid transparent',
-          background: isRevealed ? 'rgba(56, 189, 248, 0.16)' : 'transparent',
-          color: isRevealed ? '#38bdf8' : 'var(--text-secondary, #94a3b8)',
-          cursor: 'pointer',
-          padding: 0,
-          flexShrink: 0,
-          transition: 'all 0.15s ease'
-        }}
-        onMouseEnter={e => {
-          if (!isRevealed) {
-            e.currentTarget.style.background = 'rgba(255,255,255,0.08)';
-            e.currentTarget.style.color = '#38bdf8';
-          }
-        }}
-        onMouseLeave={e => {
-          if (!isRevealed) {
-            e.currentTarget.style.background = 'transparent';
-            e.currentTarget.style.color = 'var(--text-secondary, #94a3b8)';
-          }
-        }}
+        className={`inline-flex shrink-0 items-center justify-center rounded border border-solid p-0 transition-all duration-150 cursor-pointer ${btnSizeClass} ${
+          isRevealed
+            ? 'border-sky-400/45 bg-sky-500/15 text-sky-500'
+            : 'border-transparent bg-transparent text-muted hover:bg-sky-500/12 hover:text-sky-500'
+        }`}
       >
         {isRevealed ? <EyeOff size={isSmall ? 11 : 12} /> : <Eye size={isSmall ? 11 : 12} />}
       </button>
@@ -282,33 +225,11 @@ export default function MaskedPhoneDisplay({
         type="button"
         onClick={handleCopy}
         title={copied ? "Copied to clipboard!" : "Copy full number"}
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          width: iconBtnSize,
-          height: iconBtnSize,
-          borderRadius: '4px',
-          border: copied ? '1px solid rgba(16, 185, 129, 0.5)' : '1px solid transparent',
-          background: copied ? 'rgba(16, 185, 129, 0.2)' : 'transparent',
-          color: copied ? '#10b981' : 'var(--text-secondary, #94a3b8)',
-          cursor: 'pointer',
-          padding: 0,
-          flexShrink: 0,
-          transition: 'all 0.15s ease'
-        }}
-        onMouseEnter={e => {
-          if (!copied) {
-            e.currentTarget.style.background = 'rgba(255,255,255,0.08)';
-            e.currentTarget.style.color = '#10b981';
-          }
-        }}
-        onMouseLeave={e => {
-          if (!copied) {
-            e.currentTarget.style.background = 'transparent';
-            e.currentTarget.style.color = 'var(--text-secondary, #94a3b8)';
-          }
-        }}
+        className={`inline-flex shrink-0 items-center justify-center rounded border border-solid p-0 transition-all duration-150 cursor-pointer ${btnSizeClass} ${
+          copied
+            ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-500'
+            : 'border-transparent bg-transparent text-muted hover:bg-emerald-500/12 hover:text-emerald-500'
+        }`}
       >
         {copied ? <Check size={isSmall ? 10 : 11} strokeWidth={3} /> : <Copy size={isSmall ? 10 : 11} />}
       </button>

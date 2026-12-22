@@ -50,10 +50,10 @@ function resolveDisplayCallUuid(call) {
 function CopyCallUuidChip({ uuid, fallback = '—' }) {
   const [copied, setCopied] = useState(false);
   const val = String(uuid || '').trim();
-  if (!val) return <span className="text-muted text-[11px]">{fallback}</span>;
+  if (!val) return <span className="text-view-muted text-[11px]">{fallback}</span>;
   const shortVal = val.length > 16 ? `${val.slice(0, 8)}...${val.slice(-4)}` : val;
   return (
-    <span className="inline-flex items-center gap-1 font-mono text-[11px] bg-canvas border border-line rounded px-1.5 py-0.5 max-w-[165px]" title={val}>
+    <span className="inline-flex items-center gap-1 font-mono text-[11px] bg-view-canvas border border-solid border-view-border rounded-md px-1.5 py-0.5 max-w-[165px] tabular-nums" title={val}>
       <span className="truncate select-all">{shortVal}</span>
       <button
         type="button"
@@ -65,9 +65,9 @@ function CopyCallUuidChip({ uuid, fallback = '—' }) {
           }).catch(() => {});
         }}
         title={`Copy Call UUID (${val})`}
-        className="bg-transparent border-none p-0 text-muted hover:text-ink cursor-pointer inline-flex items-center shrink-0"
+        className="bg-transparent border-0 p-0 text-view-muted hover:text-view-text cursor-pointer inline-flex items-center shrink-0"
       >
-        {copied ? <Check size={11} className="text-emerald-600" /> : <Copy size={11} />}
+        {copied ? <Check size={11} className="text-emerald-600 dark:text-emerald-400" /> : <Copy size={11} />}
       </button>
     </span>
   );
@@ -99,16 +99,16 @@ function renderLiveTranscript(transcript, emptyText = 'Waiting for conversation 
         return (
           <div
             key={idx}
-            className={`px-2.5 py-1.5 rounded-lg text-xs leading-relaxed ${
+            className={`px-2.5 py-1.5 rounded-lg text-xs leading-relaxed border border-solid ${
               isAi
-                ? 'bg-indigo-50/80 border border-indigo-200/70 text-slate-900'
+                ? 'bg-indigo-500/12 border-indigo-500/25 text-view-text'
                 : isCaller
-                  ? 'bg-emerald-50/80 border border-emerald-200/70 text-slate-900'
-                  : 'bg-surface border border-line text-ink'
+                  ? 'bg-emerald-500/12 border-emerald-500/25 text-view-text'
+                  : 'bg-view-surface border-view-border text-view-text'
             }`}
           >
-            {isAi && <span className="font-bold text-indigo-700 mr-1.5">AI:</span>}
-            {isCaller && <span className="font-bold text-emerald-700 mr-1.5">Caller:</span>}
+            {isAi && <span className="font-bold text-indigo-700 dark:text-indigo-400 mr-1.5">AI:</span>}
+            {isCaller && <span className="font-bold text-emerald-700 dark:text-emerald-400 mr-1.5">Caller:</span>}
             <span>{cleanBody}</span>
           </div>
         );
@@ -140,11 +140,11 @@ function CostSplitInline({ breakdown }) {
   const plivo = Number(breakdown.plivoUsd) || 0;
   if (llm <= 0 && tts <= 0 && plivo <= 0) return null;
   return (
-    <div className="flex flex-wrap gap-1 mt-0.5 text-[10px] leading-tight text-muted">
-      {breakdown.noAiUsage && plivo > 0 && <span className="px-1 rounded bg-slate-100 text-slate-600">No AI</span>}
-      {llm > 0 && <span className="px-1 rounded bg-indigo-50 text-indigo-700">AI {formatCompactInr(llm)}</span>}
-      {tts > 0 && <span className="px-1 rounded bg-purple-50 text-purple-700">TTS {formatCompactInr(tts)}</span>}
-      {plivo > 0 && <span className="px-1 rounded bg-emerald-50 text-emerald-700">Plivo {formatCompactInr(plivo)}</span>}
+    <div className="flex flex-wrap gap-1 mt-0.5 text-[10px] leading-tight text-view-muted tabular-nums">
+      {breakdown.noAiUsage && plivo > 0 && <span className="px-1.5 py-0.5 rounded bg-raised text-muted border border-solid border-line">No AI</span>}
+      {llm > 0 && <span className="px-1.5 py-0.5 rounded bg-indigo-500/12 text-indigo-700 dark:text-indigo-400 border border-solid border-indigo-500/25">AI {formatCompactInr(llm)}</span>}
+      {tts > 0 && <span className="px-1.5 py-0.5 rounded bg-purple-500/12 text-purple-700 dark:text-purple-400 border border-solid border-purple-500/25">TTS {formatCompactInr(tts)}</span>}
+      {plivo > 0 && <span className="px-1.5 py-0.5 rounded bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-solid border-emerald-500/25">Plivo {formatCompactInr(plivo)}</span>}
       {breakdown.legacyEstimated && <span title="Pre-fix estimate before exact token/CDR split">(est)</span>}
     </div>
   );
@@ -202,15 +202,8 @@ const USAGE_COST_MIN_WIDTHS = {
 
 const HISTORY_FIXED_COLUMNS = ['time', 'direction', 'duration', 'status', 'rag', 'actions'];
 const USAGE_FIXED_COLUMNS = ['time', 'total'];
-const TABLE_VIEWPORT_CLASS = 'min-w-0 max-w-full max-h-[66vh] overflow-auto rounded-xl border bg-canvas';
-const tableViewportStyle = { borderColor: 'var(--spc-view-border)', scrollbarGutter: 'stable' };
-const stickyHeaderStyle = {
-  position: 'sticky',
-  top: 0,
-  zIndex: 10,
-  backgroundColor: 'var(--spc-view-surface, var(--bg-surface))',
-  boxShadow: 'inset 0 -1px 0 var(--spc-view-border, var(--border-light))',
-};
+const TABLE_VIEWPORT_CLASS = 'min-w-0 max-w-full max-h-[66vh] overflow-auto rounded-xl border border-solid border-view-border bg-view-canvas [scrollbar-gutter:stable]';
+const STICKY_HEADER_CLASS = 'sticky top-0 z-10 bg-view-surface shadow-[inset_0_-1px_0_var(--spc-view-border)]';
 
 function readSavedColumnWidths(storageKey, defaults, minimums) {
   try {
@@ -292,23 +285,12 @@ function AiTableColumns({ layout }) {
   );
 }
 
-function getColCellStyle({ stickyLeft = false, wrapText = true, align = 'left' } = {}) {
-  return {
-    whiteSpace: wrapText ? 'normal' : 'nowrap',
-    overflowWrap: wrapText ? 'anywhere' : 'normal',
-    wordBreak: wrapText ? 'break-word' : 'normal',
-    ...(wrapText ? {} : { overflow: 'hidden', textOverflow: 'ellipsis' }),
-    ...(stickyLeft
-      ? {
-          position: 'sticky',
-          left: 0,
-          zIndex: 20,
-          backgroundColor: 'var(--spc-view-surface)',
-          boxShadow: '2px 0 5px -2px rgba(0, 0, 0, 0.08)',
-        }
-      : {}),
-    ...(align !== 'left' ? { textAlign: align } : {}),
-  };
+function getColCellClass({ stickyLeft = false, wrapText = true, align = 'left' } = {}) {
+  return [
+    wrapText ? 'whitespace-normal [overflow-wrap:anywhere] break-words' : 'whitespace-nowrap overflow-hidden text-ellipsis',
+    stickyLeft ? 'sticky left-0 z-20 bg-view-surface shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)]' : '',
+    align === 'center' ? 'text-center' : align === 'right' ? 'text-right' : '',
+  ].filter(Boolean).join(' ');
 }
 
 function AiResizableTh({ colKey, label, layout, stickyLeft = false, alignRight = false }) {
@@ -327,11 +309,11 @@ function AiResizableTh({ colKey, label, layout, stickyLeft = false, alignRight =
     <th
       scope="col"
       data-column-key={colKey}
-      style={{
-        ...stickyHeaderStyle,
-        ...(stickyLeft ? { left: 0, zIndex: 30, boxShadow: 'inset 0 -1px 0 var(--spc-view-border), 2px 0 5px -2px rgba(0, 0, 0, 0.1)' } : {}),
-      }}
-      className={`py-2.5 px-3 font-semibold select-none ${alignRight ? 'text-right' : 'text-left'}`}
+      className={`sticky top-0 bg-view-surface py-2.5 px-3 font-semibold select-none text-view-muted ${
+        stickyLeft
+          ? 'left-0 z-30 shadow-[inset_0_-1px_0_var(--spc-view-border),2px_0_5px_-2px_rgba(0,0,0,0.1)]'
+          : 'z-10 shadow-[inset_0_-1px_0_var(--spc-view-border)]'
+      } ${alignRight ? 'text-right' : 'text-left'}`}
     >
       <div className="pr-2 leading-tight">{label}</div>
       <span
@@ -372,8 +354,7 @@ function AiResizableTh({ colKey, label, layout, stickyLeft = false, alignRight =
         }}
       >
         <span
-          className="h-2/3 w-0.5 rounded-full"
-          style={{ backgroundColor: resizing ? 'var(--spc-view-action)' : 'var(--spc-view-border, #cbd5e1)' }}
+          className={`h-2/3 w-0.5 rounded-full transition-colors ${resizing ? 'bg-accent' : 'bg-view-border'}`}
         />
       </span>
     </th>
@@ -386,8 +367,11 @@ function AiTableToolbarControls({ wrapText, onToggleWrap, freezeFirstCol, onTogg
       <button
         type="button"
         onClick={onToggleWrap}
-        style={wrapText ? { background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)', borderColor: 'var(--spc-view-info)' } : { borderColor: 'var(--spc-view-border)' }}
-        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
+        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-solid text-xs font-semibold cursor-pointer transition ${
+          wrapText
+            ? 'bg-accent/12 text-view-accent border-accent/35'
+            : 'bg-view-canvas text-view-text border-view-border hover:bg-view-raised'
+        }`}
         title="Toggle multi-line text wrapping inside columns"
       >
         <WrapText size={13} />
@@ -396,8 +380,11 @@ function AiTableToolbarControls({ wrapText, onToggleWrap, freezeFirstCol, onTogg
       <button
         type="button"
         onClick={onToggleFreeze}
-        style={freezeFirstCol ? { background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)', borderColor: 'var(--spc-view-info)' } : { borderColor: 'var(--spc-view-border)' }}
-        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
+        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-solid text-xs font-semibold cursor-pointer transition ${
+          freezeFirstCol
+            ? 'bg-accent/12 text-view-accent border-accent/35'
+            : 'bg-view-canvas text-view-text border-view-border hover:bg-view-raised'
+        }`}
         title="Freeze top column names & first column while scrolling"
       >
         <Pin size={13} />
@@ -406,8 +393,7 @@ function AiTableToolbarControls({ wrapText, onToggleWrap, freezeFirstCol, onTogg
       <button
         type="button"
         onClick={onResetWidths}
-        style={{ borderColor: 'var(--spc-view-border)' }}
-        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
+        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-solid border-view-border bg-view-canvas text-view-text hover:bg-view-raised text-xs font-semibold cursor-pointer transition"
         title="Reset column widths to default (or double-click column divider)"
       >
         <RotateCcw size={12} />
@@ -569,8 +555,7 @@ function CallRecordingPlayer({ call, tenantId, activePlayingId, onActivatePlay, 
         type="button"
         onClick={handleProbe}
         disabled={checking}
-        style={{ borderColor: 'var(--spc-view-border)' }}
-        className="inline-flex items-center gap-1 px-2 py-1 rounded border bg-canvas text-[11px] font-medium text-ink cursor-pointer hover:opacity-85 disabled:opacity-60"
+        className="crm-saas-btn-secondary border border-solid border-view-border inline-flex items-center gap-1 px-2.5 py-1 text-[11px] cursor-pointer disabled:opacity-60"
         title="Check Plivo for call recording"
       >
         {checking ? <Loader2 size={11} className="animate-spin" /> : <Volume2 size={11} />}
@@ -582,7 +567,7 @@ function CallRecordingPlayer({ call, tenantId, activePlayingId, onActivatePlay, 
   const sliderMax = Math.max(1, Number.isFinite(duration) && duration > 0 ? duration : 1);
 
   return (
-    <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border border-line bg-canvas min-w-[265px] max-w-[320px]">
+    <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded-xl border border-solid border-view-border bg-view-canvas min-w-[265px] max-w-[320px]">
       <audio
         ref={audioRef}
         preload="none"
@@ -606,8 +591,7 @@ function CallRecordingPlayer({ call, tenantId, activePlayingId, onActivatePlay, 
         type="button"
         onClick={togglePlay}
         title={playing ? 'Pause Recording' : 'Play Recording'}
-        style={{ background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)' }}
-        className="w-6 h-6 rounded-full inline-flex items-center justify-center border-none cursor-pointer shrink-0"
+        className="w-6 h-6 rounded-full inline-flex items-center justify-center border-0 bg-accent/15 text-view-accent hover:bg-accent/25 cursor-pointer shrink-0 transition"
       >
         {playing ? <Pause size={11} /> : <Play size={11} />}
       </button>
@@ -615,7 +599,7 @@ function CallRecordingPlayer({ call, tenantId, activePlayingId, onActivatePlay, 
         type="button"
         onClick={() => seekBy(-10)}
         title="Back 10 seconds"
-        className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-transparent border border-line text-[10px] font-semibold text-ink cursor-pointer shrink-0 hover:opacity-80"
+        className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-transparent border border-solid border-view-border text-[10px] font-semibold text-view-text cursor-pointer shrink-0 hover:bg-view-raised transition"
       >
         <RotateCcw size={10} />
         <span>10</span>
@@ -629,9 +613,9 @@ function CallRecordingPlayer({ call, tenantId, activePlayingId, onActivatePlay, 
           value={Math.min(currentTime, sliderMax)}
           onChange={handleScrub}
           aria-label="Seek recording"
-          className="w-full h-1.5 accent-indigo-600 cursor-pointer"
+          className="border-0 w-full h-1.5 accent-indigo-600 cursor-pointer"
         />
-        <div className="text-[9px] text-muted tabular-nums text-center leading-tight mt-0.5">
+        <div className="text-[9px] text-view-muted tabular-nums text-center leading-tight mt-0.5">
           {formatAudioSeconds(currentTime)} / {formatAudioSeconds(duration)}
         </div>
       </div>
@@ -639,7 +623,7 @@ function CallRecordingPlayer({ call, tenantId, activePlayingId, onActivatePlay, 
         type="button"
         onClick={() => seekBy(10)}
         title="Forward 10 seconds"
-        className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-transparent border border-line text-[10px] font-semibold text-ink cursor-pointer shrink-0 hover:opacity-80"
+        className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-transparent border border-solid border-view-border text-[10px] font-semibold text-view-text cursor-pointer shrink-0 hover:bg-view-raised transition"
       >
         <span>10</span>
         <RotateCw size={10} />
@@ -647,7 +631,7 @@ function CallRecordingPlayer({ call, tenantId, activePlayingId, onActivatePlay, 
       <a
         href={downloadHref}
         title="Download MP3 Recording"
-        className="inline-flex items-center justify-center w-6 h-6 rounded border border-line bg-surface text-ink no-underline shrink-0 hover:opacity-80"
+        className="inline-flex items-center justify-center w-6 h-6 rounded border border-solid border-view-border bg-view-surface text-view-text no-underline shrink-0 hover:bg-view-raised transition"
       >
         <Download size={11} />
       </a>
@@ -825,16 +809,16 @@ export function TestCallTab({ tenantId }) {
   return (
     <div className="grid min-w-0 grid-cols-1 lg:grid-cols-2 gap-4">
       {/* Simulator */}
-      <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="min-w-0 p-4 sm:p-5 rounded-xl border">
-        <h3 style={{ color: 'var(--spc-view-text)' }} className="text-base font-bold m-0 mb-1 flex items-center gap-2">
-          <Play size={17} /> Conversation Simulator
+      <div className="crm-saas-card min-w-0 p-4 sm:p-5">
+        <h3 className="text-base font-bold text-view-text m-0 mb-1 flex items-center gap-2 tracking-tight">
+          <Play size={17} className="text-view-accent" /> Conversation Simulator
         </h3>
-        <p style={{ color: 'var(--spc-view-muted)' }} className="text-xs m-0 mb-4">
+        <p className="text-xs text-view-muted m-0 mb-4">
           Type a caller question to review the agent’s reply, knowledge sources, and processing time.
         </p>
 
         <div className="mb-3">
-          <label htmlFor="ai-voice-test-agent" className="block text-xs font-semibold mb-1">AI agent for both tests</label>
+          <label htmlFor="ai-voice-test-agent" className="block text-xs font-semibold text-view-text mb-1">AI agent for both tests</label>
           <select
             id="ai-voice-test-agent"
             disabled={simulating || dialing}
@@ -845,8 +829,7 @@ export function TestCallTab({ tenantId }) {
               setSimResult(null);
               setSimError('');
             }}
-            style={{ borderColor: 'var(--spc-view-border)' }}
-            className="w-full p-2.5 rounded-lg border bg-canvas text-sm"
+            className="crm-saas-input border border-solid border-view-border w-full px-3 py-2.5 text-sm"
           >
             <option value="">Workspace default</option>
             {agents.map((a) => (
@@ -858,12 +841,14 @@ export function TestCallTab({ tenantId }) {
         </div>
 
         {history.length > 0 && (
-          <div role="log" aria-label="Simulator transcript" style={{ background: 'var(--spc-view-canvas)', borderColor: 'var(--spc-view-border)' }} className="max-h-56 overflow-y-auto break-words p-3 rounded-lg border mb-3 flex flex-col gap-2 text-xs">
+          <div role="log" aria-label="Simulator transcript" className="max-h-56 overflow-y-auto break-words p-3 rounded-xl border border-solid border-view-border bg-view-canvas mb-3 flex flex-col gap-2 text-xs">
             {history.map((h, i) => (
               <div key={i} className={h.role === 'user' ? 'text-right' : 'text-left'}>
                 <span
-                  className={`inline-block px-3 py-1.5 rounded-lg ${
-                    h.role === 'user' ? 'bg-indigo-600 text-white' : 'bg-surface border text-ink'
+                  className={`inline-block px-3 py-1.5 rounded-xl ${
+                    h.role === 'user'
+                      ? 'bg-accent text-white shadow-xs'
+                      : 'bg-view-surface border border-solid border-view-border text-view-text'
                   }`}
                 >
                   <span className="sr-only">{h.role === 'user' ? 'Caller: ' : 'AI agent: '}</span>{h.content}
@@ -881,24 +866,22 @@ export function TestCallTab({ tenantId }) {
             onChange={(e) => setUtterance(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && runSimulation()}
             placeholder="Type a caller question"
-            style={{ borderColor: 'var(--spc-view-border)' }}
-            className="min-w-0 flex-[1_1_12rem] p-2.5 rounded-lg border bg-canvas text-sm"
+            className="crm-saas-input border border-solid border-view-border min-w-0 flex-[1_1_12rem] px-3 py-2.5 text-sm"
           />
           <button
             type="button"
             onClick={runSimulation}
             disabled={simulating || !utterance.trim()}
-            style={{ background: 'var(--spc-view-action)' }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-white rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-60"
+            className="crm-saas-btn-primary border-0 inline-flex items-center gap-1.5 px-4 py-2 text-xs cursor-pointer disabled:opacity-60"
           >
             <Send size={14} /> {simulating ? 'Running...' : 'Simulate Turn'}
           </button>
         </div>
 
-        {simError && <p role="alert" className="mt-3 text-xs font-medium text-red-600">{simError}</p>}
+        {simError && <p role="alert" className="m-0 mt-3 text-xs font-medium text-red-600 dark:text-red-400">{simError}</p>}
         {simResult && (
-          <div style={{ background: 'var(--spc-view-canvas)', borderColor: 'var(--spc-view-border)' }} className="mt-4 p-3 rounded-lg border text-xs">
-            <div className="flex flex-wrap gap-3 font-semibold mb-1.5">
+          <div className="mt-4 p-3.5 rounded-xl border border-solid border-view-border bg-view-canvas text-xs">
+            <div className="flex flex-wrap gap-3 font-semibold text-view-text mb-1.5 tabular-nums">
               <span>Intent: <code>{simResult.intent || '—'}</code></span>
               <span>Knowledge lookup: {simResult.ragUsed ? 'Queried' : 'Skipped'}</span>
               {simResult.ragLatencyMs != null && <span>Lookup: {simResult.ragLatencyMs} ms</span>}
@@ -906,9 +889,9 @@ export function TestCallTab({ tenantId }) {
             </div>
             {Array.isArray(simResult.sources) && simResult.sources.length > 0 && (
               <div className="mt-2">
-                <div className="font-semibold text-emerald-700 mb-1">Authorized Sources Cited:</div>
+                <div className="font-semibold text-emerald-700 dark:text-emerald-400 mb-1">Authorized Sources Cited:</div>
                 {simResult.sources.map((s, idx) => (
-                  <div key={idx} className="text-[11px] text-ink">• {s.title || 'Knowledge document'}{s.category ? ` (${s.category})` : ''}</div>
+                  <div key={idx} className="text-[11px] text-view-text">• {s.title || 'Knowledge document'}{s.category ? ` (${s.category})` : ''}</div>
                 ))}
               </div>
             )}
@@ -917,35 +900,33 @@ export function TestCallTab({ tenantId }) {
       </div>
 
       {/* Live Plivo Call */}
-      <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="min-w-0 p-4 sm:p-5 rounded-xl border">
-        <h3 style={{ color: 'var(--spc-view-text)' }} className="text-base font-bold m-0 mb-1 flex items-center gap-2">
-          <PhoneCall size={17} /> Live Test Call
+      <div className="crm-saas-card min-w-0 p-4 sm:p-5">
+        <h3 className="text-base font-bold text-view-text m-0 mb-1 flex items-center gap-2 tracking-tight">
+          <PhoneCall size={17} className="text-emerald-600 dark:text-emerald-400" /> Live Test Call
         </h3>
-        <p style={{ color: 'var(--spc-view-muted)' }} className="text-xs m-0 mb-4">
+        <p className="text-xs text-view-muted m-0 mb-4">
           Call a test number through Plivo to check the selected agent on the phone.
         </p>
 
         <div className="mb-3">
-          <label htmlFor="ai-voice-test-number" className="block text-xs font-semibold mb-1">Target mobile number</label>
+          <label htmlFor="ai-voice-test-number" className="block text-xs font-semibold text-view-text mb-1">Target mobile number</label>
           <input
             id="ai-voice-test-number"
             type="tel"
             value={phoneNumber}
             onChange={(e) => setPhoneNumber(e.target.value)}
             placeholder="10-digit Indian mobile or +91..."
-            style={{ borderColor: 'var(--spc-view-border)' }}
-            className="w-full p-2.5 rounded-lg border bg-canvas text-sm"
+            className="crm-saas-input border border-solid border-view-border w-full px-3 py-2.5 text-sm"
           />
         </div>
 
         <div className="mb-4">
-          <label htmlFor="ai-voice-test-mode" className="block text-xs font-semibold mb-1">Voice mode for this test</label>
+          <label htmlFor="ai-voice-test-mode" className="block text-xs font-semibold text-view-text mb-1">Voice mode for this test</label>
           <select
             id="ai-voice-test-mode"
             value={voiceModeOverride}
             onChange={(e) => setVoiceModeOverride(e.target.value)}
-            style={{ borderColor: 'var(--spc-view-border)' }}
-            className="w-full p-2.5 rounded-lg border bg-canvas text-xs font-medium"
+            className="crm-saas-input border border-solid border-view-border w-full px-3 py-2.5 text-xs font-medium"
           >
             <option value="">Use Agent Configured Default</option>
             <option value="stream_ws">Real-Time Full-Duplex Stream (stream_ws / OpenAI Realtime)</option>
@@ -957,8 +938,7 @@ export function TestCallTab({ tenantId }) {
           type="button"
           onClick={triggerLiveCall}
           disabled={dialing || !phoneNumber.trim()}
-          style={{ background: 'var(--spc-view-success-fill)' }}
-          className="inline-flex items-center gap-2 px-5 py-2.5 text-white rounded-lg text-sm font-semibold cursor-pointer disabled:opacity-60"
+          className="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl border-0 text-sm font-semibold cursor-pointer shadow-xs transition disabled:opacity-60"
         >
           <PhoneCall size={16} /> {dialing ? 'Dialing via Plivo...' : 'Call Now'}
         </button>
@@ -966,19 +946,20 @@ export function TestCallTab({ tenantId }) {
         {callStatusMsg && (
           <div
             role={callStatusMsg.type === 'error' ? 'alert' : 'status'}
-            style={{
-              background: callStatusMsg.type === 'error' ? 'var(--spc-view-danger-bg)' : 'var(--spc-view-info-bg)',
-            }}
-            className="mt-4 p-3 rounded-lg text-xs font-medium"
+            className={`mt-4 p-3 rounded-xl border border-solid text-xs font-medium ${
+              callStatusMsg.type === 'error'
+                ? 'bg-red-500/12 text-red-700 dark:text-red-400 border-red-500/25'
+                : 'bg-accent/12 text-view-accent border-accent/25'
+            }`}
           >
             {callStatusMsg.text}
           </div>
         )}
 
         {liveCallLogId && (
-          <div style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-canvas)' }} className="mt-4 p-3.5 rounded-xl border">
+          <div className="mt-4 p-3.5 rounded-xl border border-solid border-view-border bg-view-canvas">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-              <div className="text-xs font-bold flex items-center gap-1.5">
+              <div className="text-xs font-bold text-view-text flex items-center gap-1.5">
                 {liveCallRow?.call_status === 'in-progress' && (
                   <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold animate-pulse">
                     LIVE
@@ -986,8 +967,8 @@ export function TestCallTab({ tenantId }) {
                 )}
                 <span>Call transcript</span>
               </div>
-              <div role="status" className="text-[11px] text-muted">
-                Status: <strong className="text-ink">{callStatusLabel(liveCallRow?.call_status)}</strong>
+              <div role="status" className="text-[11px] text-view-muted tabular-nums">
+                Status: <strong className="text-view-text">{callStatusLabel(liveCallRow?.call_status)}</strong>
                 {liveCallRow?.voice_mode ? ` • ${liveCallRow.voice_mode}` : ''}
                 {liveCallRow?.duration_seconds ? ` • ${liveCallRow.duration_seconds}s` : ''}
               </div>
@@ -1056,44 +1037,43 @@ export function LiveCallsTab({ tenantId }) {
   };
 
   return (
-    <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="min-w-0 p-4 sm:p-5 rounded-xl border">
+    <div className="crm-saas-card min-w-0 p-4 sm:p-5">
       <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
         <div>
-          <h3 style={{ color: 'var(--spc-view-text)' }} className="text-base font-bold m-0 flex items-center gap-2">
-            <Activity size={17} className="text-emerald-600" /> Live Calls
+          <h3 className="text-base font-bold text-view-text m-0 flex items-center gap-2 tracking-tight">
+            <Activity size={17} className="text-emerald-600 dark:text-emerald-400" /> Live Calls
           </h3>
-          <p className="text-xs text-muted m-0 mt-0.5">Follow active transcripts, transfer a call to a person, or end it.</p>
+          <p className="text-xs text-view-muted m-0 mt-0.5">Follow active transcripts, transfer a call to a person, or end it.</p>
         </div>
         <button
           type="button"
           disabled={loading}
           onClick={() => { setLoading(true); loadLive(false); }}
-          style={{ borderColor: 'var(--spc-view-border)' }}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
+          className="crm-saas-btn-secondary border border-solid border-view-border inline-flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer disabled:opacity-60"
         >
           <RefreshCw size={13} /> Refresh
         </button>
       </div>
 
-      {loadError && <p role="alert" className="mb-3 text-xs font-medium text-red-600">{loadError}</p>}
-      {controlError && <p role="alert" className="mb-3 text-xs font-medium text-red-600">{controlError}</p>}
+      {loadError && <p role="alert" className="m-0 mb-3 text-xs font-medium text-red-600 dark:text-red-400">{loadError}</p>}
+      {controlError && <p role="alert" className="m-0 mb-3 text-xs font-medium text-red-600 dark:text-red-400">{controlError}</p>}
       {loading && calls.length === 0 ? (
-        <div className="p-6 text-center text-muted text-sm"><Loader2 className="animate-spin inline-block mr-2" size={16} /> Checking active calls...</div>
+        <div className="p-6 text-center text-view-muted text-sm"><Loader2 className="animate-spin inline-block mr-2" size={16} /> Checking active calls...</div>
       ) : calls.length === 0 ? (
-        !loadError && <div className="p-8 text-center text-muted text-sm border rounded-xl bg-canvas">No live AI calls right now.</div>
+        !loadError && <div className="p-8 text-center text-view-muted text-sm border border-solid border-view-border rounded-xl bg-view-canvas">No live AI calls right now.</div>
       ) : (
         <div className="flex flex-col gap-3">
           {calls.map((c) => (
-            <div key={c.id} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-canvas)' }} className="p-4 rounded-xl border flex flex-col gap-3">
+            <div key={c.id} className="p-4 rounded-xl border border-solid border-view-border bg-view-canvas flex flex-col gap-3">
               <div className="flex flex-wrap justify-between items-center gap-3">
                 <div>
-                  <div className="font-bold text-sm flex flex-wrap items-center gap-2">
+                  <div className="font-bold text-sm text-view-text flex flex-wrap items-center gap-2 tabular-nums">
                     <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                     <span>{c.call_direction === 'incoming' ? c.caller_number : c.receiver_number}</span>
                     <CopyCallUuidChip uuid={resolveDisplayCallUuid(c)} />
                   </div>
-                  <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
-                    <span className="font-semibold text-emerald-700">{callStatusLabel(c.call_status)}</span>
+                  <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-view-muted tabular-nums">
+                    <span className="font-semibold text-emerald-700 dark:text-emerald-400">{callStatusLabel(c.call_status)}</span>
                     <span>{c.voice_mode || 'xml_turn'}</span>
                     <span>Started {formatIST(c.created_at)} IST</span>
                     {Number(c.duration_seconds) > 0 && <span>{c.duration_seconds}s elapsed</span>}
@@ -1104,7 +1084,7 @@ export function LiveCallsTab({ tenantId }) {
                     type="button"
                     disabled={actingId === c.id}
                     onClick={() => sendControl(c.id, 'transfer')}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border-0 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold cursor-pointer transition disabled:opacity-60"
                   >
                     <PhoneForwarded size={13} /> Transfer to human
                   </button>
@@ -1112,7 +1092,7 @@ export function LiveCallsTab({ tenantId }) {
                     type="button"
                     disabled={actingId === c.id}
                     onClick={() => sendControl(c.id, 'hangup')}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border-0 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer transition disabled:opacity-60"
                   >
                     <PhoneOff size={13} /> End call
                   </button>
@@ -1320,12 +1300,12 @@ export function CallHistoryTab({ tenantId }) {
   const paginatedCalls = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   return (
-    <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="min-w-0 max-w-full p-4 sm:p-5 rounded-xl border">
+    <div className="crm-saas-card min-w-0 max-w-full p-4 sm:p-5">
       <div className="space-y-3 mb-4">
         <div>
-          <h3 style={{ color: 'var(--spc-view-text)' }} className="text-base font-bold m-0 flex items-center gap-2">
-            <History size={17} /> Call History
-            <span style={{ background: 'var(--spc-view-raised)', color: 'var(--spc-view-muted)' }} className="text-[11px] px-2 py-0.5 rounded-full font-semibold tabular-nums">
+          <h3 className="text-base font-bold text-view-text m-0 flex items-center gap-2 tracking-tight">
+            <History size={17} className="text-view-accent" /> Call History
+            <span className="bg-view-raised text-view-muted border border-solid border-view-border text-[11px] px-2 py-0.5 rounded-full font-semibold tabular-nums">
               {filtered.length}
             </span>
             {hasActiveCalls && (
@@ -1334,7 +1314,7 @@ export function CallHistoryTab({ tenantId }) {
               </span>
             )}
           </h3>
-          <p style={{ color: 'var(--spc-view-muted)' }} className="text-xs m-0 mt-0.5">
+          <p className="text-xs text-view-muted m-0 mt-0.5">
             Review recordings, transcripts, and knowledge citations.
           </p>
         </div>
@@ -1344,15 +1324,13 @@ export function CallHistoryTab({ tenantId }) {
             value={search}
             onChange={(e) => { setSearch(e.target.value); setCurrentPage(1); }}
             placeholder="Search number / outcome / text..."
-            style={{ borderColor: 'var(--spc-view-border)' }}
-            className="min-w-0 max-w-full px-3 py-1.5 rounded-lg border bg-canvas text-xs"
+            className="crm-saas-input border border-solid border-view-border min-w-0 max-w-full px-3 py-1.5 text-xs"
           />
           <select
             aria-label="Call direction"
             value={directionFilter}
             onChange={(e) => { setDirectionFilter(e.target.value); setCurrentPage(1); }}
-            style={{ borderColor: 'var(--spc-view-border)' }}
-            className="px-2.5 py-1.5 rounded-lg border bg-canvas text-xs font-medium"
+            className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs font-medium"
           >
             <option value="all">All Directions</option>
             <option value="outgoing">Outbound</option>
@@ -1362,8 +1340,7 @@ export function CallHistoryTab({ tenantId }) {
             aria-label="Call outcome"
             value={outcomeFilter}
             onChange={(e) => { setOutcomeFilter(e.target.value); setCurrentPage(1); }}
-            style={{ borderColor: 'var(--spc-view-border)' }}
-            className="px-2.5 py-1.5 rounded-lg border bg-canvas text-xs font-medium"
+            className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs font-medium"
           >
             <option value="all">All Outcomes</option>
             <option value="Interested">Interested</option>
@@ -1377,18 +1354,16 @@ export function CallHistoryTab({ tenantId }) {
             type="button"
             disabled={exporting || filtered.length === 0}
             onClick={exportToExcel}
-            style={{ background: 'var(--spc-view-success-fill)' }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-white text-xs font-semibold border-none cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold border-0 cursor-pointer transition disabled:opacity-50"
           >
             {exporting ? <Loader2 size={13} className="animate-spin" /> : <FileSpreadsheet size={13} />}
-            <span>{exporting ? 'Exporting...' : `Export Excel (${filtered.length})`}</span>
+            <span className="tabular-nums">{exporting ? 'Exporting...' : `Export Excel (${filtered.length})`}</span>
           </button>
           <button
             type="button"
             disabled={loading}
             onClick={() => { setLoading(true); loadHistory(false); }}
-            style={{ borderColor: 'var(--spc-view-border)' }}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
+            className="crm-saas-btn-secondary border border-solid border-view-border inline-flex items-center gap-1 px-3 py-1.5 text-xs cursor-pointer disabled:opacity-60"
           >
             <RefreshCw size={13} /> Refresh
           </button>
@@ -1407,21 +1382,21 @@ export function CallHistoryTab({ tenantId }) {
         </div>
       </div>
 
-      {loadError && <p role="alert" className="mb-3 text-xs font-medium text-red-600">{loadError}</p>}
+      {loadError && <p role="alert" className="m-0 mb-3 text-xs font-medium text-red-600 dark:text-red-400">{loadError}</p>}
       {loading && calls.length === 0 ? (
-        <div className="p-6 text-center text-muted text-sm"><Loader2 className="animate-spin inline-block mr-2" size={16} /> Loading call logs...</div>
+        <div className="p-6 text-center text-view-muted text-sm"><Loader2 className="animate-spin inline-block mr-2" size={16} /> Loading call logs...</div>
       ) : filtered.length === 0 ? (
-        !loadError && <div className="p-8 text-center text-muted text-sm border rounded-xl bg-canvas">{calls.length ? 'No calls match these filters.' : 'No calls have been logged yet.'}</div>
+        !loadError && <div className="p-8 text-center text-view-muted text-sm border border-solid border-view-border rounded-xl bg-view-canvas">{calls.length ? 'No calls match these filters.' : 'No calls have been logged yet.'}</div>
       ) : viewMode === 'table' ? (
-        <div ref={attachViewport} role="region" aria-label="Call history table" tabIndex={0} className={TABLE_VIEWPORT_CLASS} style={tableViewportStyle}>
+        <div ref={attachViewport} role="region" aria-label="Call history table" tabIndex={0} className={TABLE_VIEWPORT_CLASS}>
           <table
             data-column-resize-managed="true"
-            className="text-xs border-collapse"
-            style={{ width: historyLayout.tableWidth, tableLayout: 'fixed' }}
+            className="text-xs border-collapse table-fixed"
+            style={{ width: historyLayout.tableWidth }}
           >
             <AiTableColumns layout={historyLayout} />
-            <thead style={{ backgroundColor: 'var(--th-bg)' }}>
-              <tr className="text-left border-b border-line" style={{ color: 'var(--text-secondary)' }}>
+            <thead className="bg-view-surface">
+              <tr className="text-left border-b border-solid border-view-border text-view-muted">
                 <AiResizableTh colKey="time" label="Time (IST)" layout={historyLayout} stickyLeft={freezeFirstCol} />
                 <AiResizableTh colKey="uuid" label="Call UUID" layout={historyLayout} />
                 <AiResizableTh colKey="direction" label="Direction" layout={historyLayout} />
@@ -1434,7 +1409,7 @@ export function CallHistoryTab({ tenantId }) {
                 <AiResizableTh colKey="summary" label="AI Summary" layout={historyLayout} />
                 <AiResizableTh colKey="recording" label="Recording File" layout={historyLayout} />
                 <AiResizableTh colKey="actions" label="Actions" layout={historyLayout} alignRight />
-                {historyLayout.spacerWidth > 0 && <th aria-hidden="true" style={stickyHeaderStyle} />}
+                {historyLayout.spacerWidth > 0 && <th aria-hidden="true" className={STICKY_HEADER_CLASS} />}
               </tr>
             </thead>
             <tbody>
@@ -1446,59 +1421,59 @@ export function CallHistoryTab({ tenantId }) {
                 const cost = formatDualCost(c.cost_breakdown?.totalUsd > 0 ? c.cost_breakdown.totalUsd : c.estimated_cost_usd);
                 return (
                   <React.Fragment key={c.id}>
-                    <tr className="border-b border-line hover:bg-canvas/60 transition">
-                      <td style={getColCellStyle({ stickyLeft: freezeFirstCol, wrapText })} className="py-2.5 px-3 align-top text-muted tabular-nums">
+                    <tr className="border-b border-solid border-view-border hover:bg-view-raised/50 transition">
+                      <td className={`py-2.5 px-3 align-top text-view-muted tabular-nums ${getColCellClass({ stickyLeft: freezeFirstCol, wrapText })}`}>
                         {formatIST(c.created_at)}
                       </td>
-                      <td style={getColCellStyle({ wrapText })} className="py-2.5 px-3 align-top">
+                      <td className={`py-2.5 px-3 align-top ${getColCellClass({ wrapText })}`}>
                         <CopyCallUuidChip uuid={resolveDisplayCallUuid(c)} />
                       </td>
-                      <td style={getColCellStyle({ wrapText })} className="py-2.5 px-3 align-top">
-                        <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${c.call_direction === 'incoming' ? 'bg-sky-50 text-sky-700' : 'bg-slate-100 text-slate-700'}`}>
+                      <td className={`py-2.5 px-3 align-top ${getColCellClass({ wrapText })}`}>
+                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border border-solid ${c.call_direction === 'incoming' ? 'bg-sky-500/12 text-sky-700 dark:text-sky-400 border-sky-500/25' : 'bg-raised text-ink border-line'}`}>
                           {c.call_direction === 'incoming' ? 'Inbound' : 'Outbound'}
                         </span>
                       </td>
-                      <td style={getColCellStyle({ wrapText })} className="py-2.5 px-3 align-top font-semibold tabular-nums">
+                      <td className={`py-2.5 px-3 align-top font-semibold text-view-text tabular-nums ${getColCellClass({ wrapText })}`}>
                         {customerPhone || '—'}
                       </td>
-                      <td style={getColCellStyle({ wrapText })} className="py-2.5 px-3 align-top">
+                      <td className={`py-2.5 px-3 align-top ${getColCellClass({ wrapText })}`}>
                         <div className="flex items-center gap-1 flex-wrap">
                           {outcomeLabel ? (
                             <span
-                              className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
+                              className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border border-solid ${
                                 outcomeLabel === 'Interested'
-                                  ? 'bg-emerald-50 text-emerald-700'
+                                  ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/25'
                                   : outcomeLabel === 'Callback'
-                                    ? 'bg-amber-50 text-amber-700'
-                                    : 'bg-indigo-50 text-indigo-700'
+                                    ? 'bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/25'
+                                    : 'bg-indigo-500/12 text-indigo-700 dark:text-indigo-400 border-indigo-500/25'
                               }`}
                             >
                               {outcomeLabel}
                             </span>
                           ) : (
-                            <span className="text-muted">—</span>
+                            <span className="text-view-muted">—</span>
                           )}
                           {(c.transfer_required || c.escalated) && (
-                            <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-100 text-amber-800 font-semibold">Escalated</span>
+                            <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-solid border-amber-500/30 font-semibold">Escalated</span>
                           )}
                         </div>
                       </td>
-                      <td style={getColCellStyle({ wrapText })} className="py-2.5 px-3 align-top tabular-nums">{c.duration_seconds || 0}s</td>
-                      <td style={getColCellStyle({ wrapText })} className="py-2.5 px-3 align-top text-muted">{c.call_status || '—'}</td>
-                      <td style={getColCellStyle({ wrapText })} className="py-2.5 px-3 align-top tabular-nums">
+                      <td className={`py-2.5 px-3 align-top text-view-text tabular-nums ${getColCellClass({ wrapText })}`}>{c.duration_seconds || 0}s</td>
+                      <td className={`py-2.5 px-3 align-top text-view-muted ${getColCellClass({ wrapText })}`}>{c.call_status || '—'}</td>
+                      <td className={`py-2.5 px-3 align-top tabular-nums ${getColCellClass({ wrapText })}`}>
                         {cost.hasCost ? (
                           <div className="leading-tight">
-                            <div className="font-semibold text-ink">{cost.usd}</div>
-                            <div className="text-[11px] text-muted">{cost.inr}</div>
+                            <div className="font-semibold text-view-text">{cost.usd}</div>
+                            <div className="text-[11px] text-view-muted">{cost.inr}</div>
                             <CostSplitInline breakdown={c.cost_breakdown} />
                           </div>
                         ) : '—'}
                       </td>
-                      <td style={getColCellStyle({ wrapText, align: 'center' })} className="py-2.5 px-3 align-top tabular-nums">{audits.length}</td>
-                      <td style={getColCellStyle({ wrapText })} className="py-2.5 px-3 align-top text-muted" title={c.ai_summary || ''}>
+                      <td className={`py-2.5 px-3 align-top text-view-text tabular-nums ${getColCellClass({ wrapText, align: 'center' })}`}>{audits.length}</td>
+                      <td className={`py-2.5 px-3 align-top text-view-muted ${getColCellClass({ wrapText })}`} title={c.ai_summary || ''}>
                         {c.ai_summary || '—'}
                       </td>
-                      <td style={getColCellStyle({ wrapText })} className="py-2.5 px-3 align-top">
+                      <td className={`py-2.5 px-3 align-top ${getColCellClass({ wrapText })}`}>
                         <CallRecordingPlayer
                           call={c}
                           tenantId={tenantId}
@@ -1507,12 +1482,11 @@ export function CallHistoryTab({ tenantId }) {
                           onRecordingResolved={handleRecordingResolved}
                         />
                       </td>
-                      <td style={getColCellStyle({ wrapText, align: 'right' })} className="py-2.5 px-3 align-top">
+                      <td className={`py-2.5 px-3 align-top ${getColCellClass({ wrapText, align: 'right' })}`}>
                         <button
                           type="button"
                           onClick={() => setExpandedId(isOpen ? null : c.id)}
-                          style={{ background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)' }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold border-none cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-solid border-accent/25 bg-accent/12 text-view-accent hover:bg-accent/18 cursor-pointer transition"
                         >
                           {isOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
                           {isOpen ? 'Hide' : 'Audit'}
@@ -1521,10 +1495,10 @@ export function CallHistoryTab({ tenantId }) {
                       {historyLayout.spacerWidth > 0 && <td aria-hidden="true" />}
                     </tr>
                     {isOpen && (
-                      <tr className="bg-canvas/70 border-b border-line">
+                      <tr className="bg-view-canvas/70 border-b border-solid border-view-border">
                         <td colSpan={12 + Number(historyLayout.spacerWidth > 0)} className="p-4">
                           <div className="flex flex-col gap-3 text-xs">
-                            <div className="flex flex-wrap items-center gap-3 text-muted bg-surface border border-line rounded-lg px-3 py-2">
+                            <div className="flex flex-wrap items-center gap-3 text-view-muted bg-view-surface border border-solid border-view-border rounded-xl px-3 py-2 tabular-nums">
                               <span className="inline-flex items-center gap-1.5">
                                 <strong>Call UUID:</strong>
                                 <CopyCallUuidChip uuid={resolveDisplayCallUuid(c)} />
@@ -1543,20 +1517,20 @@ export function CallHistoryTab({ tenantId }) {
                                   <span>OpenAI {formatCompactInr(c.cost_breakdown?.llmUsd)}</span>
                                   <span>+ TTS {formatCompactInr(c.cost_breakdown?.ttsUsd)}</span>
                                   <span>+ Plivo {formatCompactInr(c.cost_breakdown?.plivoUsd)}</span>
-                                  <span>= <strong className="text-ink">{cost.combined}</strong></span>
+                                  <span>= <strong className="text-view-text">{cost.combined}</strong></span>
                                 </span>
                               )}
                             </div>
                             {c.ai_summary && (
-                              <div><strong>Summary:</strong> {c.ai_summary}</div>
+                              <div className="text-view-text"><strong>Summary:</strong> {c.ai_summary}</div>
                             )}
-                            <div className="p-2.5 rounded bg-surface border border-line max-h-80 overflow-y-auto">
+                            <div className="p-2.5 rounded-xl bg-view-surface border border-solid border-view-border max-h-80 overflow-y-auto">
                               {renderLiveTranscript(c.transcript, 'Waiting for live transcript...')}
                             </div>
                             <div>
-                              <div className="font-bold mb-1.5">Knowledge Documents Used (Audit Trail):</div>
+                              <div className="font-bold text-view-text mb-1.5">Knowledge Documents Used (Audit Trail):</div>
                               {audits.length === 0 ? (
-                                <div className="text-muted">No RAG knowledge chunks were retrieved during this call.</div>
+                                <div className="text-view-muted">No RAG knowledge chunks were retrieved during this call.</div>
                               ) : (
                                 audits.map((a, idx) => {
                                   const intentName = a.detected_intent || a.intent || 'unknown';
@@ -1565,15 +1539,15 @@ export function CallHistoryTab({ tenantId }) {
                                     ? a.citations.map((ct) => ct.title || ct.documentId).filter(Boolean)
                                     : (Array.isArray(a.matched_titles) ? a.matched_titles : []);
                                   return (
-                                    <div key={idx} className="p-2 rounded bg-surface border border-line mb-1.5">
-                                      <div className="font-semibold">
+                                    <div key={idx} className="p-2.5 rounded-xl bg-view-surface border border-solid border-view-border mb-1.5">
+                                      <div className="font-semibold text-view-text tabular-nums">
                                         Turn {a.turn_index} • Intent: <code>{intentName}</code> • RAG: {a.rag_triggered ? 'Yes' : 'Skipped'} • Latency: {a.latency_ms}ms
                                       </div>
-                                      <div className="text-muted">Caller: &quot;{queryText}&quot;</div>
+                                      <div className="text-view-muted">Caller: &quot;{queryText}&quot;</div>
                                       {a.response_preview && (
-                                        <div className="text-ink mt-0.5">AI: &quot;{a.response_preview}&quot;</div>
+                                        <div className="text-view-text mt-0.5">AI: &quot;{a.response_preview}&quot;</div>
                                       )}
-                                      <div className="mt-0.5">
+                                      <div className="mt-0.5 text-view-text">
                                         Docs Used:{' '}
                                         {citationTitles.length > 0 ? citationTitles.join(', ') : 'None'}
                                       </div>
@@ -1601,19 +1575,19 @@ export function CallHistoryTab({ tenantId }) {
             const cost = formatDualCost(c.cost_breakdown?.totalUsd > 0 ? c.cost_breakdown.totalUsd : c.estimated_cost_usd);
             const costLabel = cost.hasCost ? ` • Cost: ${cost.combined}` : '';
             return (
-              <div key={c.id} style={{ borderColor: 'var(--spc-view-border)', background: 'var(--spc-view-canvas)' }} className="p-4 rounded-xl border">
+              <div key={c.id} className="p-4 rounded-xl border border-solid border-view-border bg-view-canvas">
                 <div className="flex flex-wrap justify-between items-center gap-2">
                   <div>
-                    <div className="text-sm font-bold">
+                    <div className="text-sm font-bold text-view-text tabular-nums">
                       {c.call_direction === 'incoming' ? `Inbound: ${c.caller_number}` : `Outbound: ${c.receiver_number}`}
                       {outcomeLabel && (
-                        <span className="ml-2 px-2 py-0.5 rounded text-[11px] bg-indigo-50 text-indigo-700 font-semibold">{outcomeLabel}</span>
+                        <span className="ml-2 px-2 py-0.5 rounded-full text-[11px] bg-indigo-500/12 text-indigo-700 dark:text-indigo-400 border border-solid border-indigo-500/25 font-semibold">{outcomeLabel}</span>
                       )}
                       {(c.transfer_required || c.escalated) && (
-                        <span className="ml-1.5 px-2 py-0.5 rounded text-[11px] bg-amber-100 text-amber-800 font-semibold">Escalated</span>
+                        <span className="ml-1.5 px-2 py-0.5 rounded-full text-[11px] bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-solid border-amber-500/30 font-semibold">Escalated</span>
                       )}
                     </div>
-                    <div className="text-xs text-muted mt-0.5 flex flex-wrap items-center gap-1.5">
+                    <div className="text-xs text-view-muted mt-0.5 flex flex-wrap items-center gap-1.5 tabular-nums">
                       <span>
                         {formatIST(c.created_at)} IST • Duration: {c.duration_seconds || 0}s • {c.agent_name ? `Agent: ${c.agent_name.slice(0, 32)} • ` : ''}{costLabel} • RAG Turns Audited: {audits.length}
                       </span>
@@ -1632,8 +1606,7 @@ export function CallHistoryTab({ tenantId }) {
                     <button
                       type="button"
                       onClick={() => setExpandedId(isOpen ? null : c.id)}
-                      style={{ background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)' }}
-                      className="px-3 py-1 rounded-lg text-xs font-semibold border-none cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-solid border-accent/25 bg-accent/12 text-view-accent hover:bg-accent/18 cursor-pointer transition"
                     >
                       {isOpen ? 'Hide Audit' : 'View Transcript & KB Audit'}
                     </button>
@@ -1641,17 +1614,17 @@ export function CallHistoryTab({ tenantId }) {
                 </div>
 
                 {isOpen && (
-                  <div className="mt-3 pt-3 border-t border-line flex flex-col gap-3 text-xs">
+                  <div className="mt-3 pt-3 border-t border-solid border-view-border flex flex-col gap-3 text-xs">
                     {c.ai_summary && (
-                      <div><strong>Summary:</strong> {c.ai_summary}</div>
+                      <div className="text-view-text"><strong>Summary:</strong> {c.ai_summary}</div>
                     )}
-                    <div className="p-2.5 rounded bg-surface border max-h-80 overflow-y-auto">
+                    <div className="p-2.5 rounded-xl bg-view-surface border border-solid border-view-border max-h-80 overflow-y-auto">
                       {renderLiveTranscript(c.transcript, 'Waiting for live transcript...')}
                     </div>
                     <div>
-                      <div className="font-bold mb-1.5">Knowledge Documents Used (Audit Trail):</div>
+                      <div className="font-bold text-view-text mb-1.5">Knowledge Documents Used (Audit Trail):</div>
                       {audits.length === 0 ? (
-                        <div className="text-muted">No RAG knowledge chunks were retrieved during this call.</div>
+                        <div className="text-view-muted">No RAG knowledge chunks were retrieved during this call.</div>
                       ) : (
                         audits.map((a, idx) => {
                           const intentName = a.detected_intent || a.intent || 'unknown';
@@ -1660,15 +1633,15 @@ export function CallHistoryTab({ tenantId }) {
                             ? a.citations.map((ct) => ct.title || ct.documentId).filter(Boolean)
                             : (Array.isArray(a.matched_titles) ? a.matched_titles : []);
                           return (
-                            <div key={idx} className="p-2 rounded bg-surface border mb-1.5">
-                              <div className="font-semibold">
+                            <div key={idx} className="p-2.5 rounded-xl bg-view-surface border border-solid border-view-border mb-1.5">
+                              <div className="font-semibold text-view-text tabular-nums">
                                 Turn {a.turn_index} • Intent: <code>{intentName}</code> • RAG: {a.rag_triggered ? 'Yes' : 'Skipped'} • Latency: {a.latency_ms}ms
                               </div>
-                              <div className="text-muted">Caller: &quot;{queryText}&quot;</div>
+                              <div className="text-view-muted">Caller: &quot;{queryText}&quot;</div>
                               {a.response_preview && (
-                                <div className="text-ink mt-0.5">AI: &quot;{a.response_preview}&quot;</div>
+                                <div className="text-view-text mt-0.5">AI: &quot;{a.response_preview}&quot;</div>
                               )}
-                              <div className="mt-0.5">
+                              <div className="mt-0.5 text-view-text">
                                 Docs Used:{' '}
                                 {citationTitles.length > 0 ? citationTitles.join(', ') : 'None'}
                               </div>
@@ -1735,12 +1708,12 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
 
   return (
     <div className="flex min-w-0 max-w-full flex-col gap-4">
-      <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-4 sm:p-5 rounded-xl border flex flex-wrap justify-between items-center gap-3">
+      <div className="crm-saas-card p-4 sm:p-5 flex flex-wrap justify-between items-center gap-3">
         <div>
-          <h3 style={{ color: 'var(--spc-view-text)' }} className="text-base font-bold m-0 flex items-center gap-2">
-            <Coins size={17} /> Usage &amp; Cost
+          <h3 className="text-base font-bold text-view-text m-0 flex items-center gap-2 tracking-tight">
+            <Coins size={17} className="text-view-accent" /> Usage &amp; Cost
           </h3>
-          <p style={{ color: 'var(--spc-view-muted)' }} className="text-xs m-0 mt-0.5">
+          <p className="text-xs text-view-muted m-0 mt-0.5">
             Estimated AI, speech, and Plivo charges for recorded voice activity.
           </p>
         </div>
@@ -1749,8 +1722,7 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
             type="button"
             disabled={loading}
             onClick={() => { setCurrentPage(1); refresh(); }}
-            style={{ borderColor: 'var(--spc-view-border)' }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer"
+            className="crm-saas-btn-secondary border border-solid border-view-border inline-flex items-center gap-1.5 px-3 py-2 text-xs cursor-pointer disabled:opacity-60"
           >
             <RefreshCw size={13} className={loading ? 'animate-spin' : ''} /> Refresh
           </button>
@@ -1758,8 +1730,7 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
             <button
               type="button"
               onClick={() => onNavigateTab('aiadmin')}
-              style={{ background: 'var(--spc-view-action)' }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-white rounded-lg text-xs font-semibold cursor-pointer"
+              className="crm-saas-btn-primary border-0 inline-flex items-center gap-1.5 px-4 py-2 text-xs cursor-pointer"
             >
               <Cpu size={14} /> Open AI Admin &amp; Billing <ExternalLink size={12} />
             </button>
@@ -1771,10 +1742,10 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
         <Stat
           label="Estimated total"
           value={
-            <div className="leading-tight">
+            <div className="leading-tight tabular-nums">
               <div>{summaryCost.hasCost ? summaryCost.usd : '$0.0000'}</div>
-              <div className="text-xs font-semibold text-emerald-700 mt-0.5">{summaryCost.hasCost ? summaryCost.inr : '₹0.00'}</div>
-              <div className="text-[11px] font-normal text-muted mt-0.5">
+              <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 mt-0.5">{summaryCost.hasCost ? summaryCost.inr : '₹0.00'}</div>
+              <div className="text-[11px] font-normal text-view-muted mt-0.5">
                 AI {formatCompactInr(summary.llmCostUsd)} · TTS {formatCompactInr(summary.ttsCostUsd)} · Plivo {formatCompactInr(summary.plivoCostUsd)}
               </div>
             </div>
@@ -1783,9 +1754,9 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
         <Stat
           label="Voice Calls"
           value={
-            <div className="leading-tight">
+            <div className="leading-tight tabular-nums">
               <div>{summary.totalCalls}</div>
-              <div className="text-[11px] font-medium text-muted mt-0.5">{summary.totalTurns || 0} turns</div>
+              <div className="text-[11px] font-medium text-view-muted mt-0.5">{summary.totalTurns || 0} turns</div>
             </div>
           }
         />
@@ -1795,9 +1766,9 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
         <Stat label="Plivo Call Sec" value={`${summary.totalPlivoSeconds || 0}s`} />
       </div>}
 
-      <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="min-w-0 max-w-full p-4 sm:p-5 rounded-xl border">
+      <div className="crm-saas-card min-w-0 max-w-full p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <h4 className="text-sm font-bold m-0">
+          <h4 className="text-sm font-bold text-view-text m-0">
             {viewMode === 'calls' ? 'Per-call breakdown' : 'Turn-by-turn usage'}
           </h4>
           <div className="flex flex-wrap items-center gap-2">
@@ -1808,12 +1779,16 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
               onToggleFreeze={() => setFreezeFirstCol((v) => !v)}
               onResetWidths={usageLayout.resetAll}
             />}
-            <div className="inline-flex rounded-lg border border-line overflow-hidden text-xs">
+            <div className="crm-saas-pill-track text-xs">
               <button
                 type="button"
                 aria-pressed={viewMode === 'calls'}
                 onClick={() => { setViewMode('calls'); setCurrentPage(1); }}
-                className={`px-3 py-1.5 font-semibold cursor-pointer border-none ${viewMode === 'calls' ? 'bg-slate-900 text-white' : 'bg-canvas text-muted'}`}
+                className={`px-3 py-1 rounded-lg font-semibold cursor-pointer border-0 transition tabular-nums ${
+                  viewMode === 'calls'
+                    ? 'bg-accent text-white shadow-xs'
+                    : 'bg-transparent text-view-muted hover:text-view-text'
+                }`}
               >
                 By Call{data ? ` (${callSummaries.length})` : ''}
               </button>
@@ -1821,7 +1796,11 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
                 type="button"
                 aria-pressed={viewMode === 'turns'}
                 onClick={() => { setViewMode('turns'); setCurrentPage(1); }}
-                className={`px-3 py-1.5 font-semibold cursor-pointer border-none ${viewMode === 'turns' ? 'bg-slate-900 text-white' : 'bg-canvas text-muted'}`}
+                className={`px-3 py-1 rounded-lg font-semibold cursor-pointer border-0 transition tabular-nums ${
+                  viewMode === 'turns'
+                    ? 'bg-accent text-white shadow-xs'
+                    : 'bg-transparent text-view-muted hover:text-view-text'
+                }`}
               >
                 All Turns{data ? ` (${logs.length})` : ''}
               </button>
@@ -1830,22 +1809,22 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
         </div>
 
         {loading ? (
-          <div role="status" className="p-6 text-center text-sm text-muted"><Loader2 className="animate-spin inline-block mr-2" size={16} /> Loading voice usage…</div>
+          <div role="status" className="p-6 text-center text-sm text-view-muted"><Loader2 className="animate-spin inline-block mr-2" size={16} /> Loading voice usage…</div>
         ) : error ? (
-          <div role="alert" className="p-4 rounded-lg text-sm" style={{ background: 'var(--spc-view-danger-bg)' }}>{error}</div>
+          <div role="alert" className="p-4 rounded-xl border border-solid border-red-500/25 bg-red-500/12 text-red-700 dark:text-red-400 text-sm">{error}</div>
         ) : activeRows.length === 0 ? (
-          <div className="p-6 text-center text-sm text-muted rounded-lg border border-line bg-canvas">{viewMode === 'calls' ? 'No per-call usage is available yet.' : 'No voice turns have been logged yet.'}</div>
+          <div className="p-6 text-center text-sm text-view-muted rounded-xl border border-solid border-view-border bg-view-canvas">{viewMode === 'calls' ? 'No per-call usage is available yet.' : 'No voice turns have been logged yet.'}</div>
         ) : (
           <>
-            <div ref={attachViewport} role="region" aria-label="Voice usage table" tabIndex={0} className={TABLE_VIEWPORT_CLASS} style={tableViewportStyle}>
+            <div ref={attachViewport} role="region" aria-label="Voice usage table" tabIndex={0} className={TABLE_VIEWPORT_CLASS}>
               <table
                 data-column-resize-managed="true"
-                className="text-xs border-collapse"
-                style={{ width: usageLayout.tableWidth, tableLayout: 'fixed' }}
+                className="text-xs border-collapse table-fixed"
+                style={{ width: usageLayout.tableWidth }}
               >
                 <AiTableColumns layout={usageLayout} />
                 <thead>
-                  <tr className="text-left border-b border-line text-muted">
+                  <tr className="text-left border-b border-solid border-view-border text-view-muted">
                     <AiResizableTh colKey="time" label="Time (IST)" layout={usageLayout} stickyLeft={freezeFirstCol} />
                     <AiResizableTh colKey="customer" label="Customer & Call" layout={usageLayout} />
                     <AiResizableTh colKey="agent" label="AI Agent / Mode" layout={usageLayout} />
@@ -1853,7 +1832,7 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
                     <AiResizableTh colKey="usage" label="Usage & Plivo Sec" layout={usageLayout} />
                     <AiResizableTh colKey="split" label="Cost Split (AI / TTS / Call)" layout={usageLayout} />
                     <AiResizableTh colKey="total" label="Total Cost ($ / ₹)" layout={usageLayout} />
-                    {usageLayout.spacerWidth > 0 && <th aria-hidden="true" style={stickyHeaderStyle} />}
+                    {usageLayout.spacerWidth > 0 && <th aria-hidden="true" className={STICKY_HEADER_CLASS} />}
                   </tr>
                 </thead>
                 <tbody>
@@ -1862,21 +1841,21 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
                     const rowCost = formatDualCost(split?.totalUsd > 0 ? split.totalUsd : r.estimated_cost_usd);
                     const secVal = viewMode === 'calls' ? (r.plivo_seconds || 0) : (r.duration_seconds || r.plivo_seconds || 0);
                     return (
-                      <tr key={r.id} className="border-b border-line hover:bg-canvas/50">
-                        <td style={getColCellStyle({ stickyLeft: freezeFirstCol, wrapText })} className="py-2.5 px-3 align-top text-muted tabular-nums">
+                      <tr key={r.id} className="border-b border-solid border-view-border hover:bg-view-raised/50 transition">
+                        <td className={`py-2.5 px-3 align-top text-view-muted tabular-nums ${getColCellClass({ stickyLeft: freezeFirstCol, wrapText })}`}>
                           {formatIST(r.created_at)}
                         </td>
-                        <td style={getColCellStyle({ wrapText })} className="py-2.5 px-3 align-top">
+                        <td className={`py-2.5 px-3 align-top ${getColCellClass({ wrapText })}`}>
                           <div className="flex flex-col gap-1">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="font-semibold text-ink tabular-nums">{r.customer_number || 'Test / Unknown'}</span>
+                              <span className="font-semibold text-view-text tabular-nums">{r.customer_number || 'Test / Unknown'}</span>
                               {r.call_direction && (
-                                <span className={`px-1.5 py-0.2 rounded text-[10px] font-semibold ${r.call_direction === 'incoming' ? 'bg-sky-50 text-sky-700' : 'bg-slate-100 text-slate-700'}`}>
+                                <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-semibold border border-solid ${r.call_direction === 'incoming' ? 'bg-sky-500/12 text-sky-700 dark:text-sky-400 border-sky-500/25' : 'bg-raised text-ink border-line'}`}>
                                   {r.call_direction === 'incoming' ? 'Inbound' : 'Outbound'}
                                 </span>
                               )}
                               {r.call_result && (
-                                <span className="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-indigo-50 text-indigo-700">
+                                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-500/12 text-indigo-700 dark:text-indigo-400 border border-solid border-indigo-500/25">
                                   {r.call_result}
                                 </span>
                               )}
@@ -1884,35 +1863,35 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
                             <CopyCallUuidChip uuid={r.plivo_call_uuid || r.call_log_id || r.id} />
                           </div>
                         </td>
-                        <td style={getColCellStyle({ wrapText })} className="py-2.5 px-3 align-top">
-                          <div className={`font-medium text-ink ${wrapText ? '' : 'truncate'}`} title={r.agent_name || 'Default Agent'}>
+                        <td className={`py-2.5 px-3 align-top ${getColCellClass({ wrapText })}`}>
+                          <div className={`font-medium text-view-text ${wrapText ? '' : 'truncate'}`} title={r.agent_name || 'Default Agent'}>
                             {r.agent_name || 'Default Agent'}
                           </div>
-                          <div className="text-[10px] text-muted mt-0.5">
+                          <div className="text-[10px] text-view-muted mt-0.5 tabular-nums">
                             <code>{r.voice_mode || 'xml_turn'}</code>
                             {viewMode === 'calls' && r.turn_count > 0 ? ` · ${r.turn_count} turns` : ''}
                           </div>
                         </td>
-                        <td style={getColCellStyle({ wrapText })} className="py-2.5 px-3 align-top">
-                          <div>{r.llm_provider} / {r.llm_model}</div>
-                          <div className="text-[10px] text-muted">{r.stt_provider} / {r.tts_provider}</div>
+                        <td className={`py-2.5 px-3 align-top ${getColCellClass({ wrapText })}`}>
+                          <div className="text-view-text">{r.llm_provider} / {r.llm_model}</div>
+                          <div className="text-[10px] text-view-muted">{r.stt_provider} / {r.tts_provider}</div>
                         </td>
-                        <td style={getColCellStyle({ wrapText })} className="py-2.5 px-3 align-top tabular-nums">
+                        <td className={`py-2.5 px-3 align-top text-view-text tabular-nums ${getColCellClass({ wrapText })}`}>
                           <div>{(Number(r.llm_tokens) || 0).toLocaleString('en-IN')} tok · {(Number(r.tts_chars) || 0).toLocaleString('en-IN')} ch</div>
-                          <div className="text-[10px] text-muted">{secVal}s Plivo duration</div>
+                          <div className="text-[10px] text-view-muted">{secVal}s Plivo duration</div>
                         </td>
-                        <td style={getColCellStyle({ wrapText })} className="py-2.5 px-3 align-top">
+                        <td className={`py-2.5 px-3 align-top ${getColCellClass({ wrapText })}`}>
                           {split ? (
                             <CostSplitInline breakdown={split} />
                           ) : (
-                            <span className="text-muted">—</span>
+                            <span className="text-view-muted">—</span>
                           )}
                         </td>
-                        <td style={getColCellStyle({ wrapText })} className="py-2.5 px-3 align-top tabular-nums">
+                        <td className={`py-2.5 px-3 align-top tabular-nums ${getColCellClass({ wrapText })}`}>
                           {rowCost.hasCost ? (
                             <div className="leading-tight">
-                              <div className="font-semibold text-ink">{rowCost.usd}</div>
-                              <div className="text-[11px] text-muted">{rowCost.inr}</div>
+                              <div className="font-semibold text-view-text">{rowCost.usd}</div>
+                              <div className="text-[11px] text-view-muted">{rowCost.inr}</div>
                             </div>
                           ) : '$0.0000 / ₹0.00'}
                         </td>
@@ -1942,9 +1921,9 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
 }
 
 const Stat = ({ label, value }) => (
-  <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="min-w-0 break-words p-3 sm:p-4 rounded-xl border">
-    <div style={{ color: 'var(--spc-view-muted)' }} className="text-[11px] font-semibold uppercase">{label}</div>
-    <div style={{ color: 'var(--spc-view-text)' }} className="text-xl font-bold mt-1 tabular-nums">{value}</div>
+  <div className="crm-saas-card min-w-0 break-words p-3.5 sm:p-4">
+    <div className="text-[11px] font-semibold uppercase tracking-wide text-view-muted">{label}</div>
+    <div className="text-xl font-bold mt-1 text-view-text tabular-nums">{value}</div>
   </div>
 );
 
@@ -1960,28 +1939,28 @@ export function DiagnosticsTab({ tenantId, onNavigateTab }) {
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-5 rounded-xl border flex flex-wrap justify-between items-center gap-3">
+      <div className="crm-saas-card p-5 flex flex-wrap justify-between items-center gap-3">
         <div>
-          <h3 style={{ color: 'var(--spc-view-text)' }} className="text-base font-bold m-0 flex items-center gap-2">
-            <Wrench size={17} /> Voice Diagnostics
+          <h3 className="text-base font-bold text-view-text m-0 flex items-center gap-2 tracking-tight">
+            <Wrench size={17} className="text-view-accent" /> Voice Diagnostics
           </h3>
-          <p style={{ color: 'var(--spc-view-muted)' }} className="text-xs m-0 mt-0.5">
+          <p className="text-xs text-view-muted m-0 mt-0.5">
             Check voice setup, approved knowledge, and processing-region settings.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={loading} onClick={refresh} className="px-3 py-1.5 rounded-lg border border-line bg-canvas text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-60">
+          <button type="button" disabled={loading} onClick={refresh} className="crm-saas-btn-secondary border border-solid border-view-border px-3 py-1.5 text-xs cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-60">
             <RefreshCw size={13} className={loading ? 'animate-spin' : ''} /> Run checks
           </button>
           {onNavigateTab && (
             <>
-              <button type="button" onClick={() => onNavigateTab('aiknowledgebase')} style={{ borderColor: 'var(--spc-view-border)' }} className="px-3 py-1.5 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer inline-flex items-center gap-1">
+              <button type="button" onClick={() => onNavigateTab('aiknowledgebase')} className="crm-saas-btn-secondary border border-solid border-view-border px-3 py-1.5 text-xs cursor-pointer inline-flex items-center gap-1">
                 <BookOpen size={13} /> Manage Knowledge Base <ExternalLink size={11} />
               </button>
-              <button type="button" onClick={() => onNavigateTab('aiadmin')} style={{ borderColor: 'var(--spc-view-border)' }} className="px-3 py-1.5 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer inline-flex items-center gap-1">
+              <button type="button" onClick={() => onNavigateTab('aiadmin')} className="crm-saas-btn-secondary border border-solid border-view-border px-3 py-1.5 text-xs cursor-pointer inline-flex items-center gap-1">
                 <Cpu size={13} /> Manage AI Models <ExternalLink size={11} />
               </button>
-              <button type="button" onClick={() => onNavigateTab('calladmin')} style={{ borderColor: 'var(--spc-view-border)' }} className="px-3 py-1.5 rounded-lg border bg-canvas text-xs font-semibold cursor-pointer inline-flex items-center gap-1">
+              <button type="button" onClick={() => onNavigateTab('calladmin')} className="crm-saas-btn-secondary border border-solid border-view-border px-3 py-1.5 text-xs cursor-pointer inline-flex items-center gap-1">
                 <PhoneCall size={13} /> Call Admin &amp; SIP <ExternalLink size={11} />
               </button>
             </>
@@ -1989,27 +1968,27 @@ export function DiagnosticsTab({ tenantId, onNavigateTab }) {
         </div>
       </div>
 
-      {loading && <div role="status" className="p-6 text-center text-sm text-muted">Running voice diagnostics…</div>}
-      {error && <div role="alert" className="p-4 rounded-lg text-sm" style={{ background: 'var(--spc-view-danger-bg)' }}>{error}</div>}
+      {loading && <div role="status" className="p-6 text-center text-sm text-view-muted">Running voice diagnostics…</div>}
+      {error && <div role="alert" className="p-4 rounded-xl border border-solid border-red-500/25 bg-red-500/12 text-red-700 dark:text-red-400 text-sm">{error}</div>}
       {diag && (
         <>
-          <div className="rounded-xl border border-line p-4" style={{ background: ready ? 'var(--spc-view-success-bg)' : 'var(--spc-view-warning-bg)' }}>
+          <div className={`rounded-xl border border-solid p-4 text-view-text ${ready ? 'bg-emerald-500/12 border-emerald-500/25' : 'bg-amber-500/12 border-amber-500/25'}`}>
             <div className="flex items-center gap-2 font-semibold text-sm">
-              {ready ? <CheckCircle2 size={17} /> : <AlertTriangle size={17} />}
+              {ready ? <CheckCircle2 size={17} className="text-emerald-600 dark:text-emerald-400" /> : <AlertTriangle size={17} className="text-amber-600 dark:text-amber-400" />}
               {ready ? 'Configuration ready' : 'Needs setup'}
             </div>
             {ready ? (
-              <p className="mt-1 mb-0 text-xs">The configuration checks passed. Use Test Call to check live call delivery.</p>
+              <p className="mt-1 mb-0 text-xs text-view-muted">The configuration checks passed. Use Test Call to check live call delivery.</p>
             ) : (
               <ul className="mt-2 mb-0 pl-5 text-xs">{setupItems.map((item) => <li key={item}>{item}</li>)}</ul>
             )}
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-            <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-4 rounded-xl border">
-              <div className="font-bold text-sm mb-2 flex items-center gap-1.5">
-                <ShieldCheck size={16} className="text-emerald-600" /> Telephony &amp; Runtime Readiness
+            <div className="crm-saas-card p-4 sm:p-5">
+              <div className="font-bold text-sm text-view-text mb-2.5 flex items-center gap-1.5">
+                <ShieldCheck size={16} className="text-emerald-600 dark:text-emerald-400" /> Telephony &amp; Runtime Readiness
               </div>
-              <ul className="m-0 pl-4 flex flex-col gap-1.5">
+              <ul className="m-0 pl-4 flex flex-col gap-1.5 text-view-text tabular-nums">
                 <li>Plivo Workspace Mode: <strong>{diag?.telephony?.mode || 'managed'}</strong> ({diag?.telephony?.fromNumber || 'Not set'})</li>
                 <li>Native Voice Pipeline Ready: <strong>{diag?.readiness?.nativeVoiceReady ? 'YES (Active for xml_turn & stream_ws)' : `NO (${(diag?.readiness?.nativeMissing || []).join(', ')})`}</strong></li>
                 <li>Call Recording Webhook: <strong>Enabled via Signed Session Token</strong> (no extra secret required)</li>
@@ -2019,11 +1998,11 @@ export function DiagnosticsTab({ tenantId, onNavigateTab }) {
               </ul>
             </div>
 
-            <div style={{ background: 'var(--spc-view-surface)', borderColor: 'var(--spc-view-border)' }} className="p-4 rounded-xl border">
-              <div className="font-bold text-sm mb-2 flex items-center gap-1.5">
-                <BookOpen size={16} className="text-indigo-600" /> Shared Knowledge &amp; Database State
+            <div className="crm-saas-card p-4 sm:p-5">
+              <div className="font-bold text-sm text-view-text mb-2.5 flex items-center gap-1.5">
+                <BookOpen size={16} className="text-view-accent" /> Shared Knowledge &amp; Database State
               </div>
-              <ul className="m-0 pl-4 flex flex-col gap-1.5">
+              <ul className="m-0 pl-4 flex flex-col gap-1.5 text-view-text tabular-nums">
                 <li>Total Organization Docs in KB: <strong>{diag?.knowledge?.totalTenantDocsCount ?? 0}</strong></li>
                 <li>External Voice Approved Docs: <strong>{diag?.knowledge?.voiceApprovedDocsCount ?? 0}</strong></li>
                 <li>Migration 69 Schema Applied: <strong>{diag?.migration69Applied ? 'YES' : 'PENDING (Run migrations/69_shared_rag_permissions_and_ai_voice_center.sql)'}</strong></li>
@@ -2033,14 +2012,14 @@ export function DiagnosticsTab({ tenantId, onNavigateTab }) {
 
           {diag?.indiaRegion && (
             <div
-              style={{
-                background: diag.indiaRegion.compliant ? 'var(--spc-view-success-bg)' : 'var(--spc-view-warning-bg)',
-                borderColor: 'var(--spc-view-border)',
-              }}
-              className="p-4 rounded-xl border text-xs"
+              className={`p-4 rounded-xl border border-solid text-xs text-view-text ${
+                diag.indiaRegion.compliant
+                  ? 'bg-emerald-500/12 border-emerald-500/25'
+                  : 'bg-amber-500/12 border-amber-500/25'
+              }`}
             >
               <div className="font-bold text-sm mb-1 flex items-center gap-1.5">
-                {diag.indiaRegion.compliant ? <CheckCircle2 size={16} /> : <AlertTriangle size={16} />}
+                {diag.indiaRegion.compliant ? <CheckCircle2 size={16} className="text-emerald-600 dark:text-emerald-400" /> : <AlertTriangle size={16} className="text-amber-600 dark:text-amber-400" />}
                 India-Region Processing Status ({diag.indiaRegion.strict ? 'Strict Mode ON' : 'Advisory'})
               </div>
               {(diag.indiaRegion.warnings || []).length === 0 ? (

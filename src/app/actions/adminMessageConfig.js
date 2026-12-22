@@ -188,7 +188,7 @@ export async function testAdminChannel(channelKey, config, recipient) {
           body: JSON.stringify({
             number: recipient.replace(/[^0-9]/g, ''),
             type: 'text',
-            message: `Hello! This is a test WhatsApp message from Swan CRM (${waConfig?.provider || 'Unofficial Gateway'}). Setup verified at ${new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(new Date())}.`,
+            message: `Hello! This is a test WhatsApp message from SPC Workplace (${waConfig?.provider || 'Unofficial Gateway'}). Setup verified at ${new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(new Date())}.`,
             instance_id: instId,
             access_token: token,
           }),

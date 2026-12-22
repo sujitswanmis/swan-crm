@@ -307,50 +307,25 @@ function SearchableDelegationCategorySelect({ value, onChange, customCategories 
   };
 
   return (
-    <div ref={containerRef} style={{ position: 'relative', width: '100%' }}>
+    <div ref={containerRef} className="relative w-full">
       <button
         type="button"
         onClick={() => (isOpen ? closeDropdown() : setIsOpen(true))}
-        style={{
-          padding: '0.58rem 0.65rem',
-          borderRadius: '6px',
-          border: isOpen ? '1.5px solid #3b82f6' : '1px solid var(--border-color, #cbd5e1)',
-          background: 'var(--card-bg, #ffffff)',
-          color: 'var(--text-primary, #1e293b)',
-          width: '100%',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '0.4rem',
-          cursor: 'pointer',
-          textAlign: 'left',
-          fontSize: '0.86rem'
-        }}
+        className={`crm-saas-input px-3 py-2 w-full flex items-center justify-between gap-2 cursor-pointer text-left text-xs sm:text-sm ${
+          isOpen ? 'border-accent ring-2 ring-accent/20' : ''
+        }`}
       >
-        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+        <span className="truncate flex items-center gap-1.5">
           <span>{selectedMeta.icon}</span>
-          <span style={{ fontWeight: 500 }}>{selectedMeta.category}</span>
+          <span className="font-medium text-ink">{selectedMeta.category}</span>
         </span>
-        <ChevronDown size={15} style={{ flexShrink: 0, color: '#64748b', transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }} />
+        <ChevronDown size={15} className={`shrink-0 text-muted transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`} />
       </button>
 
       {isOpen && (
-        <div
-          style={{
-            position: 'absolute',
-            top: 'calc(100% + 4px)',
-            left: 0,
-            right: 0,
-            zIndex: 80,
-            background: 'var(--card-bg, #ffffff)',
-            border: '1px solid var(--border-color, #cbd5e1)',
-            borderRadius: '10px',
-            boxShadow: '0 14px 32px rgba(15, 23, 42, 0.16)',
-            overflow: 'hidden'
-          }}
-        >
-          <div style={{ padding: '0.5rem', borderBottom: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '0.4rem', background: '#f8fafc' }}>
-            <Search size={14} color="#64748b" />
+        <div className="absolute top-[calc(100%+4px)] left-0 right-0 z-[80] bg-surface border border-solid border-line rounded-xl shadow-xl overflow-hidden">
+          <div className="p-2 border-0 border-b border-solid border-line flex items-center gap-2 bg-raised">
+            <Search size={14} className="text-muted shrink-0" />
             <input
               ref={searchRef}
               type="text"
@@ -360,13 +335,13 @@ function SearchableDelegationCategorySelect({ value, onChange, customCategories 
               onKeyDown={(e) => {
                 if (e.key === 'Escape') closeDropdown();
               }}
-              style={{ border: 'none', outline: 'none', background: 'transparent', width: '100%', fontSize: '0.8rem', color: 'var(--text-primary, #1e293b)' }}
+              className="border-0 outline-none bg-transparent w-full text-xs text-ink"
             />
             {query && (
               <button
                 type="button"
                 onClick={() => setQuery('')}
-                style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#94a3b8', padding: 0, display: 'flex' }}
+                className="border-0 bg-transparent cursor-pointer text-muted hover:text-ink p-0 flex items-center"
               >
                 <X size={13} />
               </button>
@@ -374,68 +349,47 @@ function SearchableDelegationCategorySelect({ value, onChange, customCategories 
           </div>
 
           {canCreateCustom && (
-            <div style={{ padding: '0.4rem', borderBottom: '1px solid #e2e8f0', background: '#eff6ff' }}>
+            <div className="p-2 border-0 border-b border-solid border-line bg-blue-500/8">
               <button
                 type="button"
                 disabled={addingCustom}
                 onClick={handleCreateCustomClick}
-                style={{
-                  width: '100%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '0.4rem',
-                  padding: '0.45rem 0.6rem',
-                  borderRadius: '6px',
-                  border: '1px dashed #3b82f6',
-                  background: '#ffffff',
-                  color: '#1d4ed8',
-                  fontSize: '0.78rem',
-                  fontWeight: 700,
-                  cursor: addingCustom ? 'wait' : 'pointer',
-                  textAlign: 'left'
-                }}
+                className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border border-dashed border-blue-500 bg-surface text-blue-700 dark:text-blue-400 text-xs font-bold text-left ${
+                  addingCustom ? 'cursor-wait opacity-70' : 'cursor-pointer hover:bg-blue-500/5'
+                }`}
               >
-                <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', overflow: 'hidden' }}>
-                  <Plus size={14} />
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <span className="flex items-center gap-1.5 overflow-hidden">
+                  <Plus size={14} className="shrink-0" />
+                  <span className="truncate">
                     {addingCustom ? 'Adding & syncing...' : `Add "${trimmedQuery}" as Custom Category`}
                   </span>
                 </span>
-                <span style={{ fontSize: '0.68rem', background: '#dbeafe', color: '#1e40af', padding: '0.1rem 0.4rem', borderRadius: '999px', flexShrink: 0 }}>
+                <span className="text-[10px] bg-blue-500/15 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded-full shrink-0">
                   Auto-Sync
                 </span>
               </button>
             </div>
           )}
 
-          <div style={{ maxHeight: '250px', overflowY: 'auto', padding: '0.35rem' }}>
+          <div className="max-h-[250px] overflow-y-auto p-1.5">
             {filteredGroups.length === 0 ? (
-              <div style={{ padding: '0.85rem', textAlign: 'center', fontSize: '0.78rem', color: '#64748b' }}>
+              <div className="py-3.5 px-3 text-center text-xs text-muted">
                 {trimmedQuery.length >= 2
                   ? `No built-in match — click "Add ${trimmedQuery}" above to save & sync it.`
                   : 'Type at least 2 characters to search or add a custom category.'}
               </div>
             ) : (
               filteredGroups.map(group => (
-                <div key={group.id} style={{ marginBottom: '0.4rem' }}>
-                  <div style={{
-                    padding: '0.32rem 0.55rem',
-                    fontSize: '0.7rem',
-                    fontWeight: 700,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.04em',
-                    color: group.id === 'custom_categories' ? '#6d28d9' : '#475569',
-                    background: group.id === 'custom_categories' ? '#f5f3ff' : '#f1f5f9',
-                    borderRadius: '5px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between'
-                  }}>
+                <div key={group.id} className="mb-1.5 last:mb-0">
+                  <div className={`px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider rounded-md flex items-center justify-between ${
+                    group.id === 'custom_categories'
+                      ? 'text-violet-700 dark:text-violet-400 bg-violet-500/10'
+                      : 'text-muted bg-raised'
+                  }`}>
                     <span>{group.icon} {group.domain}</span>
-                    <span style={{ fontSize: '0.68rem', color: '#64748b' }}>{group.categories.length}</span>
+                    <span className="text-[10px] text-muted tabular-nums">{group.categories.length}</span>
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '1px', marginTop: '0.2rem' }}>
+                  <div className="flex flex-col gap-0.5 mt-1">
                     {group.categories.map(cat => {
                       const isSelected = cat === value;
                       return (
@@ -446,23 +400,14 @@ function SearchableDelegationCategorySelect({ value, onChange, customCategories 
                             onChange(cat);
                             closeDropdown();
                           }}
-                          style={{
-                            textAlign: 'left',
-                            padding: '0.4rem 0.65rem',
-                            border: 'none',
-                            borderRadius: '6px',
-                            cursor: 'pointer',
-                            fontSize: '0.8rem',
-                            fontWeight: isSelected ? 700 : 500,
-                            background: isSelected ? '#eff6ff' : 'transparent',
-                            color: isSelected ? '#1d4ed8' : 'var(--text-primary, #1e293b)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between'
-                          }}
+                          className={`text-left px-2.5 py-1.5 border-0 rounded-lg cursor-pointer text-xs flex items-center justify-between transition-colors ${
+                            isSelected
+                              ? 'font-bold bg-accent/12 text-accent'
+                              : 'font-medium bg-transparent text-ink hover:bg-raised'
+                          }`}
                         >
                           <span>{cat}</span>
-                          {isSelected && <Check size={14} color="#2563eb" />}
+                          {isSelected && <Check size={14} className="text-accent shrink-0" />}
                         </button>
                       );
                     })}
@@ -473,7 +418,7 @@ function SearchableDelegationCategorySelect({ value, onChange, customCategories 
           </div>
 
           {onAddCustomCategory && !trimmedQuery && (
-            <div style={{ padding: '0.4rem 0.6rem', borderTop: '1px solid #e2e8f0', background: '#f8fafc', fontSize: '0.72rem', color: '#64748b', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div className="px-2.5 py-2 border-0 border-t border-solid border-line bg-raised text-[11px] text-muted flex items-center justify-between">
               <span>✨ Need another category? Type its name above to add &amp; sync.</span>
             </div>
           )}
@@ -2625,18 +2570,18 @@ export default function DelegationTaskModule({
       ? { tone: 'warning', status: 'Reliable' }
       : { tone: 'danger', status: 'At risk' };
   return (
-    <div ref={moduleScrollRef} style={{ padding: 0, display: 'flex', flexDirection: 'column', gap: 8, height: '100%', overflowY: 'auto', scrollbarGutter: 'stable' }}>
+    <div ref={moduleScrollRef} className="p-0 flex flex-col gap-3 h-full overflow-y-auto text-ink [scrollbar-gutter:stable]">
       
       {/* Toast Alert */}
       {successMsg && (
-        <div style={{ padding: '0.75rem 1.25rem', background: '#ecfdf5', color: '#065f46', border: '1px solid #a7f3d0', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 500 }}>
-          <CheckCircle2 size={18} />
+        <div className="px-4 py-3 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-solid border-emerald-500/30 rounded-xl flex items-center gap-2.5 font-semibold text-xs shadow-xs">
+          <CheckCircle2 size={16} className="shrink-0 text-emerald-600" />
           <span>{successMsg}</span>
         </div>
       )}
       {errorMsg && (
-        <div style={{ padding: '0.75rem 1.25rem', background: '#fef2f2', color: '#991b1b', border: '1px solid #fecaca', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 500 }}>
-          <AlertCircle size={18} />
+        <div className="px-4 py-3 bg-red-500/10 text-red-700 dark:text-red-400 border border-solid border-red-500/30 rounded-xl flex items-center gap-2.5 font-semibold text-xs shadow-xs">
+          <AlertCircle size={16} className="shrink-0 text-red-600" />
           <span>{errorMsg}</span>
         </div>
       )}
@@ -2693,7 +2638,7 @@ export default function DelegationTaskModule({
       {/* 📊 DELEGATION DASHBOARD VIEW                        */}
       {/* ==================================================== */}
       {isDashboard && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0, flexShrink: 0 }}>
+        <div className="flex flex-col gap-3.5 min-w-0 shrink-0">
           
           <div className={styles.filterBar} role="group" aria-label="Dashboard filters">
             <DelegationScopePicker
@@ -2792,34 +2737,34 @@ export default function DelegationTaskModule({
           ]} />
 
           {/* Analytics Breakdown Row (Status & Priority Matrices) */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(360px, 100%), 1fr))', gap: 8 }}>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
             
             {/* Status Distribution */}
-            <div style={{ background: 'var(--card-bg, #ffffff)', border: '1px solid var(--border-color, #e2e8f0)', borderRadius: '8px', padding: 10, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
-                <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <BarChart3 size={18} color="#3b82f6" /> Task Status Distribution
+            <div className="crm-saas-card p-5 min-w-0 flex flex-col gap-3.5">
+              <div className="flex justify-between items-center gap-2">
+                <h3 className="m-0 text-sm sm:text-base font-bold text-ink flex items-center gap-2 tracking-tight">
+                  <BarChart3 size={17} className="text-accent" /> Task Status Distribution
                 </h3>
-                <span style={{ fontSize: '0.75rem', color: '#64748b' }}>{dashboardAnalytics.totalTasks} total</span>
+                <span className="text-xs font-semibold text-muted tabular-nums">{dashboardAnalytics.totalTasks} total</span>
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div className="flex flex-col gap-2.5">
                 {[
-                  { label: 'Completed (Approved)', count: dashboardAnalytics.completed, color: '#10b981', bg: '#ecfdf5' },
-                  { label: 'In Progress', count: dashboardAnalytics.inProgress, color: '#3b82f6', bg: '#eff6ff' },
-                  { label: 'Submitted (Waiting Review)', count: dashboardAnalytics.submitted, color: '#f59e0b', bg: '#fffbeb' },
-                  { label: 'Pending (Not Started)', count: dashboardAnalytics.pending, color: '#64748b', bg: '#f8fafc' },
-                  { label: 'Reopened', count: dashboardAnalytics.reopened, color: '#ef4444', bg: '#fef2f2' }
+                  { label: 'Completed (Approved)', count: dashboardAnalytics.completed, color: '#10b981' },
+                  { label: 'In Progress', count: dashboardAnalytics.inProgress, color: '#3b82f6' },
+                  { label: 'Submitted (Waiting Review)', count: dashboardAnalytics.submitted, color: '#f59e0b' },
+                  { label: 'Pending (Not Started)', count: dashboardAnalytics.pending, color: '#64748b' },
+                  { label: 'Reopened', count: dashboardAnalytics.reopened, color: '#ef4444' }
                 ].map(st => {
                   const pct = dashboardAnalytics.totalTasks > 0 ? Math.round((st.count / dashboardAnalytics.totalTasks) * 100) : 0;
                   return (
-                    <div key={st.label} style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', fontWeight: 600 }}>
-                        <span style={{ color: '#334155' }}>{st.label}</span>
+                    <div key={st.label} className="flex flex-col gap-1">
+                      <div className="flex justify-between text-xs font-semibold tabular-nums">
+                        <span className="text-ink">{st.label}</span>
                         <span style={{ color: st.color }}>{st.count} ({pct}%)</span>
                       </div>
-                      <div style={{ width: '100%', height: '8px', background: '#f1f5f9', borderRadius: '4px', overflow: 'hidden' }}>
-                        <div style={{ width: `${pct}%`, height: '100%', background: st.color, borderRadius: '4px' }} />
+                      <div className="w-full h-2 bg-raised rounded-full overflow-hidden">
+                        <div className="h-full rounded-full transition-all duration-300" style={{ width: `${pct}%`, backgroundColor: st.color }} />
                       </div>
                     </div>
                   );
@@ -2828,42 +2773,38 @@ export default function DelegationTaskModule({
             </div>
 
             {/* Priority & SLA Risk Breakdown */}
-            <div style={{ background: 'var(--card-bg, #ffffff)', border: '1px solid var(--border-color, #e2e8f0)', borderRadius: '8px', padding: 10, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
-                <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <Flame size={18} color="#ef4444" /> Priority & SLA Risk Breakdown
+            <div className="crm-saas-card p-5 min-w-0 flex flex-col gap-3.5">
+              <div className="flex justify-between items-center gap-2">
+                <h3 className="m-0 text-sm sm:text-base font-bold text-ink flex items-center gap-2 tracking-tight">
+                  <Flame size={17} className="text-red-500" /> Priority &amp; SLA Risk Breakdown
                 </h3>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(135px, 100%), 1fr))', gap: 8 }}>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {Object.entries(dashboardAnalytics.priorityStats).map(([prioKey, stats]) => {
                   const cfg = getDelegationPriorityMeta(prioKey);
                   const complPct = stats.total > 0 ? Math.round((stats.completed / stats.total) * 100) : 0;
                   return (
                     <div
                       key={prioKey}
+                      className="rounded-xl p-3 flex flex-col gap-1.5 border border-solid transition-all"
                       style={{
-                        background: cfg.bg,
-                        border: `1px solid ${cfg.color}30`,
-                        borderRadius: '10px',
-                        padding: 8,
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '0.35rem'
+                        backgroundColor: `${cfg.color}0d`,
+                        borderColor: `${cfg.color}30`
                       }}
                     >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
-                        <span style={{ fontSize: '0.82rem', fontWeight: 700, color: cfg.color }}>
+                      <div className="flex justify-between items-center gap-1.5">
+                        <span className="text-xs font-bold" style={{ color: cfg.color }}>
                           {cfg.icon} {cfg.label}
                         </span>
-                        <span style={{ fontSize: '0.75rem', fontWeight: 700, color: cfg.color }}>
+                        <span className="text-[11px] font-bold tabular-nums" style={{ color: cfg.color }}>
                           {stats.total} tasks
                         </span>
                       </div>
-                      <div style={{ fontSize: '0.75rem', color: '#475569', marginTop: '0.2rem' }}>
+                      <div className="text-xs text-muted flex flex-col gap-0.5 tabular-nums">
                         <div>✅ {stats.completed} Done ({complPct}%)</div>
                         <div>⚡ {stats.inProgress} In Progress</div>
-                        {stats.overdue > 0 && <div style={{ color: '#dc2626', fontWeight: 700 }}>⚠️ {stats.overdue} Overdue</div>}
+                        {stats.overdue > 0 && <div className="text-red-600 dark:text-red-400 font-bold">⚠️ {stats.overdue} Overdue</div>}
                       </div>
                     </div>
                   );
@@ -2875,59 +2816,50 @@ export default function DelegationTaskModule({
 
           {/* Critical Escalations & Urgent Watchlist */}
           {dashboardAnalytics.criticalTasks.length > 0 && (
-            <div style={{ background: 'rgba(234, 88, 12, 0.08)', border: '1.5px solid rgba(234, 88, 12, 0.3)', borderRadius: '8px', padding: 10, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#ea580c', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <AlertTriangle size={18} color="#ea580c" /> 🚨 Critical Attention & Overdue Escalations ({dashboardAnalytics.criticalTasks.length})
+            <div className="bg-orange-500/8 border border-solid border-orange-500/30 rounded-2xl p-4 min-w-0 flex flex-col gap-3">
+              <div className="flex justify-between items-center flex-wrap gap-2">
+                <h3 className="m-0 text-sm sm:text-base font-bold text-orange-600 dark:text-orange-400 flex items-center gap-2 tracking-tight">
+                  <AlertTriangle size={17} /> 🚨 Critical Attention &amp; Overdue Escalations ({dashboardAnalytics.criticalTasks.length})
                 </h3>
-                <span style={{ fontSize: '0.75rem', color: '#ea580c', fontWeight: 600 }}>Action Required by Delegator / Assignee</span>
+                <span className="text-xs text-orange-600 dark:text-orange-400 font-semibold">Action Required by Delegator / Assignee</span>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(320px, 100%), 1fr))', gap: 8 }}>
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
                 {dashboardAnalytics.criticalTasks.map(task => {
                   const prio = getDelegationPriorityMeta(task.priority);
                   const deadlineBadge = formatDeadlineBadge(task.deadline, task.status);
                   return (
                     <div
                       key={task.id}
-                      style={{
-                        background: 'var(--card-bg, #ffffff)',
-                        border: deadlineBadge.isLate ? '1.5px solid #fca5a5' : '1px solid var(--border-light, #fed7aa)',
-                        borderRadius: '8px',
-                        padding: '0.85rem',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '0.5rem',
-                        boxShadow: '0 2px 4px rgba(0,0,0,0.03)'
-                      }}
+                      className={`crm-saas-card crm-saas-card-interactive p-3.5 flex flex-col gap-2.5 ${
+                        deadlineBadge.isLate ? 'border-red-500/45' : 'border-orange-500/30'
+                      }`}
                     >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontSize: '0.72rem', background: prio.bg, color: prio.color, padding: '0.15rem 0.45rem', borderRadius: '4px', fontWeight: 700 }}>
+                      <div className="flex justify-between items-center gap-2 flex-wrap">
+                        <span
+                          className="text-[11px] px-2 py-0.5 rounded-md font-bold"
+                          style={{ backgroundColor: prio.bg, color: prio.color }}
+                        >
                           {prio.icon} {prio.label}
                         </span>
-                        <span style={{ fontSize: '0.72rem', background: deadlineBadge.bg, color: deadlineBadge.color, padding: '0.15rem 0.45rem', borderRadius: '4px', fontWeight: 700 }}>
+                        <span
+                          className="text-[11px] px-2 py-0.5 rounded-md font-bold"
+                          style={{ backgroundColor: deadlineBadge.bg, color: deadlineBadge.color }}
+                        >
                           {deadlineBadge.text}
                         </span>
                       </div>
-                      <h4 style={{ margin: 0, fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-primary, #1e293b)' }}>
+                      <h4 className="m-0 text-sm font-semibold text-ink leading-snug">
                         {task.title}
                       </h4>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem', color: 'var(--text-secondary, #64748b)' }}>
+                      <div className="flex justify-between items-center text-xs text-muted pt-1 border-0 border-t border-solid border-line">
                         <span>👤 {task.assigned_to_name}</span>
                         <button
+                          type="button"
                           onClick={() => handleOpenDrawer(task)}
-                          style={{
-                            background: 'var(--bg-primary, #eff6ff)',
-                            border: '1px solid var(--border-light, #bfdbfe)',
-                            color: '#2563eb',
-                            padding: '0.2rem 0.55rem',
-                            borderRadius: '4px',
-                            cursor: 'pointer',
-                            fontWeight: 600,
-                            fontSize: '0.75rem'
-                          }}
+                          className="bg-blue-500/10 hover:bg-blue-500/18 border border-solid border-blue-500/30 text-blue-600 dark:text-blue-400 px-2.5 py-1 rounded-lg cursor-pointer font-semibold text-[11px] transition-colors"
                         >
-                          View & Action →
+                          View &amp; Action →
                         </button>
                       </div>
                     </div>
@@ -2938,7 +2870,7 @@ export default function DelegationTaskModule({
           )}
 
           {/* Employee Delegation Accountability & Leaderboard Table */}
-          <div style={{ background: 'var(--card-bg, #ffffff)', border: '1px solid var(--border-color, #e2e8f0)', borderRadius: '8px', padding: 10, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8, boxShadow: '0 2px 6px rgba(0,0,0,0.03)' }}>
+          <div className="crm-saas-card p-4 sm:p-5 min-w-0 flex flex-col gap-3.5">
             
             <div role="group" aria-label="Leaderboard controls" className={styles.leaderboardControls}>
               <div className={styles.leaderboardHeading}>
@@ -2991,22 +2923,22 @@ export default function DelegationTaskModule({
             </div>
 
             {/* Leaderboard Table */}
-            <div style={{ overflowX: 'auto', border: '1px solid var(--border-light, #e2e8f0)', borderRadius: '8px' }}>
-              <MobileTableView id={DELEGATION_LEADERBOARD_ID} hideToggle view={leaderboardView}><table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.85rem' }}>
+            <div className="overflow-x-auto border border-solid border-line rounded-xl">
+              <MobileTableView id={DELEGATION_LEADERBOARD_ID} hideToggle view={leaderboardView}><table className="w-full border-collapse text-left text-xs sm:text-[13px]">
                 <thead>
-                  <tr style={{ background: 'var(--th-bg, #f8fafc)', borderBottom: '1.5px solid var(--border-light, #e2e8f0)', color: 'var(--text-secondary, #475569)', fontSize: '0.74rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                    <th style={{ padding: '0.75rem 0.85rem', textAlign: 'center' }}>Rank</th>
-                    <th style={{ padding: '0.75rem 0.85rem' }}>Employee</th>
-                    <th style={{ padding: '0.75rem 0.85rem' }}>Department</th>
-                    <th style={{ padding: '0.75rem 0.85rem', textAlign: 'center' }} title="Tasks assigned to this employee">📥 Assigned (To)</th>
-                    <th style={{ padding: '0.75rem 0.85rem', textAlign: 'center' }} title="Tasks delegated by this employee to others">📤 Delegated (By)</th>
-                    <th style={{ padding: '0.75rem 0.85rem', textAlign: 'center' }}>⚡ In Progress</th>
-                    <th style={{ padding: '0.75rem 0.85rem', textAlign: 'center' }}>⏳ Review Wait</th>
-                    <th style={{ padding: '0.75rem 0.85rem', textAlign: 'center' }}>✓ Completed</th>
-                    <th style={{ padding: '0.75rem 0.85rem', textAlign: 'center' }}>⚠️ Overdue</th>
-                    <th style={{ padding: '0.75rem 0.85rem', textAlign: 'center' }}>Avg Rating</th>
-                    <th style={{ padding: '0.75rem 0.85rem' }}>Completion Rate</th>
-                    <th style={{ padding: '0.75rem 0.85rem', textAlign: 'center' }}>Status Badge</th>
+                  <tr className="bg-raised border-0 border-b border-solid border-line text-muted text-[11px] uppercase tracking-wider">
+                    <th className="px-3.5 py-3 text-center font-bold">Rank</th>
+                    <th className="px-3.5 py-3 font-bold">Employee</th>
+                    <th className="px-3.5 py-3 font-bold">Department</th>
+                    <th className="px-3.5 py-3 text-center font-bold" title="Tasks assigned to this employee">📥 Assigned (To)</th>
+                    <th className="px-3.5 py-3 text-center font-bold" title="Tasks delegated by this employee to others">📤 Delegated (By)</th>
+                    <th className="px-3.5 py-3 text-center font-bold">⚡ In Progress</th>
+                    <th className="px-3.5 py-3 text-center font-bold">⏳ Review Wait</th>
+                    <th className="px-3.5 py-3 text-center font-bold">✓ Completed</th>
+                    <th className="px-3.5 py-3 text-center font-bold">⚠️ Overdue</th>
+                    <th className="px-3.5 py-3 text-center font-bold">Avg Rating</th>
+                    <th className="px-3.5 py-3 font-bold">Completion Rate</th>
+                    <th className="px-3.5 py-3 text-center font-bold">Status Badge</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -3030,41 +2962,36 @@ export default function DelegationTaskModule({
                         : `#${idx + 1}`;
 
                       return (
-                        <tr key={emp.email} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                        <tr key={emp.email} className="border-0 border-b border-solid border-line last:border-b-0 hover:bg-raised/60 transition-colors">
                           {/* Rank */}
-                          <td style={{ padding: '0.75rem 0.85rem', textAlign: 'center', fontWeight: 700, fontSize: '0.9rem', color: emp.isParticipating ? '#1e293b' : '#94a3b8' }}>
+                          <td className={`px-3.5 py-3 text-center font-bold text-sm tabular-nums ${emp.isParticipating ? 'text-ink' : 'text-muted'}`}>
                             {medal}
                           </td>
 
                           {/* Employee info */}
-                          <td style={{ padding: '0.75rem 0.85rem' }}>
-                            <div style={{ fontWeight: 600, color: '#1e293b' }}>{emp.name}</div>
-                            <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>{emp.email}</div>
+                          <td className="px-3.5 py-3">
+                            <div className="font-semibold text-ink">{emp.name}</div>
+                            <div className="text-[11px] text-muted">{emp.email}</div>
                           </td>
 
                           {/* Department */}
-                          <td style={{ padding: '0.75rem 0.85rem', color: '#64748b' }}>
-                            <span style={{ background: '#f1f5f9', padding: '0.15rem 0.45rem', borderRadius: '4px', fontSize: '0.72rem', fontWeight: 600 }}>
+                          <td className="px-3.5 py-3">
+                            <span className="bg-raised border border-solid border-line text-muted px-2 py-0.5 rounded-md text-[11px] font-semibold">
                               {emp.department}
                             </span>
                           </td>
 
                           {/* Tasks Assigned (To) - Clickable Drilldown */}
-                          <td style={{ padding: '0.75rem 0.85rem', textAlign: 'center' }}>
+                          <td className="px-3.5 py-3 text-center">
                             <button
+                              type="button"
                               onClick={() => emp.assignedTotal > 0 && handleOpenDrilldown(emp, 'ASSIGNED_ALL')}
                               disabled={emp.assignedTotal === 0}
-                              style={{
-                                border: 'none',
-                                background: emp.assignedTotal > 0 ? '#eff6ff' : 'transparent',
-                                color: emp.assignedTotal > 0 ? '#1d4ed8' : '#94a3b8',
-                                fontWeight: 700,
-                                fontSize: '0.82rem',
-                                padding: '0.2rem 0.55rem',
-                                borderRadius: '6px',
-                                cursor: emp.assignedTotal > 0 ? 'pointer' : 'default',
-                                transition: 'all 0.15s ease'
-                              }}
+                              className={`border-0 font-bold text-xs px-2.5 py-1 rounded-lg tabular-nums transition-all ${
+                                emp.assignedTotal > 0
+                                  ? 'bg-blue-500/12 hover:bg-blue-500/20 text-blue-700 dark:text-blue-400 cursor-pointer'
+                                  : 'bg-transparent text-muted cursor-default'
+                              }`}
                               title={emp.assignedTotal > 0 ? `Click to view all ${emp.assignedTotal} assigned tasks` : 'No tasks assigned'}
                             >
                               {emp.assignedTotal}
@@ -3072,21 +2999,16 @@ export default function DelegationTaskModule({
                           </td>
 
                           {/* Tasks Delegated (By) - Clickable Drilldown */}
-                          <td style={{ padding: '0.75rem 0.85rem', textAlign: 'center' }}>
+                          <td className="px-3.5 py-3 text-center">
                             <button
+                              type="button"
                               onClick={() => emp.delegatedTotal > 0 && handleOpenDrilldown(emp, 'DELEGATED_ALL')}
                               disabled={emp.delegatedTotal === 0}
-                              style={{
-                                border: 'none',
-                                background: emp.delegatedTotal > 0 ? '#f5f3ff' : 'transparent',
-                                color: emp.delegatedTotal > 0 ? '#7c3aed' : '#94a3b8',
-                                fontWeight: 700,
-                                fontSize: '0.82rem',
-                                padding: '0.2rem 0.55rem',
-                                borderRadius: '6px',
-                                cursor: emp.delegatedTotal > 0 ? 'pointer' : 'default',
-                                transition: 'all 0.15s ease'
-                              }}
+                              className={`border-0 font-bold text-xs px-2.5 py-1 rounded-lg tabular-nums transition-all ${
+                                emp.delegatedTotal > 0
+                                  ? 'bg-violet-500/12 hover:bg-violet-500/20 text-violet-700 dark:text-violet-400 cursor-pointer'
+                                  : 'bg-transparent text-muted cursor-default'
+                              }`}
                               title={emp.delegatedTotal > 0 ? `Click to view ${emp.delegatedTotal} tasks delegated by ${emp.name}` : 'No tasks delegated'}
                             >
                               {emp.delegatedTotal}
@@ -3094,20 +3016,16 @@ export default function DelegationTaskModule({
                           </td>
 
                           {/* In Progress - Clickable Drilldown */}
-                          <td style={{ padding: '0.75rem 0.85rem', textAlign: 'center' }}>
+                          <td className="px-3.5 py-3 text-center">
                             <button
+                              type="button"
                               onClick={() => emp.inProgress > 0 && handleOpenDrilldown(emp, 'IN_PROGRESS')}
                               disabled={emp.inProgress === 0}
-                              style={{
-                                border: 'none',
-                                background: emp.inProgress > 0 ? '#dbeafe' : 'transparent',
-                                color: emp.inProgress > 0 ? '#2563eb' : '#94a3b8',
-                                fontWeight: 700,
-                                fontSize: '0.82rem',
-                                padding: '0.2rem 0.5rem',
-                                borderRadius: '6px',
-                                cursor: emp.inProgress > 0 ? 'pointer' : 'default'
-                              }}
+                              className={`border-0 font-bold text-xs px-2.5 py-1 rounded-lg tabular-nums transition-all ${
+                                emp.inProgress > 0
+                                  ? 'bg-sky-500/12 hover:bg-sky-500/20 text-sky-700 dark:text-sky-400 cursor-pointer'
+                                  : 'bg-transparent text-muted cursor-default'
+                              }`}
                               title={emp.inProgress > 0 ? 'Click to view in-progress tasks' : '0 in progress'}
                             >
                               {emp.inProgress}
@@ -3115,20 +3033,16 @@ export default function DelegationTaskModule({
                           </td>
 
                           {/* Waiting Review (Submitted) - Clickable Drilldown */}
-                          <td style={{ padding: '0.75rem 0.85rem', textAlign: 'center' }}>
+                          <td className="px-3.5 py-3 text-center">
                             <button
+                              type="button"
                               onClick={() => emp.submitted > 0 && handleOpenDrilldown(emp, 'SUBMITTED')}
                               disabled={emp.submitted === 0}
-                              style={{
-                                border: 'none',
-                                background: emp.submitted > 0 ? '#fef3c7' : 'transparent',
-                                color: emp.submitted > 0 ? '#d97706' : '#94a3b8',
-                                fontWeight: 700,
-                                fontSize: '0.82rem',
-                                padding: '0.2rem 0.5rem',
-                                borderRadius: '6px',
-                                cursor: emp.submitted > 0 ? 'pointer' : 'default'
-                              }}
+                              className={`border-0 font-bold text-xs px-2.5 py-1 rounded-lg tabular-nums transition-all ${
+                                emp.submitted > 0
+                                  ? 'bg-amber-500/12 hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 cursor-pointer'
+                                  : 'bg-transparent text-muted cursor-default'
+                              }`}
                               title={emp.submitted > 0 ? 'Click to view tasks submitted for review' : '0 pending review'}
                             >
                               {emp.submitted}
@@ -3136,20 +3050,16 @@ export default function DelegationTaskModule({
                           </td>
 
                           {/* Completed - Clickable Drilldown */}
-                          <td style={{ padding: '0.75rem 0.85rem', textAlign: 'center' }}>
+                          <td className="px-3.5 py-3 text-center">
                             <button
+                              type="button"
                               onClick={() => emp.completed > 0 && handleOpenDrilldown(emp, 'COMPLETED')}
                               disabled={emp.completed === 0}
-                              style={{
-                                border: 'none',
-                                background: emp.completed > 0 ? '#dcfce7' : 'transparent',
-                                color: emp.completed > 0 ? '#15803d' : '#94a3b8',
-                                fontWeight: 700,
-                                fontSize: '0.82rem',
-                                padding: '0.2rem 0.5rem',
-                                borderRadius: '6px',
-                                cursor: emp.completed > 0 ? 'pointer' : 'default'
-                              }}
+                              className={`border-0 font-bold text-xs px-2.5 py-1 rounded-lg tabular-nums transition-all ${
+                                emp.completed > 0
+                                  ? 'bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 cursor-pointer'
+                                  : 'bg-transparent text-muted cursor-default'
+                              }`}
                               title={emp.completed > 0 ? 'Click to view completed tasks' : '0 completed'}
                             >
                               {emp.completed}
@@ -3157,20 +3067,16 @@ export default function DelegationTaskModule({
                           </td>
 
                           {/* Overdue - Clickable Drilldown */}
-                          <td style={{ padding: '0.75rem 0.85rem', textAlign: 'center' }}>
+                          <td className="px-3.5 py-3 text-center">
                             <button
+                              type="button"
                               onClick={() => emp.overdue > 0 && handleOpenDrilldown(emp, 'OVERDUE')}
                               disabled={emp.overdue === 0}
-                              style={{
-                                border: 'none',
-                                background: emp.overdue > 0 ? '#fee2e2' : 'transparent',
-                                color: emp.overdue > 0 ? '#dc2626' : '#94a3b8',
-                                fontWeight: 700,
-                                fontSize: '0.82rem',
-                                padding: '0.2rem 0.5rem',
-                                borderRadius: '6px',
-                                cursor: emp.overdue > 0 ? 'pointer' : 'default'
-                              }}
+                              className={`border-0 font-bold text-xs px-2.5 py-1 rounded-lg tabular-nums transition-all ${
+                                emp.overdue > 0
+                                  ? 'bg-red-500/12 hover:bg-red-500/20 text-red-700 dark:text-red-400 cursor-pointer'
+                                  : 'bg-transparent text-muted cursor-default'
+                              }`}
                               title={emp.overdue > 0 ? 'Click to view overdue tasks' : '0 overdue'}
                             >
                               {emp.overdue > 0 ? `⚠️ ${emp.overdue}` : '0'}
@@ -3178,60 +3084,60 @@ export default function DelegationTaskModule({
                           </td>
 
                           {/* Avg Rating */}
-                          <td style={{ padding: '0.75rem 0.85rem', textAlign: 'center', fontWeight: 700, color: emp.avgRating !== '-' ? '#f59e0b' : '#94a3b8' }}>
+                          <td className={`px-3.5 py-3 text-center font-bold tabular-nums ${emp.avgRating !== '-' ? 'text-amber-500' : 'text-muted'}`}>
                             {emp.avgRating !== '-' ? `${emp.avgRating} ★` : '-'}
                           </td>
 
                           {/* Completion Rate Progress Bar */}
-                          <td style={{ padding: '0.75rem 0.85rem', minWidth: '130px' }}>
+                          <td className="px-3.5 py-3 min-w-[130px]">
                             {emp.completionRate !== null ? (
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                                <div style={{ flex: 1, height: '6px', background: '#f1f5f9', borderRadius: '3px', overflow: 'hidden' }}>
-                                  <div style={{
-                                    width: `${emp.completionRate}%`,
-                                    height: '100%',
-                                    background: emp.completionRate >= 90 ? '#10b981' : emp.completionRate >= 75 ? '#f59e0b' : emp.overdue > 0 ? '#ef4444' : '#3b82f6',
-                                    borderRadius: '3px'
-                                  }} />
+                              <div className="flex items-center gap-2">
+                                <div className="flex-1 h-1.5 bg-line rounded-full overflow-hidden">
+                                  <div
+                                    className={`h-full rounded-full ${
+                                      emp.completionRate >= 90 ? 'bg-emerald-500' : emp.completionRate >= 75 ? 'bg-amber-500' : emp.overdue > 0 ? 'bg-red-500' : 'bg-blue-500'
+                                    }`}
+                                    style={{ width: `${emp.completionRate}%` }}
+                                  />
                                 </div>
-                                <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#334155', width: '34px' }}>
+                                <span className="text-xs font-bold text-ink tabular-nums w-9 text-right">
                                   {emp.completionRate}%
                                 </span>
                               </div>
                             ) : (
-                              <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>-</span>
+                              <span className="text-xs text-muted">-</span>
                             )}
                           </td>
 
                           {/* Status Badge */}
-                          <td style={{ padding: '0.75rem 0.85rem', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                          <td className="px-3.5 py-3 text-center whitespace-nowrap">
                             {emp.badge === 'STAR' && (
-                              <span style={{ padding: '0.2rem 0.55rem', borderRadius: '12px', fontSize: '0.72rem', fontWeight: 700, background: '#ecfdf5', color: '#059669', border: '1px solid #a7f3d0', whiteSpace: 'nowrap' }}>
+                              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-solid border-emerald-500/25 whitespace-nowrap">
                                 🌟 Star
                               </span>
                             )}
                             {emp.badge === 'RELIABLE' && (
-                              <span style={{ padding: '0.2rem 0.55rem', borderRadius: '12px', fontSize: '0.72rem', fontWeight: 700, background: '#fffbeb', color: '#d97706', border: '1px solid #fde68a', whiteSpace: 'nowrap' }}>
+                              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/12 text-amber-700 dark:text-amber-400 border border-solid border-amber-500/25 whitespace-nowrap">
                                 👍 Reliable
                               </span>
                             )}
                             {emp.badge === 'ON_TRACK' && (
-                              <span style={{ padding: '0.2rem 0.55rem', borderRadius: '12px', fontSize: '0.72rem', fontWeight: 700, background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', whiteSpace: 'nowrap' }}>
+                              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-500/12 text-blue-700 dark:text-blue-400 border border-solid border-blue-500/25 whitespace-nowrap">
                                 ⚡ On Track
                               </span>
                             )}
                             {emp.badge === 'AT_RISK' && (
-                              <span style={{ padding: '0.2rem 0.55rem', borderRadius: '12px', fontSize: '0.72rem', fontWeight: 700, background: '#fef2f2', color: '#dc2626', border: '1px solid #fecaca', whiteSpace: 'nowrap' }}>
+                              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-500/12 text-red-700 dark:text-red-400 border border-solid border-red-500/25 whitespace-nowrap">
                                 🚨 At Risk
                               </span>
                             )}
                             {emp.badge === 'DELEGATOR' && (
-                              <span style={{ padding: '0.2rem 0.55rem', borderRadius: '12px', fontSize: '0.72rem', fontWeight: 700, background: '#f5f3ff', color: '#7c3aed', border: '1px solid #ddd6fe', whiteSpace: 'nowrap' }}>
+                              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-violet-500/12 text-violet-700 dark:text-violet-400 border border-solid border-violet-500/25 whitespace-nowrap">
                                 📤 Delegator
                               </span>
                             )}
                             {emp.badge === 'NO_TASKS' && (
-                              <span style={{ padding: '0.2rem 0.55rem', borderRadius: '12px', fontSize: '0.72rem', fontWeight: 600, background: '#f8fafc', color: '#94a3b8', border: '1px solid #e2e8f0', whiteSpace: 'nowrap' }}>
+                              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-raised text-muted border border-solid border-line whitespace-nowrap">
                                 ⚪ No Tasks
                               </span>
                             )}
@@ -3241,7 +3147,7 @@ export default function DelegationTaskModule({
                     })}
                   {dashboardAnalytics.leaderboard.length === 0 && (
                     <tr>
-                      <td colSpan={12} style={{ padding: '2rem', textAlign: 'center', color: '#94a3b8' }}>
+                      <td colSpan={12} className="py-10 px-4 text-center text-muted text-xs">
                         No employee data found matching filters.
                       </td>
                     </tr>
@@ -3336,25 +3242,18 @@ export default function DelegationTaskModule({
 
       {/* Loading state */}
       {activeTab !== 'dashboard' && loading && (
-        <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-secondary, #64748b)' }}>
-          <RefreshCw className="spin" size={32} style={{ margin: '0 auto 1rem' }} />
-          <p>Loading delegation tasks...</p>
+        <div className="crm-saas-card text-center py-12 px-4 text-muted">
+          <RefreshCw className="animate-spin mx-auto mb-3 text-accent" size={28} />
+          <p className="m-0 text-xs font-medium">Loading delegation tasks...</p>
         </div>
       )}
 
       {/* Empty state */}
       {activeTab !== 'dashboard' && !loading && filteredTasks.length === 0 && (
-        <div style={{
-          background: 'var(--bg-secondary, #f8fafc)',
-          border: '1px dashed var(--border-color, #cbd5e1)',
-          borderRadius: '12px',
-          padding: '3.5rem 2rem',
-          textAlign: 'center',
-          color: 'var(--text-secondary, #64748b)'
-        }}>
-          <span style={{ fontSize: '2.5rem', display: 'block', marginBottom: '0.5rem' }}>🤝</span>
-          <h3 style={{ margin: '0 0 0.5rem', fontWeight: 600 }}>No Tasks Found</h3>
-          <p style={{ margin: 0, fontSize: '0.9rem' }}>
+        <div className="bg-surface border-2 border-dashed border-line rounded-2xl py-14 px-6 text-center text-muted flex flex-col items-center gap-2">
+          <span className="text-4xl block mb-1">🤝</span>
+          <h3 className="m-0 text-base font-bold text-ink">No Tasks Found</h3>
+          <p className="m-0 text-xs max-w-md leading-relaxed">
             {activeTab === 'to_me'
               ? 'You have no tasks assigned to you matching this filter.'
               : activeTab === 'by_me'
@@ -3362,19 +3261,11 @@ export default function DelegationTaskModule({
               : 'No team or company tasks match the current board filters.'}
           </p>
           <button
+            type="button"
             onClick={handleOpenCreateModal}
-            style={{
-              marginTop: '1.25rem',
-              background: '#3b82f6',
-              color: '#fff',
-              border: 'none',
-              padding: '0.5rem 1.25rem',
-              borderRadius: '8px',
-              cursor: 'pointer',
-              fontWeight: 600
-            }}
+            className="crm-saas-btn-primary mt-3 px-4 py-2 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
           >
-            Assign New Task to Colleague
+            <Plus size={14} /> Assign New Task to Colleague
           </button>
         </div>
       )}
@@ -3383,7 +3274,7 @@ export default function DelegationTaskModule({
       {/* 🗂️ TILES / CARDS VIEW                               */}
       {/* ==================================================== */}
       {activeTab !== 'dashboard' && !loading && filteredTasks.length > 0 && viewMode === 'tiles' && (
-        <div className={tileStyles.customGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '1.25rem' }}>
+        <div className={`${tileStyles.customGrid} grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4`}>
           {filteredTasks.map(task => {
             const prio = getDelegationPriorityMeta(task.priority);
             const catMeta = getDelegationCategoryMeta(task.category, customCategories);
@@ -3394,53 +3285,36 @@ export default function DelegationTaskModule({
             return (
               <div
                 key={task.id}
-                className={tileStyles.customCard}
-                style={{
-                  background: 'var(--card-bg, #ffffff)',
-                  border: deadlineBadge.isLate ? '1.5px solid #fca5a5' : '1px solid var(--border-color, #e2e8f0)',
-                  borderRadius: '12px',
-                  padding: '1.25rem',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '0.85rem',
-                  boxShadow: deadlineBadge.isLate ? '0 4px 12px rgba(239, 68, 68, 0.08)' : '0 2px 8px rgba(0,0,0,0.04)',
-                  position: 'relative'
-                }}
+                className={`${tileStyles.customCard} crm-saas-card crm-saas-card-interactive p-5 flex flex-col gap-3.5 relative ${
+                  deadlineBadge.isLate ? 'border-red-500/45' : ''
+                }`}
               >
                 {/* Header: Priority & Category & Code */}
-                <div className={tileStyles.customWrap} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                  <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', flexWrap: 'wrap', minWidth: 0 }}>
-                    <span style={{
-                      background: prio.bg,
-                      color: prio.color,
-                      padding: '0.2rem 0.55rem',
-                      borderRadius: '6px',
-                      fontSize: '0.75rem',
-                      fontWeight: 700,
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.25rem',
-                      whiteSpace: 'nowrap'
-                    }}>
+                <div className={`${tileStyles.customWrap} flex justify-between items-center gap-2`}>
+                  <div className="flex gap-1.5 items-center flex-wrap min-w-0">
+                    <span
+                      className="px-2 py-0.5 rounded-md text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap"
+                      style={{ backgroundColor: prio.bg, color: prio.color }}
+                    >
                       {prio.icon} {prio.label}
                     </span>
-                    <span style={{ fontSize: '0.75rem', background: 'var(--bg-primary, #f1f5f9)', padding: '0.2rem 0.5rem', borderRadius: '4px', color: 'var(--text-secondary, #475569)', fontWeight: 600 }} title={catMeta.domain}>
+                    <span className="text-[11px] bg-raised border border-solid border-line px-2 py-0.5 rounded-md text-muted font-semibold" title={catMeta.domain}>
                       {catMeta.icon} {formatDelegationCategoryLabel(task.category)}
                     </span>
                   </div>
 
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted, #94a3b8)', fontFamily: 'monospace', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                  <span className="text-[11px] text-muted font-mono font-semibold whitespace-nowrap">
                     {task.task_code || 'PENDING-SYNC'}
                   </span>
                 </div>
 
                 {/* Title & Description */}
                 <div>
-                  <h3 style={{ margin: '0 0 0.25rem', fontSize: '1.05rem', fontWeight: 600, color: 'var(--text-primary, #1e293b)' }}>
+                  <h3 className="m-0 mb-1 text-[15px] font-bold text-ink tracking-tight leading-snug">
                     {task.title}
                   </h3>
                   {task.description && (
-                    <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary, #64748b)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                    <p className="m-0 text-xs text-muted line-clamp-2 leading-relaxed">
                       {task.description}
                     </p>
                   )}
@@ -3448,29 +3322,29 @@ export default function DelegationTaskModule({
 
                 {/* Subtasks summary (if any) */}
                 {task.subtasks && task.subtasks.length > 0 && (
-                  <div style={{ background: 'var(--bg-secondary, #f8fafc)', padding: '0.6rem', borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                    <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary, #64748b)' }}>
+                  <div className="bg-raised border border-solid border-line px-3 py-2.5 rounded-xl flex flex-col gap-1.5">
+                    <div className="text-[11px] font-bold text-muted tabular-nums">
                       Checkpoints ({task.subtasks.filter(s => s.completed).length}/{task.subtasks.length}):
                     </div>
                     {task.subtasks.slice(0, 3).map((st) => (
                       <label
                         key={st.id}
-                        style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem', cursor: isAssignedToMe ? 'pointer' : 'default' }}
+                        className={`flex items-center gap-2 text-xs ${isAssignedToMe ? 'cursor-pointer' : 'cursor-default'}`}
                       >
                         <input
                           type="checkbox"
                           checked={st.completed}
                           disabled={!isAssignedToMe || task.status === 'COMPLETED'}
                           onChange={() => isAssignedToMe && handleToggleSubtaskInList(task, st.id)}
-                          style={{ width: '14px', height: '14px' }}
+                          className="w-3.5 h-3.5 accent-indigo-600"
                         />
-                        <span style={{ textDecoration: st.completed ? 'line-through' : 'none', color: st.completed ? 'var(--text-muted, #94a3b8)' : 'var(--text-primary)' }}>
+                        <span className={st.completed ? 'line-through text-muted' : 'text-ink'}>
                           {st.title}
                         </span>
                       </label>
                     ))}
                     {task.subtasks.length > 3 && (
-                      <span style={{ fontSize: '0.75rem', color: '#3b82f6', cursor: 'pointer' }} onClick={() => handleOpenDrawer(task)}>
+                      <span className="text-[11px] text-accent font-semibold cursor-pointer hover:underline" onClick={() => handleOpenDrawer(task)}>
                         +{task.subtasks.length - 3} more checkpoints...
                       </span>
                     )}
@@ -3478,60 +3352,57 @@ export default function DelegationTaskModule({
                 )}
 
                 {/* People involved */}
-                <div className={tileStyles.customWrap} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)', borderTop: '1px solid var(--border-color, #f1f5f9)', paddingTop: '0.6rem' }}>
+                <div className={`${tileStyles.customWrap} flex justify-between text-xs text-muted border-0 border-t border-solid border-line pt-2.5`}>
                   <div>
-                    <span style={{ opacity: 0.7, fontSize: '0.7rem', display: 'block' }}>Delegated By:</span>
-                    <span style={{ fontWeight: 600 }}>{task.delegated_by_name}</span>
+                    <span className="opacity-75 text-[10px] uppercase tracking-wider font-semibold block">Delegated By</span>
+                    <span className="font-semibold text-ink">{task.delegated_by_name}</span>
                   </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <span style={{ opacity: 0.7, fontSize: '0.7rem', display: 'block' }}>Assigned To:</span>
-                    <span style={{ fontWeight: 600 }}>{task.assigned_to_name}</span>
+                  <div className="text-right">
+                    <span className="opacity-75 text-[10px] uppercase tracking-wider font-semibold block">Assigned To</span>
+                    <span className="font-semibold text-ink">{task.assigned_to_name}</span>
                   </div>
                 </div>
 
                 {/* Deadline & Status Badge */}
-                <div className={tileStyles.customWrap} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: deadlineBadge.bg, padding: '0.5rem 0.75rem', borderRadius: '8px' }}>
-                  <span style={{ fontSize: '0.8rem', fontWeight: 700, color: deadlineBadge.color }}>
+                <div
+                  className={`${tileStyles.customWrap} flex justify-between items-center gap-2 px-3 py-2 rounded-xl`}
+                  style={{ backgroundColor: deadlineBadge.bg }}
+                >
+                  <span className="text-xs font-bold" style={{ color: deadlineBadge.color }}>
                     {deadlineBadge.text}
                   </span>
-                  <span style={{
-                    fontSize: '0.75rem',
-                    fontWeight: 700,
-                    padding: '0.15rem 0.5rem',
-                    borderRadius: '12px',
-                    background: task.status === 'COMPLETED' ? '#22c55e' : task.status === 'SUBMITTED' ? '#f59e0b' : task.status === 'IN_PROGRESS' ? '#3b82f6' : task.status === 'REOPENED' ? '#dc2626' : '#64748b',
-                    color: '#ffffff'
-                  }}>
+                  <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full text-white whitespace-nowrap ${
+                    task.status === 'COMPLETED'
+                      ? 'bg-emerald-600'
+                      : task.status === 'SUBMITTED'
+                        ? 'bg-amber-500'
+                        : task.status === 'IN_PROGRESS'
+                          ? 'bg-blue-600'
+                          : task.status === 'REOPENED'
+                            ? 'bg-red-600'
+                            : 'bg-slate-500'
+                  }`}>
                     {task.status.replace('_', ' ')}
                   </span>
                 </div>
 
                 {/* Rating badge if completed */}
                 {task.status === 'COMPLETED' && task.rating && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: '#f59e0b', fontSize: '0.85rem', fontWeight: 600 }}>
+                  <div className="flex items-center gap-1.5 text-amber-500 text-xs font-semibold">
                     <span>Rating:</span>
                     {'⭐'.repeat(task.rating)}
-                    {task.feedback_remarks && <span style={{ color: '#64748b', fontSize: '0.75rem', marginLeft: '0.25rem' }}>({task.feedback_remarks})</span>}
+                    {task.feedback_remarks && <span className="text-muted text-[11px] ml-1">({task.feedback_remarks})</span>}
                   </div>
                 )}
 
                 {/* Action Buttons */}
-                <div className={tileStyles.customActions} style={{ display: 'flex', gap: '0.5rem', marginTop: 'auto', paddingTop: '0.5rem' }}>
+                <div className={`${tileStyles.customActions} flex gap-2 mt-auto pt-2.5 border-0 border-t border-solid border-line`}>
                   {/* Assignee Actions */}
                   {isAssignedToMe && task.status === 'PENDING' && (
                     <button
+                      type="button"
                       onClick={() => handleStartTask(task)}
-                      style={{
-                        flex: 1,
-                        background: '#3b82f6',
-                        color: '#fff',
-                        border: 'none',
-                        padding: '0.55rem',
-                        borderRadius: '6px',
-                        cursor: 'pointer',
-                        fontWeight: 600,
-                        fontSize: '0.85rem'
-                      }}
+                      className="flex-1 bg-blue-600 hover:bg-blue-700 text-white border-0 py-2 px-3 rounded-xl cursor-pointer font-semibold text-xs transition-colors"
                     >
                       ▶ Start Working
                     </button>
@@ -3539,48 +3410,22 @@ export default function DelegationTaskModule({
 
                   {isAssignedToMe && (task.status === 'IN_PROGRESS' || task.status === 'REOPENED') && (
                     <button
+                      type="button"
                       onClick={() => handleOpenSubmitModal(task)}
-                      style={{
-                        flex: 1,
-                        background: '#10b981',
-                        color: '#fff',
-                        border: 'none',
-                        padding: '0.55rem',
-                        borderRadius: '6px',
-                        cursor: 'pointer',
-                        fontWeight: 600,
-                        fontSize: '0.85rem',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '0.35rem'
-                      }}
+                      className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white border-0 py-2 px-3 rounded-xl cursor-pointer font-semibold text-xs inline-flex items-center justify-center gap-1.5 transition-colors"
                     >
-                      <Check size={16} /> Submit for Review
+                      <Check size={14} /> Submit for Review
                     </button>
                   )}
 
                   {/* Delegator / Admin Actions */}
                   {(isDelegatedByMe || isAdmin) && task.status === 'SUBMITTED' && (
                     <button
+                      type="button"
                       onClick={() => handleOpenVerifyModal(task)}
-                      style={{
-                        flex: 1,
-                        background: '#f59e0b',
-                        color: '#fff',
-                        border: 'none',
-                        padding: '0.55rem',
-                        borderRadius: '6px',
-                        cursor: 'pointer',
-                        fontWeight: 600,
-                        fontSize: '0.85rem',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '0.35rem'
-                      }}
+                      className="flex-1 bg-amber-500 hover:bg-amber-600 text-white border-0 py-2 px-3 rounded-xl cursor-pointer font-semibold text-xs inline-flex items-center justify-center gap-1.5 transition-colors"
                     >
-                      <Star size={16} /> Review & Approve
+                      <Star size={14} /> Review &amp; Approve
                     </button>
                   )}
 
@@ -3591,75 +3436,39 @@ export default function DelegationTaskModule({
                         onClick={() => handleSendReminder(task)}
                         disabled={remindingTaskId === String(task.id)}
                         title="Send Nudge / Reminder to Assignee"
-                        style={{
-                          background: '#eff6ff',
-                          border: '1px solid #bfdbfe',
-                          color: '#1d4ed8',
-                          padding: '0.55rem 0.65rem',
-                          borderRadius: '6px',
-                          cursor: remindingTaskId === String(task.id) ? 'wait' : 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          opacity: remindingTaskId === String(task.id) ? 0.6 : 1
-                        }}
+                        className={`bg-blue-500/10 hover:bg-blue-500/18 border border-solid border-blue-500/30 text-blue-600 dark:text-blue-400 px-2.5 py-2 rounded-xl flex items-center transition-colors ${
+                          remindingTaskId === String(task.id) ? 'cursor-wait opacity-60' : 'cursor-pointer'
+                        }`}
                       >
-                        <Bell size={15} />
+                        <Bell size={14} />
                       </button>
                       <button
                         type="button"
                         onClick={() => handleOpenEditModal(task)}
                         title="Edit / Reassign / Extend Deadline"
-                        style={{
-                          background: '#f8fafc',
-                          border: '1px solid #cbd5e1',
-                          color: '#334155',
-                          padding: '0.55rem 0.65rem',
-                          borderRadius: '6px',
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center'
-                        }}
+                        className="crm-saas-btn-secondary px-2.5 py-2 cursor-pointer flex items-center"
                       >
-                        <Edit3 size={15} />
+                        <Edit3 size={14} />
                       </button>
                       <button
                         type="button"
                         onClick={() => handleOpenCancelModal(task)}
                         title="Cancel Task"
-                        style={{
-                          background: '#fef2f2',
-                          border: '1px solid #fecaca',
-                          color: '#dc2626',
-                          padding: '0.55rem 0.65rem',
-                          borderRadius: '6px',
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center'
-                        }}
+                        className="bg-red-500/10 hover:bg-red-500/18 border border-solid border-red-500/30 text-red-600 dark:text-red-400 px-2.5 py-2 rounded-xl cursor-pointer flex items-center transition-colors"
                       >
-                        <Ban size={15} />
+                        <Ban size={14} />
                       </button>
                     </>
                   )}
 
                   {/* Timeline / Activity button */}
                   <button
+                    type="button"
                     onClick={() => handleOpenDrawer(task)}
-                    style={{
-                      background: 'var(--bg-secondary, #f8fafc)',
-                      border: '1px solid var(--border-color, #cbd5e1)',
-                      color: 'var(--text-primary, #1e293b)',
-                      padding: '0.55rem 0.85rem',
-                      borderRadius: '6px',
-                      cursor: 'pointer',
-                      fontSize: '0.85rem',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.35rem'
-                    }}
+                    className="crm-saas-btn-secondary px-3 py-2 cursor-pointer text-xs flex items-center gap-1.5"
                     title="Discussion & History"
                   >
-                    <MessageSquare size={15} />
+                    <MessageSquare size={14} />
                   </button>
                 </div>
               </div>
@@ -3672,45 +3481,31 @@ export default function DelegationTaskModule({
       {/* 📊 TABLE VIEW                                       */}
       {/* ==================================================== */}
       {showTaskTable && (
-        <div style={{
-          background: 'var(--card-bg, #ffffff)',
-          border: '1px solid var(--border-color, #e2e8f0)',
-          borderRadius: '12px',
-          minWidth: 0,
-          flexShrink: 0,
-          overflow: 'hidden',
-          boxShadow: '0 2px 6px rgba(0,0,0,0.03)'
-        }}>
+        <div className="crm-saas-card min-w-0 shrink-0 overflow-hidden">
           <div
             ref={setTaskTableViewport}
             data-delegation-task-table
             role="region"
             aria-label="Scrollable delegation tasks"
             tabIndex={0}
-            style={{ width: '100%', minWidth: 0, maxHeight: 'clamp(240px, calc(100dvh - 310px), 560px)', overflow: 'auto' }}
+            className="w-full min-w-0 max-h-[clamp(240px,calc(100dvh-310px),560px)] overflow-auto"
           >
-            <MobileTableView id="Delegation/DelegationTaskModule-2" hideToggle view={viewMode}><table style={{ width: '100%', minWidth: getTaskTotalWidth(), tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.85rem' }}>
-              <thead style={{ position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--bg-surface, #f8fafc)' }}>
-                <tr style={{ borderBottom: '1.5px solid #e2e8f0', color: 'var(--text-secondary, #475569)', fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+            <MobileTableView id="Delegation/DelegationTaskModule-2" hideToggle view={viewMode}><table
+              className="w-full table-fixed border-collapse text-left text-xs sm:text-[13px]"
+              style={{ minWidth: getTaskTotalWidth() }}
+            >
+              <thead className="sticky top-0 z-10 bg-raised">
+                <tr className="border-0 border-b border-solid border-line text-muted text-[11px] uppercase tracking-wider">
                   {DELEGATION_TASK_COLUMNS.map(({ key, label, align }) => (
                     <th
                       key={key}
                       scope="col"
-                      style={{
-                        width: taskColWidths[key],
-                        padding: '0.7rem 0.6rem',
-                        textAlign: align,
-                        position: 'sticky',
-                        top: 0,
-                        zIndex: 10,
-                        backgroundColor: 'var(--bg-surface, #f8fafc)',
-                        boxShadow: 'inset 0 -1px 0 var(--border-light, #e2e8f0)',
-                        overflow: key === 'actions' ? 'clip' : undefined,
-                        boxSizing: 'border-box',
-                        verticalAlign: 'middle'
-                      }}
+                      className={`px-2.5 py-3 sticky top-0 z-10 bg-raised font-bold border-0 border-b border-solid border-line box-border align-middle ${
+                        key === 'actions' ? 'overflow-clip' : ''
+                      }`}
+                      style={{ width: taskColWidths[key], textAlign: align }}
                     >
-                      <span style={{ display: 'block', paddingRight: '6px', whiteSpace: 'normal', overflowWrap: 'break-word', lineHeight: 1.2 }}>{label}</span>
+                      <span className="block pr-1.5 whitespace-normal break-words leading-tight">{label}</span>
                       <ColumnResizer colKey={key} isResizing={taskResizingCol === key} onResizeStart={handleTaskResizeStart} onReset={resetTaskColWidth} />
                     </th>
                   ))}
@@ -3730,132 +3525,119 @@ export default function DelegationTaskModule({
                   return (
                     <tr
                       key={task.id}
-                      style={{
-                        borderBottom: '1px solid #f1f5f9',
-                        transition: 'background 0.15s ease',
-                        background: deadlineBadge.isLate && task.status !== 'COMPLETED' ? '#fffbfb' : 'transparent'
-                      }}
-                      onMouseEnter={(e) => e.currentTarget.style.background = '#f8fafc'}
-                      onMouseLeave={(e) => e.currentTarget.style.background = deadlineBadge.isLate && task.status !== 'COMPLETED' ? '#fffbfb' : 'transparent'}
+                      className={`border-0 border-b border-solid border-line last:border-b-0 transition-colors ${
+                        deadlineBadge.isLate && task.status !== 'COMPLETED'
+                          ? 'bg-red-500/5 hover:bg-red-500/10'
+                          : 'hover:bg-raised/60'
+                      }`}
                     >
                       {/* Delegation ID, Priority & Category */}
                       <td
                         onClick={() => handleOpenDrawer(task)}
-                        style={{ width: `${taskColWidths.delegation_id}px`, padding: '0.75rem 0.6rem', boxSizing: 'border-box', verticalAlign: 'top', cursor: 'pointer' }}
+                        className="px-2.5 py-3 box-border align-top cursor-pointer"
+                        style={{ width: `${taskColWidths.delegation_id}px` }}
                         title="Click to open task details & activity"
                       >
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', alignItems: 'flex-start' }}>
-                          <span style={{ fontSize: '0.78rem', color: '#0f172a', fontFamily: 'monospace', fontWeight: 700, whiteSpace: 'nowrap' }}>
+                        <div className="flex flex-col gap-1 items-start">
+                          <span className="text-xs text-ink font-mono font-bold whitespace-nowrap">
                             {task.task_code || 'PENDING-SYNC'}
                           </span>
-                          <span style={{
-                            background: prio.bg,
-                            color: prio.color,
-                            padding: '0.12rem 0.45rem',
-                            borderRadius: '4px',
-                            fontSize: '0.71rem',
-                            fontWeight: 700,
-                            whiteSpace: 'nowrap'
-                          }}>
+                          <span
+                            className="px-1.5 py-0.5 rounded text-[10px] font-bold whitespace-nowrap"
+                            style={{ backgroundColor: prio.bg, color: prio.color }}
+                          >
                             {prio.icon} {prio.label}
                           </span>
-                          <span style={{ background: '#f1f5f9', padding: '0.15rem 0.42rem', borderRadius: '4px', color: '#475569', fontSize: '0.7rem', fontWeight: 600, display: 'inline-block', wordBreak: 'break-word', lineHeight: 1.25 }} title={catMeta.domain}>
+                          <span className="bg-raised border border-solid border-line px-1.5 py-0.5 rounded text-muted text-[10px] font-semibold inline-block break-words leading-snug" title={catMeta.domain}>
                             {catMeta.icon} {formatDelegationCategoryLabel(task.category)}
                           </span>
                         </div>
                       </td>
 
                       {/* Task Name & Details */}
-                      <td style={{ width: `${taskColWidths.task_details}px`, padding: '0.75rem 0.65rem', boxSizing: 'border-box', verticalAlign: 'top' }}>
+                      <td className="px-2.5 py-3 box-border align-top" style={{ width: `${taskColWidths.task_details}px` }}>
                         <div
                           onClick={() => handleOpenDrawer(task)}
-                          style={{ fontWeight: 600, color: '#1e293b', cursor: 'pointer', fontSize: '0.88rem', wordBreak: 'break-word', whiteSpace: 'normal', lineHeight: 1.3 }}
+                          className="font-semibold text-ink cursor-pointer text-[13px] break-words whitespace-normal leading-snug hover:text-accent transition-colors"
                           title={task.title}
                         >
                           {task.title}
                         </div>
                         {task.description ? (
-                          <div style={{ fontSize: '0.74rem', color: '#64748b', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.3, marginTop: '0.2rem' }} title={task.description}>
+                          <div className="text-[11px] text-muted whitespace-normal break-words leading-snug mt-0.5" title={task.description}>
                             {task.description}
                           </div>
                         ) : (
-                          <div style={{ fontSize: '0.72rem', color: '#94a3b8', marginTop: '0.15rem' }}>
+                          <div className="text-[11px] text-muted/70 mt-0.5">
                             No description
                           </div>
                         )}
                       </td>
 
                       {/* Delegated By */}
-                      <td style={{ width: `${taskColWidths.delegated_by}px`, padding: '0.85rem 1rem', whiteSpace: 'normal', wordBreak: 'break-word', boxSizing: 'border-box', verticalAlign: 'top' }} title={`${task.delegated_by_name} (${task.delegated_by_email})`}>
-                        <div style={{ fontWeight: 600, color: '#1e293b', wordBreak: 'break-word', lineHeight: 1.3 }}>{task.delegated_by_name}</div>
-                        <div style={{ fontSize: '0.72rem', color: '#94a3b8', wordBreak: 'break-all', lineHeight: 1.3 }}>{task.delegated_by_email}</div>
+                      <td className="px-3.5 py-3 whitespace-normal break-words box-border align-top" style={{ width: `${taskColWidths.delegated_by}px` }} title={`${task.delegated_by_name} (${task.delegated_by_email})`}>
+                        <div className="font-semibold text-ink leading-snug">{task.delegated_by_name}</div>
+                        <div className="text-[11px] text-muted break-all leading-snug">{task.delegated_by_email}</div>
                       </td>
 
                       {/* Assigned To */}
-                      <td style={{ width: `${taskColWidths.assigned_to}px`, padding: '0.85rem 1rem', whiteSpace: 'normal', wordBreak: 'break-word', boxSizing: 'border-box', verticalAlign: 'top' }} title={`${task.assigned_to_name} (${task.assigned_to_email})`}>
-                        <div style={{ fontWeight: 600, color: '#1e293b', wordBreak: 'break-word', lineHeight: 1.3 }}>{task.assigned_to_name}</div>
-                        <div style={{ fontSize: '0.72rem', color: '#94a3b8', wordBreak: 'break-all', lineHeight: 1.3 }}>{task.assigned_to_email}</div>
+                      <td className="px-3.5 py-3 whitespace-normal break-words box-border align-top" style={{ width: `${taskColWidths.assigned_to}px` }} title={`${task.assigned_to_name} (${task.assigned_to_email})`}>
+                        <div className="font-semibold text-ink leading-snug">{task.assigned_to_name}</div>
+                        <div className="text-[11px] text-muted break-all leading-snug">{task.assigned_to_email}</div>
                       </td>
 
                       {/* Checkpoints */}
-                      <td style={{ width: `${taskColWidths.checkpoints}px`, padding: '0.85rem 1rem', textAlign: 'center', boxSizing: 'border-box', verticalAlign: 'top' }}>
+                      <td className="px-3 py-3 text-center box-border align-top" style={{ width: `${taskColWidths.checkpoints}px` }}>
                         {totalSubtasks > 0 ? (
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', alignItems: 'center' }}>
-                            <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#475569' }}>
+                          <div className="flex flex-col gap-1 items-center">
+                            <span className="text-xs font-semibold text-ink tabular-nums">
                               {completedSubtasks}/{totalSubtasks} ({subtaskPct}%)
                             </span>
-                            <div style={{ width: '80px', height: '5px', background: '#f1f5f9', borderRadius: '3px', overflow: 'hidden' }}>
-                              <div style={{
-                                width: `${subtaskPct}%`,
-                                height: '100%',
-                                background: subtaskPct === 100 ? '#10b981' : '#3b82f6',
-                                borderRadius: '3px'
-                              }} />
+                            <div className="w-20 h-1.5 bg-line rounded-full overflow-hidden">
+                              <div
+                                className={`h-full rounded-full ${subtaskPct === 100 ? 'bg-emerald-500' : 'bg-blue-500'}`}
+                                style={{ width: `${subtaskPct}%` }}
+                              />
                             </div>
                           </div>
                         ) : (
-                          <span style={{ color: '#94a3b8', fontSize: '0.75rem' }}>-</span>
+                          <span className="text-muted text-xs">-</span>
                         )}
                       </td>
 
                       {/* Due Deadline */}
-                      <td style={{ width: `${taskColWidths.deadline}px`, padding: '0.75rem 0.6rem', whiteSpace: 'normal', boxSizing: 'border-box', verticalAlign: 'top' }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                          <span style={{
-                            fontSize: '0.74rem',
-                            background: deadlineBadge.bg,
-                            color: deadlineBadge.color,
-                            padding: '0.15rem 0.45rem',
-                            borderRadius: '4px',
-                            fontWeight: 700,
-                            display: 'inline-block',
-                            width: 'fit-content'
-                          }}>
+                      <td className="px-2.5 py-3 whitespace-normal box-border align-top" style={{ width: `${taskColWidths.deadline}px` }}>
+                        <div className="flex flex-col gap-1">
+                          <span
+                            className="text-[11px] px-1.5 py-0.5 rounded font-bold inline-block w-fit"
+                            style={{ backgroundColor: deadlineBadge.bg, color: deadlineBadge.color }}
+                          >
                             {deadlineBadge.text}
                           </span>
-                          <span style={{ fontSize: '0.7rem', color: '#64748b', wordBreak: 'break-word' }}>
+                          <span className="text-[11px] text-muted break-words tabular-nums">
                             {formatISTDateTime(task.deadline)}
                           </span>
                         </div>
                       </td>
 
                       {/* Status & Rating */}
-                      <td style={{ width: `${taskColWidths.status_rating}px`, padding: '0.75rem 0.5rem', textAlign: 'center', whiteSpace: 'normal', boxSizing: 'border-box', verticalAlign: 'top' }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.3rem' }}>
-                          <span style={{
-                            fontSize: '0.72rem',
-                            fontWeight: 700,
-                            padding: '0.2rem 0.55rem',
-                            borderRadius: '12px',
-                            display: 'inline-block',
-                            background: task.status === 'COMPLETED' ? '#ecfdf5' : task.status === 'SUBMITTED' ? '#fffbeb' : task.status === 'IN_PROGRESS' ? '#eff6ff' : task.status === 'REOPENED' ? '#fef2f2' : '#f8fafc',
-                            color: task.status === 'COMPLETED' ? '#059669' : task.status === 'SUBMITTED' ? '#d97706' : task.status === 'IN_PROGRESS' ? '#2563eb' : task.status === 'REOPENED' ? '#dc2626' : '#64748b',
-                            border: `1px solid ${task.status === 'COMPLETED' ? '#a7f3d0' : task.status === 'SUBMITTED' ? '#fde68a' : task.status === 'IN_PROGRESS' ? '#bfdbfe' : task.status === 'REOPENED' ? '#fecaca' : '#e2e8f0'}`
-                          }}>
+                      <td className="px-2 py-3 text-center whitespace-normal box-border align-top" style={{ width: `${taskColWidths.status_rating}px` }}>
+                        <div className="flex flex-col items-center gap-1">
+                          <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full inline-block border border-solid whitespace-nowrap ${
+                            task.status === 'COMPLETED'
+                              ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/25'
+                              : task.status === 'SUBMITTED'
+                                ? 'bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/25'
+                                : task.status === 'IN_PROGRESS'
+                                  ? 'bg-blue-500/12 text-blue-700 dark:text-blue-400 border-blue-500/25'
+                                  : task.status === 'REOPENED'
+                                    ? 'bg-red-500/12 text-red-700 dark:text-red-400 border-red-500/25'
+                                    : 'bg-raised text-muted border-line'
+                          }`}>
                             {task.status.replace('_', ' ')}
                           </span>
                           {task.status === 'COMPLETED' && task.rating > 0 && (
-                            <span style={{ color: '#f59e0b', fontWeight: 700, fontSize: '0.78rem', whiteSpace: 'nowrap' }} title={`Rated ${task.rating}/5`}>
+                            <span className="text-amber-500 font-bold text-xs whitespace-nowrap" title={`Rated ${task.rating}/5`}>
                               {'⭐'.repeat(task.rating)}
                             </span>
                           )}
@@ -3863,22 +3645,14 @@ export default function DelegationTaskModule({
                       </td>
 
                       {/* Actions */}
-                      <td style={{ width: `${taskColWidths.actions}px`, padding: '0.75rem 0.45rem', textAlign: 'right', boxSizing: 'border-box', verticalAlign: 'top' }}>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.28rem', justifyContent: 'flex-end', alignItems: 'center' }}>
+                      <td className="px-2 py-3 text-right box-border align-top" style={{ width: `${taskColWidths.actions}px` }}>
+                        <div className="flex flex-wrap gap-1 justify-end items-center">
                           {/* Assignee Actions */}
                           {isAssignedToMe && task.status === 'PENDING' && (
                             <button
+                              type="button"
                               onClick={() => handleStartTask(task)}
-                              style={{
-                                background: '#3b82f6',
-                                color: '#fff',
-                                border: 'none',
-                                padding: '0.35rem 0.7rem',
-                                borderRadius: '6px',
-                                cursor: 'pointer',
-                                fontWeight: 600,
-                                fontSize: '0.78rem'
-                              }}
+                              className="bg-blue-600 hover:bg-blue-700 text-white border-0 px-2.5 py-1 rounded-lg cursor-pointer font-semibold text-xs transition-colors"
                             >
                               ▶ Start
                             </button>
@@ -3886,44 +3660,22 @@ export default function DelegationTaskModule({
 
                           {isAssignedToMe && (task.status === 'IN_PROGRESS' || task.status === 'REOPENED') && (
                             <button
+                              type="button"
                               onClick={() => handleOpenSubmitModal(task)}
-                              style={{
-                                background: '#10b981',
-                                color: '#fff',
-                                border: 'none',
-                                padding: '0.35rem 0.7rem',
-                                borderRadius: '6px',
-                                cursor: 'pointer',
-                                fontWeight: 600,
-                                fontSize: '0.78rem',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '0.25rem'
-                              }}
+                              className="bg-emerald-600 hover:bg-emerald-700 text-white border-0 px-2.5 py-1 rounded-lg cursor-pointer font-semibold text-xs inline-flex items-center gap-1 transition-colors"
                             >
-                              <Check size={14} /> Submit
+                              <Check size={13} /> Submit
                             </button>
                           )}
 
                           {/* Delegator / Admin Actions */}
                           {(isDelegatedByMe || isAdmin) && task.status === 'SUBMITTED' && (
                             <button
+                              type="button"
                               onClick={() => handleOpenVerifyModal(task)}
-                              style={{
-                                background: '#f59e0b',
-                                color: '#fff',
-                                border: 'none',
-                                padding: '0.35rem 0.7rem',
-                                borderRadius: '6px',
-                                cursor: 'pointer',
-                                fontWeight: 600,
-                                fontSize: '0.78rem',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '0.25rem'
-                              }}
+                              className="bg-amber-500 hover:bg-amber-600 text-white border-0 px-2.5 py-1 rounded-lg cursor-pointer font-semibold text-xs inline-flex items-center gap-1 transition-colors"
                             >
-                              <Star size={14} /> Review
+                              <Star size={13} /> Review
                             </button>
                           )}
 
@@ -3934,17 +3686,9 @@ export default function DelegationTaskModule({
                                 onClick={() => handleSendReminder(task)}
                                 disabled={remindingTaskId === String(task.id)}
                                 title="Send Nudge / Reminder"
-                                style={{
-                                  background: '#eff6ff',
-                                  border: '1px solid #bfdbfe',
-                                  color: '#1d4ed8',
-                                  padding: '0.3rem 0.42rem',
-                                  borderRadius: '6px',
-                                  cursor: remindingTaskId === String(task.id) ? 'wait' : 'pointer',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  opacity: remindingTaskId === String(task.id) ? 0.6 : 1
-                                }}
+                                className={`bg-blue-500/10 hover:bg-blue-500/18 border border-solid border-blue-500/30 text-blue-600 dark:text-blue-400 p-1.5 rounded-lg flex items-center transition-colors ${
+                                  remindingTaskId === String(task.id) ? 'cursor-wait opacity-60' : 'cursor-pointer'
+                                }`}
                               >
                                 <Bell size={13} />
                               </button>
@@ -3952,16 +3696,7 @@ export default function DelegationTaskModule({
                                 type="button"
                                 onClick={() => handleOpenEditModal(task)}
                                 title="Edit / Reassign / Extend Deadline"
-                                style={{
-                                  background: '#f8fafc',
-                                  border: '1px solid #cbd5e1',
-                                  color: '#334155',
-                                  padding: '0.3rem 0.42rem',
-                                  borderRadius: '6px',
-                                  cursor: 'pointer',
-                                  display: 'flex',
-                                  alignItems: 'center'
-                                }}
+                                className="crm-saas-btn-secondary p-1.5 cursor-pointer flex items-center"
                               >
                                 <Edit3 size={13} />
                               </button>
@@ -3969,16 +3704,7 @@ export default function DelegationTaskModule({
                                 type="button"
                                 onClick={() => handleOpenCancelModal(task)}
                                 title="Cancel Task"
-                                style={{
-                                  background: '#fef2f2',
-                                  border: '1px solid #fecaca',
-                                  color: '#dc2626',
-                                  padding: '0.3rem 0.42rem',
-                                  borderRadius: '6px',
-                                  cursor: 'pointer',
-                                  display: 'flex',
-                                  alignItems: 'center'
-                                }}
+                                className="bg-red-500/10 hover:bg-red-500/18 border border-solid border-red-500/30 text-red-600 dark:text-red-400 p-1.5 rounded-lg cursor-pointer flex items-center transition-colors"
                               >
                                 <Ban size={13} />
                               </button>
@@ -3987,18 +3713,9 @@ export default function DelegationTaskModule({
 
                           {/* Details / Chat Drawer button */}
                           <button
+                            type="button"
                             onClick={() => handleOpenDrawer(task)}
-                            style={{
-                              background: '#f1f5f9',
-                              border: '1px solid #cbd5e1',
-                              color: '#334155',
-                              padding: '0.3rem 0.45rem',
-                              borderRadius: '6px',
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '0.25rem'
-                            }}
+                            className="crm-saas-btn-secondary p-1.5 cursor-pointer flex items-center"
                             title="Discussion & Activity"
                           >
                             <MessageSquare size={13} />
@@ -4025,43 +3742,25 @@ export default function DelegationTaskModule({
       {/* MODAL 1: ASSIGN NEW TASK                                                  */}
       {/* ========================================================================= */}
       {createModalOpen && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(0,0,0,0.5)',
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
-          zIndex: 9999,
-          padding: '1rem'
-        }}>
-          <div style={{
-            background: 'var(--card-bg, #ffffff)',
-            borderRadius: '14px',
-            width: '100%',
-            maxWidth: '650px',
-            maxHeight: '90vh',
-            display: 'flex',
-            flexDirection: 'column',
-            overflow: 'hidden',
-            boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)'
-          }}>
-            <div style={{ padding: '1.25rem 1.5rem', background: '#0f172a', color: '#ffffff', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700 }}>
+        <div className="crm-saas-modal-backdrop fixed inset-0 z-[9999] flex justify-center items-center p-4">
+          <div className="crm-saas-modal w-full max-w-[650px] max-h-[90vh] flex flex-col overflow-hidden">
+            <div className="px-5 py-4 bg-surface border-0 border-b border-solid border-line flex justify-between items-center gap-3">
+              <h3 className="m-0 text-base sm:text-lg font-bold text-ink tracking-tight">
                 {editingTask ? `Edit / Reassign Task (${editingTask.task_code || 'Task'})` : 'Assign New Delegation Task'}
               </h3>
-              <button onClick={() => { setCreateModalOpen(false); setEditingTask(null); }} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer' }}>
-                <X size={20} />
+              <button
+                type="button"
+                onClick={() => { setCreateModalOpen(false); setEditingTask(null); }}
+                className="w-8 h-8 rounded-lg border border-solid border-line bg-raised text-muted hover:text-ink cursor-pointer flex items-center justify-center transition-colors"
+              >
+                <X size={16} />
               </button>
             </div>
 
-            <div style={{ padding: '1.5rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
+            <div className="p-5 overflow-y-auto flex flex-col gap-4">
               {/* Assignee selection */}
               <div>
-                <label style={{ fontWeight: 600, fontSize: '0.85rem', display: 'block', marginBottom: '0.35rem' }}>
+                <label className="font-semibold text-xs text-ink block mb-1.5">
                   Assign To Employee *
                 </label>
                 <SearchableEmployeeSelect
@@ -4090,7 +3789,7 @@ export default function DelegationTaskModule({
 
               {/* Title */}
               <div>
-                <label style={{ fontWeight: 600, fontSize: '0.85rem', display: 'block', marginBottom: '0.35rem' }}>
+                <label className="font-semibold text-xs text-ink block mb-1.5">
                   Task Title *
                 </label>
                 <input
@@ -4098,34 +3797,34 @@ export default function DelegationTaskModule({
                   placeholder="e.g. Prepare Q3 GST Reconciliations & Filing"
                   value={createForm.title}
                   onChange={(e) => setCreateForm(prev => ({ ...prev, title: e.target.value }))}
-                  style={{ padding: '0.6rem', borderRadius: '6px', border: '1px solid var(--border-color, #cbd5e1)', width: '100%' }}
+                  className="crm-saas-input px-3 py-2 w-full text-xs sm:text-sm"
                 />
               </div>
 
               {/* Description / SOP */}
               <div>
-                <label style={{ fontWeight: 600, fontSize: '0.85rem', display: 'block', marginBottom: '0.35rem' }}>
-                  Instructions & Details
+                <label className="font-semibold text-xs text-ink block mb-1.5">
+                  Instructions &amp; Details
                 </label>
                 <textarea
                   placeholder="Provide step-by-step instructions, expectations, and deliverables..."
                   rows={3}
                   value={createForm.description}
                   onChange={(e) => setCreateForm(prev => ({ ...prev, description: e.target.value }))}
-                  style={{ padding: '0.6rem', borderRadius: '6px', border: '1px solid var(--border-color, #cbd5e1)', width: '100%' }}
+                  className="crm-saas-input px-3 py-2 w-full text-xs sm:text-sm resize-y"
                 />
               </div>
 
               {/* Priority, Category, Strict Deadline */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label style={{ fontWeight: 600, fontSize: '0.85rem', display: 'block', marginBottom: '0.35rem' }}>
+                  <label className="font-semibold text-xs text-ink block mb-1.5">
                     Priority Level *
                   </label>
                   <select
                     value={createForm.priority}
                     onChange={(e) => setCreateForm(prev => ({ ...prev, priority: e.target.value }))}
-                    style={{ padding: '0.6rem', borderRadius: '6px', border: '1px solid var(--border-color, #cbd5e1)', width: '100%' }}
+                    className="crm-saas-input px-3 py-2 w-full text-xs sm:text-sm cursor-pointer"
                   >
                     {DELEGATION_PRIORITY_ORDER.map(key => {
                       const cfg = DELEGATION_PRIORITY_CONFIG[key];
@@ -4137,7 +3836,7 @@ export default function DelegationTaskModule({
                 </div>
 
                 <div>
-                  <label style={{ fontWeight: 600, fontSize: '0.85rem', display: 'block', marginBottom: '0.35rem' }}>
+                  <label className="font-semibold text-xs text-ink block mb-1.5">
                     Category
                   </label>
                   <SearchableDelegationCategorySelect
@@ -4150,60 +3849,62 @@ export default function DelegationTaskModule({
               </div>
 
               {/* Deadline Date & Time */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label style={{ fontWeight: 600, fontSize: '0.85rem', display: 'block', marginBottom: '0.35rem' }}>
+                  <label className="font-semibold text-xs text-ink block mb-1.5">
                     Due Deadline Date *
                   </label>
                   <input
                     type="date"
                     value={createForm.deadlineDate}
                     onChange={(e) => setCreateForm(prev => ({ ...prev, deadlineDate: e.target.value }))}
-                    style={{ padding: '0.6rem', borderRadius: '6px', border: '1px solid var(--border-color, #cbd5e1)', width: '100%' }}
+                    className="crm-saas-input px-3 py-2 w-full text-xs sm:text-sm tabular-nums"
                   />
                 </div>
 
                 <div>
-                  <label style={{ fontWeight: 600, fontSize: '0.85rem', display: 'block', marginBottom: '0.35rem' }}>
+                  <label className="font-semibold text-xs text-ink block mb-1.5">
                     Due Time (Cutoff)
                   </label>
                   <input
                     type="time"
                     value={createForm.deadlineTime}
                     onChange={(e) => setCreateForm(prev => ({ ...prev, deadlineTime: e.target.value }))}
-                    style={{ padding: '0.6rem', borderRadius: '6px', border: '1px solid var(--border-color, #cbd5e1)', width: '100%' }}
+                    className="crm-saas-input px-3 py-2 w-full text-xs sm:text-sm tabular-nums"
                   />
                 </div>
               </div>
 
               {/* Subtasks Builder */}
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                  <label style={{ fontWeight: 600, fontSize: '0.85rem' }}>
+                <div className="flex justify-between items-center mb-2">
+                  <label className="font-semibold text-xs text-ink">
                     Milestones / Checkpoints ({createForm.subtasks.length})
                   </label>
                   <button
+                    type="button"
                     onClick={handleAddSubtaskInput}
-                    style={{ background: '#f1f5f9', border: '1px solid #cbd5e1', padding: '0.25rem 0.6rem', borderRadius: '6px', cursor: 'pointer', fontSize: '0.75rem', fontWeight: 600 }}
+                    className="crm-saas-btn-secondary px-2.5 py-1 text-xs font-semibold cursor-pointer"
                   >
                     + Add Step
                   </button>
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                <div className="flex flex-col gap-2">
                   {createForm.subtasks.map((st, idx) => (
-                    <div key={st.id || idx} style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                    <div key={st.id || idx} className="flex gap-2 items-center">
                       <input
                         type="text"
                         placeholder={`Milestone #${idx + 1}...`}
                         value={st.title}
                         onChange={(e) => handleSubtaskChange(idx, e.target.value)}
-                        style={{ padding: '0.5rem', borderRadius: '6px', border: '1px solid #cbd5e1', flex: 1 }}
+                        className="crm-saas-input px-3 py-2 flex-1 text-xs"
                       />
                       <button
+                        type="button"
                         onClick={() => handleRemoveSubtask(idx)}
-                        style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer' }}
+                        className="bg-transparent hover:bg-red-500/10 border-0 rounded-lg text-red-500 p-1.5 cursor-pointer flex items-center"
                       >
-                        <X size={16} />
+                        <X size={15} />
                       </button>
                     </div>
                   ))}
@@ -4212,24 +3913,16 @@ export default function DelegationTaskModule({
 
               {/* Reference Attachments */}
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                  <label style={{ fontWeight: 600, fontSize: '0.85rem' }}>
+                <div className="flex justify-between items-center mb-2">
+                  <label className="font-semibold text-xs text-ink">
                     Reference Files / Documents ({(createForm.attachments || []).length})
                   </label>
                   <label
-                    style={{
-                      background: uploadingAttachment ? '#e2e8f0' : '#eff6ff',
-                      border: '1px solid #bfdbfe',
-                      color: '#1d4ed8',
-                      padding: '0.3rem 0.7rem',
-                      borderRadius: '6px',
-                      cursor: uploadingAttachment ? 'wait' : 'pointer',
-                      fontSize: '0.75rem',
-                      fontWeight: 600,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.35rem'
-                    }}
+                    className={`px-3 py-1.5 rounded-lg border border-solid text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                      uploadingAttachment
+                        ? 'bg-raised border-line text-muted cursor-wait'
+                        : 'bg-blue-500/10 hover:bg-blue-500/18 border-blue-500/30 text-blue-700 dark:text-blue-400 cursor-pointer'
+                    }`}
                   >
                     <Upload size={13} /> {uploadingAttachment ? 'Uploading…' : 'Attach File (Max 8 MB)'}
                     <input
@@ -4237,29 +3930,29 @@ export default function DelegationTaskModule({
                       accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"
                       onChange={handleUploadCreateAttachment}
                       disabled={uploadingAttachment}
-                      style={{ display: 'none' }}
+                      className="hidden"
                     />
                   </label>
                 </div>
                 {(createForm.attachments || []).length > 0 && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                  <div className="flex flex-col gap-1.5">
                     {(createForm.attachments || []).map((att, idx) => {
                       const safeAttUrl = normalizeSafeHttpUrl(att.url);
                       return (
-                        <div key={`${att.url || att.name}_${idx}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', padding: '0.4rem 0.65rem', borderRadius: '6px', background: '#f8fafc', border: '1px solid #e2e8f0', fontSize: '0.8rem' }}>
+                        <div key={`${att.url || att.name}_${idx}`} className="flex justify-between items-center gap-2 px-3 py-2 rounded-xl bg-raised border border-solid border-line text-xs">
                           {safeAttUrl ? (
-                            <a href={safeAttUrl} target="_blank" rel="noreferrer" style={{ color: '#2563eb', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '0.35rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                              <Paperclip size={13} /> {att.name || 'Attachment'}
+                            <a href={safeAttUrl} target="_blank" rel="noreferrer" className="text-accent no-underline hover:underline flex items-center gap-1.5 truncate">
+                              <Paperclip size={13} className="shrink-0" /> {att.name || 'Attachment'}
                             </a>
                           ) : (
-                            <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                              <Paperclip size={13} /> {att.name || 'Attachment'}
+                            <span className="flex items-center gap-1.5 text-ink">
+                              <Paperclip size={13} className="shrink-0" /> {att.name || 'Attachment'}
                             </span>
                           )}
                           <button
                             type="button"
                             onClick={() => handleRemoveCreateAttachment(idx)}
-                            style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', flexShrink: 0 }}
+                            className="bg-transparent border-0 text-red-500 cursor-pointer shrink-0 p-0.5 flex items-center"
                             title="Remove attachment"
                           >
                             <X size={14} />
@@ -4272,18 +3965,20 @@ export default function DelegationTaskModule({
               </div>
             </div>
 
-            <div style={{ padding: '1rem 1.5rem', background: 'var(--bg-secondary, #f8fafc)', borderTop: '1px solid var(--border-color, #e2e8f0)', display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+            <div className="px-5 py-3.5 bg-raised border-0 border-t border-solid border-line flex justify-end gap-2.5">
               <button
+                type="button"
                 onClick={() => { setCreateModalOpen(false); setEditingTask(null); }}
                 disabled={savingTask}
-                style={{ background: 'none', border: '1px solid var(--border-color, #cbd5e1)', padding: '0.55rem 1.25rem', borderRadius: '8px', cursor: 'pointer', fontWeight: 600 }}
+                className="crm-saas-btn-secondary px-4 py-2 text-xs font-semibold cursor-pointer"
               >
                 Cancel
               </button>
               <button
+                type="button"
                 onClick={handleSaveNewTask}
                 disabled={savingTask || uploadingAttachment}
-                style={{ background: '#3b82f6', color: '#ffffff', border: 'none', padding: '0.55rem 1.5rem', borderRadius: '8px', cursor: (savingTask || uploadingAttachment) ? 'not-allowed' : 'pointer', fontWeight: 600, opacity: (savingTask || uploadingAttachment) ? 0.65 : 1 }}
+                className="crm-saas-btn-primary px-5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {savingTask ? 'Saving…' : (editingTask ? 'Save Changes' : 'Assign Task')}
               </button>
@@ -4296,62 +3991,36 @@ export default function DelegationTaskModule({
       {/* MODAL 2: SUBMIT TASK PROOF FOR REVIEW (ASSIGNEE)                          */}
       {/* ========================================================================= */}
       {submitModalOpen && submittingTask && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(0,0,0,0.5)',
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
-          zIndex: 9999,
-          padding: '1rem'
-        }}>
-          <div style={{
-            background: 'var(--card-bg, #ffffff)',
-            borderRadius: '14px',
-            width: '100%',
-            maxWidth: '550px',
-            maxHeight: '90vh',
-            display: 'flex',
-            flexDirection: 'column',
-            overflow: 'hidden',
-            boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)'
-          }}>
-            <div style={{ padding: '1.25rem 1.5rem', background: '#10b981', color: '#ffffff', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700 }}>Submit Completed Task</h3>
-              <button onClick={() => setSubmitModalOpen(false)} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer' }}>
-                <X size={20} />
+        <div className="crm-saas-modal-backdrop fixed inset-0 z-[9999] flex justify-center items-center p-4">
+          <div className="crm-saas-modal w-full max-w-[550px] max-h-[90vh] flex flex-col overflow-hidden">
+            <div className="px-5 py-4 bg-emerald-600 text-white flex justify-between items-center gap-3">
+              <h3 className="m-0 text-base sm:text-lg font-bold tracking-tight">Submit Completed Task</h3>
+              <button
+                type="button"
+                onClick={() => setSubmitModalOpen(false)}
+                className="w-8 h-8 rounded-lg border border-solid border-white/25 bg-white/10 hover:bg-white/20 text-white cursor-pointer flex items-center justify-center transition-colors"
+              >
+                <X size={16} />
               </button>
             </div>
 
-            <div style={{ padding: '1.5rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <div>
-                <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)' }}>Task Title:</span>
-                <div style={{ fontWeight: 600 }}>{submittingTask.title}</div>
+            <div className="p-5 overflow-y-auto flex flex-col gap-4">
+              <div className="bg-raised border border-solid border-line rounded-xl px-3.5 py-2.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted block">Task Title</span>
+                <div className="font-bold text-sm text-ink mt-0.5">{submittingTask.title}</div>
               </div>
 
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem', flexWrap: 'wrap' }}>
-                  <label style={{ fontWeight: 600, fontSize: '0.85rem' }}>
+                <div className="flex justify-between items-center gap-2 mb-1.5 flex-wrap">
+                  <label className="font-semibold text-xs text-ink">
                     Completion Proof / Deliverable Link or File:
                   </label>
                   <label
-                    style={{
-                      background: uploadingProof ? '#e2e8f0' : '#ecfdf5',
-                      border: '1px solid #a7f3d0',
-                      color: '#047857',
-                      padding: '0.28rem 0.65rem',
-                      borderRadius: '6px',
-                      cursor: uploadingProof ? 'wait' : 'pointer',
-                      fontSize: '0.75rem',
-                      fontWeight: 600,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.35rem'
-                    }}
+                    className={`px-2.5 py-1 rounded-lg border border-solid text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                      uploadingProof
+                        ? 'bg-raised border-line text-muted cursor-wait'
+                        : 'bg-emerald-500/10 hover:bg-emerald-500/18 border-emerald-500/30 text-emerald-700 dark:text-emerald-400 cursor-pointer'
+                    }`}
                   >
                     <Upload size={13} /> {uploadingProof ? 'Uploading Proof…' : 'Upload File (Max 8 MB)'}
                     <input
@@ -4359,7 +4028,7 @@ export default function DelegationTaskModule({
                       accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"
                       onChange={handleUploadProofFile}
                       disabled={uploadingProof}
-                      style={{ display: 'none' }}
+                      className="hidden"
                     />
                   </label>
                 </div>
@@ -4368,36 +4037,38 @@ export default function DelegationTaskModule({
                   placeholder="Paste Drive / Sheet URL or upload proof file above..."
                   value={submissionProof}
                   onChange={(e) => setSubmissionProof(e.target.value)}
-                  style={{ padding: '0.55rem', borderRadius: '6px', border: '1px solid #cbd5e1', width: '100%' }}
+                  className="crm-saas-input px-3 py-2 w-full text-xs sm:text-sm"
                 />
               </div>
 
               <div>
-                <label style={{ fontWeight: 600, fontSize: '0.85rem', display: 'block', marginBottom: '0.35rem' }}>
-                  Completion Summary & Notes:
+                <label className="font-semibold text-xs text-ink block mb-1.5">
+                  Completion Summary &amp; Notes:
                 </label>
                 <textarea
                   placeholder="Briefly explain work done, files prepared, or comments..."
                   rows={3}
                   value={submissionNotes}
                   onChange={(e) => setSubmissionNotes(e.target.value)}
-                  style={{ padding: '0.55rem', borderRadius: '6px', border: '1px solid #cbd5e1', width: '100%' }}
+                  className="crm-saas-input px-3 py-2 w-full text-xs sm:text-sm resize-y"
                 />
               </div>
             </div>
 
-            <div style={{ padding: '1rem 1.5rem', background: 'var(--bg-secondary, #f8fafc)', borderTop: '1px solid var(--border-color, #e2e8f0)', display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+            <div className="px-5 py-3.5 bg-raised border-0 border-t border-solid border-line flex justify-end gap-2.5">
               <button
+                type="button"
                 onClick={() => setSubmitModalOpen(false)}
                 disabled={submittingReview}
-                style={{ background: 'none', border: '1px solid var(--border-color, #cbd5e1)', padding: '0.55rem 1.25rem', borderRadius: '8px', cursor: 'pointer', fontWeight: 600 }}
+                className="crm-saas-btn-secondary px-4 py-2 text-xs font-semibold cursor-pointer"
               >
                 Cancel
               </button>
               <button
+                type="button"
                 onClick={handleSubmitTaskForReview}
                 disabled={submittingReview || uploadingProof}
-                style={{ background: '#10b981', color: '#ffffff', border: 'none', padding: '0.55rem 1.5rem', borderRadius: '8px', cursor: (submittingReview || uploadingProof) ? 'not-allowed' : 'pointer', fontWeight: 600, opacity: (submittingReview || uploadingProof) ? 0.65 : 1 }}
+                className="border-0 bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2 rounded-xl cursor-pointer text-xs font-semibold shadow-xs transition-all disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {submittingReview ? 'Submitting…' : 'Submit for Delegator Approval'}
               </button>
@@ -4410,39 +4081,22 @@ export default function DelegationTaskModule({
       {/* MODAL 3: DELEGATOR VERIFY / APPROVE / REOPEN                              */}
       {/* ========================================================================= */}
       {verifyModalOpen && verifyingTask && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(0,0,0,0.5)',
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
-          zIndex: 9999,
-          padding: '1rem'
-        }}>
-          <div style={{
-            background: 'var(--card-bg, #ffffff)',
-            borderRadius: '14px',
-            width: '100%',
-            maxWidth: '600px',
-            maxHeight: '90vh',
-            display: 'flex',
-            flexDirection: 'column',
-            overflow: 'hidden',
-            boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)'
-          }}>
-            <div style={{ padding: '1.15rem 1.5rem', background: '#1e293b', color: '#ffffff', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div className="crm-saas-modal-backdrop fixed inset-0 z-[9999] flex justify-center items-center p-4">
+          <div className="crm-saas-modal w-full max-w-[600px] max-h-[90vh] flex flex-col overflow-hidden">
+            <div className="px-5 py-4 bg-surface border-0 border-b border-solid border-line flex justify-between items-center gap-3">
               <div>
-                <div style={{ fontSize: '0.72rem', opacity: 0.75, fontFamily: 'monospace' }}>
+                <div className="text-[11px] text-muted font-mono font-semibold">
                   {verifyingTask.task_code || 'TASK REVIEW'}
                 </div>
-                <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700 }}>Review & Approve Task</h3>
+                <h3 className="m-0 text-base sm:text-lg font-bold text-ink tracking-tight">Review &amp; Approve Task</h3>
               </div>
-              <button onClick={() => setVerifyModalOpen(false)} disabled={reviewActionBusy} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer' }}>
-                <X size={20} />
+              <button
+                type="button"
+                onClick={() => setVerifyModalOpen(false)}
+                disabled={reviewActionBusy}
+                className="w-8 h-8 rounded-lg border border-solid border-line bg-raised text-muted hover:text-ink cursor-pointer flex items-center justify-center transition-colors"
+              >
+                <X size={16} />
               </button>
             </div>
 
@@ -4459,54 +4113,54 @@ export default function DelegationTaskModule({
               const refAttachments = Array.isArray(verifyingTask.attachments) ? verifyingTask.attachments : [];
 
               return (
-                <div style={{ padding: '1.25rem 1.5rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.95rem' }}>
+                <div className="p-5 overflow-y-auto flex flex-col gap-3.5">
                   {/* Full Task Context Summary */}
-                  <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '0.85rem', display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center' }}>
-                      <span style={{ background: prio.bg, color: prio.color, padding: '0.15rem 0.5rem', borderRadius: '4px', fontSize: '0.72rem', fontWeight: 700 }}>
+                  <div className="bg-raised border border-solid border-line rounded-xl p-3.5 flex flex-col gap-2">
+                    <div className="flex flex-wrap gap-1.5 items-center">
+                      <span
+                        className="px-2 py-0.5 rounded-md text-[11px] font-bold"
+                        style={{ backgroundColor: prio.bg, color: prio.color }}
+                      >
                         {prio.icon} {prio.label}
                       </span>
-                      <span style={{ background: '#ffffff', border: '1px solid #e2e8f0', color: '#475569', padding: '0.15rem 0.5rem', borderRadius: '4px', fontSize: '0.72rem', fontWeight: 600 }}>
+                      <span className="bg-surface border border-solid border-line text-muted px-2 py-0.5 rounded-md text-[11px] font-semibold">
                         {catMeta.icon} {formatDelegationCategoryLabel(verifyingTask.category)}
                       </span>
                       {onTimeSubmission !== null && (
-                        <span style={{
-                          background: onTimeSubmission ? '#dcfce7' : '#fee2e2',
-                          color: onTimeSubmission ? '#166534' : '#991b1b',
-                          padding: '0.15rem 0.5rem',
-                          borderRadius: '4px',
-                          fontSize: '0.72rem',
-                          fontWeight: 700
-                        }}>
+                        <span className={`px-2 py-0.5 rounded-md text-[11px] font-bold border border-solid ${
+                          onTimeSubmission
+                            ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/25'
+                            : 'bg-red-500/12 text-red-700 dark:text-red-400 border-red-500/25'
+                        }`}>
                           {onTimeSubmission ? '✓ Submitted On Time' : '⚠ Submitted Late'}
                         </span>
                       )}
                     </div>
-                    <div style={{ fontWeight: 700, fontSize: '1rem', color: '#0f172a' }}>{verifyingTask.title}</div>
-                    <div style={{ fontSize: '0.8rem', color: '#334155', display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
-                      <span><strong>Assigned To:</strong> {verifyingTask.assigned_to_name}</span>
-                      <span><strong>Deadline:</strong> {formatISTDateTime(verifyingTask.deadline)}</span>
+                    <div className="font-bold text-sm sm:text-base text-ink">{verifyingTask.title}</div>
+                    <div className="text-xs text-muted flex flex-wrap gap-3 tabular-nums">
+                      <span><strong className="text-ink">Assigned To:</strong> {verifyingTask.assigned_to_name}</span>
+                      <span><strong className="text-ink">Deadline:</strong> {formatISTDateTime(verifyingTask.deadline)}</span>
                       {verifyingTask.completed_at && (
-                        <span><strong>Submitted:</strong> {formatISTDateTime(verifyingTask.completed_at)}</span>
+                        <span><strong className="text-ink">Submitted:</strong> {formatISTDateTime(verifyingTask.completed_at)}</span>
                       )}
                     </div>
                     {verifyingTask.description && (
-                      <div style={{ fontSize: '0.8rem', color: '#475569', borderTop: '1px solid #e2e8f0', paddingTop: '0.4rem', marginTop: '0.15rem', whiteSpace: 'pre-wrap' }}>
+                      <div className="text-xs text-muted border-0 border-t border-solid border-line pt-2 whitespace-pre-wrap">
                         {verifyingTask.description}
                       </div>
                     )}
                     {subtasksList.length > 0 && (
-                      <div style={{ fontSize: '0.78rem', color: '#475569', borderTop: '1px solid #e2e8f0', paddingTop: '0.4rem' }}>
-                        <strong>Checkpoints:</strong> {doneCheckpoints}/{subtasksList.length} completed
+                      <div className="text-xs text-muted border-0 border-t border-solid border-line pt-2 tabular-nums">
+                        <strong className="text-ink">Checkpoints:</strong> {doneCheckpoints}/{subtasksList.length} completed
                       </div>
                     )}
                     {refAttachments.length > 0 && (
-                      <div style={{ fontSize: '0.78rem', color: '#475569', display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center', paddingTop: '0.2rem' }}>
-                        <strong>Reference Files:</strong>
+                      <div className="text-xs text-muted flex flex-wrap gap-1.5 items-center pt-1">
+                        <strong className="text-ink">Reference Files:</strong>
                         {refAttachments.map((att, idx) => {
                           const url = normalizeSafeHttpUrl(att.url);
                           return url ? (
-                            <a key={`${url}_${idx}`} href={url} target="_blank" rel="noreferrer" style={{ color: '#2563eb', textDecoration: 'underline' }}>
+                            <a key={`${url}_${idx}`} href={url} target="_blank" rel="noreferrer" className="text-accent underline">
                               {att.name || `File #${idx + 1}`}
                             </a>
                           ) : null;
@@ -4516,12 +4170,12 @@ export default function DelegationTaskModule({
                   </div>
 
                   <div>
-                    <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)' }}>Submitted Deliverable Proof:</span>
-                    <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', padding: '0.6rem', borderRadius: '6px', fontSize: '0.85rem', wordBreak: 'break-all', marginTop: '0.2rem', color: verifyingTask.completion_proof ? 'inherit' : '#94a3b8' }}>
+                    <span className="text-xs font-semibold text-muted block mb-1">Submitted Deliverable Proof:</span>
+                    <div className={`bg-raised border border-solid border-line px-3 py-2 rounded-xl text-xs break-all ${verifyingTask.completion_proof ? 'text-ink' : 'text-muted'}`}>
                       {verifyingTask.completion_proof ? (
                         safeProofUrl ? (
-                          <a href={safeProofUrl} target="_blank" rel="noreferrer" style={{ color: '#2563eb', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                            <ExternalLink size={14} /> {safeProofUrl}
+                          <a href={safeProofUrl} target="_blank" rel="noreferrer" className="text-accent flex items-center gap-1.5 hover:underline">
+                            <ExternalLink size={13} /> {safeProofUrl}
                           </a>
                         ) : (
                           <span>{verifyingTask.completion_proof}</span>
@@ -4533,33 +4187,29 @@ export default function DelegationTaskModule({
                   </div>
 
                   <div>
-                    <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)' }}>Assignee Remarks:</span>
-                    <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', padding: '0.6rem', borderRadius: '6px', fontSize: '0.85rem', marginTop: '0.2rem', whiteSpace: 'pre-wrap' }}>
+                    <span className="text-xs font-semibold text-muted block mb-1">Assignee Remarks:</span>
+                    <div className="bg-raised border border-solid border-line px-3 py-2 rounded-xl text-xs text-ink whitespace-pre-wrap">
                       {verifyingTask.completion_notes || 'No remarks provided.'}
                     </div>
                   </div>
 
                   {/* Star Rating selector */}
                   <div>
-                    <label style={{ fontWeight: 600, fontSize: '0.85rem', display: 'block', marginBottom: '0.35rem' }}>
-                      Rating (Work Quality & Speed):
+                    <label className="font-semibold text-xs text-ink block mb-1.5">
+                      Rating (Work Quality &amp; Speed):
                     </label>
-                    <div style={{ display: 'flex', gap: '0.5rem' }}>
+                    <div className="flex gap-2">
                       {[1, 2, 3, 4, 5].map(star => (
                         <button
                           key={star}
                           type="button"
                           onClick={() => setRating(star)}
                           disabled={reviewActionBusy}
-                          style={{
-                            background: star <= rating ? '#fef3c7' : '#f1f5f9',
-                            border: star <= rating ? '1px solid #f59e0b' : '1px solid #cbd5e1',
-                            borderRadius: '6px',
-                            padding: '0.4rem 0.75rem',
-                            cursor: 'pointer',
-                            fontSize: '1rem',
-                            color: star <= rating ? '#d97706' : '#94a3b8'
-                          }}
+                          className={`rounded-xl px-3 py-1.5 cursor-pointer text-sm font-bold border border-solid transition-all ${
+                            star <= rating
+                              ? 'bg-amber-500/15 border-amber-500 text-amber-600 dark:text-amber-400 shadow-xs'
+                              : 'bg-raised border-line text-muted hover:text-ink'
+                          }`}
                         >
                           ★ {star}
                         </button>
@@ -4568,7 +4218,7 @@ export default function DelegationTaskModule({
                   </div>
 
                   <div>
-                    <label style={{ fontWeight: 600, fontSize: '0.85rem', display: 'block', marginBottom: '0.35rem' }}>
+                    <label className="font-semibold text-xs text-ink block mb-1.5">
                       Feedback / Rework Instructions:
                     </label>
                     <textarea
@@ -4576,29 +4226,29 @@ export default function DelegationTaskModule({
                       rows={2}
                       value={feedbackRemarks}
                       onChange={(e) => setFeedbackRemarks(e.target.value)}
-                      style={{ padding: '0.55rem', borderRadius: '6px', border: '1px solid #cbd5e1', width: '100%' }}
+                      className="crm-saas-input px-3 py-2 w-full text-xs resize-y"
                     />
                   </div>
 
                   {/* Revision Deadline date & time (IST) if reopening */}
-                  <div style={{ background: '#fee2e2', padding: '0.75rem', borderRadius: '8px', border: '1px solid #fca5a5' }}>
-                    <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#991b1b', display: 'block', marginBottom: '0.35rem' }}>
+                  <div className="bg-red-500/8 p-3.5 rounded-xl border border-solid border-red-500/30">
+                    <span className="text-xs font-semibold text-red-700 dark:text-red-400 block mb-2">
                       If requesting revision (Reopening), select revised deadline (IST):
                     </span>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <input
                         type="date"
                         aria-label="Revision deadline date"
                         value={reopenDeadlineDate}
                         onChange={(e) => setReopenDeadlineDate(e.target.value)}
-                        style={{ padding: '0.45rem', borderRadius: '6px', border: '1px solid #f87171', width: '100%' }}
+                        className="crm-saas-input px-2.5 py-1.5 w-full text-xs border-red-500/40 tabular-nums"
                       />
                       <input
                         type="time"
                         aria-label="Revision deadline time IST"
                         value={reopenDeadlineTime}
                         onChange={(e) => setReopenDeadlineTime(e.target.value)}
-                        style={{ padding: '0.45rem', borderRadius: '6px', border: '1px solid #f87171', width: '100%' }}
+                        className="crm-saas-input px-2.5 py-1.5 w-full text-xs border-red-500/40 tabular-nums"
                       />
                     </div>
                   </div>
@@ -4606,20 +4256,22 @@ export default function DelegationTaskModule({
               );
             })()}
 
-            <div style={{ padding: '1rem 1.5rem', background: 'var(--bg-secondary, #f8fafc)', borderTop: '1px solid var(--border-color, #e2e8f0)', display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+            <div className="px-5 py-3.5 bg-raised border-0 border-t border-solid border-line flex justify-end gap-2.5">
               <button
+                type="button"
                 onClick={handleReopenTask}
                 disabled={reviewActionBusy}
-                style={{ background: '#ef4444', color: '#fff', border: 'none', padding: '0.55rem 1.25rem', borderRadius: '8px', cursor: reviewActionBusy ? 'not-allowed' : 'pointer', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.35rem', opacity: reviewActionBusy ? 0.65 : 1 }}
+                className="border-0 bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-xl cursor-pointer text-xs font-semibold inline-flex items-center gap-1.5 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                <RotateCcw size={15} /> {reviewActionBusy ? 'Processing…' : 'Request Revision'}
+                <RotateCcw size={14} /> {reviewActionBusy ? 'Processing…' : 'Request Revision'}
               </button>
               <button
+                type="button"
                 onClick={handleApproveTask}
                 disabled={reviewActionBusy}
-                style={{ background: '#10b981', color: '#fff', border: 'none', padding: '0.55rem 1.5rem', borderRadius: '8px', cursor: reviewActionBusy ? 'not-allowed' : 'pointer', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.35rem', opacity: reviewActionBusy ? 0.65 : 1 }}
+                className="border-0 bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2 rounded-xl cursor-pointer text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs transition-all disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                <Check size={16} /> {reviewActionBusy ? 'Processing…' : 'Approve & Close Task'}
+                <Check size={14} /> {reviewActionBusy ? 'Processing…' : 'Approve & Close Task'}
               </button>
             </div>
           </div>
@@ -4630,28 +4282,19 @@ export default function DelegationTaskModule({
       {/* DRAWER: TASK DETAILS, CHECKPOINTS & ACTIVITY LOG                          */}
       {/* ========================================================================= */}
       {currentDrawerTask && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          right: 0,
-          bottom: 0,
-          width: '100%',
-          maxWidth: '500px',
-          background: 'var(--card-bg, #ffffff)',
-          boxShadow: '-4px 0 25px rgba(0,0,0,0.15)',
-          zIndex: 9999,
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden'
-        }}>
+        <div className="fixed top-0 right-0 bottom-0 w-full max-w-[500px] bg-surface border-0 border-l border-solid border-line shadow-2xl z-[9999] flex flex-col overflow-hidden text-ink">
           {/* Drawer Header */}
-          <div style={{ padding: '1.15rem 1.5rem', background: '#0f172a', color: '#ffffff', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div className="px-5 py-4 bg-surface border-0 border-b border-solid border-line flex justify-between items-center gap-3">
             <div>
-              <span style={{ fontSize: '0.75rem', opacity: 0.75, fontFamily: 'monospace' }}>{currentDrawerTask.task_code || 'TASK'}</span>
-              <h3 style={{ margin: '0.1rem 0 0', fontSize: '1.08rem', fontWeight: 700 }}>Task Details & Activity</h3>
+              <span className="text-[11px] text-muted font-mono font-semibold">{currentDrawerTask.task_code || 'TASK'}</span>
+              <h3 className="m-0 mt-0.5 text-base font-bold text-ink tracking-tight">Task Details &amp; Activity</h3>
             </div>
-            <button onClick={() => setDrawerTask(null)} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer' }}>
-              <X size={20} />
+            <button
+              type="button"
+              onClick={() => setDrawerTask(null)}
+              className="w-8 h-8 rounded-lg border border-solid border-line bg-raised text-muted hover:text-ink cursor-pointer flex items-center justify-center transition-colors"
+            >
+              <X size={16} />
             </button>
           </div>
 
@@ -4667,64 +4310,62 @@ export default function DelegationTaskModule({
             const safeProofUrl = normalizeSafeHttpUrl(currentDrawerTask.completion_proof);
 
             return (
-              <div style={{ padding: '1rem 1.5rem', background: 'var(--bg-secondary, #f8fafc)', borderBottom: '1px solid var(--border-color, #e2e8f0)', maxHeight: '42vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignItems: 'center' }}>
-                  <span style={{ background: prio.bg, color: prio.color, padding: '0.12rem 0.45rem', borderRadius: '4px', fontSize: '0.72rem', fontWeight: 700 }}>
+              <div className="px-5 py-4 bg-raised border-0 border-b border-solid border-line max-h-[42vh] overflow-y-auto flex flex-col gap-2.5">
+                <div className="flex flex-wrap gap-1.5 items-center">
+                  <span
+                    className="px-2 py-0.5 rounded-md text-[11px] font-bold"
+                    style={{ backgroundColor: prio.bg, color: prio.color }}
+                  >
                     {prio.icon} {prio.label}
                   </span>
-                  <span style={{ background: '#ffffff', border: '1px solid #cbd5e1', color: '#334155', padding: '0.12rem 0.45rem', borderRadius: '4px', fontSize: '0.72rem', fontWeight: 600 }}>
+                  <span className="bg-surface border border-solid border-line text-muted px-2 py-0.5 rounded-md text-[11px] font-semibold">
                     {catMeta.icon} {currentDrawerTask.category}
                   </span>
-                  <span style={{
-                    padding: '0.12rem 0.5rem',
-                    borderRadius: '10px',
-                    fontSize: '0.7rem',
-                    fontWeight: 700,
-                    background: currentDrawerTask.status === 'COMPLETED' ? '#22c55e' : currentDrawerTask.status === 'SUBMITTED' ? '#f59e0b' : currentDrawerTask.status === 'IN_PROGRESS' ? '#3b82f6' : currentDrawerTask.status === 'CANCELLED' ? '#64748b' : '#94a3b8',
-                    color: '#ffffff'
-                  }}>
+                  <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold text-white ${
+                    currentDrawerTask.status === 'COMPLETED'
+                      ? 'bg-emerald-600'
+                      : currentDrawerTask.status === 'SUBMITTED'
+                        ? 'bg-amber-500'
+                        : currentDrawerTask.status === 'IN_PROGRESS'
+                          ? 'bg-blue-600'
+                          : 'bg-slate-500'
+                  }`}>
                     {(currentDrawerTask.status || 'PENDING').replace('_', ' ')}
                   </span>
                 </div>
 
-                <h4 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 700, color: '#0f172a' }}>{currentDrawerTask.title}</h4>
-                <div style={{ fontSize: '0.78rem', color: '#475569', display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
-                  <span><strong>From:</strong> {currentDrawerTask.delegated_by_name}</span>
-                  <span>• <strong>To:</strong> {currentDrawerTask.assigned_to_name}</span>
-                  <span>• <strong>Due:</strong> {formatISTDateTime(currentDrawerTask.deadline)}</span>
+                <h4 className="m-0 text-sm sm:text-base font-bold text-ink leading-snug">{currentDrawerTask.title}</h4>
+                <div className="text-xs text-muted flex flex-wrap gap-x-2.5 gap-y-1 tabular-nums">
+                  <span><strong className="text-ink">From:</strong> {currentDrawerTask.delegated_by_name}</span>
+                  <span>• <strong className="text-ink">To:</strong> {currentDrawerTask.assigned_to_name}</span>
+                  <span>• <strong className="text-ink">Due:</strong> {formatISTDateTime(currentDrawerTask.deadline)}</span>
                 </div>
 
                 {currentDrawerTask.description && (
-                  <div style={{ fontSize: '0.8rem', color: '#334155', background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '0.55rem 0.7rem', whiteSpace: 'pre-wrap' }}>
+                  <div className="text-xs text-ink bg-surface border border-solid border-line rounded-xl px-3 py-2 whitespace-pre-wrap leading-relaxed">
                     {currentDrawerTask.description}
                   </div>
                 )}
 
                 {subtasksList.length > 0 && (
-                  <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '0.55rem 0.7rem', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                    <div style={{ fontSize: '0.76rem', fontWeight: 700, color: '#334155', display: 'flex', justifyContent: 'space-between' }}>
+                  <div className="bg-surface border border-solid border-line rounded-xl px-3 py-2.5 flex flex-col gap-1.5">
+                    <div className="text-xs font-bold text-ink flex justify-between tabular-nums">
                       <span>Milestones / Checkpoints</span>
-                      <span>{doneCount}/{subtasksList.length}</span>
+                      <span className="text-muted">{doneCount}/{subtasksList.length}</span>
                     </div>
                     {subtasksList.map((st, idx) => (
                       <div
                         key={st.id || idx}
                         onClick={() => canToggleChecklist && handleToggleSubtaskInList(currentDrawerTask, st.id)}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.45rem',
-                          fontSize: '0.8rem',
-                          cursor: canToggleChecklist ? 'pointer' : 'default',
-                          color: st.completed ? '#64748b' : '#0f172a',
-                          textDecoration: st.completed ? 'line-through' : 'none'
-                        }}
+                        className={`flex items-center gap-2 text-xs ${
+                          canToggleChecklist ? 'cursor-pointer' : 'cursor-default'
+                        } ${st.completed ? 'text-muted line-through' : 'text-ink'}`}
                       >
                         <input
                           type="checkbox"
                           checked={Boolean(st.completed)}
                           readOnly
-                          style={{ cursor: canToggleChecklist ? 'pointer' : 'default' }}
+                          className={`accent-indigo-600 ${canToggleChecklist ? 'cursor-pointer' : 'cursor-default'}`}
                         />
                         <span>{st.title}</span>
                       </div>
@@ -4733,12 +4374,12 @@ export default function DelegationTaskModule({
                 )}
 
                 {refAttachments.length > 0 && (
-                  <div style={{ fontSize: '0.78rem', color: '#334155', display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center' }}>
+                  <div className="text-xs text-ink flex flex-wrap gap-1.5 items-center">
                     <strong>Attachments:</strong>
                     {refAttachments.map((att, idx) => {
                       const url = normalizeSafeHttpUrl(att.url);
                       return url ? (
-                        <a key={`${url}_${idx}`} href={url} target="_blank" rel="noreferrer" style={{ background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1d4ed8', padding: '0.15rem 0.5rem', borderRadius: '4px', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                        <a key={`${url}_${idx}`} href={url} target="_blank" rel="noreferrer" className="bg-blue-500/10 border border-solid border-blue-500/30 text-blue-700 dark:text-blue-400 px-2 py-0.5 rounded-md no-underline hover:underline inline-flex items-center gap-1">
                           <Paperclip size={11} /> {att.name || `File #${idx + 1}`}
                         </a>
                       ) : null;
@@ -4747,10 +4388,10 @@ export default function DelegationTaskModule({
                 )}
 
                 {currentDrawerTask.completion_proof && (
-                  <div style={{ fontSize: '0.78rem', color: '#334155', wordBreak: 'break-all' }}>
+                  <div className="text-xs text-ink break-all">
                     <strong>Submitted Proof: </strong>
                     {safeProofUrl ? (
-                      <a href={safeProofUrl} target="_blank" rel="noreferrer" style={{ color: '#2563eb' }}>
+                      <a href={safeProofUrl} target="_blank" rel="noreferrer" className="text-accent hover:underline">
                         {safeProofUrl}
                       </a>
                     ) : (
@@ -4760,15 +4401,15 @@ export default function DelegationTaskModule({
                 )}
 
                 {currentDrawerTask.completion_notes && (
-                  <div style={{ fontSize: '0.78rem', color: '#334155' }}>
+                  <div className="text-xs text-ink">
                     <strong>Assignee Notes:</strong> {currentDrawerTask.completion_notes}
                   </div>
                 )}
 
                 {(currentDrawerTask.feedback_remarks || currentDrawerTask.rating > 0) && (
-                  <div style={{ fontSize: '0.78rem', color: '#0f172a', background: '#fef3c7', border: '1px solid #fde68a', padding: '0.45rem 0.65rem', borderRadius: '6px' }}>
+                  <div className="text-xs text-ink bg-amber-500/10 border border-solid border-amber-500/30 px-3 py-2 rounded-xl">
                     {currentDrawerTask.rating > 0 && (
-                      <span style={{ marginRight: '0.4rem' }}>{'⭐'.repeat(currentDrawerTask.rating)}</span>
+                      <span className="mr-1.5">{'⭐'.repeat(currentDrawerTask.rating)}</span>
                     )}
                     <strong>Reviewer Feedback:</strong> {currentDrawerTask.feedback_remarks || 'Approved'}
                   </div>
@@ -4778,30 +4419,24 @@ export default function DelegationTaskModule({
           })()}
 
           {/* Timeline Stream */}
-          <div style={{ flex: 1, padding: '1.25rem 1.5rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+          <div className="flex-1 px-5 py-4 overflow-y-auto flex flex-col gap-2.5">
             {activities.length === 0 && (
-              <div style={{ textAlign: 'center', color: '#94a3b8', padding: '2rem 0', fontSize: '0.85rem' }}>
+              <div className="text-center text-muted py-10 text-xs">
                 No discussion recorded yet. Post a message below.
               </div>
             )}
             {activities.map(act => (
               <div
                 key={act.id}
-                style={{
-                  background: act.activity_type === 'COMMENT' ? 'var(--card-bg, #ffffff)' : 'var(--bg-secondary, #f8fafc)',
-                  border: '1px solid var(--border-color, #e2e8f0)',
-                  borderRadius: '8px',
-                  padding: '0.75rem',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '0.25rem'
-                }}
+                className={`border border-solid border-line rounded-xl p-3 flex flex-col gap-1 ${
+                  act.activity_type === 'COMMENT' ? 'bg-surface' : 'bg-raised'
+                }`}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'var(--text-secondary, #64748b)' }}>
-                  <span style={{ fontWeight: 600, color: 'var(--text-primary, #1e293b)' }}>{act.actor_name}</span>
+                <div className="flex justify-between text-[11px] text-muted tabular-nums">
+                  <span className="font-semibold text-ink">{act.actor_name}</span>
                   <span>{formatISTDateTime(act.created_at)}</span>
                 </div>
-                <div style={{ fontSize: '0.85rem', color: 'var(--text-primary, #1e293b)' }}>
+                <div className="text-xs sm:text-[13px] text-ink leading-relaxed">
                   {act.message}
                 </div>
               </div>
@@ -4809,21 +4444,22 @@ export default function DelegationTaskModule({
           </div>
 
           {/* Comment Input Footer */}
-          <div style={{ padding: '1rem 1.5rem', background: 'var(--card-bg, #ffffff)', borderTop: '1px solid var(--border-color, #e2e8f0)', display: 'flex', gap: '0.5rem' }}>
+          <div className="px-5 py-3.5 bg-surface border-0 border-t border-solid border-line flex gap-2">
             <input
               type="text"
               placeholder="Type message or task update..."
               value={newComment}
               onChange={(e) => setNewComment(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleSendComment()}
-              style={{ flex: 1, padding: '0.6rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
+              className="crm-saas-input flex-1 px-3 py-2 text-xs sm:text-sm"
             />
             <button
+              type="button"
               onClick={handleSendComment}
               disabled={sendingComment}
-              style={{ background: '#3b82f6', color: '#fff', border: 'none', padding: '0.6rem 1rem', borderRadius: '6px', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
+              className="crm-saas-btn-primary px-4 py-2 cursor-pointer flex items-center justify-center disabled:opacity-60"
             >
-              <Send size={16} />
+              <Send size={15} />
             </button>
           </div>
         </div>
@@ -4833,76 +4469,46 @@ export default function DelegationTaskModule({
       {/* MODAL: DRILLDOWN TASKS POPUP (When clicking any count in Leaderboard)       */}
       {/* ========================================================================= */}
       {drilldownModal.open && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(0,0,0,0.5)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 1100,
-          padding: '1.5rem',
-          backdropFilter: 'blur(2px)'
-        }}>
-          <div style={{
-            background: 'var(--card-bg, #ffffff)',
-            borderRadius: '14px',
-            width: '100%',
-            maxWidth: '880px',
-            maxHeight: '90vh',
-            display: 'flex',
-            flexDirection: 'column',
-            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
-            overflow: 'hidden',
-            border: '1px solid var(--border-color, #cbd5e1)'
-          }}>
+        <div className="crm-saas-modal-backdrop fixed inset-0 z-[1100] flex items-center justify-center p-4 sm:p-6">
+          <div className="crm-saas-modal w-full max-w-[880px] max-h-[90vh] flex flex-col overflow-hidden">
             {/* Header */}
-            <div style={{
-              padding: '1.2rem 1.5rem',
-              borderBottom: '1px solid var(--border-color, #e2e8f0)',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              background: '#f8fafc'
-            }}>
+            <div className="px-5 py-4 border-0 border-b border-solid border-line flex justify-between items-center gap-3 bg-raised">
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary, #1e293b)' }}>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="m-0 text-base sm:text-lg font-bold text-ink tracking-tight">
                     📋 {drilldownModal.title}
                   </h3>
-                  <span style={{ background: '#3b82f6', color: '#fff', fontSize: '0.75rem', fontWeight: 700, padding: '0.15rem 0.55rem', borderRadius: '12px' }}>
+                  <span className="bg-accent text-white text-xs font-bold px-2.5 py-0.5 rounded-full tabular-nums">
                     {drilldownModal.tasks.length} {drilldownModal.tasks.length === 1 ? 'Task' : 'Tasks'}
                   </span>
                 </div>
-                <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '0.2rem' }}>
-                  Accountability breakdown for <strong style={{ color: '#1e293b' }}>{drilldownModal.employeeName}</strong> ({drilldownModal.employeeEmail})
+                <div className="text-xs text-muted mt-0.5">
+                  Accountability breakdown for <strong className="text-ink">{drilldownModal.employeeName}</strong> ({drilldownModal.employeeEmail})
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setDrilldownModal(prev => ({ ...prev, open: false }))}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b', padding: '0.35rem', borderRadius: '6px' }}
+                className="w-8 h-8 rounded-lg border border-solid border-line bg-surface text-muted hover:text-ink cursor-pointer flex items-center justify-center transition-colors shrink-0"
               >
-                <X size={20} />
+                <X size={16} />
               </button>
             </div>
 
             {/* Quick Search Bar inside Modal */}
-            <div style={{ padding: '0.75rem 1.5rem', borderBottom: '1px solid #f1f5f9', background: '#ffffff', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Search size={15} color="#94a3b8" />
+            <div className="px-5 py-3 border-0 border-b border-solid border-line bg-surface flex items-center gap-2">
+              <Search size={15} className="text-muted shrink-0" />
               <input
                 type="text"
                 placeholder="Search within these tasks by code, title, category, status..."
                 value={drilldownSearch}
                 onChange={(e) => setDrilldownSearch(e.target.value)}
-                style={{ border: 'none', outline: 'none', width: '100%', fontSize: '0.85rem' }}
+                className="border-0 outline-none w-full text-xs sm:text-sm bg-transparent text-ink"
               />
             </div>
 
             {/* Tasks List */}
-            <div style={{ padding: '1rem 1.5rem', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+            <div className="px-5 py-4 overflow-y-auto flex-1 flex flex-col gap-3">
               {(() => {
                 const q = (drilldownSearch || '').toLowerCase().trim();
                 const filtered = drilldownModal.tasks.filter(t => {
@@ -4919,8 +4525,8 @@ export default function DelegationTaskModule({
 
                 if (filtered.length === 0) {
                   return (
-                    <div style={{ textAlign: 'center', padding: '2.5rem', color: '#94a3b8' }}>
-                      <p style={{ margin: 0, fontSize: '0.9rem' }}>No delegation tasks found matching this criteria.</p>
+                    <div className="text-center py-10 text-muted">
+                      <p className="m-0 text-xs sm:text-sm">No delegation tasks found matching this criteria.</p>
                     </div>
                   );
                 }
@@ -4935,44 +4541,43 @@ export default function DelegationTaskModule({
                   return (
                     <div
                       key={t.id}
-                      style={{
-                        background: '#ffffff',
-                        border: deadlineBadge.isLate && t.status !== 'COMPLETED' ? '1.5px solid #fca5a5' : '1px solid #e2e8f0',
-                        borderRadius: '10px',
-                        padding: '1rem',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '0.6rem',
-                        boxShadow: '0 1px 3px rgba(0,0,0,0.03)'
-                      }}
+                      className={`crm-saas-card p-4 flex flex-col gap-2.5 ${
+                        deadlineBadge.isLate && t.status !== 'COMPLETED' ? 'border-red-500/45' : ''
+                      }`}
                     >
                       {/* Top info */}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-                          <span style={{ background: prio.bg, color: prio.color, padding: '0.12rem 0.45rem', borderRadius: '4px', fontSize: '0.72rem', fontWeight: 700 }}>
+                      <div className="flex justify-between items-center flex-wrap gap-2">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span
+                            className="px-2 py-0.5 rounded text-[11px] font-bold"
+                            style={{ backgroundColor: prio.bg, color: prio.color }}
+                          >
                             {prio.icon} {prio.label}
                           </span>
-                          <span style={{ fontSize: '0.75rem', background: '#f1f5f9', color: '#475569', padding: '0.12rem 0.45rem', borderRadius: '4px', fontWeight: 600 }} title={catMeta.domain}>
+                          <span className="text-[11px] bg-raised border border-solid border-line text-muted px-2 py-0.5 rounded font-semibold" title={catMeta.domain}>
                             {catMeta.icon} {t.category}
                           </span>
-                          <span style={{ fontSize: '0.75rem', fontFamily: 'monospace', color: '#94a3b8', fontWeight: 600 }}>
+                          <span className="text-[11px] font-mono text-muted font-semibold">
                             {t.task_code || 'PENDING-SYNC'}
                           </span>
                         </div>
 
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                          <span style={{ fontSize: '0.72rem', background: deadlineBadge.bg, color: deadlineBadge.color, padding: '0.15rem 0.45rem', borderRadius: '4px', fontWeight: 700 }}>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span
+                            className="text-[11px] px-2 py-0.5 rounded font-bold"
+                            style={{ backgroundColor: deadlineBadge.bg, color: deadlineBadge.color }}
+                          >
                             {deadlineBadge.text}
                           </span>
-                          <span style={{
-                            fontSize: '0.72rem',
-                            fontWeight: 700,
-                            padding: '0.15rem 0.5rem',
-                            borderRadius: '12px',
-                            background: t.status === 'COMPLETED' ? '#ecfdf5' : t.status === 'SUBMITTED' ? '#fffbeb' : t.status === 'IN_PROGRESS' ? '#eff6ff' : '#f8fafc',
-                            color: t.status === 'COMPLETED' ? '#059669' : t.status === 'SUBMITTED' ? '#d97706' : t.status === 'IN_PROGRESS' ? '#2563eb' : '#64748b',
-                            border: `1px solid ${t.status === 'COMPLETED' ? '#a7f3d0' : t.status === 'SUBMITTED' ? '#fde68a' : t.status === 'IN_PROGRESS' ? '#bfdbfe' : '#e2e8f0'}`
-                          }}>
+                          <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border border-solid ${
+                            t.status === 'COMPLETED'
+                              ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/25'
+                              : t.status === 'SUBMITTED'
+                                ? 'bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/25'
+                                : t.status === 'IN_PROGRESS'
+                                  ? 'bg-blue-500/12 text-blue-700 dark:text-blue-400 border-blue-500/25'
+                                  : 'bg-raised text-muted border-line'
+                          }`}>
                             {t.status.replace('_', ' ')}
                           </span>
                         </div>
@@ -4980,45 +4585,34 @@ export default function DelegationTaskModule({
 
                       {/* Title & Description */}
                       <div>
-                        <h4 style={{ margin: '0 0 0.2rem', fontSize: '0.95rem', fontWeight: 600, color: '#1e293b' }}>
+                        <h4 className="m-0 mb-0.5 text-sm font-bold text-ink">
                           {t.title}
                         </h4>
                         {t.description && (
-                          <p style={{ margin: 0, fontSize: '0.8rem', color: '#64748b', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                          <p className="m-0 text-xs text-muted line-clamp-2 leading-relaxed">
                             {t.description}
                           </p>
                         )}
                       </div>
 
                       {/* People, Checkpoints, Rating, and Action */}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #f1f5f9', paddingTop: '0.5rem', fontSize: '0.78rem', color: '#64748b', flexWrap: 'wrap', gap: '0.5rem' }}>
-                        <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-                          <span><strong>Delegated By:</strong> {t.delegated_by_name}</span>
-                          <span><strong>Assigned To:</strong> {t.assigned_to_name}</span>
-                          {totalSubtasks > 0 && <span><strong>Checkpoints:</strong> {completedSubtasks}/{totalSubtasks}</span>}
-                          {t.rating > 0 && <span style={{ color: '#f59e0b', fontWeight: 700 }}>{'⭐'.repeat(t.rating)}</span>}
+                      <div className="flex justify-between items-center border-0 border-t border-solid border-line pt-2.5 text-xs text-muted flex-wrap gap-2">
+                        <div className="flex gap-3 flex-wrap">
+                          <span><strong className="text-ink">Delegated By:</strong> {t.delegated_by_name}</span>
+                          <span><strong className="text-ink">Assigned To:</strong> {t.assigned_to_name}</span>
+                          {totalSubtasks > 0 && <span className="tabular-nums"><strong className="text-ink">Checkpoints:</strong> {completedSubtasks}/{totalSubtasks}</span>}
+                          {t.rating > 0 && <span className="text-amber-500 font-bold">{'⭐'.repeat(t.rating)}</span>}
                         </div>
 
                         <button
+                          type="button"
                           onClick={() => {
                             setDrilldownModal(prev => ({ ...prev, open: false }));
                             handleOpenDrawer(t);
                           }}
-                          style={{
-                            background: '#eff6ff',
-                            border: '1px solid #bfdbfe',
-                            color: '#1d4ed8',
-                            padding: '0.3rem 0.65rem',
-                            borderRadius: '6px',
-                            cursor: 'pointer',
-                            fontWeight: 600,
-                            fontSize: '0.78rem',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '0.3rem'
-                          }}
+                          className="bg-blue-500/10 hover:bg-blue-500/18 border border-solid border-blue-500/30 text-blue-700 dark:text-blue-400 px-2.5 py-1 rounded-lg cursor-pointer font-semibold text-xs inline-flex items-center gap-1.5 transition-colors"
                         >
-                          <MessageSquare size={13} /> View Discussion & Details →
+                          <MessageSquare size={13} /> View Discussion &amp; Details →
                         </button>
                       </div>
                     </div>
@@ -5028,19 +4622,11 @@ export default function DelegationTaskModule({
             </div>
 
             {/* Footer */}
-            <div style={{ padding: '0.85rem 1.5rem', borderTop: '1px solid #e2e8f0', background: '#f8fafc', display: 'flex', justifyContent: 'flex-end' }}>
+            <div className="px-5 py-3.5 border-0 border-t border-solid border-line bg-raised flex justify-end">
               <button
+                type="button"
                 onClick={() => setDrilldownModal(prev => ({ ...prev, open: false }))}
-                style={{
-                  background: '#ffffff',
-                  border: '1px solid #cbd5e1',
-                  color: '#475569',
-                  padding: '0.45rem 1rem',
-                  borderRadius: '6px',
-                  cursor: 'pointer',
-                  fontWeight: 600,
-                  fontSize: '0.85rem'
-                }}
+                className="crm-saas-btn-secondary px-4 py-2 text-xs font-semibold cursor-pointer"
               >
                 Close
               </button>
@@ -5053,50 +4639,28 @@ export default function DelegationTaskModule({
       {/* MODAL 4: CANCEL TASK CONFIRMATION                                         */}
       {/* ========================================================================= */}
       {cancelModalTask && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(0,0,0,0.5)',
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
-          zIndex: 10000,
-          padding: '1rem'
-        }}>
-          <div style={{
-            background: 'var(--card-bg, #ffffff)',
-            borderRadius: '14px',
-            width: '100%',
-            maxWidth: '460px',
-            maxHeight: '90vh',
-            display: 'flex',
-            flexDirection: 'column',
-            overflow: 'hidden',
-            boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)'
-          }}>
-            <div style={{ padding: '1.1rem 1.4rem', background: '#991b1b', color: '#ffffff', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700 }}>Cancel Delegation Task</h3>
+        <div className="crm-saas-modal-backdrop fixed inset-0 z-[10000] flex justify-center items-center p-4">
+          <div className="crm-saas-modal w-full max-w-[460px] max-h-[90vh] flex flex-col overflow-hidden">
+            <div className="px-5 py-4 bg-red-700 text-white flex justify-between items-center gap-3">
+              <h3 className="m-0 text-base font-bold tracking-tight">Cancel Delegation Task</h3>
               <button
                 type="button"
                 onClick={() => { setCancelModalTask(null); setCancelReason(''); }}
                 disabled={Boolean(cancellingTaskId)}
-                style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer' }}
+                className="w-8 h-8 rounded-lg border border-solid border-white/25 bg-white/10 hover:bg-white/20 text-white cursor-pointer flex items-center justify-center transition-colors"
               >
-                <X size={20} />
+                <X size={16} />
               </button>
             </div>
-            <div style={{ padding: '1.25rem 1.4rem', display: 'flex', flexDirection: 'column', gap: '0.85rem', overflowY: 'auto' }}>
-              <div style={{ fontSize: '0.9rem', color: '#0f172a' }}>
+            <div className="p-5 flex flex-col gap-3.5 overflow-y-auto">
+              <div className="text-sm text-ink leading-relaxed">
                 Are you sure you want to cancel <strong>{cancelModalTask.task_code || ''}</strong> — <strong>{cancelModalTask.title}</strong>?
               </div>
-              <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
+              <div className="text-xs text-muted">
                 Cancelled tasks are excluded from active and overdue counts while remaining archived in history.
               </div>
               <div>
-                <label style={{ fontWeight: 600, fontSize: '0.82rem', display: 'block', marginBottom: '0.35rem' }}>
+                <label className="font-semibold text-xs text-ink block mb-1.5">
                   Cancellation Reason (optional):
                 </label>
                 <textarea
@@ -5104,16 +4668,16 @@ export default function DelegationTaskModule({
                   placeholder="e.g. Requirement dropped / superseded by new task..."
                   value={cancelReason}
                   onChange={(e) => setCancelReason(e.target.value)}
-                  style={{ padding: '0.55rem', borderRadius: '6px', border: '1px solid #cbd5e1', width: '100%' }}
+                  className="crm-saas-input px-3 py-2 w-full text-xs resize-y"
                 />
               </div>
             </div>
-            <div style={{ padding: '0.9rem 1.4rem', background: '#f8fafc', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'flex-end', gap: '0.65rem' }}>
+            <div className="px-5 py-3.5 bg-raised border-0 border-t border-solid border-line flex justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => { setCancelModalTask(null); setCancelReason(''); }}
                 disabled={Boolean(cancellingTaskId)}
-                style={{ background: '#ffffff', border: '1px solid #cbd5e1', color: '#475569', padding: '0.5rem 1rem', borderRadius: '8px', cursor: 'pointer', fontWeight: 600 }}
+                className="crm-saas-btn-secondary px-4 py-2 text-xs font-semibold cursor-pointer"
               >
                 Keep Task
               </button>
@@ -5121,7 +4685,9 @@ export default function DelegationTaskModule({
                 type="button"
                 onClick={handleConfirmCancelTask}
                 disabled={Boolean(cancellingTaskId)}
-                style={{ background: '#dc2626', color: '#ffffff', border: 'none', padding: '0.5rem 1.25rem', borderRadius: '8px', cursor: cancellingTaskId ? 'wait' : 'pointer', fontWeight: 600, opacity: cancellingTaskId ? 0.65 : 1 }}
+                className={`border-0 bg-red-600 hover:bg-red-700 text-white px-5 py-2 rounded-xl text-xs font-semibold transition-all disabled:opacity-60 ${
+                  cancellingTaskId ? 'cursor-wait' : 'cursor-pointer'
+                }`}
               >
                 {cancellingTaskId ? 'Cancelling…' : 'Confirm Cancel'}
               </button>

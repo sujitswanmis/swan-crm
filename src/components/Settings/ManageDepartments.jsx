@@ -113,15 +113,14 @@ export default function ManageDepartments() {
   }, [departments, searchQuery]);
 
   return (
-    <div style={{ padding: '2rem', display: 'flex', flexDirection: 'column', gap: '1.5rem', height: '100%', boxSizing: 'border-box' }}>
-      
+    <div data-settings-page="" className="min-w-0 w-full h-full box-border flex flex-col gap-6 p-0">
       {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid var(--border-light)', paddingBottom: '1rem' }}>
+      <div data-panel-toolbar="" className="flex items-start justify-between border-b border-solid border-line pb-4">
         <div>
-          <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Building2 size={22} style={{ color: 'var(--accent-color)' }} /> Manage Departments
+          <h2 className="m-0 flex items-center gap-2 text-xl font-bold tracking-tight text-ink">
+            <Building2 size={22} className="text-accent shrink-0" /> Manage Departments
           </h2>
-          <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '0.25rem 0 0 0' }}>
+          <p className="m-0 mt-1 text-xs text-muted">
             Configure CRM-wide company departments. Syncs instantly with recruitment requirements and team creation.
           </p>
         </div>
@@ -129,43 +128,35 @@ export default function ManageDepartments() {
 
       {/* Messages */}
       {errorMsg && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.75rem 1rem', borderRadius: '8px', backgroundColor: '#fef2f2', border: '1px solid #fee2e2', color: '#991b1b', fontSize: '0.85rem' }}>
-          <AlertCircle size={16} /> {errorMsg}
+        <div className="flex items-center gap-2 rounded-xl border border-solid border-rose-500/25 bg-rose-500/10 px-4 py-3 text-sm text-[var(--spc-view-danger)]">
+          <AlertCircle size={16} className="shrink-0" /> {errorMsg}
         </div>
       )}
       {successMsg && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.75rem 1rem', borderRadius: '8px', backgroundColor: '#f0fdf4', border: '1px solid #dcfce7', color: '#166534', fontSize: '0.85rem' }}>
-          <CheckCircle2 size={16} /> {successMsg}
+        <div className="flex items-center gap-2 rounded-xl border border-solid border-emerald-500/25 bg-emerald-500/10 px-4 py-3 text-sm text-[var(--spc-view-success)]">
+          <CheckCircle2 size={16} className="shrink-0" /> {successMsg}
         </div>
       )}
 
       {/* Control Panel: Add & Filter */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.25rem' }}>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         {/* Add Form */}
-        <div className="card" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem', border: '1px solid var(--border-light)' }}>
-          <h3 style={{ fontSize: '0.95rem', fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>Add New Department</h3>
-          <form onSubmit={handleAddDept} style={{ display: 'flex', gap: '0.5rem' }}>
+        <div className="crm-saas-card flex flex-col gap-4 p-5">
+          <h3 className="m-0 text-sm font-semibold text-ink">Add New Department</h3>
+          <form onSubmit={handleAddDept} className="flex gap-2">
             <input
+              className="crm-saas-input flex-1 border border-solid border-line bg-surface px-3 py-2 text-sm text-ink"
               type="text"
               placeholder="e.g. Finance, PPC, Tool Room..."
               value={newDeptName}
               onChange={e => setNewDeptName(e.target.value)}
               required
               disabled={saving}
-              style={{
-                flex: 1, padding: '0.5rem 0.75rem', borderRadius: '6px',
-                border: '1px solid var(--border-light)', fontSize: '0.85rem',
-                backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)'
-              }}
             />
             <button
               type="submit"
               disabled={saving || !newDeptName.trim()}
-              className="btn-primary"
-              style={{
-                padding: '0.5rem 1rem', borderRadius: '6px',
-                fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.25rem'
-              }}
+              className="crm-saas-btn-primary inline-flex cursor-pointer items-center gap-1.5 border-0 px-4 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-60"
             >
               {saving ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />} Add
             </button>
@@ -173,64 +164,48 @@ export default function ManageDepartments() {
         </div>
 
         {/* Filter Input */}
-        <div className="card" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem', border: '1px solid var(--border-light)' }}>
-          <h3 style={{ fontSize: '0.95rem', fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>Filter Departments</h3>
-          <div style={{ position: 'relative' }}>
-            <Search size={16} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
+        <div className="crm-saas-card flex flex-col gap-4 p-5">
+          <h3 className="m-0 text-sm font-semibold text-ink">Filter Departments</h3>
+          <div className="relative">
+            <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
             <input
+              className="crm-saas-input box-border w-full border border-solid border-line bg-surface py-2 pl-9 pr-3 text-sm text-ink"
               type="text"
               placeholder="Search department by name..."
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              style={{
-                width: '100%', boxSizing: 'border-box', padding: '0.5rem 0.75rem 0.5rem 2.25rem',
-                borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem',
-                backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)'
-              }}
             />
           </div>
         </div>
       </div>
 
       {/* Main List */}
-      <div className="card" style={{ flex: 1, border: '1px solid var(--border-light)', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-        <div style={{ padding: '0.75rem 1rem', backgroundColor: 'var(--th-filtered-bg)', borderBottom: '1px solid var(--border-light)', display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+      <div className="crm-saas-card flex flex-1 flex-col overflow-hidden">
+        <div className="flex justify-between border-b border-solid border-line bg-raised px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted">
           <span>Department Name</span>
-          <span>Action</span>
+          <span className="tabular-nums">{filteredDepts.length} Action</span>
         </div>
 
-        <div style={{ flex: 1, overflowY: 'auto' }}>
+        <div className="flex-1 overflow-y-auto">
           {loading ? (
-            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', minHeight: '200px', color: 'var(--text-secondary)' }}>
-              <Loader2 size={24} className="animate-spin" style={{ marginRight: '0.5rem' }} /> Loading departments...
+            <div className="flex h-full min-h-[200px] items-center justify-center gap-2 text-sm text-muted">
+              <Loader2 size={20} className="animate-spin text-accent" /> Loading departments...
             </div>
           ) : filteredDepts.length === 0 ? (
-            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', minHeight: '200px', color: 'var(--text-secondary)', fontStyle: 'italic', fontSize: '0.85rem' }}>
+            <div className="flex h-full min-h-[200px] items-center justify-center text-sm italic text-muted">
               No departments found.
             </div>
           ) : (
             filteredDepts.map(dept => (
               <div
+                data-panel-toolbar=""
                 key={dept.id}
-                style={{
-                  display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                  padding: '0.75rem 1rem', borderBottom: '1px solid var(--border-light)',
-                  transition: 'background-color 0.1s'
-                }}
-                onMouseOver={e => e.currentTarget.style.backgroundColor = 'var(--bg-primary)'}
-                onMouseOut={e => e.currentTarget.style.backgroundColor = 'transparent'}
+                className="flex items-center justify-between border-b border-solid border-line px-4 py-3 transition-colors last:border-b-0 hover:bg-raised/60"
               >
-                <span style={{ fontSize: '0.875rem', fontWeight: 500, color: 'var(--text-primary)' }}>{dept.name}</span>
+                <span className="text-sm font-medium text-ink">{dept.name}</span>
                 <button
                   onClick={() => handleDeleteDept(dept.id, dept.name)}
-                  style={{
-                    background: 'none', border: 'none', cursor: 'pointer',
-                    color: '#dc2626', padding: '0.25rem', borderRadius: '4px',
-                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                    transition: 'all 0.1s'
-                  }}
-                  onMouseOver={e => e.currentTarget.style.backgroundColor = '#fee2e2'}
-                  onMouseOut={e => e.currentTarget.style.backgroundColor = 'transparent'}
+                  className="inline-flex cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent p-1.5 text-[var(--spc-view-danger)] transition-colors hover:bg-rose-500/10"
                   title={`Delete ${dept.name}`}
                 >
                   <Trash2 size={16} />
@@ -240,7 +215,6 @@ export default function ManageDepartments() {
           )}
         </div>
       </div>
-      
     </div>
   );
 }

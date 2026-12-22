@@ -2237,7 +2237,7 @@ export async function requestPasswordResetOtp(email) {
     {
       name: user.emp_name || 'User',
       email: cleanEmail,
-      company: 'Swan CRM'
+      company: 'SPC Workplace'
     }
   );
 
@@ -2433,7 +2433,7 @@ export async function requestLoginOtp(email) {
     {
       name: user.emp_name || 'User',
       email: cleanEmail,
-      company: 'Swan CRM'
+      company: 'SPC Workplace'
     }
   );
 

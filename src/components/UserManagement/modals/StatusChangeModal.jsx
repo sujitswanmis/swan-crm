@@ -92,17 +92,47 @@ export default function StatusChangeModal({
   const getStatusTheme = () => {
     switch (String(targetStatus).toLowerCase()) {
       case 'terminated':
-        return { icon: UserX, color: '#dc2626', bg: '#fee2e2', btnBg: '#dc2626' };
+        return {
+          icon: UserX,
+          iconBoxClass: 'border-red-500/25 bg-red-500/10 text-red-600',
+          badgeClass: 'border-red-500/25 bg-red-500/10 text-red-600',
+          btnClass: 'bg-red-600 hover:bg-red-700 text-white'
+        };
       case 'resigned':
-        return { icon: UserMinus, color: '#9333ea', bg: '#f3e8ff', btnBg: '#9333ea' };
+        return {
+          icon: UserMinus,
+          iconBoxClass: 'border-purple-500/25 bg-purple-500/10 text-purple-600',
+          badgeClass: 'border-purple-500/25 bg-purple-500/10 text-purple-600',
+          btnClass: 'bg-purple-600 hover:bg-purple-700 text-white'
+        };
       case 'hold':
-        return { icon: Clock, color: '#ea580c', bg: '#ffedd5', btnBg: '#ea580c' };
+        return {
+          icon: Clock,
+          iconBoxClass: 'border-orange-500/25 bg-orange-500/10 text-orange-600',
+          badgeClass: 'border-orange-500/25 bg-orange-500/10 text-orange-600',
+          btnClass: 'bg-orange-600 hover:bg-orange-700 text-white'
+        };
       case 'inactive':
-        return { icon: PauseCircle, color: '#d97706', bg: '#fef3c7', btnBg: '#d97706' };
+        return {
+          icon: PauseCircle,
+          iconBoxClass: 'border-amber-500/25 bg-amber-500/10 text-amber-600',
+          badgeClass: 'border-amber-500/25 bg-amber-500/10 text-amber-600',
+          btnClass: 'bg-amber-600 hover:bg-amber-700 text-white'
+        };
       case 'active':
-        return { icon: CheckCircle2, color: '#16a34a', bg: '#dcfce7', btnBg: '#16a34a' };
+        return {
+          icon: CheckCircle2,
+          iconBoxClass: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-600',
+          badgeClass: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-600',
+          btnClass: 'bg-emerald-600 hover:bg-emerald-700 text-white'
+        };
       default:
-        return { icon: AlertTriangle, color: '#2563eb', bg: '#dbeafe', btnBg: '#2563eb' };
+        return {
+          icon: AlertTriangle,
+          iconBoxClass: 'border-blue-500/25 bg-blue-500/10 text-blue-600',
+          badgeClass: 'border-blue-500/25 bg-blue-500/10 text-blue-600',
+          btnClass: 'bg-blue-600 hover:bg-blue-700 text-white'
+        };
     }
   };
 
@@ -125,66 +155,27 @@ export default function StatusChangeModal({
   };
 
   return createPortal(
-    <div style={{
-      position: 'fixed',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      backgroundColor: 'rgba(15, 23, 42, 0.65)',
-      backdropFilter: 'blur(5px)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 1075,
-      padding: '1rem'
-    }}>
-      <div 
-        role="dialog" 
-        aria-modal="true" 
-        aria-labelledby={titleId} 
-        aria-busy={loading} 
-        style={{
-          width: '100%',
-          maxWidth: '480px',
-          maxHeight: 'calc(100dvh - 2rem)',
-          backgroundColor: 'var(--bg-surface, #ffffff)',
-          borderRadius: '16px',
-          boxShadow: '0 25px 60px -15px rgba(0, 0, 0, 0.35)',
-          border: '1px solid var(--border-light, #e2e8f0)',
-          overflow: 'hidden',
-          display: 'flex',
-          flexDirection: 'column'
-        }}
+    <div className="crm-saas-modal-backdrop z-[1075]">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-busy={loading}
+        className="crm-saas-modal flex max-h-[calc(100dvh-2rem)] w-full max-w-[480px] flex-col overflow-hidden"
       >
         {/* Modal Header */}
-        <div style={{
-          padding: '1.25rem 1.5rem',
-          borderBottom: '1px solid var(--border-light, #e2e8f0)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '1rem',
-          backgroundColor: 'var(--bg-primary, #f8fafc)'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <div style={{
-              width: '38px',
-              height: '38px',
-              borderRadius: '10px',
-              backgroundColor: theme.bg,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0
-            }}>
-              <Icon size={20} style={{ color: theme.color }} />
+        <div className="flex items-center justify-between gap-4 border-0 border-b border-solid border-line bg-raised px-6 py-5">
+          <div className="flex items-center gap-3">
+            <div
+              className={`flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[10px] border border-solid ${theme.iconBoxClass}`}
+            >
+              <Icon size={20} />
             </div>
             <div>
-              <h3 id={titleId} style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary, #0f172a)' }}>
+              <h3 id={titleId} className="m-0 text-base font-bold text-ink">
                 Change Employee Status: {targetStatus}
               </h3>
-              <p style={{ margin: '0.15rem 0 0 0', fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)' }}>
+              <p className="m-0 mt-0.5 text-[0.78rem] text-muted tabular-nums">
                 {user?.emp_name || user?.email || 'Selected Employee'} ({user?.emp_id || 'ID: —'})
               </p>
             </div>
@@ -193,40 +184,23 @@ export default function StatusChangeModal({
             type="button"
             disabled={loading}
             onClick={onClose}
-            style={{
-              background: 'none',
-              border: 'none',
-              cursor: loading ? 'not-allowed' : 'pointer',
-              color: 'var(--text-secondary, #64748b)',
-              padding: '0.25rem',
-              borderRadius: '6px'
-            }}
+            className="cursor-pointer rounded-md border-0 bg-transparent p-1 text-muted transition-colors hover:bg-surface hover:text-ink disabled:cursor-not-allowed disabled:opacity-60"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Modal Body */}
-        <form onSubmit={handleSubmit} style={{ padding: '1.25rem 1.5rem', overflowY: 'auto' }}>
+        <form onSubmit={handleSubmit} className="overflow-y-auto px-6 py-5">
           {/* Status Transition Badge */}
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '0.65rem 0.85rem',
-            borderRadius: '8px',
-            backgroundColor: 'var(--bg-primary, #f8fafc)',
-            border: '1px solid var(--border-light, #e2e8f0)',
-            marginBottom: '1rem',
-            fontSize: '0.8rem'
-          }}>
-            <span style={{ color: 'var(--text-secondary, #64748b)', fontWeight: 500 }}>Transition</span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600 }}>
-              <span style={{ padding: '0.15rem 0.5rem', borderRadius: '4px', background: '#e2e8f0', color: '#475569' }}>
+          <div className="mb-4 flex items-center justify-between rounded-lg border border-solid border-line bg-raised px-3.5 py-2.5 text-[0.8rem]">
+            <span className="font-medium text-muted">Transition</span>
+            <div className="flex items-center gap-2 font-semibold">
+              <span className="rounded border border-solid border-line bg-surface px-2 py-0.5 text-muted">
                 {currentStatus}
               </span>
-              <span>→</span>
-              <span style={{ padding: '0.15rem 0.5rem', borderRadius: '4px', background: theme.bg, color: theme.color }}>
+              <span className="text-muted">→</span>
+              <span className={`rounded border border-solid px-2 py-0.5 ${theme.badgeClass}`}>
                 {targetStatus}
               </span>
             </div>
@@ -234,43 +208,26 @@ export default function StatusChangeModal({
 
           {/* Transition + Pending Exit Clearance Assets Warning */}
           {isCriticalStatus && pendingAssets?.count > 0 && (
-            <div style={{
-              marginBottom: '1rem',
-              padding: '0.75rem 0.9rem',
-              borderRadius: '10px',
-              backgroundColor: '#fef2f2',
-              border: '1.5px solid #fca5a5',
-              color: '#991b1b',
-              fontSize: '0.78rem',
-              lineHeight: 1.45,
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontWeight: 800, marginBottom: '0.3rem' }}>
-                <AlertTriangle size={15} color="#dc2626" />
+            <div className="mb-4 rounded-[10px] border border-solid border-red-500/40 bg-red-500/10 px-3.5 py-3 text-[0.78rem] leading-snug text-red-600">
+              <div className="mb-1 flex items-center gap-1.5 font-extrabold tabular-nums">
+                <AlertTriangle size={15} className="shrink-0 text-red-600" />
                 Exit Clearance Alert: {pendingAssets.count} Company Asset(s) Held!
               </div>
-              <div style={{ fontSize: '0.74rem', color: '#7f1d1d' }}>
+              <div className="text-[0.74rem] text-ink/85 tabular-nums">
                 Items: <strong>{(pendingAssets.assets || []).map((a) => `${a.asset_tag} (${a.asset_name})`).slice(0, 5).join(', ')}</strong>
                 {(pendingAssets.assets || []).length > 5 ? ` +${pendingAssets.assets.length - 5} more` : ''}
                 {Number(pendingAssets.totalValue || 0) > 0 ? ` · Total Value: ₹${Number(pendingAssets.totalValue).toLocaleString('en-IN')}` : ''}
               </div>
-              <div style={{ fontSize: '0.72rem', color: '#b91c1c', marginTop: '0.25rem', fontWeight: 600 }}>
+              <div className="mt-1 text-[0.72rem] font-semibold text-red-600">
                 Status update karne ke baad Bell Notification &amp; Compliance &amp; Assets → Issue &amp; Custody me recovery alert show hoga.
               </div>
             </div>
           )}
 
           {/* Effective Date */}
-          <div style={{ marginBottom: '1rem' }}>
-            <label style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.35rem',
-              fontSize: '0.8rem',
-              fontWeight: 600,
-              color: 'var(--text-primary, #0f172a)',
-              marginBottom: '0.35rem'
-            }}>
-              <Calendar size={14} style={{ color: 'var(--text-secondary)' }} />
+          <div className="mb-4">
+            <label className="mb-1.5 flex items-center gap-1.5 text-[0.8rem] font-semibold text-ink">
+              <Calendar size={14} className="text-muted" />
               <span>Effective Date (IST) *</span>
             </label>
             <input
@@ -278,44 +235,30 @@ export default function StatusChangeModal({
               required
               value={effectiveDate}
               onChange={(e) => setEffectiveDate(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '0.55rem 0.75rem',
-                borderRadius: '8px',
-                border: '1px solid var(--border-light, #e2e8f0)',
-                backgroundColor: 'var(--bg-surface, #ffffff)',
-                color: 'var(--text-primary, #0f172a)',
-                fontSize: '0.85rem',
-                outline: 'none'
-              }}
+              className="crm-saas-input w-full border border-solid border-line px-3 py-2 text-[0.85rem] tabular-nums"
             />
-            <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary, #64748b)', marginTop: '0.25rem' }}>
+            <div className="mt-1 text-[0.7rem] text-muted">
               Specifies the exact day when this status change and payroll/attendance rules take effect.
             </div>
           </div>
 
           {/* Quick Remarks Pills */}
           {quickPills.length > 0 && (
-            <div style={{ marginBottom: '0.65rem' }}>
-              <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-secondary, #64748b)', marginBottom: '0.35rem' }}>
+            <div className="mb-2.5">
+              <label className="mb-1.5 block text-[0.74rem] font-semibold text-muted">
                 Quick Suggestions (Click to fill)
               </label>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
+              <div className="flex flex-wrap gap-1.5">
                 {quickPills.map((pill) => (
                   <button
                     key={pill}
                     type="button"
                     onClick={() => setRemarks(pill)}
-                    style={{
-                      padding: '0.2rem 0.5rem',
-                      borderRadius: '6px',
-                      border: '1px solid var(--border-light, #e2e8f0)',
-                      backgroundColor: remarks === pill ? theme.bg : 'var(--bg-primary, #f8fafc)',
-                      color: remarks === pill ? theme.color : 'var(--text-secondary, #64748b)',
-                      fontSize: '0.72rem',
-                      fontWeight: remarks === pill ? 600 : 500,
-                      cursor: 'pointer'
-                    }}
+                    className={`cursor-pointer rounded-md border border-solid px-2 py-1 text-[0.72rem] transition-colors ${
+                      remarks === pill
+                        ? `${theme.badgeClass} font-semibold`
+                        : 'border-line bg-raised font-medium text-muted hover:text-ink'
+                    }`}
                   >
                     {pill}
                   </button>
@@ -325,17 +268,9 @@ export default function StatusChangeModal({
           )}
 
           {/* Remarks Textarea */}
-          <div style={{ marginBottom: '1.25rem' }}>
-            <label style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.35rem',
-              fontSize: '0.8rem',
-              fontWeight: 600,
-              color: 'var(--text-primary, #0f172a)',
-              marginBottom: '0.35rem'
-            }}>
-              <FileText size={14} style={{ color: 'var(--text-secondary)' }} />
+          <div className="mb-5">
+            <label className="mb-1.5 flex items-center gap-1.5 text-[0.8rem] font-semibold text-ink">
+              <FileText size={14} className="text-muted" />
               <span>Remarks & Notes {isCriticalStatus ? '*' : '(Optional)'}</span>
             </label>
             <textarea
@@ -347,60 +282,31 @@ export default function StatusChangeModal({
                 if (validationError) setValidationError('');
               }}
               placeholder={`Explain reason for ${targetStatus} (e.g. handover details, resignation reason, notice period)...`}
-              style={{
-                width: '100%',
-                padding: '0.55rem 0.75rem',
-                borderRadius: '8px',
-                border: `1px solid ${validationError ? '#ef4444' : 'var(--border-light, #e2e8f0)'}`,
-                backgroundColor: 'var(--bg-surface, #ffffff)',
-                color: 'var(--text-primary, #0f172a)',
-                fontSize: '0.85rem',
-                outline: 'none',
-                resize: 'vertical'
-              }}
+              className={`crm-saas-input w-full resize-y border border-solid px-3 py-2 text-[0.85rem] outline-none ${
+                validationError ? 'border-red-500 focus:border-red-500' : 'border-line'
+              }`}
             />
             {validationError && (
-              <div style={{ fontSize: '0.74rem', color: '#dc2626', marginTop: '0.3rem', fontWeight: 500 }}>
+              <div className="mt-1.5 text-[0.74rem] font-medium text-red-600">
                 {validationError}
               </div>
             )}
           </div>
 
           {/* Actions */}
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+          <div className="flex justify-end gap-3">
             <button
               type="button"
               disabled={loading}
               onClick={onClose}
-              style={{
-                padding: '0.55rem 1.15rem',
-                borderRadius: '8px',
-                border: '1px solid var(--border-light, #e2e8f0)',
-                backgroundColor: 'transparent',
-                color: 'var(--text-primary, #0f172a)',
-                fontWeight: 600,
-                fontSize: '0.82rem',
-                cursor: loading ? 'not-allowed' : 'pointer'
-              }}
+              className="crm-saas-btn-secondary cursor-pointer border border-solid border-line px-4 py-2 text-[0.82rem] disabled:cursor-not-allowed disabled:opacity-60"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading}
-              style={{
-                padding: '0.55rem 1.35rem',
-                borderRadius: '8px',
-                border: 'none',
-                backgroundColor: theme.btnBg,
-                color: '#ffffff',
-                fontWeight: 600,
-                fontSize: '0.82rem',
-                cursor: loading ? 'not-allowed' : 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.45rem'
-              }}
+              className={`flex cursor-pointer items-center gap-2 rounded-xl border-0 px-5 py-2 text-[0.82rem] font-semibold shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${theme.btnClass}`}
             >
               {loading && <Loader2 size={15} className="spin" />}
               <span>Save & Update Status</span>

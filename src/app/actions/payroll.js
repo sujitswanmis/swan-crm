@@ -200,7 +200,7 @@ async function ensurePayrollDefaults(db, tenantId, userId, fallbackCompany = '')
 async function fetchTenantActiveEmployees(db, tenantId, branchFilter = 'All') {
   const { data: allUsers, error } = await db
     .from('user_roles')
-    .select('user_id, email, emp_official_mail_id, emp_name, emp_code, department, designation, company, branch_name, role, emp_status, is_approved, salary_amount, date_of_joining, created_at, tenant_id, module_access');
+    .select('user_id, email, emp_official_mail_id, emp_name, emp_id, emp_code, emp_department, department, emp_designation, company, company_name, branch_name, role, emp_status, is_approved, salary_amount, date_of_joining, created_at, tenant_id, module_access');
 
   if (error) throw error;
 
@@ -213,7 +213,7 @@ async function fetchTenantActiveEmployees(db, tenantId, branchFilter = 'All') {
       const uTenant = String(u.tenant_id || u.module_access?._tenantId || '').trim();
       if (uTenant && uTenant !== tenantId) return false;
       if (!isAllBranch) {
-        const uBranch = String(u.branch_name || u.company || '').trim().toLowerCase();
+        const uBranch = String(u.branch_name || u.company_name || u.company || '').trim().toLowerCase();
         if (uBranch && uBranch !== cleanBranch) return false;
       }
       return Boolean(normEmail(u.email || u.emp_official_mail_id));
@@ -223,11 +223,11 @@ async function fetchTenantActiveEmployees(db, tenantId, branchFilter = 'All') {
       return {
         user_id: u.user_id || null,
         email: normEmail(u.email || u.emp_official_mail_id),
-        emp_code: u.emp_code || '',
+        emp_code: u.emp_code || u.emp_id || '',
         emp_name: u.emp_name || (u.email || '').split('@')[0] || 'Employee',
-        department: u.department || 'General',
-        designation: u.designation || u.role || 'Staff',
-        branch_name: u.branch_name || u.company || 'Head Office',
+        department: u.emp_department || u.department || 'General',
+        designation: u.emp_designation || u.role || 'Staff',
+        branch_name: u.branch_name || u.company_name || u.company || 'Head Office',
         base_salary_hint: Number(u.salary_amount || 0),
         date_of_joining: rawDoj ? String(rawDoj).slice(0, 10) : null,
       };

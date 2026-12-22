@@ -7,12 +7,23 @@
   --color-canvas: var(--bg-primary);
   --color-surface: var(--bg-surface);
   --color-surface-subtle: var(--th-bg);
+  --color-raised: var(--spc-raised, var(--th-bg, #f8fafc));
   --color-ink: var(--text-primary);
   --color-muted: var(--text-secondary);
   --color-line: var(--border-light);
   --color-line-strong: var(--border-strong);
   --color-accent: var(--accent-color);
   --color-accent-hover: var(--accent-hover);
+  --color-view-canvas: var(--spc-view-canvas, var(--bg-primary));
+  --color-view-surface: var(--spc-view-surface, var(--bg-surface));
+  --color-view-raised: var(--spc-view-raised, var(--th-bg));
+  --color-view-text: var(--spc-view-text, var(--text-primary));
+  --color-view-muted: var(--spc-view-muted, var(--text-secondary));
+  --color-view-border: var(--spc-view-border, var(--border-light));
+  --color-view-accent: var(--spc-view-accent, var(--accent-color));
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-card-hover: 0 6px 20px rgba(15, 23, 42, 0.08);
+  --shadow-modal: 0 24px 60px rgba(15, 23, 42, 0.24);
 }
 
 :root {
@@ -2277,6 +2288,58 @@ table td, .tabular-nums, .stat-value {
   font-variant-numeric: tabular-nums;
 }
 
+/* CRM workspace data tables. Keep the Lead Data grid's own styling and ignore print output. */
+@media screen {
+  @layer components {
+    .page-content[data-crm-tables] table:not([data-plain-table="true"]):not(:where(.lead-data-scroll *, #spc-gst-invoice-print-sheet *, .page-content > div > .hidden *)) {
+      --crm-row-accent: var(--accent-color, #4f46e5);
+      --crm-row-surface: var(--spc-view-surface, var(--bg-surface));
+      --crm-row-highlight: color-mix(in srgb, var(--crm-row-accent) 20%, var(--crm-row-surface));
+
+      & > thead > tr > th {
+        --crm-header-base: var(--spc-view-raised, color-mix(in srgb, var(--text-primary) 7%, var(--bg-surface)));
+        --table-header-bg: color-mix(in srgb, var(--crm-header-base) 90%, #0f2346);
+        background-color: var(--table-header-bg) !important;
+        color: var(--spc-view-text, var(--text-primary)) !important;
+        font-weight: 700 !important;
+        letter-spacing: normal !important;
+        text-transform: none !important;
+
+        /* Sort buttons and inline labels can override the cell's font weight. */
+        & > :is(button, span, div:first-child),
+        & > div:first-child > :is(button, span),
+        & > button > span {
+          font-weight: 700 !important;
+          letter-spacing: normal;
+          text-transform: none;
+        }
+
+        &:hover {
+          background-color: color-mix(in srgb, var(--table-header-bg) 90%, var(--crm-row-accent)) !important;
+        }
+
+        &:is(.active-dropdown, .is-filtered) {
+          background-color: color-mix(in srgb, var(--table-header-bg) 84%, var(--crm-row-accent)) !important;
+        }
+
+        &.is-filtered:hover {
+          background-color: color-mix(in srgb, var(--table-header-bg) 78%, var(--crm-row-accent)) !important;
+        }
+      }
+
+      & > tbody > tr:is([data-crm-row-highlight], .active-row, .is-selected, [data-selected="true"], [aria-selected="true"]) {
+        &, & > td {
+          background-color: var(--crm-row-highlight) !important;
+        }
+
+        & > td:first-child {
+          box-shadow: inset 4px 0 var(--crm-row-accent);
+        }
+      }
+    }
+  }
+}
+
 /* Search Input Fix - Ensure search icon does not overlap input text */
 input.search-input-field:not([type="checkbox"]):not([type="radio"]),
 .search-input-field {
@@ -3172,4 +3235,96 @@ input.search-input-field:not([type="checkbox"]):not([type="radio"]),
   --crm-menu-active: var(--crm-theme-table-header);
   --crm-menu-outline: color-mix(in srgb, var(--crm-theme-accent) 45%, var(--crm-theme-border));
   --crm-menu-focus: color-mix(in srgb, var(--crm-theme-accent) 25%, transparent);
+}
+
+/* ============================================================================
+   Phase 0: Opt-In Clean Enterprise SaaS Foundation Primitives (Tailwind v4)
+   Strictly additive — zero mutation of legacy or locked module rules.
+   ============================================================================ */
+@layer components {
+  .crm-saas-card {
+    background-color: var(--spc-surface, var(--bg-surface, #ffffff));
+    border: 1px solid var(--spc-line, var(--border-light, #e2e8f0));
+    border-radius: 1rem;
+    box-shadow: var(--spc-shadow, 0 1px 2px rgba(15, 23, 42, 0.04));
+    transition: box-shadow 160ms ease, border-color 160ms ease, transform 160ms ease;
+  }
+
+  .crm-saas-card-interactive:hover {
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    border-color: var(--border-strong, #cbd5e1);
+    transform: translateY(-1px);
+  }
+
+  .crm-saas-input {
+    border: 1px solid var(--spc-line, var(--border-strong, #cbd5e1));
+    border-radius: 0.75rem;
+    background-color: var(--spc-surface, var(--bg-surface, #ffffff));
+    color: var(--spc-text, var(--text-primary, #0f172a));
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+  }
+
+  .crm-saas-input:focus {
+    outline: none;
+    border-color: var(--accent-color, #4f46e5);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-color, #4f46e5) 18%, transparent);
+  }
+
+  .crm-saas-btn-primary {
+    border: 0;
+    border-radius: 0.75rem;
+    background-color: var(--accent-color, #4f46e5);
+    color: #ffffff;
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+    transition: background-color 150ms ease, transform 120ms ease, box-shadow 150ms ease;
+  }
+
+  .crm-saas-btn-primary:hover:not(:disabled) {
+    background-color: var(--accent-hover, #4338ca);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--accent-color, #4f46e5) 28%, transparent);
+  }
+
+  .crm-saas-btn-secondary {
+    border: 1px solid var(--spc-line, var(--border-strong, #cbd5e1));
+    border-radius: 0.75rem;
+    background-color: var(--spc-surface, var(--bg-surface, #ffffff));
+    color: var(--spc-text, var(--text-primary, #0f172a));
+    font-weight: 600;
+    transition: background-color 150ms ease, border-color 150ms ease;
+  }
+
+  .crm-saas-btn-secondary:hover:not(:disabled) {
+    background-color: var(--spc-raised, var(--th-bg, #f8fafc));
+    border-color: var(--border-strong, #cbd5e1);
+  }
+
+  .crm-saas-pill-track {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    border-radius: 0.75rem;
+    background-color: var(--spc-raised, var(--th-bg, #f1f5f9));
+    border: 1px solid var(--spc-line, var(--border-light, #e2e8f0));
+  }
+
+  .crm-saas-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background-color: rgba(2, 6, 23, 0.52);
+    backdrop-filter: blur(3px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+  }
+
+  .crm-saas-modal {
+    background-color: var(--spc-surface, var(--bg-surface, #ffffff));
+    color: var(--spc-text, var(--text-primary, #0f172a));
+    border: 1px solid var(--spc-line, var(--border-light, #e2e8f0));
+    border-radius: 1rem;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.24);
+  }
 }

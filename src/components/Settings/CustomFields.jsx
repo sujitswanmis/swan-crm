@@ -25,50 +25,59 @@ export default function CustomFields() {
     setLoading(true);
     try {
       logAuditAction('Update Custom Fields', `Updated custom form fields (${fields.length} fields configured)`);
-    } catch(e) { console.error('Audit Log failed', e); }
+    } catch (e) { console.error('Audit Log failed', e); }
     setTimeout(() => setLoading(false), 1000);
   };
 
   return (
-    <div style={{ width: '100%', boxSizing: 'border-box' }}>
-      <div style={{ marginBottom: '2rem' }}>
-        <h2 style={{ color: 'var(--text-primary)', marginTop: 0, display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <FormInput size={24} color="var(--accent-color)" />
+    <div className="w-full min-w-0 box-border">
+      <div className="mb-8">
+        <h2 className="m-0 text-ink flex items-center gap-3 text-xl font-bold tracking-tight">
+          <FormInput size={24} className="text-accent shrink-0" />
           Custom Fields (Form Builder)
         </h2>
-        <p style={{ color: 'var(--text-secondary)', margin: 0 }}>Add custom data fields to your Lead Registration form without coding.</p>
+        <p className="m-0 mt-1 text-sm text-muted">
+          Add custom data fields to your Lead Registration form without coding.
+        </p>
       </div>
 
-      <div style={{ background: 'var(--bg-primary)', padding: '1.5rem', borderRadius: '12px', border: '1px solid var(--border-light)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-          <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'var(--text-primary)' }}>Lead Data Fields</h3>
-          <button onClick={handleAddField} style={{ padding: '0.5rem 1rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '6px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-primary)', fontWeight: 500, fontSize: '0.85rem' }}>
+      <div className="crm-saas-card p-6 rounded-2xl border border-solid border-line bg-surface">
+        <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
+          <h3 className="m-0 text-[1.1rem] font-semibold text-ink">Lead Data Fields</h3>
+          <button
+            type="button"
+            onClick={handleAddField}
+            className="crm-saas-btn-secondary border border-solid border-line px-4 py-2 rounded-xl cursor-pointer flex items-center gap-2 text-ink font-medium text-[0.85rem]"
+          >
             <Plus size={16} /> Add Custom Field
           </button>
         </div>
-        
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          {fields.map((field, index) => (
-            <div key={field.id} style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '1rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '8px' }}>
-              <GripVertical size={18} color="#94a3b8" style={{ cursor: 'grab' }} />
-              
-              <div style={{ flex: 1 }}>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>Field Name</label>
-                <input 
-                  type="text" 
+
+        <div className="flex flex-col gap-3">
+          {fields.map((field) => (
+            <div
+              key={field.id}
+              className="flex flex-col sm:flex-row sm:items-center gap-4 p-4 bg-raised border border-solid border-line rounded-xl"
+            >
+              <GripVertical size={18} className="text-muted cursor-grab shrink-0 hidden sm:block" />
+
+              <div className="flex-1 min-w-0">
+                <label className="block text-xs font-semibold text-muted mb-1">Field Name</label>
+                <input
+                  type="text"
                   value={field.name}
                   onChange={(e) => updateField(field.id, 'name', e.target.value)}
                   placeholder="e.g. Budget"
-                  style={{ width: '100%', padding: '0.5rem', border: '1px solid var(--border-light)', borderRadius: '4px', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontSize: '0.9rem' }}
+                  className="crm-saas-input w-full px-3 py-2 border border-solid border-line rounded-lg bg-surface text-ink text-sm box-border"
                 />
               </div>
 
-              <div style={{ width: '150px' }}>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>Field Type</label>
-                <select 
+              <div className="w-full sm:w-[150px] shrink-0">
+                <label className="block text-xs font-semibold text-muted mb-1">Field Type</label>
+                <select
                   value={field.type}
                   onChange={(e) => updateField(field.id, 'type', e.target.value)}
-                  style={{ width: '100%', padding: '0.5rem', border: '1px solid var(--border-light)', borderRadius: '4px', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontSize: '0.9rem', cursor: 'pointer' }}
+                  className="crm-saas-input w-full px-3 py-2 border border-solid border-line rounded-lg bg-surface text-ink text-sm cursor-pointer box-border"
                 >
                   <option value="Text">Short Text</option>
                   <option value="Number">Number</option>
@@ -77,39 +86,40 @@ export default function CustomFields() {
                 </select>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '1.25rem' }}>
-                <input 
-                  type="checkbox" 
+              <label className="flex items-center gap-2 sm:mt-5 cursor-pointer shrink-0">
+                <input
+                  type="checkbox"
                   checked={field.required}
                   onChange={(e) => updateField(field.id, 'required', e.target.checked)}
-                  style={{ cursor: 'pointer' }}
+                  className="cursor-pointer w-4 h-4 border border-solid border-line-strong rounded"
                 />
-                <span style={{ fontSize: '0.85rem', color: 'var(--text-primary)' }}>Required</span>
-              </div>
+                <span className="text-[0.85rem] text-ink font-medium">Required</span>
+              </label>
 
-              <button onClick={() => handleRemoveField(field.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '0.5rem', color: '#ef4444', marginTop: '1.25rem', display: 'flex', borderRadius: '4px' }} onMouseOver={e => e.currentTarget.style.background='#fee2e2'} onMouseOut={e => e.currentTarget.style.background='transparent'}>
+              <button
+                type="button"
+                onClick={() => handleRemoveField(field.id)}
+                aria-label="Remove custom field"
+                className="bg-transparent border-0 cursor-pointer p-2 text-rose-500 hover:bg-rose-500/15 sm:mt-5 flex items-center justify-center rounded-lg transition-colors self-end sm:self-auto"
+              >
                 <Trash2 size={16} />
               </button>
             </div>
           ))}
-          
+
           {fields.length === 0 && (
-            <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-secondary)', fontSize: '0.9rem', background: 'var(--th-filtered-bg)', borderRadius: '8px', border: '1px dashed var(--border-light)' }}>
-              No custom fields added yet. Click "Add Custom Field" to create one.
+            <div className="text-center p-8 text-muted text-sm bg-raised rounded-xl border border-dashed border-line-strong">
+              No custom fields added yet. Click &quot;Add Custom Field&quot; to create one.
             </div>
           )}
         </div>
-        
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '2rem', borderTop: '1px solid var(--border-light)', paddingTop: '1.5rem' }}>
-          <button 
+
+        <div className="flex justify-end mt-8 border-0 border-t border-solid border-line pt-6">
+          <button
+            type="button"
             onClick={handleSave}
             disabled={loading}
-            style={{ 
-              padding: '0.75rem 2rem', background: 'var(--accent-color)', color: 'white', 
-              border: 'none', borderRadius: '8px', cursor: loading ? 'not-allowed' : 'pointer', 
-              fontWeight: 600, fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: '0.5rem',
-              boxShadow: '0 4px 10px rgba(0,0,0,0.1)', opacity: loading ? 0.7 : 1
-            }}
+            className="crm-saas-btn-primary border-0 px-8 py-3 rounded-xl cursor-pointer disabled:cursor-not-allowed font-semibold text-[0.95rem] flex items-center gap-2 disabled:opacity-70"
           >
             <Save size={18} />
             {loading ? 'Saving...' : 'Save Form Schema'}

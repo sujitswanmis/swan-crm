@@ -149,6 +149,7 @@ function LocationDirectory({ table, rows, scope, selectPrompt, loading, toolbar,
             value={search}
             disabled={Boolean(selectPrompt)}
             onChange={event => { setSearch(event.target.value); setPage(1); }}
+            className="border-0 outline-none"
           />
         </label>
         {toolbar}
@@ -164,19 +165,19 @@ function LocationDirectory({ table, rows, scope, selectPrompt, loading, toolbar,
           tabIndex={isTable ? 0 : undefined}
         >
           <MobileTableView id={table.id} key={JSON.stringify([scope, term, view])} view={view} hideToggle>
-            <table className="location-master__table" aria-label={table.title} style={{ minWidth: sizing.getTotalTableWidth() }}>
-              <colgroup>
-                {table.columns.map(([key]) => <col key={key} style={{ width: sizing.colWidths[key] }} />)}
-              </colgroup>
+            <table data-column-resize-managed="true" className="location-master__table" aria-label={table.title} style={{ minWidth: sizing.getTotalTableWidth() }}>
               <thead>
                 <tr>
-                  {table.columns.map(([key, label]) => (
-                    <th key={key} scope="col">
-                      {label}
-                      <ColumnResizer colKey={key} isResizing={sizing.resizingCol === key}
-                        onResizeStart={sizing.handleResizeStart} onReset={sizing.resetColWidth} />
-                    </th>
-                  ))}
+                  {table.columns.map(([key, label], index) => {
+                    const last = index === table.columns.length - 1;
+                    return (
+                      <th key={key} scope="col" style={{ width: last ? undefined : sizing.colWidths[key], minWidth: minimums[key] }}>
+                        {label}
+                        {!last && <ColumnResizer colKey={key} isResizing={sizing.resizingCol === key}
+                          onResizeStart={sizing.handleResizeStart} onReset={sizing.resetColWidth} />}
+                      </th>
+                    );
+                  })}
                 </tr>
               </thead>
               <tbody>{visibleRows.map((row, index) => renderRow(row, start + index))}</tbody>
@@ -667,10 +668,10 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
     <div className="location-master" data-spc-module-theme>
       <header className="location-master__panel location-master__header">
         <div>
-          <h1 style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-            <Globe className="text-blue-600" size={26} /> Central Location Master
+          <h1 className="m-0 text-[1.5rem] font-bold text-ink flex items-center gap-2.5">
+            <Globe className="text-[var(--spc-view-info,#2563eb)]" size={26} /> Central Location Master
           </h1>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', margin: '0.35rem 0 0 0' }}>
+          <p className="m-0 mt-1.5 text-muted text-[0.88rem]">
             Manage State, District, Tehsil, Block, City, Village and PIN Code master data from one centralized location source.
           </p>
         </div>
@@ -678,18 +679,21 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
           <button
             onClick={() => handleExportData('csv')}
             title="Export all location data as CSV/Excel"
-            style={{ padding: '0.55rem 1.1rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', color: 'var(--text-primary)', borderRadius: '8px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem' }}
+            className="px-[1.1rem] py-[0.55rem] bg-canvas border border-solid border-line text-ink rounded-lg font-semibold cursor-pointer flex items-center gap-1.5 text-[0.85rem]"
           >
-            <FileSpreadsheet size={16} style={{ color: '#16a34a' }} /> Export Data
+            <FileSpreadsheet size={16} className="text-[var(--spc-view-success,#16a34a)]" /> Export Data
           </button>
           <button
             onClick={() => setActiveTab('import')}
             title="Bulk Upload CSV/Excel locations"
-            style={{ padding: '0.55rem 1.1rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', color: 'var(--text-primary)', borderRadius: '8px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem' }}
+            className="px-[1.1rem] py-[0.55rem] bg-surface border border-solid border-line text-ink rounded-lg font-semibold cursor-pointer flex items-center gap-1.5 text-[0.85rem]"
           >
-            <Upload size={16} style={{ color: '#2563eb' }} /> Upload File
+            <Upload size={16} className="text-[var(--spc-view-info,#2563eb)]" /> Upload File
           </button>
-          <button onClick={() => setShowAddStateModal(true)} style={{ padding: '0.55rem 1.1rem', background: '#2563eb', border: 'none', color: '#ffffff', borderRadius: '8px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem', boxShadow: '0 2px 8px rgba(37,99,235,0.25)' }}>
+          <button
+            onClick={() => setShowAddStateModal(true)}
+            className="px-[1.1rem] py-[0.55rem] bg-[var(--spc-view-action,var(--accent-color))] border-0 text-[var(--crm-theme-on-accent,#ffffff)] rounded-lg font-semibold cursor-pointer flex items-center gap-1.5 text-[0.85rem] shadow-[0_2px_8px_rgba(37,99,235,0.25)]"
+          >
             <Plus size={16} /> Add Location
           </button>
         </div>
@@ -698,8 +702,8 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
       {/* Sub-Navigation Tabs */}
       {visibleTabs.length === 0 ? (
         <div className="location-master__panel location-master__empty">
-          <h3 style={{ color: '#ef4444', marginBottom: '0.5rem' }}>Access Denied</h3>
-          <p>You do not have permission to view any sub-pages under Location Master.</p>
+          <h3 className="m-0 mb-2 text-[var(--spc-view-danger,#ef4444)]">Access Denied</h3>
+          <p className="m-0">You do not have permission to view any sub-pages under Location Master.</p>
         </div>
       ) : (
         <nav className="location-master__panel location-master__tabs" aria-label="Location Master views">
@@ -707,6 +711,7 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
             <button
               key={tab.id}
               type="button"
+              className="border border-solid border-transparent"
               aria-current={activeTab === tab.id ? 'page' : undefined}
               onClick={() => {
                 setActiveTab(tab.id);
@@ -724,33 +729,33 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
         <div className="location-master__explorer">
           {/* Top Summary Cards */}
           <div className="location-master__metrics">
-            <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', padding: '1rem', borderRadius: '10px', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Active States / UTs</div>
-              <div style={{ fontSize: '1.4rem', fontWeight: 700, color: '#2563eb', marginTop: '0.2rem' }}>{explorerData?.summary?.totalStates || statesList.length}</div>
+            <div className="crm-saas-card bg-surface border border-solid border-line p-4 rounded-[10px] shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+              <div className="text-[0.78rem] text-muted font-semibold">Active States / UTs</div>
+              <div className="text-[1.4rem] font-bold text-[var(--spc-view-info,#2563eb)] mt-1 tabular-nums">{explorerData?.summary?.totalStates || statesList.length}</div>
             </div>
-            <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', padding: '1rem', borderRadius: '10px', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Active Districts</div>
-              <div style={{ fontSize: '1.4rem', fontWeight: 700, color: '#10b981', marginTop: '0.2rem' }}>{explorerData?.summary?.totalDistricts || 0}</div>
+            <div className="crm-saas-card bg-surface border border-solid border-line p-4 rounded-[10px] shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+              <div className="text-[0.78rem] text-muted font-semibold">Active Districts</div>
+              <div className="text-[1.4rem] font-bold text-[var(--spc-view-success,#10b981)] mt-1 tabular-nums">{explorerData?.summary?.totalDistricts || 0}</div>
             </div>
-            <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', padding: '1rem', borderRadius: '10px', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Active Tehsils</div>
-              <div style={{ fontSize: '1.4rem', fontWeight: 700, color: '#f59e0b', marginTop: '0.2rem' }}>{explorerData?.summary?.totalSubdistricts || 0}</div>
+            <div className="crm-saas-card bg-surface border border-solid border-line p-4 rounded-[10px] shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+              <div className="text-[0.78rem] text-muted font-semibold">Active Tehsils</div>
+              <div className="text-[1.4rem] font-bold text-[var(--spc-view-warning,#f59e0b)] mt-1 tabular-nums">{explorerData?.summary?.totalSubdistricts || 0}</div>
             </div>
-            <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', padding: '1rem', borderRadius: '10px', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Active Blocks</div>
-              <div style={{ fontSize: '1.4rem', fontWeight: 700, color: '#8b5cf6', marginTop: '0.2rem' }}>{explorerData?.summary?.totalBlocks || 0}</div>
+            <div className="crm-saas-card bg-surface border border-solid border-line p-4 rounded-[10px] shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+              <div className="text-[0.78rem] text-muted font-semibold">Active Blocks</div>
+              <div className="text-[1.4rem] font-bold text-[var(--spc-view-violet,#8b5cf6)] mt-1 tabular-nums">{explorerData?.summary?.totalBlocks || 0}</div>
             </div>
-            <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', padding: '1rem', borderRadius: '10px', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Active Cities/Villages</div>
-              <div style={{ fontSize: '1.4rem', fontWeight: 700, color: '#06b6d4', marginTop: '0.2rem' }}>{explorerData?.summary?.totalSettlements || 0}</div>
+            <div className="crm-saas-card bg-surface border border-solid border-line p-4 rounded-[10px] shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+              <div className="text-[0.78rem] text-muted font-semibold">Active Cities/Villages</div>
+              <div className="text-[1.4rem] font-bold text-cyan-600 mt-1 tabular-nums">{explorerData?.summary?.totalSettlements || 0}</div>
             </div>
-            <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', padding: '1rem', borderRadius: '10px', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Post Offices</div>
-              <div style={{ fontSize: '1.4rem', fontWeight: 700, color: '#6366f1', marginTop: '0.2rem' }}>{explorerData?.summary?.totalPostOffices || 0}</div>
+            <div className="crm-saas-card bg-surface border border-solid border-line p-4 rounded-[10px] shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+              <div className="text-[0.78rem] text-muted font-semibold">Post Offices</div>
+              <div className="text-[1.4rem] font-bold text-indigo-500 mt-1 tabular-nums">{explorerData?.summary?.totalPostOffices || 0}</div>
             </div>
-            <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', padding: '1rem', borderRadius: '10px', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Pending Requests</div>
-              <div style={{ fontSize: '1.4rem', fontWeight: 700, color: '#ef4444', marginTop: '0.2rem' }}>{explorerData?.summary?.pendingRequests || 0}</div>
+            <div className="crm-saas-card bg-surface border border-solid border-line p-4 rounded-[10px] shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+              <div className="text-[0.78rem] text-muted font-semibold">Pending Requests</div>
+              <div className="text-[1.4rem] font-bold text-[var(--spc-view-danger,#ef4444)] mt-1 tabular-nums">{explorerData?.summary?.pendingRequests || 0}</div>
             </div>
           </div>
 
@@ -758,10 +763,13 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
           <div className="location-master__panes">
             
             {/* COLUMN 1: STATES / UTS */}
-            <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '12px', padding: '1.25rem', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                <h3 style={{ fontSize: '0.95rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>1. States / UTs ({filteredStates.length})</h3>
-                <button onClick={() => setShowAddStateModal(true)} style={{ padding: '0.25rem 0.5rem', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '6px', color: '#2563eb', fontWeight: 700, cursor: 'pointer', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.2rem' }}>
+            <div className="crm-saas-card bg-surface border border-solid border-line rounded-xl p-5 shadow-[0_1px_3px_rgba(0,0,0,0.05)]">
+              <div className="flex justify-between items-center mb-3">
+                <h3 className="m-0 text-[0.95rem] font-bold text-ink">1. States / UTs ({filteredStates.length})</h3>
+                <button
+                  onClick={() => setShowAddStateModal(true)}
+                  className="px-2 py-1 bg-[var(--spc-view-info-bg,#eff6ff)] border border-solid border-[var(--spc-view-info-border,#bfdbfe)] rounded-md text-[var(--spc-view-info,#2563eb)] font-bold cursor-pointer text-[0.75rem] flex items-center gap-1"
+                >
                   <Plus size={12} /> Add
                 </button>
               </div>
@@ -770,58 +778,49 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
                 value={stateSearch}
                 onChange={e => setStateSearch(e.target.value)}
                 placeholder="Search State..."
-                style={{ width: '100%', padding: '0.5rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', color: 'var(--text-primary)', borderRadius: '6px', fontSize: '0.85rem', marginBottom: '0.75rem', outline: 'none' }}
+                className="w-full p-2 bg-canvas border border-solid border-line text-ink rounded-md text-[0.85rem] mb-3 outline-none box-border"
               />
               <div className="location-master__location-list">
                 {filteredStates.length === 0 ? (
-                  <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', padding: '1rem', textAlign: 'center' }}>No states found in Database.</div>
+                  <div className="text-muted text-[0.85rem] p-4 text-center">No states found in Database.</div>
                 ) : (
                   filteredStates.map(st => (
                     <div
                       key={st.id}
                       onClick={() => handleStateClick(st)}
-                      style={{
-                        padding: '0.6rem 0.75rem',
-                        marginBottom: '0.35rem',
-                        borderRadius: '6px',
-                        background: selectedStateId === st.id ? 'rgba(59, 130, 246, 0.15)' : 'var(--bg-primary)',
-                        border: selectedStateId === st.id ? '1px solid #3b82f6' : '1px solid var(--border-light)',
-                        color: selectedStateId === st.id ? '#3b82f6' : 'var(--text-primary)',
-                        cursor: 'pointer',
-                        fontWeight: selectedStateId === st.id ? 700 : 500,
-                        fontSize: '0.88rem',
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center'
-                      }}
+                      className={
+                        selectedStateId === st.id
+                          ? 'px-3 py-2.5 mb-1.5 rounded-md bg-[var(--spc-view-info-bg,rgba(59,130,246,0.15))] border border-solid border-[var(--spc-view-info,#3b82f6)] text-[var(--spc-view-info,#3b82f6)] cursor-pointer font-bold text-[0.88rem] flex justify-between items-center'
+                          : 'px-3 py-2.5 mb-1.5 rounded-md bg-canvas border border-solid border-line text-ink cursor-pointer font-medium text-[0.88rem] flex justify-between items-center'
+                      }
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                      <div className="flex items-center gap-1.5 flex-wrap">
                         <span>{st.state_name}</span>
                         {/* State Short Name badge */}
                         {st.state_code && (
-                          <span style={{ fontSize: '0.68rem', fontWeight: 800, padding: '0.1rem 0.35rem', borderRadius: '4px', background: '#e0f2fe', color: '#0369a1', border: '1px solid #bae6fd' }}>
+                          <span className="text-[0.68rem] font-extrabold px-1.5 py-0.5 rounded bg-[var(--spc-view-info-bg,#e0f2fe)] text-[var(--spc-view-info,#0369a1)] border border-solid border-[var(--spc-view-info-border,#bae6fd)]">
                             {st.state_code}
                           </span>
                         )}
                         {/* District Count badge */}
                         {st.district_count !== undefined && (
-                          <span title="District Count in Database" style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.1rem 0.35rem', borderRadius: '4px', background: '#f0fdf4', color: '#16a34a', border: '1px solid #bbf7d0' }}>
+                          <span title="District Count in Database" className="text-[0.68rem] font-bold px-1.5 py-0.5 rounded bg-[var(--spc-view-success-bg,#f0fdf4)] text-[var(--spc-view-success,#16a34a)] border border-solid border-[var(--spc-view-success-border,#bbf7d0)] tabular-nums">
                             {st.district_count}
                           </span>
                         )}
                         {/* State LGD Code badge */}
                         {(st.official_code || st.state_lgd_code) && (
-                          <span title="Government LGD Code" style={{ fontSize: '0.65rem', fontWeight: 700, padding: '0.1rem 0.3rem', borderRadius: '4px', background: '#fef9c3', color: '#a16207', border: '1px solid #fde68a' }}>
+                          <span title="Government LGD Code" className="text-[0.65rem] font-bold px-1 py-0.5 rounded bg-[var(--spc-view-warning-bg,#fef9c3)] text-[var(--spc-view-warning,#a16207)] border border-solid border-[var(--spc-view-warning-border,#fde68a)] tabular-nums">
                             LGD: {st.official_code || st.state_lgd_code}
                           </span>
                         )}
                         <button
                           title="Edit State"
                           onClick={e => { e.stopPropagation(); startEditing('STATE', st); }}
-                          style={{ padding: '0.1rem 0.3rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', color: 'var(--text-primary)', borderRadius: '4px', cursor: 'pointer', fontSize: '0.68rem' }}
+                          className="px-1 py-0.5 bg-surface border border-solid border-line text-ink rounded cursor-pointer text-[0.68rem]"
                         >✏️</button>
                       </div>
-                      <ArrowRight size={14} style={{ opacity: selectedStateId === st.id ? 1 : 0.3 }} />
+                      <ArrowRight size={14} className={selectedStateId === st.id ? 'opacity-100 shrink-0' : 'opacity-30 shrink-0'} />
                     </div>
                   ))
                 )}
@@ -829,19 +828,22 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
             </div>
 
             {/* COLUMN 2: DISTRICTS */}
-            <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '12px', padding: '1.25rem', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                <h3 style={{ fontSize: '0.95rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+            <div className="crm-saas-card bg-surface border border-solid border-line rounded-xl p-5 shadow-[0_1px_3px_rgba(0,0,0,0.05)]">
+              <div className="flex justify-between items-center mb-3">
+                <h3 className="m-0 text-[0.95rem] font-bold text-ink">
                   2. Districts {selectedStateId && `(${filteredDistricts.length})`}
                 </h3>
                 {selectedStateId && (
-                  <button onClick={() => setShowAddDistrictModal(true)} style={{ padding: '0.25rem 0.5rem', background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: '6px', color: '#059669', fontWeight: 700, cursor: 'pointer', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.2rem' }}>
+                  <button
+                    onClick={() => setShowAddDistrictModal(true)}
+                    className="px-2 py-1 bg-[var(--spc-view-success-bg,#ecfdf5)] border border-solid border-[var(--spc-view-success-border,#a7f3d0)] rounded-md text-[var(--spc-view-success,#059669)] font-bold cursor-pointer text-[0.75rem] flex items-center gap-1"
+                  >
                     <Plus size={12} /> Add
                   </button>
                 )}
               </div>
               {!selectedStateId ? (
-                <div style={{ color: 'var(--text-secondary)', padding: '2.5rem 1rem', textAlign: 'center', fontSize: '0.85rem' }}>
+                <div className="text-muted px-4 py-10 text-center text-[0.85rem]">
                   Select a State on the left to view its Districts.
                 </div>
               ) : (
@@ -851,11 +853,11 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
                     value={districtSearch}
                     onChange={e => setDistrictSearch(e.target.value)}
                     placeholder="Search District..."
-                    style={{ width: '100%', padding: '0.5rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', color: 'var(--text-primary)', borderRadius: '6px', fontSize: '0.85rem', marginBottom: '0.75rem', outline: 'none' }}
+                    className="w-full p-2 bg-canvas border border-solid border-line text-ink rounded-md text-[0.85rem] mb-3 outline-none box-border"
                   />
                   <div className="location-master__location-list">
                     {filteredDistricts.length === 0 ? (
-                      <div style={{ color: 'var(--text-secondary)', padding: '2rem 1rem', textAlign: 'center', fontSize: '0.85rem' }}>
+                      <div className="text-muted px-4 py-8 text-center text-[0.85rem]">
                         No Districts registered in Database for this State. Click "+ Add" to register.
                       </div>
                     ) : (
@@ -863,37 +865,28 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
                         <div
                           key={d.id}
                           onClick={() => handleDistrictClick(d)}
-                          style={{
-                            padding: '0.6rem 0.75rem',
-                            marginBottom: '0.35rem',
-                            borderRadius: '6px',
-                            background: selectedDistrictId === d.id ? 'rgba(16, 185, 129, 0.15)' : 'var(--bg-primary)',
-                            border: selectedDistrictId === d.id ? '1px solid #10b981' : '1px solid var(--border-light)',
-                            color: selectedDistrictId === d.id ? '#10b981' : 'var(--text-primary)',
-                            cursor: 'pointer',
-                            fontWeight: selectedDistrictId === d.id ? 700 : 500,
-                            fontSize: '0.88rem',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between'
-                          }}
+                          className={
+                            selectedDistrictId === d.id
+                              ? 'px-3 py-2.5 mb-1.5 rounded-md bg-[var(--spc-view-success-bg,rgba(16,185,129,0.15))] border border-solid border-[var(--spc-view-success,#10b981)] text-[var(--spc-view-success,#10b981)] cursor-pointer font-bold text-[0.88rem] flex items-center justify-between'
+                              : 'px-3 py-2.5 mb-1.5 rounded-md bg-canvas border border-solid border-line text-ink cursor-pointer font-medium text-[0.88rem] flex items-center justify-between'
+                          }
                         >
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                            <span><MapPin size={14} className="inline mr-1 text-emerald-600" />{d.district_name}</span>
+                          <div className="flex items-center gap-1.5">
+                            <span><MapPin size={14} className="inline mr-1 text-[var(--spc-view-success,#059669)]" />{d.district_name}</span>
                             {d.district_code && (
-                              <span style={{ fontSize: '0.7rem', fontWeight: 800, padding: '0.1rem 0.4rem', borderRadius: '4px', background: '#dcfce7', color: '#15803d', border: '1px solid #86efac' }}>
+                              <span className="text-[0.7rem] font-extrabold px-1.5 py-0.5 rounded bg-[var(--spc-view-success-bg,#dcfce7)] text-[var(--spc-view-success,#15803d)] border border-solid border-[var(--spc-view-success-border,#86efac)]">
                                 {d.district_code}
                               </span>
                             )}
                             <button
                               title="Edit District"
                               onClick={(e) => { e.stopPropagation(); startEditing('DISTRICT', d); }}
-                              style={{ padding: '0.15rem 0.4rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', color: 'var(--text-primary)', borderRadius: '4px', cursor: 'pointer', fontSize: '0.72rem' }}
+                              className="px-1.5 py-0.5 bg-surface border border-solid border-line text-ink rounded cursor-pointer text-[0.72rem]"
                             >
                               ✏️
                             </button>
                           </div>
-                          <ArrowRight size={14} style={{ opacity: selectedDistrictId === d.id ? 1 : 0.3 }} />
+                          <ArrowRight size={14} className={selectedDistrictId === d.id ? 'opacity-100 shrink-0' : 'opacity-30 shrink-0'} />
                         </div>
                       ))
                     )}
@@ -903,38 +896,38 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
             </div>
 
             {/* COLUMN 3: DISTRICT DETAILS BREAKDOWN */}
-            <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '12px', padding: '1.25rem', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+            <div className="crm-saas-card bg-surface border border-solid border-line rounded-xl p-5 shadow-[0_1px_3px_rgba(0,0,0,0.05)]">
               {!selectedDistrictObj ? (
-                <div style={{ color: 'var(--text-secondary)', padding: '5rem 2rem', textAlign: 'center', fontSize: '0.9rem' }}>
+                <div className="text-muted px-8 py-20 text-center text-[0.9rem]">
                   Select a District on the left to view its Tehsils, Blocks, Cities and Villages.
                 </div>
               ) : (
                 <div>
                   {/* Selected District Header */}
-                  <div style={{ background: 'var(--bg-primary)', border: '1px solid var(--border-light)', padding: '0.85rem 1.1rem', borderRadius: '10px', marginBottom: '1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div className="bg-canvas border border-solid border-line px-[1.1rem] py-3.5 rounded-[10px] mb-5 flex justify-between items-center flex-wrap gap-2">
                     <div>
-                      <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Selected District:</div>
-                      <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#047857' }}>{selectedDistrictObj.district_name}</div>
+                      <div className="text-[0.78rem] text-muted font-semibold">Selected District:</div>
+                      <div className="text-[1.25rem] font-bold text-[var(--spc-view-success,#047857)]">{selectedDistrictObj.district_name}</div>
                     </div>
-                    <div style={{ display: 'flex', gap: '0.5rem' }}>
-                      <button onClick={() => setShowAddSubdistrictModal(true)} style={{ padding: '0.35rem 0.65rem', background: '#3b82f6', color: '#fff', border: 'none', borderRadius: '6px', fontWeight: 600, fontSize: '0.78rem', cursor: 'pointer' }}>+ Add Tehsil</button>
-                      <button onClick={() => setShowAddBlockModal(true)} style={{ padding: '0.35rem 0.65rem', background: '#8b5cf6', color: '#fff', border: 'none', borderRadius: '6px', fontWeight: 600, fontSize: '0.78rem', cursor: 'pointer' }}>+ Add Block</button>
+                    <div className="flex gap-2">
+                      <button onClick={() => setShowAddSubdistrictModal(true)} className="px-2.5 py-1.5 bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] border-0 rounded-md font-semibold text-[0.78rem] cursor-pointer">+ Add Tehsil</button>
+                      <button onClick={() => setShowAddBlockModal(true)} className="px-2.5 py-1.5 bg-[var(--spc-view-violet,#7c3aed)] text-white border-0 rounded-md font-semibold text-[0.78rem] cursor-pointer">+ Add Block</button>
                     </div>
                   </div>
 
                   {/* ROW 1: Tehsils Card & Development Blocks Card Side by Side */}
                   <div className="location-master__geography">
                     {/* Tehsils Card */}
-                    <div style={{ background: 'var(--bg-primary)', border: '1px solid var(--border-light)', padding: '1rem', borderRadius: '10px' }}>
-                      <h4 style={{ color: '#2563eb', margin: '0 0 0.6rem 0', fontSize: '0.9rem', fontWeight: 700 }}>
+                    <div className="bg-canvas border border-solid border-line p-4 rounded-[10px]">
+                      <h4 className="m-0 mb-2.5 text-[var(--spc-view-info,#2563eb)] text-[0.9rem] font-bold">
                         Tehsils / Sub-Districts ({subdistrictsList.length})
                       </h4>
                       {subdistrictsList.length === 0 ? (
-                        <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>No Tehsils registered yet.</div>
+                        <div className="text-[0.82rem] text-muted">No Tehsils registered yet.</div>
                       ) : (
-                        <div style={{ fontSize: '0.85rem', color: 'var(--text-primary)' }}>
+                        <div className="text-[0.85rem] text-ink">
                           {subdistrictsList.map(sub => (
-                            <div key={sub.id} style={{ padding: '0.25rem 0', borderBottom: '1px solid var(--border-light)' }}>
+                            <div key={sub.id} className="py-1 border-0 border-b border-solid border-line">
                               • <strong>{sub.subdistrict_name}</strong> ({sub.subdistrict_type})
                             </div>
                           ))}
@@ -943,16 +936,16 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
                     </div>
 
                     {/* Development Blocks Card (Independent of Tehsil) */}
-                    <div style={{ background: 'var(--bg-primary)', border: '1px solid var(--border-light)', padding: '1rem', borderRadius: '10px' }}>
-                      <h4 style={{ color: '#8b5cf6', margin: '0 0 0.6rem 0', fontSize: '0.9rem', fontWeight: 700 }}>
+                    <div className="bg-canvas border border-solid border-line p-4 rounded-[10px]">
+                      <h4 className="m-0 mb-2.5 text-[var(--spc-view-violet,#8b5cf6)] text-[0.9rem] font-bold">
                         Development Blocks ({blocksList.length})
                       </h4>
                       {blocksList.length === 0 ? (
-                        <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>No Blocks registered yet.</div>
+                        <div className="text-[0.82rem] text-muted">No Blocks registered yet.</div>
                       ) : (
-                        <div style={{ fontSize: '0.85rem', color: 'var(--text-primary)' }}>
+                        <div className="text-[0.85rem] text-ink">
                           {blocksList.map(blk => (
-                            <div key={blk.id} style={{ padding: '0.25rem 0', borderBottom: '1px solid var(--border-light)' }}>
+                            <div key={blk.id} className="py-1 border-0 border-b border-solid border-line">
                               • <strong>{blk.block_name}</strong>
                             </div>
                           ))}
@@ -962,16 +955,16 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
                   </div>
 
                   {/* ROW 2: Settlements Table */}
-                  <div style={{ background: 'var(--bg-primary)', border: '1px solid var(--border-light)', padding: '1rem', borderRadius: '10px', marginBottom: '1.25rem' }}>
-                    <h4 style={{ color: '#06b6d4', margin: '0 0 0.6rem 0', fontSize: '0.9rem', fontWeight: 700 }}>
+                  <div className="bg-canvas border border-solid border-line p-4 rounded-[10px] mb-5">
+                    <h4 className="m-0 mb-2.5 text-cyan-600 text-[0.9rem] font-bold">
                       Cities / Towns / Villages ({settlementsList.length})
                     </h4>
                     {settlementsList.length === 0 ? (
-                      <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>No Settlements registered for this district.</div>
+                      <div className="text-[0.82rem] text-muted">No Settlements registered for this district.</div>
                     ) : (
-                      <div style={{ fontSize: '0.85rem', color: 'var(--text-primary)' }}>
+                      <div className="text-[0.85rem] text-ink">
                         {settlementsList.map(st => (
-                          <div key={st.id} style={{ padding: '0.3rem 0', borderBottom: '1px solid var(--border-light)' }}>
+                          <div key={st.id} className="py-1.5 border-0 border-b border-solid border-line">
                             • <strong>{st.settlement_name}</strong> ({st.settlement_type})
                           </div>
                         ))}
@@ -980,16 +973,16 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
                   </div>
 
                   {/* ROW 3: PIN / Post Offices Table */}
-                  <div style={{ background: 'var(--bg-primary)', border: '1px solid var(--border-light)', padding: '1rem', borderRadius: '10px' }}>
-                    <h4 style={{ color: '#6366f1', margin: '0 0 0.6rem 0', fontSize: '0.9rem', fontWeight: 700 }}>
+                  <div className="bg-canvas border border-solid border-line p-4 rounded-[10px]">
+                    <h4 className="m-0 mb-2.5 text-indigo-500 text-[0.9rem] font-bold">
                       PIN Codes & Post Offices ({postOfficesList.length})
                     </h4>
                     {postOfficesList.length === 0 ? (
-                      <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>No Post Offices registered for this district.</div>
+                      <div className="text-[0.82rem] text-muted">No Post Offices registered for this district.</div>
                     ) : (
-                      <div style={{ fontSize: '0.85rem', color: 'var(--text-primary)' }}>
+                      <div className="text-[0.85rem] text-ink">
                         {postOfficesList.map(po => (
-                          <div key={po.id} style={{ padding: '0.3rem 0', borderBottom: '1px solid var(--border-light)' }}>
+                          <div key={po.id} className="py-1.5 border-0 border-b border-solid border-line">
                             • <strong>PIN {po.pin_code}</strong> — {po.post_office_name}
                           </div>
                         ))}
@@ -1005,47 +998,51 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
 
       {activeTab === 'states' && (
         <section className="location-master__panel">
-          <h2 className="location-master__section-title">Official Indian States & Union Territories Master ({statesList.length})</h2>
+          <h2 className="location-master__section-title m-0">Official Indian States & Union Territories Master ({statesList.length})</h2>
           <LocationDirectory
             table={DIRECTORY_TABLES.states}
             rows={statesList}
             loading={loading}
             toolbar={
               <>
-                <button type="button" className="location-master__primary" onClick={() => setShowAddStateModal(true)}>
+                <button type="button" className="location-master__primary border border-solid" onClick={() => setShowAddStateModal(true)}>
                   + Add State / UT
                 </button>
               </>
             }
             renderRow={(st, idx) => (
               <tr key={st.id || st.state_code}>
-                <td style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}>{idx + 1}</td>
+                <td className="text-muted text-[0.8rem] tabular-nums">{idx + 1}</td>
                 <td>
-                  <span style={{ fontSize: '0.78rem', fontWeight: 800, padding: '0.2rem 0.55rem', borderRadius: '4px', background: '#fef9c3', color: '#a16207', border: '1px solid #fde68a' }}>
+                  <span className="text-[0.78rem] font-extrabold px-2 py-0.5 rounded bg-[var(--spc-view-warning-bg,#fef9c3)] text-[var(--spc-view-warning,#a16207)] border border-solid border-[var(--spc-view-warning-border,#fde68a)] tabular-nums">
                     {st.official_code || st.state_lgd_code || '—'}
                   </span>
                 </td>
-                <td style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{st.state_name}</td>
+                <td className="font-bold text-ink">{st.state_name}</td>
                 <td>
-                  <span style={{ fontSize: '0.78rem', fontWeight: 800, padding: '0.2rem 0.55rem', borderRadius: '4px', background: '#e0f2fe', color: '#0369a1', border: '1px solid #bae6fd' }}>
+                  <span className="text-[0.78rem] font-extrabold px-2 py-0.5 rounded bg-[var(--spc-view-info-bg,#e0f2fe)] text-[var(--spc-view-info,#0369a1)] border border-solid border-[var(--spc-view-info-border,#bae6fd)]">
                     {st.state_code || '—'}
                   </span>
                 </td>
-                <td style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>{st.capital || '—'}</td>
+                <td className="text-muted font-medium">{st.capital || '—'}</td>
                 <td>
-                  <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '0.2rem 0.55rem', borderRadius: '4px', background: st.state_type === 'UNION_TERRITORY' ? '#fef3c7' : '#dcfce7', color: st.state_type === 'UNION_TERRITORY' ? '#b45309' : '#15803d', border: st.state_type === 'UNION_TERRITORY' ? '1px solid #fde68a' : '1px solid #bbf7d0' }}>
+                  <span className={
+                    st.state_type === 'UNION_TERRITORY'
+                      ? 'text-[0.75rem] font-bold px-2 py-0.5 rounded bg-[var(--spc-view-warning-bg,#fef3c7)] text-[var(--spc-view-warning,#b45309)] border border-solid border-[var(--spc-view-warning-border,#fde68a)]'
+                      : 'text-[0.75rem] font-bold px-2 py-0.5 rounded bg-[var(--spc-view-success-bg,#dcfce7)] text-[var(--spc-view-success,#15803d)] border border-solid border-[var(--spc-view-success-border,#bbf7d0)]'
+                  }>
                     {st.state_type === 'UNION_TERRITORY' ? 'UNION TERRITORY' : 'STATE'}
                   </span>
                 </td>
                 <td>
-                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#16a34a' }}>Active</span>
+                  <span className="text-[0.75rem] font-bold text-[var(--spc-view-success,#16a34a)]">Active</span>
                 </td>
                 <td>
                   <div className="location-master__row-actions">
-                    <button onClick={() => startEditing('STATE', st)} style={{ padding: '0.3rem 0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', color: 'var(--text-primary)', borderRadius: '4px', cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600 }}>
+                    <button onClick={() => startEditing('STATE', st)} className="px-2.5 py-1 bg-canvas border border-solid border-line text-ink rounded cursor-pointer text-[0.78rem] font-semibold">
                       ✏️ Edit
                     </button>
-                    <button onClick={() => { setActiveTab('explorer'); handleStateClick(st); }} style={{ padding: '0.3rem 0.65rem', background: '#eff6ff', border: '1px solid #bfdbfe', color: '#2563eb', borderRadius: '4px', cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600 }}>
+                    <button onClick={() => { setActiveTab('explorer'); handleStateClick(st); }} className="px-2.5 py-1 bg-[var(--spc-view-info-bg,#eff6ff)] border border-solid border-[var(--spc-view-info-border,#bfdbfe)] text-[var(--spc-view-info,#2563eb)] rounded cursor-pointer text-[0.78rem] font-semibold">
                       View Districts
                     </button>
                   </div>
@@ -1058,8 +1055,8 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
 
       {activeTab === 'districts' && (
         <section className="location-master__panel">
-          <h2 className="location-master__section-title">Districts Master Directory {selectedStateId && `(${districtsList.length})`}</h2>
-          <p className="location-master__section-description">Select a State to view and manage its districts</p>
+          <h2 className="location-master__section-title m-0">Districts Master Directory {selectedStateId && `(${districtsList.length})`}</h2>
+          <p className="location-master__section-description m-0">Select a State to view and manage its districts</p>
           <LocationDirectory
             table={DIRECTORY_TABLES.districts}
             rows={districtsList}
@@ -1070,7 +1067,7 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
               <>
                 <label className="location-master__select">
                   State / UT
-                  <select value={selectedStateId} onChange={e => {
+                  <select className="border border-solid" value={selectedStateId} onChange={e => {
                     const selectedSt = statesList.find(st => st.id === e.target.value);
                     handleStateClick(selectedSt || e.target.value);
                   }}>
@@ -1078,37 +1075,37 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
                     {statesList.map(st => <option key={st.id} value={st.id}>{st.state_name} ({st.state_code})</option>)}
                   </select>
                 </label>
-                {selectedStateId && <button type="button" className="location-master__primary" onClick={() => setShowAddDistrictModal(true)}>
+                {selectedStateId && <button type="button" className="location-master__primary border border-solid" onClick={() => setShowAddDistrictModal(true)}>
                   + Add District
                 </button>}
               </>
             }
             renderRow={(d, idx) => (
               <tr key={d.id}>
-                <td style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}>{idx + 1}</td>
+                <td className="text-muted text-[0.8rem] tabular-nums">{idx + 1}</td>
                 <td>
-                  <span style={{ fontSize: '0.78rem', fontWeight: 800, padding: '0.2rem 0.55rem', borderRadius: '4px', background: '#fef9c3', color: '#a16207', border: '1px solid #fde68a' }}>
+                  <span className="text-[0.78rem] font-extrabold px-2 py-0.5 rounded bg-[var(--spc-view-warning-bg,#fef9c3)] text-[var(--spc-view-warning,#a16207)] border border-solid border-[var(--spc-view-warning-border,#fde68a)] tabular-nums">
                     {d.official_code || d.district_lgd_code || '—'}
                   </span>
                 </td>
-                <td style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{d.district_name}</td>
+                <td className="font-bold text-ink">{d.district_name}</td>
                 <td>
-                  <span style={{ fontSize: '0.78rem', fontWeight: 800, padding: '0.2rem 0.55rem', borderRadius: '4px', background: '#dcfce7', color: '#15803d', border: '1px solid #86efac' }}>
+                  <span className="text-[0.78rem] font-extrabold px-2 py-0.5 rounded bg-[var(--spc-view-success-bg,#dcfce7)] text-[var(--spc-view-success,#15803d)] border border-solid border-[var(--spc-view-success-border,#86efac)]">
                     {d.district_code || '—'}
                   </span>
                 </td>
-                <td style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>
+                <td className="text-muted font-medium">
                   {d.state_name || statesList.find(s => s.id === selectedStateId)?.state_name || '—'}
                 </td>
                 <td>
-                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#16a34a' }}>Active</span>
+                  <span className="text-[0.75rem] font-bold text-[var(--spc-view-success,#16a34a)]">Active</span>
                 </td>
                 <td>
                   <div className="location-master__row-actions">
-                    <button onClick={() => startEditing('DISTRICT', d)} style={{ padding: '0.3rem 0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', color: 'var(--text-primary)', borderRadius: '4px', cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600 }}>
+                    <button onClick={() => startEditing('DISTRICT', d)} className="px-2.5 py-1 bg-canvas border border-solid border-line text-ink rounded cursor-pointer text-[0.78rem] font-semibold">
                       ✏️ Edit
                     </button>
-                    <button onClick={() => { setActiveTab('explorer'); handleDistrictClick(d); }} style={{ padding: '0.3rem 0.65rem', background: '#eff6ff', border: '1px solid #bfdbfe', color: '#2563eb', borderRadius: '4px', cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600 }}>
+                    <button onClick={() => { setActiveTab('explorer'); handleDistrictClick(d); }} className="px-2.5 py-1 bg-[var(--spc-view-info-bg,#eff6ff)] border border-solid border-[var(--spc-view-info-border,#bfdbfe)] text-[var(--spc-view-info,#2563eb)] rounded cursor-pointer text-[0.78rem] font-semibold">
                       View Tehsils
                     </button>
                   </div>
@@ -1121,8 +1118,8 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
 
       {activeTab === 'subdistricts' && (
         <section className="location-master__panel">
-          <h2 className="location-master__section-title">Tehsil / Sub-District Directory ({subdistrictsList.length})</h2>
-          <p className="location-master__section-description">Select a District to view registered Tehsils, Sub-districts and Mandals</p>
+          <h2 className="location-master__section-title m-0">Tehsil / Sub-District Directory ({subdistrictsList.length})</h2>
+          <p className="location-master__section-description m-0">Select a District to view registered Tehsils, Sub-districts and Mandals</p>
           <LocationDirectory
             table={DIRECTORY_TABLES.subdistricts}
             rows={subdistrictsList}
@@ -1133,7 +1130,7 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
               <>
                 <label className="location-master__select">
                   District
-                  <select value={selectedDistrictId} onChange={e => {
+                  <select className="border border-solid" value={selectedDistrictId} onChange={e => {
                     const distObj = districtsList.find(d => d.id === e.target.value);
                     if (distObj) handleDistrictClick(distObj);
                   }}>
@@ -1141,37 +1138,37 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
                     {districtsList.map(d => <option key={d.id} value={d.id}>{d.district_name}</option>)}
                   </select>
                 </label>
-                {selectedDistrictId && <button type="button" className="location-master__primary" onClick={() => setShowAddSubdistrictModal(true)}>
+                {selectedDistrictId && <button type="button" className="location-master__primary border border-solid" onClick={() => setShowAddSubdistrictModal(true)}>
                   + Add Tehsil
                 </button>}
               </>
             }
             renderRow={(sub, idx) => (
               <tr key={sub.id || idx}>
-                <td style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>{idx + 1}</td>
+                <td className="text-muted text-[0.8rem] tabular-nums">{idx + 1}</td>
                 <td>
-                  <span style={{ fontSize: '0.78rem', fontWeight: 800, padding: '0.2rem 0.55rem', borderRadius: '4px', background: '#fef9c3', color: '#a16207', border: '1px solid #fde68a' }}>
+                  <span className="text-[0.78rem] font-extrabold px-2 py-0.5 rounded bg-[var(--spc-view-warning-bg,#fef9c3)] text-[var(--spc-view-warning,#a16207)] border border-solid border-[var(--spc-view-warning-border,#fde68a)] tabular-nums">
                     {sub.subdistrict_code || '—'}
                   </span>
                 </td>
                 <td>
-                  <span style={{ fontSize: '0.75rem', fontWeight: 600, padding: '0.15rem 0.5rem', borderRadius: '4px', background: '#f3e8ff', color: '#6b21a8' }}>
+                  <span className="text-[0.75rem] font-semibold px-2 py-0.5 rounded bg-[var(--spc-view-violet-bg,#f3e8ff)] text-[var(--spc-view-violet,#6b21a8)] border border-solid border-[var(--spc-view-violet-border,#e9d5ff)]">
                     {sub.subdistrict_type || 'TEHSIL'}
                   </span>
                 </td>
-                <td style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{sub.subdistrict_name}</td>
+                <td className="font-bold text-ink">{sub.subdistrict_name}</td>
                 <td>
                   {sub.subdistrict_short_name ? (
-                    <span style={{ fontSize: '0.78rem', fontWeight: 800, padding: '0.2rem 0.55rem', borderRadius: '4px', background: '#e0f2fe', color: '#0369a1', border: '1px solid #bae6fd' }}>
+                    <span className="text-[0.78rem] font-extrabold px-2 py-0.5 rounded bg-[var(--spc-view-info-bg,#e0f2fe)] text-[var(--spc-view-info,#0369a1)] border border-solid border-[var(--spc-view-info-border,#bae6fd)]">
                       {sub.subdistrict_short_name}
                     </span>
                   ) : '—'}
                 </td>
                 <td>
-                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#16a34a' }}>Active</span>
+                  <span className="text-[0.75rem] font-bold text-[var(--spc-view-success,#16a34a)]">Active</span>
                 </td>
                 <td>
-                  <button onClick={() => startEditing('SUBDISTRICT', sub)} style={{ padding: '0.3rem 0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', color: 'var(--text-primary)', borderRadius: '4px', cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600 }}>
+                  <button onClick={() => startEditing('SUBDISTRICT', sub)} className="px-2.5 py-1 bg-canvas border border-solid border-line text-ink rounded cursor-pointer text-[0.78rem] font-semibold">
                     ✏️ Edit
                   </button>
                 </td>
@@ -1183,8 +1180,8 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
 
       {activeTab === 'blocks' && (
         <section className="location-master__panel">
-          <h2 className="location-master__section-title">Development Blocks Master ({blocksList.length})</h2>
-          <p className="location-master__section-description">Select a District to view registered rural development blocks</p>
+          <h2 className="location-master__section-title m-0">Development Blocks Master ({blocksList.length})</h2>
+          <p className="location-master__section-description m-0">Select a District to view registered rural development blocks</p>
           <LocationDirectory
             table={DIRECTORY_TABLES.blocks}
             rows={blocksList}
@@ -1195,7 +1192,7 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
               <>
                 <label className="location-master__select">
                   District
-                  <select value={selectedDistrictId} onChange={e => {
+                  <select className="border border-solid" value={selectedDistrictId} onChange={e => {
                     const distObj = districtsList.find(d => d.id === e.target.value);
                     if (distObj) handleDistrictClick(distObj);
                   }}>
@@ -1203,32 +1200,32 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
                     {districtsList.map(d => <option key={d.id} value={d.id}>{d.district_name}</option>)}
                   </select>
                 </label>
-                {selectedDistrictId && <button type="button" className="location-master__primary" onClick={() => setShowAddBlockModal(true)}>
+                {selectedDistrictId && <button type="button" className="location-master__primary border border-solid" onClick={() => setShowAddBlockModal(true)}>
                   + Add Block
                 </button>}
               </>
             }
             renderRow={(blk, idx) => (
               <tr key={blk.id || idx}>
-                <td style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>{idx + 1}</td>
+                <td className="text-muted text-[0.8rem] tabular-nums">{idx + 1}</td>
                 <td>
-                  <span style={{ fontSize: '0.78rem', fontWeight: 800, padding: '0.2rem 0.55rem', borderRadius: '4px', background: '#fef9c3', color: '#a16207', border: '1px solid #fde68a' }}>
+                  <span className="text-[0.78rem] font-extrabold px-2 py-0.5 rounded bg-[var(--spc-view-warning-bg,#fef9c3)] text-[var(--spc-view-warning,#a16207)] border border-solid border-[var(--spc-view-warning-border,#fde68a)] tabular-nums">
                     {blk.block_code || '—'}
                   </span>
                 </td>
-                <td style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{blk.block_name}</td>
+                <td className="font-bold text-ink">{blk.block_name}</td>
                 <td>
                   {blk.block_short_name ? (
-                    <span style={{ fontSize: '0.78rem', fontWeight: 800, padding: '0.2rem 0.55rem', borderRadius: '4px', background: '#dcfce7', color: '#15803d', border: '1px solid #86efac' }}>
+                    <span className="text-[0.78rem] font-extrabold px-2 py-0.5 rounded bg-[var(--spc-view-success-bg,#dcfce7)] text-[var(--spc-view-success,#15803d)] border border-solid border-[var(--spc-view-success-border,#86efac)]">
                       {blk.block_short_name}
                     </span>
                   ) : '—'}
                 </td>
                 <td>
-                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#16a34a' }}>Active</span>
+                  <span className="text-[0.75rem] font-bold text-[var(--spc-view-success,#16a34a)]">Active</span>
                 </td>
                 <td>
-                  <button onClick={() => startEditing('BLOCK', blk)} style={{ padding: '0.3rem 0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', color: 'var(--text-primary)', borderRadius: '4px', cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600 }}>
+                  <button onClick={() => startEditing('BLOCK', blk)} className="px-2.5 py-1 bg-canvas border border-solid border-line text-ink rounded cursor-pointer text-[0.78rem] font-semibold">
                     ✏️ Edit
                   </button>
                 </td>
@@ -1241,7 +1238,7 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
       {/* 6. CITIES / TOWNS / VILLAGES MASTER TABLE */}
       {activeTab === 'settlements' && (
         <div className="location-master__panel location-master__picker">
-          <h3 className="location-master__section-title">
+          <h3 className="location-master__section-title m-0">
             Cities, Towns & Villages Master ({settlementsList.length})
           </h3>
           <LocationPicker />
@@ -1251,7 +1248,7 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
       {/* 7. PIN / POST OFFICES MASTER TABLE */}
       {activeTab === 'post_offices' && (
         <div className="location-master__panel location-master__picker">
-          <h3 className="location-master__section-title">
+          <h3 className="location-master__section-title m-0">
             PIN Codes & Post Offices Directory ({postOfficesList.length})
           </h3>
           <LocationPicker />
@@ -1261,8 +1258,8 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
       {/* 8. ALIASES */}
       {activeTab === 'aliases' && (
         <div className="location-master__panel location-master__information">
-          <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: '0 0 0.5rem 0', color: 'var(--text-primary)' }}>Location Alias Management</h3>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
+          <h3 className="m-0 mb-2 text-[1.1rem] font-bold text-ink">Location Alias Management</h3>
+          <p className="m-0 text-muted text-[0.85rem]">
             Alias mappings configured in database: <code>Gurgaon $\rightarrow$ Gurugram</code>, <code>Mohali $\rightarrow$ Sahibzada Ajit Singh Nagar</code>, <code>Distt Sirsa $\rightarrow$ Sirsa</code>.
           </p>
         </div>
@@ -1271,77 +1268,81 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
       {/* 9. BULK UPLOAD & IMPORT WIZARD */}
       {activeTab === 'import' && (
         <div className="location-master__panel location-master__import">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', borderBottom: '1px solid var(--border-light)', paddingBottom: '0.75rem' }}>
+          <div className="flex justify-between items-center mb-4 border-0 border-b border-solid border-line pb-3 flex-wrap gap-2">
             <div>
-              <h3 style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <Upload className="text-blue-600" size={20} /> Bulk Upload Location Data
+              <h3 className="m-0 text-[1.15rem] font-bold text-ink flex items-center gap-2">
+                <Upload className="text-[var(--spc-view-info,#2563eb)]" size={20} /> Bulk Upload Location Data
               </h3>
-              <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', margin: '0.25rem 0 0 0' }}>
+              <p className="m-0 mt-1 text-muted text-[0.85rem]">
                 Upload CSV or Excel files containing States, Districts, Tehsils, and Blocks to automatically insert/update location master records in bulk.
               </p>
             </div>
             <button
               onClick={handleDownloadTemplate}
-              style={{ padding: '0.45rem 0.85rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontWeight: 600, cursor: 'pointer', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '0.35rem', whiteSpace: 'nowrap' }}
+              className="px-3.5 py-2 bg-canvas border border-solid border-line rounded-lg text-ink font-semibold cursor-pointer text-[0.8rem] flex items-center gap-1.5 whitespace-nowrap"
             >
               <FileSpreadsheet size={15} /> Download Sample Template
             </button>
           </div>
 
-          <form onSubmit={handleImportSubmit} style={{ marginTop: '1.25rem' }}>
-            <label style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '0.5rem' }}>
+          <form onSubmit={handleImportSubmit} className="mt-5">
+            <label className="text-[0.88rem] font-semibold text-muted block mb-2">
               Select CSV / Excel File (.csv, .xls, .xlsx)
             </label>
             <input
               type="file"
               accept=".csv, .xls, .xlsx"
               onChange={e => setImportFile(e.target.files[0])}
-              style={{ width: '100%', padding: '0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', marginBottom: '1.25rem', color: 'var(--text-primary)', fontSize: '0.88rem' }}
+              className="w-full p-2.5 bg-canvas border border-solid border-line rounded-lg mb-5 text-ink text-[0.88rem] box-border"
             />
 
             <div className="location-master__actions">
               <button
                 type="submit"
                 disabled={loading || !importFile}
-                style={{ padding: '0.65rem 1.5rem', background: loading || !importFile ? '#94a3b8' : '#2563eb', border: 'none', borderRadius: '8px', color: '#fff', fontWeight: 700, cursor: loading || !importFile ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.88rem' }}
+                className={
+                  loading || !importFile
+                    ? 'px-6 py-2.5 bg-raised border border-solid border-line rounded-lg text-muted font-bold cursor-not-allowed flex items-center gap-2 text-[0.88rem]'
+                    : 'px-6 py-2.5 bg-[var(--spc-view-action,var(--accent-color))] border-0 rounded-lg text-[var(--crm-theme-on-accent,#ffffff)] font-bold cursor-pointer flex items-center gap-2 text-[0.88rem]'
+                }
               >
                 <Upload size={16} /> {loading ? 'Processing Upload...' : 'Upload & Process Locations'}
               </button>
               <button
                 type="button"
                 onClick={() => handleExportData('csv')}
-                style={{ padding: '0.65rem 1.25rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.88rem' }}
+                className="px-5 py-2.5 bg-surface border border-solid border-line rounded-lg text-ink font-semibold cursor-pointer flex items-center gap-2 text-[0.88rem]"
               >
-                <FileSpreadsheet size={16} className="text-green-600" /> Export Existing Data
+                <FileSpreadsheet size={16} className="text-[var(--spc-view-success,#16a34a)]" /> Export Existing Data
               </button>
             </div>
           </form>
 
           {importSummary && (
-            <div style={{ marginTop: '1.5rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '10px', padding: '1.25rem' }}>
-              <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#166534', margin: '0 0 0.75rem 0', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+            <div className="mt-6 bg-canvas border border-solid border-line rounded-[10px] p-5">
+              <h4 className="m-0 mb-3 text-[0.95rem] font-bold text-[var(--spc-view-success,#166534)] flex items-center gap-1.5">
                 <CheckCircle2 size={18} /> Bulk Import Result Summary
               </h4>
               <div className="location-master__import-results">
-                <div style={{ background: 'var(--bg-surface)', padding: '0.6rem 0.85rem', borderRadius: '6px', border: '1px solid var(--border-light)' }}>
-                  <div style={{ fontSize: '0.75rem', color: '#15803d', fontWeight: 600 }}>Total Rows</div>
-                  <div style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)' }}>{importSummary.totalProcessed || importSummary.total || 0}</div>
+                <div className="bg-surface px-3.5 py-2.5 rounded-md border border-solid border-line">
+                  <div className="text-[0.75rem] text-[var(--spc-view-success,#15803d)] font-semibold">Total Rows</div>
+                  <div className="text-[1.2rem] font-bold text-ink tabular-nums">{importSummary.totalProcessed || importSummary.total || 0}</div>
                 </div>
-                <div style={{ background: 'var(--bg-surface)', padding: '0.6rem 0.85rem', borderRadius: '6px', border: '1px solid var(--border-light)' }}>
-                  <div style={{ fontSize: '0.75rem', color: '#15803d', fontWeight: 600 }}>States Created</div>
-                  <div style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)' }}>{importSummary.createdStates || 0}</div>
+                <div className="bg-surface px-3.5 py-2.5 rounded-md border border-solid border-line">
+                  <div className="text-[0.75rem] text-[var(--spc-view-success,#15803d)] font-semibold">States Created</div>
+                  <div className="text-[1.2rem] font-bold text-ink tabular-nums">{importSummary.createdStates || 0}</div>
                 </div>
-                <div style={{ background: 'var(--bg-surface)', padding: '0.6rem 0.85rem', borderRadius: '6px', border: '1px solid var(--border-light)' }}>
-                  <div style={{ fontSize: '0.75rem', color: '#15803d', fontWeight: 600 }}>Districts Created</div>
-                  <div style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)' }}>{importSummary.createdDistricts || 0}</div>
+                <div className="bg-surface px-3.5 py-2.5 rounded-md border border-solid border-line">
+                  <div className="text-[0.75rem] text-[var(--spc-view-success,#15803d)] font-semibold">Districts Created</div>
+                  <div className="text-[1.2rem] font-bold text-ink tabular-nums">{importSummary.createdDistricts || 0}</div>
                 </div>
-                <div style={{ background: 'var(--bg-surface)', padding: '0.6rem 0.85rem', borderRadius: '6px', border: '1px solid var(--border-light)' }}>
-                  <div style={{ fontSize: '0.75rem', color: '#15803d', fontWeight: 600 }}>Tehsils Created</div>
-                  <div style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)' }}>{importSummary.createdSubdistricts || 0}</div>
+                <div className="bg-surface px-3.5 py-2.5 rounded-md border border-solid border-line">
+                  <div className="text-[0.75rem] text-[var(--spc-view-success,#15803d)] font-semibold">Tehsils Created</div>
+                  <div className="text-[1.2rem] font-bold text-ink tabular-nums">{importSummary.createdSubdistricts || 0}</div>
                 </div>
-                <div style={{ background: 'var(--bg-surface)', padding: '0.6rem 0.85rem', borderRadius: '6px', border: '1px solid var(--border-light)' }}>
-                  <div style={{ fontSize: '0.75rem', color: '#15803d', fontWeight: 600 }}>Blocks Created</div>
-                  <div style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)' }}>{importSummary.createdBlocks || 0}</div>
+                <div className="bg-surface px-3.5 py-2.5 rounded-md border border-solid border-line">
+                  <div className="text-[0.75rem] text-[var(--spc-view-success,#15803d)] font-semibold">Blocks Created</div>
+                  <div className="text-[1.2rem] font-bold text-ink tabular-nums">{importSummary.createdBlocks || 0}</div>
                 </div>
               </div>
             </div>
@@ -1352,17 +1353,17 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
       {/* 10. LOCATION REQUESTS */}
       {activeTab === 'requests' && (
         <div className="location-master__panel">
-          <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: '0 0 1rem 0', color: 'var(--text-primary)' }}>Pending Location Requests</h3>
+          <h3 className="m-0 mb-4 text-[1.1rem] font-bold text-ink">Pending Location Requests</h3>
           {pendingRequests.length === 0 ? (
             <div className="location-master__empty">No pending location requests found in database.</div>
           ) : (
             pendingRequests.map(r => (
               <div key={r.id} className="location-master__request">
                 <div>
-                  <div style={{ fontSize: '1rem', fontWeight: 700, color: '#2563eb' }}>{r.proposed_name} ({r.requested_location_type})</div>
-                  <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>Reason: {r.reason || 'Not specified'}</div>
+                  <div className="text-[1rem] font-bold text-[var(--spc-view-info,#2563eb)]">{r.proposed_name} ({r.requested_location_type})</div>
+                  <div className="text-[0.85rem] text-muted mt-1">Reason: {r.reason || 'Not specified'}</div>
                 </div>
-                <button onClick={() => handleApproveRequest(r.id)} style={{ padding: '0.4rem 0.85rem', background: '#10b981', border: 'none', borderRadius: '6px', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>
+                <button onClick={() => handleApproveRequest(r.id)} className="px-3.5 py-1.5 bg-[var(--spc-view-success-fill,#047857)] border-0 rounded-md text-white font-bold cursor-pointer">
                   Approve Request
                 </button>
               </div>
@@ -1374,32 +1375,32 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
       {/* 11. CHANGE HISTORY */}
       {activeTab === 'history' && (
         <div className="location-master__panel location-master__information">
-          <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: '0 0 0.5rem 0', color: 'var(--text-primary)' }}>Location Audit & Change History</h3>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>Historical location changes logged into <code>location_change_history</code>.</p>
+          <h3 className="m-0 mb-2 text-[1.1rem] font-bold text-ink">Location Audit & Change History</h3>
+          <p className="m-0 text-muted text-[0.85rem]">Historical location changes logged into <code>location_change_history</code>.</p>
         </div>
       )}
 
       {/* MODAL: ADD STATE */}
       {showAddStateModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-          <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '16px', padding: '1.5rem', width: '100%', maxWidth: '440px', color: 'var(--text-primary)' }}>
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 700, margin: '0 0 1rem 0', color: 'var(--text-primary)' }}>Register New State / UT</h3>
+        <div className="fixed inset-0 bg-[rgba(15,23,42,0.6)] backdrop-blur-[4px] flex items-center justify-center z-[1000] p-4">
+          <div className="crm-saas-modal bg-surface border border-solid border-line rounded-2xl p-6 w-full max-w-[440px] text-ink">
+            <h3 className="m-0 mb-4 text-[1.2rem] font-bold text-ink">Register New State / UT</h3>
             <form onSubmit={handleCreateState}>
-              <div style={{ marginBottom: '1rem' }}>
-                <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.3rem', fontWeight: 600 }}>State Code</label>
-                <input type="text" value={stateForm.state_lgd_code} onChange={e => setStateForm({ ...stateForm, state_lgd_code: e.target.value })} placeholder="e.g. 9 (UP), 22 (CG), 28 (AP)" style={{ width: '100%', padding: '0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontWeight: 600 }} />
+              <div className="mb-4">
+                <label className="text-[0.85rem] text-muted block mb-1.5 font-semibold">State Code</label>
+                <input type="text" value={stateForm.state_lgd_code} onChange={e => setStateForm({ ...stateForm, state_lgd_code: e.target.value })} placeholder="e.g. 9 (UP), 22 (CG), 28 (AP)" className="w-full p-2.5 bg-canvas border border-solid border-line rounded-lg text-ink font-semibold box-border" />
               </div>
-              <div style={{ marginBottom: '1rem' }}>
-                <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.3rem', fontWeight: 600 }}>State Name *</label>
-                <input type="text" required value={stateForm.state_name} onChange={e => setStateForm({ ...stateForm, state_name: e.target.value })} placeholder="e.g. Telangana" style={{ width: '100%', padding: '0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)' }} />
+              <div className="mb-4">
+                <label className="text-[0.85rem] text-muted block mb-1.5 font-semibold">State Name *</label>
+                <input type="text" required value={stateForm.state_name} onChange={e => setStateForm({ ...stateForm, state_name: e.target.value })} placeholder="e.g. Telangana" className="w-full p-2.5 bg-canvas border border-solid border-line rounded-lg text-ink box-border" />
               </div>
-              <div style={{ marginBottom: '1rem' }}>
-                <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.3rem', fontWeight: 600 }}>State Short Name</label>
-                <input type="text" value={stateForm.state_short_name} onChange={e => setStateForm({ ...stateForm, state_short_name: e.target.value.toUpperCase() })} placeholder="e.g. TS, UP, CG, AP" style={{ width: '100%', padding: '0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontWeight: 700 }} />
+              <div className="mb-4">
+                <label className="text-[0.85rem] text-muted block mb-1.5 font-semibold">State Short Name</label>
+                <input type="text" value={stateForm.state_short_name} onChange={e => setStateForm({ ...stateForm, state_short_name: e.target.value.toUpperCase() })} placeholder="e.g. TS, UP, CG, AP" className="w-full p-2.5 bg-canvas border border-solid border-line rounded-lg text-ink font-bold box-border" />
               </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1.25rem' }}>
-                <button type="button" onClick={() => setShowAddStateModal(false)} style={{ padding: '0.5rem 1rem', background: 'transparent', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-secondary)', cursor: 'pointer' }}>Cancel</button>
-                <button type="submit" style={{ padding: '0.5rem 1rem', background: '#2563eb', border: 'none', borderRadius: '8px', color: '#ffffff', fontWeight: 700, cursor: 'pointer' }}>Register State</button>
+              <div className="flex justify-end gap-3 mt-5">
+                <button type="button" onClick={() => setShowAddStateModal(false)} className="px-4 py-2 bg-transparent border border-solid border-line rounded-lg text-muted cursor-pointer">Cancel</button>
+                <button type="submit" className="px-4 py-2 bg-[var(--spc-view-action,var(--accent-color))] border-0 rounded-lg text-[var(--crm-theme-on-accent,#ffffff)] font-bold cursor-pointer">Register State</button>
               </div>
             </form>
           </div>
@@ -1408,25 +1409,25 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
 
       {/* MODAL: ADD DISTRICT */}
       {showAddDistrictModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-          <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '16px', padding: '1.5rem', width: '100%', maxWidth: '440px', color: 'var(--text-primary)' }}>
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 700, margin: '0 0 1rem 0', color: 'var(--text-primary)' }}>Register New District</h3>
+        <div className="fixed inset-0 bg-[rgba(15,23,42,0.6)] backdrop-blur-[4px] flex items-center justify-center z-[1000] p-4">
+          <div className="crm-saas-modal bg-surface border border-solid border-line rounded-2xl p-6 w-full max-w-[440px] text-ink">
+            <h3 className="m-0 mb-4 text-[1.2rem] font-bold text-ink">Register New District</h3>
             <form onSubmit={handleCreateDistrict}>
-              <div style={{ marginBottom: '1rem' }}>
-                <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.3rem', fontWeight: 600 }}>District LGD Code</label>
-                <input type="text" value={districtForm.district_lgd_code} onChange={e => setDistrictForm({ ...districtForm, district_lgd_code: e.target.value })} placeholder="e.g. 518 (Balod), 188 (Lucknow)" style={{ width: '100%', padding: '0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontWeight: 600 }} />
+              <div className="mb-4">
+                <label className="text-[0.85rem] text-muted block mb-1.5 font-semibold">District LGD Code</label>
+                <input type="text" value={districtForm.district_lgd_code} onChange={e => setDistrictForm({ ...districtForm, district_lgd_code: e.target.value })} placeholder="e.g. 518 (Balod), 188 (Lucknow)" className="w-full p-2.5 bg-canvas border border-solid border-line rounded-lg text-ink font-semibold box-border" />
               </div>
-              <div style={{ marginBottom: '1rem' }}>
-                <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.3rem', fontWeight: 600 }}>District Name *</label>
-                <input type="text" required value={districtForm.district_name} onChange={e => setDistrictForm({ ...districtForm, district_name: e.target.value })} placeholder="e.g. Ludhiana / Lucknow" style={{ width: '100%', padding: '0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)' }} />
+              <div className="mb-4">
+                <label className="text-[0.85rem] text-muted block mb-1.5 font-semibold">District Name *</label>
+                <input type="text" required value={districtForm.district_name} onChange={e => setDistrictForm({ ...districtForm, district_name: e.target.value })} placeholder="e.g. Ludhiana / Lucknow" className="w-full p-2.5 bg-canvas border border-solid border-line rounded-lg text-ink box-border" />
               </div>
-              <div style={{ marginBottom: '1rem' }}>
-                <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.3rem', fontWeight: 600 }}>District Short Name / Railway Station Code</label>
-                <input type="text" value={districtForm.district_short_name} onChange={e => setDistrictForm({ ...districtForm, district_short_name: e.target.value.toUpperCase() })} placeholder="e.g. LDH, LKO, NDLS, CNB, GZB, ASR" style={{ width: '100%', padding: '0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontWeight: 700 }} />
+              <div className="mb-4">
+                <label className="text-[0.85rem] text-muted block mb-1.5 font-semibold">District Short Name / Railway Station Code</label>
+                <input type="text" value={districtForm.district_short_name} onChange={e => setDistrictForm({ ...districtForm, district_short_name: e.target.value.toUpperCase() })} placeholder="e.g. LDH, LKO, NDLS, CNB, GZB, ASR" className="w-full p-2.5 bg-canvas border border-solid border-line rounded-lg text-ink font-bold box-border" />
               </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1.25rem' }}>
-                <button type="button" onClick={() => setShowAddDistrictModal(false)} style={{ padding: '0.5rem 1rem', background: 'transparent', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-secondary)', cursor: 'pointer' }}>Cancel</button>
-                <button type="submit" style={{ padding: '0.5rem 1rem', background: '#10b981', border: 'none', borderRadius: '8px', color: '#ffffff', fontWeight: 700, cursor: 'pointer' }}>Register District</button>
+              <div className="flex justify-end gap-3 mt-5">
+                <button type="button" onClick={() => setShowAddDistrictModal(false)} className="px-4 py-2 bg-transparent border border-solid border-line rounded-lg text-muted cursor-pointer">Cancel</button>
+                <button type="submit" className="px-4 py-2 bg-[var(--spc-view-success-fill,#047857)] border-0 rounded-lg text-white font-bold cursor-pointer">Register District</button>
               </div>
             </form>
           </div>
@@ -1435,17 +1436,17 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
 
       {/* MODAL: EDIT / UPDATE LOCATION */}
       {editingItem && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-          <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '16px', padding: '1.5rem', width: '100%', maxWidth: '480px', color: 'var(--text-primary)', maxHeight: '90vh', overflowY: 'auto' }}>
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 700, margin: '0 0 1rem 0', color: 'var(--text-primary)' }}>
+        <div className="fixed inset-0 bg-[rgba(15,23,42,0.6)] backdrop-blur-[4px] flex items-center justify-center z-[1000] p-4">
+          <div className="crm-saas-modal bg-surface border border-solid border-line rounded-2xl p-6 w-full max-w-[480px] text-ink max-h-[90vh] overflow-y-auto">
+            <h3 className="m-0 mb-4 text-[1.2rem] font-bold text-ink">
               ✏️ Edit / Rename {(editingItem.type === 'SUBDISTRICT' || editingItem.type === 'TEHSIL') ? 'Sub-District / Tehsil' : editingItem.type}
             </h3>
             <form onSubmit={handleSaveEdit}>
 
               {/* Code / LGD Code — for STATE and DISTRICT */}
               {(editingItem.type === 'STATE' || editingItem.type === 'DISTRICT') && (
-                <div style={{ marginBottom: '1rem' }}>
-                  <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.3rem', fontWeight: 600 }}>
+                <div className="mb-4">
+                  <label className="text-[0.85rem] text-muted block mb-1.5 font-semibold">
                     {editingItem.type === 'STATE' ? 'State Code' : 'District LGD Code'}
                   </label>
                   <input
@@ -1453,7 +1454,7 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
                     value={editForm.lgd_code}
                     onChange={e => setEditForm({ ...editForm, lgd_code: e.target.value })}
                     placeholder={editingItem.type === 'STATE' ? 'e.g. 9 (UP), 22 (CG), 28 (AP)' : 'e.g. 518 (Balod), 188 (Lucknow)'}
-                    style={{ width: '100%', padding: '0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontWeight: 600 }}
+                    className="w-full p-2.5 bg-canvas border border-solid border-line rounded-lg text-ink font-semibold box-border"
                   />
                 </div>
               )}
@@ -1461,40 +1462,40 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
 
               {/* Sub-District Code */}
               {(editingItem.type === 'TEHSIL' || editingItem.type === 'SUBDISTRICT') && (
-                <div style={{ marginBottom: '1rem' }}>
-                  <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.3rem', fontWeight: 600 }}>Sub-District Code</label>
+                <div className="mb-4">
+                  <label className="text-[0.85rem] text-muted block mb-1.5 font-semibold">Sub-District Code</label>
                   <input
                     type="text"
                     value={editForm.lgd_code}
                     onChange={e => setEditForm({ ...editForm, lgd_code: e.target.value })}
                     placeholder="e.g. TEH-0012 or 4845"
-                    style={{ width: '100%', padding: '0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontWeight: 600 }}
+                    className="w-full p-2.5 bg-canvas border border-solid border-line rounded-lg text-ink font-semibold box-border"
                   />
                 </div>
               )}
 
               {/* Block Code */}
               {editingItem.type === 'BLOCK' && (
-                <div style={{ marginBottom: '1rem' }}>
-                  <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.3rem', fontWeight: 600 }}>Block Code</label>
+                <div className="mb-4">
+                  <label className="text-[0.85rem] text-muted block mb-1.5 font-semibold">Block Code</label>
                   <input
                     type="text"
                     value={editForm.lgd_code}
                     onChange={e => setEditForm({ ...editForm, lgd_code: e.target.value })}
                     placeholder="e.g. BLK-0042"
-                    style={{ width: '100%', padding: '0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontWeight: 600 }}
+                    className="w-full p-2.5 bg-canvas border border-solid border-line rounded-lg text-ink font-semibold box-border"
                   />
                 </div>
               )}
 
               {/* Sub-District Type */}
               {(editingItem.type === 'TEHSIL' || editingItem.type === 'SUBDISTRICT') && (
-                <div style={{ marginBottom: '1rem' }}>
-                  <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.3rem', fontWeight: 600 }}>Sub-District Type</label>
+                <div className="mb-4">
+                  <label className="text-[0.85rem] text-muted block mb-1.5 font-semibold">Sub-District Type</label>
                   <select
                     value={editForm.sub_type || 'TEHSIL'}
                     onChange={e => setEditForm({ ...editForm, sub_type: e.target.value })}
-                    style={{ width: '100%', padding: '0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontWeight: 600 }}
+                    className="w-full p-2.5 bg-canvas border border-solid border-line rounded-lg text-ink font-semibold box-border"
                   >
                     <option value="TEHSIL">Tehsil</option>
                     <option value="TALUKA">Taluka</option>
@@ -1507,8 +1508,8 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
               )}
 
               {/* Name */}
-              <div style={{ marginBottom: '1rem' }}>
-                <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.3rem', fontWeight: 600 }}>
+              <div className="mb-4">
+                <label className="text-[0.85rem] text-muted block mb-1.5 font-semibold">
                   {editingItem.type === 'STATE' ? 'State' : editingItem.type === 'DISTRICT' ? 'District' : (editingItem.type === 'TEHSIL' || editingItem.type === 'SUBDISTRICT') ? 'Sub-District' : 'Block'} Name *
                 </label>
                 <input
@@ -1516,13 +1517,13 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
                   required
                   value={editForm.name}
                   onChange={e => setEditForm({ ...editForm, name: e.target.value })}
-                  style={{ width: '100%', padding: '0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontWeight: 600 }}
+                  className="w-full p-2.5 bg-canvas border border-solid border-line rounded-lg text-ink font-semibold box-border"
                 />
               </div>
 
               {/* Short Name */}
-              <div style={{ marginBottom: '1rem' }}>
-                <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.3rem', fontWeight: 600 }}>
+              <div className="mb-4">
+                <label className="text-[0.85rem] text-muted block mb-1.5 font-semibold">
                   {editingItem.type === 'STATE' ? 'State Short Name' : editingItem.type === 'DISTRICT' ? 'District Short Name / Railway Code' : (editingItem.type === 'TEHSIL' || editingItem.type === 'SUBDISTRICT') ? 'Sub-District Short Name' : 'Block Short Name'}
                 </label>
                 <input
@@ -1530,25 +1531,25 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
                   value={editForm.short_name}
                   onChange={e => setEditForm({ ...editForm, short_name: e.target.value.toUpperCase() })}
                   placeholder={editingItem.type === 'STATE' ? 'e.g. UP, CG, AP, MH' : editingItem.type === 'DISTRICT' ? 'e.g. LKO, LDH, NDLS, CNB' : 'e.g. KHN, LDH'}
-                  style={{ width: '100%', padding: '0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontWeight: 700 }}
+                  className="w-full p-2.5 bg-canvas border border-solid border-line rounded-lg text-ink font-bold box-border"
                 />
               </div>
 
               {/* Reason */}
-              <div style={{ marginBottom: '1rem' }}>
-                <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.3rem', fontWeight: 600 }}>Reason for Change / Note</label>
+              <div className="mb-4">
+                <label className="text-[0.85rem] text-muted block mb-1.5 font-semibold">Reason for Change / Note</label>
                 <input
                   type="text"
                   value={editForm.reason}
                   onChange={e => setEditForm({ ...editForm, reason: e.target.value })}
                   placeholder="e.g. Official Government Renaming Notification"
-                  style={{ width: '100%', padding: '0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)' }}
+                  className="w-full p-2.5 bg-canvas border border-solid border-line rounded-lg text-ink box-border"
                 />
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1.25rem' }}>
-                <button type="button" onClick={() => setEditingItem(null)} style={{ padding: '0.5rem 1rem', background: 'transparent', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-secondary)', cursor: 'pointer' }}>Cancel</button>
-                <button type="submit" style={{ padding: '0.5rem 1rem', background: '#2563eb', border: 'none', borderRadius: '8px', color: '#ffffff', fontWeight: 700, cursor: 'pointer' }}>Save Changes</button>
+              <div className="flex justify-end gap-3 mt-5">
+                <button type="button" onClick={() => setEditingItem(null)} className="px-4 py-2 bg-transparent border border-solid border-line rounded-lg text-muted cursor-pointer">Cancel</button>
+                <button type="submit" className="px-4 py-2 bg-[var(--spc-view-action,var(--accent-color))] border-0 rounded-lg text-[var(--crm-theme-on-accent,#ffffff)] font-bold cursor-pointer">Save Changes</button>
               </div>
             </form>
           </div>
@@ -1557,17 +1558,17 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
 
       {/* MODAL: ADD TEHSIL */}
       {showAddSubdistrictModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-          <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '16px', padding: '1.5rem', width: '100%', maxWidth: '460px', color: 'var(--text-primary)' }}>
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 700, margin: '0 0 1rem 0', color: 'var(--text-primary)' }}>Register Tehsil / Sub-District</h3>
+        <div className="fixed inset-0 bg-[rgba(15,23,42,0.6)] backdrop-blur-[4px] flex items-center justify-center z-[1000] p-4">
+          <div className="crm-saas-modal bg-surface border border-solid border-line rounded-2xl p-6 w-full max-w-[460px] text-ink">
+            <h3 className="m-0 mb-4 text-[1.2rem] font-bold text-ink">Register Tehsil / Sub-District</h3>
             <form onSubmit={handleCreateSubdistrict}>
-              <div style={{ marginBottom: '1rem' }}>
-                <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.3rem', fontWeight: 600 }}>Sub-District Code</label>
-                <input type="text" value={subdistrictForm.subdistrict_code} onChange={e => setSubdistrictForm({ ...subdistrictForm, subdistrict_code: e.target.value })} placeholder="e.g. TEH-0012" style={{ width: '100%', padding: '0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontWeight: 600 }} />
+              <div className="mb-4">
+                <label className="text-[0.85rem] text-muted block mb-1.5 font-semibold">Sub-District Code</label>
+                <input type="text" value={subdistrictForm.subdistrict_code} onChange={e => setSubdistrictForm({ ...subdistrictForm, subdistrict_code: e.target.value })} placeholder="e.g. TEH-0012" className="w-full p-2.5 bg-canvas border border-solid border-line rounded-lg text-ink font-semibold box-border" />
               </div>
-              <div style={{ marginBottom: '1rem' }}>
-                <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.3rem', fontWeight: 600 }}>Sub-District Type</label>
-                <select value={subdistrictForm.subdistrict_type} onChange={e => setSubdistrictForm({ ...subdistrictForm, subdistrict_type: e.target.value })} style={{ width: '100%', padding: '0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontWeight: 600 }}>
+              <div className="mb-4">
+                <label className="text-[0.85rem] text-muted block mb-1.5 font-semibold">Sub-District Type</label>
+                <select value={subdistrictForm.subdistrict_type} onChange={e => setSubdistrictForm({ ...subdistrictForm, subdistrict_type: e.target.value })} className="w-full p-2.5 bg-canvas border border-solid border-line rounded-lg text-ink font-semibold box-border">
                   <option value="TEHSIL">Tehsil</option>
                   <option value="TALUKA">Taluka</option>
                   <option value="MANDAL">Mandal</option>
@@ -1576,17 +1577,17 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
                   <option value="SUBDIVISION">Subdivision</option>
                 </select>
               </div>
-              <div style={{ marginBottom: '1rem' }}>
-                <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.3rem', fontWeight: 600 }}>Sub-District Name *</label>
-                <input type="text" required value={subdistrictForm.subdistrict_name} onChange={e => setSubdistrictForm({ ...subdistrictForm, subdistrict_name: e.target.value })} placeholder="e.g. Khanna Tehsil" style={{ width: '100%', padding: '0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)' }} />
+              <div className="mb-4">
+                <label className="text-[0.85rem] text-muted block mb-1.5 font-semibold">Sub-District Name *</label>
+                <input type="text" required value={subdistrictForm.subdistrict_name} onChange={e => setSubdistrictForm({ ...subdistrictForm, subdistrict_name: e.target.value })} placeholder="e.g. Khanna Tehsil" className="w-full p-2.5 bg-canvas border border-solid border-line rounded-lg text-ink box-border" />
               </div>
-              <div style={{ marginBottom: '1rem' }}>
-                <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.3rem', fontWeight: 600 }}>Sub-District Short Name</label>
-                <input type="text" value={subdistrictForm.subdistrict_short_name} onChange={e => setSubdistrictForm({ ...subdistrictForm, subdistrict_short_name: e.target.value.toUpperCase() })} placeholder="e.g. KHN" style={{ width: '100%', padding: '0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontWeight: 700 }} />
+              <div className="mb-4">
+                <label className="text-[0.85rem] text-muted block mb-1.5 font-semibold">Sub-District Short Name</label>
+                <input type="text" value={subdistrictForm.subdistrict_short_name} onChange={e => setSubdistrictForm({ ...subdistrictForm, subdistrict_short_name: e.target.value.toUpperCase() })} placeholder="e.g. KHN" className="w-full p-2.5 bg-canvas border border-solid border-line rounded-lg text-ink font-bold box-border" />
               </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1.25rem' }}>
-                <button type="button" onClick={() => setShowAddSubdistrictModal(false)} style={{ padding: '0.5rem 1rem', background: 'transparent', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-secondary)', cursor: 'pointer' }}>Cancel</button>
-                <button type="submit" style={{ padding: '0.5rem 1rem', background: '#3b82f6', border: 'none', borderRadius: '8px', color: '#ffffff', fontWeight: 700, cursor: 'pointer' }}>Register Tehsil</button>
+              <div className="flex justify-end gap-3 mt-5">
+                <button type="button" onClick={() => setShowAddSubdistrictModal(false)} className="px-4 py-2 bg-transparent border border-solid border-line rounded-lg text-muted cursor-pointer">Cancel</button>
+                <button type="submit" className="px-4 py-2 bg-[var(--spc-view-action,var(--accent-color))] border-0 rounded-lg text-[var(--crm-theme-on-accent,#ffffff)] font-bold cursor-pointer">Register Tehsil</button>
               </div>
             </form>
           </div>
@@ -1595,25 +1596,25 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
 
       {/* MODAL: ADD BLOCK */}
       {showAddBlockModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-          <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '16px', padding: '1.5rem', width: '100%', maxWidth: '460px', color: 'var(--text-primary)' }}>
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 700, margin: '0 0 1rem 0', color: 'var(--text-primary)' }}>Register Development Block</h3>
+        <div className="fixed inset-0 bg-[rgba(15,23,42,0.6)] backdrop-blur-[4px] flex items-center justify-center z-[1000] p-4">
+          <div className="crm-saas-modal bg-surface border border-solid border-line rounded-2xl p-6 w-full max-w-[460px] text-ink">
+            <h3 className="m-0 mb-4 text-[1.2rem] font-bold text-ink">Register Development Block</h3>
             <form onSubmit={handleCreateBlock}>
-              <div style={{ marginBottom: '1rem' }}>
-                <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.3rem', fontWeight: 600 }}>Block Code</label>
-                <input type="text" value={blockForm.block_code} onChange={e => setBlockForm({ ...blockForm, block_code: e.target.value })} placeholder="e.g. BLK-0042" style={{ width: '100%', padding: '0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontWeight: 600 }} />
+              <div className="mb-4">
+                <label className="text-[0.85rem] text-muted block mb-1.5 font-semibold">Block Code</label>
+                <input type="text" value={blockForm.block_code} onChange={e => setBlockForm({ ...blockForm, block_code: e.target.value })} placeholder="e.g. BLK-0042" className="w-full p-2.5 bg-canvas border border-solid border-line rounded-lg text-ink font-semibold box-border" />
               </div>
-              <div style={{ marginBottom: '1rem' }}>
-                <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.3rem', fontWeight: 600 }}>Block Name *</label>
-                <input type="text" required value={blockForm.block_name} onChange={e => setBlockForm({ ...blockForm, block_name: e.target.value })} placeholder="e.g. Khanna Block" style={{ width: '100%', padding: '0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)' }} />
+              <div className="mb-4">
+                <label className="text-[0.85rem] text-muted block mb-1.5 font-semibold">Block Name *</label>
+                <input type="text" required value={blockForm.block_name} onChange={e => setBlockForm({ ...blockForm, block_name: e.target.value })} placeholder="e.g. Khanna Block" className="w-full p-2.5 bg-canvas border border-solid border-line rounded-lg text-ink box-border" />
               </div>
-              <div style={{ marginBottom: '1rem' }}>
-                <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.3rem', fontWeight: 600 }}>Block Short Name</label>
-                <input type="text" value={blockForm.block_short_name} onChange={e => setBlockForm({ ...blockForm, block_short_name: e.target.value.toUpperCase() })} placeholder="e.g. KHN" style={{ width: '100%', padding: '0.65rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontWeight: 700 }} />
+              <div className="mb-4">
+                <label className="text-[0.85rem] text-muted block mb-1.5 font-semibold">Block Short Name</label>
+                <input type="text" value={blockForm.block_short_name} onChange={e => setBlockForm({ ...blockForm, block_short_name: e.target.value.toUpperCase() })} placeholder="e.g. KHN" className="w-full p-2.5 bg-canvas border border-solid border-line rounded-lg text-ink font-bold box-border" />
               </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1.25rem' }}>
-                <button type="button" onClick={() => setShowAddBlockModal(false)} style={{ padding: '0.5rem 1rem', background: 'transparent', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-secondary)', cursor: 'pointer' }}>Cancel</button>
-                <button type="submit" style={{ padding: '0.5rem 1rem', background: '#8b5cf6', border: 'none', borderRadius: '8px', color: '#ffffff', fontWeight: 700, cursor: 'pointer' }}>Register Block</button>
+              <div className="flex justify-end gap-3 mt-5">
+                <button type="button" onClick={() => setShowAddBlockModal(false)} className="px-4 py-2 bg-transparent border border-solid border-line rounded-lg text-muted cursor-pointer">Cancel</button>
+                <button type="submit" className="px-4 py-2 bg-[var(--spc-view-violet,#7c3aed)] border-0 rounded-lg text-white font-bold cursor-pointer">Register Block</button>
               </div>
             </form>
           </div>

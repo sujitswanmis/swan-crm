@@ -344,69 +344,24 @@ export default function AddonPurchaseModal({
 
   return (
     <div
-      style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        backgroundColor: 'rgba(15, 23, 42, 0.75)',
-        backdropFilter: 'blur(5px)',
-        zIndex: 9999,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '1rem'
-      }}
+      className="crm-saas-modal-backdrop z-[9999]"
       onClick={(e) => {
         if (e.target === e.currentTarget) handleClose();
       }}
     >
-      <div
-        style={{
-          backgroundColor: '#ffffff',
-          borderRadius: '16px',
-          width: '100%',
-          maxWidth: '860px',
-          maxHeight: '90vh',
-          overflow: 'hidden',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
-          display: 'flex',
-          flexDirection: 'column'
-        }}
-      >
+      <div className="crm-saas-modal w-full max-w-[860px] max-h-[90vh] overflow-hidden flex flex-col">
         {/* MODAL HEADER */}
-        <div
-          style={{
-            padding: '1.25rem 1.5rem',
-            borderBottom: '1px solid #e2e8f0',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            background: 'linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%)'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-            <div
-              style={{
-                width: '38px',
-                height: '38px',
-                borderRadius: '10px',
-                backgroundColor: '#e0e7ff',
-                color: '#4338ca',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
-            >
+        <div className="px-6 py-4 border-0 border-b border-solid border-line flex items-center justify-between gap-3 bg-raised">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 flex items-center justify-center shrink-0">
               <Sparkles size={20} />
             </div>
-            <div>
-              <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700, color: '#0f172a' }}>
-                Add-on Seats & Module Manager (SaaS Add-ons)
+            <div className="min-w-0">
+              <h3 className="m-0 text-lg font-bold text-ink">
+                Add-on Seats &amp; Module Manager (SaaS Add-ons)
               </h3>
-              <p style={{ margin: 0, fontSize: '0.78rem', color: '#64748b' }}>
-                Current Active Seats: <strong>{currentSeatLimit} Users</strong> | Remaining Term: <strong>{daysRemaining} Days</strong>
+              <p className="m-0 text-xs text-muted tabular-nums">
+                Current Active Seats: <strong className="text-ink">{currentSeatLimit} Users</strong> | Remaining Term: <strong className="text-ink">{daysRemaining} Days</strong>
               </p>
             </div>
           </div>
@@ -414,17 +369,7 @@ export default function AddonPurchaseModal({
           <button
             type="button"
             onClick={handleClose}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: '#64748b',
-              cursor: 'pointer',
-              padding: '6px',
-              borderRadius: '8px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}
+            className="bg-transparent border-0 text-muted hover:text-ink hover:bg-surface cursor-pointer p-1.5 rounded-lg flex items-center justify-center shrink-0 transition-colors"
           >
             <X size={20} />
           </button>
@@ -432,44 +377,16 @@ export default function AddonPurchaseModal({
 
         {/* FEEDBACK MESSAGES */}
         {errorMsg && (
-          <div
-            style={{
-              margin: '1rem 1.5rem 0',
-              padding: '0.75rem 1rem',
-              backgroundColor: '#fee2e2',
-              border: '1px solid #fecaca',
-              borderRadius: '8px',
-              color: '#991b1b',
-              fontSize: '0.85rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem'
-            }}
-          >
-            <AlertCircle size={16} />
+          <div className="mx-6 mt-4 px-4 py-3 bg-red-500/12 border border-solid border-red-500/25 rounded-lg text-red-700 dark:text-red-300 text-[13.5px] flex items-center gap-2">
+            <AlertCircle size={16} className="shrink-0" />
             <span>{errorMsg}</span>
           </div>
         )}
 
         {successMsg && (
-          <div
-            style={{
-              margin: '1rem 1.5rem 0',
-              padding: '0.8rem 1rem',
-              backgroundColor: '#dcfce7',
-              border: '1px solid #86efac',
-              borderRadius: '8px',
-              color: '#166534',
-              fontSize: '0.85rem',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: '0.65rem'
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flex: '1 1 260px' }}>
-              <CheckCircle2 size={16} />
+          <div className="mx-6 mt-4 px-4 py-3 bg-emerald-500/12 border border-solid border-emerald-500/25 rounded-lg text-emerald-700 dark:text-emerald-300 text-[13.5px] flex items-center justify-between flex-wrap gap-2.5">
+            <div className="flex items-center gap-2 flex-[1_1_260px]">
+              <CheckCircle2 size={16} className="shrink-0" />
               <span>{successMsg}</span>
             </div>
             {lastCreatedProforma?.invoiceNumber && lastCreatedProforma.totalPayable >= 1 && (
@@ -487,30 +404,15 @@ export default function AddonPurchaseModal({
         )}
 
         {/* TAB TOGGLE */}
-        <div
-          style={{
-            display: 'flex',
-            gap: '0.5rem',
-            padding: '1rem 1.5rem 0',
-            borderBottom: '1px solid #f1f5f9'
-          }}
-        >
+        <div className="flex gap-2 px-6 pt-3 border-0 border-b border-solid border-line">
           <button
             type="button"
             onClick={() => setActiveTab('SEATS')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.45rem',
-              padding: '0.65rem 1.1rem',
-              fontSize: '0.88rem',
-              fontWeight: 700,
-              border: 'none',
-              borderBottom: activeTab === 'SEATS' ? '3px solid #4f46e5' : '3px solid transparent',
-              backgroundColor: 'transparent',
-              color: activeTab === 'SEATS' ? '#4f46e5' : '#64748b',
-              cursor: 'pointer'
-            }}
+            className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-bold border-0 border-b-[3px] border-solid bg-transparent cursor-pointer transition-colors ${
+              activeTab === 'SEATS'
+                ? 'border-accent text-accent'
+                : 'border-transparent text-muted hover:text-ink'
+            }`}
           >
             <UserPlus size={16} /> Add Extra Seats
           </button>
@@ -518,83 +420,56 @@ export default function AddonPurchaseModal({
           <button
             type="button"
             onClick={() => setActiveTab('MODULES')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.45rem',
-              padding: '0.65rem 1.1rem',
-              fontSize: '0.88rem',
-              fontWeight: 700,
-              border: 'none',
-              borderBottom: activeTab === 'MODULES' ? '3px solid #4f46e5' : '3px solid transparent',
-              backgroundColor: 'transparent',
-              color: activeTab === 'MODULES' ? '#4f46e5' : '#64748b',
-              cursor: 'pointer'
-            }}
+            className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-bold border-0 border-b-[3px] border-solid bg-transparent cursor-pointer transition-colors ${
+              activeTab === 'MODULES'
+                ? 'border-accent text-accent'
+                : 'border-transparent text-muted hover:text-ink'
+            }`}
           >
             <Layers size={16} /> Unlock Additional Modules
           </button>
         </div>
 
         {/* MODAL BODY */}
-        <div style={{ padding: '1.25rem 1.5rem', flex: 1, overflowY: 'auto', minHeight: 0 }}>
+        <div className="px-6 py-5 flex-1 overflow-y-auto min-h-0">
           {activeTab === 'SEATS' && (
             <div>
               {/* EXPANSION MODE PILLS */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.6rem', marginBottom: '0.85rem' }}>
-                <div style={{ display: 'inline-flex', background: '#f1f5f9', borderRadius: '8px', padding: '3px', gap: '4px' }}>
+              <div className="flex items-center justify-between flex-wrap gap-2.5 mb-3.5">
+                <div className="crm-saas-pill-track">
                   <button
                     type="button"
                     onClick={() => { setExpansionMode('MODULES'); setErrorMsg(null); setSuccessMsg(null); }}
-                    style={{
-                      padding: '0.35rem 0.75rem',
-                      fontSize: '0.78rem',
-                      fontWeight: 700,
-                      borderRadius: '6px',
-                      border: 'none',
-                      cursor: 'pointer',
-                      backgroundColor: expansionMode === 'MODULES' ? '#4f46e5' : 'transparent',
-                      color: expansionMode === 'MODULES' ? '#ffffff' : '#475569'
-                    }}
+                    className={`px-3 py-1.5 text-xs font-bold rounded-lg border-0 cursor-pointer tabular-nums transition-colors ${
+                      expansionMode === 'MODULES'
+                        ? 'bg-accent text-white shadow-xs'
+                        : 'bg-transparent text-muted hover:text-ink'
+                    }`}
                   >
                     Module-Wise Table ({activeBillableModules.length} Modules)
                   </button>
                   <button
                     type="button"
                     onClick={() => { setExpansionMode('WORKSPACE'); setErrorMsg(null); setSuccessMsg(null); }}
-                    style={{
-                      padding: '0.35rem 0.75rem',
-                      fontSize: '0.78rem',
-                      fontWeight: 700,
-                      borderRadius: '6px',
-                      border: 'none',
-                      cursor: 'pointer',
-                      backgroundColor: expansionMode === 'WORKSPACE' ? '#4f46e5' : 'transparent',
-                      color: expansionMode === 'WORKSPACE' ? '#ffffff' : '#475569'
-                    }}
+                    className={`px-3 py-1.5 text-xs font-bold rounded-lg border-0 cursor-pointer transition-colors ${
+                      expansionMode === 'WORKSPACE'
+                        ? 'bg-accent text-white shadow-xs'
+                        : 'bg-transparent text-muted hover:text-ink'
+                    }`}
                   >
                     All Workspace Capacity
                   </button>
                 </div>
 
                 {expansionMode === 'MODULES' && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: '0.72rem', fontWeight: 600, color: '#64748b' }}>Quick Fill:</span>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[11.5px] font-semibold text-muted">Quick Fill:</span>
                     {[1, 2, 5, 6, 10].map(num => (
                       <button
                         key={num}
                         type="button"
                         onClick={() => applyBulkSeats(num)}
-                        style={{
-                          padding: '0.2rem 0.5rem',
-                          fontSize: '0.72rem',
-                          fontWeight: 700,
-                          borderRadius: '6px',
-                          border: '1px solid #c7d2fe',
-                          backgroundColor: '#eef2ff',
-                          color: '#3730a3',
-                          cursor: 'pointer'
-                        }}
+                        className="px-2 py-0.5 text-[11.5px] font-bold rounded-md border border-solid border-indigo-500/30 bg-indigo-500/12 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 cursor-pointer tabular-nums transition-colors"
                         title="Apply this seat increase to checked modules (or all modules if none checked)"
                       >
                         +{num}
@@ -604,16 +479,7 @@ export default function AddonPurchaseModal({
                       <button
                         type="button"
                         onClick={() => applyBulkSeats(0)}
-                        style={{
-                          padding: '0.2rem 0.55rem',
-                          fontSize: '0.72rem',
-                          fontWeight: 600,
-                          borderRadius: '6px',
-                          border: '1px solid #fecaca',
-                          backgroundColor: '#fef2f2',
-                          color: '#b91c1c',
-                          cursor: 'pointer'
-                        }}
+                        className="px-2 py-0.5 text-[11.5px] font-semibold rounded-md border border-solid border-red-500/30 bg-red-500/12 hover:bg-red-500/20 text-red-700 dark:text-red-300 cursor-pointer transition-colors"
                       >
                         Clear
                       </button>
@@ -624,24 +490,24 @@ export default function AddonPurchaseModal({
 
               {expansionMode === 'MODULES' ? (
                 <>
-                  <div style={{ border: '1px solid #e2e8f0', borderRadius: '10px', overflow: 'hidden', marginBottom: '1rem' }}>
-                    <div style={{ maxHeight: '320px', overflowY: 'auto' }}>
-                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem' }}>
+                  <div className="border border-solid border-line rounded-xl overflow-hidden mb-4">
+                    <div className="max-h-[320px] overflow-y-auto overflow-x-auto">
+                      <table className="w-full border-collapse text-xs">
                         <thead>
-                          <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0', position: 'sticky', top: 0, zIndex: 5 }}>
-                            <th style={{ padding: '0.55rem 0.65rem', textAlign: 'center', width: '36px' }}>✓</th>
-                            <th style={{ padding: '0.55rem 0.75rem', textAlign: 'left', color: '#475569', fontWeight: 700 }}>Active Module</th>
-                            <th style={{ padding: '0.55rem 0.65rem', textAlign: 'center', color: '#475569', fontWeight: 700 }}>Current</th>
-                            <th style={{ padding: '0.55rem 0.65rem', textAlign: 'right', color: '#475569', fontWeight: 700 }}>Rate/u/mo</th>
-                            <th style={{ padding: '0.55rem 0.75rem', textAlign: 'center', color: '#475569', fontWeight: 700 }}>Add Seats</th>
-                            <th style={{ padding: '0.55rem 0.65rem', textAlign: 'center', color: '#475569', fontWeight: 700 }}>New Total</th>
-                            <th style={{ padding: '0.55rem 0.75rem', textAlign: 'right', color: '#475569', fontWeight: 700 }}>Cost ({daysRemaining}d)</th>
+                          <tr className="bg-raised border-0 border-b border-solid border-line sticky top-0 z-[5]">
+                            <th className="px-2.5 py-2 text-center w-9 text-muted font-bold">✓</th>
+                            <th className="px-3 py-2 text-left text-muted font-bold">Active Module</th>
+                            <th className="px-2.5 py-2 text-center text-muted font-bold">Current</th>
+                            <th className="px-2.5 py-2 text-right text-muted font-bold">Rate/u/mo</th>
+                            <th className="px-3 py-2 text-center text-muted font-bold">Add Seats</th>
+                            <th className="px-2.5 py-2 text-center text-muted font-bold">New Total</th>
+                            <th className="px-3 py-2 text-right text-muted font-bold tabular-nums">Cost ({daysRemaining}d)</th>
                           </tr>
                         </thead>
                         <tbody>
                           {activeBillableModules.length === 0 ? (
                             <tr>
-                              <td colSpan={7} style={{ padding: '1.5rem', textAlign: 'center', color: '#64748b' }}>
+                              <td colSpan={7} className="p-6 text-center text-muted">
                                 No active billable modules found. Loading or check workspace entitlements.
                               </td>
                             </tr>
@@ -654,38 +520,39 @@ export default function AddonPurchaseModal({
                               return (
                                 <tr
                                   key={mod.process_code}
-                                  style={{
-                                    borderBottom: '1px solid #f1f5f9',
-                                    backgroundColor: isSelected ? '#f5f3ff' : '#ffffff'
-                                  }}
+                                  className={`border-0 border-b border-solid border-line transition-colors ${
+                                    isSelected ? 'bg-indigo-500/10' : 'bg-surface hover:bg-raised'
+                                  }`}
                                 >
-                                  <td style={{ padding: '0.55rem 0.65rem', textAlign: 'center' }}>
+                                  <td className="px-2.5 py-2 text-center">
                                     <input
                                       type="checkbox"
                                       checked={isSelected}
                                       onChange={(e) => setModuleAddCount(mod.process_code, e.target.checked ? (addVal || 1) : 0)}
-                                      style={{ width: '15px', height: '15px', accentColor: '#4f46e5', cursor: 'pointer' }}
+                                      className="w-[15px] h-[15px] accent-indigo-600 cursor-pointer"
                                     />
                                   </td>
-                                  <td style={{ padding: '0.55rem 0.75rem' }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                                      <IconComp size={14} color={isSelected ? '#4f46e5' : '#64748b'} />
-                                      <span style={{ fontWeight: 600, color: '#0f172a' }}>{mod.display_name}</span>
+                                  <td className="px-3 py-2">
+                                    <div className="flex items-center gap-2">
+                                      <IconComp size={14} className={isSelected ? 'text-accent shrink-0' : 'text-muted shrink-0'} />
+                                      <span className="font-semibold text-ink">{mod.display_name}</span>
                                     </div>
                                   </td>
-                                  <td style={{ padding: '0.55rem 0.65rem', textAlign: 'center', fontWeight: 600, color: '#475569' }}>
+                                  <td className="px-2.5 py-2 text-center font-semibold text-muted tabular-nums">
                                     {mod.licensed_seats}u
                                   </td>
-                                  <td style={{ padding: '0.55rem 0.65rem', textAlign: 'right', fontWeight: 600, color: '#334155' }}>
+                                  <td className="px-2.5 py-2 text-right font-semibold text-ink tabular-nums">
                                     ₹{mod.monthly_rate_per_user}
                                   </td>
-                                  <td style={{ padding: '0.55rem 0.75rem', textAlign: 'center' }}>
-                                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                                  <td className="px-3 py-2 text-center">
+                                    <div className="inline-flex items-center gap-1">
                                       <button
                                         type="button"
                                         onClick={() => setModuleAddCount(mod.process_code, Math.max(0, addVal - 1))}
                                         disabled={addVal <= 0}
-                                        style={{ width: '24px', height: '24px', borderRadius: '5px', border: '1px solid #cbd5e1', background: '#fff', cursor: addVal <= 0 ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                                        className={`crm-saas-btn-secondary w-6 h-6 rounded border border-solid border-line-strong flex items-center justify-center p-0 ${
+                                          addVal <= 0 ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
+                                        }`}
                                       >
                                         <Minus size={12} />
                                       </button>
@@ -695,30 +562,23 @@ export default function AddonPurchaseModal({
                                         max={10000}
                                         value={addVal}
                                         onChange={(e) => setModuleAddCount(mod.process_code, e.target.value)}
-                                        style={{
-                                          width: '54px',
-                                          height: '26px',
-                                          textAlign: 'center',
-                                          borderRadius: '5px',
-                                          border: `1px solid ${isSelected ? '#818cf8' : '#cbd5e1'}`,
-                                          fontWeight: 700,
-                                          fontSize: '0.8rem',
-                                          backgroundColor: '#ffffff'
-                                        }}
+                                        className={`crm-saas-input w-14 h-[26px] text-center rounded border border-solid font-bold text-xs tabular-nums p-0 ${
+                                          isSelected ? 'border-accent' : 'border-line-strong'
+                                        }`}
                                       />
                                       <button
                                         type="button"
                                         onClick={() => setModuleAddCount(mod.process_code, addVal + 1)}
-                                        style={{ width: '24px', height: '24px', borderRadius: '5px', border: '1px solid #cbd5e1', background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                                        className="crm-saas-btn-secondary w-6 h-6 rounded border border-solid border-line-strong cursor-pointer flex items-center justify-center p-0"
                                       >
                                         <Plus size={12} />
                                       </button>
                                     </div>
                                   </td>
-                                  <td style={{ padding: '0.55rem 0.65rem', textAlign: 'center', fontWeight: 700, color: isSelected ? '#4f46e5' : '#94a3b8' }}>
+                                  <td className={`px-2.5 py-2 text-center font-bold tabular-nums ${isSelected ? 'text-accent' : 'text-muted'}`}>
                                     {mod.licensed_seats + addVal}u
                                   </td>
-                                  <td style={{ padding: '0.55rem 0.75rem', textAlign: 'right', fontWeight: 700, color: isSelected ? '#1e3a8a' : '#94a3b8' }}>
+                                  <td className={`px-3 py-2 text-right font-bold tabular-nums ${isSelected ? 'text-blue-700 dark:text-blue-300' : 'text-muted'}`}>
                                     ₹{rowCost.toLocaleString('en-IN')}
                                   </td>
                                 </tr>
@@ -731,28 +591,22 @@ export default function AddonPurchaseModal({
                   </div>
                 </>
               ) : (
-                <div
-                  style={{
-                    backgroundColor: '#f8fafc',
-                    border: '1px solid #e2e8f0',
-                    borderRadius: '12px',
-                    padding: '1.25rem',
-                    marginBottom: '1.25rem'
-                  }}
-                >
-                  <label style={{ display: 'block', fontSize: '0.9rem', fontWeight: 700, color: '#1e293b', marginBottom: '0.35rem' }}>
+                <div className="bg-raised border border-solid border-line rounded-xl p-5 mb-5">
+                  <label className="block text-sm font-bold text-ink mb-1">
                     Expand Workspace-Wide User Capacity
                   </label>
-                  <p style={{ margin: 0, fontSize: '0.78rem', color: '#64748b', marginBottom: '0.85rem' }}>
+                  <p className="m-0 mb-3.5 text-xs text-muted tabular-nums">
                     Increases total workspace seat limit ({currentSeatLimit} → {currentSeatLimit + additionalSeats}) across {(workspaceWideModules.length > 0 ? workspaceWideModules : activeBillableModules).length} workspace-wide modules @ ₹{workspaceRatePerUser}/user/mo.
                   </p>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.75rem' }}>
+                  <div className="flex items-center gap-3 mb-3 flex-wrap">
                     <button
                       type="button"
                       onClick={() => setAdditionalSeats((prev) => Math.max(1, prev - 1))}
                       disabled={additionalSeats <= 1}
-                      style={{ width: '40px', height: '40px', borderRadius: '8px', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', cursor: additionalSeats <= 1 ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700 }}
+                      className={`crm-saas-btn-secondary w-10 h-10 rounded-lg border border-solid border-line-strong flex items-center justify-center font-bold ${
+                        additionalSeats <= 1 ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
+                      }`}
                     >
                       <Minus size={16} />
                     </button>
@@ -763,38 +617,33 @@ export default function AddonPurchaseModal({
                       max={1000}
                       value={additionalSeats}
                       onChange={(e) => setAdditionalSeats(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                      style={{ width: '90px', height: '40px', textAlign: 'center', fontSize: '1.2rem', fontWeight: 700, borderRadius: '8px', border: '1px solid #cbd5e1', backgroundColor: '#ffffff' }}
+                      className="crm-saas-input w-24 h-10 text-center text-lg font-bold tabular-nums border border-solid border-line-strong"
                     />
 
                     <button
                       type="button"
                       onClick={() => setAdditionalSeats((prev) => prev + 1)}
-                      style={{ width: '40px', height: '40px', borderRadius: '8px', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700 }}
+                      className="crm-saas-btn-secondary w-10 h-10 rounded-lg border border-solid border-line-strong cursor-pointer flex items-center justify-center font-bold"
                     >
                       <Plus size={16} />
                     </button>
 
-                    <span style={{ fontSize: '0.9rem', fontWeight: 600, color: '#334155' }}>
+                    <span className="text-sm font-semibold text-ink tabular-nums">
                       Additional Workspace Seats (+{additionalSeats})
                     </span>
                   </div>
 
-                  <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                  <div className="flex gap-1.5 flex-wrap">
                     {[1, 2, 5, 6, 10, 20].map((num) => (
                       <button
                         key={num}
                         type="button"
                         onClick={() => setAdditionalSeats(num)}
-                        style={{
-                          padding: '0.25rem 0.65rem',
-                          fontSize: '0.78rem',
-                          fontWeight: additionalSeats === num ? 700 : 500,
-                          backgroundColor: additionalSeats === num ? '#4f46e5' : '#ffffff',
-                          color: additionalSeats === num ? '#ffffff' : '#475569',
-                          border: `1px solid ${additionalSeats === num ? '#4f46e5' : '#cbd5e1'}`,
-                          borderRadius: '6px',
-                          cursor: 'pointer'
-                        }}
+                        className={`px-2.5 py-1 text-xs rounded-md border border-solid cursor-pointer tabular-nums transition-colors ${
+                          additionalSeats === num
+                            ? 'font-bold bg-accent text-white border-accent'
+                            : 'font-medium bg-surface text-muted border-line-strong hover:text-ink'
+                        }`}
                       >
                         +{num} {num === 1 ? 'Seat' : 'Seats'}
                       </button>
@@ -804,30 +653,17 @@ export default function AddonPurchaseModal({
               )}
 
               {/* PRORATED PRICE SUMMARY */}
-              <div
-                style={{
-                  backgroundColor: '#eff6ff',
-                  border: '1px solid #bfdbfe',
-                  borderRadius: '12px',
-                  padding: '0.95rem 1.25rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '1rem',
-                  flexWrap: 'wrap',
-                  marginBottom: '0.5rem'
-                }}
-              >
-                <div>
-                  <div style={{ fontSize: '0.78rem', color: '#1e40af', fontWeight: 600 }}>
+              <div className="bg-blue-500/10 border border-solid border-blue-500/25 rounded-xl px-5 py-4 flex items-center justify-between gap-4 flex-wrap mb-2">
+                <div className="min-w-0">
+                  <div className="text-xs text-blue-700 dark:text-blue-300 font-semibold tabular-nums">
                     {expansionMode === 'WORKSPACE'
                       ? `Prorated Cost (All Workspace Modules • ${daysRemaining} Days):`
                       : `Prorated Cost (${selectedExpansionRows.length} Module${selectedExpansionRows.length !== 1 ? 's' : ''} • ${daysRemaining} Days):`}
                   </div>
-                  <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#1e3a8a' }}>
-                    ₹{estimatedSeatAddonCost.toLocaleString('en-IN')} <span style={{ fontSize: '0.72rem', fontWeight: 500, color: '#475569' }}>(+ 18% GST)</span>
+                  <div className="text-2xl font-extrabold text-blue-800 dark:text-blue-200 tabular-nums">
+                    ₹{estimatedSeatAddonCost.toLocaleString('en-IN')} <span className="text-[11.5px] font-medium text-muted">(+ 18% GST)</span>
                   </div>
-                  <div style={{ fontSize: '0.74rem', color: '#2563eb', fontWeight: 600 }}>
+                  <div className="text-xs text-blue-600 dark:text-blue-400 font-semibold tabular-nums">
                     {expansionMode === 'WORKSPACE'
                       ? `+${additionalSeats} × ₹${workspaceRatePerUser}/u/mo × ${daysRemaining}/30d • Workspace limit: ${currentSeatLimit} → ${currentSeatLimit + additionalSeats}`
                       : selectedExpansionRows.length === 0
@@ -840,19 +676,11 @@ export default function AddonPurchaseModal({
                   type="button"
                   onClick={handleAddSeats}
                   disabled={loading || (expansionMode === 'MODULES' && selectedExpansionRows.length === 0)}
-                  style={{
-                    padding: '0.75rem 1.35rem',
-                    backgroundColor: (loading || (expansionMode === 'MODULES' && selectedExpansionRows.length === 0)) ? '#93c5fd' : '#2563eb',
-                    color: '#ffffff',
-                    border: 'none',
-                    borderRadius: '8px',
-                    fontSize: '0.88rem',
-                    fontWeight: 700,
-                    cursor: (loading || (expansionMode === 'MODULES' && selectedExpansionRows.length === 0)) ? 'not-allowed' : 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.5rem'
-                  }}
+                  className={`px-5 py-3 border-0 rounded-lg text-sm font-bold text-white flex items-center gap-2 transition-colors ${
+                    (loading || (expansionMode === 'MODULES' && selectedExpansionRows.length === 0))
+                      ? 'bg-blue-400 cursor-not-allowed opacity-70'
+                      : 'bg-blue-600 hover:bg-blue-700 cursor-pointer'
+                  }`}
                 >
                   {loading ? <RefreshCw size={16} className="animate-spin" /> : <UserPlus size={16} />}
                   {loading
@@ -868,8 +696,8 @@ export default function AddonPurchaseModal({
           )}
 
           {activeTab === 'MODULES' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-              <div style={{ fontSize: '0.82rem', color: '#64748b', marginBottom: '0.25rem' }}>
+            <div className="flex flex-col gap-3">
+              <div className="text-[13px] text-muted mb-1">
                 Request a proforma for additional features. Master Admin confirms payment and activation.
               </div>
 
@@ -884,75 +712,45 @@ export default function AddonPurchaseModal({
                 return (
                   <div
                     key={proc.process_code}
-                    style={{
-                      border: `1px solid ${isConfiguring ? '#6366f1' : '#e2e8f0'}`,
-                      borderRadius: '10px',
-                      padding: '0.85rem 1rem',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '0.75rem',
-                      backgroundColor: isAlreadyActive ? '#f8fafc' : isConfiguring ? '#f5f3ff' : '#ffffff'
-                    }}
+                    className={`border border-solid rounded-xl px-4 py-3.5 flex flex-col gap-3 transition-colors ${
+                      isAlreadyActive
+                        ? 'border-line bg-raised'
+                        : isConfiguring
+                          ? 'border-accent bg-indigo-500/8'
+                          : 'border-line bg-surface'
+                    }`}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                    <div className="flex items-center justify-between gap-3 flex-wrap">
+                      <div className="flex items-center gap-3 min-w-0">
                         <div
-                          style={{
-                            width: '36px',
-                            height: '36px',
-                            borderRadius: '8px',
-                            backgroundColor: isAlreadyActive ? '#dcfce7' : '#eff6ff',
-                            color: isAlreadyActive ? '#15803d' : '#2563eb',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center'
-                          }}
+                          className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                            isAlreadyActive
+                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                              : 'bg-blue-500/12 text-blue-700 dark:text-blue-300'
+                          }`}
                         >
                           <IconComp size={18} />
                         </div>
 
-                        <div>
-                          <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#1e293b' }}>
+                        <div className="min-w-0">
+                          <div className="font-bold text-sm text-ink">
                             {proc.display_name}
                           </div>
-                          <div style={{ fontSize: '0.74rem', color: '#64748b' }}>
+                          <div className="text-xs text-muted tabular-nums">
                             ₹{proc.monthly_rate_per_user} / user / mo
                           </div>
                         </div>
                       </div>
 
                       {isAlreadyActive ? (
-                        <span
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '0.3rem',
-                            fontSize: '0.75rem',
-                            fontWeight: 700,
-                            backgroundColor: '#dcfce7',
-                            color: '#15803d',
-                            padding: '0.3rem 0.65rem',
-                            borderRadius: '6px'
-                          }}
-                        >
+                        <span className="inline-flex items-center gap-1 text-xs font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-solid border-emerald-500/25 px-2.5 py-1 rounded-md">
                           <CheckCircle2 size={14} /> Active
                         </span>
                       ) : requestedModules[proc.process_code] ? (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                        <div className="flex items-center gap-2 flex-wrap">
                           <span
                             title={`Proforma: ${requestedModules[proc.process_code]}`}
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '0.3rem',
-                              fontSize: '0.74rem',
-                              fontWeight: 700,
-                              backgroundColor: '#eef2ff',
-                              color: '#3730a3',
-                              border: '1px solid #c7d2fe',
-                              padding: '0.3rem 0.65rem',
-                              borderRadius: '6px'
-                            }}
+                            className="inline-flex items-center gap-1 text-xs font-bold bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 border border-solid border-indigo-500/25 px-2.5 py-1 rounded-md tabular-nums"
                           >
                             <Clock size={13} /> {requestedModules[proc.process_code]}
                           </span>
@@ -974,16 +772,7 @@ export default function AddonPurchaseModal({
                           type="button"
                           onClick={() => setConfiguringModule(null)}
                           disabled={loading}
-                          style={{
-                            padding: '0.35rem 0.7rem',
-                            fontSize: '0.76rem',
-                            fontWeight: 600,
-                            backgroundColor: '#ffffff',
-                            color: '#475569',
-                            border: '1px solid #cbd5e1',
-                            borderRadius: '6px',
-                            cursor: 'pointer'
-                          }}
+                          className="crm-saas-btn-secondary px-3 py-1.5 text-xs font-semibold border border-solid border-line-strong rounded-md cursor-pointer"
                         >
                           Cancel
                         </button>
@@ -998,20 +787,9 @@ export default function AddonPurchaseModal({
                             setSuccessMsg(null);
                           }}
                           disabled={loading}
-                          style={{
-                            padding: '0.45rem 0.85rem',
-                            fontSize: '0.8rem',
-                            fontWeight: 700,
-                            backgroundColor: requestingModule === proc.process_code ? '#6366f1' : '#4f46e5',
-                            color: '#ffffff',
-                            border: 'none',
-                            borderRadius: '6px',
-                            cursor: loading ? 'not-allowed' : 'pointer',
-                            opacity: loading && requestingModule !== proc.process_code ? 0.65 : 1,
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '0.35rem'
-                          }}
+                          className={`crm-saas-btn-primary px-3.5 py-2 text-xs font-bold border-0 rounded-md inline-flex items-center gap-1.5 ${
+                            loading ? 'cursor-not-allowed' : 'cursor-pointer'
+                          } ${loading && requestingModule !== proc.process_code ? 'opacity-65' : 'opacity-100'}`}
                         >
                           <Sparkles size={14} />
                           Request Module
@@ -1020,26 +798,16 @@ export default function AddonPurchaseModal({
                     </div>
 
                     {isConfiguring && !isAlreadyActive && !requestedModules[proc.process_code] && (
-                      <div
-                        style={{
-                          padding: '0.85rem',
-                          borderRadius: '8px',
-                          backgroundColor: '#ffffff',
-                          border: '1px solid #c7d2fe',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: '0.65rem'
-                        }}
-                      >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-                          <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#1e1b4b' }}>
+                      <div className="p-3.5 rounded-lg bg-surface border border-solid border-indigo-500/30 flex flex-col gap-2.5">
+                        <div className="flex justify-between items-center flex-wrap gap-2">
+                          <span className="text-xs font-bold text-ink tabular-nums">
                             How many users need {proc.display_name}? (Max {currentSeatLimit})
                           </span>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                          <div className="flex items-center gap-1.5">
                             <button
                               type="button"
                               onClick={() => setModuleUsers(Math.max(1, safeUsersCount - 1))}
-                              style={{ width: '30px', height: '30px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                              className="crm-saas-btn-secondary w-[30px] h-[30px] rounded-md border border-solid border-line-strong cursor-pointer flex items-center justify-center p-0"
                             >
                               <Minus size={13} />
                             </button>
@@ -1052,47 +820,42 @@ export default function AddonPurchaseModal({
                                 const val = parseInt(e.target.value, 10);
                                 setModuleUsers(Number.isNaN(val) ? '' : Math.max(1, Math.min(currentSeatLimit, val)));
                               }}
-                              style={{ width: '74px', height: '30px', textAlign: 'center', borderRadius: '6px', border: '1px solid #a5b4fc', fontWeight: 700, fontSize: '0.86rem' }}
+                              className="crm-saas-input w-[74px] h-[30px] text-center rounded-md border border-solid border-indigo-500/40 font-bold text-[13.5px] tabular-nums p-0"
                             />
                             <button
                               type="button"
                               onClick={() => setModuleUsers(Math.min(currentSeatLimit, safeUsersCount + 1))}
-                              style={{ width: '30px', height: '30px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                              className="crm-saas-btn-secondary w-[30px] h-[30px] rounded-md border border-solid border-line-strong cursor-pointer flex items-center justify-center p-0"
                             >
                               <Plus size={13} />
                             </button>
                           </div>
                         </div>
 
-                        <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                        <div className="flex gap-1.5 flex-wrap">
                           {userPresets.map(n => (
                             <button
                               key={n}
                               type="button"
                               onClick={() => setModuleUsers(n)}
-                              style={{
-                                padding: '0.2rem 0.55rem',
-                                fontSize: '0.73rem',
-                                fontWeight: safeUsersCount === n ? 700 : 500,
-                                borderRadius: '6px',
-                                border: `1px solid ${safeUsersCount === n ? '#4f46e5' : '#cbd5e1'}`,
-                                backgroundColor: safeUsersCount === n ? '#4f46e5' : '#f8fafc',
-                                color: safeUsersCount === n ? '#ffffff' : '#334155',
-                                cursor: 'pointer'
-                              }}
+                              className={`px-2 py-0.5 text-[11.5px] rounded-md border border-solid cursor-pointer tabular-nums transition-colors ${
+                                safeUsersCount === n
+                                  ? 'font-bold border-accent bg-accent text-white'
+                                  : 'font-medium border-line-strong bg-raised text-ink hover:bg-surface'
+                              }`}
                             >
                               {n === currentSeatLimit ? `All (${n})` : `${n} Users`}
                             </button>
                           ))}
                         </div>
 
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.6rem', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '8px', padding: '0.65rem 0.85rem' }}>
+                        <div className="flex items-center justify-between flex-wrap gap-2.5 bg-blue-500/10 border border-solid border-blue-500/25 rounded-lg px-3.5 py-2.5">
                           <div>
-                            <div style={{ fontSize: '0.72rem', color: '#1e40af', fontWeight: 600 }}>
+                            <div className="text-[11.5px] text-blue-700 dark:text-blue-300 font-semibold tabular-nums">
                               Prorated Cost ({safeUsersCount} User{safeUsersCount > 1 ? 's' : ''} × ₹{proc.monthly_rate_per_user}/mo • {daysRemaining} Days):
                             </div>
-                            <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#1e3a8a' }}>
-                              ₹{estimatedModuleCost.toLocaleString('en-IN')} <span style={{ fontSize: '0.7rem', fontWeight: 500, color: '#475569' }}>(+ 18% GST)</span>
+                            <div className="text-lg font-extrabold text-blue-800 dark:text-blue-200 tabular-nums">
+                              ₹{estimatedModuleCost.toLocaleString('en-IN')} <span className="text-[11px] font-medium text-muted">(+ 18% GST)</span>
                             </div>
                           </div>
 
@@ -1100,19 +863,9 @@ export default function AddonPurchaseModal({
                             type="button"
                             onClick={() => handleUnlockModule(proc.process_code, safeUsersCount)}
                             disabled={loading || !(safeUsersCount >= 1)}
-                            style={{
-                              padding: '0.5rem 0.95rem',
-                              fontSize: '0.8rem',
-                              fontWeight: 700,
-                              backgroundColor: '#4f46e5',
-                              color: '#ffffff',
-                              border: 'none',
-                              borderRadius: '6px',
-                              cursor: loading ? 'not-allowed' : 'pointer',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '0.35rem'
-                            }}
+                            className={`crm-saas-btn-primary px-4 py-2 text-xs font-bold border-0 rounded-md inline-flex items-center gap-1.5 ${
+                              loading ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
+                            }`}
                           >
                             {requestingModule === proc.process_code ? <RefreshCw size={14} className="animate-spin" /> : <Sparkles size={14} />}
                             {requestingModule === proc.process_code ? 'Requesting...' : `Confirm Request (${safeUsersCount} Users)`}
@@ -1128,35 +881,16 @@ export default function AddonPurchaseModal({
         </div>
 
         {/* FOOTER */}
-        <div
-          style={{
-            padding: '0.85rem 1.5rem',
-            borderTop: '1px solid #f1f5f9',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            fontSize: '0.76rem',
-            color: '#64748b'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-            <ShieldCheck size={14} style={{ color: '#10b981' }} />
+        <div className="px-6 py-3.5 border-0 border-t border-solid border-line flex items-center justify-between text-xs text-muted bg-raised">
+          <div className="flex items-center gap-1.5">
+            <ShieldCheck size={14} className="text-emerald-500 shrink-0" />
             <span>Enterprise Multi-Tenant SaaS Licensing</span>
           </div>
 
           <button
             type="button"
             onClick={handleClose}
-            style={{
-              padding: '0.4rem 0.85rem',
-              backgroundColor: '#f1f5f9',
-              border: 'none',
-              borderRadius: '6px',
-              fontSize: '0.8rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-              color: '#475569'
-            }}
+            className="crm-saas-btn-secondary px-3.5 py-1.5 rounded-md text-xs font-semibold border border-solid border-line cursor-pointer"
           >
             Close
           </button>

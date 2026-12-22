@@ -202,7 +202,7 @@ export async function GET(request) {
     }
     return NextResponse.json({
       status: 'active',
-      service: 'Swan CRM WhatsApp Universal Webhook',
+      service: 'SPC Workplace WhatsApp Universal Webhook',
       timestamp: new Date().toISOString()
     });
   } catch (err) {

@@ -155,247 +155,204 @@ export default function PublicUsersTab({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', width: '100%' }}>
+    <div className="flex flex-col gap-3 w-full">
       {/* Intro Header */}
-      <div style={{
-        padding: '1.25rem 1.5rem',
-        borderRadius: '12px',
-        backgroundColor: 'var(--bg-surface)',
-        border: '1px solid var(--border-light)',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: '1rem'
-      }}>
-        <div>
-          <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Users size={20} style={{ color: '#0891b2' }} />
-            External & Customer Users Directory
-          </h3>
-          <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-            Manage client and vendor portal registrations, access verification, and credentials
-          </p>
+      <div className="crm-saas-card px-4 py-3 flex justify-between items-center flex-wrap gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-9 h-9 rounded-lg bg-teal-500/12 text-teal-700 dark:text-teal-300 border border-solid border-teal-500/25 flex items-center justify-center shrink-0">
+            <Users size={18} />
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="m-0 text-[15px] font-bold text-ink">
+                External &amp; Customer Users Directory
+              </h3>
+              <span className="inline-flex items-center rounded-full border border-solid border-line bg-canvas px-2 py-0.5 text-[11px] font-bold text-ink tabular-nums">
+                {customerUsers.length} Total
+              </span>
+            </div>
+            <p className="m-0 mt-0.5 text-[12px] text-muted">
+              Manage client and vendor portal registrations, access verification, and credentials
+            </p>
+          </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
+            data-flat="true"
             onClick={onRefresh}
-            style={{
-              padding: '0.45rem 0.85rem',
-              borderRadius: '8px',
-              border: '1px solid var(--border-light)',
-              backgroundColor: 'var(--bg-surface)',
-              color: 'var(--text-primary)',
-              fontSize: '0.78rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.35rem'
-            }}
+            className="crm-saas-btn-secondary h-8 px-3 text-[12px] cursor-pointer inline-flex items-center gap-1.5"
           >
             <RefreshCw size={14} />
-            Refresh
+            <span>Refresh</span>
           </button>
         </div>
       </div>
 
       {/* Search & Filter Controls */}
-      <div style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        gap: '0.75rem',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        backgroundColor: 'var(--bg-surface)',
-        padding: '0.75rem 1rem',
-        borderRadius: '10px',
-        border: '1px solid var(--border-light)'
-      }}>
-        <div style={{ position: 'relative', flex: 1, minWidth: '240px' }}>
-          <Search size={16} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
+      <div className="crm-saas-card px-3 py-2 flex flex-wrap gap-2.5 items-center justify-between">
+        <div className="relative flex-1 min-w-[220px] sm:max-w-[360px]">
+          <Search size={15} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             placeholder="Search customer by name, email, mobile..."
-            style={{
-              width: '100%',
-              padding: '0.45rem 0.75rem 0.45rem 2.1rem',
-              borderRadius: '8px',
-              border: '1px solid var(--border-light)',
-              backgroundColor: 'var(--bg-primary, #f8fafc)',
-              color: 'var(--text-primary)',
-              fontSize: '0.82rem'
-            }}
+            className="crm-saas-input w-full h-8 py-0 pl-8 pr-3 text-[12.5px] bg-canvas text-ink outline-none"
           />
         </div>
 
-        <div style={{ display: 'flex', gap: '0.35rem' }}>
-          {['All', 'Approved', 'Pending'].map(f => (
-            <button
-              key={f}
-              type="button"
-              onClick={() => setFilterApproved(f)}
-              style={{
-                padding: '0.35rem 0.75rem',
-                borderRadius: '8px',
-                border: filterApproved === f ? '1px solid var(--primary-color, #2563eb)' : '1px solid var(--border-light)',
-                backgroundColor: filterApproved === f ? 'var(--primary-color, #2563eb)' : 'var(--bg-surface)',
-                color: filterApproved === f ? '#ffffff' : 'var(--text-primary)',
-                fontSize: '0.78rem',
-                fontWeight: 600,
-                cursor: 'pointer'
-              }}
-            >
-              {f}
-            </button>
-          ))}
+        <div className="crm-saas-pill-track">
+          {['All', 'Approved', 'Pending'].map(f => {
+            const active = filterApproved === f;
+            return (
+              <button
+                key={f}
+                type="button"
+                data-flat="true"
+                onClick={() => setFilterApproved(f)}
+                className={`px-3 py-1 rounded-lg border border-solid text-[12px] cursor-pointer transition ${
+                  active
+                    ? 'border-accent bg-accent text-[var(--crm-theme-on-accent,#ffffff)] font-semibold shadow-xs'
+                    : 'border-transparent bg-transparent text-muted hover:text-ink font-medium'
+                }`}
+              >
+                {f}
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {/* Table */}
-      <div style={{
-        border: '1px solid var(--border-light)',
-        borderRadius: '12px',
-        overflow: 'hidden',
-        backgroundColor: 'var(--bg-surface)'
-      }}>
-        <div style={{ overflowX: 'auto', maxHeight: '68vh' }}>
-          <MobileTableView id="UserManagement/tabs/PublicUsersTab-1"><table style={{ width: `${getTotalTableWidth()}px`, borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.82rem', tableLayout: 'fixed' }}>
-            <thead>
-              <tr style={{
-                position: 'sticky',
-                top: 0,
-                backgroundColor: 'var(--bg-primary, #f1f5f9)',
-                borderBottom: '1px solid var(--border-light)',
-                zIndex: 2,
-                color: 'var(--text-secondary)',
-                fontSize: '0.74rem',
-                textTransform: 'uppercase',
-                letterSpacing: '0.04em'
-              }}>
-                <th style={{ width: `${colWidths.customer}px`, padding: '0.75rem 1rem', position: 'relative', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                    <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Customer / Client</span>
-                  </div>
-                  <ColumnResizer colKey="customer" isResizing={resizingCol === 'customer'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
-                </th>
-                <th style={{ width: `${colWidths.contact}px`, padding: '0.75rem 1rem', position: 'relative', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                    <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Contact</span>
-                  </div>
-                  <ColumnResizer colKey="contact" isResizing={resizingCol === 'contact'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
-                </th>
-                <th style={{ width: `${colWidths.registered_date}px`, padding: '0.75rem 1rem', position: 'relative', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                    <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Registered Date</span>
-                  </div>
-                  <ColumnResizer colKey="registered_date" isResizing={resizingCol === 'registered_date'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
-                </th>
-                <th style={{ width: `${colWidths.approval}px`, padding: '0.75rem 1rem', textAlign: 'center', position: 'relative', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', paddingRight: '8px' }}>
-                    <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Portal Approval</span>
-                  </div>
-                  <ColumnResizer colKey="approval" isResizing={resizingCol === 'approval'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
-                </th>
-                <th style={{ width: `${colWidths.actions}px`, padding: '0.75rem 1rem', textAlign: 'center', position: 'relative', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', paddingRight: '8px' }}>
-                    <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Actions</span>
-                  </div>
-                  <ColumnResizer colKey="actions" isResizing={resizingCol === 'actions'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {paginatedCustomers.length === 0 ? (
-                <tr>
-                  <td colSpan={5} style={{ padding: '3rem 1rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
-                      <Users size={36} style={{ opacity: 0.35 }} />
-                      <span style={{ fontWeight: 600, fontSize: '0.9rem' }}>No customer accounts found</span>
+      <div className="crm-saas-card overflow-hidden">
+        <div className="overflow-x-auto max-h-[68vh]">
+          <MobileTableView id="UserManagement/tabs/PublicUsersTab-1">
+            <table
+              className="border-collapse text-left text-[12.8px] table-fixed min-w-full"
+              style={{ width: `${getTotalTableWidth()}px` }}
+            >
+              <thead>
+                <tr className="sticky top-0 z-[2] bg-[var(--table-header-bg,var(--th-bg,#f1f5f9))] border-b border-solid border-line shadow-[inset_0_-1px_0_var(--border-light)] text-muted text-[11.5px] uppercase tracking-wider">
+                  <th className="relative box-border align-middle px-4 py-2.5 bg-[var(--table-header-bg,var(--th-bg,#f1f5f9))]" style={{ width: `${colWidths.customer}px` }}>
+                    <div className="flex items-center justify-between pr-2">
+                      <span className="whitespace-normal break-words leading-tight">Customer / Client</span>
                     </div>
-                  </td>
+                    <ColumnResizer colKey="customer" isResizing={resizingCol === 'customer'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
+                  </th>
+                  <th className="relative box-border align-middle px-4 py-2.5 bg-[var(--table-header-bg,var(--th-bg,#f1f5f9))]" style={{ width: `${colWidths.contact}px` }}>
+                    <div className="flex items-center justify-between pr-2">
+                      <span className="whitespace-normal break-words leading-tight">Contact</span>
+                    </div>
+                    <ColumnResizer colKey="contact" isResizing={resizingCol === 'contact'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
+                  </th>
+                  <th className="relative box-border align-middle px-4 py-2.5 bg-[var(--table-header-bg,var(--th-bg,#f1f5f9))]" style={{ width: `${colWidths.registered_date}px` }}>
+                    <div className="flex items-center justify-between pr-2">
+                      <span className="whitespace-normal break-words leading-tight">Registered Date</span>
+                    </div>
+                    <ColumnResizer colKey="registered_date" isResizing={resizingCol === 'registered_date'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
+                  </th>
+                  <th className="relative box-border align-middle text-center px-4 py-2.5 bg-[var(--table-header-bg,var(--th-bg,#f1f5f9))]" style={{ width: `${colWidths.approval}px` }}>
+                    <div className="flex items-center justify-center pr-2">
+                      <span className="whitespace-normal break-words leading-tight">Portal Approval</span>
+                    </div>
+                    <ColumnResizer colKey="approval" isResizing={resizingCol === 'approval'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
+                  </th>
+                  <th className="relative box-border align-middle text-center px-4 py-2.5 bg-[var(--table-header-bg,var(--th-bg,#f1f5f9))]" style={{ width: `${colWidths.actions}px` }}>
+                    <div className="flex items-center justify-center pr-2">
+                      <span className="whitespace-normal break-words leading-tight">Actions</span>
+                    </div>
+                    <ColumnResizer colKey="actions" isResizing={resizingCol === 'actions'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
+                  </th>
                 </tr>
-              ) : (
-                paginatedCustomers.map((u, idx) => (
-                  <tr
-                    key={u.user_id || idx}
-                    style={{
-                      borderBottom: '1px solid var(--border-light)',
-                      backgroundColor: idx % 2 === 0 ? 'var(--bg-surface)' : 'var(--bg-primary, rgba(0,0,0,0.01))'
-                    }}
-                  >
-                    <td style={{ width: `${colWidths.customer}px`, padding: '0.75rem 1rem', boxSizing: 'border-box', verticalAlign: 'top' }}>
-                      <div style={{ fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.3 }} title={u.emp_name || 'Unnamed Client'}>
-                        {u.emp_name || 'Unnamed Client'}
-                      </div>
-                      <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.3, marginTop: '0.15rem' }} title={u.email}>
-                        {u.email}
-                      </div>
-                    </td>
-
-                    <td style={{ width: `${colWidths.contact}px`, padding: '0.75rem 1rem', boxSizing: 'border-box', verticalAlign: 'top' }}>
-                      <div style={{ fontSize: '0.78rem', color: 'var(--text-primary)', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.3 }} title={u.emp_mobile || 'No phone'}>
-                        {u.emp_mobile ? `📞 ${u.emp_mobile}` : 'No phone'}
-                      </div>
-                    </td>
-
-                    <td style={{ width: `${colWidths.registered_date}px`, padding: '0.75rem 1rem', fontSize: '0.78rem', color: 'var(--text-secondary)', boxSizing: 'border-box', whiteSpace: 'normal', wordBreak: 'break-word', verticalAlign: 'top' }} title={formatISTDateTime(u.created_at)}>
-                      {formatISTDateTime(u.created_at)}
-                    </td>
-
-                    <td style={{ width: `${colWidths.approval}px`, padding: '0.75rem 1rem', textAlign: 'center', boxSizing: 'border-box' }}>
-                      <button
-                        type="button"
-                        disabled={togglingId === u.user_id}
-                        onClick={() => handleToggleApproval(u)}
-                        style={{
-                          padding: '0.25rem 0.75rem',
-                          borderRadius: '12px',
-                          border: u.is_approved ? '1px solid #a7f3d0' : '1px solid #fde68a',
-                          backgroundColor: u.is_approved ? '#ecfdf5' : '#fffbeb',
-                          color: u.is_approved ? '#059669' : '#d97706',
-                          fontSize: '0.74rem',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.35rem'
-                        }}
-                      >
-                        {u.is_approved ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
-                        {u.is_approved ? 'Approved' : 'Pending Approval'}
-                      </button>
-                    </td>
-
-                    <td style={{ width: `${colWidths.actions}px`, padding: '0.75rem 1rem', textAlign: 'center', boxSizing: 'border-box' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem' }}>
-                        <HoverIconButton
-                          icon={Pencil}
-                          label="Edit Client Details"
-                          bg="#eff6ff"
-                          color="#2563eb"
-                          borderColor="#bfdbfe"
-                          onClick={() => handleEditClick(u)}
-                        />
-                        <HoverIconButton
-                          icon={Key}
-                          label="Reset Password"
-                          bg="#fffbeb"
-                          color="#d97706"
-                          borderColor="#fde68a"
-                          onClick={() => onResetPassword(u)}
-                        />
+              </thead>
+              <tbody>
+                {paginatedCustomers.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-12 text-center text-muted">
+                      <div className="flex flex-col items-center gap-2">
+                        <div className="w-11 h-11 rounded-xl bg-canvas border border-solid border-line flex items-center justify-center text-muted">
+                          <Users size={22} className="opacity-60" />
+                        </div>
+                        <span className="font-semibold text-[13.5px] text-ink">No customer accounts found</span>
                       </div>
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table></MobileTableView>
+                ) : (
+                  paginatedCustomers.map((u, idx) => (
+                    <tr
+                      key={u.user_id || idx}
+                      className={`border-b border-solid border-line transition-colors ${
+                        idx % 2 === 0
+                          ? 'bg-[var(--table-row-odd,var(--bg-surface))]'
+                          : 'bg-[var(--table-row-even,var(--bg-primary))]'
+                      }`}
+                    >
+                      <td style={{ width: `${colWidths.customer}px` }} className="box-border align-top px-4 py-3">
+                        <div className="font-semibold text-[13px] text-ink whitespace-normal break-words leading-snug" title={u.emp_name || 'Unnamed Client'}>
+                          {u.emp_name || 'Unnamed Client'}
+                        </div>
+                        <div className="text-[11.5px] text-muted whitespace-normal break-all leading-snug mt-0.5" title={u.email}>
+                          {u.email}
+                        </div>
+                      </td>
+
+                      <td style={{ width: `${colWidths.contact}px` }} className="box-border align-top px-4 py-3">
+                        <div className="text-[12.5px] text-ink whitespace-normal break-words leading-snug tabular-nums" title={u.emp_mobile || 'No phone'}>
+                          {u.emp_mobile ? `📞 ${u.emp_mobile}` : 'No phone'}
+                        </div>
+                      </td>
+
+                      <td style={{ width: `${colWidths.registered_date}px` }} className="box-border align-top px-4 py-3 text-[12px] text-muted whitespace-normal break-words tabular-nums" title={formatISTDateTime(u.created_at)}>
+                        {formatISTDateTime(u.created_at)}
+                      </td>
+
+                      <td style={{ width: `${colWidths.approval}px` }} className="box-border text-center align-middle px-4 py-3">
+                        <button
+                          type="button"
+                          data-flat="true"
+                          disabled={togglingId === u.user_id}
+                          onClick={() => handleToggleApproval(u)}
+                          className={`inline-flex items-center gap-1.5 rounded-full border border-solid px-2.5 py-1 text-[11.5px] font-bold transition ${
+                            u.is_approved
+                              ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
+                              : 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25'
+                          } ${togglingId === u.user_id ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:brightness-95'}`}
+                        >
+                          {u.is_approved ? <CheckCircle2 size={13} /> : <XCircle size={13} />}
+                          <span>{u.is_approved ? 'Approved' : 'Pending Approval'}</span>
+                        </button>
+                      </td>
+
+                      <td style={{ width: `${colWidths.actions}px` }} className="box-border text-center align-middle px-4 py-3">
+                        <div className="flex items-center justify-center gap-1.5">
+                          <HoverIconButton
+                            icon={Pencil}
+                            label="Edit Client Details"
+                            bg="rgba(37, 99, 235, 0.10)"
+                            hoverBg="rgba(37, 99, 235, 0.18)"
+                            color="#2563eb"
+                            borderColor="rgba(37, 99, 235, 0.28)"
+                            onClick={() => handleEditClick(u)}
+                          />
+                          <HoverIconButton
+                            icon={Key}
+                            label="Reset Password"
+                            bg="rgba(217, 119, 6, 0.11)"
+                            hoverBg="rgba(217, 119, 6, 0.20)"
+                            color="#d97706"
+                            borderColor="rgba(217, 119, 6, 0.28)"
+                            onClick={() => onResetPassword(u)}
+                          />
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </MobileTableView>
         </div>
 
         {/* Unified Standard Bottom Page Navigation */}
@@ -410,106 +367,55 @@ export default function PublicUsersTab({
 
       {/* Edit Public User Modal */}
       {editingUser && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(15, 23, 42, 0.65)',
-          backdropFilter: 'blur(5px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 1060,
-          padding: '1rem'
-        }}>
-          <div className="card" style={{
-            width: '100%',
-            maxWidth: '440px',
-            backgroundColor: 'var(--bg-surface)',
-            borderRadius: '16px',
-            boxShadow: '0 25px 60px -15px rgba(0, 0, 0, 0.35)',
-            border: '1px solid var(--border-light)',
-            padding: '1.5rem'
-          }}>
-            <h4 style={{ margin: '0 0 1rem 0', fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+        <div className="crm-saas-modal-backdrop z-[1060]">
+          <div className="crm-saas-modal w-full max-w-[440px] p-6">
+            <h4 className="m-0 mb-4 text-[16px] font-bold text-ink">
               Edit Customer Info
             </h4>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginBottom: '1.25rem' }}>
+            <div className="flex flex-col gap-4 mb-5">
               <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '0.35rem', color: 'var(--text-primary)' }}>
+                <label className="block text-[12px] font-semibold mb-1.5 text-ink">
                   Customer Name *
                 </label>
                 <input
                   type="text"
                   value={editForm.emp_name}
                   onChange={e => setEditForm(prev => ({ ...prev, emp_name: e.target.value }))}
-                  style={{
-                    width: '100%',
-                    padding: '0.5rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light)',
-                    backgroundColor: 'var(--bg-surface)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.85rem'
-                  }}
+                  className="crm-saas-input w-full px-3 py-2 text-[13px] text-ink bg-surface outline-none"
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '0.35rem', color: 'var(--text-primary)' }}>
+                <label className="block text-[12px] font-semibold mb-1.5 text-ink">
                   Mobile Number
                 </label>
                 <input
                   type="tel"
                   value={editForm.emp_mobile}
                   onChange={e => setEditForm(prev => ({ ...prev, emp_mobile: e.target.value }))}
-                  style={{
-                    width: '100%',
-                    padding: '0.5rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light)',
-                    backgroundColor: 'var(--bg-surface)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.85rem'
-                  }}
+                  className="crm-saas-input w-full px-3 py-2 text-[13px] text-ink bg-surface outline-none tabular-nums"
                 />
               </div>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+            <div className="flex justify-end gap-2.5">
               <button
                 type="button"
+                data-flat="true"
                 onClick={() => setEditingUser(null)}
-                style={{
-                  padding: '0.5rem 1rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-light)',
-                  backgroundColor: 'transparent',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.8rem',
-                  fontWeight: 600,
-                  cursor: 'pointer'
-                }}
+                className="crm-saas-btn-secondary px-4 py-2 text-[12.5px] cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
+                data-flat="true"
                 disabled={savingEdit}
                 onClick={handleSaveEdit}
-                style={{
-                  padding: '0.5rem 1.25rem',
-                  borderRadius: '8px',
-                  border: 'none',
-                  backgroundColor: 'var(--primary-color, #2563eb)',
-                  color: '#ffffff',
-                  fontSize: '0.8rem',
-                  fontWeight: 600,
-                  cursor: savingEdit ? 'not-allowed' : 'pointer'
-                }}
+                className={`crm-saas-btn-primary px-5 py-2 border-0 text-[var(--crm-theme-on-accent,#ffffff)] text-[12.5px] ${
+                  savingEdit ? 'cursor-not-allowed opacity-65' : 'cursor-pointer'
+                }`}
               >
                 {savingEdit ? 'Saving...' : 'Save Changes'}
               </button>

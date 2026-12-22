@@ -76,7 +76,7 @@ test('an entirely unsupported road match uses the GPS trace without altering its
   const trip = forward.slice(0, 10);
   const result = await geometry.snapRouteSegmentsToRoad(trip, { rejectUnsupportedDetours: true });
   assert.equal(result.hasSnappedRoad, false);
-  assert.deepEqual(JSON.parse(JSON.stringify(result.polyline)), trip.map(point => ({ ...point, isSnapped: false })));
+  assert.deepEqual(JSON.parse(JSON.stringify(result.polyline)), trip.map(point => ({ ...point, isSnapped: false, isBlindGap: false })));
 });
 
 test('displaced 15–25m zero-speed network fixes cannot pull a sharp moving GPS trace off the road', async () => {
@@ -166,4 +166,68 @@ test('daily server action keeps legacy default and passes the explicit Field For
   assert.deepEqual(Object.keys(guarded).sort(), Object.keys(legacy).sort());
   assert.equal(guarded.totalKm, legacy.totalKm);
   assert.equal(guarded.date, '2026-11-13');
+});
+
+test('tracked-only distance excludes straight-line gaps, keeps real fast travel and legacy totals', async () => {
+  const { geometry } = fixture({ fail: true });
+  const trip = points([0, 3.9, 24, 27.9]);
+  trip[2].time = new Date(Date.parse(trip[1].time) + 420000).toISOString();
+  trip[3].time = new Date(Date.parse(trip[2].time) + 15000).toISOString();
+  const old = await geometry.snapRouteSegmentsToRoad(trip);
+  const data = await geometry.snapRouteSegmentsToRoad(trip, { rejectUnsupportedDetours: true, trackedOnly: true });
+  assert.ok(data.trackedRoadMeters > 740 && data.trackedRoadMeters < 760);
+  assert.ok(data.offlineGapMeters > 1900);
+  assert.equal(data.totalDistanceMeters, data.trackedRoadMeters);
+  assert.equal(old.totalDistanceMeters, data.totalDistanceMeters + data.offlineGapMeters);
+  assert.equal(data.polyline.filter(p => p.isBlindGap).length, 1);
+});
+
+test('distinguishes stationary heartbeats, GPS silence, off-duty breaks and short impossible jumps', async () => {
+  const { geometry } = fixture();
+  const snap = track => geometry.snapRouteSegmentsToRoad(track, { trackedOnly: true });
+  const stay = points([0, 0, 0, 0]).map((p, i) => ({ ...p, speed: 0,
+    time: new Date(Date.parse(p.time) + i * 165000).toISOString() }));
+  const continuous = await snap(stay);
+  assert.equal(continuous.polyline.some(p => p.isBlindGap), false);
+  const missing = await snap([stay[0], stay[3]]);
+  assert.equal(missing.polyline[1].isBlindGap, true);
+  assert.equal(missing.totalDistanceMeters, 0);
+  const [a, b] = points([0, 1]);
+  const offDuty = await snap([{ ...a, sessionIndex: 0 }, { ...b, sessionIndex: 1 }]);
+  assert.equal(offDuty.polyline[1].offDutyBreak, true);
+  assert.equal(offDuty.offlineGapMeters, 0);
+  assert.equal(offDuty.totalDistanceMeters, 0);
+  const jump = await snap([a, { ...b, lng: a.lng + 0.0005, time: new Date(Date.parse(a.time) + 500).toISOString() }]);
+  assert.equal(jump.polyline[1].suspectJump, true);
+  assert.equal(jump.totalDistanceMeters, 0);
+  assert.equal(jump.offlineGapMeters, 0);
+});
+
+test('repeated fixes keep the quiet interval separate from the following one-second jump', async () => {
+  const trace = points([0, 1, 1, 1.45]).map((p, i) => ({
+    ...p, speed: i ? 0 : 15,
+    time: new Date(Date.parse('2026-12-21T10:36:30+05:30') + [0, 22, 238, 239][i] * 1000).toISOString(),
+  }));
+  for (const fail of [false, true]) {
+    const { geometry } = fixture({ fail });
+    const result = await geometry.snapRouteSegmentsToRoad(trace, { trackedOnly: true, rejectUnsupportedDetours: true });
+    assert.deepEqual(Array.from(result.intervals, e => [e.type, Date.parse(e.endTime) - Date.parse(e.startTime)]),
+      [['travel', 22000], ['low_movement', 216000], ['gps_jump', 1000]]);
+    assert.deepEqual(Array.from(result.polyline, p => Date.parse(p.time)), trace.map(p => Date.parse(p.time)));
+    assert.ok(result.trackedRoadMeters > 95 && result.trackedRoadMeters < 98);
+  }
+});
+
+test('stationary drift adds no mileage while sustained walking remains tracked', async () => {
+  const { geometry } = fixture();
+  const replay = (meters, speed, seconds) => geometry.snapRouteSegmentsToRoad(
+    points(meters.map(m => m / 96.3)).map((p, i) => ({ ...p, speed, accuracy_meters: 10,
+      time: new Date(Date.parse(forward[0].time) + i * seconds * 1000).toISOString() })),
+    { trackedOnly: true, rejectUnsupportedDetours: true });
+  const still = await replay(Array.from({ length: 12 }, (_, i) => i % 2 ? 20 : -20), 0, 60);
+  assert.equal(still.trackedRoadMeters, 0);
+  assert.deepEqual(Array.from(still.intervals, e => e.type), ['stoppage']);
+  const walk = await replay(Array.from({ length: 31 }, (_, i) => i * 10), 3.6, 10);
+  assert.ok(Math.abs(walk.trackedRoadMeters - 300) < 1);
+  assert.deepEqual(Array.from(walk.intervals, e => e.type), ['travel']);
 });

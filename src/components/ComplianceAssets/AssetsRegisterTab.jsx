@@ -65,19 +65,13 @@ const ASSET_MIN_WIDTHS = {
   actions: 95,
 };
 
-const inputStyle = {
-  width: '100%',
-  padding: '7px 10px',
-  borderRadius: 8,
-  border: '1px solid var(--spc-view-border, #cbd5e1)',
-  fontSize: 13,
-  background: 'var(--spc-view-surface, #fff)',
-  color: 'var(--spc-view-ink, #0f172a)',
-};
+const inputClass =
+  'px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] text-[13px] bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 placeholder:text-[var(--spc-view-muted,#94a3b8)]';
+const fullInputClass = `w-full ${inputClass}`;
 
 const statusPill = (st) => {
   const c = getAssetStatusMeta(st);
-  return { padding: '2px 8px', borderRadius: 99, fontSize: 10, fontWeight: 700, background: c.bg, color: c.color };
+  return { background: c.bg, color: c.color };
 };
 
 function toISTDateInput(val) {
@@ -436,22 +430,22 @@ export default function AssetsRegisterTab({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 16 }}>
+    <div className="flex flex-col gap-4">
+      <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
         {lastCreatedAsset?.asset_tag && (
-          <div style={{ marginBottom: 12, padding: '10px 14px', borderRadius: 10, background: '#ecfdf5', border: '1px solid #86efac', color: '#166534', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-            <div style={{ fontSize: 12 }}>
+          <div className="mb-4 px-4 py-3 rounded-xl bg-emerald-50 border border-solid border-emerald-200 text-emerald-900 flex justify-between items-center flex-wrap gap-2.5 shadow-sm">
+            <div className="text-xs">
               <strong>Asset Submitted!</strong> Generated Tag ID:{' '}
-              <span style={{ fontWeight: 900, fontSize: 13, background: '#dcfce7', padding: '2px 8px', borderRadius: 6, border: '1px solid #4ade80' }}>
+              <span className="font-extrabold text-[13px] bg-emerald-100 px-2.5 py-0.5 rounded-lg border border-solid border-emerald-300 font-mono">
                 {lastCreatedAsset.asset_tag}
               </span>{' '}
               · {lastCreatedAsset.asset_name} ({branchLabel(lastCreatedAsset.branch_name, branches)})
             </div>
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <div className="flex gap-2 items-center">
               <button
                 type="button"
                 onClick={() => onOpenQr(lastCreatedAsset)}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: 7, border: '1px solid #0f766e', background: '#fff', color: '#0f766e', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-solid border-teal-200 bg-white hover:bg-teal-50 text-teal-800 text-[11px] font-semibold cursor-pointer transition-colors"
               >
                 <QrCode size={12} /> Print QR Tag
               </button>
@@ -459,25 +453,29 @@ export default function AssetsRegisterTab({
                 type="button"
                 onClick={() => setLastCreatedAsset(null)}
                 title="Dismiss"
-                style={{ background: 'none', border: 'none', color: '#166534', cursor: 'pointer', padding: 2 }}
+                className="w-6 h-6 rounded-md inline-flex items-center justify-center bg-transparent hover:bg-emerald-100 border-0 text-emerald-800 cursor-pointer"
               >
                 <X size={14} />
               </button>
             </div>
           </div>
         )}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Laptop size={18} color="#2563eb" />
-            <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>Company Assets & Equipment Register ({filtered.length})</h3>
+        <div className="flex justify-between items-center pb-4 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)] flex-wrap gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 inline-flex items-center justify-center shrink-0">
+              <Laptop size={18} />
+            </span>
+            <h3 className="m-0 text-[15px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">
+              Company Assets & Equipment Register ({filtered.length})
+            </h3>
           </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search tag, serial, assignee..." style={{ ...inputStyle, width: 190 }} />
-            <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} style={{ ...inputStyle, width: 160 }}>
+          <div className="flex gap-2 flex-wrap items-center">
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search tag, serial, assignee..." className={`${inputClass} w-[205px]`} />
+            <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className={`${inputClass} w-[165px]`}>
               <option value="ALL">All Categories</option>
               {categoryOptions.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ ...inputStyle, width: 155 }}>
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={`${inputClass} w-[160px]`}>
               <option value="ALL">All Statuses</option>
               {exitAlertByAssetId.size > 0 && (
                 <option value="EXIT_CLEARANCE">Exit Recovery Due ({exitAlertByAssetId.size})</option>
@@ -486,7 +484,7 @@ export default function AssetsRegisterTab({
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}
             </select>
-            <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} title="Sort Assets" style={{ ...inputStyle, width: 145 }}>
+            <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} title="Sort Assets" className={`${inputClass} w-[150px]`}>
               <option value="tag_desc">Asset Tag ↓</option>
               <option value="updated_desc">Recently Updated ↓</option>
             </select>
@@ -497,7 +495,7 @@ export default function AssetsRegisterTab({
                   await exportCompanyAssetsExcel({ assets: filtered });
                   onToast(`Exported ${filtered.length} Asset row(s) to Excel.`, 'success');
                 }}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '8px 12px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', background: 'transparent', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] text-xs font-semibold cursor-pointer transition-colors"
               >
                 <Download size={14} /> Export Excel
               </button>
@@ -506,7 +504,7 @@ export default function AssetsRegisterTab({
               <button
                 type="button"
                 onClick={onOpenImport}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '8px 12px', borderRadius: 8, border: '1px solid #0f766e', background: '#f0fdfa', color: '#0f766e', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold cursor-pointer transition-colors"
               >
                 <Upload size={14} /> Import Excel
               </button>
@@ -515,13 +513,17 @@ export default function AssetsRegisterTab({
               <button
                 type="button"
                 onClick={() => setDraftsOpen(true)}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '8px 12px', borderRadius: 8, border: '1px solid #cbd5e1', background: drafts.length > 0 ? '#fffbeb' : 'transparent', color: drafts.length > 0 ? '#92400e' : 'inherit', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-solid text-xs font-semibold cursor-pointer transition-colors ${
+                  drafts.length > 0
+                    ? 'border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800'
+                    : 'border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)]'
+                }`}
               >
                 <FileText size={14} /> Saved Drafts ({drafts.length})
               </button>
             )}
             {canWrite && (
-              <button type="button" onClick={openNew} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 8, border: 'none', background: '#2563eb', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+              <button type="button" onClick={openNew} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-0 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors">
                 <Plus size={14} /> Register Asset
               </button>
             )}
@@ -530,49 +532,49 @@ export default function AssetsRegisterTab({
         </div>
 
         {filtered.length === 0 ? (
-          <div style={{ padding: 28, textAlign: 'center', color: 'var(--spc-view-muted, #64748b)', fontSize: 13 }}>
+          <div className="p-10 text-center rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 text-[var(--spc-view-muted,#64748b)] text-[13px]">
             No company assets registered yet.
           </div>
         ) : (
-          <div style={{ border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10, overflow: 'hidden' }}>
-            <div style={registerView.props.view === 'tiles' ? { overflow: 'visible' } : { overflow: 'auto', maxHeight: 'calc(100vh - 330px)', minHeight: 200 }}>
+          <div className="border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl overflow-hidden">
+            <div className={registerView.props.view === 'tiles' ? 'overflow-visible' : 'overflow-auto max-h-[calc(100vh-330px)] min-h-[200px]'}>
               <MobileTableView {...registerView.props}>
-              <table data-column-resize-managed="true" style={{ tableLayout: 'fixed', width: '100%', minWidth: totalTableMinWidth, borderCollapse: 'collapse', fontSize: 12 }}>
+              <table data-column-resize-managed="true" className="table-fixed w-full border-collapse text-xs" style={{ minWidth: totalTableMinWidth }}>
                 <thead>
-                  <tr style={{ textAlign: 'left', color: 'var(--spc-view-muted, #64748b)' }}>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.tag_name, minWidth: ASSET_MIN_WIDTHS.tag_name }}>
+                  <tr className="bg-[var(--spc-view-raised,#f8fafc)] text-left text-[11px] font-semibold uppercase tracking-wider text-[var(--spc-view-muted,#64748b)]">
+                    <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: colWidths.tag_name, minWidth: ASSET_MIN_WIDTHS.tag_name }}>
                       Asset Tag &amp; Name
                       <ColumnResizer colKey="tag_name" isResizing={resizingCol === 'tag_name'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.serial, minWidth: ASSET_MIN_WIDTHS.serial }}>
+                    <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: colWidths.serial, minWidth: ASSET_MIN_WIDTHS.serial }}>
                       Serial / IMEI / Reg
                       <ColumnResizer colKey="serial" isResizing={resizingCol === 'serial'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.branch, minWidth: ASSET_MIN_WIDTHS.branch }}>
+                    <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: colWidths.branch, minWidth: ASSET_MIN_WIDTHS.branch }}>
                       Branch
                       <ColumnResizer colKey="branch" isResizing={resizingCol === 'branch'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', textAlign: 'right', width: colWidths.cost, minWidth: ASSET_MIN_WIDTHS.cost }}>
+                    <th className="px-3 py-2.5 text-right" style={{ ...STICKY_TH_BASE_STYLE, width: colWidths.cost, minWidth: ASSET_MIN_WIDTHS.cost }}>
                       Cost / Value
                       <ColumnResizer colKey="cost" isResizing={resizingCol === 'cost'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.warranty, minWidth: ASSET_MIN_WIDTHS.warranty }}>
+                    <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: colWidths.warranty, minWidth: ASSET_MIN_WIDTHS.warranty }}>
                       Warranty / Due
                       <ColumnResizer colKey="warranty" isResizing={resizingCol === 'warranty'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.holder, minWidth: ASSET_MIN_WIDTHS.holder }}>
+                    <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: colWidths.holder, minWidth: ASSET_MIN_WIDTHS.holder }}>
                       Current Holder
                       <ColumnResizer colKey="holder" isResizing={resizingCol === 'holder'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', width: colWidths.updated, minWidth: ASSET_MIN_WIDTHS.updated }}>
+                    <th className="px-3 py-2.5" style={{ ...STICKY_TH_BASE_STYLE, width: colWidths.updated, minWidth: ASSET_MIN_WIDTHS.updated }}>
                       Updated By &amp; Time (IST)
                       <ColumnResizer colKey="updated" isResizing={resizingCol === 'updated'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', textAlign: 'center', width: colWidths.status, minWidth: ASSET_MIN_WIDTHS.status }}>
+                    <th className="px-3 py-2.5 text-center" style={{ ...STICKY_TH_BASE_STYLE, width: colWidths.status, minWidth: ASSET_MIN_WIDTHS.status }}>
                       Status
                       <ColumnResizer colKey="status" isResizing={resizingCol === 'status'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
                     </th>
-                    <th style={{ ...STICKY_TH_BASE_STYLE, padding: '9px 10px', textAlign: 'right', minWidth: ASSET_MIN_WIDTHS.actions }}>
+                    <th className="px-3 py-2.5 text-right" style={{ ...STICKY_TH_BASE_STYLE, minWidth: ASSET_MIN_WIDTHS.actions }}>
                       Actions
                     </th>
                   </tr>
@@ -585,10 +587,10 @@ export default function AssetsRegisterTab({
                   const actualPrefix = extractAutoAstPrefix(a.asset_tag);
                   const hasBranchPrefixMismatch = Boolean(actualPrefix && expectedPrefix && actualPrefix !== expectedPrefix);
                   return (
-                  <tr key={a.id} style={{ borderBottom: '1px solid var(--spc-view-border, #e2e8f0)' }}>
-                    <td style={{ padding: '9px 10px' }}>
-                      <div style={{ fontWeight: 800, color: '#2563eb' }}>{a.asset_tag} <span style={{ color: 'var(--spc-view-ink, #0f172a)', fontWeight: 700 }}>· {a.asset_name}</span></div>
-                      <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)' }}>{a.asset_category} · {a.brand_model || '—'}</div>
+                  <tr key={a.id} className="border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)] hover:bg-[var(--spc-view-info-bg,#f8fafc)] transition-colors">
+                    <td className="px-3 py-2.5">
+                      <div className="font-bold text-indigo-600 font-mono text-xs">{a.asset_tag} <span className="font-sans text-[var(--spc-view-text,#0f172a)] font-semibold">· {a.asset_name}</span></div>
+                      <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-0.5">{a.asset_category} · {a.brand_model || '—'}</div>
                       {hasBranchPrefixMismatch && canWrite && (
                         <button
                           type="button"
@@ -604,22 +606,22 @@ export default function AssetsRegisterTab({
                               custom_fields_rows: customFieldsObjToRows(a.custom_fields_json),
                             });
                           }}
-                          style={{ marginTop: 4, display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 7px', borderRadius: 6, border: '1px solid #f59e0b', background: '#fffbeb', color: '#92400e', fontSize: 10, fontWeight: 700, cursor: 'pointer' }}
+                          className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-solid border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-[10px] font-semibold cursor-pointer transition-colors"
                         >
                           Branch ID Mismatch ({actualPrefix.replace(/-AST-$/, '')} ≠ {expectedPrefix.replace(/-AST-$/, '')}) · Fix ID
                         </button>
                       )}
                       {a.custom_fields_json && Object.keys(a.custom_fields_json).length > 0 && (
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
+                        <div className="flex flex-wrap gap-1 mt-1.5">
                           {Object.entries(a.custom_fields_json).slice(0, 3).map(([ck, cv]) => (
-                            <span key={ck} style={{ fontSize: 10, padding: '1px 6px', borderRadius: 5, background: '#f1f5f9', border: '1px solid #e2e8f0', color: '#334155' }}>
+                            <span key={ck} className="text-[10px] px-1.5 py-0.5 rounded-md bg-[var(--spc-view-raised,#f1f5f9)] border border-solid border-[var(--spc-view-border,#e2e8f0)] text-[var(--spc-view-muted,#334155)]">
                               <strong>{ck}:</strong> {cv}
                             </span>
                           ))}
                           {Object.keys(a.custom_fields_json).length > 3 && (
                             <span
                               title={Object.entries(a.custom_fields_json).map(([k, v]) => `${k}: ${v}`).join('\n')}
-                              style={{ fontSize: 10, padding: '1px 6px', borderRadius: 5, background: '#eef2ff', color: '#3730a3', fontWeight: 700 }}
+                              className="text-[10px] px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 font-semibold"
                             >
                               +{Object.keys(a.custom_fields_json).length - 3} more
                             </span>
@@ -627,73 +629,73 @@ export default function AssetsRegisterTab({
                         </div>
                       )}
                     </td>
-                    <td style={{ padding: '9px 10px', fontSize: 11 }}>{a.serial_or_imei || a.registration_no || '—'}</td>
-                    <td style={{ padding: '9px 10px' }}>{branchLabel(a.branch_name, branches)}</td>
-                    <td style={{ padding: '9px 10px', textAlign: 'right' }}>
-                      <div style={{ fontWeight: 700 }}>{formatINR(a.purchase_cost)}</div>
+                    <td className="px-3 py-2.5 text-[11px] font-mono text-[var(--spc-view-muted,#475569)]">{a.serial_or_imei || a.registration_no || '—'}</td>
+                    <td className="px-3 py-2.5 font-medium">{branchLabel(a.branch_name, branches)}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">
+                      <div className="font-semibold text-[var(--spc-view-text,#0f172a)]">{formatINR(a.purchase_cost)}</div>
                       {Number(a.current_value ?? a.purchase_cost ?? 0) !== Number(a.purchase_cost || 0) && (
-                        <div style={{ fontSize: 10, color: '#64748b' }}>Val: {formatINR(a.current_value)}</div>
+                        <div className="text-[10px] text-[var(--spc-view-muted,#64748b)]">Val: {formatINR(a.current_value)}</div>
                       )}
                     </td>
-                    <td style={{ padding: '9px 10px', fontSize: 11 }}>
+                    <td className="px-3 py-2.5 text-[11px] tabular-nums">
                       {!hasAnyDate ? (
-                        <span style={{ color: '#64748b' }}>—</span>
+                        <span className="text-[var(--spc-view-muted,#94a3b8)]">—</span>
                       ) : (
                         <>
                           {(catProf.showWarranty || a.warranty_expiry) && a.warranty_expiry && (
                             <div>Warr: {formatISTDate(a.warranty_expiry)}</div>
                           )}
-                          {a.insurance_expiry && <div style={{ color: '#4f46e5' }}>Ins: {formatISTDate(a.insurance_expiry)}</div>}
+                          {a.insurance_expiry && <div className="text-indigo-600">Ins: {formatISTDate(a.insurance_expiry)}</div>}
                           {a.next_service_due && (
-                            <div style={{ color: '#b45309' }}>
+                            <div className="text-amber-700">
                               {a.asset_category === 'Corporate SIM Card' ? 'Plan Due' : 'Svc'}: {formatISTDate(a.next_service_due)}
                             </div>
                           )}
                         </>
                       )}
                     </td>
-                    <td style={{ padding: '9px 10px' }}>
+                    <td className="px-3 py-2.5">
                       {a.assigned_emp_name ? (
                         <div>
-                          <div style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <div className="font-semibold text-[var(--spc-view-text,#0f172a)] flex items-center gap-1.5 flex-wrap">
                             <span>{formatHolderDashId(a.assigned_emp_name, a.assigned_emp_code)}</span>
                             {exitAlertByAssetId.get(a.id) && (
-                              <span style={{ fontSize: 9, fontWeight: 800, padding: '1px 6px', borderRadius: 99, background: '#dc2626', color: '#fff' }}>
+                              <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-red-600 text-white">
                                 Recovery Due · {exitAlertByAssetId.get(a.id)?.emp_status || 'Inactive'}
                               </span>
                             )}
                           </div>
                           {a.assigned_at && (
-                            <div style={{ fontSize: 10, color: '#475569' }}>
+                            <div className="text-[10px] text-[var(--spc-view-muted,#475569)] mt-0.5 tabular-nums">
                               Issued: {formatISTDate(a.assigned_at)}
                             </div>
                           )}
-                          <div style={{ fontSize: 10, color: a.acknowledged_at ? '#15803d' : '#b45309' }}>
+                          <div className={`text-[10px] font-medium ${a.acknowledged_at ? 'text-emerald-700' : 'text-amber-700'}`}>
                             {a.acknowledged_at ? `Acknowledged (${formatISTDate(a.acknowledged_at)})` : 'Ack Pending'}
                           </div>
                         </div>
                       ) : (
-                        <span style={{ color: '#64748b' }}>Company Pool</span>
+                        <span className="text-[var(--spc-view-muted,#64748b)]">Company Pool</span>
                       )}
                     </td>
-                    <td style={{ padding: '9px 10px', fontSize: 11 }}>
-                      <div style={{ fontWeight: 600 }}>{a.updated_by_name || a.created_by_name || 'Admin'}</div>
-                      <div style={{ fontSize: 10, color: '#64748b', whiteSpace: 'nowrap' }}>{formatISTDateTime(a.updated_at || a.created_at)}</div>
+                    <td className="px-3 py-2.5 text-[11px]">
+                      <div className="font-semibold text-[var(--spc-view-text,#0f172a)]">{a.updated_by_name || a.created_by_name || 'Admin'}</div>
+                      <div className="text-[10px] text-[var(--spc-view-muted,#64748b)] whitespace-nowrap tabular-nums">{formatISTDateTime(a.updated_at || a.created_at)}</div>
                     </td>
-                    <td style={{ padding: '9px 10px', textAlign: 'center' }}>
-                      <span style={statusPill(a.status)}>{getAssetStatusMeta(a.status).shortLabel}</span>
+                    <td className="px-3 py-2.5 text-center">
+                      <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap" style={statusPill(a.status)}>{getAssetStatusMeta(a.status).shortLabel}</span>
                     </td>
-                    <td style={{ padding: '9px 10px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    <td className="px-3 py-2.5 text-right whitespace-nowrap">
                       {a.invoice_doc_path && (
-                        <button type="button" onClick={() => handleOpenInvoice(a.invoice_doc_path)} title="View Purchase Invoice" style={{ padding: '4px 7px', borderRadius: 6, border: '1px solid #cbd5e1', background: 'transparent', cursor: 'pointer', marginRight: 4 }}>
+                        <button type="button" onClick={() => handleOpenInvoice(a.invoice_doc_path)} title="View Purchase Invoice" className="px-2 py-1 rounded-lg border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] cursor-pointer mr-1 transition-colors">
                           <ExternalLink size={12} />
                         </button>
                       )}
-                      <button type="button" onClick={() => onOpenQr(a)} title="Print QR Sticker & Handover Receipt" style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid #0f766e', background: '#f0fdfa', color: '#0f766e', cursor: 'pointer', marginRight: 4 }}>
+                      <button type="button" onClick={() => onOpenQr(a)} title="Print QR Sticker & Handover Receipt" className="px-2 py-1 rounded-lg border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 cursor-pointer mr-1 transition-colors">
                         <QrCode size={12} />
                       </button>
                       {onOpenHistory && (
-                        <button type="button" onClick={() => onOpenHistory(a)} title="Assigned / Custody History (Kisko-Kisko Issue Hua)" style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid #4f46e5', background: '#eef2ff', color: '#3730a3', cursor: 'pointer', marginRight: 4 }}>
+                        <button type="button" onClick={() => onOpenHistory(a)} title="Assigned / Custody History (Kisko-Kisko Issue Hua)" className="px-2 py-1 rounded-lg border border-solid border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 cursor-pointer mr-1 transition-colors">
                           <History size={12} />
                         </button>
                       )}
@@ -714,7 +716,7 @@ export default function AssetsRegisterTab({
                               });
                             }}
                             title="Edit Asset"
-                            style={{ padding: '4px 7px', borderRadius: 6, border: '1px solid #cbd5e1', background: 'transparent', cursor: 'pointer', marginRight: a.status !== 'ASSIGNED' ? 4 : 0 }}
+                            className={`px-2 py-1 rounded-lg border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] cursor-pointer transition-colors ${a.status !== 'ASSIGNED' ? 'mr-1' : 'mr-0'}`}
                           >
                             <Edit3 size={12} />
                           </button>
@@ -732,7 +734,7 @@ export default function AssetsRegisterTab({
                                   onToast(res.error || 'Could not archive asset.', 'error');
                                 }
                               }}
-                              style={{ padding: '4px 7px', borderRadius: 6, border: '1px solid #fecaca', background: '#fef2f2', color: '#b91c1c', cursor: 'pointer' }}
+                              className="px-2 py-1 rounded-lg border border-solid border-red-200 bg-red-50 hover:bg-red-100 text-red-700 cursor-pointer transition-colors"
                             >
                               <Trash2 size={12} />
                             </button>
@@ -747,50 +749,52 @@ export default function AssetsRegisterTab({
               </table>
               </MobileTableView>
             </div>
-            <StandardTablePagination
-              currentPage={currentPage}
-              totalRecords={totalRecords}
-              pageSize={pageSize}
-              onPageChange={onPageChange}
-              onPageSizeChange={onPageSizeChange}
-            />
+            <div className="border-0 border-t border-solid border-[var(--spc-view-border,#e2e8f0)] px-3 py-1">
+              <StandardTablePagination
+                currentPage={currentPage}
+                totalRecords={totalRecords}
+                pageSize={pageSize}
+                onPageChange={onPageChange}
+                onPageSizeChange={onPageSizeChange}
+              />
+            </div>
           </div>
         )}
       </div>
 
       {/* Register / Edit Asset Modal */}
       {modalAsset && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <form onSubmit={handleSave} style={{ background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)', borderRadius: 14, width: '100%', maxWidth: 700, maxHeight: '90vh', overflowY: 'auto', padding: 20 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>{modalAsset.id ? `Edit Asset — ${modalAsset.asset_tag}` : 'Register New Company Asset'}</h3>
-              <button type="button" onClick={() => setModalAsset(null)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
+        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px] z-[1000] flex items-center justify-center p-4">
+          <form onSubmit={handleSave} className="bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl shadow-2xl w-full max-w-[740px] max-h-[90vh] overflow-y-auto p-6">
+            <div className="flex justify-between items-center pb-3.5 mb-3.5 border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)]">
+              <h3 className="m-0 text-base font-extrabold tracking-tight">{modalAsset.id ? `Edit Asset — ${modalAsset.asset_tag}` : 'Register New Company Asset'}</h3>
+              <button type="button" onClick={() => setModalAsset(null)} className="w-8 h-8 rounded-lg inline-flex items-center justify-center bg-transparent hover:bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#64748b)] border-0 cursor-pointer"><X size={18} /></button>
             </div>
-            <div style={{ marginBottom: 12, padding: '6px 10px', borderRadius: 8, background: '#eef2ff', border: '1px solid #c7d2fe', color: '#3730a3', fontSize: 11, fontWeight: 600 }}>
+            <div className="mb-3.5 px-3 py-2 rounded-xl bg-indigo-50/80 border border-solid border-indigo-200 text-indigo-800 text-xs font-semibold">
               {formProfile.badge}
             </div>
             {!modalAsset.id && lastCreatedAsset?.asset_tag && (
-              <div style={{ marginBottom: 10, padding: '7px 10px', borderRadius: 8, background: '#ecfdf5', border: '1px solid #86efac', color: '#166534', fontSize: 11, fontWeight: 700, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span>Last Submitted ID: {lastCreatedAsset.asset_tag} ({lastCreatedAsset.asset_name})</span>
-                <button type="button" onClick={() => onOpenQr(lastCreatedAsset)} style={{ padding: '2px 8px', borderRadius: 6, border: '1px solid #0f766e', background: '#fff', color: '#0f766e', fontSize: 10, fontWeight: 700, cursor: 'pointer' }}>QR Tag</button>
+              <div className="mb-3.5 px-3 py-2 rounded-xl bg-emerald-50 border border-solid border-emerald-200 text-emerald-800 text-xs font-semibold flex justify-between items-center">
+                <span>Last Submitted ID: <strong>{lastCreatedAsset.asset_tag}</strong> ({lastCreatedAsset.asset_name})</span>
+                <button type="button" onClick={() => onOpenQr(lastCreatedAsset)} className="px-2.5 py-1 rounded-lg border border-solid border-teal-200 bg-white hover:bg-teal-50 text-teal-800 text-[11px] font-semibold cursor-pointer">QR Tag</button>
               </div>
             )}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, marginBottom: 12 }}>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3.5 mb-4">
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Category</label>
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Category</label>
                 <CategorySearchPicker
                   categories={categoryOptions}
                   value={modalAsset.asset_category || ''}
                   canWrite={canWrite}
-                  accentColor="#2563eb"
+                  accentColor="#4f46e5"
                   placeholder="Search asset category (e.g. Keyboard, Laptop)..."
                   onChange={(cat) => setModalAsset((p) => ({ ...p, asset_category: cat }))}
                   onCreateCategory={handleCreateCategory}
                 />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>{formProfile.nameLabel}</label>
-                <input required value={modalAsset.asset_name} onChange={(e) => setModalAsset((p) => ({ ...p, asset_name: e.target.value }))} placeholder={formProfile.namePlaceholder} style={inputStyle} />
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">{formProfile.nameLabel}</label>
+                <input required value={modalAsset.asset_name} onChange={(e) => setModalAsset((p) => ({ ...p, asset_name: e.target.value }))} placeholder={formProfile.namePlaceholder} className={fullInputClass} />
               </div>
               {modalAsset.id && (() => {
                 const expectedBranchPrefix = resolveExpectedBranchTagPrefix(modalAsset.branch_name, branches);
@@ -800,13 +804,13 @@ export default function AssetsRegisterTab({
                 const isAutoRegenerating = Boolean(modalAsset.regenerate_for_branch);
                 return (
                   <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginBottom: 2 }}>
-                      <label style={{ fontSize: 11, fontWeight: 700 }}>Asset Tag</label>
+                    <div className="flex justify-between items-center gap-1.5 mb-1">
+                      <label className="text-[11px] font-semibold text-[var(--spc-view-muted,#475569)]">Asset Tag</label>
                       {isPrefixMismatch && !isAutoRegenerating && (
                         <button
                           type="button"
                           onClick={() => setModalAsset((p) => ({ ...p, regenerate_for_branch: true, keep_existing_tag: false }))}
-                          style={{ padding: '1px 7px', borderRadius: 5, border: '1px solid #2563eb', background: '#eff6ff', color: '#1d4ed8', fontSize: 10, fontWeight: 700, cursor: 'pointer' }}
+                          className="px-2 py-0.5 rounded-md border border-solid border-indigo-200 bg-indigo-50 text-indigo-700 text-[10px] font-bold cursor-pointer"
                         >
                           Use {nextBranchPreviewTag}
                         </button>
@@ -817,13 +821,10 @@ export default function AssetsRegisterTab({
                       readOnly={isAutoRegenerating}
                       onChange={(e) => setModalAsset((p) => ({ ...p, asset_tag: e.target.value.toUpperCase(), regenerate_for_branch: false, keep_existing_tag: true }))}
                       placeholder={`Auto for branch (${nextBranchPreviewTag})`}
-                      style={{
-                        ...inputStyle,
-                        ...(isAutoRegenerating ? { background: '#ecfdf5', borderColor: '#10b981', color: '#065f46', fontWeight: 700 } : {}),
-                      }}
+                      className={`${fullInputClass} ${isAutoRegenerating ? 'bg-emerald-50 border-emerald-500 text-emerald-800 font-bold' : ''}`}
                     />
                     {(isPrefixMismatch || isAutoRegenerating) && (
-                      <label style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 4, fontSize: 10, fontWeight: 700, color: isAutoRegenerating ? '#047857' : '#b45309', cursor: 'pointer' }}>
+                      <label className={`flex items-center gap-1.5 mt-1 text-[10px] font-semibold cursor-pointer ${isAutoRegenerating ? 'text-emerald-700' : 'text-amber-700'}`}>
                         <input
                           type="checkbox"
                           checked={isAutoRegenerating}
@@ -846,24 +847,24 @@ export default function AssetsRegisterTab({
               })()}
               {(formProfile.showBrand || Boolean(modalAsset.brand_model)) && (
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 700 }}>{formProfile.brandLabel}</label>
-                  <input value={modalAsset.brand_model || ''} onChange={(e) => setModalAsset((p) => ({ ...p, brand_model: e.target.value }))} placeholder={formProfile.brandPlaceholder} style={inputStyle} />
+                  <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">{formProfile.brandLabel}</label>
+                  <input value={modalAsset.brand_model || ''} onChange={(e) => setModalAsset((p) => ({ ...p, brand_model: e.target.value }))} placeholder={formProfile.brandPlaceholder} className={fullInputClass} />
                 </div>
               )}
               {(formProfile.showSerial || Boolean(modalAsset.serial_or_imei)) && (
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 700 }}>{formProfile.serialLabel}</label>
-                  <input value={modalAsset.serial_or_imei || ''} onChange={(e) => setModalAsset((p) => ({ ...p, serial_or_imei: e.target.value }))} placeholder={formProfile.serialPlaceholder} style={inputStyle} />
+                  <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">{formProfile.serialLabel}</label>
+                  <input value={modalAsset.serial_or_imei || ''} onChange={(e) => setModalAsset((p) => ({ ...p, serial_or_imei: e.target.value }))} placeholder={formProfile.serialPlaceholder} className={fullInputClass} />
                 </div>
               )}
               {(formProfile.showRegNo || Boolean(modalAsset.registration_no)) && (
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 700 }}>{formProfile.regLabel}</label>
-                  <input required={Boolean(formProfile.requireRegNo)} value={modalAsset.registration_no || ''} onChange={(e) => setModalAsset((p) => ({ ...p, registration_no: e.target.value.toUpperCase() }))} placeholder={formProfile.regPlaceholder} style={inputStyle} />
+                  <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">{formProfile.regLabel}</label>
+                  <input required={Boolean(formProfile.requireRegNo)} value={modalAsset.registration_no || ''} onChange={(e) => setModalAsset((p) => ({ ...p, registration_no: e.target.value.toUpperCase() }))} placeholder={formProfile.regPlaceholder} className={fullInputClass} />
                 </div>
               )}
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Branch</label>
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Branch</label>
                 <ComplianceBranch
                   branches={branches}
                   value={modalAsset.branch_name}
@@ -886,64 +887,64 @@ export default function AssetsRegisterTab({
               </div>
               {(formProfile.showLocation || Boolean(modalAsset.location_label)) && (
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 700 }}>{formProfile.locationLabel}</label>
-                  <input value={modalAsset.location_label || ''} onChange={(e) => setModalAsset((p) => ({ ...p, location_label: e.target.value }))} placeholder={formProfile.locationPlaceholder} style={inputStyle} />
+                  <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">{formProfile.locationLabel}</label>
+                  <input value={modalAsset.location_label || ''} onChange={(e) => setModalAsset((p) => ({ ...p, location_label: e.target.value }))} placeholder={formProfile.locationPlaceholder} className={fullInputClass} />
                 </div>
               )}
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Purchase / Activation Date</label>
-                <input type="date" value={modalAsset.purchase_date || ''} onChange={(e) => setModalAsset((p) => ({ ...p, purchase_date: e.target.value }))} style={inputStyle} />
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Purchase / Activation Date</label>
+                <input type="date" value={modalAsset.purchase_date || ''} onChange={(e) => setModalAsset((p) => ({ ...p, purchase_date: e.target.value }))} className={fullInputClass} />
               </div>
               {(formProfile.showVendorInvoice || Boolean(modalAsset.vendor_name || modalAsset.invoice_number)) && (
                 <>
                   <div>
-                    <label style={{ fontSize: 11, fontWeight: 700 }}>{formProfile.vendorLabel}</label>
-                    <input value={modalAsset.vendor_name || ''} onChange={(e) => setModalAsset((p) => ({ ...p, vendor_name: e.target.value }))} placeholder={formProfile.vendorPlaceholder} style={inputStyle} />
+                    <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">{formProfile.vendorLabel}</label>
+                    <input value={modalAsset.vendor_name || ''} onChange={(e) => setModalAsset((p) => ({ ...p, vendor_name: e.target.value }))} placeholder={formProfile.vendorPlaceholder} className={fullInputClass} />
                   </div>
                   <div>
-                    <label style={{ fontSize: 11, fontWeight: 700 }}>{formProfile.invoiceLabel}</label>
-                    <input value={modalAsset.invoice_number || ''} onChange={(e) => setModalAsset((p) => ({ ...p, invoice_number: e.target.value }))} style={inputStyle} />
+                    <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">{formProfile.invoiceLabel}</label>
+                    <input value={modalAsset.invoice_number || ''} onChange={(e) => setModalAsset((p) => ({ ...p, invoice_number: e.target.value }))} className={fullInputClass} />
                   </div>
                 </>
               )}
               {(formProfile.showCost || Number(modalAsset.purchase_cost || 0) > 0 || Number(modalAsset.current_value || 0) > 0) && (
                 <>
                   <div>
-                    <label style={{ fontSize: 11, fontWeight: 700 }}>{formProfile.costLabel}</label>
-                    <input type="number" min="0" value={modalAsset.purchase_cost || 0} onChange={(e) => setModalAsset((p) => ({ ...p, purchase_cost: Number(e.target.value || 0), current_value: p.id ? p.current_value : Number(e.target.value || 0) }))} style={inputStyle} />
+                    <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">{formProfile.costLabel}</label>
+                    <input type="number" min="0" value={modalAsset.purchase_cost || 0} onChange={(e) => setModalAsset((p) => ({ ...p, purchase_cost: Number(e.target.value || 0), current_value: p.id ? p.current_value : Number(e.target.value || 0) }))} className={fullInputClass} />
                   </div>
                   <div>
-                    <label style={{ fontSize: 11, fontWeight: 700 }}>{formProfile.valueLabel}</label>
-                    <input type="number" min="0" value={modalAsset.current_value ?? modalAsset.purchase_cost ?? 0} onChange={(e) => setModalAsset((p) => ({ ...p, current_value: Number(e.target.value || 0) }))} style={inputStyle} />
+                    <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">{formProfile.valueLabel}</label>
+                    <input type="number" min="0" value={modalAsset.current_value ?? modalAsset.purchase_cost ?? 0} onChange={(e) => setModalAsset((p) => ({ ...p, current_value: Number(e.target.value || 0) }))} className={fullInputClass} />
                   </div>
                 </>
               )}
               {(formProfile.showWarranty || Boolean(modalAsset.warranty_expiry)) && (
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 700 }}>{formProfile.warrantyLabel}</label>
-                  <input type="date" value={modalAsset.warranty_expiry || ''} onChange={(e) => setModalAsset((p) => ({ ...p, warranty_expiry: e.target.value }))} style={inputStyle} />
+                  <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">{formProfile.warrantyLabel}</label>
+                  <input type="date" value={modalAsset.warranty_expiry || ''} onChange={(e) => setModalAsset((p) => ({ ...p, warranty_expiry: e.target.value }))} className={fullInputClass} />
                 </div>
               )}
               {(formProfile.showInsurance || Boolean(modalAsset.insurance_expiry)) && (
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 700 }}>{formProfile.insuranceLabel}</label>
-                  <input type="date" value={modalAsset.insurance_expiry || ''} onChange={(e) => setModalAsset((p) => ({ ...p, insurance_expiry: e.target.value }))} style={inputStyle} />
+                  <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">{formProfile.insuranceLabel}</label>
+                  <input type="date" value={modalAsset.insurance_expiry || ''} onChange={(e) => setModalAsset((p) => ({ ...p, insurance_expiry: e.target.value }))} className={fullInputClass} />
                 </div>
               )}
               {(formProfile.showService || Boolean(modalAsset.next_service_due)) && (
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 700 }}>{formProfile.serviceLabel}</label>
-                  <input type="date" value={modalAsset.next_service_due || ''} onChange={(e) => setModalAsset((p) => ({ ...p, next_service_due: e.target.value }))} style={inputStyle} />
+                  <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">{formProfile.serviceLabel}</label>
+                  <input type="date" value={modalAsset.next_service_due || ''} onChange={(e) => setModalAsset((p) => ({ ...p, next_service_due: e.target.value }))} className={fullInputClass} />
                 </div>
               )}
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Condition</label>
-                <select value={modalAsset.condition_grade || 'GOOD'} onChange={(e) => setModalAsset((p) => ({ ...p, condition_grade: e.target.value }))} style={inputStyle}>
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Condition</label>
+                <select value={modalAsset.condition_grade || 'GOOD'} onChange={(e) => setModalAsset((p) => ({ ...p, condition_grade: e.target.value }))} className={fullInputClass}>
                   {['NEW', 'GOOD', 'FAIR', 'DAMAGED'].map((g) => <option key={g} value={g}>{g}</option>)}
                 </select>
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Asset Status</label>
+                <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Asset Status</label>
                 <select
                   value={modalAsset.status || 'AVAILABLE'}
                   onChange={(e) => {
@@ -955,7 +956,7 @@ export default function AssetsRegisterTab({
                         : { ...p, status: nextSt }
                     ));
                   }}
-                  style={inputStyle}
+                  className={fullInputClass}
                 >
                   {ASSET_STATUS_OPTIONS.filter((opt) => {
                     if (opt.value === 'ASSIGNED') {
@@ -970,9 +971,9 @@ export default function AssetsRegisterTab({
                   ))}
                 </select>
               </div>
-              <div style={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: Boolean(modalAsset.assigned_user_id || modalAsset.assigned_emp_code || modalAsset.assigned_email || modalAsset.assigned_emp_name) ? '1fr 190px' : '1fr', gap: 10, alignItems: 'end' }}>
+              <div className={`col-span-full grid gap-3 items-end ${Boolean(modalAsset.assigned_user_id || modalAsset.assigned_emp_code || modalAsset.assigned_email || modalAsset.assigned_emp_name) ? 'grid-cols-[1fr_195px]' : 'grid-cols-1'}`}>
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 700 }}>Assign to Employee by Emp ID / Name (Optional)</label>
+                  <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Assign to Employee by Emp ID / Name (Optional)</label>
                   <EmployeeSearchPicker
                     employees={employees}
                     userId={modalAsset.assigned_user_id || null}
@@ -1011,20 +1012,20 @@ export default function AssetsRegisterTab({
                 </div>
                 {Boolean(modalAsset.assigned_user_id || modalAsset.assigned_emp_code || modalAsset.assigned_email || modalAsset.assigned_emp_name) && (
                   <div>
-                    <label style={{ fontSize: 11, fontWeight: 700 }}>Issued / Handover Date</label>
+                    <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Issued / Handover Date</label>
                     <input
                       type="date"
                       value={toISTDateInput(modalAsset.assigned_at)}
                       onChange={(e) => setModalAsset((p) => ({ ...p, assigned_at: e.target.value }))}
-                      style={inputStyle}
+                      className={fullInputClass}
                     />
                   </div>
                 )}
               </div>
               {Boolean(modalAsset.assigned_user_id || modalAsset.assigned_emp_code || modalAsset.assigned_email || modalAsset.assigned_emp_name) && (
-                <div style={{ gridColumn: '1 / -1' }}>
-                  <label style={{ fontSize: 11, fontWeight: 700, display: 'block', marginBottom: 4 }}>Accessories Handed Over</label>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                <div className="col-span-full">
+                  <label className="text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] block mb-1.5">Accessories Handed Over</label>
+                  <div className="flex flex-wrap gap-1.5">
                     {(() => {
                       const currentAcc = Array.isArray(modalAsset.accessories_json) ? modalAsset.accessories_json : [];
                       const { ordered, recommended } = getPrioritizedAccessories(modalAsset.asset_category);
@@ -1044,16 +1045,13 @@ export default function AssetsRegisterTab({
                                 };
                               })
                             }
-                            style={{
-                              padding: '4px 9px',
-                              borderRadius: 99,
-                              fontSize: 11,
-                              fontWeight: checked || isRec ? 700 : 500,
-                              border: checked ? '1px solid #0f766e' : isRec ? '1px dashed #4f46e5' : '1px solid #cbd5e1',
-                              background: checked ? '#f0fdfa' : isRec ? '#eef2ff' : 'transparent',
-                              color: checked ? '#0f766e' : isRec ? '#3730a3' : 'inherit',
-                              cursor: 'pointer',
-                            }}
+                            className={`px-2.5 py-1 rounded-full text-[11px] cursor-pointer transition-colors ${
+                              checked
+                                ? 'font-bold border border-solid border-teal-500 bg-teal-50 text-teal-800'
+                                : isRec
+                                  ? 'font-semibold border border-dashed border-indigo-400 bg-indigo-50 text-indigo-700'
+                                  : 'font-medium border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-transparent text-[var(--spc-view-text,#334155)] hover:bg-[var(--spc-view-raised,#f8fafc)]'
+                            }`}
                           >
                             {checked ? '✓ ' : '+ '}{acc}
                           </button>
@@ -1065,11 +1063,11 @@ export default function AssetsRegisterTab({
               )}
             </div>
 
-            <div style={{ marginBottom: 12, padding: 10, borderRadius: 10, border: '1px solid var(--spc-view-border, #e2e8f0)', background: 'var(--spc-view-bg, #f8fafc)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+            <div className="mb-4 p-3.5 rounded-xl border border-solid border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-raised,#f8fafc)]/70">
+              <div className="flex justify-between items-center flex-wrap gap-2 mb-2.5">
                 <div>
-                  <span style={{ fontSize: 12, fontWeight: 800 }}>Custom Fields (Extra Specs / Metadata)</span>
-                  <span style={{ fontSize: 10, color: '#64748b', marginLeft: 6 }}>Add any extra field (e.g. RAM, Storage, PUK, Chassis No)</span>
+                  <span className="text-xs font-bold text-[var(--spc-view-text,#0f172a)]">Custom Fields (Extra Specs / Metadata)</span>
+                  <span className="text-[11px] text-[var(--spc-view-muted,#64748b)] ml-2">Add any extra field (e.g. RAM, Storage, PUK, Chassis No)</span>
                 </div>
                 <button
                   type="button"
@@ -1079,12 +1077,12 @@ export default function AssetsRegisterTab({
                       custom_fields_rows: [...(p.custom_fields_rows || []), { key: '', value: '' }],
                     }))
                   }
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 10px', borderRadius: 7, border: '1px solid #4f46e5', background: '#eef2ff', color: '#3730a3', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-solid border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold cursor-pointer transition-colors"
                 >
                   <Plus size={12} /> Add Custom Field
                 </button>
               </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: (modalAsset.custom_fields_rows || []).length > 0 ? 8 : 0 }}>
+              <div className={`flex flex-wrap gap-1.5 ${(modalAsset.custom_fields_rows || []).length > 0 ? 'mb-2.5' : 'mb-0'}`}>
                 {getSuggestedCustomFieldKeys(modalAsset.asset_category).map((suggestedKey) => {
                   const alreadyAdded = (modalAsset.custom_fields_rows || []).some(
                     (r) => String(r.key || '').trim().toLowerCase() === suggestedKey.toLowerCase()
@@ -1100,16 +1098,11 @@ export default function AssetsRegisterTab({
                           custom_fields_rows: [...(p.custom_fields_rows || []), { key: suggestedKey, value: '' }],
                         }))
                       }
-                      style={{
-                        padding: '2px 8px',
-                        borderRadius: 99,
-                        fontSize: 10,
-                        fontWeight: 600,
-                        border: alreadyAdded ? '1px solid #cbd5e1' : '1px dashed #6366f1',
-                        background: alreadyAdded ? '#e2e8f0' : '#fff',
-                        color: alreadyAdded ? '#64748b' : '#4338ca',
-                        cursor: alreadyAdded ? 'default' : 'pointer',
-                      }}
+                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold transition-colors ${
+                        alreadyAdded
+                          ? 'border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#e2e8f0)] text-[var(--spc-view-muted,#64748b)] cursor-default'
+                          : 'border border-dashed border-indigo-300 bg-[var(--spc-view-surface,#fff)] hover:bg-indigo-50 text-indigo-700 cursor-pointer'
+                      }`}
                     >
                       {alreadyAdded ? `✓ ${suggestedKey}` : `+ ${suggestedKey}`}
                     </button>
@@ -1117,9 +1110,9 @@ export default function AssetsRegisterTab({
                 })}
               </div>
               {(modalAsset.custom_fields_rows || []).length > 0 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div className="flex flex-col gap-2">
                   {(modalAsset.custom_fields_rows || []).map((cfRow, cfIdx) => (
-                    <div key={cfIdx} style={{ display: 'grid', gridTemplateColumns: '1fr 1.3fr auto', gap: 6, alignItems: 'center' }}>
+                    <div key={cfIdx} className="grid grid-cols-[1fr_1.3fr_auto] gap-2 items-center">
                       <input
                         value={cfRow.key || ''}
                         onChange={(e) =>
@@ -1130,7 +1123,7 @@ export default function AssetsRegisterTab({
                           })
                         }
                         placeholder="Field Name (e.g. RAM)"
-                        style={inputStyle}
+                        className={fullInputClass}
                       />
                       <input
                         value={cfRow.value || ''}
@@ -1142,7 +1135,7 @@ export default function AssetsRegisterTab({
                           })
                         }
                         placeholder="Value (e.g. 16GB DDR5)"
-                        style={inputStyle}
+                        className={fullInputClass}
                       />
                       <button
                         type="button"
@@ -1153,9 +1146,9 @@ export default function AssetsRegisterTab({
                             custom_fields_rows: (p.custom_fields_rows || []).filter((_, i) => i !== cfIdx),
                           }))
                         }
-                        style={{ padding: '6px 8px', borderRadius: 7, border: '1px solid #fecaca', background: '#fef2f2', color: '#b91c1c', cursor: 'pointer' }}
+                        className="px-2.5 py-2 rounded-xl border border-solid border-red-200 bg-red-50 hover:bg-red-100 text-red-700 cursor-pointer transition-colors"
                       >
-                        <Trash2 size={12} />
+                        <Trash2 size={13} />
                       </button>
                     </div>
                   ))}
@@ -1163,27 +1156,27 @@ export default function AssetsRegisterTab({
               )}
             </div>
 
-            <div style={{ marginBottom: 12 }}>
-              <label style={{ fontSize: 11, fontWeight: 700 }}>Notes / Specs</label>
-              <textarea rows={2} value={modalAsset.notes || ''} onChange={(e) => setModalAsset((p) => ({ ...p, notes: e.target.value }))} placeholder={formProfile.notesPlaceholder} style={inputStyle} />
+            <div className="mb-4">
+              <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Notes / Specs</label>
+              <textarea rows={2} value={modalAsset.notes || ''} onChange={(e) => setModalAsset((p) => ({ ...p, notes: e.target.value }))} placeholder={formProfile.notesPlaceholder} className={fullInputClass} />
             </div>
 
-            <div style={{ marginBottom: 12, padding: 10, borderRadius: 8, border: '1px dashed var(--spc-view-border, #cbd5e1)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-              <span style={{ fontSize: 12 }}><strong>Purchase Invoice PDF:</strong> {modalAsset.invoice_doc_name || 'Not uploaded'}</span>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '6px 11px', borderRadius: 7, background: '#f1f5f9', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+            <div className="mb-5 p-3 rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/60 flex justify-between items-center flex-wrap gap-2">
+              <span className="text-xs"><strong>Purchase Invoice PDF:</strong> <span className="text-[var(--spc-view-muted,#64748b)]">{modalAsset.invoice_doc_name || 'Not uploaded'}</span></span>
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f1f5f9)] text-xs font-semibold cursor-pointer transition-colors">
                 <Upload size={13} /> {uploading ? 'Uploading...' : 'Upload Invoice'}
-                <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" style={{ display: 'none' }} onChange={(e) => handleUploadInvoice(e.target.files?.[0])} />
+                <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" className="hidden" onChange={(e) => handleUploadInvoice(e.target.files?.[0])} />
               </label>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
-              <button type="button" onClick={() => setModalAsset(null)} style={{ padding: '7px 14px', borderRadius: 8, border: '1px solid #cbd5e1', background: 'transparent', cursor: 'pointer', fontSize: 12 }}>Cancel</button>
+            <div className="flex justify-end gap-2.5 flex-wrap pt-3.5 border-0 border-t border-solid border-[var(--spc-view-border,#e2e8f0)]">
+              <button type="button" onClick={() => setModalAsset(null)} className="px-4 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] cursor-pointer text-xs font-semibold">Cancel</button>
               {!modalAsset.id && (
                 <button
                   type="button"
                   disabled={saving || uploading}
                   onClick={handleSaveDraft}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '7px 14px', borderRadius: 8, border: '1px solid #d97706', background: '#fffbeb', color: '#92400e', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-solid border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold cursor-pointer transition-colors"
                 >
                   <FileText size={14} /> Save Draft
                 </button>
@@ -1193,12 +1186,12 @@ export default function AssetsRegisterTab({
                   type="button"
                   disabled={saving || uploading || !String(modalAsset.asset_name || '').trim()}
                   onClick={() => saveAssetRecord(true)}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '7px 14px', borderRadius: 8, border: '1px solid #2563eb', background: '#eff6ff', color: '#1d4ed8', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-solid border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold cursor-pointer transition-colors disabled:opacity-50"
                 >
                   <Plus size={14} /> {saving ? 'Saving...' : 'Save & Add Next'}
                 </button>
               )}
-              <button type="submit" disabled={saving || uploading} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '7px 16px', borderRadius: 8, border: 'none', background: '#2563eb', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+              <button type="submit" disabled={saving || uploading} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border-0 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors">
                 <Save size={14} /> {saving ? 'Saving...' : 'Save Asset'}
               </button>
             </div>
@@ -1208,27 +1201,27 @@ export default function AssetsRegisterTab({
 
       {/* Saved Asset Drafts Modal */}
       {draftsOpen && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', zIndex: 1050, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)', borderRadius: 14, width: '100%', maxWidth: 580, maxHeight: '85vh', overflowY: 'auto', padding: 20 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800 }}>Saved Asset Drafts ({drafts.length})</h3>
-              <button type="button" onClick={() => setDraftsOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
+        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px] z-[1050] flex items-center justify-center p-4">
+          <div className="bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl shadow-2xl w-full max-w-[600px] max-h-[85vh] overflow-y-auto p-6">
+            <div className="flex justify-between items-center pb-3.5 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)]">
+              <h3 className="m-0 text-base font-extrabold tracking-tight">Saved Asset Drafts ({drafts.length})</h3>
+              <button type="button" onClick={() => setDraftsOpen(false)} className="w-8 h-8 rounded-lg inline-flex items-center justify-center bg-transparent hover:bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#64748b)] border-0 cursor-pointer"><X size={18} /></button>
             </div>
             {drafts.length === 0 ? (
-              <div style={{ padding: 24, textAlign: 'center', fontSize: 12, color: '#64748b' }}>
+              <div className="p-8 text-center rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 text-xs text-[var(--spc-view-muted,#64748b)]">
                 No saved drafts yet. Click &quot;Save Draft&quot; inside the form anytime to continue later.
               </div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div className="flex flex-col gap-2.5">
                 {drafts.map((d) => (
-                  <div key={d._draftId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 10, border: '1px solid var(--spc-view-border, #e2e8f0)', background: 'var(--spc-view-bg, #f8fafc)' }}>
+                  <div key={d._draftId} className="flex justify-between items-center gap-3 px-3.5 py-3 rounded-xl border border-solid border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-raised,#f8fafc)]">
                     <div>
-                      <div style={{ fontWeight: 700, fontSize: 13 }}>{d._draftLabel || d.asset_name || 'Untitled Asset'}</div>
-                      <div style={{ fontSize: 11, color: '#64748b' }}>
+                      <div className="font-semibold text-[13px]">{d._draftLabel || d.asset_name || 'Untitled Asset'}</div>
+                      <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-0.5">
                         {d.asset_category || '—'} · {d.branch_name || 'Head Office'} · Saved {formatISTDateTime(d._savedAt)}
                       </div>
                     </div>
-                    <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                    <div className="flex gap-1.5 shrink-0">
                       <button
                         type="button"
                         onClick={() => {
@@ -1240,7 +1233,7 @@ export default function AssetsRegisterTab({
                           });
                           setDraftsOpen(false);
                         }}
-                        style={{ padding: '5px 11px', borderRadius: 7, border: 'none', background: '#2563eb', color: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                        className="px-3 py-1.5 rounded-lg border-0 bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold cursor-pointer transition-colors"
                       >
                         Resume
                       </button>
@@ -1248,7 +1241,7 @@ export default function AssetsRegisterTab({
                         type="button"
                         title="Delete Draft"
                         onClick={() => setDrafts(deleteComplianceDraft(tenantId, draftScope, d._draftId))}
-                        style={{ padding: '5px 8px', borderRadius: 7, border: '1px solid #fecaca', background: '#fef2f2', color: '#b91c1c', cursor: 'pointer' }}
+                        className="px-2 py-1.5 rounded-lg border border-solid border-red-200 bg-red-50 hover:bg-red-100 text-red-700 cursor-pointer transition-colors"
                       >
                         <Trash2 size={12} />
                       </button>

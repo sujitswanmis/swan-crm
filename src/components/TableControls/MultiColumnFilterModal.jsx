@@ -140,87 +140,41 @@ export default function MultiColumnFilterModal({
   return (
     <div
       ref={modalRef}
-      style={{
-        position: 'absolute',
-        top: '100%',
-        left: alignment === 'left' ? 0 : 'auto',
-        right: alignment === 'right' ? 0 : 'auto',
-        marginTop: '6px',
-        width: '320px',
-        maxWidth: '90vw',
-        maxHeight: 'min(540px, calc(100vh - 130px))',
-        backgroundColor: 'var(--bg-surface, #ffffff)',
-        border: '1px solid var(--border-light, #e2e8f0)',
-        borderRadius: '10px',
-        boxShadow: '0 20px 35px -5px rgba(0, 0, 0, 0.2), 0 8px 16px -4px rgba(0, 0, 0, 0.1)',
-        zIndex: 99999,
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden',
-        animation: 'fadeInScale 0.15s ease-out'
-      }}
+      className={`crm-saas-modal absolute top-full mt-1.5 w-[320px] max-w-[90vw] max-h-[min(540px,calc(100vh-130px))] z-[99999] flex flex-col overflow-hidden ${
+        alignment === 'right' ? 'right-0 left-auto' : 'left-0 right-auto'
+      }`}
     >
       {/* Header matching Image 2 */}
-      <div
-        style={{
-          padding: '0.75rem 1rem',
-          borderBottom: '1px solid var(--border-light, #e2e8f0)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          backgroundColor: 'var(--bg-surface, #ffffff)',
-          flexShrink: 0
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <Filter size={16} color="#0284c7" />
-          <span style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--text-primary, #1e293b)' }}>
+      <div className="px-4 py-3 border-b border-solid border-line flex items-center justify-between bg-surface shrink-0">
+        <div className="flex items-center gap-2">
+          <Filter size={16} className="text-accent shrink-0" />
+          <span className="font-bold text-base text-ink">
             Filters
           </span>
 
           {/* OR / AND Toggle Switch */}
           <div
-            style={{ position: 'relative', display: 'flex', alignItems: 'center' }}
+            className="relative flex items-center"
             onMouseEnter={() => setTooltipVisible(true)}
             onMouseLeave={() => setTooltipVisible(false)}
           >
             <button
               type="button"
               onClick={() => setDraftConditionType(prev => prev === 'AND' ? 'OR' : 'AND')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                backgroundColor: draftConditionType === 'AND' ? '#0284c7' : '#cbd5e1',
-                borderRadius: '20px',
-                padding: '2px',
-                width: '48px',
-                height: '22px',
-                border: 'none',
-                cursor: 'pointer',
-                transition: 'background-color 0.2s ease',
-                position: 'relative'
-              }}
+              className={`flex items-center rounded-full p-0.5 w-12 h-[22px] border-0 cursor-pointer transition-colors duration-200 relative ${
+                draftConditionType === 'AND' ? 'bg-accent' : 'bg-line-strong'
+              }`}
               title="Toggle between AND / OR logic for all applied filters"
             >
               <div
-                style={{
-                  width: '18px',
-                  height: '18px',
-                  borderRadius: '50%',
-                  backgroundColor: '#ffffff',
-                  boxShadow: '0 1px 3px rgba(0,0,0,0.3)',
-                  transform: draftConditionType === 'AND' ? 'translateX(26px)' : 'translateX(0px)',
-                  transition: 'transform 0.2s ease'
-                }}
+                className={`w-[18px] h-[18px] rounded-full bg-white shadow-sm transition-transform duration-200 ${
+                  draftConditionType === 'AND' ? 'translate-x-[26px]' : 'translate-x-0'
+                }`}
               />
               <span
-                style={{
-                  position: 'absolute',
-                  fontSize: '0.65rem',
-                  fontWeight: 700,
-                  color: draftConditionType === 'AND' ? '#ffffff' : '#334155',
-                  left: draftConditionType === 'AND' ? '5px' : '23px'
-                }}
+                className={`absolute text-[0.65rem] font-bold ${
+                  draftConditionType === 'AND' ? 'text-white left-[5px]' : 'text-ink left-[23px]'
+                }`}
               >
                 {draftConditionType}
               </span>
@@ -228,26 +182,7 @@ export default function MultiColumnFilterModal({
 
             {/* Tooltip Box */}
             {tooltipVisible && (
-              <div
-                style={{
-                  position: 'absolute',
-                  bottom: '100%',
-                  left: '50%',
-                  transform: 'translateX(-50%)',
-                  marginBottom: '6px',
-                  backgroundColor: '#1e293b',
-                  color: '#ffffff',
-                  borderRadius: '6px',
-                  padding: '0.35rem 0.55rem',
-                  fontSize: '0.7rem',
-                  whiteSpace: 'normal',
-                  width: '190px',
-                  boxShadow: '0 4px 12px rgba(0,0,0,0.2)',
-                  zIndex: 100000,
-                  lineHeight: '1.3',
-                  textAlign: 'center'
-                }}
-              >
+              <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 bg-slate-900 text-white rounded-md px-2 py-1.5 text-[0.7rem] whitespace-normal w-[190px] shadow-lg z-[100000] leading-snug text-center">
                 Turn on this toggle to apply <strong>OR / AND</strong> condition on applied filters
               </div>
             )}
@@ -255,39 +190,18 @@ export default function MultiColumnFilterModal({
         </div>
 
         {/* Cancel and Apply Buttons */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={onClose}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: '#0284c7',
-              cursor: 'pointer',
-              fontSize: '0.85rem',
-              fontWeight: 500,
-              padding: '0.2rem'
-            }}
+            className="bg-transparent border-0 text-accent hover:text-accent-hover hover:bg-raised rounded-md cursor-pointer text-[0.85rem] font-medium px-2 py-1 transition-colors"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={handleApply}
-            style={{
-              backgroundColor: '#0284c7',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: '6px',
-              padding: '0.3rem 0.8rem',
-              cursor: 'pointer',
-              fontSize: '0.82rem',
-              fontWeight: 600,
-              boxShadow: '0 1px 2px rgba(0,0,0,0.08)',
-              transition: 'background 0.15s'
-            }}
-            onMouseOver={e => e.currentTarget.style.backgroundColor = '#0369a1'}
-            onMouseOut={e => e.currentTarget.style.backgroundColor = '#0284c7'}
+            className="crm-saas-btn-primary border-0 px-3 py-1.5 cursor-pointer text-[0.82rem]"
           >
             Apply
           </button>
@@ -295,37 +209,21 @@ export default function MultiColumnFilterModal({
       </div>
 
       {/* Field Search Bar */}
-      <div style={{ padding: '0.4rem 0.75rem', borderBottom: '1px solid var(--border-light, #f1f5f9)', backgroundColor: 'var(--bg-primary, #f8fafc)', flexShrink: 0 }}>
-        <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-          <Search size={13} style={{ position: 'absolute', left: '8px', color: 'var(--text-secondary, #94a3b8)' }} />
+      <div className="px-3 py-1.5 border-b border-solid border-line bg-raised shrink-0">
+        <div className="relative flex items-center">
+          <Search size={13} className="absolute left-2 text-muted pointer-events-none" />
           <input
             type="text"
             placeholder="Search filter fields..."
             value={searchFieldTerm}
             onChange={e => setSearchFieldTerm(e.target.value)}
-            style={{
-              width: '100%',
-              padding: '0.3rem 0.5rem 0.3rem 1.65rem',
-              fontSize: '0.78rem',
-              borderRadius: '5px',
-              border: '1px solid var(--border-light, #cbd5e1)',
-              background: 'var(--bg-surface, #ffffff)',
-              outline: 'none'
-            }}
+            className="crm-saas-input w-full py-1.5 pr-2 pl-7 text-xs border border-solid"
           />
         </div>
       </div>
 
       {/* Accordion Columns List (Properly Constrained & Scrolling) */}
-      <div
-        style={{
-          flex: 1,
-          overflowY: 'auto',
-          padding: '0.15rem 0',
-          display: 'flex',
-          flexDirection: 'column'
-        }}
-      >
+      <div className="flex-1 overflow-y-auto py-0.5 flex flex-col">
         {filteredColumns.map(col => {
           const isOpenCol = expandedColumn === col.key;
           const currentRule = draftRules[col.key] || { condition: 'contains', value: '' };
@@ -345,131 +243,96 @@ export default function MultiColumnFilterModal({
           return (
             <div
               key={col.key}
-              style={{
-                borderBottom: '1px solid var(--border-light, #f1f5f9)'
-              }}
+              className="border-b border-solid border-line"
             >
               {/* Accordion Header */}
               <div
                 onClick={() => toggleAccordion(col.key)}
-                style={{
-                  padding: '0.65rem 1rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  cursor: 'pointer',
-                  backgroundColor: hasActiveFilter ? 'var(--nav-active-bg, #f0f9ff)' : 'transparent',
-                  transition: 'background 0.12s'
-                }}
-                onMouseOver={e => {
-                  if (!hasActiveFilter) e.currentTarget.style.backgroundColor = 'var(--nav-hover-bg, #f8fafc)';
-                }}
-                onMouseOut={e => {
-                  if (!hasActiveFilter) e.currentTarget.style.backgroundColor = 'transparent';
-                }}
+                className={`px-4 py-2.5 flex items-center justify-between cursor-pointer transition-colors ${
+                  hasActiveFilter ? 'bg-accent/10' : 'bg-transparent hover:bg-raised'
+                }`}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                <div className="flex items-center gap-2">
                   <span
-                    style={{
-                      fontSize: '0.85rem',
-                      fontWeight: hasActiveFilter ? 700 : 500,
-                      color: hasActiveFilter ? 'var(--accent-color, #0284c7)' : 'var(--text-primary)'
-                    }}
+                    className={`text-[0.85rem] ${
+                      hasActiveFilter ? 'font-bold text-accent' : 'font-medium text-ink'
+                    }`}
                   >
                     {col.label}
                   </span>
                   {hasActiveFilter && (
                     <span
-                      style={{
-                        width: '6px',
-                        height: '6px',
-                        borderRadius: '50%',
-                        backgroundColor: '#0284c7'
-                      }}
+                      className="w-1.5 h-1.5 rounded-full bg-accent shrink-0"
                       title="Filter is active for this column"
                     />
                   )}
                 </div>
-                {isOpenCol ? <ChevronUp size={15} color="#64748b" /> : <ChevronDown size={15} color="#64748b" />}
+                {isOpenCol ? <ChevronUp size={15} className="text-muted" /> : <ChevronDown size={15} className="text-muted" />}
               </div>
 
               {/* Accordion Body matching Image 2 */}
               {isOpenCol && (
-                <div
-                  style={{
-                    padding: '0.6rem 1rem 0.85rem 1rem',
-                    backgroundColor: 'var(--bg-surface)',
-                    borderTop: '1px solid var(--border-light)'
-                  }}
-                >
+                <div className="px-4 pt-2.5 pb-3.5 bg-surface border-t border-solid border-line">
                   {/* Condition Radio Buttons */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginBottom: '0.65rem' }}>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.8rem', color: 'var(--text-primary)', cursor: 'pointer' }}>
+                  <div className="flex flex-col gap-1.5 mb-2.5">
+                    <label className="flex items-center gap-2 text-xs text-ink cursor-pointer">
                       <input
                         type="radio"
                         name={`condition_${col.key}`}
                         checked={currentRule.condition === 'contains' || !currentRule.condition}
                         onChange={() => handleRuleChange(col.key, 'condition', 'contains')}
-                        style={{ accentColor: '#0284c7', width: '0.95rem', height: '0.95rem' }}
+                        className="accent-accent w-[0.95rem] h-[0.95rem] cursor-pointer border border-solid border-line-strong"
                       />
                       <span>Contains</span>
                     </label>
 
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.8rem', color: 'var(--text-primary)', cursor: 'pointer' }}>
+                    <label className="flex items-center gap-2 text-xs text-ink cursor-pointer">
                       <input
                         type="radio"
                         name={`condition_${col.key}`}
                         checked={currentRule.condition === 'start_with'}
                         onChange={() => handleRuleChange(col.key, 'condition', 'start_with')}
-                        style={{ accentColor: '#0284c7', width: '0.95rem', height: '0.95rem' }}
+                        className="accent-accent w-[0.95rem] h-[0.95rem] cursor-pointer border border-solid border-line-strong"
                       />
                       <span>Start With</span>
                     </label>
 
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.8rem', color: 'var(--text-primary)', cursor: 'pointer' }}>
+                    <label className="flex items-center gap-2 text-xs text-ink cursor-pointer">
                       <input
                         type="radio"
                         name={`condition_${col.key}`}
                         checked={currentRule.condition === 'equal'}
                         onChange={() => handleRuleChange(col.key, 'condition', 'equal')}
-                        style={{ accentColor: '#0284c7', width: '0.95rem', height: '0.95rem' }}
+                        className="accent-accent w-[0.95rem] h-[0.95rem] cursor-pointer border border-solid border-line-strong"
                       />
                       <span>Equal</span>
                     </label>
 
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.8rem', color: 'var(--text-primary)', cursor: 'pointer' }}>
+                    <label className="flex items-center gap-2 text-xs text-ink cursor-pointer">
                       <input
                         type="radio"
                         name={`condition_${col.key}`}
                         checked={currentRule.condition === 'not_equal'}
                         onChange={() => handleRuleChange(col.key, 'condition', 'not_equal')}
-                        style={{ accentColor: '#0284c7', width: '0.95rem', height: '0.95rem' }}
+                        className="accent-accent w-[0.95rem] h-[0.95rem] cursor-pointer border border-solid border-line-strong"
                       />
                       <span>Not Equal</span>
                     </label>
                   </div>
 
                   {/* Clean Input or Select (NO native datalist popup!) */}
-                  <div style={{ position: 'relative', marginBottom: '0.45rem' }}>
+                  <div className="relative mb-2">
                     {isSelectMode && uniqueOptions.length > 0 ? (
                       <select
                         value={currentRule.value || ''}
                         onChange={e => handleRuleChange(col.key, 'value', e.target.value)}
-                        style={{
-                          width: '100%',
-                          padding: '0.4rem 0.6rem',
-                          fontSize: '0.8rem',
-                          borderRadius: '5px',
-                          border: '1px solid var(--border-light, #cbd5e1)',
-                          background: 'var(--bg-surface)',
-                          color: currentRule.value ? 'var(--text-primary)' : 'var(--text-secondary)',
-                          outline: 'none',
-                          cursor: 'pointer'
-                        }}
+                        className={`crm-saas-input w-full px-2.5 py-1.5 text-xs border border-solid cursor-pointer ${
+                          currentRule.value ? 'text-ink' : 'text-muted'
+                        }`}
                       >
                         <option value="">Please Select</option>
                         {uniqueOptions.map((uVal, idx) => (
-                          <option key={idx} value={uVal} style={{ color: 'var(--text-primary)', backgroundColor: 'var(--bg-surface)' }}>
+                          <option key={idx} value={uVal} className="text-ink bg-surface">
                             {uVal}
                           </option>
                         ))}
@@ -480,16 +343,7 @@ export default function MultiColumnFilterModal({
                         placeholder={hasTooManyOptions ? `Type value (${allUniqueOptions.length} options)...` : 'Search..'}
                         value={currentRule.value || ''}
                         onChange={e => handleRuleChange(col.key, 'value', e.target.value)}
-                        style={{
-                          width: '100%',
-                          padding: '0.4rem 0.6rem',
-                          fontSize: '0.8rem',
-                          borderRadius: '5px',
-                          border: '1px solid var(--border-light, #cbd5e1)',
-                          background: 'var(--bg-surface)',
-                          color: 'var(--text-primary)',
-                          outline: 'none'
-                        }}
+                        className="crm-saas-input w-full px-2.5 py-1.5 text-xs border border-solid"
                       />
                     )}
                   </div>
@@ -499,15 +353,7 @@ export default function MultiColumnFilterModal({
                     <button
                       type="button"
                       onClick={() => handleResetSingle(col.key)}
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        color: '#0284c7',
-                        fontSize: '0.78rem',
-                        fontWeight: 500,
-                        cursor: 'pointer',
-                        padding: 0
-                      }}
+                      className="bg-transparent border-0 text-accent hover:underline text-xs font-medium cursor-pointer p-0"
                     >
                       Reset
                     </button>
@@ -519,43 +365,23 @@ export default function MultiColumnFilterModal({
         })}
 
         {filteredColumns.length === 0 && (
-          <div style={{ padding: '1.5rem', textAlign: 'center', fontSize: '0.8rem', color: '#94a3b8' }}>
+          <div className="p-6 text-center text-xs text-muted">
             No columns match "{searchFieldTerm}"
           </div>
         )}
       </div>
 
       {/* Global Reset Footer */}
-      <div
-        style={{
-          padding: '0.5rem 0.85rem',
-          borderTop: '1px solid var(--border-light, #e2e8f0)',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          backgroundColor: 'var(--bg-primary, #f8fafc)',
-          flexShrink: 0
-        }}
-      >
+      <div className="px-3.5 py-2 border-t border-solid border-line flex items-center justify-between bg-raised shrink-0">
         <button
           type="button"
           onClick={handleResetAll}
-          style={{
-            background: 'none',
-            border: 'none',
-            color: '#dc2626',
-            cursor: 'pointer',
-            fontSize: '0.75rem',
-            fontWeight: 600,
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.3rem'
-          }}
+          className="bg-transparent border-0 text-rose-600 dark:text-rose-400 hover:underline cursor-pointer text-xs font-semibold flex items-center gap-1 p-0"
         >
           <RotateCcw size={12} /> Clear All Filters
         </button>
 
-        <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
+        <span className="text-xs text-muted tabular-nums">
           {activeRulesCount} active {activeRulesCount === 1 ? 'filter' : 'filters'}
         </span>
       </div>

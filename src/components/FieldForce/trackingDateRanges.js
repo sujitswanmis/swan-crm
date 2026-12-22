@@ -49,7 +49,7 @@ export function enumerateTrackingDates(startDate, endDate) {
 }
 
 const dayCache = new Map();
-const TRACKING_CACHE_REVISION = 'activity-v2';
+const TRACKING_CACHE_REVISION = 'activity-v4';
 const dayRequests = new Map();
 const queuedDailyRequests = [];
 let activeDailyRequests = 0;
@@ -172,6 +172,26 @@ export async function loadTrackingRange({ userId, dates, fetchDaily, signal, for
   return { entries, completed, total: dates.length, loading: false, cancelled: Boolean(signal?.aborted) };
 }
 
+// Historical payloads may include direct gap chords in totalKm.
+export function trackedDistanceKm(day) {
+  if (day?.totalPings != null && day.totalPings < 2) return null;
+  if (day?.loadedDays != null && day.trackedRoadKm == null) return null;
+  const value = day?.trackedRoadKm ?? (Number(day?.offlineGapKm) > 0 ? null : day?.totalKm);
+  return value != null && Number.isFinite(Number(value)) ? Number(value) : null;
+}
+
+// Count only disjoint GPS intervals. A visit can overlap travel or a stop.
+export function trackingTimeTotals(events = []) {
+  const totals = { travel: 0, stoppage: 0, low_movement: 0, gps_jump: 0, signal_gap: 0 };
+  for (const row of events) {
+    const type = row.type === 'signal_gap' && row.suspectJump ? 'gps_jump' : row.type;
+    if (!Object.hasOwn(totals, type)) continue;
+    const ms = Math.round(Number(row.durationMins) * 60000);
+    if (Number.isFinite(ms) && ms > 0) totals[type] += ms;
+  }
+  return totals;
+}
+
 export function summarizeTrackingRange(entries, dates) {
   const loaded = dates.filter(date => entries[date]?.status === 'success');
   const days = loaded.map(date => entries[date].data);
@@ -181,11 +201,12 @@ export function summarizeTrackingRange(entries, dates) {
   const latest = [...days].reverse().find(day => day.lastPing || day.latestBattery) || null;
   return {
     totalKm: loaded.length ? Number(sum('totalKm').toFixed(2)) : null,
-    trackedRoadKm: loaded.length ? Number(sum('trackedRoadKm').toFixed(2)) : null,
+    trackedRoadKm: loaded.length && days.some(day => trackedDistanceKm(day) != null)
+      ? Number(days.reduce((sum, day) => sum + (trackedDistanceKm(day) ?? 0), 0).toFixed(2)) : null,
     offlineGapKm: loaded.length ? Number(sum('offlineGapKm').toFixed(2)) : null,
     visitsCount: loaded.length ? sum('visitsCount') : null,
     activityVisitsCount: loaded.length ? days.reduce((total, day) => total + (Number(day.activityVisitsCount ?? day.visitsCount) || 0), 0) : null,
-    timeline, activityTimeline, latest, lastPing: latest?.lastPing || null, loadedDays: loaded.length, totalDays: dates.length,
+    timeline, activityTimeline, timeTotals: trackingTimeTotals(activityTimeline), latest, lastPing: latest?.lastPing || null, loadedDays: loaded.length, totalDays: dates.length,
     failedDays: dates.filter(date => entries[date]?.status === 'error').length,
     movementDays: loaded.filter(date => (entries[date].data.polyline?.length || 0) > 1),
   };
@@ -209,8 +230,8 @@ export function getTrackingOverviewRuns(data, split = {}) {
     const a = points[i - 1];
     const b = points[i];
     const valid = point => point?.lat != null && point?.lng != null && Number.isFinite(Number(point.lat)) && Number.isFinite(Number(point.lng));
-    if (!valid(a) || !valid(b)) { run = null; continue; }
-    const kind = b.isOffline && !b.isSnapped ? 'gap' : b.isOffline ? 'offline' : split.hasReturnTrip && i > split.turnaroundIdx ? 'return' : 'going';
+    if (b.offDutyBreak || b.suspectJump || !valid(a) || !valid(b)) { run = null; continue; }
+    const kind = (b.isBlindGap ?? (b.isOffline && !b.isSnapped)) ? 'gap' : b.isOffline ? 'offline' : split.hasReturnTrip && i > split.turnaroundIdx ? 'return' : 'going';
     if (!run || run.kind !== kind) {
       run = { date: data.date, kind, coords: [[Number(a.lat), Number(a.lng)]] };
       runs.push(run);

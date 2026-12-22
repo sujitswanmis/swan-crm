@@ -1,5 +1,6 @@
 'use client';
 
+import { SettingsGrid } from './Integrations/IntegrationTable';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Truck, Settings2, Plus, Trash2, Save, RefreshCw, CheckCircle2,
@@ -396,62 +397,31 @@ export default function OrderPipelineConfig({
   };
 
   return (
-    <div style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+    <div data-settings-page="" className="min-w-0 w-full flex flex-col gap-5 p-0">
       {/* Header Banner */}
-      <div style={{
-        background: 'var(--bg-surface)',
-        border: '1px solid var(--border-light)',
-        borderRadius: '12px',
-        padding: '1.25rem 1.5rem',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: '1rem'
-      }}>
+      <div data-panel-toolbar="" className="crm-saas-card bg-view-surface border border-solid border-view-border rounded-2xl px-6 py-5 flex justify-between items-center flex-wrap gap-4">
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-            <div style={{
-              width: '38px',
-              height: '38px',
-              borderRadius: '10px',
-              background: 'rgba(56, 189, 248, 0.15)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#0284c7'
-            }}>
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[var(--spc-view-info-bg)] border border-solid border-[var(--spc-view-info-border)] flex items-center justify-center text-[var(--spc-view-info)] shrink-0">
               <Truck size={22} />
             </div>
             <div>
-              <h2 style={{ fontSize: '1.2rem', fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>
+              <h2 className="text-[1.2rem] font-extrabold m-0 text-view-text tracking-tight">
                 Order to Delivery Pipeline Configuration
               </h2>
-              <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+              <p className="m-0 mt-1 text-[0.82rem] text-view-muted">
                 Customize 13 lifecycle stages, TAT SLAs, dynamic custom fields, and split lot policies per Tenant &amp; Branch.
               </p>
             </div>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+        <div className="flex items-center gap-3 flex-wrap">
           <button
             type="button"
             onClick={handleReset}
             disabled={loading || saving}
-            style={{
-              padding: '0.55rem 1rem',
-              background: 'var(--bg-primary)',
-              border: '1px solid var(--border-light)',
-              borderRadius: '8px',
-              color: 'var(--text-secondary)',
-              fontSize: '0.82rem',
-              fontWeight: 600,
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              cursor: 'pointer'
-            }}
+            className="crm-saas-btn-secondary border border-solid border-view-border bg-canvas hover:bg-view-raised text-view-muted hover:text-view-text px-4 py-2 text-[0.82rem] font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <RefreshCw size={14} />
             Reset Defaults
@@ -461,20 +431,13 @@ export default function OrderPipelineConfig({
             type="button"
             onClick={handleSaveConfig}
             disabled={loading || saving}
-            style={{
-              padding: '0.55rem 1.25rem',
-              background: saveSuccess ? '#10b981' : '#2563eb',
-              border: 'none',
-              borderRadius: '8px',
-              color: '#ffffff',
-              fontSize: '0.84rem',
-              fontWeight: 700,
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-              cursor: saving ? 'not-allowed' : 'pointer',
-              boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
-            }}
+            className={`${
+              saveSuccess
+                ? 'border-0 rounded-xl bg-[var(--spc-view-success-fill)] hover:brightness-110 text-white shadow-card'
+                : 'crm-saas-btn-primary border-0'
+            } px-5 py-2 text-[0.84rem] font-bold inline-flex items-center gap-2 transition-all ${
+              saving ? 'cursor-not-allowed opacity-80' : 'cursor-pointer'
+            }`}
           >
             {saving ? (
               <>
@@ -497,38 +460,20 @@ export default function OrderPipelineConfig({
       </div>
 
       {/* Scope Selector Bar (Tenant Code & Branch Code) */}
-      <div style={{
-        background: 'var(--bg-surface)',
-        border: '1px solid var(--border-light)',
-        borderRadius: '12px',
-        padding: '1rem 1.25rem',
-        display: 'flex',
-        gap: '1.25rem',
-        flexWrap: 'wrap',
-        alignItems: 'center'
-      }}>
+      <div className="crm-saas-card bg-view-surface border border-solid border-view-border rounded-2xl px-5 py-4 flex gap-5 flex-wrap items-center">
         {/* Tenant Scope */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flex: '1 1 280px' }}>
-          <Building2 size={16} style={{ color: '#38bdf8' }} />
-          <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+        <div className="flex items-center gap-2 flex-[1_1_280px] min-w-0">
+          <Building2 size={16} className="text-[var(--spc-view-info)] shrink-0" />
+          <span className="text-[0.82rem] font-bold text-view-muted whitespace-nowrap">
             Tenant / Company:
           </span>
           {isMaster ? (
             <select
+              className="crm-saas-input flex-1 min-w-0 px-3 py-2 bg-canvas border border-solid border-view-border rounded-[0.65rem] text-view-text text-[0.84rem] font-bold cursor-pointer"
               value={selectedTenant}
               onChange={e => {
                 setSelectedTenant(e.target.value);
                 setSelectedBranch('All Branches');
-              }}
-              style={{
-                flex: 1,
-                padding: '0.5rem 0.75rem',
-                background: 'var(--bg-primary)',
-                border: '1px solid var(--border-light)',
-                borderRadius: '8px',
-                color: 'var(--text-primary)',
-                fontSize: '0.84rem',
-                fontWeight: 700
               }}
             >
               {availableTenants.map(t => (
@@ -538,31 +483,12 @@ export default function OrderPipelineConfig({
               ))}
             </select>
           ) : (
-            <div style={{
-              flex: 1,
-              padding: '0.5rem 0.75rem',
-              background: 'var(--bg-primary)',
-              border: '1px solid var(--border-light)',
-              borderRadius: '8px',
-              color: 'var(--text-primary)',
-              fontSize: '0.84rem',
-              fontWeight: 700,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between'
-            }}>
-              <span>{userTenant.name} [{userTenant.code}]</span>
-              <span style={{
-                fontSize: '0.72rem',
-                color: '#10b981',
-                fontWeight: 700,
-                background: 'rgba(16,185,129,0.1)',
-                padding: '0.15rem 0.45rem',
-                borderRadius: '4px',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.25rem'
-              }}>
+            <div
+              data-panel-toolbar=""
+              className="flex-1 min-w-0 px-3 py-2 bg-canvas border border-solid border-view-border rounded-xl text-view-text text-[0.84rem] font-bold flex items-center justify-between gap-2"
+            >
+              <span className="truncate">{userTenant.name} [{userTenant.code}]</span>
+              <span className="text-[0.72rem] text-[var(--spc-view-success)] font-bold bg-[var(--spc-view-success-bg)] border border-solid border-[var(--spc-view-success-border)] px-2 py-0.5 rounded-md inline-flex items-center gap-1 shrink-0">
                 <Lock size={11} /> Workspace Locked
               </span>
             </div>
@@ -570,24 +496,15 @@ export default function OrderPipelineConfig({
         </div>
 
         {/* Branch Scope */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flex: '1 1 340px' }}>
-          <Layers size={16} style={{ color: '#a855f7' }} />
-          <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+        <div className="flex items-center gap-2 flex-[1_1_340px] min-w-0">
+          <Layers size={16} className="text-[var(--spc-view-violet)] shrink-0" />
+          <span className="text-[0.82rem] font-bold text-view-muted whitespace-nowrap">
             Branch / Plant Scope:
           </span>
           <select
+            className="crm-saas-input flex-1 min-w-0 px-3 py-2 bg-canvas border border-solid border-view-border rounded-[0.65rem] text-view-text text-[0.84rem] font-bold cursor-pointer"
             value={selectedBranch}
             onChange={e => setSelectedBranch(e.target.value)}
-            style={{
-              flex: 1,
-              padding: '0.5rem 0.75rem',
-              background: 'var(--bg-primary)',
-              border: '1px solid var(--border-light)',
-              borderRadius: '8px',
-              color: 'var(--text-primary)',
-              fontSize: '0.84rem',
-              fontWeight: 700
-            }}
           >
             {availableBranches.map(b => (
               <option key={b.code} value={b.code}>
@@ -599,84 +516,62 @@ export default function OrderPipelineConfig({
       </div>
 
       {errorMsg && (
-        <div style={{
-          padding: '0.75rem 1rem',
-          background: 'rgba(239, 68, 68, 0.1)',
-          border: '1px solid #ef4444',
-          borderRadius: '8px',
-          color: '#ef4444',
-          fontSize: '0.84rem',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.5rem'
-        }}>
-          <AlertCircle size={16} />
-          {errorMsg}
+        <div className="px-4 py-3 bg-[var(--spc-view-danger-bg)] border border-solid border-[var(--spc-view-danger-border)] rounded-xl text-[var(--spc-view-danger)] text-[0.84rem] font-medium flex items-center gap-2">
+          <AlertCircle size={16} className="shrink-0" />
+          <span>{errorMsg}</span>
         </div>
       )}
 
       {/* Global Commercial & TAT Rules Card */}
-      <div style={{
-        background: 'var(--bg-surface)',
-        border: '1px solid var(--border-light)',
-        borderRadius: '12px',
-        padding: '1.25rem',
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-        gap: '1.25rem'
-      }}>
+      <div className="crm-saas-card bg-view-surface border border-solid border-view-border rounded-2xl p-5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-5">
         {/* TAT Mode */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-          <label style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+        <div className="flex flex-col gap-1.5">
+          <label className="text-[0.82rem] font-bold text-view-text">
             ⏱️ TAT SLA Calculation Mode
           </label>
           <select
+            className="crm-saas-input px-3 py-2 bg-canvas border border-solid border-view-border rounded-[0.65rem] text-view-text text-[0.84rem] cursor-pointer"
             value={config.tat_mode || 'DYNAMIC'}
             onChange={e => setConfig(prev => ({ ...prev, tat_mode: e.target.value }))}
-            style={{
-              padding: '0.55rem 0.75rem',
-              background: 'var(--bg-primary)',
-              border: '1px solid var(--border-light)',
-              borderRadius: '8px',
-              color: 'var(--text-primary)',
-              fontSize: '0.84rem'
-            }}
           >
             <option value="DYNAMIC">Dynamic Handover (Actual Handover Timestamp + Target TAT)</option>
             <option value="FIXED">Fixed Baseline SLA (Planned Order Punch + Master TAT)</option>
             <option value="DUAL">Dual Mode (Show both Fixed Baseline &amp; Dynamic Handover)</option>
           </select>
-          <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
+          <span className="text-[0.74rem] text-view-muted">
             Controls how expected stage completion deadlines are calculated.
           </span>
         </div>
 
         {/* Commercial Policies */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-          <label style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+        <div className="flex flex-col gap-2">
+          <label className="text-[0.82rem] font-bold text-view-text">
             💰 Commercial &amp; Advance Rules
           </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+          <label className="flex items-center gap-2 text-[0.8rem] text-view-muted cursor-pointer hover:text-view-text transition-colors">
             <input
               type="checkbox"
               checked={!!config.auto_skip_balance_on_full_advance}
               onChange={e => setConfig(prev => ({ ...prev, auto_skip_balance_on_full_advance: e.target.checked }))}
+              className="w-4 h-4 border border-solid border-line-strong cursor-pointer accent-[var(--accent-color)] shrink-0"
             />
             <span>Auto-skip balance payment (S09 &amp; S10) if 100% advance received upfront</span>
           </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+          <label className="flex items-center gap-2 text-[0.8rem] text-view-muted cursor-pointer hover:text-view-text transition-colors">
             <input
               type="checkbox"
               checked={!!config.allow_regular_party_credit_waiver}
               onChange={e => setConfig(prev => ({ ...prev, allow_regular_party_credit_waiver: e.target.checked }))}
+              className="w-4 h-4 border border-solid border-line-strong cursor-pointer accent-[var(--accent-color)] shrink-0"
             />
             <span>Allow regular trusted credit parties to waive advance &amp; proceed directly to production</span>
           </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+          <label className="flex items-center gap-2 text-[0.8rem] text-view-muted cursor-pointer hover:text-view-text transition-colors">
             <input
               type="checkbox"
               checked={!!config.allow_partial_split_lots}
               onChange={e => setConfig(prev => ({ ...prev, allow_partial_split_lots: e.target.checked }))}
+              className="w-4 h-4 border border-solid border-line-strong cursor-pointer accent-[var(--accent-color)] shrink-0"
             />
             <span>Allow partial split lots (dispatch ready units, keep remaining in active pipeline)</span>
           </label>
@@ -684,154 +579,117 @@ export default function OrderPipelineConfig({
       </div>
 
       {/* 13-Stages Configuration List */}
-      <div style={{
-        background: 'var(--bg-surface)',
-        border: '1px solid var(--border-light)',
-        borderRadius: '12px',
-        overflow: 'hidden'
-      }}>
-        <div style={{
-          padding: '1rem 1.25rem',
-          borderBottom: '1px solid var(--border-light)',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center'
-        }}>
+      <div className="crm-saas-card bg-view-surface border border-solid border-view-border rounded-2xl overflow-hidden">
+        <div
+          data-panel-toolbar=""
+          className="px-5 py-4 border-0 border-b border-solid border-view-border flex justify-between items-center gap-3 flex-wrap"
+        >
           <div>
-            <h3 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+            <h3 className="m-0 text-[0.98rem] font-extrabold text-view-text">
               13-Stage Master Lifecycle Flow
             </h3>
-            <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+            <span className="text-[0.78rem] text-view-muted">
               Configure stage names, authorized roles, stage incharge, target TAT hours, and dynamic custom fields.
             </span>
           </div>
-          <span style={{
-            fontSize: '0.76rem',
-            padding: '0.25rem 0.6rem',
-            background: 'rgba(56, 189, 248, 0.1)',
-            color: '#0284c7',
-            borderRadius: '6px',
-            fontWeight: 700
-          }}>
+          <span className="text-[0.76rem] px-2.5 py-1 bg-[var(--spc-view-info-bg)] border border-solid border-[var(--spc-view-info-border)] text-[var(--spc-view-info)] rounded-md font-bold tabular-nums">
             {(config.stages || []).filter(s => s.is_enabled !== false).length} Active Stages
           </span>
         </div>
 
         {/* 3-Tier Execution Control Banner */}
-        <div style={{
-          margin: '0.85rem 1.25rem',
-          padding: '0.75rem 1rem',
-          background: 'rgba(59, 130, 246, 0.08)',
-          border: '1px solid rgba(59, 130, 246, 0.25)',
-          borderRadius: '8px',
-          display: 'flex',
-          alignItems: 'flex-start',
-          gap: '0.75rem',
-          fontSize: '0.8rem',
-          color: 'var(--text-secondary)'
-        }}>
-          <ShieldCheck size={18} style={{ color: '#2563eb', flexShrink: 0, marginTop: '2px' }} />
-          <div>
-            <strong style={{ color: 'var(--text-primary)' }}>3-Tier Stage Execution Control &amp; Permission Matrix Fallback:</strong>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '0.5rem', marginTop: '0.35rem' }}>
+        <div className="mx-5 my-3.5 px-4 py-3 bg-[var(--spc-view-info-bg)] border border-solid border-[var(--spc-view-info-border)] rounded-xl flex items-start gap-3 text-[0.8rem] text-view-muted">
+          <ShieldCheck size={18} className="text-[var(--spc-view-info)] shrink-0 mt-0.5" />
+          <div className="flex-1 min-w-0">
+            <strong className="text-view-text">3-Tier Stage Execution Control &amp; Permission Matrix Fallback:</strong>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-2 mt-1.5">
               <div>
-                <span style={{ color: '#10b981', fontWeight: 700 }}>1. Stage Incharge:</span> If an employee is selected, only they (or Admins) can advance this stage.
+                <span className="text-[var(--spc-view-success)] font-bold">1. Stage Incharge:</span> If an employee is selected, only they (or Admins) can advance this stage.
               </div>
               <div>
-                <span style={{ color: '#38bdf8', fontWeight: 700 }}>2. Authorized Roles:</span> If roles are picked, any staff with those roles can execute.
+                <span className="text-[var(--spc-view-info)] font-bold">2. Authorized Roles:</span> If roles are picked, any staff with those roles can execute.
               </div>
               <div>
-                <span style={{ color: '#f59e0b', fontWeight: 700 }}>3. Open Matrix Fallback:</span> If both are blank, access is decided directly by individual user <strong>Permission Matrix (View + Edit)</strong>.
+                <span className="text-[var(--spc-view-warning)] font-bold">3. Open Matrix Fallback:</span> If both are blank, access is decided directly by individual user <strong>Permission Matrix (View + Edit)</strong>.
               </div>
             </div>
           </div>
         </div>
 
         {loading ? (
-          <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-            <RefreshCw size={24} className="animate-spin" style={{ margin: '0 auto 0.5rem auto' }} />
-            Loading pipeline configuration...
+          <div className="p-12 text-center text-view-muted flex flex-col items-center justify-center gap-2">
+            <RefreshCw size={24} className="animate-spin text-accent" />
+            <span className="text-sm font-medium">Loading pipeline configuration...</span>
           </div>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.83rem' }}>
+          <SettingsGrid id="order_stages" widths={{ stage: 98, active: 82, name: 214, roles: 220, incharge: 212, tat: 116, note: 192, fields: 210 }}
+            rows={(config.stages || [])}>
+            {(grid, mapRows) => (
+            <table data-column-resize-managed="true" className="w-full table-fixed border-collapse text-left text-[0.83rem]" style={{ minWidth: grid.minWidth }}>
               <thead>
-                <tr style={{ background: 'var(--bg-primary)', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)' }}>
-                  <th style={{ padding: '0.75rem 0.85rem', width: '70px' }}>Stage</th>
-                  <th style={{ padding: '0.75rem 0.85rem', width: '60px' }}>Active</th>
-                  <th style={{ padding: '0.75rem 0.85rem', minWidth: '150px' }}>Stage Name</th>
-                  <th style={{ padding: '0.75rem 0.85rem', minWidth: '230px' }}>Authorized Roles (Multi-Select)</th>
-                  <th style={{ padding: '0.75rem 0.85rem', minWidth: '200px' }}>Stage Incharge (Assigned Emp)</th>
-                  <th style={{ padding: '0.75rem 0.85rem', width: '105px' }}>Target TAT</th>
-                  <th style={{ padding: '0.75rem 0.85rem', minWidth: '160px' }}>Default Note</th>
-                  <th style={{ padding: '0.75rem 0.85rem', width: '130px', textAlign: 'center' }}>Custom Fields</th>
+                <tr className="bg-view-raised border-0 border-b border-solid border-view-border text-view-muted">
+                  <th className="px-3.5 py-3 font-semibold text-xs uppercase tracking-wider" style={grid.column('stage')}>Stage{grid.handle('stage')}</th>
+                  <th className="px-3.5 py-3 font-semibold text-xs uppercase tracking-wider" style={grid.column('active')}>Active{grid.handle('active')}</th>
+                  <th className="px-3.5 py-3 font-semibold text-xs uppercase tracking-wider" style={grid.column('name')}>Stage Name{grid.handle('name')}</th>
+                  <th className="px-3.5 py-3 font-semibold text-xs uppercase tracking-wider" style={grid.column('roles')}>Authorized Roles (Multi-Select){grid.handle('roles')}</th>
+                  <th className="px-3.5 py-3 font-semibold text-xs uppercase tracking-wider" style={grid.column('incharge')}>Stage Incharge (Assigned Emp){grid.handle('incharge')}</th>
+                  <th className="px-3.5 py-3 font-semibold text-xs uppercase tracking-wider" style={grid.column('tat')}>Target TAT{grid.handle('tat')}</th>
+                  <th className="px-3.5 py-3 font-semibold text-xs uppercase tracking-wider" style={grid.column('note')}>Default Note{grid.handle('note')}</th>
+                  <th className="px-3.5 py-3 font-semibold text-xs uppercase tracking-wider text-center" style={grid.column('fields')}>Custom Fields</th>
                 </tr>
               </thead>
               <tbody>
-                {(config.stages || []).map((stage) => {
+                {mapRows((stage) => {
                   const customFieldsCount = (stage.custom_fields || []).length;
                   const currentRoles = Array.isArray(stage.authorized_roles) ? stage.authorized_roles : [];
 
                   return (
                     <tr
                       key={stage.id}
-                      style={{
-                        borderBottom: '1px solid var(--border-light)',
-                        opacity: stage.is_enabled === false ? 0.5 : 1,
-                        transition: 'background 0.15s'
-                      }}
+                      className={`border-0 border-b border-solid border-view-border transition-colors hover:bg-view-raised/50 ${
+                        stage.is_enabled === false ? 'opacity-50' : 'opacity-100'
+                      }`}
                     >
                       {/* Stage ID */}
-                      <td style={{ padding: '0.85rem 0.85rem' }}>
-                        <span style={{
-                          display: 'inline-block',
-                          padding: '0.25rem 0.5rem',
-                          borderRadius: '6px',
-                          fontSize: '0.76rem',
-                          fontWeight: 800,
-                          background: `${stage.color || '#3b82f6'}20`,
-                          color: stage.color || '#3b82f6',
-                          border: `1px solid ${stage.color || '#3b82f6'}40`
-                        }}>
+                      <td className="p-3.5 align-middle">
+                        <span
+                          className="inline-block px-2 py-1 rounded-md text-[0.76rem] font-extrabold border border-solid tabular-nums"
+                          style={{
+                            background: `${stage.color || '#3b82f6'}20`,
+                            color: stage.color || '#3b82f6',
+                            borderColor: `${stage.color || '#3b82f6'}40`
+                          }}
+                        >
                           {stage.id}
                         </span>
                       </td>
 
                       {/* Active Toggle Switch */}
-                      <td style={{ padding: '0.85rem 0.85rem' }}>
+                      <td className="p-3.5 align-middle">
                         <input
                           type="checkbox"
                           checked={stage.is_enabled !== false}
                           onChange={() => handleToggleStage(stage.id)}
-                          style={{ cursor: 'pointer', width: '16px', height: '16px' }}
+                          className="cursor-pointer w-4 h-4 border border-solid border-line-strong accent-[var(--accent-color)]"
                         />
                       </td>
 
                       {/* Stage Name */}
-                      <td style={{ padding: '0.85rem 0.85rem' }}>
+                      <td className="p-3.5 align-middle">
                         <input
+                          className="crm-saas-input w-full px-2.5 py-1.5 bg-canvas border border-solid border-view-border rounded-[0.65rem] text-view-text text-[0.83rem] font-bold"
                           type="text"
                           value={stage.name}
                           onChange={e => handleStageChange(stage.id, 'name', e.target.value)}
-                          style={{
-                            width: '100%',
-                            padding: '0.4rem 0.6rem',
-                            background: 'var(--bg-primary)',
-                            border: '1px solid var(--border-light)',
-                            borderRadius: '6px',
-                            color: 'var(--text-primary)',
-                            fontSize: '0.83rem',
-                            fontWeight: 700
-                          }}
                         />
                       </td>
 
                       {/* Authorized Roles (Multi-Select Tags) */}
-                      <td style={{ padding: '0.85rem 0.85rem' }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.25rem', minHeight: '26px', alignItems: 'center' }}>
+                      <td className="p-3.5 align-middle">
+                        <div className="flex flex-col gap-1.5">
+                          <div className="flex flex-wrap gap-1 min-h-[26px] items-center">
                             {currentRoles.length === 0 ? (
-                              <span style={{ fontSize: '0.73rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
+                              <span className="text-[0.73rem] text-view-muted italic">
                                 🔓 All Roles / Fallback to Matrix
                               </span>
                             ) : (
@@ -842,17 +700,11 @@ export default function OrderPipelineConfig({
                                 return (
                                   <span
                                     key={rKey}
+                                    className="inline-flex items-center gap-1 text-[0.71rem] font-bold px-1.5 py-0.5 rounded border border-solid"
                                     style={{
-                                      display: 'inline-flex',
-                                      alignItems: 'center',
-                                      gap: '0.25rem',
-                                      fontSize: '0.71rem',
-                                      fontWeight: 700,
-                                      padding: '0.15rem 0.4rem',
-                                      borderRadius: '4px',
                                       background: `${rColor}15`,
                                       color: rColor,
-                                      border: `1px solid ${rColor}35`
+                                      borderColor: `${rColor}35`
                                     }}
                                   >
                                     {rLabel}
@@ -860,15 +712,7 @@ export default function OrderPipelineConfig({
                                       type="button"
                                       onClick={() => handleRemoveRoleFromStage(stage.id, rKey)}
                                       title={`Remove ${rLabel}`}
-                                      style={{
-                                        background: 'transparent',
-                                        border: 'none',
-                                        cursor: 'pointer',
-                                        padding: 0,
-                                        display: 'inline-flex',
-                                        alignItems: 'center',
-                                        color: 'inherit'
-                                      }}
+                                      className="bg-transparent border-0 cursor-pointer p-0 inline-flex items-center text-inherit hover:opacity-75 transition-opacity"
                                     >
                                       <X size={11} />
                                     </button>
@@ -879,20 +723,12 @@ export default function OrderPipelineConfig({
                           </div>
 
                           <select
+                            className="crm-saas-input w-full px-2 py-1 bg-canvas border border-solid border-view-border rounded-[0.65rem] text-view-text text-[0.75rem] cursor-pointer"
                             value=""
                             onChange={e => {
                               if (e.target.value) {
                                 handleAddRoleToStage(stage.id, e.target.value);
                               }
-                            }}
-                            style={{
-                              width: '100%',
-                              padding: '0.3rem 0.5rem',
-                              background: 'var(--bg-primary)',
-                              border: '1px solid var(--border-light)',
-                              borderRadius: '6px',
-                              color: 'var(--text-primary)',
-                              fontSize: '0.75rem'
                             }}
                           >
                             <option value="">➕ Add Authorized Role...</option>
@@ -908,21 +744,16 @@ export default function OrderPipelineConfig({
                       </td>
 
                       {/* Stage Incharge (Assigned Employee) */}
-                      <td style={{ padding: '0.85rem 0.85rem' }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                      <td className="p-3.5 align-middle">
+                        <div className="flex flex-col gap-1">
                           <select
                             value={stage.assigned_emp_id || ''}
                             onChange={e => handleAssignEmpToStage(stage.id, e.target.value)}
-                            style={{
-                              width: '100%',
-                              padding: '0.35rem 0.5rem',
-                              background: 'var(--bg-primary)',
-                              border: stage.assigned_emp_id ? '1px solid #10b981' : '1px solid var(--border-light)',
-                              borderRadius: '6px',
-                              color: stage.assigned_emp_id ? '#10b981' : 'var(--text-primary)',
-                              fontSize: '0.76rem',
-                              fontWeight: stage.assigned_emp_id ? 700 : 400
-                            }}
+                            className={`crm-saas-input w-full px-2 py-1.5 bg-canvas rounded-md text-[0.76rem] border border-solid cursor-pointer ${
+                              stage.assigned_emp_id
+                                ? 'border-[var(--spc-view-success)] text-[var(--spc-view-success)] font-bold'
+                                : 'border-view-border text-view-text font-normal'
+                            }`}
                           >
                             <option value="">👥 Anyone with Role / Open</option>
                             {teamMembers.map(emp => {
@@ -937,7 +768,7 @@ export default function OrderPipelineConfig({
                             })}
                           </select>
                           {stage.assigned_emp_name && (
-                            <span style={{ fontSize: '0.71rem', color: '#10b981', fontWeight: 600 }}>
+                            <span className="text-[0.71rem] text-[var(--spc-view-success)] font-semibold">
                               ✓ Incharge: {stage.assigned_emp_name}
                             </span>
                           )}
@@ -945,66 +776,41 @@ export default function OrderPipelineConfig({
                       </td>
 
                       {/* Target TAT */}
-                      <td style={{ padding: '0.85rem 0.85rem' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                      <td className="p-3.5 align-middle">
+                        <div className="flex items-center gap-1.5">
                           <input
+                            className="crm-saas-input w-14 px-1.5 py-1.5 bg-canvas border border-solid border-view-border rounded-[0.65rem] text-view-text text-[0.82rem] text-center tabular-nums"
                             type="number"
                             min="0"
                             max="720"
                             value={stage.tat_hours ?? 4}
                             onChange={e => handleStageChange(stage.id, 'tat_hours', Number(e.target.value) || 0)}
-                            style={{
-                              width: '55px',
-                              padding: '0.35rem 0.4rem',
-                              background: 'var(--bg-primary)',
-                              border: '1px solid var(--border-light)',
-                              borderRadius: '6px',
-                              color: 'var(--text-primary)',
-                              fontSize: '0.82rem',
-                              textAlign: 'center'
-                            }}
                           />
-                          <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>Hrs</span>
+                          <span className="text-[0.76rem] text-view-muted">Hrs</span>
                         </div>
                       </td>
 
                       {/* Default Note */}
-                      <td style={{ padding: '0.85rem 0.85rem' }}>
+                      <td className="p-3.5 align-middle">
                         <input
+                          className="crm-saas-input w-full px-2 py-1.5 bg-canvas border border-solid border-view-border rounded-[0.65rem] text-view-text text-[0.78rem]"
                           type="text"
                           value={stage.default_note || ''}
                           onChange={e => handleStageChange(stage.id, 'default_note', e.target.value)}
                           placeholder="Standard note text..."
-                          style={{
-                            width: '100%',
-                            padding: '0.35rem 0.5rem',
-                            background: 'var(--bg-primary)',
-                            border: '1px solid var(--border-light)',
-                            borderRadius: '6px',
-                            color: 'var(--text-primary)',
-                            fontSize: '0.78rem'
-                          }}
                         />
                       </td>
 
                       {/* Custom Fields Action */}
-                      <td style={{ padding: '0.85rem 0.85rem', textAlign: 'center' }}>
+                      <td className="p-3.5 align-middle text-center">
                         <button
                           type="button"
                           onClick={() => openFieldModal(stage)}
-                          style={{
-                            padding: '0.35rem 0.65rem',
-                            background: customFieldsCount > 0 ? 'rgba(99, 102, 241, 0.15)' : 'var(--bg-primary)',
-                            border: customFieldsCount > 0 ? '1px solid #6366f1' : '1px solid var(--border-light)',
-                            borderRadius: '6px',
-                            color: customFieldsCount > 0 ? '#4f46e5' : 'var(--text-secondary)',
-                            fontSize: '0.78rem',
-                            fontWeight: 700,
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '0.35rem',
-                            cursor: 'pointer'
-                          }}
+                          className={`px-2.5 py-1.5 rounded-md text-[0.78rem] font-bold inline-flex items-center gap-1.5 cursor-pointer border border-solid transition-colors tabular-nums ${
+                            customFieldsCount > 0
+                              ? 'bg-[var(--spc-view-violet-bg)] border-[var(--spc-view-violet-border)] text-[var(--spc-view-violet)] hover:brightness-95'
+                              : 'bg-canvas border-view-border text-view-muted hover:bg-view-raised hover:text-view-text'
+                          }`}
                         >
                           <Edit3 size={13} />
                           {customFieldsCount} Field{customFieldsCount === 1 ? '' : 's'}
@@ -1015,125 +821,72 @@ export default function OrderPipelineConfig({
                 })}
               </tbody>
             </table>
-          </div>
+            )}
+          </SettingsGrid>
         )}
       </div>
 
       {/* Custom Fields Builder Modal */}
       {editingStage && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'rgba(0,0,0,0.6)',
-          backdropFilter: 'blur(3px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 1000,
-          padding: '1rem'
-        }}>
-          <div style={{
-            background: 'var(--bg-surface)',
-            border: '1px solid var(--border-light)',
-            borderRadius: '14px',
-            width: '100%',
-            maxWidth: '640px',
-            maxHeight: '90vh',
-            display: 'flex',
-            flexDirection: 'column',
-            overflow: 'hidden',
-            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.3)'
-          }}>
+        <div className="crm-saas-modal-backdrop z-[1000]">
+          <div
+            data-panel-dialog=""
+            className="crm-saas-modal bg-view-surface border border-solid border-view-border rounded-2xl w-full max-w-[640px] max-h-[90vh] flex flex-col overflow-hidden"
+          >
             {/* Modal Header */}
-            <div style={{
-              padding: '1.25rem 1.5rem',
-              borderBottom: '1px solid var(--border-light)',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center'
-            }}>
+            <div
+              data-panel-toolbar=""
+              className="px-6 py-5 border-0 border-b border-solid border-view-border flex justify-between items-center gap-3"
+            >
               <div>
-                <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                <h3 className="m-0 text-[1.1rem] font-extrabold text-view-text">
                   Dynamic Fields: {editingStage.id} — {editingStage.name}
                 </h3>
-                <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                <span className="text-[0.8rem] text-view-muted">
                   Fields added here will automatically render in the Action Modal of this stage.
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setEditingStage(null)}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  color: 'var(--text-secondary)',
-                  cursor: 'pointer',
-                  padding: '0.4rem',
-                  display: 'flex'
-                }}
+                className="bg-transparent border-0 text-view-muted hover:text-view-text hover:bg-view-raised rounded-lg cursor-pointer p-1.5 flex items-center justify-center transition-colors shrink-0"
               >
                 <X size={20} />
               </button>
             </div>
 
             {/* Modal Content */}
-            <div style={{ padding: '1.25rem 1.5rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            <div className="px-6 py-5 overflow-y-auto flex flex-col gap-5">
               {/* Existing Fields List */}
               <div>
-                <label style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.5rem', display: 'block' }}>
+                <label className="text-[0.82rem] font-bold text-view-text mb-2 block tabular-nums">
                   Current Configured Fields ({(editingStage.custom_fields || []).length}):
                 </label>
                 {(editingStage.custom_fields || []).length === 0 ? (
-                  <div style={{
-                    padding: '1.25rem',
-                    background: 'var(--bg-primary)',
-                    borderRadius: '8px',
-                    textAlign: 'center',
-                    color: 'var(--text-secondary)',
-                    fontSize: '0.82rem'
-                  }}>
+                  <div className="p-5 bg-canvas border border-solid border-view-border rounded-xl text-center text-view-muted text-[0.82rem]">
                     No custom fields configured for this stage yet. Add one below.
                   </div>
                 ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  <div className="flex flex-col gap-2">
                     {(editingStage.custom_fields || []).map((field) => (
                       <div
+                        data-panel-toolbar=""
                         key={field.id}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          padding: '0.65rem 0.85rem',
-                          background: 'var(--bg-primary)',
-                          border: '1px solid var(--border-light)',
-                          borderRadius: '8px',
-                          fontSize: '0.82rem'
-                        }}
+                        className="flex items-center justify-between gap-3 px-3.5 py-2.5 bg-canvas border border-solid border-view-border rounded-xl text-[0.82rem]"
                       >
-                        <div>
-                          <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
-                            {field.label} {field.required && <span style={{ color: '#ef4444' }}>*</span>}
+                        <div className="min-w-0">
+                          <div className="font-bold text-view-text">
+                            {field.label} {field.required && <span className="text-[var(--spc-view-danger)]">*</span>}
                           </div>
-                          <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
-                            Type: <span style={{ fontWeight: 600, color: '#38bdf8' }}>{field.type}</span> | Key: <code>{field.id}</code>
+                          <div className="text-[0.74rem] text-view-muted mt-0.5 break-words">
+                            Type: <span className="font-semibold text-[var(--spc-view-info)]">{field.type}</span> | Key: <code className="font-mono text-[0.72rem] bg-view-raised px-1 py-0.5 rounded">{field.id}</code>
                             {field.options && ` | Options: ${field.options.join(', ')}`}
                           </div>
                         </div>
                         <button
                           type="button"
                           onClick={() => handleDeleteCustomField(field.id)}
-                          style={{
-                            background: 'rgba(239, 68, 68, 0.1)',
-                            border: '1px solid rgba(239, 68, 68, 0.3)',
-                            borderRadius: '6px',
-                            color: '#ef4444',
-                            padding: '0.35rem 0.5rem',
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '0.25rem',
-                            fontSize: '0.74rem'
-                          }}
+                          className="bg-[var(--spc-view-danger-bg)] border border-solid border-[var(--spc-view-danger-border)] rounded-md text-[var(--spc-view-danger)] px-2 py-1.5 cursor-pointer inline-flex items-center gap-1 text-[0.74rem] font-semibold hover:brightness-95 transition-all shrink-0"
                         >
                           <Trash2 size={13} />
                           Remove
@@ -1145,60 +898,34 @@ export default function OrderPipelineConfig({
               </div>
 
               {/* Add New Custom Field Box */}
-              <div style={{
-                background: 'var(--bg-primary)',
-                border: '1px dashed var(--border-light)',
-                borderRadius: '10px',
-                padding: '1rem',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.85rem'
-              }}>
-                <div style={{ fontSize: '0.86rem', fontWeight: 800, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <Plus size={16} style={{ color: '#2563eb' }} />
+              <div className="bg-canvas border border-dashed border-view-border rounded-xl p-4 flex flex-col gap-3.5">
+                <div className="text-[0.86rem] font-extrabold text-view-text flex items-center gap-1.5">
+                  <Plus size={16} className="text-accent" />
                   Add New Custom Field
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div data-form-grid="" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                    <label className="text-[0.76rem] font-semibold text-view-muted">
                       Field Label *
                     </label>
                     <input
+                      className="crm-saas-input w-full px-2.5 py-2 bg-view-surface border border-solid border-view-border rounded-[0.65rem] text-view-text text-[0.82rem] mt-1"
                       type="text"
                       placeholder="e.g. Tally PI Number"
                       value={newField.label}
                       onChange={e => setNewField({ ...newField, label: e.target.value })}
-                      style={{
-                        width: '100%',
-                        padding: '0.45rem 0.6rem',
-                        background: 'var(--bg-surface)',
-                        border: '1px solid var(--border-light)',
-                        borderRadius: '6px',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.82rem',
-                        marginTop: '0.25rem'
-                      }}
                     />
                   </div>
 
                   <div>
-                    <label style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                    <label className="text-[0.76rem] font-semibold text-view-muted">
                       Field Type
                     </label>
                     <select
+                      className="crm-saas-input w-full px-2.5 py-2 bg-view-surface border border-solid border-view-border rounded-[0.65rem] text-view-text text-[0.82rem] mt-1 cursor-pointer"
                       value={newField.type}
                       onChange={e => setNewField({ ...newField, type: e.target.value })}
-                      style={{
-                        width: '100%',
-                        padding: '0.45rem 0.6rem',
-                        background: 'var(--bg-surface)',
-                        border: '1px solid var(--border-light)',
-                        borderRadius: '6px',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.82rem',
-                        marginTop: '0.25rem'
-                      }}
                     >
                       {FIELD_TYPES.map(ft => (
                         <option key={ft.value} value={ft.value}>{ft.label}</option>
@@ -1209,100 +936,62 @@ export default function OrderPipelineConfig({
 
                 {newField.type === 'select' && (
                   <div>
-                    <label style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                    <label className="text-[0.76rem] font-semibold text-view-muted">
                       Dropdown Options (comma-separated) *
                     </label>
                     <input
+                      className="crm-saas-input w-full px-2.5 py-2 bg-view-surface border border-solid border-view-border rounded-[0.65rem] text-view-text text-[0.82rem] mt-1"
                       type="text"
                       placeholder="Option 1, Option 2, Option 3"
                       value={newField.optionsText}
                       onChange={e => setNewField({ ...newField, optionsText: e.target.value })}
-                      style={{
-                        width: '100%',
-                        padding: '0.45rem 0.6rem',
-                        background: 'var(--bg-surface)',
-                        border: '1px solid var(--border-light)',
-                        borderRadius: '6px',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.82rem',
-                        marginTop: '0.25rem'
-                      }}
                     />
                   </div>
                 )}
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div data-form-grid="" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                    <label className="text-[0.76rem] font-semibold text-view-muted">
                       Placeholder Text
                     </label>
                     <input
+                      className="crm-saas-input w-full px-2.5 py-2 bg-view-surface border border-solid border-view-border rounded-[0.65rem] text-view-text text-[0.82rem] mt-1"
                       type="text"
                       placeholder="e.g. Enter voucher number"
                       value={newField.placeholder}
                       onChange={e => setNewField({ ...newField, placeholder: e.target.value })}
-                      style={{
-                        width: '100%',
-                        padding: '0.45rem 0.6rem',
-                        background: 'var(--bg-surface)',
-                        border: '1px solid var(--border-light)',
-                        borderRadius: '6px',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.82rem',
-                        marginTop: '0.25rem'
-                      }}
                     />
                   </div>
 
                   <div>
-                    <label style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                    <label className="text-[0.76rem] font-semibold text-view-muted">
                       Default Value
                     </label>
                     <input
+                      className="crm-saas-input w-full px-2.5 py-2 bg-view-surface border border-solid border-view-border rounded-[0.65rem] text-view-text text-[0.82rem] mt-1"
                       type="text"
                       placeholder="Optional default"
                       value={newField.default_value}
                       onChange={e => setNewField({ ...newField, default_value: e.target.value })}
-                      style={{
-                        width: '100%',
-                        padding: '0.45rem 0.6rem',
-                        background: 'var(--bg-surface)',
-                        border: '1px solid var(--border-light)',
-                        borderRadius: '6px',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.82rem',
-                        marginTop: '0.25rem'
-                      }}
                     />
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '0.25rem' }}>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+                <div data-panel-toolbar="" className="flex items-center justify-between gap-3 flex-wrap mt-1">
+                  <label className="flex items-center gap-1.5 text-[0.8rem] text-view-muted cursor-pointer hover:text-view-text transition-colors">
                     <input
                       type="checkbox"
                       checked={newField.required}
                       onChange={e => setNewField({ ...newField, required: e.target.checked })}
+                      className="w-4 h-4 border border-solid border-line-strong cursor-pointer accent-[var(--accent-color)]"
                     />
                     <span>Mandatory / Required Field</span>
                   </label>
 
                   <button
+                    className="crm-saas-btn-primary border-0 px-4 py-2 text-[0.82rem] font-bold cursor-pointer inline-flex items-center gap-1.5"
                     type="button"
                     onClick={handleAddCustomField}
-                    style={{
-                      padding: '0.45rem 1rem',
-                      background: '#2563eb',
-                      border: 'none',
-                      borderRadius: '6px',
-                      color: '#ffffff',
-                      fontSize: '0.82rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.35rem'
-                    }}
                   >
                     <Plus size={14} />
                     Insert Field
@@ -1312,26 +1001,11 @@ export default function OrderPipelineConfig({
             </div>
 
             {/* Modal Footer */}
-            <div style={{
-              padding: '1rem 1.5rem',
-              borderTop: '1px solid var(--border-light)',
-              display: 'flex',
-              justifyContent: 'flex-end',
-              background: 'var(--bg-surface)'
-            }}>
+            <div className="px-6 py-4 border-0 border-t border-solid border-view-border flex justify-end bg-view-surface">
               <button
+                className="crm-saas-btn-primary border-0 px-5 py-2 text-[0.84rem] font-bold cursor-pointer"
                 type="button"
                 onClick={() => setEditingStage(null)}
-                style={{
-                  padding: '0.5rem 1.25rem',
-                  background: '#2563eb',
-                  border: 'none',
-                  borderRadius: '6px',
-                  color: '#ffffff',
-                  fontSize: '0.84rem',
-                  fontWeight: 700,
-                  cursor: 'pointer'
-                }}
               >
                 Done
               </button>

@@ -7,6 +7,8 @@ import {
 } from '@/lib/serverAuthGuard';
 
 const ALLOWED_VOICES = new Set(['alloy', 'echo', 'fable', 'onyx', 'nova', 'shimmer']);
+const CHAT_TTS_VOICES = new Set(['ash', 'coral', 'sage']);
+const CHAT_MINI_TTS_VOICES = new Set(['ballad', 'verse', 'marin', 'cedar']);
 const MAX_TTS_LENGTH = 4096;
 
 export async function POST(req) {
@@ -30,7 +32,10 @@ export async function POST(req) {
     const body = await req.json().catch(() => null);
     const text = typeof body?.text === 'string' ? body.text.trim() : '';
     const rawVoice = typeof body?.voice === 'string' ? body.voice.trim().toLowerCase() : 'alloy';
-    const voice = ALLOWED_VOICES.has(rawVoice) ? rawVoice : 'alloy';
+    const assistantChat = body?.channel === 'ai_assistant_chat';
+    const useMiniTts = assistantChat && CHAT_MINI_TTS_VOICES.has(rawVoice);
+    const allowed = ALLOWED_VOICES.has(rawVoice) || useMiniTts || (assistantChat && CHAT_TTS_VOICES.has(rawVoice));
+    const voice = allowed ? rawVoice : 'alloy';
 
     if (!text) {
       return NextResponse.json({ error: 'Text is required' }, { status: 400 });
@@ -54,7 +59,7 @@ export async function POST(req) {
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
-        model: 'tts-1',
+        model: useMiniTts ? 'gpt-4o-mini-tts' : 'tts-1',
         input: text,
         voice
       })

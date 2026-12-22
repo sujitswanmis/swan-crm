@@ -725,76 +725,30 @@ export default function AddEditUserModal({
   ];
 
   return (
-    <div style={{
-      position: 'fixed',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      backgroundColor: 'rgba(15, 23, 42, 0.65)',
-      backdropFilter: 'blur(5px)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 1050,
-      padding: '1rem'
-    }}>
-      <div className="card" style={{
-        width: '100%',
-        maxWidth: '740px',
-        maxHeight: '92vh',
-        display: 'flex',
-        flexDirection: 'column',
-        backgroundColor: 'var(--bg-surface)',
-        borderRadius: '16px',
-        boxShadow: '0 25px 60px -15px rgba(0, 0, 0, 0.3)',
-        border: '1px solid var(--border-light)',
-        overflow: 'hidden',
-        padding: 0
-      }}>
+    <div className="crm-saas-modal-backdrop z-[1050]">
+      <div className="crm-saas-modal w-full max-w-[740px] max-h-[92vh] flex flex-col overflow-hidden p-0">
         {/* Header */}
-        <div style={{
-          padding: '1.25rem 1.75rem',
-          borderBottom: '1px solid var(--border-light)',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          backgroundColor: 'var(--bg-surface)'
-        }}>
+        <div className="px-7 py-5 border-0 border-b border-solid border-line flex justify-between items-center bg-surface shrink-0">
           <div>
-            <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <User size={22} style={{ color: 'var(--primary-color, #2563eb)' }} />
+            <h3 className="m-0 text-[1.15rem] font-bold text-ink flex items-center gap-2 tracking-[-0.01em]">
+              <User size={20} className="text-accent shrink-0" />
               {isEdit ? `Edit User: ${user.emp_name || user.email}` : 'Add New User'}
             </h3>
-            <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+            <p className="m-0 mt-1 text-xs text-muted">
               {isEdit ? 'Update employee profile, organizational mapping and status' : 'Create a new user account with employee details and credentials'}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              cursor: 'pointer',
-              color: 'var(--text-secondary)',
-              padding: '0.4rem',
-              borderRadius: '8px',
-              display: 'flex'
-            }}
+            className="border-0 bg-transparent hover:bg-raised cursor-pointer text-muted hover:text-ink p-1.5 rounded-lg flex items-center justify-center transition-colors"
           >
             <X size={20} />
           </button>
         </div>
 
         {/* Wizard Step Tabs */}
-        <div style={{
-          display: 'flex',
-          borderBottom: '1px solid var(--border-light)',
-          backgroundColor: 'var(--bg-primary, rgba(0,0,0,0.02))',
-          padding: '0 1rem',
-          overflowX: 'auto'
-        }}>
+        <div className="flex border-0 border-b border-solid border-line bg-canvas/70 px-4 overflow-x-auto gap-1 shrink-0">
           {steps.map(s => {
             const Icon = s.icon;
             const isActive = activeStep === s.id;
@@ -803,21 +757,11 @@ export default function AddEditUserModal({
                 key={s.id}
                 type="button"
                 onClick={() => setActiveStep(s.id)}
-                style={{
-                  padding: '0.75rem 1.25rem',
-                  border: 'none',
-                  background: 'transparent',
-                  borderBottom: isActive ? '2px solid var(--primary-color, #2563eb)' : '2px solid transparent',
-                  color: isActive ? 'var(--primary-color, #2563eb)' : 'var(--text-secondary)',
-                  fontWeight: isActive ? 700 : 500,
-                  fontSize: '0.82rem',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.5rem',
-                  whiteSpace: 'nowrap',
-                  transition: 'all 0.15s ease'
-                }}
+                className={`px-4 py-3 border-0 border-b-2 border-solid bg-transparent text-[0.82rem] cursor-pointer flex items-center gap-2 whitespace-nowrap transition-all ${
+                  isActive
+                    ? 'border-accent text-accent font-bold'
+                    : 'border-transparent text-muted hover:text-ink font-medium'
+                }`}
               >
                 <Icon size={16} />
                 {s.label}
@@ -828,125 +772,82 @@ export default function AddEditUserModal({
 
         {/* Error Notice */}
         {errorMsg && (
-          <div style={{
-            margin: '1rem 1.75rem 0',
-            padding: '0.65rem 1rem',
-            borderRadius: '8px',
-            backgroundColor: '#fef2f2',
-            border: '1px solid #fecaca',
-            color: '#dc2626',
-            fontSize: '0.82rem',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem'
-          }}>
-            <AlertCircle size={16} />
+          <div className="mx-7 mt-4 px-4 py-2.5 rounded-xl bg-red-500/10 border border-solid border-red-500/25 text-red-600 text-[0.82rem] font-medium flex items-center gap-2 shrink-0">
+            <AlertCircle size={16} className="shrink-0" />
             <span>{errorMsg}</span>
           </div>
         )}
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
-          <div style={{ flex: 1, overflowY: 'auto', padding: '1.5rem 1.75rem' }}>
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden min-h-0">
+          <div className="flex-1 overflow-y-auto px-7 py-6 min-h-0">
             
             {/* Step 1: Personal & Contact */}
             {activeStep === 'personal' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem' }}>
+              <div className="flex flex-col gap-5">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4">
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '0.35rem', color: 'var(--text-primary)' }}>
+                    <label className="block text-[0.78rem] font-semibold mb-1.5 text-ink">
                       Full Name *
                     </label>
-                    <div style={{ position: 'relative' }}>
-                      <User size={16} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
+                    <div className="relative">
+                      <User size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                       <input
                         type="text"
                         required
                         value={formData.emp_name}
                         onChange={e => handleChange('emp_name', e.target.value)}
                         placeholder="e.g. Rahul Sharma"
-                        style={{
-                          width: '100%',
-                          padding: '0.55rem 0.75rem 0.55rem 2.2rem',
-                          borderRadius: '8px',
-                          border: '1px solid var(--border-light)',
-                          backgroundColor: 'var(--bg-surface)',
-                          color: 'var(--text-primary)',
-                          fontSize: '0.85rem'
-                        }}
+                        className="crm-saas-input border border-solid border-line-strong w-full py-2.5 pr-3 pl-9 text-[0.85rem] box-border"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '0.35rem', color: 'var(--text-primary)' }}>
+                    <label className="block text-[0.78rem] font-semibold mb-1.5 text-ink">
                       Email Address *
                     </label>
-                    <div style={{ position: 'relative' }}>
-                      <Mail size={16} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
+                    <div className="relative">
+                      <Mail size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                       <input
                         type="email"
                         required
                         value={formData.email}
                         onChange={e => handleChange('email', e.target.value)}
                         placeholder={getTenantPlaceholderEmail(resolvedTenant)}
-                        style={{
-                          width: '100%',
-                          padding: '0.55rem 0.75rem 0.55rem 2.2rem',
-                          borderRadius: '8px',
-                          border: '1px solid var(--border-light)',
-                          backgroundColor: 'var(--bg-surface)',
-                          color: 'var(--text-primary)',
-                          fontSize: '0.85rem'
-                        }}
+                        className="crm-saas-input border border-solid border-line-strong w-full py-2.5 pr-3 pl-9 text-[0.85rem] box-border"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '0.35rem', color: 'var(--text-primary)' }}>
+                    <label className="block text-[0.78rem] font-semibold mb-1.5 text-ink">
                       Primary Mobile Number
                     </label>
-                    <div style={{ position: 'relative' }}>
-                      <Phone size={16} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
+                    <div className="relative">
+                      <Phone size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                       <input
                         type="tel"
                         value={formData.emp_mobile}
                         onChange={e => handleChange('emp_mobile', e.target.value)}
                         placeholder="10-digit mobile"
-                        style={{
-                          width: '100%',
-                          padding: '0.55rem 0.75rem 0.55rem 2.2rem',
-                          borderRadius: '8px',
-                          border: '1px solid var(--border-light)',
-                          backgroundColor: 'var(--bg-surface)',
-                          color: 'var(--text-primary)',
-                          fontSize: '0.85rem'
-                        }}
+                        className="crm-saas-input border border-solid border-line-strong w-full py-2.5 pr-3 pl-9 text-[0.85rem] tabular-nums box-border"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '0.35rem', color: 'var(--text-primary)' }}>
+                    <label className="block text-[0.78rem] font-semibold mb-1.5 text-ink">
                       Alternate Mobile Number
                     </label>
-                    <div style={{ position: 'relative' }}>
-                      <Phone size={16} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
+                    <div className="relative">
+                      <Phone size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                       <input
                         type="tel"
                         value={formData.emp_alt_mobile}
                         onChange={e => handleChange('emp_alt_mobile', e.target.value)}
                         placeholder="Emergency / alternate mobile"
-                        style={{
-                          width: '100%',
-                          padding: '0.55rem 0.75rem 0.55rem 2.2rem',
-                          borderRadius: '8px',
-                          border: '1px solid var(--border-light)',
-                          backgroundColor: 'var(--bg-surface)',
-                          color: 'var(--text-primary)',
-                          fontSize: '0.85rem'
-                        }}
+                        className="crm-saas-input border border-solid border-line-strong w-full py-2.5 pr-3 pl-9 text-[0.85rem] tabular-nums box-border"
                       />
                     </div>
                   </div>
@@ -956,21 +857,11 @@ export default function AddEditUserModal({
 
             {/* Step 2: Job & Location */}
             {activeStep === 'job' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
+              <div className="flex flex-col gap-4.5">
                 {/* Tenant Workspace Bar (Never exposes raw UUID) */}
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '0.75rem',
-                  flexWrap: 'wrap',
-                  padding: '0.6rem 0.85rem',
-                  borderRadius: '10px',
-                  backgroundColor: 'var(--bg-primary, #f8fafc)',
-                  border: '1px solid var(--border-light)'
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                    <Building size={15} style={{ color: 'var(--primary-color, #2563eb)' }} />
+                <div className="flex items-center justify-between gap-3 flex-wrap px-3.5 py-2.5 rounded-xl bg-raised border border-solid border-line">
+                  <div className="flex items-center gap-2 text-[0.78rem] font-semibold text-muted">
+                    <Building size={15} className="text-accent shrink-0" />
                     <span>Organization / Tenant Workspace</span>
                   </div>
                   {isMasterAdmin && availableTenants.length > 0 ? (
@@ -998,16 +889,7 @@ export default function AddEditUserModal({
                           assigned_shift: ''
                         }));
                       }}
-                      style={{
-                        padding: '0.4rem 0.75rem',
-                        borderRadius: '7px',
-                        border: '1px solid var(--border-light)',
-                        backgroundColor: 'var(--bg-surface)',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.82rem',
-                        fontWeight: 600,
-                        minWidth: '220px'
-                      }}
+                      className="crm-saas-input border border-solid border-line-strong px-3 py-1.5 text-[0.82rem] font-semibold min-w-[220px]"
                     >
                       {availableTenants.map(t => (
                         <option key={t.id} value={t.id}>
@@ -1016,24 +898,16 @@ export default function AddEditUserModal({
                       ))}
                     </select>
                   ) : (
-                    <span style={{
-                      fontSize: '0.78rem',
-                      fontWeight: 700,
-                      color: '#1e40af',
-                      backgroundColor: '#eff6ff',
-                      border: '1px solid #bfdbfe',
-                      padding: '0.25rem 0.65rem',
-                      borderRadius: '999px'
-                    }}>
+                    <span className="text-[0.78rem] font-bold text-blue-600 bg-blue-500/10 border border-solid border-blue-500/25 px-2.5 py-1 rounded-full">
                       {resolvedTenant.tenantCode ? `${resolvedTenant.tenantCode} · ` : ''}
                       {resolvedTenant.companyName || currentUserCompany || formData.company || 'Current Workspace'}
                     </span>
                   )}
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem' }}>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4">
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '0.35rem', color: 'var(--text-primary)' }}>
+                    <label className="block text-[0.78rem] font-semibold mb-1.5 text-ink">
                       Employee Code / ID
                     </label>
                     <input
@@ -1041,34 +915,18 @@ export default function AddEditUserModal({
                       value={formData.emp_id}
                       onChange={e => handleChange('emp_id', e.target.value)}
                       placeholder="e.g. EMP-0104"
-                      style={{
-                        width: '100%',
-                        padding: '0.55rem 0.75rem',
-                        borderRadius: '8px',
-                        border: '1px solid var(--border-light)',
-                        backgroundColor: 'var(--bg-surface)',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.85rem'
-                      }}
+                      className="crm-saas-input border border-solid border-line-strong w-full py-2.5 px-3 text-[0.85rem] tabular-nums box-border"
                     />
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '0.35rem', color: 'var(--text-primary)' }}>
+                    <label className="block text-[0.78rem] font-semibold mb-1.5 text-ink">
                       Status
                     </label>
                     <select
                       value={formData.emp_status}
                       onChange={e => handleChange('emp_status', e.target.value)}
-                      style={{
-                        width: '100%',
-                        padding: '0.55rem 0.75rem',
-                        borderRadius: '8px',
-                        border: '1px solid var(--border-light)',
-                        backgroundColor: 'var(--bg-surface)',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.85rem'
-                      }}
+                      className="crm-saas-input border border-solid border-line-strong w-full py-2.5 px-3 text-[0.85rem] box-border"
                     >
                       {EMP_STATUS_OPTIONS.map(s => (
                         <option key={s} value={s}>{s}</option>
@@ -1077,21 +935,13 @@ export default function AddEditUserModal({
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '0.35rem', color: 'var(--text-primary)' }}>
+                    <label className="block text-[0.78rem] font-semibold mb-1.5 text-ink">
                       Department
                     </label>
                     <select
                       value={formData.emp_department}
                       onChange={e => handleChange('emp_department', e.target.value)}
-                      style={{
-                        width: '100%',
-                        padding: '0.55rem 0.75rem',
-                        borderRadius: '8px',
-                        border: '1px solid var(--border-light)',
-                        backgroundColor: 'var(--bg-surface)',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.85rem'
-                      }}
+                      className="crm-saas-input border border-solid border-line-strong w-full py-2.5 px-3 text-[0.85rem] box-border"
                     >
                       <option value="">-- Select Department --</option>
                       {departments.map(d => (
@@ -1101,7 +951,7 @@ export default function AddEditUserModal({
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '0.35rem', color: 'var(--text-primary)' }}>
+                    <label className="block text-[0.78rem] font-semibold mb-1.5 text-ink">
                       Sub-Department
                     </label>
                     <input
@@ -1109,35 +959,19 @@ export default function AddEditUserModal({
                       value={formData.emp_sub_department}
                       onChange={e => handleChange('emp_sub_department', e.target.value)}
                       placeholder="e.g. North Region / Key Accounts"
-                      style={{
-                        width: '100%',
-                        padding: '0.55rem 0.75rem',
-                        borderRadius: '8px',
-                        border: '1px solid var(--border-light)',
-                        backgroundColor: 'var(--bg-surface)',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.85rem'
-                      }}
+                      className="crm-saas-input border border-solid border-line-strong w-full py-2.5 px-3 text-[0.85rem] box-border"
                     />
                   </div>
 
                   <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem', gap: '0.5rem' }}>
-                      <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>
+                    <div className="flex justify-between items-center mb-1.5 gap-2">
+                      <label className="text-[0.78rem] font-semibold text-ink m-0">
                         Designation
                       </label>
                       <button
                         type="button"
                         onClick={() => setCustomDesignationInput(v => !v)}
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          color: 'var(--accent-color, #2563eb)',
-                          fontSize: '0.72rem',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                          padding: 0
-                        }}
+                        className="bg-transparent border-0 text-accent text-[0.72rem] font-semibold cursor-pointer p-0 hover:underline"
                       >
                         {customDesignationInput ? '← Select from List' : '+ Type Custom'}
                       </button>
@@ -1148,15 +982,7 @@ export default function AddEditUserModal({
                         value={formData.emp_designation || ''}
                         onChange={e => handleChange('emp_designation', e.target.value)}
                         placeholder="e.g. MIS Executive / Quality Engineer / Plant Head"
-                        style={{
-                          width: '100%',
-                          padding: '0.55rem 0.75rem',
-                          borderRadius: '8px',
-                          border: '1px solid var(--border-light)',
-                          backgroundColor: 'var(--bg-surface)',
-                          color: 'var(--text-primary)',
-                          fontSize: '0.85rem'
-                        }}
+                        className="crm-saas-input border border-solid border-line-strong w-full py-2.5 px-3 text-[0.85rem] box-border"
                       />
                     ) : (
                       <select
@@ -1169,15 +995,7 @@ export default function AddEditUserModal({
                           }
                           handleChange('emp_designation', val);
                         }}
-                        style={{
-                          width: '100%',
-                          padding: '0.55rem 0.75rem',
-                          borderRadius: '8px',
-                          border: '1px solid var(--border-light)',
-                          backgroundColor: 'var(--bg-surface)',
-                          color: 'var(--text-primary)',
-                          fontSize: '0.85rem'
-                        }}
+                        className="crm-saas-input border border-solid border-line-strong w-full py-2.5 px-3 text-[0.85rem] box-border"
                       >
                         <option value="">-- Select Designation --</option>
                         {formData.emp_designation && !DESIGNATIONS.includes(formData.emp_designation) && (
@@ -1192,7 +1010,7 @@ export default function AddEditUserModal({
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '0.35rem', color: 'var(--text-primary)' }}>
+                    <label className="block text-[0.78rem] font-semibold mb-1.5 text-ink">
                       System Role & Access Template
                     </label>
                     <select
@@ -1231,15 +1049,7 @@ export default function AddEditUserModal({
                           handleChange('role', val);
                         }
                       }}
-                      style={{
-                        width: '100%',
-                        padding: '0.55rem 0.75rem',
-                        borderRadius: '8px',
-                        border: '1px solid var(--border-light)',
-                        backgroundColor: 'var(--bg-surface)',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.85rem'
-                      }}
+                      className="crm-saas-input border border-solid border-line-strong w-full py-2.5 px-3 text-[0.85rem] box-border"
                     >
                       <optgroup label="Roles & Permissions Presets">
                         {ROLE_PRESETS.filter(p => p.key !== 'master_admin').map(preset => (
@@ -1270,8 +1080,8 @@ export default function AddEditUserModal({
                   </div>
 
                   <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem', gap: '0.5rem' }}>
-                      <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>
+                    <div className="flex justify-between items-center mb-1.5 gap-2">
+                      <label className="text-[0.78rem] font-semibold text-ink m-0">
                         Branch Name
                       </label>
                       {availableBranches.length > 0 && (
@@ -1281,7 +1091,7 @@ export default function AddEditUserModal({
                             setCustomBranchNameInput(v => !v);
                             setCustomBranchDraft('');
                           }}
-                          style={{ background: 'none', border: 'none', color: 'var(--accent-color)', fontSize: '0.72rem', fontWeight: 600, cursor: 'pointer', padding: 0 }}
+                          className="bg-transparent border-0 text-accent text-[0.72rem] font-semibold cursor-pointer p-0 hover:underline"
                         >
                           {customBranchNameInput ? 'Done Custom' : '+ Type Custom'}
                         </button>
@@ -1290,36 +1100,16 @@ export default function AddEditUserModal({
 
                     {/* Selected Branch Chips (Single / Multi / All Branches) */}
                     {(isAllBranchesSelected || branchChips.length > 0) && (
-                      <div style={{
-                        display: 'flex',
-                        flexWrap: 'wrap',
-                        gap: '0.35rem',
-                        marginBottom: '0.45rem',
-                        padding: '0.45rem',
-                        borderRadius: '8px',
-                        border: '1px solid var(--border-light)',
-                        backgroundColor: 'var(--bg-primary, #f8fafc)'
-                      }}>
+                      <div className="flex flex-wrap gap-1.5 mb-2 p-2 rounded-xl border border-solid border-line bg-raised">
                         {isAllBranchesSelected ? (
-                          <span style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '0.35rem',
-                            padding: '0.22rem 0.55rem',
-                            borderRadius: '9999px',
-                            backgroundColor: 'rgba(37, 99, 235, 0.12)',
-                            color: '#1d4ed8',
-                            border: '1px solid rgba(37, 99, 235, 0.28)',
-                            fontSize: '0.75rem',
-                            fontWeight: 600
-                          }}>
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-500/10 text-blue-600 border border-solid border-blue-500/25 text-xs font-semibold">
                             <Globe size={12} />
                             <span>All Branches (Full Tenant Access)</span>
                             <button
                               type="button"
                               onClick={handleClearAllBranches}
                               aria-label="Remove All Branches"
-                              style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'inherit', display: 'inline-flex', alignItems: 'center' }}
+                              className="bg-transparent border-0 p-0 cursor-pointer text-current inline-flex items-center hover:opacity-75"
                             >
                               <X size={12} />
                             </button>
@@ -1336,22 +1126,14 @@ export default function AddEditUserModal({
                                     ? `Click to set "${chip.branchName}" as Primary branch`
                                     : `${chip.branchName}${chip.branchCode ? ` (${chip.branchCode})` : ''}`
                                 }
-                                style={{
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '0.3rem',
-                                  padding: '0.2rem 0.5rem',
-                                  borderRadius: '9999px',
-                                  backgroundColor: isPrimaryChip ? 'rgba(16, 185, 129, 0.12)' : 'rgba(59, 130, 246, 0.1)',
-                                  color: isPrimaryChip ? '#047857' : 'var(--text-primary)',
-                                  border: `1px solid ${isPrimaryChip ? 'rgba(16, 185, 129, 0.3)' : 'rgba(59, 130, 246, 0.25)'}`,
-                                  fontSize: '0.74rem',
-                                  fontWeight: 600,
-                                  maxWidth: '100%'
-                                }}
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[0.74rem] font-semibold max-w-full border border-solid ${
+                                  isPrimaryChip
+                                    ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/30'
+                                    : 'bg-blue-500/10 text-ink border-blue-500/25'
+                                }`}
                               >
                                 {showPrimaryTag && (
-                                  <span style={{ fontSize: '0.64rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.02em', color: '#059669' }}>
+                                  <span className="text-[0.64rem] font-bold uppercase tracking-wide text-emerald-600">
                                     Primary ·
                                   </span>
                                 )}
@@ -1360,19 +1142,19 @@ export default function AddEditUserModal({
                                     type="button"
                                     onClick={() => handlePromotePrimaryChip(chip.key)}
                                     title="Set as Primary Branch"
-                                    style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center' }}
+                                    className="bg-transparent border-0 p-0 cursor-pointer text-muted hover:text-amber-500 inline-flex items-center"
                                   >
                                     <Star size={11} />
                                   </button>
                                 )}
-                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                <span className="overflow-hidden text-ellipsis whitespace-nowrap">
                                   {chip.customCode ? `${chip.customCode} · ` : ''}{chip.branchName}
                                 </span>
                                 <button
                                   type="button"
                                   onClick={() => handleRemoveBranchChip(chip.key)}
                                   aria-label={`Remove ${chip.branchName}`}
-                                  style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'inherit', display: 'inline-flex', alignItems: 'center', opacity: 0.8 }}
+                                  className="bg-transparent border-0 p-0 cursor-pointer text-current inline-flex items-center opacity-80 hover:opacity-100"
                                 >
                                   <X size={12} />
                                 </button>
@@ -1385,8 +1167,8 @@ export default function AddEditUserModal({
 
                     {/* Branch Selector Dropdown (supports 1, 2+, or All Branches) */}
                     {scopedAvailableBranches.length > 0 && (
-                      <div style={{ position: 'relative' }}>
-                        <Building size={16} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
+                      <div className="relative">
+                        <Building size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                         <select
                           value=""
                           onChange={e => {
@@ -1402,15 +1184,7 @@ export default function AddEditUserModal({
                             }
                             handleToggleBranchFromList(val);
                           }}
-                          style={{
-                            width: '100%',
-                            padding: '0.55rem 0.75rem 0.55rem 2.2rem',
-                            borderRadius: '8px',
-                            border: '1px solid var(--border-light)',
-                            backgroundColor: 'var(--bg-surface)',
-                            color: 'var(--text-primary)',
-                            fontSize: '0.84rem'
-                          }}
+                          className="crm-saas-input border border-solid border-line-strong w-full py-2.5 pr-3 pl-9 text-[0.84rem] box-border"
                         >
                           <option value="">
                             {isAllBranchesSelected
@@ -1440,9 +1214,9 @@ export default function AddEditUserModal({
 
                     {/* Custom Branch Chip Adder (when + Type Custom clicked or tenant has no configured branches) */}
                     {(customBranchNameInput || availableBranches.length === 0) && (
-                      <div style={{ display: 'flex', gap: '0.4rem', marginTop: availableBranches.length > 0 ? '0.4rem' : 0 }}>
-                        <div style={{ position: 'relative', flex: 1 }}>
-                          <Building size={15} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
+                      <div className={`flex gap-1.5 ${availableBranches.length > 0 ? 'mt-1.5' : ''}`}>
+                        <div className="relative flex-1">
+                          <Building size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                           <input
                             type="text"
                             value={customBranchDraft}
@@ -1454,34 +1228,18 @@ export default function AddEditUserModal({
                               }
                             }}
                             placeholder="Type branch / unit & press Add"
-                            style={{
-                              width: '100%',
-                              padding: '0.5rem 0.7rem 0.5rem 2.1rem',
-                              borderRadius: '8px',
-                              border: '1px solid var(--border-light)',
-                              backgroundColor: 'var(--bg-surface)',
-                              color: 'var(--text-primary)',
-                              fontSize: '0.83rem'
-                            }}
+                            className="crm-saas-input border border-solid border-line-strong w-full py-2 pr-3 pl-9 text-[0.83rem] box-border"
                           />
                         </div>
                         <button
                           type="button"
                           onClick={handleAddCustomBranchChip}
                           disabled={!customBranchDraft.trim()}
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '0.25rem',
-                            padding: '0 0.75rem',
-                            borderRadius: '8px',
-                            border: '1px solid var(--border-light)',
-                            backgroundColor: customBranchDraft.trim() ? 'var(--accent-color, #2563eb)' : 'var(--bg-surface)',
-                            color: customBranchDraft.trim() ? '#ffffff' : 'var(--text-secondary)',
-                            fontSize: '0.78rem',
-                            fontWeight: 600,
-                            cursor: customBranchDraft.trim() ? 'pointer' : 'not-allowed'
-                          }}
+                          className={`inline-flex items-center gap-1 px-3 rounded-xl border border-solid text-[0.78rem] font-semibold transition-colors ${
+                            customBranchDraft.trim()
+                              ? 'bg-accent border-accent text-white cursor-pointer hover:opacity-95'
+                              : 'bg-surface border-line text-muted cursor-not-allowed'
+                          }`}
                         >
                           <Plus size={14} /> Add
                         </button>
@@ -1489,7 +1247,7 @@ export default function AddEditUserModal({
                     )}
 
                     {(isAllBranchesSelected || branchChips.length > 1) && (
-                      <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginTop: '0.3rem', lineHeight: 1.35 }}>
+                      <div className="text-[0.7rem] text-muted mt-1 leading-snug tabular-nums">
                         {isAllBranchesSelected
                           ? 'User can view & manage data across every branch in this organization.'
                           : `Multi-branch enabled (${branchChips.length} branches). Primary chip sets the default branch.`}
@@ -1498,21 +1256,13 @@ export default function AddEditUserModal({
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '0.35rem', color: 'var(--text-primary)' }}>
+                    <label className="block text-[0.78rem] font-semibold mb-1.5 text-ink">
                       Work Location Type
                     </label>
                     <select
                       value={formData.work_location_type}
                       onChange={e => handleChange('work_location_type', e.target.value)}
-                      style={{
-                        width: '100%',
-                        padding: '0.55rem 0.75rem',
-                        borderRadius: '8px',
-                        border: '1px solid var(--border-light)',
-                        backgroundColor: 'var(--bg-surface)',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.85rem'
-                      }}
+                      className="crm-saas-input border border-solid border-line-strong w-full py-2.5 px-3 text-[0.85rem] box-border"
                     >
                       {WORK_LOCATION_TYPES.map(l => (
                         <option key={l} value={l}>{l}</option>
@@ -1523,23 +1273,23 @@ export default function AddEditUserModal({
                     </select>
                   </div>
 
-                  <div style={{ gridColumn: '1 / -1' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
-                      <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>
+                  <div className="col-span-full">
+                    <div className="flex justify-between items-center mb-1.5">
+                      <label className="text-[0.78rem] font-semibold text-ink m-0">
                         Location / Branch / Plant Name
                       </label>
                       {availableBranches.length > 0 && (
                         <button
                           type="button"
                           onClick={() => setCustomLocationInput(!customLocationInput)}
-                          style={{ background: 'none', border: 'none', color: 'var(--accent-color)', fontSize: '0.72rem', fontWeight: 600, cursor: 'pointer', padding: 0 }}
+                          className="bg-transparent border-0 text-accent text-[0.72rem] font-semibold cursor-pointer p-0 hover:underline"
                         >
                           {customLocationInput ? '← Select from Created Branches' : '+ Type Custom Location'}
                         </button>
                       )}
                     </div>
-                    <div style={{ position: 'relative' }}>
-                      <MapPin size={16} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
+                    <div className="relative">
+                      <MapPin size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none z-10" />
                       {!customLocationInput && availableBranches.length > 0 ? (
                         <UniversalBranchSelect
                           value={formData.work_location_name}
@@ -1565,36 +1315,20 @@ export default function AddEditUserModal({
                           value={formData.work_location_name || ''}
                           onChange={e => handleChange('work_location_name', e.target.value)}
                           placeholder="e.g. Head Office / Factory Unit 1 / Field Territory"
-                          style={{
-                            width: '100%',
-                            padding: '0.55rem 0.75rem 0.55rem 2.2rem',
-                            borderRadius: '8px',
-                            border: '1px solid var(--border-light)',
-                            backgroundColor: 'var(--bg-surface)',
-                            color: 'var(--text-primary)',
-                            fontSize: '0.85rem'
-                          }}
+                          className="crm-saas-input border border-solid border-line-strong w-full py-2.5 pr-3 pl-9 text-[0.85rem] box-border"
                         />
                       )}
                     </div>
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '0.35rem', color: 'var(--text-primary)' }}>
+                    <label className="block text-[0.78rem] font-semibold mb-1.5 text-ink">
                       Assigned Attendance Shift (Default)
                     </label>
                     <select
                       value={formData.assigned_shift || ''}
                       onChange={e => handleChange('assigned_shift', e.target.value)}
-                      style={{
-                        width: '100%',
-                        padding: '0.55rem 0.75rem',
-                        borderRadius: '8px',
-                        border: '1px solid var(--border-light)',
-                        backgroundColor: 'var(--bg-surface)',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.85rem'
-                      }}
+                      className="crm-saas-input border border-solid border-line-strong w-full py-2.5 px-3 text-[0.85rem] box-border"
                     >
                       <option value="">-- Auto-Detect Shift (Recommended) --</option>
                       {availableShifts.length > 0 ? (
@@ -1622,11 +1356,11 @@ export default function AddEditUserModal({
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '0.35rem', color: 'var(--text-primary)' }}>
+                    <label className="block text-[0.78rem] font-semibold mb-1.5 text-ink">
                       Monthly Salary Amount (₹ / Month)
                     </label>
-                    <div style={{ position: 'relative' }}>
-                      <span style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', fontWeight: 700, color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-muted text-[0.88rem] pointer-events-none">
                         ₹
                       </span>
                       <input
@@ -1636,121 +1370,83 @@ export default function AddEditUserModal({
                         value={formData.salary_amount !== undefined && formData.salary_amount !== null ? formData.salary_amount : ''}
                         onChange={e => handleChange('salary_amount', e.target.value)}
                         placeholder="e.g. 35000"
-                        style={{
-                          width: '100%',
-                          padding: '0.55rem 0.75rem 0.55rem 1.9rem',
-                          borderRadius: '8px',
-                          border: '1px solid var(--border-light)',
-                          backgroundColor: 'var(--bg-surface)',
-                          color: 'var(--text-primary)',
-                          fontSize: '0.85rem'
-                        }}
+                        className="crm-saas-input border border-solid border-line-strong w-full py-2.5 pr-3 pl-7 text-[0.85rem] tabular-nums box-border"
                       />
                     </div>
                   </div>
 
                   {/* Attendance & Field Tracking Policy */}
-                  <div style={{ gridColumn: '1 / -1', padding: '0.85rem', background: 'var(--bg-canvas, #f8fafc)', borderRadius: '10px', border: '1px solid var(--border-light)', marginTop: '0.25rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.4rem' }}>
-                      <label style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                  <div className="col-span-full p-4 bg-raised rounded-xl border border-solid border-line mt-1">
+                    <div className="flex items-center justify-between mb-2.5 gap-2">
+                      <label className="text-[0.82rem] font-bold text-ink">
                         📍 Attendance & Field GPS Policy
                       </label>
-                      <span style={{ fontSize: '0.72rem', fontWeight: 600, color: '#2563eb', background: '#eff6ff', padding: '2px 8px', borderRadius: '4px' }}>
+                      <span className="text-[0.72rem] font-semibold text-blue-600 bg-blue-500/10 border border-solid border-blue-500/20 px-2 py-0.5 rounded-full">
                         Quota Managed
                       </span>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.5rem', marginBottom: '0.6rem' }}>
-                      <label style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.4rem',
-                        padding: '0.5rem 0.65rem',
-                        borderRadius: '6px',
-                        border: `1.5px solid ${formData.tracking_policy === 'ATTENDANCE_ONLY' ? '#6366f1' : 'var(--border-light)'}`,
-                        background: formData.tracking_policy === 'ATTENDANCE_ONLY' ? '#eef2ff' : 'var(--bg-surface)',
-                        cursor: 'pointer',
-                        fontSize: '0.78rem',
-                        fontWeight: 600
-                      }}>
+                    <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-2 mb-2.5">
+                      <label className={`flex items-center gap-2 px-3 py-2 rounded-lg border-[1.5px] border-solid cursor-pointer text-[0.78rem] font-semibold transition-all ${
+                        formData.tracking_policy === 'ATTENDANCE_ONLY'
+                          ? 'border-indigo-500 bg-indigo-500/10 text-ink'
+                          : 'border-line bg-surface text-ink hover:border-line-strong'
+                      }`}>
                         <input
                           type="radio"
                           name="tracking_policy"
                           value="ATTENDANCE_ONLY"
                           checked={formData.tracking_policy === 'ATTENDANCE_ONLY'}
                           onChange={() => handleChange('tracking_policy', 'ATTENDANCE_ONLY')}
+                          className="border-0 accent-indigo-600 cursor-pointer"
                         />
                         <span>🏢 Only Attendance (No Permission Required)</span>
                       </label>
 
-                      <label style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.4rem',
-                        padding: '0.5rem 0.65rem',
-                        borderRadius: '6px',
-                        border: `1.5px solid ${formData.tracking_policy === 'PUNCH_ONLY' ? '#2563eb' : 'var(--border-light)'}`,
-                        background: formData.tracking_policy === 'PUNCH_ONLY' ? '#eff6ff' : 'var(--bg-surface)',
-                        cursor: 'pointer',
-                        fontSize: '0.78rem',
-                        fontWeight: 600
-                      }}>
+                      <label className={`flex items-center gap-2 px-3 py-2 rounded-lg border-[1.5px] border-solid cursor-pointer text-[0.78rem] font-semibold transition-all ${
+                        formData.tracking_policy === 'PUNCH_ONLY'
+                          ? 'border-blue-500 bg-blue-500/10 text-ink'
+                          : 'border-line bg-surface text-ink hover:border-line-strong'
+                      }`}>
                         <input
                           type="radio"
                           name="tracking_policy"
                           value="PUNCH_ONLY"
                           checked={formData.tracking_policy === 'PUNCH_ONLY'}
                           onChange={() => handleChange('tracking_policy', 'PUNCH_ONLY')}
+                          className="border-0 accent-blue-600 cursor-pointer"
                         />
                         <span>📍 Punch GPS Only (Office/Plant)</span>
                       </label>
 
-                      <label style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.4rem',
-                        padding: '0.5rem 0.65rem',
-                        borderRadius: '6px',
-                        border: `1.5px solid ${formData.tracking_policy === 'LIVE_TRACKING' ? '#16a34a' : 'var(--border-light)'}`,
-                        background: formData.tracking_policy === 'LIVE_TRACKING' ? '#f0fdf4' : 'var(--bg-surface)',
-                        cursor: 'pointer',
-                        fontSize: '0.78rem',
-                        fontWeight: 600
-                      }}>
+                      <label className={`flex items-center gap-2 px-3 py-2 rounded-lg border-[1.5px] border-solid cursor-pointer text-[0.78rem] font-semibold transition-all ${
+                        formData.tracking_policy === 'LIVE_TRACKING'
+                          ? 'border-emerald-500 bg-emerald-500/10 text-ink'
+                          : 'border-line bg-surface text-ink hover:border-line-strong'
+                      }`}>
                         <input
                           type="radio"
                           name="tracking_policy"
                           value="LIVE_TRACKING"
                           checked={formData.tracking_policy === 'LIVE_TRACKING'}
                           onChange={() => handleChange('tracking_policy', 'LIVE_TRACKING')}
+                          className="border-0 accent-emerald-600 cursor-pointer"
                         />
                         <span>🚗 Live Tracking (Field Force)</span>
                       </label>
                     </div>
 
                     {formData.tracking_policy === 'LIVE_TRACKING' && (
-                      <div style={{
-                        marginTop: '0.4rem',
-                        marginBottom: '0.4rem',
-                        padding: '0.4rem 0.65rem',
-                        borderRadius: '6px',
-                        background: '#f0fdf4',
-                        border: '1px solid #bbf7d0',
-                        fontSize: '0.74rem',
-                        color: '#166534',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.45rem'
-                      }}>
+                      <div className="my-2 px-3 py-2 rounded-lg bg-emerald-500/10 border border-solid border-emerald-500/25 text-[0.74rem] text-emerald-600 flex items-center gap-2">
                         <span>📱</span>
                         <span><strong>Auto-Protected:</strong> Android & iOS mobile app access is automatically guaranteed for Field Force tracking.</span>
                       </div>
                     )}
 
                     {formData.tracking_policy === 'LIVE_TRACKING' && (
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem', marginTop: '0.4rem', paddingTop: '0.5rem', borderTop: '1px dashed var(--border-light)' }}>
+                      <div className="grid grid-cols-2 gap-3 mt-2 pt-2.5 border-0 border-t border-dashed border-line">
                         <div>
-                          <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, marginBottom: '0.2rem', color: 'var(--text-secondary)' }}>
+                          <label className="block text-[0.74rem] font-semibold mb-1 text-muted">
                             Vehicle Type
                           </label>
                           <select
@@ -1763,7 +1459,7 @@ export default function AddEditUserModal({
                               else if (v === 'CAR') handleChange('conveyance_rate_per_km', 9.00);
                               else handleChange('conveyance_rate_per_km', 2.50);
                             }}
-                            style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.8rem', backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }}
+                            className="crm-saas-input border border-solid border-line-strong w-full py-2 px-2.5 text-[0.8rem] box-border"
                           >
                             <option value="NONE">None / No Vehicle (₹0/KM)</option>
                             <option value="BIKE">Bike / Two Wheeler (₹4.50/KM)</option>
@@ -1773,7 +1469,7 @@ export default function AddEditUserModal({
                         </div>
 
                         <div>
-                          <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, marginBottom: '0.2rem', color: 'var(--text-secondary)' }}>
+                          <label className="block text-[0.74rem] font-semibold mb-1 text-muted">
                             Conveyance Rate (₹ / KM)
                           </label>
                           <input
@@ -1783,16 +1479,9 @@ export default function AddEditUserModal({
                             disabled={formData.vehicle_type === 'NONE'}
                             value={formData.conveyance_rate_per_km ?? (formData.vehicle_type === 'NONE' ? 0 : 4.50)}
                             onChange={e => handleChange('conveyance_rate_per_km', Number(e.target.value))}
-                            style={{
-                              width: '100%',
-                              padding: '0.45rem 0.6rem',
-                              borderRadius: '6px',
-                              border: '1px solid var(--border-light)',
-                              fontSize: '0.8rem',
-                              boxSizing: 'border-box',
-                              backgroundColor: formData.vehicle_type === 'NONE' ? '#f1f5f9' : 'var(--bg-surface)',
-                              color: formData.vehicle_type === 'NONE' ? '#64748b' : 'var(--text-primary)'
-                            }}
+                            className={`crm-saas-input border border-solid border-line-strong w-full py-2 px-2.5 text-[0.8rem] tabular-nums box-border ${
+                              formData.vehicle_type === 'NONE' ? 'bg-raised text-muted cursor-not-allowed opacity-75' : ''
+                            }`}
                           />
                         </div>
                       </div>
@@ -1804,14 +1493,14 @@ export default function AddEditUserModal({
 
             {/* Step 3: Reporting & HOD */}
             {activeStep === 'reporting' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-                <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+              <div className="flex flex-col gap-5">
+                <p className="m-0 text-[0.82rem] text-muted">
                   Assign organizational reporting hierarchy. This links Smart Attendance punch approvals, delegation task routing, and lead assignment.
                 </p>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                <div className="flex flex-col gap-4">
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '0.35rem', color: 'var(--text-primary)' }}>
+                    <label className="block text-[0.78rem] font-semibold mb-1.5 text-ink">
                       Primary Reporting Manager (Daily Work / Tasks)
                     </label>
                     <SearchableEmployeeSelect
@@ -1824,7 +1513,7 @@ export default function AddEditUserModal({
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '0.35rem', color: 'var(--text-primary)' }}>
+                    <label className="block text-[0.78rem] font-semibold mb-1.5 text-ink">
                       Secondary Reporting Manager (Backup / Operational)
                     </label>
                     <SearchableEmployeeSelect
@@ -1837,7 +1526,7 @@ export default function AddEditUserModal({
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '0.35rem', color: 'var(--text-primary)' }}>
+                    <label className="block text-[0.78rem] font-semibold mb-1.5 text-ink">
                       Head of Department (HOD) - For Attendance & Leave Approvals
                     </label>
                     <SearchableEmployeeSelect
@@ -1854,58 +1543,41 @@ export default function AddEditUserModal({
 
             {/* Step 4: Login Credentials (Only for Add Mode) */}
             {!isEdit && activeStep === 'auth' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div className="flex flex-col gap-5">
+                <div className="flex flex-col gap-4">
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '0.35rem', color: 'var(--text-primary)' }}>
+                    <label className="block text-[0.78rem] font-semibold mb-1.5 text-ink">
                       Initial Password * (Minimum 6 characters)
                     </label>
-                    <div style={{ position: 'relative' }}>
-                      <Key size={16} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
+                    <div className="relative">
+                      <Key size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                       <input
                         type={showPassword ? 'text' : 'password'}
                         required={!isEdit}
                         value={formData.password}
                         onChange={e => handleChange('password', e.target.value)}
                         placeholder="Set user password"
-                        style={{
-                          width: '100%',
-                          padding: '0.55rem 2.5rem 0.55rem 2.2rem',
-                          borderRadius: '8px',
-                          border: '1px solid var(--border-light)',
-                          backgroundColor: 'var(--bg-surface)',
-                          color: 'var(--text-primary)',
-                          fontSize: '0.85rem'
-                        }}
+                        className="crm-saas-input border border-solid border-line-strong w-full py-2.5 pr-10 pl-9 text-[0.85rem] box-border"
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
-                        style={{
-                          position: 'absolute',
-                          right: '10px',
-                          top: '50%',
-                          transform: 'translateY(-50%)',
-                          background: 'none',
-                          border: 'none',
-                          cursor: 'pointer',
-                          color: 'var(--text-secondary)'
-                        }}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-1 flex items-center justify-center rounded-md transition-colors"
                       >
                         {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                       </button>
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginTop: '0.5rem' }}>
+                  <div className="flex items-center gap-2.5 mt-2">
                     <input
                       type="checkbox"
                       id="selfResetCheck"
                       checked={formData.can_self_reset_password}
                       onChange={e => handleChange('can_self_reset_password', e.target.checked)}
-                      style={{ cursor: 'pointer', width: '16px', height: '16px' }}
+                      className="border-0 cursor-pointer w-4 h-4 accent-accent"
                     />
-                    <label htmlFor="selfResetCheck" style={{ fontSize: '0.82rem', color: 'var(--text-primary)', cursor: 'pointer' }}>
+                    <label htmlFor="selfResetCheck" className="text-[0.82rem] text-ink cursor-pointer">
                       Allow employee to change or reset their own password
                     </label>
                   </div>
@@ -1915,50 +1587,22 @@ export default function AddEditUserModal({
           </div>
 
           {/* Footer Actions */}
-          <div style={{
-            padding: '1rem 1.75rem',
-            borderTop: '1px solid var(--border-light)',
-            backgroundColor: 'var(--bg-surface)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center'
-          }}>
+          <div className="px-7 py-4 border-0 border-t border-solid border-line bg-surface flex justify-between items-center shrink-0 gap-3 flex-wrap">
             <button
               type="button"
               onClick={onClose}
-              style={{
-                padding: '0.55rem 1.25rem',
-                borderRadius: '8px',
-                border: '1px solid var(--border-light)',
-                backgroundColor: 'transparent',
-                color: 'var(--text-primary)',
-                cursor: 'pointer',
-                fontWeight: 600,
-                fontSize: '0.82rem'
-              }}
+              className="crm-saas-btn-secondary border border-solid border-line-strong px-5 py-2 cursor-pointer text-[0.82rem]"
             >
               Cancel
             </button>
 
-            <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+            <div className="flex gap-2.5 items-center flex-wrap">
               {!isEdit && (
                 <button
                   type="button"
                   onClick={handleDraftClick}
                   disabled={saving || (!formData.emp_name.trim() && !formData.email.trim() && !formData.emp_id.trim())}
-                  style={{
-                    padding: '0.55rem 1.15rem',
-                    borderRadius: '8px',
-                    border: '1px solid #cbd5e1',
-                    backgroundColor: '#f8fafc',
-                    color: '#475569',
-                    cursor: (saving || (!formData.emp_name.trim() && !formData.email.trim() && !formData.emp_id.trim())) ? 'not-allowed' : 'pointer',
-                    fontWeight: 600,
-                    fontSize: '0.82rem',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.4rem'
-                  }}
+                  className="crm-saas-btn-secondary border border-solid border-line-strong bg-raised px-4 py-2 text-[0.82rem] inline-flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <FileText size={15} />
                   {saving ? 'Saving Draft...' : 'Save Draft'}
@@ -1973,16 +1617,7 @@ export default function AddEditUserModal({
                     else if (activeStep === 'reporting') setActiveStep('job');
                     else if (activeStep === 'auth') setActiveStep('reporting');
                   }}
-                  style={{
-                    padding: '0.55rem 1.1rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light)',
-                    backgroundColor: 'var(--bg-surface)',
-                    color: 'var(--text-primary)',
-                    cursor: 'pointer',
-                    fontWeight: 600,
-                    fontSize: '0.82rem'
-                  }}
+                  className="crm-saas-btn-secondary border border-solid border-line-strong px-4 py-2 cursor-pointer text-[0.82rem]"
                 >
                   Previous
                 </button>
@@ -1996,16 +1631,7 @@ export default function AddEditUserModal({
                     else if (activeStep === 'job') setActiveStep('reporting');
                     else if (activeStep === 'reporting' && !isEdit) setActiveStep('auth');
                   }}
-                  style={{
-                    padding: '0.55rem 1.25rem',
-                    borderRadius: '8px',
-                    border: 'none',
-                    backgroundColor: 'var(--primary-color, #2563eb)',
-                    color: '#ffffff',
-                    cursor: 'pointer',
-                    fontWeight: 600,
-                    fontSize: '0.82rem'
-                  }}
+                  className="crm-saas-btn-primary border-0 px-5 py-2 cursor-pointer text-[0.82rem]"
                 >
                   Next Step
                 </button>
@@ -2013,19 +1639,7 @@ export default function AddEditUserModal({
                 <button
                   type="submit"
                   disabled={saving}
-                  style={{
-                    padding: '0.55rem 1.5rem',
-                    borderRadius: '8px',
-                    border: 'none',
-                    backgroundColor: 'var(--primary-color, #2563eb)',
-                    color: '#ffffff',
-                    cursor: saving ? 'not-allowed' : 'pointer',
-                    fontWeight: 600,
-                    fontSize: '0.82rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.5rem'
-                  }}
+                  className="crm-saas-btn-primary border-0 px-6 py-2 text-[0.82rem] inline-flex items-center gap-2 cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
                 >
                   {saving ? <Loader2 size={16} className="spin" /> : <Save size={16} />}
                   {isEdit ? 'Save Changes' : 'Create User'}

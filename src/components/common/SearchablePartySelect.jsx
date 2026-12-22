@@ -55,7 +55,9 @@ export default function SearchablePartySelect({
   required = false,
   color = '#ef4444',
   emptyNotice = 'No matching channel partner found',
-  disabled = false
+  disabled = false,
+  className = '',
+  style
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -158,20 +160,14 @@ export default function SearchablePartySelect({
   };
 
   return (
-    <div ref={containerRef} style={{ position: 'relative', width: '100%' }}>
+    <div ref={containerRef} className={`relative w-full ${className}`.trim()} style={style}>
       {label && (
-        <label style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          fontSize: '0.82rem',
-          fontWeight: 600,
-          color: 'var(--text-secondary)',
-          marginBottom: '0.35rem'
-        }}>
-          <span>{label} {required && <span style={{ color: color }}>*</span>}</span>
+        <label className="flex items-center justify-between text-[13px] font-semibold text-muted mb-1.5">
+          <span>
+            {label} {required && <span style={{ color }}>*</span>}
+          </span>
           {selectedParty && (
-            <span style={{ fontSize: '0.74rem', color: '#10b981', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.2rem' }}>
+            <span className="text-xs text-emerald-500 font-semibold inline-flex items-center gap-1">
               <Check size={12} /> Partner Selected
             </span>
           )}
@@ -186,161 +182,90 @@ export default function SearchablePartySelect({
           const isSelDist = selTier === 'Distributor';
 
           return (
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '0.65rem 0.85rem',
-              borderRadius: '8px',
-              border: `1.5px solid ${color}40`,
-              background: 'var(--bg-primary)',
-              gap: '0.75rem',
-              transition: 'all 0.15s ease'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', flex: 1, minWidth: 0 }}>
-                <span style={{
-                  fontSize: '0.74rem',
-                  fontWeight: 800,
-                  padding: '0.15rem 0.45rem',
-                  borderRadius: '4px',
-                  background: 'rgba(239,68,68,0.12)',
-                  color: color,
-                  fontFamily: 'monospace',
-                  letterSpacing: '0.3px',
-                  flexShrink: 0
-                }}>
+            <div
+              className="flex items-center justify-between px-3.5 py-2.5 rounded-lg border-[1.5px] border-solid bg-canvas gap-3 transition-all"
+              style={{ borderColor: `${color}40` }}
+            >
+              <div className="flex items-center gap-2 flex-wrap flex-1 min-w-0">
+                <span
+                  className="text-xs font-extrabold px-2 py-0.5 rounded font-mono tracking-wide shrink-0"
+                  style={{ backgroundColor: `${color}1f`, color }}
+                >
                   {selectedParty.party_universal_code || selectedParty.distributor_code || selectedParty.dealer_code || 'CODE'}
                 </span>
 
-                <span style={{
-                  fontSize: '0.66rem',
-                  fontWeight: 700,
-                  padding: '0.1rem 0.38rem',
-                  borderRadius: '3px',
-                  background: isSelDist ? 'rgba(56,189,248,0.2)' : 'rgba(16,185,129,0.2)',
-                  color: isSelDist ? '#38bdf8' : '#10b981',
-                  flexShrink: 0
-                }}>
+                <span
+                  className={`text-[10.5px] font-bold px-1.5 py-0.5 rounded-xs shrink-0 ${
+                    isSelDist ? 'bg-sky-400/20 text-sky-400' : 'bg-emerald-500/20 text-emerald-500'
+                  }`}
+                >
                   {selTier}
                 </span>
 
                 <span
+                  className="inline-flex items-center gap-1 text-[10.5px] font-extrabold px-1.5 py-0.5 rounded-xs border border-solid shrink-0"
                   style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.2rem',
-                    fontSize: '0.66rem',
-                    fontWeight: 800,
-                    padding: '0.1rem 0.42rem',
-                    borderRadius: '3px',
                     background: selOpStatus.bg,
                     color: selOpStatus.color,
-                    border: `1px solid ${selOpStatus.border}`,
-                    flexShrink: 0
+                    borderColor: selOpStatus.border
                   }}
                   title={`S08 Operational Status: ${selOpStatus.label}${selOpStatus.substage ? ' (' + selOpStatus.substage + ')' : ''}`}
                 >
                   {selOpStatus.label}
                 </span>
 
-                <span style={{
-                  fontWeight: 700,
-                  color: 'var(--text-primary)',
-                  fontSize: '0.88rem',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap'
-                }}>
+                <span className="font-bold text-ink text-sm truncate">
                   {selectedParty.firm_name}
                 </span>
 
-            {(selectedParty.district_name || selectedParty.district || selectedParty.state_name) && (
-              <span style={{
-                fontSize: '0.76rem',
-                color: 'var(--text-secondary)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.2rem',
-                flexShrink: 0
-              }}>
-                <MapPin size={12} style={{ opacity: 0.7 }} />
-                {[selectedParty.district_name || selectedParty.district, selectedParty.state_name || selectedParty.state].filter(Boolean).join(', ')}
-              </span>
-            )}
+                {(selectedParty.district_name || selectedParty.district || selectedParty.state_name) && (
+                  <span className="text-xs text-muted inline-flex items-center gap-1 shrink-0">
+                    <MapPin size={12} className="opacity-70" />
+                    {[selectedParty.district_name || selectedParty.district, selectedParty.state_name || selectedParty.state].filter(Boolean).join(', ')}
+                  </span>
+                )}
 
-            {(selectedParty.primary_mobile || selectedParty.biz_contact_no_1) && (
-              <span style={{
-                fontSize: '0.76rem',
-                color: 'var(--text-secondary)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.2rem',
-                flexShrink: 0
-              }}>
-                <Phone size={12} style={{ opacity: 0.7 }} />
-                {maskPhoneNumber(selectedParty.primary_mobile || selectedParty.biz_contact_no_1)}
-              </span>
-            )}
-          </div>
+                {(selectedParty.primary_mobile || selectedParty.biz_contact_no_1) && (
+                  <span className="text-xs text-muted inline-flex items-center gap-1 shrink-0">
+                    <Phone size={12} className="opacity-70" />
+                    {maskPhoneNumber(selectedParty.primary_mobile || selectedParty.biz_contact_no_1)}
+                  </span>
+                )}
+              </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}>
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={() => {
-                setIsOpen(true);
-                setSearchTerm('');
-              }}
-              style={{
-                background: 'transparent',
-                border: '1px solid var(--border-light)',
-                color: 'var(--text-primary)',
-                padding: '0.3rem 0.65rem',
-                borderRadius: '6px',
-                fontSize: '0.78rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.3rem'
-              }}
-            >
-              <Search size={12} />
-              Change
-            </button>
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={handleClear}
-              title="Clear selection"
-              style={{
-                background: 'none',
-                border: 'none',
-                color: 'var(--text-secondary)',
-                cursor: 'pointer',
-                padding: '0.25rem',
-                display: 'flex',
-                alignItems: 'center'
-              }}
-            >
-              <X size={15} />
-            </button>
-          </div>
-        </div>
-      );
-    })()
-  ) : (
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => {
+                    setIsOpen(true);
+                    setSearchTerm('');
+                  }}
+                  className="crm-saas-btn-secondary bg-transparent border border-solid border-line text-ink px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer inline-flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <Search size={12} />
+                  Change
+                </button>
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={handleClear}
+                  title="Clear selection"
+                  className="bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-1 inline-flex items-center rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <X size={15} />
+                </button>
+              </div>
+            </div>
+          );
+        })()
+      ) : (
         /* Search Box & Trigger */
-        <div style={{ position: 'relative' }}>
-          <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+        <div className="relative">
+          <div className="relative flex items-center">
             <Search
               size={15}
-              style={{
-                position: 'absolute',
-                left: '0.8rem',
-                color: 'var(--text-secondary)',
-                pointerEvents: 'none'
-              }}
+              className="absolute left-3 text-muted pointer-events-none"
             />
             <input
               ref={inputRef}
@@ -353,36 +278,19 @@ export default function SearchablePartySelect({
               }}
               onFocus={() => setIsOpen(true)}
               placeholder={placeholder}
-              style={{
-                width: '100%',
-                padding: '0.6rem 0.8rem 0.6rem 2.3rem',
-                paddingRight: selectedParty ? '6.5rem' : '2rem',
-                background: 'var(--bg-primary)',
-                border: `1.5px solid ${isOpen ? color : 'var(--border-light)'}`,
-                borderRadius: '8px',
-                color: 'var(--text-primary)',
-                fontSize: '0.88rem',
-                outline: 'none',
-                boxShadow: isOpen ? `0 0 0 3px ${color}20` : 'none',
-                boxSizing: 'border-box'
-              }}
+              className={`w-full py-2.5 pl-9 bg-canvas border-[1.5px] border-solid border-line rounded-lg text-ink text-sm outline-none box-border transition-all placeholder:text-muted ${
+                selectedParty ? 'pr-26' : 'pr-8'
+              } ${disabled ? 'opacity-65 cursor-not-allowed' : ''}`}
+              style={isOpen ? { borderColor: color, boxShadow: `0 0 0 3px ${color}20` } : undefined}
             />
 
             {searchTerm && (
               <button
                 type="button"
                 onClick={() => setSearchTerm('')}
-                style={{
-                  position: 'absolute',
-                  right: selectedParty ? '5.2rem' : '0.65rem',
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--text-secondary)',
-                  cursor: 'pointer',
-                  padding: '0.2rem',
-                  display: 'flex',
-                  alignItems: 'center'
-                }}
+                className={`absolute bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-1 inline-flex items-center transition-colors ${
+                  selectedParty ? 'right-[5.2rem]' : 'right-2.5'
+                }`}
               >
                 <X size={13} />
               </button>
@@ -395,18 +303,7 @@ export default function SearchablePartySelect({
                   setIsOpen(false);
                   setSearchTerm('');
                 }}
-                style={{
-                  position: 'absolute',
-                  right: '0.5rem',
-                  fontSize: '0.74rem',
-                  fontWeight: 600,
-                  padding: '0.25rem 0.5rem',
-                  background: 'rgba(100,116,139,0.12)',
-                  border: '1px solid var(--border-light)',
-                  borderRadius: '5px',
-                  cursor: 'pointer',
-                  color: 'var(--text-secondary)'
-                }}
+                className="absolute right-2 text-[11.5px] font-semibold px-2 py-1 bg-raised hover:bg-surface-subtle border border-solid border-line rounded-md cursor-pointer text-muted hover:text-ink transition-colors"
               >
                 Keep Current
               </button>
@@ -415,12 +312,7 @@ export default function SearchablePartySelect({
             {!selectedParty && !searchTerm && (
               <ChevronDown
                 size={14}
-                style={{
-                  position: 'absolute',
-                  right: '0.8rem',
-                  color: 'var(--text-secondary)',
-                  pointerEvents: 'none'
-                }}
+                className="absolute right-3 text-muted pointer-events-none"
               />
             )}
           </div>
@@ -429,54 +321,23 @@ export default function SearchablePartySelect({
           {isOpen && (
             <div
               onScroll={handleDropdownScroll}
-              style={{
-                position: 'absolute',
-                top: 'calc(100% + 4px)',
-                left: 0,
-                right: 0,
-                maxHeight: '300px',
-                overflowY: 'auto',
-                background: 'var(--bg-surface, #ffffff)',
-                border: '1px solid var(--border-light, #cbd5e1)',
-                borderRadius: '8px',
-                boxShadow: '0 12px 28px -4px rgba(0, 0, 0, 0.28)',
-                zIndex: 99999,
-                padding: '0.3rem 0'
-              }}
+              className="crm-saas-card absolute top-[calc(100%+4px)] left-0 right-0 max-h-[300px] overflow-y-auto bg-surface border border-solid border-line rounded-xl shadow-2xl z-[99999] py-1"
             >
-              <div style={{
-                padding: '0.45rem 0.85rem',
-                fontSize: '0.72rem',
-                fontWeight: 600,
-                color: 'var(--text-secondary)',
-                borderBottom: '1px solid var(--border-light)',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                background: 'var(--bg-primary)',
-                position: 'sticky',
-                top: 0,
-                zIndex: 10
-              }}>
+              <div className="sticky top-0 z-10 px-3.5 py-1.5 text-[11.5px] font-semibold text-muted border-b border-solid border-line flex justify-between items-center bg-canvas">
                 <span>
                   {parties.length === 0
                     ? 'No channel partners loaded'
                     : `Showing ${Math.min(filteredParties.length, allMatchingParties.length)} of ${allMatchingParties.length} partner(s)`}
                 </span>
                 {filteredParties.length < allMatchingParties.length ? (
-                  <span style={{ fontSize: '0.68rem', color: '#2563eb', fontWeight: 700 }}>📜 Scroll down for more...</span>
+                  <span className="text-[11px] text-accent font-bold">📜 Scroll down for more...</span>
                 ) : (
-                  <span style={{ fontSize: '0.68rem', opacity: 0.8 }}>All loaded</span>
+                  <span className="text-[11px] opacity-80">All loaded</span>
                 )}
               </div>
 
               {filteredParties.length === 0 ? (
-                <div style={{
-                  padding: '1.2rem 1rem',
-                  fontSize: '0.84rem',
-                  color: 'var(--text-secondary)',
-                  textAlign: 'center'
-                }}>
+                <div className="py-5 px-4 text-[13.5px] text-muted text-center">
                   {emptyNotice} {searchTerm ? `for "${searchTerm}"` : ''}
                 </div>
               ) : (
@@ -493,95 +354,59 @@ export default function SearchablePartySelect({
                     <div
                       key={p.id}
                       onClick={() => handleSelect(p)}
-                      style={{
-                        padding: '0.55rem 0.85rem',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '0.6rem',
-                        background: isCurrent ? `${color}14` : 'transparent',
-                        borderBottom: '1px solid var(--border-light)',
-                        transition: 'background 0.12s ease'
-                      }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.background = isCurrent ? `${color}20` : 'rgba(100,116,139,0.08)';
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.background = isCurrent ? `${color}14` : 'transparent';
-                      }}
+                      className={`px-3.5 py-2 cursor-pointer flex items-center justify-between gap-2.5 border-b border-solid border-line transition-colors ${
+                        isCurrent ? 'hover:brightness-95' : 'bg-transparent hover:bg-raised'
+                      }`}
+                      style={isCurrent ? { backgroundColor: `${color}14` } : undefined}
                     >
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', minWidth: 0, flex: 1 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
-                          <span style={{
-                            fontSize: '0.72rem',
-                            fontWeight: 800,
-                            padding: '0.1rem 0.35rem',
-                            borderRadius: '4px',
-                            background: isCurrent ? color : 'rgba(100, 116, 139, 0.14)',
-                            color: isCurrent ? '#ffffff' : 'var(--text-primary)',
-                            fontFamily: 'monospace'
-                          }}>
+                      <div className="flex flex-col gap-0.5 min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span
+                            className={`text-[11.5px] font-extrabold px-1.5 py-0.5 rounded font-mono ${
+                              isCurrent ? 'text-white' : 'bg-raised text-ink'
+                            }`}
+                            style={isCurrent ? { backgroundColor: color } : undefined}
+                          >
                             {code}
                           </span>
-                          <span style={{
-                            fontSize: '0.66rem',
-                            fontWeight: 700,
-                            padding: '0.08rem 0.35rem',
-                            borderRadius: '3px',
-                            background: isDist ? 'rgba(56,189,248,0.2)' : 'rgba(16,185,129,0.2)',
-                            color: isDist ? '#38bdf8' : '#10b981'
-                          }}>
+                          <span
+                            className={`text-[10.5px] font-bold px-1.5 py-0.5 rounded-xs ${
+                              isDist ? 'bg-sky-400/20 text-sky-400' : 'bg-emerald-500/20 text-emerald-500'
+                            }`}
+                          >
                             {partyTier}
                           </span>
                           <span
+                            className="inline-flex items-center gap-1 text-[10.5px] font-extrabold px-1.5 py-0.5 rounded-xs border border-solid"
                             style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '0.2rem',
-                              fontSize: '0.66rem',
-                              fontWeight: 800,
-                              padding: '0.08rem 0.4rem',
-                              borderRadius: '3px',
                               background: opStatus.bg,
                               color: opStatus.color,
-                              border: `1px solid ${opStatus.border}`
+                              borderColor: opStatus.border
                             }}
                             title={`S08 Operational Status: ${opStatus.label}${opStatus.substage ? ' (' + opStatus.substage + ')' : ''}`}
                           >
                             {opStatus.label}
                           </span>
-                          <span style={{
-                            fontWeight: 700,
-                            fontSize: '0.86rem',
-                            color: 'var(--text-primary)'
-                          }}>
+                          <span className="font-bold text-[13.5px] text-ink">
                             {p.firm_name}
                           </span>
                           {p.external_sap_code && (
-                            <span style={{
-                              fontSize: '0.68rem',
-                              fontWeight: 700,
-                              padding: '0.05rem 0.3rem',
-                              borderRadius: '3px',
-                              background: 'rgba(99, 102, 241, 0.12)',
-                              color: '#6366f1'
-                            }}>
+                            <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-xs bg-accent/12 text-accent">
                               ERP: {p.external_sap_code}
                             </span>
                           )}
                         </div>
 
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                        <div className="flex items-center gap-2.5 text-xs text-muted">
                           {loc && (
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}>
-                              <MapPin size={11} style={{ opacity: 0.7 }} />
+                            <span className="inline-flex items-center gap-1">
+                              <MapPin size={11} className="opacity-70" />
                               {loc}
                             </span>
                           )}
                           {phone && (
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}>
-                              <Phone size={11} style={{ opacity: 0.7 }} />
+                            <span className="inline-flex items-center gap-1">
+                              <Phone size={11} className="opacity-70" />
                               {maskPhoneNumber(phone)}
                             </span>
                           )}
@@ -589,12 +414,7 @@ export default function SearchablePartySelect({
                       </div>
 
                       {isCurrent && (
-                        <div style={{
-                          color: color,
-                          display: 'flex',
-                          alignItems: 'center',
-                          flexShrink: 0
-                        }}>
+                        <div className="flex items-center shrink-0" style={{ color }}>
                           <Check size={16} />
                         </div>
                       )}

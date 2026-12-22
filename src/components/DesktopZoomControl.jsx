@@ -79,158 +79,84 @@ export default function DesktopZoomControl() {
 
   return (
     <div
-      className="desktop-zoom-control"
-      style={{
-        position: 'fixed',
-        bottom: '16px',
-        left: '16px',
-        zIndex: 'var(--z-floating, 9000)',
-        display: 'flex',
-        alignItems: 'center',
-        background: 'rgba(15, 23, 42, 0.88)',
-        backdropFilter: 'blur(8px)',
-        WebkitBackdropFilter: 'blur(8px)',
-        border: '1px solid rgba(255, 255, 255, 0.12)',
-        borderRadius: '30px',
-        boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
-        color: '#f8fafc',
-        fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-        fontSize: '0.82rem',
-        userSelect: 'none',
-        transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
-        padding: isCollapsed ? '4px 10px 4px 8px' : '4px 6px 4px 12px',
-      }}
+      className={`desktop-zoom-control fixed bottom-4 left-4 z-[var(--z-floating,9000)] flex items-center bg-slate-900/90 backdrop-blur-md border border-solid border-white/12 rounded-full shadow-2xl text-slate-50 text-[0.82rem] select-none transition-all duration-200 ${
+        isCollapsed ? 'py-1 pr-2.5 pl-2' : 'py-1 pr-1.5 pl-3'
+      }`}
       title={`Screen Size: ${screenRes.width} × ${screenRes.height} | Current Zoom: ${zoomPercent}%`}
     >
       {/* Collapsed Pill */}
       {isCollapsed ? (
         <button
+          type="button"
           data-flat="true"
           onClick={() => setIsCollapsed(false)}
-          style={{
-            background: 'none',
-            border: 'none',
-            color: '#94a3b8',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            padding: 0,
-            fontSize: '0.8rem',
-            fontWeight: 600
-          }}
+          className="bg-transparent border-0 text-slate-400 hover:text-slate-100 cursor-pointer flex items-center gap-1.5 p-0 text-[0.8rem] font-semibold transition-colors"
         >
-          <Monitor size={14} color="#38bdf8" />
-          <span style={{ color: '#e2e8f0' }}>{zoomPercent}%</span>
-          <ChevronRight size={14} color="#64748b" />
+          <Monitor size={14} className="text-sky-400" />
+          <span className="text-slate-200 tabular-nums">{zoomPercent}%</span>
+          <ChevronRight size={14} className="text-slate-500" />
         </button>
       ) : (
         /* Expanded Controls */
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div className="flex items-center gap-2">
           {/* Screen Size Badge */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '5px',
-              paddingRight: '6px',
-              borderRight: '1px solid rgba(255, 255, 255, 0.12)',
-              color: '#94a3b8',
-              fontSize: '0.75rem',
-              fontWeight: 500
-            }}
-          >
-            <Monitor size={13} color="#38bdf8" />
+          <div className="flex items-center gap-1.5 pr-1.5 border-r border-solid border-white/12 text-slate-400 text-xs font-medium tabular-nums">
+            <Monitor size={13} className="text-sky-400" />
             <span>{screenRes.width}×{screenRes.height}</span>
           </div>
 
           {/* Zoom Out Button */}
           <button
+            type="button"
             data-flat="true"
             onClick={handleZoomOut}
             disabled={zoomPercent <= 60}
             title="Zoom Out (Ctrl -)"
-            style={{
-              background: 'rgba(255, 255, 255, 0.08)',
-              border: 'none',
-              color: zoomPercent <= 60 ? '#475569' : '#f8fafc',
-              cursor: zoomPercent <= 60 ? 'not-allowed' : 'pointer',
-              borderRadius: '50%',
-              width: '26px',
-              height: '26px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              transition: 'background 0.15s ease'
-            }}
-            onMouseEnter={(e) => { if (zoomPercent > 60) e.currentTarget.style.background = 'rgba(255, 255, 255, 0.2)'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(255, 255, 255, 0.08)'; }}
+            className={`bg-white/10 border-0 rounded-full w-[26px] h-[26px] flex items-center justify-center transition-colors ${
+              zoomPercent <= 60
+                ? 'text-slate-600 cursor-not-allowed'
+                : 'text-slate-50 cursor-pointer hover:bg-white/20'
+            }`}
           >
             <ZoomOut size={13} />
           </button>
 
           {/* Current Zoom Percentage (Click to Reset) */}
           <button
+            type="button"
             data-flat="true"
             onClick={handleReset}
             title="Click to Reset Zoom to 100% (Ctrl 0)"
-            style={{
-              background: 'none',
-              border: 'none',
-              color: zoomPercent === 100 ? '#38bdf8' : '#f59e0b',
-              fontWeight: 700,
-              fontSize: '0.82rem',
-              cursor: 'pointer',
-              padding: '2px 6px',
-              borderRadius: '6px',
-              minWidth: '46px',
-              textAlign: 'center'
-            }}
+            className={`bg-transparent hover:bg-white/10 border-0 font-bold text-[0.82rem] cursor-pointer px-1.5 py-0.5 rounded-md min-w-[46px] text-center tabular-nums transition-colors ${
+              zoomPercent === 100 ? 'text-sky-400' : 'text-amber-400'
+            }`}
           >
             {zoomPercent}%
           </button>
 
           {/* Zoom In Button */}
           <button
+            type="button"
             data-flat="true"
             onClick={handleZoomIn}
             disabled={zoomPercent >= 160}
             title="Zoom In (Ctrl +)"
-            style={{
-              background: 'rgba(255, 255, 255, 0.08)',
-              border: 'none',
-              color: zoomPercent >= 160 ? '#475569' : '#f8fafc',
-              cursor: zoomPercent >= 160 ? 'not-allowed' : 'pointer',
-              borderRadius: '50%',
-              width: '26px',
-              height: '26px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              transition: 'background 0.15s ease'
-            }}
-            onMouseEnter={(e) => { if (zoomPercent < 160) e.currentTarget.style.background = 'rgba(255, 255, 255, 0.2)'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(255, 255, 255, 0.08)'; }}
+            className={`bg-white/10 border-0 rounded-full w-[26px] h-[26px] flex items-center justify-center transition-colors ${
+              zoomPercent >= 160
+                ? 'text-slate-600 cursor-not-allowed'
+                : 'text-slate-50 cursor-pointer hover:bg-white/20'
+            }`}
           >
             <ZoomIn size={13} />
           </button>
 
           {/* Collapse Button */}
           <button
+            type="button"
             data-flat="true"
             onClick={() => setIsCollapsed(true)}
             title="Minimize Zoom Bar"
-            style={{
-              background: 'none',
-              border: 'none',
-              color: '#64748b',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '2px',
-              marginLeft: '2px'
-            }}
+            className="bg-transparent border-0 text-slate-500 hover:text-slate-200 cursor-pointer flex items-center justify-center p-0.5 ml-0.5 transition-colors"
           >
             <ChevronLeft size={14} />
           </button>

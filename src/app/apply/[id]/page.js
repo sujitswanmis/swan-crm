@@ -356,18 +356,13 @@ export default function PublicApplyPage({ params: pageParams }) {
 
   if (loading) {
     return (
-      <div className={theme} style={{
-        minHeight: '100vh',
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'center',
-        alignItems: 'center',
-        backgroundColor: 'var(--bg-primary, #f8fafc)',
-        color: 'var(--text-primary, #0f172a)',
-        fontFamily: 'Inter, system-ui, sans-serif'
-      }}>
-        <Loader2 size={40} className="animate-spin" style={{ color: 'var(--accent-color, #3b82f6)', marginBottom: '1rem' }} />
-        <p style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.95rem' }}>Loading job details...</p>
+      <div className={`${theme} min-h-screen flex flex-col justify-center items-center bg-canvas text-ink font-sans px-4 box-border`}>
+        <div className="crm-saas-card px-8 py-7 flex flex-col items-center text-center max-w-[320px] w-full">
+          <div className="w-12 h-12 rounded-2xl bg-accent/10 border border-solid border-accent/20 flex items-center justify-center mb-3.5">
+            <Loader2 size={24} className="animate-spin text-accent" />
+          </div>
+          <p className="m-0 text-sm font-medium text-muted">Loading job details...</p>
+        </div>
       </div>
     );
   }
@@ -377,43 +372,19 @@ export default function PublicApplyPage({ params: pageParams }) {
 
   if (errorMsg || !isPositionActive) {
     return (
-      <div className={theme} style={{
-        minHeight: '100vh',
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'center',
-        alignItems: 'center',
-        backgroundColor: 'var(--bg-primary, #f8fafc)',
-        color: 'var(--text-primary, #0f172a)',
-        fontFamily: 'Inter, system-ui, sans-serif',
-        padding: '2rem',
-        boxSizing: 'border-box'
-      }}>
-        <div style={{
-          backgroundColor: 'var(--bg-surface, #ffffff)',
-          border: '1px solid var(--border-light, #e2e8f0)',
-          borderRadius: '16px',
-          padding: '2.5rem',
-          maxWidth: '480px',
-          textAlign: 'center',
-          boxShadow: '0 20px 40px rgba(0,0,0,0.06)'
-        }}>
-          <AlertTriangle size={48} style={{ color: '#f59e0b', margin: '0 auto 1.25rem' }} />
-          <h2 style={{ fontSize: '1.5rem', fontWeight: 700, marginBottom: '0.75rem', color: 'var(--text-primary, #0f172a)' }}>Position Unavailable</h2>
-          <p style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.95rem', lineHeight: 1.6, margin: '0 0 1.5rem 0' }}>
+      <div className={`${theme} min-h-screen flex flex-col justify-center items-center bg-canvas text-ink font-sans p-6 sm:p-8 box-border`}>
+        <div className="crm-saas-card w-full max-w-[460px] p-6 sm:p-9 text-center shadow-lg">
+          <div className="w-14 h-14 mx-auto mb-5 rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-solid border-amber-500/25 flex items-center justify-center">
+            <AlertTriangle size={28} />
+          </div>
+          <h2 className="m-0 mb-2.5 text-2xl font-bold tracking-tight text-ink">Position Unavailable</h2>
+          <p className="m-0 mb-6 text-sm leading-relaxed text-muted">
             {errorMsg || 'This job position is no longer active or is not accepting applications at this time.'}
           </p>
-          <a href="/" style={{
-            display: 'inline-block',
-            backgroundColor: 'var(--accent-color, #3b82f6)',
-            color: 'white',
-            textDecoration: 'none',
-            padding: '0.65rem 1.5rem',
-            borderRadius: '8px',
-            fontSize: '0.9rem',
-            fontWeight: 600,
-            boxShadow: '0 4px 15px rgba(59, 130, 246, 0.25)'
-          }}>
+          <a
+            href="/"
+            className="crm-saas-btn-primary inline-flex items-center justify-center px-6 py-2.5 text-sm no-underline"
+          >
             Return Home
           </a>
         </div>
@@ -430,153 +401,35 @@ export default function PublicApplyPage({ params: pageParams }) {
   ) : '';
 
   return (
-    <div className={theme} style={{
-      minHeight: '100vh',
-      backgroundColor: 'var(--bg-primary, #f8fafc)',
-      color: 'var(--text-primary, #0f172a)',
-      fontFamily: 'Inter, system-ui, sans-serif',
-      padding: '2.5rem 1rem',
-      boxSizing: 'border-box',
-      display: 'flex',
-      flexDirection: 'column',
-      justifyContent: 'center',
-      alignItems: 'center'
-    }}>
+    <div className={`${theme} min-h-screen bg-canvas text-ink font-sans py-6 px-3 sm:py-10 sm:px-6 box-border flex flex-col justify-center items-center`}>
       <style dangerouslySetInnerHTML={{ __html: `
-        .apply-card {
-          width: 100%;
-          max-width: 680px;
-          background-color: var(--bg-surface, #ffffff);
-          border: 1px solid var(--border-light, #e2e8f0);
-          border-radius: 20px;
-          padding: 2.5rem;
-          box-shadow: 0 20px 45px rgba(0, 0, 0, 0.08);
-          transition: all 0.3s ease;
-        }
-        .form-group {
-          display: flex;
-          flex-direction: column;
-          gap: 0.35rem;
-        }
-        .form-label {
-          font-size: 0.75rem;
-          font-weight: 600;
-          color: var(--text-secondary, #64748b);
-          text-transform: uppercase;
-          letter-spacing: 0.05em;
-        }
-        .form-input {
-          background-color: var(--bg-primary, #f8fafc);
-          border: 1px solid var(--border-light, #cbd5e1);
-          border-radius: 8px;
-          padding: 0.65rem 0.85rem;
-          color: var(--text-primary, #0f172a);
-          font-size: 0.95rem;
-          outline: none;
-          transition: all 0.2s ease;
-        }
-        .form-input:focus {
-          border-color: var(--accent-color, #3b82f6);
-          box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15);
-        }
-        .form-input::placeholder {
-          color: var(--text-secondary, #94a3b8);
-          opacity: 0.7;
-        }
-        select.form-input {
-          cursor: pointer;
-        }
-        select.form-input option {
-          background-color: var(--bg-surface, #ffffff);
-          color: var(--text-primary, #0f172a);
-        }
-        textarea.form-input {
-          resize: vertical;
-          min-height: 70px;
-          font-family: inherit;
-        }
-        .btn-submit {
-          background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%) !important;
-          color: #ffffff !important;
-          border: none !important;
-          border-radius: 10px !important;
-          padding: 0.95rem 1.5rem !important;
-          font-size: 1.02rem !important;
-          font-weight: 700 !important;
-          cursor: pointer !important;
-          transition: all 0.2s ease !important;
-          display: flex !important;
-          align-items: center !important;
-          justify-content: center !important;
-          gap: 0.5rem !important;
-          box-shadow: 0 4px 18px rgba(37, 99, 235, 0.4) !important;
-          letter-spacing: 0.01em !important;
-          width: 100% !important;
-        }
-        .btn-submit, .btn-submit *, .btn-submit span {
-          color: #ffffff !important;
-        }
-        .btn-submit:hover:not(:disabled) {
-          transform: translateY(-2px) !important;
-          filter: brightness(1.1) !important;
-          box-shadow: 0 6px 24px rgba(37, 99, 235, 0.5) !important;
-        }
-        .btn-submit:active:not(:disabled) {
-          transform: translateY(0) scale(0.99) !important;
-        }
-        .btn-submit:disabled {
-          opacity: 0.65 !important;
-          cursor: not-allowed !important;
-        }
-        .jd-summary-box {
-          background-color: var(--bg-primary, #f8fafc);
-          border: 1px dashed var(--border-light, #cbd5e1);
-          border-radius: 12px;
-          padding: 1.25rem;
-          margin-bottom: 1.75rem;
+        @layer components {
+          .apply-select option {
+            background-color: var(--bg-surface, #ffffff);
+            color: var(--text-primary, #0f172a);
+          }
+          .apply-field::placeholder {
+            color: var(--text-secondary, #64748b);
+            opacity: 0.72;
+          }
         }
       `}} />
 
-      <div className="apply-card">
+      <div className="crm-saas-card w-full max-w-[700px] p-5 sm:p-8 md:p-10 shadow-lg box-border">
         {success ? (
-          <div style={{ textAlign: 'center', padding: '1.5rem 0' }}>
-            <div style={{ display: 'inline-flex', background: 'rgba(16, 185, 129, 0.1)', padding: '1rem', borderRadius: '50%', marginBottom: '1.5rem', border: '1px solid rgba(16, 185, 129, 0.2)' }}>
-              <CheckCircle2 size={48} style={{ color: '#10b981' }} />
+          <div className="text-center py-4 sm:py-6">
+            <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-solid border-emerald-500/25 mb-5">
+              <CheckCircle2 size={34} />
             </div>
-            <h2 style={{ fontSize: '1.75rem', fontWeight: 800, marginBottom: '0.75rem', color: 'var(--text-primary, #0f172a)' }}>Application Submitted!</h2>
-            <p style={{ color: 'var(--text-secondary, #64748b)', fontSize: '1rem', lineHeight: 1.6, maxWidth: '450px', margin: '0 auto 2rem' }}>
-              Thank you for applying, <strong>{form.name}</strong>. Your details have been securely logged in our system. Our recruitment team will review your application for the <strong>{position.title}</strong> role and contact you shortly.
+            <h2 className="m-0 mb-2.5 text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">Application Submitted!</h2>
+            <p className="m-0 mx-auto mb-7 max-w-[460px] text-sm sm:text-base leading-relaxed text-muted">
+              Thank you for applying, <strong className="font-semibold text-ink">{form.name}</strong>. Your details have been securely logged in our system. Our recruitment team will review your application for the <strong className="font-semibold text-ink">{position.title}</strong> role and contact you shortly.
             </p>
-            <div style={{
-              padding: '1.25rem',
-              backgroundColor: 'var(--bg-primary, #f8fafc)',
-              border: '1px solid var(--border-light, #e2e8f0)',
-              borderRadius: '12px',
-              maxWidth: '420px',
-              margin: '0 auto',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '0.5rem',
-              textAlign: 'center'
-            }}>
-              <span style={{ fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-secondary, #64748b)' }}>
+            <div className="mx-auto max-w-[420px] rounded-xl bg-raised border border-solid border-line p-5 flex flex-col gap-2.5 text-center">
+              <span className="text-xs font-bold uppercase tracking-wider text-muted">
                 Official Candidate Application ID
               </span>
-              <div style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '0.65rem',
-                backgroundColor: 'var(--bg-surface, #ffffff)',
-                border: '1.5px dashed var(--accent-color, #2563eb)',
-                padding: '0.65rem 1rem',
-                borderRadius: '8px',
-                fontFamily: 'monospace',
-                fontSize: '1.1rem',
-                fontWeight: 800,
-                color: 'var(--accent-color, #2563eb)',
-                letterSpacing: '0.05em'
-              }}>
+              <div className="inline-flex items-center justify-center gap-3 rounded-lg bg-surface border border-dashed border-accent/60 px-4 py-2.5 font-mono text-lg font-extrabold tracking-wider text-accent tabular-nums">
                 <span>{submittedCode || `POS-${positionId.substring(0, 8).toUpperCase()}`}</span>
                 <button
                   type="button"
@@ -589,20 +442,12 @@ export default function PublicApplyPage({ params: pageParams }) {
                     }
                   }}
                   title="Copy Candidate ID"
-                  style={{
-                    background: 'transparent',
-                    border: 'none',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    padding: '2px',
-                    color: copiedCode ? '#10b981' : 'var(--text-secondary, #64748b)'
-                  }}
+                  className={`border-0 bg-transparent cursor-pointer inline-flex items-center justify-center p-1 rounded-md transition-colors hover:bg-raised ${copiedCode ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted hover:text-ink'}`}
                 >
-                  {copiedCode ? <Check size={18} style={{ color: '#10b981' }} /> : <Copy size={18} />}
+                  {copiedCode ? <Check size={18} /> : <Copy size={18} />}
                 </button>
               </div>
-              <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary, #64748b)' }}>
+              <span className={`text-xs ${copiedCode ? 'text-emerald-600 dark:text-emerald-400 font-medium' : 'text-muted'}`}>
                 {copiedCode ? '✅ Copied to clipboard!' : 'Please save this ID for interview tracking & future communications.'}
               </span>
             </div>
@@ -610,46 +455,25 @@ export default function PublicApplyPage({ params: pageParams }) {
         ) : (
           <>
             {/* 1. Branch Branding & Assigned Recruiter Header */}
-            <div style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              paddingBottom: '1.25rem',
-              borderBottom: '1px solid var(--border-light, #e2e8f0)',
-              marginBottom: '1.5rem',
-              flexWrap: 'wrap',
-              gap: '0.75rem'
-            }}>
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-5 mb-6 border-0 border-b border-solid border-line">
               {/* Left: Branch Logo + Branch Standard Name */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flex: 1, minWidth: '240px' }}>
+              <div className="flex items-center gap-3.5 flex-1 min-w-[220px]">
                 {position.logo_url ? (
-                  <img 
-                    src={position.logo_url} 
-                    alt={position.company || 'Company Logo'} 
-                    style={{ height: '42px', width: 'auto', maxHeight: '42px', objectFit: 'contain' }}
+                  <img
+                    src={position.logo_url}
+                    alt={position.company || 'Company Logo'}
+                    className="h-10 w-auto max-h-10 object-contain shrink-0"
                   />
                 ) : (
-                  <div style={{
-                    width: '42px',
-                    height: '42px',
-                    borderRadius: '10px',
-                    backgroundColor: 'var(--accent-color, #3b82f6)',
-                    color: '#ffffff',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontWeight: 800,
-                    fontSize: '1rem',
-                    boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
-                  }}>
+                  <div className="w-11 h-11 rounded-xl bg-accent text-white flex items-center justify-center font-extrabold text-base shadow-sm shrink-0">
                     <Building2 size={22} />
                   </div>
                 )}
-                <div>
-                  <div style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--text-primary, #0f172a)', lineHeight: 1.3 }}>
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-ink leading-snug">
                     {branchDisplay}
                   </div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)', marginTop: '0.15rem' }}>
+                  <div className="text-xs text-muted mt-0.5">
                     {position.company || 'Enterprise Workspace'}
                   </div>
                 </div>
@@ -657,85 +481,67 @@ export default function PublicApplyPage({ params: pageParams }) {
 
               {/* Right: Assigned Recruiter Name Badge */}
               {position.recruiter_assigned && (
-                <div style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  padding: '0.4rem 0.85rem',
-                  borderRadius: '20px',
-                  backgroundColor: 'var(--bg-primary, #f8fafc)',
-                  border: '1px solid var(--border-light, #cbd5e1)',
-                  fontSize: '0.8rem',
-                  fontWeight: 600,
-                  color: 'var(--text-secondary, #475569)'
-                }}>
-                  <UserCheck size={15} style={{ color: 'var(--accent-color, #3b82f6)' }} />
-                  <span>Recruiter: <strong style={{ color: 'var(--text-primary, #0f172a)' }}>{position.recruiter_assigned}</strong></span>
+                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-raised border border-solid border-line text-xs font-medium text-muted">
+                  <UserCheck size={14} className="text-accent shrink-0" />
+                  <span>Recruiter: <strong className="font-semibold text-ink">{position.recruiter_assigned}</strong></span>
                 </div>
               )}
             </div>
 
             {/* 2. Job Details Header */}
-            <div style={{ paddingBottom: '1rem', marginBottom: '1.25rem' }}>
-              <span style={{
-                backgroundColor: 'rgba(59, 130, 246, 0.1)',
-                color: 'var(--accent-color, #3b82f6)',
-                fontSize: '0.75rem',
-                fontWeight: 700,
-                padding: '0.25rem 0.75rem',
-                borderRadius: '20px',
-                border: '1px solid rgba(59, 130, 246, 0.2)',
-                display: 'inline-block',
-                marginBottom: '0.65rem'
-              }}>
+            <div className="pb-4 mb-5">
+              <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold tracking-wide bg-accent/10 text-accent border border-solid border-accent/25 mb-2.5">
                 {position.department}
               </span>
-              <h1 style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0, color: 'var(--text-primary, #0f172a)', letterSpacing: '-0.02em' }}>
+              <h1 className="m-0 text-2xl sm:text-3xl font-extrabold tracking-tight text-ink leading-tight">
                 Apply for {position.title}
               </h1>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginTop: '0.65rem', alignItems: 'center' }}>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)', backgroundColor: 'var(--bg-primary, #f8fafc)', padding: '0.25rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-light, #e2e8f0)' }}>
-                  <Briefcase size={13} /> {position.openings} {position.openings > 1 ? 'Openings' : 'Opening'}
+              <div className="mt-3.5 flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-raised border border-solid border-line text-xs font-medium text-muted tabular-nums">
+                  <Briefcase size={13} className="text-accent shrink-0" /> {position.openings} {position.openings > 1 ? 'Openings' : 'Opening'}
                 </span>
                 {position.job_type && (
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)', backgroundColor: 'var(--bg-primary, #f8fafc)', padding: '0.25rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-light, #e2e8f0)' }}>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-raised border border-solid border-line text-xs font-medium text-muted">
                     💼 {position.job_type}
                   </span>
                 )}
                 {position.experience_required && position.experience_required !== 'Any Experience' && (
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)', backgroundColor: 'var(--bg-primary, #f8fafc)', padding: '0.25rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-light, #e2e8f0)' }}>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-raised border border-solid border-line text-xs font-medium text-muted tabular-nums">
                     ⏳ Exp: {position.experience_required}
                   </span>
                 )}
                 {position.min_qualification && position.min_qualification !== 'Any / Uneducated' && (
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)', backgroundColor: 'var(--bg-primary, #f8fafc)', padding: '0.25rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-light, #e2e8f0)' }}>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-raised border border-solid border-line text-xs font-medium text-muted">
                     🎓 Min. Qual: {position.min_qualification}
                   </span>
                 )}
                 {position.work_mode && (
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)', backgroundColor: 'var(--bg-primary, #f8fafc)', padding: '0.25rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-light, #e2e8f0)' }}>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-raised border border-solid border-line text-xs font-medium text-muted">
                     📍 {position.work_mode}
                   </span>
                 )}
                 {position.shift_type && (
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)', backgroundColor: 'var(--bg-primary, #f8fafc)', padding: '0.25rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-light, #e2e8f0)' }}>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-raised border border-solid border-line text-xs font-medium text-muted tabular-nums">
                     🕒 Shift: {position.shift_type}
                   </span>
                 )}
                 {position.gender_preference && position.gender_preference !== 'No Preference (Any)' && (
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.8rem', color: 'var(--text-secondary, #64748b)', backgroundColor: 'var(--bg-primary, #f8fafc)', padding: '0.25rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-light, #e2e8f0)' }}>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-raised border border-solid border-line text-xs font-medium text-muted">
                     🚻 {position.gender_preference}
                   </span>
                 )}
               </div>
               {position.key_skills && (
-                <div style={{ marginTop: '0.6rem', display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignItems: 'center' }}>
-                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary, #64748b)' }}>Key Skills:</span>
+                <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                  <span className="text-xs font-semibold text-muted mr-0.5">Key Skills:</span>
                   {position.key_skills.split(',').map((skill, sIdx) => {
                     const sk = skill.trim();
                     if (!sk) return null;
                     return (
-                      <span key={sIdx} style={{ fontSize: '0.72rem', backgroundColor: 'rgba(59, 130, 246, 0.08)', color: 'var(--accent-color, #2563eb)', padding: '0.15rem 0.5rem', borderRadius: '12px', border: '1px solid rgba(59, 130, 246, 0.2)', fontWeight: 600 }}>
+                      <span
+                        key={sIdx}
+                        className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-accent/10 text-accent border border-solid border-accent/20"
+                      >
                         {sk}
                       </span>
                     );
@@ -746,102 +552,102 @@ export default function PublicApplyPage({ params: pageParams }) {
 
             {/* 3. JD summary */}
             {position.jd_text && (
-              <div className="jd-summary-box">
-                <h4 style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary, #0f172a)', margin: '0 0 0.5rem 0', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Job Description Summary</h4>
-                <p style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.85rem', lineHeight: 1.5, margin: 0, whiteSpace: 'pre-wrap' }}>
+              <div className="rounded-xl bg-raised border border-dashed border-line-strong p-4 sm:p-5 mb-7">
+                <h4 className="m-0 mb-2 text-xs font-bold uppercase tracking-wider text-ink">Job Description Summary</h4>
+                <p className="m-0 text-sm leading-relaxed text-muted whitespace-pre-wrap">
                   {position.jd_text}
                 </p>
               </div>
             )}
 
             {/* 4. Application Form */}
-            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-              
+            <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+
               {/* Row 1: Full Name */}
-              <div className="form-group">
-                <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <User size={13} /> Full Name *
+              <div className="flex flex-col gap-1.5">
+                <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted">
+                  <User size={13} className="shrink-0" /> Full Name *
                 </label>
-                <input 
+                <input
                   required
-                  type="text" 
-                  name="name" 
-                  value={form.name} 
-                  onChange={handleInputChange} 
-                  placeholder="Enter your full name" 
-                  className="form-input" 
+                  type="text"
+                  name="name"
+                  value={form.name}
+                  onChange={handleInputChange}
+                  placeholder="Enter your full name"
+                  className="crm-saas-input apply-field w-full box-border border border-solid border-line-strong bg-canvas px-3.5 py-2.5 text-sm text-ink disabled:opacity-60 disabled:cursor-not-allowed"
                   disabled={submitting}
                 />
               </div>
 
               {/* Row 2: Email & Contact Mobile Number */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem' }}>
-                <div className="form-group">
-                  <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                    <Mail size={13} /> Email Address *
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted">
+                    <Mail size={13} className="shrink-0" /> Email Address *
                   </label>
-                  <input 
+                  <input
                     required
-                    type="email" 
-                    name="email" 
-                    value={form.email} 
-                    onChange={handleInputChange} 
-                    placeholder="name@example.com" 
-                    className="form-input" 
+                    type="email"
+                    name="email"
+                    value={form.email}
+                    onChange={handleInputChange}
+                    placeholder="name@example.com"
+                    className="crm-saas-input apply-field w-full box-border border border-solid border-line-strong bg-canvas px-3.5 py-2.5 text-sm text-ink disabled:opacity-60 disabled:cursor-not-allowed"
                     disabled={submitting}
                   />
                 </div>
-                <div className="form-group">
-                  <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                    <Phone size={13} /> Contact Mobile Number *
+                <div className="flex flex-col gap-1.5">
+                  <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted">
+                    <Phone size={13} className="shrink-0" /> Contact Mobile Number *
                   </label>
-                  <input 
+                  <input
                     required
-                    type="tel" 
-                    name="phone" 
-                    value={form.phone} 
-                    onChange={handleInputChange} 
-                    placeholder="10-digit mobile number" 
+                    type="tel"
+                    name="phone"
+                    value={form.phone}
+                    onChange={handleInputChange}
+                    placeholder="10-digit mobile number"
                     maxLength={10}
                     minLength={10}
                     pattern="[0-9]{10}"
                     inputMode="numeric"
-                    className="form-input" 
+                    className="crm-saas-input apply-field w-full box-border border border-solid border-line-strong bg-canvas px-3.5 py-2.5 text-sm text-ink tabular-nums disabled:opacity-60 disabled:cursor-not-allowed"
                     disabled={submitting}
                   />
                 </div>
               </div>
 
               {/* Row 3: Alternate Mobile & Current City */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem' }}>
-                <div className="form-group">
-                  <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                    <Phone size={13} /> Alternate Mobile Number (Optional)
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted">
+                    <Phone size={13} className="shrink-0" /> Alternate Mobile Number (Optional)
                   </label>
-                  <input 
-                    type="tel" 
-                    name="alternate_phone" 
-                    value={form.alternate_phone} 
-                    onChange={handleInputChange} 
-                    placeholder="10-digit alternate mobile number" 
+                  <input
+                    type="tel"
+                    name="alternate_phone"
+                    value={form.alternate_phone}
+                    onChange={handleInputChange}
+                    placeholder="10-digit alternate mobile number"
                     maxLength={10}
                     minLength={10}
                     pattern="[0-9]{10}"
                     inputMode="numeric"
-                    className="form-input" 
+                    className="crm-saas-input apply-field w-full box-border border border-solid border-line-strong bg-canvas px-3.5 py-2.5 text-sm text-ink tabular-nums disabled:opacity-60 disabled:cursor-not-allowed"
                     disabled={submitting}
                   />
                 </div>
-                <div className="form-group" style={{ position: 'relative' }}>
-                  <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                    <MapPin size={13} /> Current City / Location *
+                <div className="relative flex flex-col gap-1.5">
+                  <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted">
+                    <MapPin size={13} className="shrink-0" /> Current City / Location *
                   </label>
-                  <div style={{ position: 'relative' }}>
-                    <input 
+                  <div className="relative">
+                    <input
                       required
-                      type="text" 
-                      name="current_city" 
-                      value={form.current_city} 
+                      type="text"
+                      name="current_city"
+                      value={form.current_city}
                       onChange={(e) => {
                         handleInputChange(e);
                         setShowCityDropdown(true);
@@ -853,49 +659,24 @@ export default function PublicApplyPage({ params: pageParams }) {
                         setTimeout(() => setShowCityDropdown(false), 250);
                       }}
                       autoComplete="off"
-                      placeholder="Type city (e.g. Ludhiana, Raian, Chandigarh...)" 
-                      className="form-input" 
-                      style={{ width: '100%', boxSizing: 'border-box' }}
+                      placeholder="Type city (e.g. Ludhiana, Raian, Chandigarh...)"
+                      className="crm-saas-input apply-field w-full box-border border border-solid border-line-strong bg-canvas px-3.5 py-2.5 text-sm text-ink disabled:opacity-60 disabled:cursor-not-allowed"
                       disabled={submitting}
                     />
 
                     {/* Auto-suggest dropdown popup */}
                     {showCityDropdown && filteredCities.length > 0 && (
-                      <div style={{
-                        position: 'absolute',
-                        top: 'calc(100% + 4px)',
-                        left: 0,
-                        right: 0,
-                        zIndex: 100,
-                        backgroundColor: 'var(--bg-surface, #ffffff)',
-                        border: '1px solid var(--border-light, #cbd5e1)',
-                        borderRadius: '10px',
-                        boxShadow: '0 12px 28px rgba(0,0,0,0.15)',
-                        maxHeight: '220px',
-                        overflowY: 'auto'
-                      }}>
+                      <div className="absolute top-[calc(100%+4px)] left-0 right-0 z-50 bg-surface border border-solid border-line-strong rounded-xl shadow-xl max-h-[220px] overflow-y-auto py-1">
                         {filteredCities.map((city) => (
-                          <div 
+                          <div
                             key={city}
                             onMouseDown={() => {
                               setForm(prev => ({ ...prev, current_city: city }));
                               setShowCityDropdown(false);
                             }}
-                            style={{
-                              padding: '0.6rem 0.85rem',
-                              cursor: 'pointer',
-                              fontSize: '0.88rem',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '0.5rem',
-                              borderBottom: '1px solid var(--border-light, #f1f5f9)',
-                              color: 'var(--text-primary, #0f172a)',
-                              transition: 'background-color 0.15s ease'
-                            }}
-                            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-primary, #f8fafc)'}
-                            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                            className="px-3.5 py-2.5 cursor-pointer text-sm flex items-center gap-2 border-0 border-b border-solid border-line last:border-b-0 text-ink hover:bg-raised transition-colors"
                           >
-                            <MapPin size={13} style={{ color: 'var(--accent-color, #2563eb)', flexShrink: 0 }} />
+                            <MapPin size={13} className="text-accent shrink-0" />
                             <span>{city}</span>
                           </div>
                         ))}
@@ -906,17 +687,17 @@ export default function PublicApplyPage({ params: pageParams }) {
               </div>
 
               {/* Row 4: Total Experience & Notice Period */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem' }}>
-                <div className="form-group">
-                  <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                    <Briefcase size={13} /> Total Experience *
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted">
+                    <Briefcase size={13} className="shrink-0" /> Total Experience *
                   </label>
-                  <select 
+                  <select
                     required
-                    name="total_experience" 
-                    value={form.total_experience} 
-                    onChange={handleInputChange} 
-                    className="form-input" 
+                    name="total_experience"
+                    value={form.total_experience}
+                    onChange={handleInputChange}
+                    className="crm-saas-input apply-select w-full box-border border border-solid border-line-strong bg-canvas px-3.5 py-2.5 text-sm text-ink cursor-pointer tabular-nums disabled:opacity-60 disabled:cursor-not-allowed"
                     disabled={submitting}
                   >
                     <option value="">Select Total Experience *</option>
@@ -930,16 +711,16 @@ export default function PublicApplyPage({ params: pageParams }) {
                     <option value="10+ Years">10+ Years</option>
                   </select>
                 </div>
-                <div className="form-group">
-                  <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                    <Clock size={13} /> Notice Period / Availability *
+                <div className="flex flex-col gap-1.5">
+                  <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted">
+                    <Clock size={13} className="shrink-0" /> Notice Period / Availability *
                   </label>
-                  <select 
+                  <select
                     required
-                    name="notice_period" 
-                    value={form.notice_period} 
-                    onChange={handleInputChange} 
-                    className="form-input" 
+                    name="notice_period"
+                    value={form.notice_period}
+                    onChange={handleInputChange}
+                    className="crm-saas-input apply-select w-full box-border border border-solid border-line-strong bg-canvas px-3.5 py-2.5 text-sm text-ink cursor-pointer tabular-nums disabled:opacity-60 disabled:cursor-not-allowed"
                     disabled={submitting}
                   >
                     <option value="">Select Notice Period *</option>
@@ -956,17 +737,17 @@ export default function PublicApplyPage({ params: pageParams }) {
               </div>
 
               {/* Row 5: Highest Qualification */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '1rem' }}>
-                <div className="form-group" style={{ position: 'relative' }}>
-                  <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                    <GraduationCap size={13} /> Highest Qualification *
+              <div className="grid grid-cols-1 gap-4">
+                <div className="relative flex flex-col gap-1.5">
+                  <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted">
+                    <GraduationCap size={13} className="shrink-0" /> Highest Qualification *
                   </label>
-                  <div style={{ position: 'relative' }}>
-                    <input 
+                  <div className="relative">
+                    <input
                       required
-                      type="text" 
-                      name="highest_qualification" 
-                      value={form.highest_qualification} 
+                      type="text"
+                      name="highest_qualification"
+                      value={form.highest_qualification}
                       onChange={(e) => {
                         handleInputChange(e);
                         setShowQualDropdown(true);
@@ -978,64 +759,30 @@ export default function PublicApplyPage({ params: pageParams }) {
                         setTimeout(() => setShowQualDropdown(false), 250);
                       }}
                       autoComplete="off"
-                      placeholder="Select or type qualification (e.g. Class 8, ITI, B.Tech...)" 
-                      className="form-input" 
-                      style={{ width: '100%', boxSizing: 'border-box', paddingRight: '2rem' }}
+                      placeholder="Select or type qualification (e.g. Class 8, ITI, B.Tech...)"
+                      className="crm-saas-input apply-field w-full box-border border border-solid border-line-strong bg-canvas pl-3.5 pr-9 py-2.5 text-sm text-ink disabled:opacity-60 disabled:cursor-not-allowed"
                       disabled={submitting}
                     />
                     <div
                       role="button"
                       tabIndex={-1}
                       onClick={() => setShowQualDropdown(prev => !prev)}
-                      style={{
-                        position: 'absolute',
-                        right: '10px',
-                        top: '50%',
-                        transform: 'translateY(-50%)',
-                        background: 'transparent',
-                        border: 'none',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        color: 'var(--text-secondary, #64748b)'
-                      }}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 bg-transparent border-0 cursor-pointer flex items-center justify-center p-1 text-muted hover:text-ink transition-colors"
                     >
                       <ChevronDown size={16} />
                     </div>
 
                     {/* Grouped Searchable Dropdown Popup */}
                     {showQualDropdown && (
-                      <div style={{
-                        position: 'absolute',
-                        top: 'calc(100% + 4px)',
-                        left: 0,
-                        right: 0,
-                        zIndex: 100,
-                        backgroundColor: 'var(--bg-surface, #ffffff)',
-                        border: '1px solid var(--border-light, #cbd5e1)',
-                        borderRadius: '10px',
-                        boxShadow: '0 12px 28px rgba(0,0,0,0.15)',
-                        maxHeight: '260px',
-                        overflowY: 'auto'
-                      }}>
+                      <div className="absolute top-[calc(100%+4px)] left-0 right-0 z-50 bg-surface border border-solid border-line-strong rounded-xl shadow-xl max-h-[260px] overflow-y-auto">
                         {filteredQualifications.length === 0 ? (
-                          <div style={{ padding: '0.75rem', fontSize: '0.85rem', color: 'var(--text-secondary, #64748b)', fontStyle: 'italic' }}>
+                          <div className="p-3 text-sm text-muted italic">
                             Custom: "{form.highest_qualification}" (Click away or press Tab to keep this)
                           </div>
                         ) : (
                           filteredQualifications.map((cat) => (
                             <div key={cat.category}>
-                              <div style={{
-                                padding: '0.45rem 0.85rem',
-                                fontSize: '0.72rem',
-                                fontWeight: 800,
-                                textTransform: 'uppercase',
-                                letterSpacing: '0.04em',
-                                color: 'var(--accent-color, #2563eb)',
-                                backgroundColor: 'var(--bg-primary, #f8fafc)',
-                                borderBottom: '1px solid var(--border-light, #f1f5f9)'
-                              }}>
+                              <div className="sticky top-0 px-3.5 py-2 text-[11px] font-bold uppercase tracking-wider text-accent bg-raised border-0 border-b border-solid border-line">
                                 {cat.category}
                               </div>
                               {cat.options.map((opt) => (
@@ -1045,17 +792,7 @@ export default function PublicApplyPage({ params: pageParams }) {
                                     setForm(prev => ({ ...prev, highest_qualification: opt }));
                                     setShowQualDropdown(false);
                                   }}
-                                  style={{
-                                    padding: '0.55rem 0.85rem',
-                                    cursor: 'pointer',
-                                    fontSize: '0.86rem',
-                                    color: form.highest_qualification === opt ? 'var(--accent-color, #2563eb)' : 'var(--text-primary, #0f172a)',
-                                    fontWeight: form.highest_qualification === opt ? 700 : 500,
-                                    borderBottom: '1px solid var(--border-light, #f8fafc)',
-                                    transition: 'background-color 0.15s ease'
-                                  }}
-                                  onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-primary, #f1f5f9)'}
-                                  onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                                  className={`px-3.5 py-2.5 cursor-pointer text-sm border-0 border-b border-solid border-line last:border-b-0 hover:bg-raised transition-colors ${form.highest_qualification === opt ? 'text-accent font-semibold bg-accent/10' : 'text-ink font-normal'}`}
                                 >
                                   {opt}
                                 </div>
@@ -1070,132 +807,117 @@ export default function PublicApplyPage({ params: pageParams }) {
               </div>
 
               {/* Row 5: Current & Expected Salary */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem' }}>
-                <div className="form-group">
-                  <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                    <DollarSign size={13} /> Current Salary (₹/month)
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted">
+                    <DollarSign size={13} className="shrink-0" /> Current Salary (₹/month)
                   </label>
-                  <input 
-                    type="number" 
-                    name="current_salary" 
-                    value={form.current_salary} 
-                    onChange={handleInputChange} 
-                    placeholder="e.g. 25000 (optional)" 
-                    className="form-input" 
+                  <input
+                    type="number"
+                    name="current_salary"
+                    value={form.current_salary}
+                    onChange={handleInputChange}
+                    placeholder="e.g. 25000 (optional)"
+                    className="crm-saas-input apply-field w-full box-border border border-solid border-line-strong bg-canvas px-3.5 py-2.5 text-sm text-ink tabular-nums disabled:opacity-60 disabled:cursor-not-allowed"
                     disabled={submitting}
                   />
                 </div>
-                <div className="form-group">
-                  <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                    <DollarSign size={13} /> Exp. Salary Min (₹/month)
+                <div className="flex flex-col gap-1.5">
+                  <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted">
+                    <DollarSign size={13} className="shrink-0" /> Exp. Salary Min (₹/month)
                   </label>
-                  <input 
-                    type="number" 
-                    name="expected_salary_min" 
-                    value={form.expected_salary_min} 
-                    onChange={handleInputChange} 
-                    placeholder="Min salary (optional)" 
-                    className="form-input" 
+                  <input
+                    type="number"
+                    name="expected_salary_min"
+                    value={form.expected_salary_min}
+                    onChange={handleInputChange}
+                    placeholder="Min salary (optional)"
+                    className="crm-saas-input apply-field w-full box-border border border-solid border-line-strong bg-canvas px-3.5 py-2.5 text-sm text-ink tabular-nums disabled:opacity-60 disabled:cursor-not-allowed"
                     disabled={submitting}
                   />
                 </div>
-                <div className="form-group">
-                  <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                    <DollarSign size={13} /> Exp. Salary Max (₹/month)
+                <div className="flex flex-col gap-1.5">
+                  <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted">
+                    <DollarSign size={13} className="shrink-0" /> Exp. Salary Max (₹/month)
                   </label>
-                  <input 
-                    type="number" 
-                    name="expected_salary_max" 
-                    value={form.expected_salary_max} 
-                    onChange={handleInputChange} 
-                    placeholder="Max salary (optional)" 
-                    className="form-input" 
+                  <input
+                    type="number"
+                    name="expected_salary_max"
+                    value={form.expected_salary_max}
+                    onChange={handleInputChange}
+                    placeholder="Max salary (optional)"
+                    className="crm-saas-input apply-field w-full box-border border border-solid border-line-strong bg-canvas px-3.5 py-2.5 text-sm text-ink tabular-nums disabled:opacity-60 disabled:cursor-not-allowed"
                     disabled={submitting}
                   />
                 </div>
               </div>
 
               {/* Row 6: Resume Upload */}
-              <div className="form-group">
-                <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <FileText size={13} /> Resume / CV (Optional)
+              <div className="flex flex-col gap-1.5">
+                <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted">
+                  <FileText size={13} className="shrink-0" /> Resume / CV (Optional)
                 </label>
-                <div style={{
-                  border: '2px dashed var(--border-light, #cbd5e1)',
-                  borderRadius: '10px',
-                  padding: '1.5rem',
-                  textAlign: 'center',
-                  backgroundColor: 'var(--bg-primary, #f8fafc)',
-                  cursor: 'pointer',
-                  position: 'relative'
-                }}>
-                  <input 
-                    type="file" 
-                    accept=".pdf,.doc,.docx,.txt" 
+                <div className="relative rounded-xl border-2 border-dashed border-line-strong bg-raised/70 hover:border-accent/60 hover:bg-raised transition-colors p-6 text-center cursor-pointer">
+                  <input
+                    type="file"
+                    accept=".pdf,.doc,.docx,.txt"
                     onChange={handleFileChange}
-                    style={{
-                      position: 'absolute',
-                      top: 0, left: 0, right: 0, bottom: 0,
-                      opacity: 0, cursor: 'pointer', width: '100%', height: '100%'
-                    }}
+                    className="absolute inset-0 opacity-0 cursor-pointer w-full h-full border-0"
                     disabled={submitting}
                   />
-                  <div style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.85rem' }}>
+                  <div className="text-muted text-sm">
                     {resumeName ? (
-                      <span style={{ fontWeight: 600, color: 'var(--accent-color, #3b82f6)' }}>📄 {resumeName}</span>
+                      <span className="font-semibold text-accent break-all">📄 {resumeName}</span>
                     ) : (
-                      <span>Drag and drop your file here or <span style={{ color: 'var(--accent-color, #3b82f6)', fontWeight: 600 }}>Browse</span><br/><span style={{ fontSize: '0.75rem', opacity: 0.8 }}>Supported formats: PDF, DOC, DOCX, TXT (Max 200 KB)</span></span>
+                      <span>
+                        Drag and drop your file here or <span className="text-accent font-semibold">Browse</span>
+                        <br />
+                        <span className="text-xs text-muted/85 tabular-nums">Supported formats: PDF, DOC, DOCX, TXT (Max 200 KB)</span>
+                      </span>
                     )}
                   </div>
                 </div>
               </div>
 
               {/* Row 7: Brief Remarks / Cover Note */}
-              <div className="form-group">
-                <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <AlignLeft size={13} /> Key Skills & Remarks (Optional)
+              <div className="flex flex-col gap-1.5">
+                <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted">
+                  <AlignLeft size={13} className="shrink-0" /> Key Skills & Remarks (Optional)
                 </label>
-                <textarea 
-                  name="cover_note" 
+                <textarea
+                  name="cover_note"
                   rows={3}
-                  value={form.cover_note} 
-                  onChange={handleInputChange} 
-                  placeholder="Share any key skills, strengths, achievements, or notes for the recruiter..." 
-                  className="form-input" 
+                  value={form.cover_note}
+                  onChange={handleInputChange}
+                  placeholder="Share any key skills, strengths, achievements, or notes for the recruiter..."
+                  className="crm-saas-input apply-field w-full box-border border border-solid border-line-strong bg-canvas px-3.5 py-2.5 text-sm text-ink resize-y min-h-[84px] font-sans leading-relaxed disabled:opacity-60 disabled:cursor-not-allowed"
                   disabled={submitting}
                 />
               </div>
 
               {/* Submit Button */}
-              <button type="submit" className="btn-submit" disabled={submitting}>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="crm-saas-btn-primary w-full border-0 py-3.5 px-6 text-sm sm:text-base font-bold cursor-pointer inline-flex items-center justify-center gap-2 shadow-md disabled:opacity-60 disabled:cursor-not-allowed active:scale-[0.99]"
+              >
                 {submitting ? (
                   <>
-                    <Loader2 size={18} className="animate-spin" style={{ color: '#ffffff !important' }} />
-                    <span style={{ color: '#ffffff !important', fontWeight: 700, fontSize: '1rem' }}>
+                    <Loader2 size={18} className="animate-spin text-white shrink-0" />
+                    <span className="text-white font-bold">
                       {uploadProgress || 'Submitting Application...'}
                     </span>
                   </>
                 ) : (
-                  <span style={{ color: '#ffffff !important', fontWeight: 700, fontSize: '1rem' }}>
+                  <span className="text-white font-bold">
                     Submit Application
                   </span>
                 )}
               </button>
 
               {errorMsg && (
-                <div style={{
-                  padding: '0.75rem 1rem',
-                  borderRadius: '8px',
-                  backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                  border: '1px solid rgba(239, 68, 68, 0.2)',
-                  color: '#dc2626',
-                  fontSize: '0.85rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.5rem',
-                  marginTop: '0.5rem'
-                }}>
-                  <AlertTriangle size={16} />
+                <div className="mt-1 px-4 py-3 rounded-xl bg-red-500/10 border border-solid border-red-500/25 text-red-600 dark:text-red-400 text-sm font-medium flex items-center gap-2">
+                  <AlertTriangle size={16} className="shrink-0" />
                   <span>{errorMsg}</span>
                 </div>
               )}

@@ -150,39 +150,36 @@ const TABS = [
 
 const statusBadge = (status) => {
   const map = {
-    available:   { bg: '#dcfce7', color: '#166534', label: 'Available' },
-    offline:     { bg: '#f1f5f9', color: '#64748b', label: 'Offline' },
-    busy:        { bg: '#fef3c7', color: '#92400e', label: 'Busy' },
-    on_call:     { bg: '#dbeafe', color: '#1e40af', label: 'On Call' },
+    available:   { cls: 'bg-[var(--spc-view-success-bg)] text-[var(--spc-view-success)]', label: 'Available' },
+    offline:     { cls: 'bg-view-raised text-view-muted', label: 'Offline' },
+    busy:        { cls: 'bg-[var(--spc-view-warning-bg)] text-[var(--spc-view-warning)]', label: 'Busy' },
+    on_call:     { cls: 'bg-[var(--spc-view-info-bg)] text-[var(--spc-view-info)]', label: 'On Call' },
   };
   const s = map[status] || map.offline;
   return (
-    <span style={{
-      padding: '0.2rem 0.65rem', borderRadius: '999px', fontSize: '0.75rem',
-      fontWeight: 600, background: s.bg, color: s.color
-    }}>{s.label}</span>
+    <span className={`inline-block rounded-full px-[0.65rem] py-[0.2rem] text-[0.75rem] font-semibold ${s.cls}`}>{s.label}</span>
   );
 };
 
 const sipBadge = (reg) => reg === 'true'
-  ? <span style={{ display:'flex',alignItems:'center',gap:'0.3rem',color:'var(--spc-view-success)',fontSize:'0.8rem',fontWeight:600 }}><Wifi size={13}/>Registered</span>
-  : <span style={{ display:'flex',alignItems:'center',gap:'0.3rem',color:'var(--spc-view-danger)',fontSize:'0.8rem',fontWeight:600 }}><WifiOff size={13}/>Not Registered</span>;
+  ? <span className="flex items-center gap-[0.3rem] text-[0.8rem] font-semibold text-[var(--spc-view-success)]"><Wifi size={13}/>Registered</span>
+  : <span className="flex items-center gap-[0.3rem] text-[0.8rem] font-semibold text-[var(--spc-view-danger)]"><WifiOff size={13}/>Not Registered</span>;
 
 const directionBadge = (dir) => dir === 'inbound'
-  ? <span style={{color:'var(--spc-view-violet)',fontSize:'0.78rem',fontWeight:600,display:'flex',alignItems:'center',gap:'0.25rem'}}><PhoneIncoming size={12}/>Inbound</span>
-  : <span style={{color:'var(--spc-view-info)',fontSize:'0.78rem',fontWeight:600,display:'flex',alignItems:'center',gap:'0.25rem'}}><PhoneOutgoing size={12}/>Outbound</span>;
+  ? <span className="flex items-center gap-[0.25rem] text-[0.78rem] font-semibold text-[var(--spc-view-violet)]"><PhoneIncoming size={12}/>Inbound</span>
+  : <span className="flex items-center gap-[0.25rem] text-[0.78rem] font-semibold text-[var(--spc-view-info)]"><PhoneOutgoing size={12}/>Outbound</span>;
 
 const callStatusBadge = (s) => {
   const map = {
-    initiated:  ['#dbeafe','#1e40af'],
-    answered:   ['#dcfce7','#166534'],
-    completed:  ['#f0fdf4','#15803d'],
-    failed:     ['#fee2e2','#991b1b'],
-    missed:     ['#fef3c7','#92400e'],
-    ringing:    ['#ede9fe','#5b21b6'],
+    initiated:  'bg-[var(--spc-view-info-bg)] text-[var(--spc-view-info)]',
+    answered:   'bg-[var(--spc-view-success-bg)] text-[var(--spc-view-success)]',
+    completed:  'bg-[var(--spc-view-success-bg)] text-[var(--spc-view-success)]',
+    failed:     'bg-[var(--spc-view-danger-bg)] text-[var(--spc-view-danger)]',
+    missed:     'bg-[var(--spc-view-warning-bg)] text-[var(--spc-view-warning)]',
+    ringing:    'bg-[var(--spc-view-violet-bg)] text-[var(--spc-view-violet)]',
   };
-  const [bg, color] = map[s] || ['#f1f5f9','#475569'];
-  return <span style={{padding:'0.15rem 0.55rem',borderRadius:'999px',fontSize:'0.73rem',fontWeight:600,background:bg,color}}>{s}</span>;
+  const cls = map[s] || 'bg-view-raised text-view-muted';
+  return <span className={`inline-block rounded-full px-[0.55rem] py-[0.15rem] text-[0.73rem] font-semibold ${cls}`}>{s}</span>;
 };
 
 // Strict IST Date Formatter
@@ -531,6 +528,7 @@ function TabAgents({ agents, endpoints, endpointsReady = true, users, onRefresh,
                 type="text"
                 role="combobox"
                 autoComplete="off"
+                className="border-0"
                 value={selectedUser && !userPickerOpen ? getUserLabel(selectedUser) : userSearch}
                 onFocus={() => setUserPickerOpen(true)}
                 onClick={() => setUserPickerOpen(true)}
@@ -562,9 +560,9 @@ function TabAgents({ agents, endpoints, endpointsReady = true, users, onRefresh,
                   }
                   setHighlightedUserIndex(-1);
                 }}
-                style={{ display:'flex', alignItems:'center', padding:'0.4rem', background:'none', border:'none', borderRadius:'4px', color:'var(--spc-view-muted)', cursor:adding ? 'not-allowed' : 'pointer' }}
+                className={`flex items-center rounded border-0 bg-transparent p-[0.4rem] text-view-muted hover:bg-view-raised ${adding ? 'cursor-not-allowed' : 'cursor-pointer'}`}
               >
-                <ChevronDown size={18} aria-hidden="true" style={{ transform:userPickerOpen ? 'rotate(180deg)' : 'none' }} />
+                <ChevronDown size={18} aria-hidden="true" className={`transition-transform ${userPickerOpen ? 'rotate-180' : 'rotate-0'}`} />
               </button>
             </div>
             {userPickerOpen && (
@@ -575,7 +573,7 @@ function TabAgents({ agents, endpoints, endpointsReady = true, users, onRefresh,
                 className={styles.options}
               >
                 {filteredUsers.length === 0 && (
-                  <div role="status" style={{ padding:'1rem', fontSize:'0.85rem', color:'var(--spc-view-muted)' }}>
+                  <div role="status" className="p-4 text-[0.85rem] text-view-muted">
                     No matching active employees. Try another name, employee ID or email.
                   </div>
                 )}
@@ -591,13 +589,13 @@ function TabAgents({ agents, endpoints, endpointsReady = true, users, onRefresh,
                       onMouseDown={event => event.preventDefault()}
                       onMouseEnter={() => setHighlightedUserIndex(alreadyAuthorized ? -1 : index)}
                       onClick={() => selectUser(user)}
-                      style={{ padding:'0.65rem 0.85rem', borderBottom:'1px solid var(--spc-view-border)', cursor:alreadyAuthorized ? 'not-allowed' : 'pointer', background:highlightedUserIndex === index ? 'var(--spc-view-info-bg)' : 'var(--spc-view-surface)', color:alreadyAuthorized ? 'var(--spc-view-muted)' : 'var(--spc-view-text)' }}
+                      className={`border-0 border-b border-solid border-view-border px-[0.85rem] py-[0.65rem] transition-colors ${alreadyAuthorized ? 'cursor-not-allowed text-view-muted' : 'cursor-pointer text-view-text'} ${highlightedUserIndex === index ? 'bg-[var(--spc-view-info-bg)]' : 'bg-view-surface hover:bg-view-canvas'}`}
                     >
-                      <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:'0.5rem', flexWrap:'wrap', fontSize:'0.88rem', fontWeight:600 }}>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[0.88rem] font-semibold">
                         <span>{getUserLabel(user)}</span>
-                        {alreadyAuthorized && <span style={{ fontSize:'0.72rem', fontWeight:500 }}>Already Authorized</span>}
+                        {alreadyAuthorized && <span className="text-[0.72rem] font-medium">Already Authorized</span>}
                       </div>
-                      <div style={{ fontSize:'0.76rem', marginTop:'0.2rem', overflowWrap:'anywhere' }}>
+                      <div className="mt-[0.2rem] text-[0.76rem] [overflow-wrap:anywhere]">
                         {[user.email || user.emp_official_mail_id, user.emp_department || 'General', user.company, user.work_location_name || user.work_location_type || 'Headquarter'].filter(Boolean).join(' • ')}
                       </div>
                     </div>
@@ -610,35 +608,36 @@ function TabAgents({ agents, endpoints, endpointsReady = true, users, onRefresh,
             type="button"
             onClick={handleAdd}
             disabled={adding || !selectedUser || (seatQuota && !seatQuota.canAdd)}
-            className={styles.authorize}
+            className={`${styles.authorize} border-0`}
           >
             {adding ? <Loader2 size={16} className="spin" /> : <UserPlus size={16} />}
             Authorize
           </button>
         </div>
         {seatQuota && (
-          <div className={styles.seats} data-full={!seatQuota.canAdd} title="Calling seats used across HQ and branches">
+          <div className={`${styles.seats} tabular-nums`} data-full={!seatQuota.canAdd} title="Calling seats used across HQ and branches">
             <Users size={15} aria-hidden="true" />
             <span>Seats used <strong>{seatQuota.used} / {seatQuota.total}</strong></span>
           </div>
         )}
         {seatQuota && !seatQuota.canAdd && (
-          <p className={styles.warning}>Calling seat limit reached. Increase the quota in Settings to add agents.</p>
+          <p className={`${styles.warning} m-0`}>Calling seat limit reached. Increase the quota in Settings to add agents.</p>
         )}
         {activeUsers.length > 0 && unassigned.length === 0 && (!seatQuota || seatQuota.canAdd) && (
-          <p className={styles.counts}>All active employees are already authorized in the call center.</p>
+          <p className={`${styles.counts} m-0`}>All active employees are already authorized in the call center.</p>
         )}
       </div>
 
       <div data-call-toolbar="agents" className={styles.toolbar}>
-        <h3 className={styles.title}>
+        <h3 className={`${styles.title} m-0`}>
           <Phone size={16} aria-hidden="true" /> Call Agents
-          <span className={styles.count}>{filteredAgents.length}{agentSearch.trim() ? ` / ${employeeAgents.length}` : ''}</span>
+          <span className={`${styles.count} tabular-nums`}>{filteredAgents.length}{agentSearch.trim() ? ` / ${employeeAgents.length}` : ''}</span>
         </h3>
         <div className={`${styles.field} ${styles.search}`}>
           <Search size={16} aria-hidden="true" />
           <input
             type="search"
+            className="border-0"
             aria-label="Search call agents"
             placeholder="Search agents, ID, email, SIP or caller ID"
             value={agentSearch}
@@ -688,7 +687,7 @@ function TabAgents({ agents, endpoints, endpointsReady = true, users, onRefresh,
                       value={agent.default_calling_mode || 'browser_webrtc'}
                       disabled={saving[agent.id] || agent.is_active === false}
                       onChange={e => handleUpdate(agent.id, 'default_calling_mode', e.target.value)}
-                      className={styles.select}
+                      className={`${styles.select} border border-solid border-view-border`}
                     >
                       <option value="browser_webrtc">Browser WebRTC</option>
                       <option value="mobile">Mobile Number</option>
@@ -701,7 +700,7 @@ function TabAgents({ agents, endpoints, endpointsReady = true, users, onRefresh,
                       value={selectedEndpoint?.endpoint_id || selectedEndpoint?.endpoint_key || agent.plivo_endpoint_key || ''}
                       disabled={!endpointsReady || saving[agent.id] || agent.is_active === false}
                       onChange={e => handleEndpoint(agent.id, e.target.value)}
-                      className={styles.select}
+                      className={`${styles.select} border border-solid border-view-border`}
                     >
                       <option value="">No endpoint</option>
                       {endpoints.map((ep, epIdx) => {
@@ -721,7 +720,7 @@ function TabAgents({ agents, endpoints, endpointsReady = true, users, onRefresh,
                       value={Object.hasOwn(callerIdDrafts, agent.id) ? callerIdDrafts[agent.id] : getCallerId(agent)}
                       disabled={saving[agent.id] || agent.is_active === false}
                       onChange={e => handleCallerId(agent.id, e.target.value)}
-                      className={styles.select}
+                      className={`${styles.select} border border-solid border-view-border`}
                       title="Select specific Outgoing Caller ID for this agent"
                     >
                       <option value="">Default ({defaultCallerId || '+918035340622'})</option>
@@ -736,14 +735,14 @@ function TabAgents({ agents, endpoints, endpointsReady = true, users, onRefresh,
                     </select>
                   </td>
                   <td>
-                    <div style={{ display:'flex', alignItems:'center', gap:'0.5rem' }}>
+                    <div className="flex items-center gap-2">
                       {(agent.plivo_password || agent.has_password)
                         ? <CheckCircle size={16} color="var(--spc-view-success)" aria-label="Password set" />
                         : <XCircle size={16} color="var(--spc-view-danger)" aria-label="Password missing" />}
                       <button
                         onClick={() => handleSetPassword(agent.id)}
                         disabled={saving[agent.id] || agent.is_active === false}
-                        className={styles.edit}
+                        className={`${styles.edit} border border-solid border-view-border`}
                         title="Manually set or update SIP Password"
                       >
                         Edit
@@ -751,19 +750,19 @@ function TabAgents({ agents, endpoints, endpointsReady = true, users, onRefresh,
                     </div>
                   </td>
                   <td>
-                    {agent.is_active === false ? <span style={{ color:'var(--spc-view-danger)', fontSize:'0.8rem', fontWeight:600 }}>Revoked</span> : statusBadge(agent.status)}
+                    {agent.is_active === false ? <span className="text-[0.8rem] font-semibold text-[var(--spc-view-danger)]">Revoked</span> : statusBadge(agent.status)}
                   </td>
                   <td>
                     <button
                       type="button"
                       onClick={() => handleAuthorization(agent)}
                       disabled={saving[agent.id] || (agent.is_active === false && seatQuota?.canAdd === false)}
-                      className={styles.revoke}
+                      className={`${styles.revoke} border border-solid border-[var(--spc-view-danger-border)]`}
                     >
                       {saving[agent.id] ? <span role="status">Saving…</span> : 'Unauthorize'}
                     </button>
                     {rowFeedback[agent.id] && (
-                      <div role={rowFeedback[agent.id].success ? 'status' : 'alert'} style={{ marginTop:'0.4rem', fontSize:'0.75rem', color:rowFeedback[agent.id].success ? 'var(--spc-view-success)' : 'var(--spc-view-danger)', overflowWrap:'anywhere' }}>
+                      <div role={rowFeedback[agent.id].success ? 'status' : 'alert'} className={`mt-[0.4rem] text-[0.75rem] [overflow-wrap:anywhere] ${rowFeedback[agent.id].success ? 'text-[var(--spc-view-success)]' : 'text-[var(--spc-view-danger)]'}`}>
                         {rowFeedback[agent.id].text}
                       </div>
                     )}
@@ -1019,25 +1018,25 @@ function TabEndpoints({ scope = '', initialEndpoints = [], userCompany = '', ten
       <div data-admin-list>
         <div data-call-toolbar="endpoints" data-admin-bar>
           <div data-endpoint-title>
-            <h3 style={{ fontSize:'0.92rem', fontWeight:600, color:'var(--spc-view-text)', display:'flex', alignItems:'center', gap:'0.5rem', margin:0 }}>
+            <h3 className="m-0 flex items-center gap-2 text-[0.92rem] font-semibold text-view-text">
               <Server size={18} color="#3b82f6" /> Plivo SIP Endpoints
             </h3>
-            <div style={{ display:'flex', alignItems:'center', flexWrap:'wrap', gap:'0.4rem', marginTop:'0.3rem' }}>
-            <span style={{
-              display: 'inline-flex', alignItems: 'center', gap: '0.25rem',
-              padding: '0.15rem 0.35rem', borderRadius: '6px', whiteSpace:'nowrap',
-              fontSize: '0.7rem', fontWeight: 600,
-              background: isQuotaReached ? 'var(--spc-view-danger-bg)' : 'var(--spc-view-info-bg)',
-              color: isQuotaReached ? 'var(--spc-view-danger)' : 'var(--spc-view-info)',
-              border: isQuotaReached ? '1px solid var(--spc-view-danger-border)' : '1px solid var(--spc-view-info-border)'
-            }} title="Calling seats quota">
+            <div className="mt-[0.3rem] flex flex-wrap items-center gap-[0.4rem]">
+            <span
+              className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-solid px-[0.35rem] py-[0.15rem] text-[0.7rem] font-semibold tabular-nums ${
+                isQuotaReached
+                  ? 'border-[var(--spc-view-danger-border)] bg-[var(--spc-view-danger-bg)] text-[var(--spc-view-danger)]'
+                  : 'border-[var(--spc-view-info-border)] bg-[var(--spc-view-info-bg)] text-[var(--spc-view-info)]'
+              }`}
+              title="Calling seats quota"
+            >
               <Users size={12} />
               {endpoints.length} / {effectiveLimit} endpoints {isQuotaReached ? '(FULL)' : ''}
             </span>
-            {lastRefresh && <span style={{ fontSize:'0.68rem', color:'var(--spc-view-muted)', whiteSpace:'nowrap' }}>Updated {lastRefresh.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })}</span>}
+            {lastRefresh && <span className="whitespace-nowrap text-[0.68rem] text-view-muted tabular-nums">Updated {lastRefresh.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })}</span>}
             </div>
           </div>
-          <div data-endpoint-search style={{ display:'flex', alignItems:'center', gap:'0.5rem', flex:'1 1 190px', minWidth:0, height:38, boxSizing:'border-box', border:'1px solid var(--spc-view-border)', borderRadius:'8px', padding:'0 0.75rem' }}>
+          <div data-endpoint-search className="box-border flex h-[38px] min-w-0 flex-[1_1_190px] items-center gap-2 rounded-lg border border-solid border-view-border px-3 focus-within:border-[var(--spc-view-info)]">
             <Search size={17} color="#64748b" aria-hidden="true" />
             <input
               type="search"
@@ -1045,7 +1044,7 @@ function TabEndpoints({ scope = '', initialEndpoints = [], userCompany = '', ten
               placeholder="Search alias, Endpoint ID or SIP URI…"
               value={endpointSearch}
               onChange={event => { setEndpointSearch(event.target.value); setPage(0); }}
-              style={{ width:'100%', minWidth:0, minHeight:0, padding:0, margin:0, border:'none', outline:'none', boxShadow:'none', lineHeight:1.3, fontSize:'0.82rem', background:'transparent', color:'var(--spc-view-text)' }}
+              className="m-0 min-h-0 w-full min-w-0 border-0 bg-transparent p-0 text-[0.82rem] leading-[1.3] text-view-text shadow-none outline-none"
             />
           </div>
           <div data-endpoint-actions>
@@ -1060,34 +1059,33 @@ function TabEndpoints({ scope = '', initialEndpoints = [], userCompany = '', ten
                 setCreateError('');
                 setShowCreateModal(true);
               }}
-              style={{
-                display:'flex', alignItems:'center', gap:'0.4rem',
-                padding:'0 0.75rem', height:38, whiteSpace:'nowrap',
-                background: isQuotaReached ? '#94a3b8' : 'var(--spc-view-action)',
-                color:'white',
-                border:'none', borderRadius:'8px',
-                cursor: isQuotaReached ? 'not-allowed' : 'pointer',
-                fontSize:'0.85rem', fontWeight:600,
-                boxShadow:'0 1px 2px rgba(37,99,235,0.2)'
-              }}
+              className={`flex h-[38px] items-center gap-[0.4rem] whitespace-nowrap rounded-lg border-0 px-3 text-[0.85rem] font-semibold text-[var(--crm-theme-on-accent,#ffffff)] shadow-[0_1px_2px_rgba(37,99,235,0.2)] transition-colors ${
+                isQuotaReached
+                  ? 'cursor-not-allowed bg-[#94a3b8]'
+                  : 'cursor-pointer bg-[var(--spc-view-action,var(--accent-color))] hover:bg-[var(--spc-view-action-hover,var(--accent-hover))]'
+              }`}
               title={isQuotaReached ? `Seat limit reached (${endpoints.length}/${effectiveLimit})` : 'Create SIP Endpoint'}
             >
               <Plus size={15} /> Create SIP Endpoint
             </button>
-            <button disabled={loading} onClick={fetchEndpoints} style={{ display:'flex', alignItems:'center', gap:'0.4rem', padding:'0 0.75rem', height:38, whiteSpace:'nowrap', background:'var(--spc-view-raised)', border:'none', borderRadius:'8px', cursor:'pointer', fontSize:'0.85rem', fontWeight:500 }}>
+            <button
+              disabled={loading}
+              onClick={fetchEndpoints}
+              className="flex h-[38px] cursor-pointer items-center gap-[0.4rem] whitespace-nowrap rounded-lg border-0 bg-view-raised px-3 text-[0.85rem] font-medium text-view-text hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+            >
               <RefreshCw size={14} className={loading ? 'spin' : ''} /> Refresh
             </button>
             <TableViewToggle view={endpointView} onChange={setEndpointView} style={{ marginLeft:'auto', height:38, boxSizing:'border-box' }} />
           </div>
         </div>
-        {endpointError && <div role="alert" style={{ padding: '0.75rem 1rem', color: 'var(--spc-view-danger)' }}>{endpointError}</div>}
-        {passwordFeedback && <div role="status" style={{ padding: '0.75rem 1rem' }}>{passwordFeedback}</div>}
-        {savingPassword && <div role="status" style={{ padding: '0.5rem 1rem' }}>Saving password…</div>}
+        {endpointError && <div role="alert" className="px-4 py-3 text-[var(--spc-view-danger)]">{endpointError}</div>}
+        {passwordFeedback && <div role="status" className="px-4 py-3">{passwordFeedback}</div>}
+        {savingPassword && <div role="status" className="px-4 py-2">Saving password…</div>}
         <div data-admin-scroll role="region" aria-label="SIP endpoints" tabIndex={0}>
           <fieldset disabled={!verified || savingPassword} data-endpoint-fields>
-          <MobileTableView id="CallCenter/CallAdminModule-2" view={endpointView} hideToggle={true}><table data-column-resize-managed="true" style={{ width: '100%', minWidth: `${getTotalTableWidth()}px`, borderCollapse: 'collapse', tableLayout: 'fixed' }}>
+          <MobileTableView id="CallCenter/CallAdminModule-2" view={endpointView} hideToggle={true}><table data-column-resize-managed="true" className="w-full table-fixed border-collapse" style={{ minWidth: `${getTotalTableWidth()}px` }}>
             <thead style={stickyHeader}>
-              <tr style={{ fontSize:'0.78rem', textTransform:'uppercase', color:'var(--text-secondary)' }}>
+              <tr className="text-[0.78rem] uppercase text-muted">
                 {[
                   { key: 'alias', label: 'Alias', width: colWidths.alias },
                   { key: 'username', label: 'Endpoint ID', width: colWidths.username },
@@ -1098,25 +1096,14 @@ function TabEndpoints({ scope = '', initialEndpoints = [], userCompany = '', ten
                 ].map(col => (
                   <th
                     key={col.key}
+                    className="box-border px-[10px] py-[8px] text-left font-semibold"
                     style={{
                       width: col.key === 'status' ? undefined : col.width,
-                    minWidth: CALL_ADMIN_ENDPOINTS_MIN_COL_WIDTHS[col.key],
-                      padding:'8px 10px',
-                      textAlign: 'left',
-                      fontWeight: 600,
-                      ...stickyHeader,
-                      boxSizing: 'border-box'
+                      minWidth: CALL_ADMIN_ENDPOINTS_MIN_COL_WIDTHS[col.key],
+                      ...stickyHeader
                     }}
                   >
-                    <div style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      whiteSpace: 'normal',
-                      wordBreak: 'break-word',
-                      lineHeight: 1.25,
-                      paddingRight: '10px'
-                    }}>
+                    <div className="flex items-center justify-between whitespace-normal break-words pr-[10px] leading-[1.25]">
                       <span>{col.label}</span>
                     </div>
                     {col.key !== 'status' && <ColumnResizer
@@ -1131,54 +1118,41 @@ function TabEndpoints({ scope = '', initialEndpoints = [], userCompany = '', ten
             </thead>
             <tbody>
               {loading && !endpoints.length ? (
-                <tr><td colSpan="6" style={{ padding:'8px 10px', textAlign:'center', color:'var(--spc-view-muted)' }}><Loader2 className="spin" size={24} /></td></tr>
+                <tr><td colSpan="6" className="px-[10px] py-[8px] text-center text-view-muted"><Loader2 className="spin" size={24} /></td></tr>
               ) : filteredEndpoints.slice(safePage * pageSize, (safePage + 1) * pageSize).map((ep, i) => (
-                <tr key={ep.endpoint_id || ep.endpoint_key || ep.id || `ep-row-${i}`} style={{ borderBottom:'1px solid var(--spc-view-border)', background: i%2===0?'var(--spc-view-surface)':'var(--spc-view-canvas)' }}>
-                  <td style={{ padding:'8px 10px', boxSizing: 'border-box', verticalAlign: 'top' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem' }}>
-                      <span style={{ fontWeight: 600, color: 'var(--spc-view-text)', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.3 }} title={ep.alias}>
+                <tr key={ep.endpoint_id || ep.endpoint_key || ep.id || `ep-row-${i}`} className={`border-0 border-b border-solid border-view-border ${i % 2 === 0 ? 'bg-view-surface' : 'bg-view-canvas'}`}>
+                  <td className="box-border px-[10px] py-[8px] align-top">
+                    <div className="flex items-center justify-between gap-[0.4rem]">
+                      <span className="whitespace-normal break-words font-semibold leading-[1.3] text-view-text" title={ep.alias}>
                         {ep.alias}
                       </span>
                       <button
                         type="button"
                         onClick={() => handleUpdateAlias(ep)}
                         title="Edit Endpoint Alias / Friendly Name"
-                        style={{
-                          padding: '0.15rem 0.45rem',
-                          fontSize: '0.72rem',
-                          borderRadius: '4px',
-                          border: '1px solid var(--spc-view-border)',
-                          background: 'var(--spc-view-surface)',
-                          cursor: 'pointer',
-                          color: 'var(--spc-view-info)',
-                          fontWeight: 600,
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.2rem',
-                          flexShrink: 0
-                        }}
+                        className="flex shrink-0 cursor-pointer items-center gap-[0.2rem] rounded border border-solid border-view-border bg-view-surface px-[0.45rem] py-[0.15rem] text-[0.72rem] font-semibold text-[var(--spc-view-info)] hover:border-[var(--spc-view-info)]"
                       >
                         <Edit2 size={12} /> Rename
                       </button>
                     </div>
                   </td>
-                  <td style={{ padding:'8px 10px', fontFamily:'monospace', fontSize:'0.8rem', color:'var(--spc-view-muted)', boxSizing: 'border-box', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.3, verticalAlign: 'top' }} title={ep.endpoint_id || 'Endpoint ID unavailable'}>{ep.endpoint_id || '—'}</td>
-                  <td style={{ padding:'8px 10px', fontFamily:'monospace', fontSize:'0.78rem', color:'var(--spc-view-muted)', boxSizing: 'border-box', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.3, verticalAlign: 'top' }} title={ep.sip_uri}>{ep.sip_uri}</td>
-                  <td style={{ padding:'8px 10px', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.4rem', justifyContent: 'space-between' }}>
-                      <span style={{ fontFamily: 'monospace', fontSize: '0.82rem', color: ep.password ? 'var(--spc-view-text)' : 'var(--spc-view-muted)' }}>
+                  <td className="box-border whitespace-normal break-all px-[10px] py-[8px] align-top font-mono text-[0.8rem]! leading-[1.3] text-view-muted" title={ep.endpoint_id || 'Endpoint ID unavailable'}>{ep.endpoint_id || '—'}</td>
+                  <td className="box-border whitespace-normal break-all px-[10px] py-[8px] align-top font-mono text-[0.78rem]! leading-[1.3] text-view-muted" title={ep.sip_uri}>{ep.sip_uri}</td>
+                  <td className="box-border px-[10px] py-[8px] align-middle">
+                    <div className="flex flex-wrap items-center justify-between gap-[0.4rem]">
+                      <span className={`font-mono text-[0.82rem] ${ep.password ? 'text-view-text' : 'text-view-muted'}`}>
                         {(ep.password || ep.has_password)
                           ? (visiblePasswords[ep.endpoint_id || ep.endpoint_key] ? ep.password : '••••••••')
                           : 'Not Stored'}
                       </span>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                      <div className="flex items-center gap-1">
                         {ep.password && (
                           <>
                             <button
                               type="button"
                               onClick={() => togglePasswordVisibility(ep.endpoint_id || ep.endpoint_key)}
                               title={visiblePasswords[ep.endpoint_id || ep.endpoint_key] ? 'Hide Password' : 'Show Password'}
-                              style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '2px', color: 'var(--spc-view-muted)', display: 'flex' }}
+                              className="flex cursor-pointer border-0 bg-transparent p-[2px] text-view-muted hover:text-view-text"
                             >
                               <Eye size={14} />
                             </button>
@@ -1186,7 +1160,7 @@ function TabEndpoints({ scope = '', initialEndpoints = [], userCompany = '', ten
                               type="button"
                               onClick={() => handleCopyPassword(ep.password, ep.endpoint_id || ep.endpoint_key)}
                               title="Copy Password"
-                              style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '2px', color: copiedEndpoint === (ep.endpoint_id || ep.endpoint_key) ? 'var(--spc-view-success)' : 'var(--spc-view-muted)', display: 'flex' }}
+                              className={`flex cursor-pointer border-0 bg-transparent p-[2px] hover:opacity-80 ${copiedEndpoint === (ep.endpoint_id || ep.endpoint_key) ? 'text-[var(--spc-view-success)]' : 'text-view-muted'}`}
                             >
                               {copiedEndpoint === (ep.endpoint_id || ep.endpoint_key) ? <CheckCircle size={14} color="#16a34a" /> : <Copy size={14} />}
                             </button>
@@ -1196,33 +1170,33 @@ function TabEndpoints({ scope = '', initialEndpoints = [], userCompany = '', ten
                           type="button"
                           onClick={() => handleUpdatePassword(ep)}
                           title="Set or Change SIP Password"
-                          style={{ padding: '0.15rem 0.45rem', fontSize: '0.72rem', borderRadius: '4px', border: '1px solid var(--spc-view-border)', background: 'var(--spc-view-surface)', cursor: 'pointer', color: 'var(--spc-view-info)', fontWeight: 600 }}
+                          className="cursor-pointer rounded border border-solid border-view-border bg-view-surface px-[0.45rem] py-[0.15rem] text-[0.72rem] font-semibold text-[var(--spc-view-info)] hover:border-[var(--spc-view-info)]"
                         >
                           {ep.password ? 'Edit' : 'Set'}
                         </button>
                       </div>
                     </div>
                   </td>
-                  <td style={{ padding:'8px 10px', boxSizing: 'border-box' }}>
+                  <td className="box-border px-[10px] py-[8px]">
                     {ep.application
-                      ? <span style={{ color:'var(--spc-view-success)', fontSize:'0.8rem', display:'flex', alignItems:'center', gap:'0.3rem' }}><CheckCircle size={13}/>Linked</span>
-                      : <span style={{ color:'var(--spc-view-danger)', fontSize:'0.8rem', display:'flex', alignItems:'center', gap:'0.3rem' }}><XCircle size={13}/>No App</span>}
+                      ? <span className="flex items-center gap-[0.3rem] text-[0.8rem] text-[var(--spc-view-success)]"><CheckCircle size={13}/>Linked</span>
+                      : <span className="flex items-center gap-[0.3rem] text-[0.8rem] text-[var(--spc-view-danger)]"><XCircle size={13}/>No App</span>}
                   </td>
-                  <td style={{ padding:'8px 10px', boxSizing: 'border-box' }}>{sipBadge(ep.sip_registered)}</td>
+                  <td className="box-border px-[10px] py-[8px]">{sipBadge(ep.sip_registered)}</td>
                 </tr>
               ))}
               {filteredEndpoints.length === 0 && endpoints.length > 0 && !loading && (
-                <tr><td colSpan="6" style={{ padding:'8px 10px', textAlign:'center', color:'var(--spc-view-muted)' }}>No SIP endpoints match your search.</td></tr>
+                <tr><td colSpan="6" className="px-[10px] py-[8px] text-center text-view-muted">No SIP endpoints match your search.</td></tr>
               )}
               {endpoints.length === 0 && !loading && (
                 <tr>
-                  <td colSpan="6" style={{ padding:'8px 10px', textAlign:'center', color:'var(--spc-view-muted)' }}>
-                    <div style={{ maxWidth: '440px', margin: '0 auto' }}>
-                      <Server size={36} color="#94a3b8" style={{ margin: '0 auto 0.75rem' }} />
-                      <div style={{ fontWeight: 700, color: 'var(--spc-view-text)', fontSize: '1rem', marginBottom: '0.35rem' }}>
+                  <td colSpan="6" className="px-[10px] py-[8px] text-center text-view-muted">
+                    <div className="mx-auto max-w-[440px]">
+                      <Server size={36} color="#94a3b8" className="mx-auto mb-3" />
+                      <div className="mb-[0.35rem] text-[1rem] font-bold text-view-text">
                         No SIP Endpoints Registered
                       </div>
-                      <div style={{ fontSize: '0.85rem', color: 'var(--spc-view-muted)', lineHeight: 1.5, marginBottom: '1rem' }}>
+                      <div className="mb-4 text-[0.85rem] leading-[1.5] text-view-muted">
                         Create a Plivo SIP endpoint using the button above to assign softphone calling lines to telecallers.
                       </div>
                       <button
@@ -1231,12 +1205,9 @@ function TabEndpoints({ scope = '', initialEndpoints = [], userCompany = '', ten
                           setCreateError('');
                           setShowCreateModal(true);
                         }}
-                        style={{
-                          padding:'0.5rem 1rem', background:'var(--spc-view-action)', color:'white',
-                          border:'none', borderRadius:'8px', cursor:'pointer', fontSize:'0.85rem', fontWeight:600
-                        }}
+                        className="cursor-pointer rounded-lg border-0 bg-[var(--spc-view-action,var(--accent-color))] px-4 py-2 text-[0.85rem] font-semibold text-[var(--crm-theme-on-accent,#ffffff)] hover:bg-[var(--spc-view-action-hover,var(--accent-hover))]"
                       >
-                        <Plus size={15} style={{ display:'inline', verticalAlign:'middle', marginRight:'4px' }} />
+                        <Plus size={15} className="mr-1 inline align-middle" />
                         Create First Endpoint
                       </button>
                     </div>
@@ -1252,44 +1223,36 @@ function TabEndpoints({ scope = '', initialEndpoints = [], userCompany = '', ten
 
       {/* Direct Plivo SIP Endpoint Creation Modal */}
       {showCreateModal && (
-        <div style={{
-          position:'fixed', inset:0, zIndex:9999,
-          background:'rgba(15,23,42,0.6)', backdropFilter:'blur(4px)',
-          display:'flex', alignItems:'center', justifyContent:'center', padding:'1rem'
-        }}>
-          <div style={{
-            background:'var(--spc-view-surface)', borderRadius:'14px', maxWidth:'520px', width:'100%',
-            boxShadow:'0 20px 25px -5px rgba(0,0,0,0.2)', border:'1px solid var(--spc-view-border)',
-            overflow:'hidden'
-          }}>
-            <div style={{ padding:'1.25rem 1.5rem', borderBottom:'1px solid var(--spc-view-border)', display:'flex', justifyContent:'space-between', alignItems:'center' }}>
-              <div style={{ display:'flex', alignItems:'center', gap:'0.6rem' }}>
-                <div style={{ width:36, height:36, borderRadius:'8px', background:'var(--spc-view-info-bg)', display:'flex', alignItems:'center', justifyContent:'center' }}>
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-[rgba(15,23,42,0.6)] p-4 backdrop-blur-[4px]">
+          <div className="w-full max-w-[520px] overflow-hidden rounded-[14px] border border-solid border-view-border bg-view-surface shadow-[0_20px_25px_-5px_rgba(0,0,0,0.2)]">
+            <div className="flex items-center justify-between border-0 border-b border-solid border-view-border px-6 py-5">
+              <div className="flex items-center gap-[0.6rem]">
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--spc-view-info-bg)]">
                   <Server size={18} color="#2563eb" />
                 </div>
                 <div>
-                  <h3 style={{ margin:0, fontSize:'1.05rem', fontWeight:700, color:'var(--spc-view-text)' }}>Create Plivo SIP Endpoint</h3>
-                  <p style={{ margin:0, fontSize:'0.75rem', color:'var(--spc-view-muted)' }}>Creates live endpoint on Plivo API instantly</p>
+                  <h3 className="m-0 text-[1.05rem] font-bold text-view-text">Create Plivo SIP Endpoint</h3>
+                  <p className="m-0 text-[0.75rem] text-view-muted">Creates live endpoint on Plivo API instantly</p>
                 </div>
               </div>
               <button
                 onClick={() => setShowCreateModal(false)}
-                style={{ background:'none', border:'none', color:'var(--spc-view-muted)', cursor:'pointer', padding:'4px', display:'flex' }}
+                className="flex cursor-pointer border-0 bg-transparent p-1 text-view-muted hover:text-view-text"
               >
                 <X size={20} />
               </button>
             </div>
 
-            <form onSubmit={handleCreateEndpoint} style={{ padding:'1.5rem', display:'flex', flexDirection:'column', gap:'1.1rem' }}>
+            <form onSubmit={handleCreateEndpoint} className="flex flex-col gap-[1.1rem] p-6">
               {createError && (
-                <div style={{ padding:'0.75rem 1rem', background:'var(--spc-view-danger-bg)', border:'1px solid var(--spc-view-danger-border)', borderRadius:'8px', color:'var(--spc-view-danger)', fontSize:'0.82rem', display:'flex', alignItems:'center', gap:'0.5rem' }}>
+                <div className="flex items-center gap-2 rounded-lg border border-solid border-[var(--spc-view-danger-border)] bg-[var(--spc-view-danger-bg)] px-4 py-3 text-[0.82rem] text-[var(--spc-view-danger)]">
                   <AlertCircle size={16} />
                   <span>{createError}</span>
                 </div>
               )}
 
               <div>
-                <label style={{ display:'block', fontSize:'0.82rem', fontWeight:600, color:'var(--spc-view-text)', marginBottom:'0.35rem' }}>
+                <label className="mb-[0.35rem] block text-[0.82rem] font-semibold text-view-text">
                   Endpoint Alias / Friendly Name *
                 </label>
                 <input
@@ -1297,20 +1260,20 @@ function TabEndpoints({ scope = '', initialEndpoints = [], userCompany = '', ten
                   placeholder="e.g. Sales Desk 1 or Telecaller Seat 3"
                   value={newAlias}
                   onChange={e => setNewAlias(e.target.value)}
-                  style={{ width:'100%', boxSizing:'border-box', padding:'0.6rem 0.85rem', borderRadius:'8px', border:'1px solid var(--spc-view-border)', fontSize:'0.88rem' }}
+                  className="box-border w-full rounded-lg border border-solid border-view-border bg-view-surface px-[0.85rem] py-[0.6rem] text-[0.88rem] text-view-text"
                   required
                 />
               </div>
 
               <div>
-                <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:'0.35rem' }}>
-                  <label style={{ fontSize:'0.82rem', fontWeight:600, color:'var(--spc-view-text)' }}>
+                <div className="mb-[0.35rem] flex items-center justify-between">
+                  <label className="text-[0.82rem] font-semibold text-view-text">
                     SIP Username *
                   </label>
                   <button
                     type="button"
                     onClick={generateRandomCredentials}
-                    style={{ background:'none', border:'none', color:'var(--spc-view-info)', fontSize:'0.75rem', fontWeight:600, cursor:'pointer' }}
+                    className="cursor-pointer border-0 bg-transparent text-[0.75rem] font-semibold text-[var(--spc-view-info)] hover:underline"
                   >
                     🎲 Auto Generate
                   </button>
@@ -1320,20 +1283,20 @@ function TabEndpoints({ scope = '', initialEndpoints = [], userCompany = '', ten
                   placeholder="e.g. ep_telecaller_01 (lowercase letters/digits)"
                   value={newUsername}
                   onChange={e => setNewUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))}
-                  style={{ width:'100%', boxSizing:'border-box', padding:'0.6rem 0.85rem', borderRadius:'8px', border:'1px solid var(--spc-view-border)', fontSize:'0.88rem', fontFamily:'monospace' }}
+                  className="box-border w-full rounded-lg border border-solid border-view-border bg-view-surface px-[0.85rem] py-[0.6rem] font-mono text-[0.88rem] text-view-text"
                   required
                 />
               </div>
 
               <div>
-                <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:'0.35rem' }}>
-                  <label style={{ fontSize:'0.82rem', fontWeight:600, color:'var(--spc-view-text)' }}>
+                <div className="mb-[0.35rem] flex items-center justify-between">
+                  <label className="text-[0.82rem] font-semibold text-view-text">
                     SIP Password *
                   </label>
                   <button
                     type="button"
                     onClick={() => setNewPassword(`Sip#${Math.random().toString(36).substring(2, 8)}!${Math.floor(100 + Math.random() * 900)}`)}
-                    style={{ background:'none', border:'none', color:'var(--spc-view-info)', fontSize:'0.75rem', fontWeight:600, cursor:'pointer' }}
+                    className="cursor-pointer border-0 bg-transparent text-[0.75rem] font-semibold text-[var(--spc-view-info)] hover:underline"
                   >
                     🎲 New Password
                   </button>
@@ -1343,20 +1306,20 @@ function TabEndpoints({ scope = '', initialEndpoints = [], userCompany = '', ten
                   placeholder="Secure password for WebRTC / Softphone registration"
                   value={newPassword}
                   onChange={e => setNewPassword(e.target.value)}
-                  style={{ width:'100%', boxSizing:'border-box', padding:'0.6rem 0.85rem', borderRadius:'8px', border:'1px solid var(--spc-view-border)', fontSize:'0.88rem', fontFamily:'monospace' }}
+                  className="box-border w-full rounded-lg border border-solid border-view-border bg-view-surface px-[0.85rem] py-[0.6rem] font-mono text-[0.88rem] text-view-text"
                   required
                 />
               </div>
 
               {agents?.length > 0 && (
                 <div>
-                  <label style={{ display:'block', fontSize:'0.82rem', fontWeight:600, color:'var(--spc-view-text)', marginBottom:'0.35rem' }}>
+                  <label className="mb-[0.35rem] block text-[0.82rem] font-semibold text-view-text">
                     Assign Directly to Agent (Optional)
                   </label>
                   <select
                     value={assignAgentId}
                     onChange={e => setAssignAgentId(e.target.value)}
-                    style={{ width:'100%', boxSizing:'border-box', padding:'0.6rem 0.85rem', borderRadius:'8px', border:'1px solid var(--spc-view-border)', fontSize:'0.88rem', background:'var(--spc-view-surface)' }}
+                    className="box-border w-full rounded-lg border border-solid border-view-border bg-view-surface px-[0.85rem] py-[0.6rem] text-[0.88rem] text-view-text"
                   >
                     <option value="">— Leave Unassigned (Keep Available in Pool) —</option>
                     {agents.map(a => (
@@ -1368,24 +1331,19 @@ function TabEndpoints({ scope = '', initialEndpoints = [], userCompany = '', ten
                 </div>
               )}
 
-              <div style={{ display:'flex', justifyContent:'flex-end', gap:'0.75rem', marginTop:'0.5rem' }}>
+              <div className="mt-2 flex justify-end gap-3">
                 <button
                   type="button"
                   onClick={() => setShowCreateModal(false)}
                   disabled={creating}
-                  style={{ padding:'0.6rem 1.25rem', borderRadius:'8px', border:'1px solid var(--spc-view-border)', background:'var(--spc-view-surface)', color:'var(--spc-view-muted)', fontWeight:600, fontSize:'0.85rem', cursor:'pointer' }}
+                  className="cursor-pointer rounded-lg border border-solid border-view-border bg-view-surface px-5 py-[0.6rem] text-[0.85rem] font-semibold text-view-muted hover:bg-view-canvas disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={creating}
-                  style={{
-                    padding:'0.6rem 1.4rem', borderRadius:'8px', border:'none',
-                    background:'var(--spc-view-action)', color:'white', fontWeight:700, fontSize:'0.85rem',
-                    cursor:'pointer', display:'flex', alignItems:'center', gap:'0.5rem',
-                    opacity: creating ? 0.7 : 1
-                  }}
+                  className={`flex cursor-pointer items-center gap-2 rounded-lg border-0 bg-[var(--spc-view-action,var(--accent-color))] px-[1.4rem] py-[0.6rem] text-[0.85rem] font-bold text-[var(--crm-theme-on-accent,#ffffff)] hover:bg-[var(--spc-view-action-hover,var(--accent-hover))] ${creating ? 'opacity-70' : 'opacity-100'}`}
                 >
                   {creating ? <Loader2 size={16} className="spin" /> : <Plus size={16} />}
                   {creating ? 'Creating on Plivo...' : 'Create Endpoint'}
@@ -1806,26 +1764,26 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
       {/* Controls */}
       <div data-admin-bar data-call-toolbar="logs">
         {/* Source Switcher */}
-        <div style={{ display:'flex', background:'var(--spc-view-raised)', borderRadius:'8px', padding:'0.25rem' }}>
+        <div className="flex rounded-lg bg-view-raised p-1">
           {[{v:'db',l:'DB Records'},{v:'plivo',l:'Plivo CDR'}].map(opt => (
             <button key={opt.v} aria-pressed={source === opt.v} onClick={() => {
               if (source === opt.v) return;
               setSource(opt.v); setPage(0); setCalls([]); setCdr(null); setSyncError(''); setLogsError(''); setTotal(0); setLoading(true);
             }}
-              style={{ padding:'7px 10px', borderRadius:'6px', border:'none', cursor:'pointer', fontWeight:600, fontSize:'0.82rem', background: source===opt.v?'var(--spc-view-surface)':'transparent', color: source===opt.v?'var(--spc-view-text)':'var(--spc-view-muted)', boxShadow: source===opt.v?'0 1px 3px rgba(0,0,0,0.1)':'none' }}>
+              className={`cursor-pointer rounded-md border-0 px-[10px] py-[7px] text-[0.82rem] font-semibold transition-all ${source === opt.v ? 'bg-view-surface text-view-text shadow-[0_1px_3px_rgba(0,0,0,0.1)]' : 'bg-transparent text-view-muted hover:text-view-text'}`}>
               {opt.l}
             </button>
           ))}
         </div>
 
         {/* Search Input */}
-        <div style={{ position:'relative', flex:'1 1 160px', minWidth:0 }}>
-          <Search size={15} style={{ position:'absolute', left:'0.75rem', top:'50%', transform:'translateY(-50%)', color:'var(--spc-view-muted)' }} />
+        <div className="relative min-w-0 flex-[1_1_160px]">
+          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-view-muted" />
           <input
             type="search" aria-label="Search calls" placeholder="Search calls…"
             value={search}
             onChange={e => { setSearch(e.target.value); setPage(0); }}
-            style={{ width:'100%', padding:'0.55rem 1rem 0.55rem 2.25rem', borderRadius:'8px', border:'1px solid var(--spc-view-border)', fontSize:'0.85rem', background:'var(--spc-view-surface)', boxSizing:'border-box' }}
+            className="box-border w-full rounded-lg border border-solid border-view-border bg-view-surface py-[0.55rem] pl-9 pr-4 text-[0.85rem] text-view-text"
           />
         </div>
 
@@ -1845,14 +1803,10 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
         />
 
         {/* Excel Export Button */}
-        <button 
-          onClick={exportToExcel} 
+        <button
+          onClick={exportToExcel}
           disabled={exportingExcel || (source === 'plivo' && (!cdr || !total || loading))}
-          style={{ 
-            display:'flex', alignItems:'center', gap:'0.4rem', padding:'9px 11px',
-            background:'var(--spc-view-action)', color:'white', border:'none', borderRadius:'8px', cursor:'pointer',
-            fontWeight:600, fontSize:'0.82rem', boxShadow:'0 1px 2px rgba(0,0,0,0.05)'
-          }}
+          className="flex cursor-pointer items-center gap-[0.4rem] rounded-lg border-0 bg-[var(--spc-view-action,var(--accent-color))] px-[11px] py-[9px] text-[0.82rem] font-semibold text-[var(--crm-theme-on-accent,#ffffff)] shadow-[0_1px_2px_rgba(0,0,0,0.05)] hover:bg-[var(--spc-view-action-hover,var(--accent-hover))] disabled:cursor-not-allowed disabled:opacity-60"
           title={source === 'plivo' ? 'Export all filtered saved calls' : selectedCallsMap.size > 0 ? `Export ${selectedCallsMap.size} selected records to Excel` : "Export current records to Excel"}
         >
           <FileSpreadsheet size={14} /> {exportingExcel ? 'Exporting...' : 'Export Excel'}
@@ -1860,26 +1814,22 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
 
 
         {/* Refresh Button */}
-        <button 
+        <button
           onClick={() => fetchLogs(source, page, pageSize, datePreset, customStartDate, customEndDate, search)}
-          style={{ 
-            display:'flex', alignItems:'center', gap:'0.4rem', padding:'9px 11px',
-            background:'var(--spc-view-action)', color:'white', border:'none', borderRadius:'8px', cursor:'pointer',
-            fontWeight:600, fontSize:'0.82rem', boxShadow:'0 1px 2px rgba(0,0,0,0.05)'
-          }}
+          className="flex cursor-pointer items-center gap-[0.4rem] rounded-lg border-0 bg-[var(--spc-view-action,var(--accent-color))] px-[11px] py-[9px] text-[0.82rem] font-semibold text-[var(--crm-theme-on-accent,#ffffff)] shadow-[0_1px_2px_rgba(0,0,0,0.05)] hover:bg-[var(--spc-view-action-hover,var(--accent-hover))]"
         >
           <RefreshCw size={14} className={loading?'spin':''} /> Refresh
         </button>
 
         {/* Total Records Badge */}
-        <span style={{ color:'var(--spc-view-muted)', fontSize:'0.82rem', background:'var(--spc-view-raised)', padding:'0.4rem 0.75rem', borderRadius:'6px' }}>
-          Total: <strong style={{ color:'var(--spc-view-text)' }}>{source === 'plivo' && !cdr ? '—' : total}</strong>
+        <span className="rounded-md bg-view-raised px-3 py-[0.4rem] text-[0.82rem] text-view-muted tabular-nums">
+          Total: <strong className="text-view-text">{source === 'plivo' && !cdr ? '—' : total}</strong>
         </span>
       <TableViewToggle view={logsView} onChange={setLogsView} style={{ height: 36, boxSizing: 'border-box' }} />
       </div>
 
-      {sync && <div role="status" style={{ display:'flex', flexWrap:'wrap', alignItems:'center', gap:'6px 15px', fontSize:'0.82rem', padding:'2px 6px', color:'var(--spc-view-muted)' }}>
-        <strong style={{ color:sync.status === 'failed' ? 'var(--spc-view-danger)' : 'var(--spc-view-text)' }}>
+      {sync && <div role="status" className="flex flex-wrap items-center gap-x-[15px] gap-y-[6px] px-[6px] py-[2px] text-[0.82rem] text-view-muted tabular-nums">
+        <strong className={sync.status === 'failed' ? 'text-[var(--spc-view-danger)]' : 'text-view-text'}>
           {syncing ? 'Syncing…' : ({ running:'Sync in progress', pending:'Sync pending', synced:'Synced', failed:'Sync failed · showing saved calls' })[sync.status]}
         </strong>
         <span>Last sync {sync.lastSuccess ? `${fmtDate(sync.lastSuccess)} IST` : 'pending'}</span>
@@ -1889,84 +1839,37 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
         <span>Duration <strong>{fmtDur(cdr.duration)}</strong></span>
         <span>Cost <strong>{Object.entries(cdr.costs || {}).map(([unit, amount]) => cdrCost(amount, unit)).join(' + ') || '—'}</strong></span>
         {sync.canSync && <button type="button" disabled={loading || syncing || sync.status === 'running'} onClick={syncNow}
-          style={{ marginLeft:'auto', padding:'5px 10px', borderRadius:6, border:'1px solid var(--spc-view-border)', background:'var(--spc-view-surface)', color:'var(--spc-view-text)', fontWeight:600, cursor:'pointer' }}>
+          className="ml-auto cursor-pointer rounded-md border border-solid border-view-border bg-view-surface px-[10px] py-[5px] font-semibold text-view-text hover:bg-view-canvas disabled:cursor-not-allowed disabled:opacity-60">
           {syncing ? 'Syncing…' : 'Sync Now'}
         </button>}
       </div>}
-      {source === 'plivo' && syncError && <div role="alert" style={{ color:'var(--spc-view-danger)' }}>{syncError}</div>}
-      {logsError && <div role="alert" style={{ padding: 12, color: "var(--spc-view-danger)" }}>{logsError}</div>}
+      {source === 'plivo' && syncError && <div role="alert" className="text-[var(--spc-view-danger)]">{syncError}</div>}
+      {logsError && <div role="alert" className="p-3 text-[var(--spc-view-danger)]">{logsError}</div>}
       {/* Multi-Page Persistent Selection Banner */}
       {source === 'db' && selectedCallsMap.size > 0 && (
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '0.65rem 1.25rem',
-          background: 'var(--spc-view-success-bg)',
-          border: '1px solid var(--spc-view-success-border)',
-          borderRadius: '10px',
-          marginBottom: '1.25rem',
-          flexWrap: 'wrap',
-          gap: '0.75rem',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: 'var(--spc-view-success)', fontWeight: 700 }}>
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-solid border-[var(--spc-view-success-border)] bg-[var(--spc-view-success-bg)] px-5 py-[0.65rem] shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
+          <div className="flex items-center gap-2 text-[0.85rem] font-bold text-[var(--spc-view-success)] tabular-nums">
             <CheckCircle size={17} color="#059669" />
             <span>{selectedCallsMap.size} call record{selectedCallsMap.size > 1 ? 's' : ''} selected across pages</span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={openDownloadSpeedModal}
               disabled={isZipping}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                padding: '0.4rem 0.85rem',
-                background: isZipping ? '#64748b' : 'var(--spc-view-success-fill)',
-                color: 'white',
-                border: 'none',
-                borderRadius: '6px',
-                cursor: isZipping ? 'not-allowed' : 'pointer',
-                fontWeight: 600,
-                fontSize: '0.82rem',
-                boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
-              }}
+              className={`flex items-center gap-[0.4rem] rounded-md border-0 px-[0.85rem] py-[0.4rem] text-[0.82rem] font-semibold text-white shadow-[0_1px_2px_rgba(0,0,0,0.05)] hover:opacity-90 ${isZipping ? 'cursor-not-allowed bg-[#64748b]' : 'cursor-pointer bg-[var(--spc-view-success-fill)]'}`}
             >
               <Download size={13} /> {isZipping ? '⏳ Zipping in Background (See Widget)...' : `Download Recordings ZIP (${Array.from(selectedCallsMap.values()).filter(c => c.recording_url).length})`}
             </button>
             <button
               onClick={exportToExcel}
               disabled={exportingExcel}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                padding: '0.4rem 0.85rem',
-                background: '#1e3a8a',
-                color: 'white',
-                border: 'none',
-                borderRadius: '6px',
-                cursor: 'pointer',
-                fontWeight: 600,
-                fontSize: '0.82rem',
-                boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
-              }}
+              className="flex cursor-pointer items-center gap-[0.4rem] rounded-md border-0 bg-[#1e3a8a] px-[0.85rem] py-[0.4rem] text-[0.82rem] font-semibold text-white shadow-[0_1px_2px_rgba(0,0,0,0.05)] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
             >
               <FileSpreadsheet size={13} /> Export Selected ({selectedCallsMap.size}) to Excel
             </button>
             <button
               onClick={() => setSelectedCallsMap(new Map())}
-              style={{
-                padding: '0.4rem 0.75rem',
-                background: 'var(--spc-view-surface)',
-                color: 'var(--spc-view-danger)',
-                border: '1px solid var(--spc-view-danger-border)',
-                borderRadius: '6px',
-                cursor: 'pointer',
-                fontWeight: 600,
-                fontSize: '0.82rem'
-              }}
+              className="cursor-pointer rounded-md border border-solid border-[var(--spc-view-danger-border)] bg-view-surface px-3 py-[0.4rem] text-[0.82rem] font-semibold text-[var(--spc-view-danger)] hover:bg-[var(--spc-view-danger-bg)]"
             >
               Clear Selection
             </button>
@@ -1977,16 +1880,16 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
         {/* Main Table */}
         <div data-admin-list>
           <div data-admin-scroll role="region" aria-label="Call records" tabIndex={0}>
-            <MobileTableView id="CallCenter/CallAdminModule-3" view={logsView} hideToggle={true}><table data-column-resize-managed="true" style={{ width: '100%', minWidth: source === 'db' ? `${Math.max(1400, dbColResize.getTotalTableWidth() + 40)}px` : `${Math.max(900, plivoColResize.getTotalTableWidth())}px`, tableLayout: 'fixed', borderCollapse:'collapse' }}>
+            <MobileTableView id="CallCenter/CallAdminModule-3" view={logsView} hideToggle={true}><table data-column-resize-managed="true" className="w-full table-fixed border-collapse" style={{ minWidth: source === 'db' ? `${Math.max(1400, dbColResize.getTotalTableWidth() + 40)}px` : `${Math.max(900, plivoColResize.getTotalTableWidth())}px` }}>
               <thead style={stickyHeader}>
-                <tr style={{ fontSize:'0.78rem', textTransform:'uppercase', color:'var(--text-secondary, #64748b)', borderBottom:'1px solid var(--spc-view-border)' }}>
+                <tr className="border-0 border-b border-solid border-view-border text-[0.78rem] uppercase text-muted">
                   {source === 'db' && (
-                    <th style={{ ...stickyHeader, padding:'8px 10px', width:'40px', textAlign:'center', boxSizing:'border-box' }}>
-                      <input 
-                        type="checkbox" 
-                        checked={isAllCurrentPageSelected} 
-                        onChange={toggleSelectAllCurrentPage} 
-                        style={{ cursor:'pointer' }}
+                    <th style={stickyHeader} className="box-border w-[40px] px-[10px] py-[8px] text-center">
+                      <input
+                        type="checkbox"
+                        checked={isAllCurrentPageSelected}
+                        onChange={toggleSelectAllCurrentPage}
+                        className="cursor-pointer border-0"
                         title="Select / Deselect all records on this page"
                       />
                     </th>
@@ -2006,9 +1909,9 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
                     { id: 'recording', label: 'Recording' },
                     { id: 'room', label: 'Room' }
                   ].map(h => (
-                    <th key={h.id} style={{ width: h.id === 'room' ? undefined : dbColResize.colWidths[h.id], minWidth: CALL_ADMIN_DB_MIN_COL_WIDTHS[h.id], padding:'8px 10px', textAlign:'left', fontWeight:700, ...stickyHeader, boxSizing:'border-box', verticalAlign:'middle' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                        <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25, fontSize: '0.78rem' }}>{h.label}</span>
+                    <th key={h.id} className="box-border px-[10px] py-[8px] text-left align-middle font-bold" style={{ width: h.id === 'room' ? undefined : dbColResize.colWidths[h.id], minWidth: CALL_ADMIN_DB_MIN_COL_WIDTHS[h.id], ...stickyHeader }}>
+                      <div className="flex items-center justify-between pr-2">
+                        <span className="whitespace-normal break-words text-[0.78rem] leading-[1.25]">{h.label}</span>
                       </div>
                       {h.id !== 'room' && <ColumnResizer colKey={h.id} isResizing={dbColResize.resizingCol === h.id} onResizeStart={dbColResize.handleResizeStart} onReset={dbColResize.resetColWidth} />}
                     </th>
@@ -2021,9 +1924,9 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
                     { id: 'hangup', label: 'Hangup Cause' },
                     { id: 'cost', label: 'Cost' }
                   ].map(h => (
-                    <th key={h.id} style={{ width: plivoColResize.colWidths[h.id], minWidth: CALL_ADMIN_PLIVO_MIN_COL_WIDTHS[h.id], overflow: h.id === 'cost' ? 'hidden' : undefined, padding:'8px 10px', textAlign:'left', fontWeight:700, ...stickyHeader, boxSizing:'border-box', verticalAlign:'middle' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                        <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25, fontSize: '0.78rem' }}>{h.label}</span>
+                    <th key={h.id} className={`box-border px-[10px] py-[8px] text-left align-middle font-bold ${h.id === 'cost' ? 'overflow-hidden' : ''}`} style={{ width: plivoColResize.colWidths[h.id], minWidth: CALL_ADMIN_PLIVO_MIN_COL_WIDTHS[h.id], ...stickyHeader }}>
+                      <div className="flex items-center justify-between pr-2">
+                        <span className="whitespace-normal break-words text-[0.78rem] leading-[1.25]">{h.label}</span>
                       </div>
                       <ColumnResizer colKey={h.id} isResizing={plivoColResize.resizingCol === h.id} onResizeStart={plivoColResize.handleResizeStart} onReset={plivoColResize.resetColWidth} />
                     </th>
@@ -2032,76 +1935,50 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
               </thead>
               <tbody>
                 {loading && !calls.length ? (
-                  <tr><td colSpan={source === 'db' ? 14 : 7} style={{ padding:'8px 10px', textAlign:'center' }}><Loader2 className="spin" size={24} color="#3b82f6" /></td></tr>
+                  <tr><td colSpan={source === 'db' ? 14 : 7} className="px-[10px] py-[8px] text-center"><Loader2 className="spin" size={24} color="#3b82f6" /></td></tr>
                 ) : filtered.length === 0 ? (
-                  <tr><td colSpan={source === 'db' ? 14 : 7} style={{ padding:'8px 10px', textAlign:'center', color:'var(--spc-view-muted)' }}>{emptyLabel}</td></tr>
+                  <tr><td colSpan={source === 'db' ? 14 : 7} className="px-[10px] py-[8px] text-center text-view-muted">{emptyLabel}</td></tr>
                 ) : source === 'db' ? filtered.map((c, i) => {
                   const rowSelectId = c.id || c.call_uuid || `row-${i}`;
                   const rowKey = `db-${c.id || c.agent_call_uuid || c.customer_call_uuid || i}`;
                   return (
-                    <tr key={rowKey} style={{ borderBottom:'1px solid var(--spc-view-border)', background: i%2===0?'var(--spc-view-surface)':'var(--spc-view-canvas)' }}>
-                      <td style={{ padding:'8px 10px', textAlign:'center', width:'40px', boxSizing:'border-box' }}>
-                        <input 
-                          type="checkbox" 
-                          checked={selectedCallsMap.has(rowSelectId)} 
-                          onChange={() => toggleSelectRow(c, rowSelectId)} 
-                          style={{ cursor:'pointer' }}
+                    <tr key={rowKey} className={`border-0 border-b border-solid border-view-border ${i % 2 === 0 ? 'bg-view-surface' : 'bg-view-canvas'}`}>
+                      <td className="box-border w-[40px] px-[10px] py-[8px] text-center">
+                        <input
+                          type="checkbox"
+                          checked={selectedCallsMap.has(rowSelectId)}
+                          onChange={() => toggleSelectRow(c, rowSelectId)}
+                          className="cursor-pointer border-0"
                         />
                       </td>
-                      <td style={{ padding:'8px 10px', fontSize:'0.82rem', color:'var(--spc-view-muted)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', boxSizing:'border-box' }}>{fmtDate(c.created_at)}</td>
-                      <td style={{ padding:'8px 10px', fontFamily:'monospace', fontSize:'0.72rem', color:'var(--spc-view-muted)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', boxSizing:'border-box' }} title={c.agent_call_uuid}>{c.agent_call_uuid || '—'}</td>
-                      <td style={{ padding:'8px 10px', fontSize:'0.85rem', fontWeight:600, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', boxSizing:'border-box' }}>{c.call_agents?.display_name || '—'}</td>
-                      <td style={{ padding:'8px 10px', fontFamily:'monospace', fontSize:'0.82rem', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', boxSizing:'border-box' }}>{c.customer_number || '—'}</td>
-                      <td style={{ padding:'8px 10px', whiteSpace:'nowrap', boxSizing:'border-box' }}>{directionBadge(c.direction || 'outbound')}</td>
-                      <td style={{ padding:'8px 10px', whiteSpace:'nowrap', boxSizing:'border-box' }}>{callStatusBadge(c.status)}</td>
-                      <td style={{ padding:'8px 10px', fontSize:'0.82rem', color:'var(--spc-view-muted)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', boxSizing:'border-box' }}>{fmtDate(c.start_time)}</td>
-                      <td style={{ padding:'8px 10px', fontSize:'0.82rem', color:'var(--spc-view-muted)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', boxSizing:'border-box' }}>{fmtDate(c.agent_answer_time || c.customer_answer_time)}</td>
-                      <td style={{ padding:'8px 10px', fontSize:'0.82rem', color:'var(--spc-view-muted)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', boxSizing:'border-box' }}>{fmtDate(c.end_time)}</td>
-                      <td style={{ padding:'8px 10px', fontSize:'0.82rem', color:'var(--spc-view-muted)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', boxSizing:'border-box' }}>{c.ringing_duration_sec != null ? `${c.ringing_duration_sec}s` : '—'}</td>
-                      <td style={{ padding:'8px 10px', fontSize:'0.82rem', color:'var(--spc-view-muted)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', boxSizing:'border-box' }}>{c.talk_duration_sec != null ? `${c.talk_duration_sec}s` : '—'}</td>
-                      <td style={{ padding:'8px 10px', fontSize:'0.82rem', whiteSpace:'nowrap', boxSizing:'border-box' }}>
+                      <td className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-[10px] py-[8px] text-[0.82rem] text-view-muted tabular-nums">{fmtDate(c.created_at)}</td>
+                      <td className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-[10px] py-[8px] font-mono text-[0.72rem] text-view-muted" title={c.agent_call_uuid}>{c.agent_call_uuid || '—'}</td>
+                      <td className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-[10px] py-[8px] text-[0.85rem] font-semibold">{c.call_agents?.display_name || '—'}</td>
+                      <td className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-[10px] py-[8px] font-mono text-[0.82rem] tabular-nums">{c.customer_number || '—'}</td>
+                      <td className="box-border whitespace-nowrap px-[10px] py-[8px]">{directionBadge(c.direction || 'outbound')}</td>
+                      <td className="box-border whitespace-nowrap px-[10px] py-[8px]">{callStatusBadge(c.status)}</td>
+                      <td className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-[10px] py-[8px] text-[0.82rem] text-view-muted tabular-nums">{fmtDate(c.start_time)}</td>
+                      <td className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-[10px] py-[8px] text-[0.82rem] text-view-muted tabular-nums">{fmtDate(c.agent_answer_time || c.customer_answer_time)}</td>
+                      <td className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-[10px] py-[8px] text-[0.82rem] text-view-muted tabular-nums">{fmtDate(c.end_time)}</td>
+                      <td className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-[10px] py-[8px] text-[0.82rem] text-view-muted tabular-nums">{c.ringing_duration_sec != null ? `${c.ringing_duration_sec}s` : '—'}</td>
+                      <td className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-[10px] py-[8px] text-[0.82rem] text-view-muted tabular-nums">{c.talk_duration_sec != null ? `${c.talk_duration_sec}s` : '—'}</td>
+                      <td className="box-border whitespace-nowrap px-[10px] py-[8px] text-[0.82rem]">
                         {c.recording_url ? (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                            <button 
+                          <div className="flex items-center gap-2">
+                            <button
                               onClick={() => togglePlay(c.id, c.recording_url)}
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                width: '28px',
-                                height: '28px',
-                                borderRadius: '50%',
-                                border: 'none',
-                                background: playingCallId === c.id ? 'var(--spc-view-danger-fill)' : 'var(--accent-color, #1e3a8a)',
-                                color: 'white',
-                                cursor: 'pointer',
-                                boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
-                                transition: 'all 0.2s'
-                              }}
+                              className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border-0 text-[var(--crm-theme-on-accent,#ffffff)] shadow-[0_1px_3px_rgba(0,0,0,0.1)] transition-all hover:opacity-90 ${playingCallId === c.id ? 'bg-[var(--spc-view-danger-fill)]' : 'bg-[var(--spc-view-action,var(--accent-color))]'}`}
                               title={playingCallId === c.id ? "Pause Recording" : "Play Recording"}
                             >
                               {playingCallId === c.id ? <Pause size={12} /> : <Play size={12} />}
                             </button>
-                            
-                            <a 
-                              href={c.recording_url} 
+
+                            <a
+                              href={c.recording_url}
                               download={`recording_${c.id || i}.mp3`}
                               target="_blank"
                               rel="noopener noreferrer"
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                width: '28px',
-                                height: '28px',
-                                borderRadius: '50%',
-                                border: '1px solid var(--spc-view-border)',
-                                background: 'var(--spc-view-surface)',
-                                color: 'var(--spc-view-muted)',
-                                cursor: 'pointer',
-                                boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
-                                transition: 'all 0.2s'
-                              }}
+                              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-solid border-view-border bg-view-surface text-view-muted shadow-[0_1px_3px_rgba(0,0,0,0.05)] transition-all hover:border-[var(--spc-view-info)] hover:text-[var(--spc-view-info)]"
                               title="Download Recording"
                             >
                               <Download size={12} />
@@ -2109,20 +1986,20 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
                           </div>
                         ) : '—'}
                       </td>
-                      <td style={{ padding:'8px 10px', fontFamily:'monospace', fontSize:'0.72rem', color:'var(--spc-view-muted)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', boxSizing:'border-box' }}>{c.room_name || '—'}</td>
+                      <td className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-[10px] py-[8px] font-mono text-[0.72rem] text-view-muted">{c.room_name || '—'}</td>
                     </tr>
                   );
                 }) : filtered.map((c, i) => {
                   const rowKey = `plivo-${c.call_uuid || c.id || i}`;
                   return (
-                    <tr key={rowKey} style={{ borderBottom:'1px solid var(--spc-view-border)', background: i%2===0?'var(--spc-view-surface)':'var(--spc-view-canvas)' }}>
-                      <td style={{ padding:'8px 10px', fontSize:'0.82rem', color:'var(--spc-view-muted)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis', boxSizing:'border-box' }}>{fmtDate(c.initiation_time || c.end_time)}</td>
-                      <td style={{ padding:'8px 10px', fontFamily:'monospace', fontSize:'0.82rem', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', boxSizing:'border-box' }}>{c.from_number || '—'}</td>
-                      <td style={{ padding:'8px 10px', fontFamily:'monospace', fontSize:'0.82rem', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', boxSizing:'border-box' }}>{c.to_number || '—'}</td>
-                      <td style={{ padding:'8px 10px', whiteSpace:'nowrap', boxSizing:'border-box' }}>{directionBadge(c.call_direction)}</td>
-                      <td style={{ padding:'8px 10px', fontSize:'0.82rem', whiteSpace:'nowrap', boxSizing:'border-box' }}>{fmtDur(c.call_duration)}</td>
-                      <td style={{ padding:'8px 10px', fontSize:'0.8rem', color:'var(--spc-view-danger)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', boxSizing:'border-box' }}>{c.hangup_cause_name || '—'}</td>
-                      <td style={{ padding:'8px 10px', fontSize:'0.8rem', color:'var(--spc-view-muted)', whiteSpace:'nowrap', boxSizing:'border-box' }}>{cdrCost(c.total_amount, c.currency)}</td>
+                    <tr key={rowKey} className={`border-0 border-b border-solid border-view-border ${i % 2 === 0 ? 'bg-view-surface' : 'bg-view-canvas'}`}>
+                      <td className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-[10px] py-[8px] text-[0.82rem] text-view-muted tabular-nums">{fmtDate(c.initiation_time || c.end_time)}</td>
+                      <td className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-[10px] py-[8px] font-mono text-[0.82rem] tabular-nums">{c.from_number || '—'}</td>
+                      <td className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-[10px] py-[8px] font-mono text-[0.82rem] tabular-nums">{c.to_number || '—'}</td>
+                      <td className="box-border whitespace-nowrap px-[10px] py-[8px]">{directionBadge(c.call_direction)}</td>
+                      <td className="box-border whitespace-nowrap px-[10px] py-[8px] text-[0.82rem] tabular-nums">{fmtDur(c.call_duration)}</td>
+                      <td className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-[10px] py-[8px] text-[0.8rem] text-[var(--spc-view-danger)]">{c.hangup_cause_name || '—'}</td>
+                      <td className="box-border whitespace-nowrap px-[10px] py-[8px] text-[0.8rem] text-view-muted tabular-nums">{cdrCost(c.total_amount, c.currency)}</td>
                     </tr>
                   );
                 })}
@@ -2132,7 +2009,7 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
 
         {isCdrAll && hasMore && cdr && <button type="button" disabled={loading}
           onClick={() => fetchLogs(source, page, pageSize, datePreset, customStartDate, customEndDate, search, cdr)}
-          style={{ padding:8, border:'1px solid var(--spc-view-border)', background:'var(--spc-view-surface)', color:'var(--spc-view-text)', cursor:'pointer' }}>
+          className="cursor-pointer border border-solid border-view-border bg-view-surface p-2 text-view-text hover:bg-view-canvas disabled:cursor-not-allowed disabled:opacity-60">
           {loading ? 'Loading…' : `Load next ${Math.min(500, total - calls.length)} · ${calls.length} of ${total} loaded`}
         </button>}
         <CallCenterPagination total={isCdrAll ? calls.length : total} page={page} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={setPageSize} disabled={loading} hasMore={source === 'plivo' && !isCdrAll && hasMore} />
@@ -2140,53 +2017,28 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
 
       {/* Parallel Download Speed Selector Modal */}
       {showSpeedModal && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          zIndex: 99999,
-          background: 'rgba(15, 23, 42, 0.65)',
-          backdropFilter: 'blur(4px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '1rem'
-        }}>
-          <div style={{
-            background: 'var(--spc-view-surface)',
-            borderRadius: '16px',
-            width: '520px',
-            maxWidth: '100%',
-            boxShadow: '0 20px 40px rgba(0,0,0,0.2)',
-            border: '1px solid var(--spc-view-border)',
-            overflow: 'hidden'
-          }}>
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-[rgba(15,23,42,0.65)] p-4 backdrop-blur-[4px]">
+          <div className="w-[520px] max-w-full overflow-hidden rounded-[16px] border border-solid border-view-border bg-view-surface shadow-[0_20px_40px_rgba(0,0,0,0.2)]">
             {/* Header */}
-            <div style={{
-              padding: '1rem 1.25rem',
-              borderBottom: '1px solid var(--spc-view-border)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              background: 'var(--spc-view-canvas)'
-            }}>
+            <div className="flex items-center justify-between border-0 border-b border-solid border-view-border bg-view-canvas px-5 py-4">
               <div>
-                <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--spc-view-text)' }}>
+                <h3 className="m-0 text-[1rem] font-bold text-view-text">
                   Select Download Speed (Parallel Streams)
                 </h3>
-                <p style={{ margin: '0.2rem 0 0', fontSize: '0.78rem', color: 'var(--spc-view-muted)' }}>
+                <p className="m-0 mt-[0.2rem] text-[0.78rem] text-view-muted">
                   Selected: <strong>{Array.from(selectedCallsMap.values()).filter(c => c.recording_url).length} recordings</strong> with audio
                 </p>
               </div>
               <button
                 onClick={() => setShowSpeedModal(false)}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--spc-view-muted)', fontSize: '1.2rem', padding: '4px' }}
+                className="cursor-pointer border-0 bg-transparent p-1 text-[1.2rem] text-view-muted hover:text-view-text"
               >
                 ✕
               </button>
             </div>
 
             {/* Options Body */}
-            <div style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
+            <div className="flex flex-col gap-[0.7rem] p-5">
               {[
                 { id: '1', label: 'Single File (1x Slow Speed 1Mbps)' },
                 { id: '5', label: '5 Files Parallel (5x Faster Mobile Data Speed 5Mbps)' },
@@ -2196,17 +2048,11 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
               ].map(opt => (
                 <label
                   key={opt.id}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.75rem',
-                    padding: '0.75rem 1rem',
-                    borderRadius: '10px',
-                    border: `1.5px solid ${selectedSpeed === opt.id ? 'var(--spc-view-info-border)' : 'var(--spc-view-border)'}`,
-                    background: selectedSpeed === opt.id ? 'var(--spc-view-info-bg)' : 'var(--spc-view-surface)',
-                    cursor: 'pointer',
-                    transition: 'all 0.15s ease'
-                  }}
+                  className={`flex cursor-pointer items-center gap-3 rounded-[10px] border-[1.5px] border-solid px-4 py-3 transition-all duration-150 ease-in-out ${
+                    selectedSpeed === opt.id
+                      ? 'border-[var(--spc-view-info-border)] bg-[var(--spc-view-info-bg)]'
+                      : 'border-view-border bg-view-surface hover:bg-view-canvas'
+                  }`}
                 >
                   <input
                     type="radio"
@@ -2214,16 +2060,16 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
                     value={opt.id}
                     checked={selectedSpeed === opt.id}
                     onChange={() => setSelectedSpeed(opt.id)}
-                    style={{ cursor: 'pointer', width: '16px', height: '16px', accentColor: '#2563eb' }}
+                    className="h-4 w-4 cursor-pointer border-0 accent-[#2563eb]"
                   />
-                  <span style={{ fontSize: '0.85rem', fontWeight: selectedSpeed === opt.id ? 700 : 500, color: selectedSpeed === opt.id ? 'var(--spc-view-info)' : 'var(--spc-view-text)' }}>
+                  <span className={`text-[0.85rem] ${selectedSpeed === opt.id ? 'font-bold text-[var(--spc-view-info)]' : 'font-medium text-view-text'}`}>
                     {opt.label}
                   </span>
                 </label>
               ))}
 
               {selectedSpeed === 'custom' && (
-                <div style={{ paddingLeft: '2.2rem', marginTop: '-0.2rem' }}>
+                <div className="-mt-[0.2rem] pl-[2.2rem]">
                   <input
                     type="number"
                     min="1"
@@ -2231,59 +2077,24 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
                     value={customSpeed}
                     onChange={e => setCustomSpeed(e.target.value)}
                     placeholder="Streams count (e.g. 15)"
-                    style={{
-                      width: '180px',
-                      padding: '0.45rem 0.75rem',
-                      borderRadius: '6px',
-                      border: '1px solid var(--spc-view-border)',
-                      fontSize: '0.85rem'
-                    }}
+                    className="box-border w-[180px] rounded-md border border-solid border-view-border bg-view-surface px-3 py-[0.45rem] text-[0.85rem] text-view-text"
                   />
-                  <span style={{ fontSize: '0.75rem', color: 'var(--spc-view-muted)', marginLeft: '0.5rem' }}>Max 50 streams</span>
+                  <span className="ml-2 text-[0.75rem] text-view-muted">Max 50 streams</span>
                 </div>
               )}
             </div>
 
             {/* Footer */}
-            <div style={{
-              padding: '0.85rem 1.25rem',
-              borderTop: '1px solid var(--spc-view-border)',
-              display: 'flex',
-              justifyContent: 'flex-end',
-              gap: '0.75rem',
-              background: 'var(--spc-view-canvas)'
-            }}>
+            <div className="flex justify-end gap-3 border-0 border-t border-solid border-view-border bg-view-canvas px-5 py-[0.85rem]">
               <button
                 onClick={() => setShowSpeedModal(false)}
-                style={{
-                  padding: '0.5rem 1rem',
-                  borderRadius: '6px',
-                  border: '1px solid var(--spc-view-border)',
-                  background: 'var(--spc-view-surface)',
-                  color: 'var(--spc-view-muted)',
-                  cursor: 'pointer',
-                  fontWeight: 600,
-                  fontSize: '0.85rem'
-                }}
+                className="cursor-pointer rounded-md border border-solid border-view-border bg-view-surface px-4 py-2 text-[0.85rem] font-semibold text-view-muted hover:bg-view-raised"
               >
                 Cancel
               </button>
               <button
                 onClick={startBulkRecordingsZip}
-                style={{
-                  padding: '0.5rem 1.25rem',
-                  borderRadius: '6px',
-                  border: 'none',
-                  background: 'var(--spc-view-success-fill)',
-                  color: 'white',
-                  cursor: 'pointer',
-                  fontWeight: 700,
-                  fontSize: '0.85rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  boxShadow: '0 2px 4px rgba(5, 150, 105, 0.3)'
-                }}
+                className="flex cursor-pointer items-center gap-[0.4rem] rounded-md border-0 bg-[var(--spc-view-success-fill)] px-5 py-2 text-[0.85rem] font-bold text-white shadow-[0_2px_4px_rgba(5,150,105,0.3)] hover:opacity-90"
               >
                 🚀 Start Fast Download
               </button>
@@ -2322,17 +2133,17 @@ function TabMonitor({ agents, onRefresh }) {
     <div data-admin-stack>
       {/* Header controls */}
       <div data-admin-bar>
-        <div style={{ display:'flex', alignItems:'center', gap:'0.6rem', flexWrap:'wrap' }}>
-          <div style={{ width:10, height:10, borderRadius:'50%', background:autoRefresh ? 'var(--spc-view-success-fill)' : 'var(--spc-view-muted)', boxShadow:'0 0 0 3px #bbf7d0', animation:'pulse 2s infinite' }} />
-          <span style={{ fontWeight:600, color:'var(--spc-view-text)' }}>Live Agent Monitor</span>
-          <span style={{ fontSize:'0.8rem', color:'var(--spc-view-muted)' }}>{autoRefresh ? 'Every 10s' : 'Auto refresh off'}</span>
+        <div className="flex flex-wrap items-center gap-[0.6rem]">
+          <div className={`h-[10px] w-[10px] animate-pulse rounded-full shadow-[0_0_0_3px_#bbf7d0] ${autoRefresh ? 'bg-[var(--spc-view-success-fill)]' : 'bg-view-muted'}`} />
+          <span className="font-semibold text-view-text">Live Agent Monitor</span>
+          <span className="text-[0.8rem] text-view-muted">{autoRefresh ? 'Every 10s' : 'Auto refresh off'}</span>
         </div>
-        <div style={{ display:'flex', gap:'0.75rem', alignItems:'center' }}>
-          <label style={{ display:'flex', alignItems:'center', gap:'0.5rem', cursor:'pointer', fontSize:'0.85rem', color:'var(--spc-view-muted)' }}>
-            <input type="checkbox" checked={autoRefresh} onChange={e => setAutoRefresh(e.target.checked)} />
+        <div className="flex items-center gap-3">
+          <label className="flex cursor-pointer items-center gap-2 text-[0.85rem] text-view-muted">
+            <input type="checkbox" checked={autoRefresh} onChange={e => setAutoRefresh(e.target.checked)} className="border-0" />
             Auto Refresh
           </label>
-          <button onClick={handleRefresh} style={{ display:'flex', alignItems:'center', gap:'0.4rem', padding:'0.5rem 1rem', background:'var(--spc-view-raised)', border:'none', borderRadius:'8px', cursor:'pointer', fontWeight:500, fontSize:'0.85rem' }}>
+          <button onClick={handleRefresh} className="flex cursor-pointer items-center gap-[0.4rem] rounded-lg border-0 bg-view-raised px-4 py-2 text-[0.85rem] font-medium text-view-text hover:opacity-90">
             <RefreshCw size={14} className={refreshing?'spin':''} /> Refresh
           </button>
         </div>
@@ -2341,14 +2152,14 @@ function TabMonitor({ agents, onRefresh }) {
       {/* Stats */}
       <div data-admin-stats="monitor">
         {[
-          { label:'Total Agents', value: agents.length,      color:'#3b82f6', bg:'#eff6ff' },
-          { label:'Available',    value: groups.available.length, color:'#16a34a', bg:'#f0fdf4' },
-          { label:'On Call',      value: groups.on_call.length,   color:'#7c3aed', bg:'#f5f3ff' },
-          { label:'Offline',      value: groups.offline.length,   color:'#64748b', bg:'#f8fafc' },
+          { label:'Total Agents', value: agents.length,           cls:'text-[#3b82f6]' },
+          { label:'Available',    value: groups.available.length, cls:'text-[#16a34a]' },
+          { label:'On Call',      value: groups.on_call.length,   cls:'text-[#7c3aed]' },
+          { label:'Offline',      value: groups.offline.length,   cls:'text-[#64748b]' },
         ].map(stat => (
           <div key={stat.label}>
             <span>{stat.label}</span>
-            <strong style={{ color:stat.color }}>{stat.value}</strong>
+            <strong className={`${stat.cls} tabular-nums`}>{stat.value}</strong>
           </div>
         ))}
       </div>
@@ -2356,27 +2167,27 @@ function TabMonitor({ agents, onRefresh }) {
       {/* Agent cards */}
       <div data-monitor-grid>
         {agents.map((agent, aIdx) => {
-          const statusColor = agent.status === 'available' ? '#16a34a' : agent.status === 'on_call' || agent.status === 'busy' ? '#7c3aed' : '#94a3b8';
+          const borderCls = agent.status === 'available' ? 'border-l-[#16a34a]!' : agent.status === 'on_call' || agent.status === 'busy' ? 'border-l-[#7c3aed]!' : 'border-l-[#94a3b8]!';
           return (
-            <div key={agent.id || `agent-card-${aIdx}`} style={{borderLeftColor:statusColor}}>
-              <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', marginBottom:'6px' }}>
+            <div key={agent.id || `agent-card-${aIdx}`} className={borderCls}>
+              <div className="mb-[6px] flex items-start justify-between">
                 <div>
-                  <div style={{ fontWeight:700, color:'var(--spc-view-text)', fontSize:'0.88rem' }}>{agent.display_name}</div>
-                  <div style={{ fontSize:'0.75rem', color:'var(--spc-view-muted)', marginTop:'0.15rem' }}>{agent.default_calling_mode === 'browser_webrtc' ? 'Browser' : agent.default_calling_mode === 'mobile' ? 'Mobile' : 'External'}</div>
+                  <div className="text-[0.88rem] font-bold text-view-text">{agent.display_name}</div>
+                  <div className="mt-[0.15rem] text-[0.75rem] text-view-muted">{agent.default_calling_mode === 'browser_webrtc' ? 'Browser' : agent.default_calling_mode === 'mobile' ? 'Mobile' : 'External'}</div>
                 </div>
                 {statusBadge(agent.status)}
               </div>
-              <div title={agent.plivo_sip_uri} style={{ fontSize:'0.78rem', color:'var(--spc-view-muted)', fontFamily:'monospace', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
+              <div title={agent.plivo_sip_uri} className="overflow-hidden text-ellipsis whitespace-nowrap font-mono text-[0.78rem] text-view-muted">
                 {agent.plivo_sip_uri || 'No SIP endpoint assigned'}
               </div>
               {agent.mobile_number && (
-                <div style={{ fontSize:'0.78rem', color:'var(--spc-view-muted)', marginTop:'0.25rem' }}>{agent.mobile_number}</div>
+                <div className="mt-1 text-[0.78rem] text-view-muted tabular-nums">{agent.mobile_number}</div>
               )}
             </div>
           );
         })}
         {agents.length === 0 && (
-          <div style={{ gridColumn:'1/-1', textAlign:'center', color:'var(--spc-view-muted)', padding:'1rem' }}>No agents to monitor.</div>
+          <div className="col-span-full p-4 text-center text-view-muted">No agents to monitor.</div>
         )}
       </div>
     </div>
@@ -2483,24 +2294,18 @@ function TabTelephonyGatewaySingle({ userCompany = '', tenantId = null, onRefres
       {/* Top Banner & Save Action */}
       <div data-admin-bar>
         <div>
-          <h2><KeyRound size={18} /> Workspace telephony &amp; seats</h2>
+          <h2 className="m-0"><KeyRound size={18} /> Workspace telephony &amp; seats</h2>
         </div>
-        <div style={{ display:'flex', flexWrap:'wrap', alignItems:'center', gap:'0.75rem' }}>
+        <div className="flex flex-wrap items-center gap-3">
           {saveSuccess && (
-            <span style={{ display:'flex', alignItems:'center', gap:'0.35rem', color:'var(--spc-view-success)', fontSize:'0.85rem', fontWeight:600, background:'var(--spc-view-success-bg)', padding:'0.4rem 0.85rem', borderRadius:'6px' }}>
+            <span className="flex items-center gap-[0.35rem] rounded-md bg-[var(--spc-view-success-bg)] px-[0.85rem] py-[0.4rem] text-[0.85rem] font-semibold text-[var(--spc-view-success)]">
               <CheckCircle size={16} /> Telephony Settings Saved!
             </span>
           )}
           <button
             onClick={handleSave}
             disabled={saving}
-            style={{
-              display:'flex', alignItems:'center', gap:'0.5rem',
-              padding:'0.6rem 1.4rem', borderRadius:'8px', border:'none',
-              background:'var(--spc-view-action)', color:'white', fontWeight:700, fontSize:'0.88rem',
-              cursor:'pointer', opacity: saving ? 0.7 : 1,
-              boxShadow:'0 2px 4px rgba(37,99,235,0.2)'
-            }}
+            className={`flex cursor-pointer items-center gap-2 rounded-lg border-0 bg-[var(--spc-view-action,var(--accent-color))] px-[1.4rem] py-[0.6rem] text-[0.88rem] font-bold text-[var(--crm-theme-on-accent,#ffffff)] shadow-[0_2px_4px_rgba(37,99,235,0.2)] hover:bg-[var(--spc-view-action-hover,var(--accent-hover))] ${saving ? 'opacity-70' : 'opacity-100'}`}
           >
             {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
             {saving ? 'Saving...' : 'Save Telephony & Seats'}
@@ -2510,14 +2315,14 @@ function TabTelephonyGatewaySingle({ userCompany = '', tenantId = null, onRefres
 
       {/* Telephony Gateway & BYOC Configuration Card */}
       <div data-admin-card>
-        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', flexWrap:'wrap', gap:'0.75rem' }}>
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h3><ShieldCheck size={17} /> Connection mode</h3>
+            <h3 className="m-0"><ShieldCheck size={17} /> Connection mode</h3>
           </div>
           {seatQuota && (
-            <div style={{ display:'flex', alignItems:'center', gap:'0.5rem', background:'var(--spc-view-info-bg)', border:'1px solid var(--spc-view-info-border)', padding:'0.4rem 0.85rem', borderRadius:'8px', fontSize:'0.82rem' }}>
+            <div className="flex items-center gap-2 rounded-lg border border-solid border-[var(--spc-view-info-border)] bg-[var(--spc-view-info-bg)] px-[0.85rem] py-[0.4rem] text-[0.82rem] tabular-nums">
               <Users size={16} color="#2563eb" />
-              <span style={{ fontWeight:700, color:'var(--spc-view-info)' }}>
+              <span className="font-bold text-[var(--spc-view-info)]">
                 Seats used across HQ and branches · {seatQuota.used} / {seatQuota.total}
               </span>
             </div>
@@ -2525,16 +2330,14 @@ function TabTelephonyGatewaySingle({ userCompany = '', tenantId = null, onRefres
         </div>
 
         {/* Telephony Mode Selection */}
-        <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap:'10px' }}>
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-[10px]">
           <label
             onClick={() => setTelephonyMode('managed')}
-            style={{
-              display:'flex', alignItems:'flex-start', gap:'10px', padding:'10px 12px',
-              borderRadius:'10px',
-              border: telephonyMode === 'managed' ? '2px solid var(--spc-view-info-border)' : '1px solid var(--spc-view-border)',
-              background: telephonyMode === 'managed' ? 'var(--spc-view-info-bg)' : 'var(--spc-view-canvas)',
-              cursor:'pointer', transition:'all 0.15s'
-            }}
+            className={`flex cursor-pointer items-start gap-[10px] rounded-[10px] border-solid px-3 py-[10px] transition-all duration-150 ${
+              telephonyMode === 'managed'
+                ? 'border-2 border-[var(--spc-view-info-border)] bg-[var(--spc-view-info-bg)]'
+                : 'border border-view-border bg-view-canvas hover:bg-view-surface'
+            }`}
           >
             <input
               type="radio"
@@ -2542,13 +2345,13 @@ function TabTelephonyGatewaySingle({ userCompany = '', tenantId = null, onRefres
               value="managed"
               checked={telephonyMode === 'managed'}
               onChange={() => setTelephonyMode('managed')}
-              style={{ marginTop:'0.2rem', accentColor:'#2563eb' }}
+              className="mt-[0.2rem] border-0 accent-[#2563eb]"
             />
             <div>
-              <div style={{ fontWeight:700, color:'var(--spc-view-text)', fontSize:'0.9rem', display:'flex', alignItems:'center', gap:'0.4rem' }}>
+              <div className="flex items-center gap-[0.4rem] text-[0.9rem] font-bold text-view-text">
                 <Cpu size={16} color="#2563eb" /> Managed Telephony (Platform)
               </div>
-              <div style={{ fontSize:'0.78rem', color:'var(--spc-view-muted)', marginTop:'0.25rem', lineHeight:1.4 }}>
+              <div className="mt-1 text-[0.78rem] leading-[1.4] text-view-muted">
                 Use the platform’s Plivo account and assigned SIP endpoints.
               </div>
             </div>
@@ -2556,13 +2359,11 @@ function TabTelephonyGatewaySingle({ userCompany = '', tenantId = null, onRefres
 
           <label
             onClick={() => setTelephonyMode('byoc')}
-            style={{
-              display:'flex', alignItems:'flex-start', gap:'10px', padding:'10px 12px',
-              borderRadius:'10px',
-              border: telephonyMode === 'byoc' ? '2px solid var(--spc-view-info-border)' : '1px solid var(--spc-view-border)',
-              background: telephonyMode === 'byoc' ? 'var(--spc-view-info-bg)' : 'var(--spc-view-canvas)',
-              cursor:'pointer', transition:'all 0.15s'
-            }}
+            className={`flex cursor-pointer items-start gap-[10px] rounded-[10px] border-solid px-3 py-[10px] transition-all duration-150 ${
+              telephonyMode === 'byoc'
+                ? 'border-2 border-[var(--spc-view-info-border)] bg-[var(--spc-view-info-bg)]'
+                : 'border border-view-border bg-view-canvas hover:bg-view-surface'
+            }`}
           >
             <input
               type="radio"
@@ -2570,13 +2371,13 @@ function TabTelephonyGatewaySingle({ userCompany = '', tenantId = null, onRefres
               value="byoc"
               checked={telephonyMode === 'byoc'}
               onChange={() => setTelephonyMode('byoc')}
-              style={{ marginTop:'0.2rem', accentColor:'#2563eb' }}
+              className="mt-[0.2rem] border-0 accent-[#2563eb]"
             />
             <div>
-              <div style={{ fontWeight:700, color:'var(--spc-view-text)', fontSize:'0.9rem', display:'flex', alignItems:'center', gap:'0.4rem' }}>
+              <div className="flex items-center gap-[0.4rem] text-[0.9rem] font-bold text-view-text">
                 <ShieldCheck size={16} color="#16a34a" /> BYOC (Bring Your Own Plivo)
               </div>
-              <div style={{ fontSize:'0.78rem', color:'var(--spc-view-muted)', marginTop:'0.25rem', lineHeight:1.4 }}>
+              <div className="mt-1 text-[0.78rem] leading-[1.4] text-view-muted">
                 Use your own Plivo credentials, numbers and billing account.
               </div>
             </div>
@@ -2585,19 +2386,19 @@ function TabTelephonyGatewaySingle({ userCompany = '', tenantId = null, onRefres
 
         {/* BYOC Credentials Form (shown when BYOC is active) */}
         {telephonyMode === 'byoc' && (
-          <div style={{ padding:'10px 12px', background:'var(--spc-view-canvas)', borderRadius:'10px', border:'1px solid var(--spc-view-border)', display:'flex', flexDirection:'column', gap:'10px' }}>
-            <div style={{ display:'flex', flexWrap:'wrap', justifyContent:'space-between', alignItems:'center' }}>
-              <div style={{ fontSize:'0.88rem', fontWeight:700, color:'var(--spc-view-text)' }}>
+          <div className="flex flex-col gap-[10px] rounded-[10px] border border-solid border-view-border bg-view-canvas px-3 py-[10px]">
+            <div className="flex flex-wrap items-center justify-between">
+              <div className="text-[0.88rem] font-bold text-view-text">
                 Plivo API Credentials &amp; Caller ID
               </div>
-              <span style={{ fontSize:'0.75rem', color:'var(--spc-view-muted)' }}>
+              <span className="text-[0.75rem] text-view-muted">
                 Enter credentials from your Plivo Dashboard (Account &gt; Overview)
               </span>
             </div>
 
-            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap:'10px' }}>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-[10px]">
               <div>
-                <label style={{ display:'block', fontSize:'0.8rem', fontWeight:600, color:'var(--spc-view-muted)', marginBottom:'0.3rem' }}>
+                <label className="mb-[0.3rem] block text-[0.8rem] font-semibold text-view-muted">
                   Plivo Auth ID *
                 </label>
                 <input
@@ -2605,22 +2406,22 @@ function TabTelephonyGatewaySingle({ userCompany = '', tenantId = null, onRefres
                   placeholder="e.g. MAMJFHXXXXXXXXXXXXXXXX (Alphanumeric Auth ID, not email)"
                   value={plivoAuthId}
                   onChange={e => setPlivoAuthId(e.target.value.trim())}
-                  style={{ width:'100%', boxSizing:'border-box', padding:'0.55rem 0.8rem', borderRadius:'6px', border:'1px solid var(--spc-view-border)', fontSize:'0.85rem', fontFamily:'monospace', background:'var(--spc-view-surface)' }}
+                  className="box-border w-full rounded-md border border-solid border-view-border bg-view-surface px-[0.8rem] py-[0.55rem] font-mono text-[0.85rem] text-view-text"
                 />
-                <span style={{ fontSize:'0.72rem', color:'var(--spc-view-muted)', marginTop:'0.2rem', display:'block' }}>
+                <span className="mt-[0.2rem] block text-[0.72rem] text-view-muted">
                   Copy your Auth ID from Plivo Console (do not enter your email address).
                 </span>
               </div>
 
               <div>
-                <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:'0.3rem' }}>
-                  <label style={{ fontSize:'0.8rem', fontWeight:600, color:'var(--spc-view-muted)' }}>
+                <div className="mb-[0.3rem] flex items-center justify-between">
+                  <label className="text-[0.8rem] font-semibold text-view-muted">
                     Plivo Auth Token *
                   </label>
                   <button
                     type="button"
                     onClick={() => setShowAuthToken(!showAuthToken)}
-                    style={{ background:'none', border:'none', color:'var(--spc-view-info)', fontSize:'0.72rem', cursor:'pointer' }}
+                    className="cursor-pointer border-0 bg-transparent text-[0.72rem] text-[var(--spc-view-info)] hover:underline"
                   >
                     {showAuthToken ? 'Hide' : 'Show'}
                   </button>
@@ -2630,12 +2431,12 @@ function TabTelephonyGatewaySingle({ userCompany = '', tenantId = null, onRefres
                   placeholder="e.g. NTdiOWXXXXXXXXXXXXXXXXXXXXXXXXXX"
                   value={plivoAuthToken}
                   onChange={e => setPlivoAuthToken(e.target.value.trim())}
-                  style={{ width:'100%', boxSizing:'border-box', padding:'0.55rem 0.8rem', borderRadius:'6px', border:'1px solid var(--spc-view-border)', fontSize:'0.85rem', fontFamily:'monospace', background:'var(--spc-view-surface)' }}
+                  className="box-border w-full rounded-md border border-solid border-view-border bg-view-surface px-[0.8rem] py-[0.55rem] font-mono text-[0.85rem] text-view-text"
                 />
               </div>
 
               <div>
-                <label style={{ display:'block', fontSize:'0.8rem', fontWeight:600, color:'var(--spc-view-muted)', marginBottom:'0.3rem' }}>
+                <label className="mb-[0.3rem] block text-[0.8rem] font-semibold text-view-muted">
                   Caller ID (From Phone Number) *
                 </label>
                 <input
@@ -2643,37 +2444,27 @@ function TabTelephonyGatewaySingle({ userCompany = '', tenantId = null, onRefres
                   placeholder="e.g. +918035340622"
                   value={callerId}
                   onChange={e => setCallerId(e.target.value.trim())}
-                  style={{ width:'100%', boxSizing:'border-box', padding:'0.55rem 0.8rem', borderRadius:'6px', border:'1px solid var(--spc-view-border)', fontSize:'0.85rem', fontFamily:'monospace', background:'var(--spc-view-surface)' }}
+                  className="box-border w-full rounded-md border border-solid border-view-border bg-view-surface px-[0.8rem] py-[0.55rem] font-mono text-[0.85rem] text-view-text"
                 />
-                <span style={{ fontSize:'0.72rem', color:'var(--spc-view-muted)', marginTop:'0.2rem', display:'block' }}>
+                <span className="mt-[0.2rem] block text-[0.72rem] text-view-muted">
                   Purchased Plivo number with country code (used as outgoing Caller ID).
                 </span>
               </div>
             </div>
 
-            <div style={{ display:'flex', alignItems:'center', gap:'10px', marginTop:'0.5rem', flexWrap:'wrap' }}>
+            <div className="mt-2 flex flex-wrap items-center gap-[10px]">
               <button
                 type="button"
                 onClick={handleTestConnection}
                 disabled={testingConnection || !plivoAuthId || !plivoAuthToken}
-                style={{
-                  display:'flex', alignItems:'center', gap:'0.4rem',
-                  padding:'0.5rem 1rem', borderRadius:'6px', border:'1px solid var(--spc-view-border)',
-                  background:'var(--spc-view-surface)', color:'var(--spc-view-text)', fontWeight:600, fontSize:'0.82rem',
-                  cursor:'pointer', opacity: (testingConnection || !plivoAuthId || !plivoAuthToken) ? 0.6 : 1
-                }}
+                className={`flex cursor-pointer items-center gap-[0.4rem] rounded-md border border-solid border-view-border bg-view-surface px-4 py-2 text-[0.82rem] font-semibold text-view-text hover:bg-view-raised ${testingConnection || !plivoAuthId || !plivoAuthToken ? 'opacity-60' : 'opacity-100'}`}
               >
                 {testingConnection ? <Loader2 size={14} className="spin" /> : <Activity size={14} color="#2563eb" />}
                 {testingConnection ? 'Testing Connection...' : 'Test Plivo Connection'}
               </button>
 
               {testResult && (
-                <div style={{
-                  display:'flex', alignItems:'center', gap:'0.4rem',
-                  padding:'0.4rem 0.75rem', borderRadius:'6px', fontSize:'0.8rem', fontWeight:600,
-                  background: testResult.success ? 'var(--spc-view-success-bg)' : 'var(--spc-view-danger-bg)',
-                  color: testResult.success ? 'var(--spc-view-success)' : 'var(--spc-view-danger)'
-                }}>
+                <div className={`flex items-center gap-[0.4rem] rounded-md px-3 py-[0.4rem] text-[0.8rem] font-semibold ${testResult.success ? 'bg-[var(--spc-view-success-bg)] text-[var(--spc-view-success)]' : 'bg-[var(--spc-view-danger-bg)] text-[var(--spc-view-danger)]'}`}>
                   {testResult.success ? <CheckCircle size={14} /> : <XCircle size={14} />}
                   <span>{testResult.success ? `Connected! Account: ${testResult.accountName || 'Active'}` : `Failed: ${testResult.error}`}</span>
                 </div>
@@ -2683,28 +2474,24 @@ function TabTelephonyGatewaySingle({ userCompany = '', tenantId = null, onRefres
         )}
 
         {/* Calling Seat Quota Setting */}
-        <div style={{ padding:'10px 12px', background:'var(--spc-view-canvas)', borderRadius:'10px', border:'1px solid var(--spc-view-border)', display:'flex', alignItems:'center', justifyContent:'space-between', flexWrap:'wrap', gap:'10px' }}>
+        <div className="flex flex-wrap items-center justify-between gap-[10px] rounded-[10px] border border-solid border-view-border bg-view-canvas px-3 py-[10px]">
           <div>
-            <div style={{ fontWeight:700, color:'var(--spc-view-text)', fontSize:'0.9rem', display:'flex', alignItems:'center', gap:'0.4rem' }}>
+            <div className="flex items-center gap-[0.4rem] text-[0.9rem] font-bold text-view-text">
               <Users size={16} color="#7c3aed" /> Workspace Calling Seat Allocation
             </div>
-            <div style={{ fontSize:'0.78rem', color:'var(--spc-view-muted)', marginTop:'0.2rem', lineHeight:1.4 }}>
+            <div className="mt-[0.2rem] text-[0.78rem] leading-[1.4] text-view-muted">
               Maximum concurrent agents across HQ and all branches.
             </div>
           </div>
-          <div style={{ display:'flex', alignItems:'center', gap:'0.75rem' }}>
-            <span style={{ fontSize:'0.82rem', color:'var(--spc-view-muted)', fontWeight:600 }}>Seat Limit:</span>
+          <div className="flex items-center gap-3">
+            <span className="text-[0.82rem] font-semibold text-view-muted">Seat Limit:</span>
             <input
               type="number" aria-label="Calling seat limit"
               min="1"
               max="500"
               value={callingSeatLimit}
               onChange={e => setCallingSeatLimit(Math.max(1, parseInt(e.target.value, 10) || 1))}
-              style={{
-                width:'90px', padding:'0.45rem 0.65rem', borderRadius:'6px',
-                border:'1px solid var(--spc-view-border)', fontSize:'0.9rem', fontWeight:700,
-                textAlign:'center', background:'var(--spc-view-surface)'
-              }}
+              className="box-border w-[90px] rounded-md border border-solid border-view-border bg-view-surface px-[0.65rem] py-[0.45rem] text-center text-[0.9rem] font-bold text-view-text tabular-nums"
             />
           </div>
         </div>
@@ -2905,14 +2692,11 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
     <div data-admin-stack="tenants">
       {/* Global Notice Toast */}
       {testNotice && (
-        <div style={{
-          padding:'0.85rem 1.25rem', borderRadius:'10px',
-          background: testNotice.success ? 'var(--spc-view-success-bg)' : 'var(--spc-view-danger-bg)',
-          border: testNotice.success ? '1px solid var(--spc-view-success-border)' : '1px solid var(--spc-view-danger-border)',
-          color: testNotice.success ? 'var(--spc-view-success)' : 'var(--spc-view-danger)',
-          fontSize:'0.88rem', fontWeight:600, display:'flex', alignItems:'center', gap:'0.5rem',
-          boxShadow:'0 2px 4px rgba(0,0,0,0.05)'
-        }}>
+        <div className={`flex items-center gap-2 rounded-[10px] border border-solid px-5 py-[0.85rem] text-[0.88rem] font-semibold shadow-[0_2px_4px_rgba(0,0,0,0.05)] ${
+          testNotice.success
+            ? 'border-[var(--spc-view-success-border)] bg-[var(--spc-view-success-bg)] text-[var(--spc-view-success)]'
+            : 'border-[var(--spc-view-danger-border)] bg-[var(--spc-view-danger-bg)] text-[var(--spc-view-danger)]'
+        }`}>
           {testNotice.success ? <CheckCircle size={18} color="#10b981" /> : <XCircle size={18} color="#ef4444" />}
           <span>{testNotice.message}</span>
         </div>
@@ -2929,33 +2713,30 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
           <div key={stat.label}>
             <stat.icon size={16} color={stat.color} />
             <span>{stat.label}</span>
-            <strong>{stat.value}</strong>
+            <strong className="tabular-nums">{stat.value}</strong>
           </div>
         ))}
       </div>
 
       {/* Filter & Search Bar */}
       <div data-admin-bar>
-        <div style={{ display:'flex', alignItems:'center', gap:'0.75rem', flex:'1 1 240px', minWidth:0 }}>
-          <div style={{ position:'relative', width:'100%', maxWidth:'360px' }}>
-            <Search size={16} color="#94a3b8" style={{ position:'absolute', left:'10px', top:'50%', transform:'translateY(-50%)' }} />
+        <div className="flex min-w-0 flex-[1_1_240px] items-center gap-3">
+          <div className="relative w-full max-w-[360px]">
+            <Search size={16} color="#94a3b8" className="pointer-events-none absolute left-[10px] top-1/2 -translate-y-1/2" />
             <input
               type="text"
               aria-label="Search tenants" placeholder="Search tenant name, code, auth ID, phone..."
               value={searchQuery}
               onChange={e => { setSearchQuery(e.target.value); setPage(0); }}
-              style={{
-                width:'100%', padding:'0.5rem 0.75rem 0.5rem 2.2rem', borderRadius:'8px',
-                border:'1px solid var(--spc-view-border)', fontSize:'0.85rem', background:'var(--spc-view-canvas)'
-              }}
+              className="box-border w-full rounded-lg border border-solid border-view-border bg-view-canvas py-2 pl-[2.2rem] pr-3 text-[0.85rem] text-view-text"
             />
           </div>
         </div>
-        <div style={{ display:'flex', alignItems:'center', gap:'0.75rem', flexWrap:'wrap' }}>
+        <div className="flex flex-wrap items-center gap-3">
           <select aria-label="Telephony mode"
             value={filterMode}
             onChange={e => { setFilterMode(e.target.value); setPage(0); }}
-            style={{ padding:'0.5rem 0.75rem', borderRadius:'8px', border:'1px solid var(--spc-view-border)', fontSize:'0.85rem', background:'var(--spc-view-surface)' }}
+            className="box-border rounded-lg border border-solid border-view-border bg-view-surface px-3 py-2 text-[0.85rem] text-view-text"
           >
             <option value="all">All Telephony Modes</option>
             <option value="managed">Managed Platform</option>
@@ -2964,13 +2745,13 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
           <select aria-label="Tenant status"
             value={filterStatus}
             onChange={e => { setFilterStatus(e.target.value); setPage(0); }}
-            style={{ padding:'0.5rem 0.75rem', borderRadius:'8px', border:'1px solid var(--spc-view-border)', fontSize:'0.85rem', background:'var(--spc-view-surface)' }}
+            className="box-border rounded-lg border border-solid border-view-border bg-view-surface px-3 py-2 text-[0.85rem] text-view-text"
           >
             <option value="all">All Statuses</option>
             <option value="ACTIVE">Active</option>
             <option value="TRIAL">Trial</option>
           </select>
-          <button type="button" onClick={fetchAllTenantsTelephony} data-refresh-tenants>
+          <button type="button" onClick={fetchAllTenantsTelephony} data-refresh-tenants className="border border-solid border-view-border">
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
           </button>
         </div>
@@ -2979,9 +2760,9 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
       {/* Main Table with Interactive Column Resizing (Lead Data Pattern) */}
       <div data-admin-list>
         <div data-admin-scroll role="region" aria-label="Tenant telephony" tabIndex={0}>
-          <table data-column-resize-managed="true" style={{ width: '100%', minWidth: `${getTotalTableWidth()}px`, borderCollapse: 'collapse', tableLayout: 'fixed' }}>
+          <table data-column-resize-managed="true" className="w-full table-fixed border-collapse" style={{ minWidth: `${getTotalTableWidth()}px` }}>
             <thead style={stickyHeader}>
-              <tr style={{ fontSize:'0.76rem', textTransform:'uppercase', color:'var(--spc-view-muted)', letterSpacing:'0.05em' }}>
+              <tr className="text-[0.76rem] uppercase tracking-[0.05em] text-view-muted">
                 {[
                   { key: 'tenant', label: 'Tenant / Workspace', width: colWidths.tenant || 200 },
                   { key: 'status', label: 'Status', width: colWidths.status || 100 },
@@ -2996,18 +2777,15 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
                 ].map(col => (
                   <th
                     key={col.key}
+                    className="box-border px-[10px] py-[8px] text-left font-bold"
                     style={{
                       width: col.key === 'actions' ? undefined : col.width,
-                    minWidth: CALL_ADMIN_TELEPHONY_MIN_COL_WIDTHS[col.key],
-                      padding:'8px 10px',
-                      textAlign: 'left',
-                      fontWeight: 700,
-                      ...stickyHeader,
-                      boxSizing: 'border-box'
+                      minWidth: CALL_ADMIN_TELEPHONY_MIN_COL_WIDTHS[col.key],
+                      ...stickyHeader
                     }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                      <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>{col.label}</span>
+                    <div className="flex items-center justify-between pr-2">
+                      <span className="whitespace-normal break-words leading-[1.25]">{col.label}</span>
                     </div>
                     {col.key !== 'actions' && <ColumnResizer
                       colKey={col.key}
@@ -3022,7 +2800,7 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
             <tbody>
               {filteredTenants.length === 0 ? (
                 <tr>
-                  <td colSpan={10} style={{ padding:'8px 10px', textAlign:'center', color:'var(--spc-view-muted)' }}>
+                  <td colSpan={10} className="px-[10px] py-[8px] text-center text-view-muted">
                     No tenants found matching criteria.
                   </td>
                 </tr>
@@ -3036,161 +2814,144 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
                   return (
                     <tr
                       key={t.id || idx}
-                      style={{
-                        borderBottom:'1px solid var(--spc-view-border)',
-                        background: idx % 2 === 0 ? 'var(--spc-view-surface)' : 'var(--spc-view-canvas)',
-                        transition:'background 0.15s'
-                      }}
+                      className={`border-0 border-b border-solid border-view-border transition-colors duration-150 ${idx % 2 === 0 ? 'bg-view-surface' : 'bg-view-canvas'}`}
                     >
                       {/* Tenant Name & Code */}
-                      <td style={{ padding:'8px 10px', boxSizing:'border-box', verticalAlign:'top' }}>
-                        <div style={{ fontWeight:700, color:'var(--spc-view-text)', fontSize:'0.9rem', wordBreak:'break-word' }}>
+                      <td className="box-border px-[10px] py-[8px] align-top">
+                        <div className="break-words text-[0.9rem] font-bold text-view-text">
                           {t.tenant_code}
                         </div>
-                        <div style={{ fontSize:'0.72rem', color:'var(--spc-view-muted)', overflowWrap:'anywhere', marginTop:'0.2rem' }}>
+                        <div className="mt-[0.2rem] text-[0.72rem] text-view-muted [overflow-wrap:anywhere]">
                           {t.name}
                         </div>
                         {t.primary_contact_email && (
-                          <div style={{ fontSize:'0.74rem', color:'var(--spc-view-muted)', overflowWrap:'anywhere', marginTop:'0.2rem' }}>
+                          <div className="mt-[0.2rem] text-[0.74rem] text-view-muted [overflow-wrap:anywhere]">
                             {t.primary_contact_email}
                           </div>
                         )}
                       </td>
 
                       {/* Status */}
-                      <td style={{ padding:'8px 10px', boxSizing:'border-box', verticalAlign:'top' }}>
-                        <span style={{
-                          display:'inline-block', padding:'0.2rem 0.55rem', borderRadius:'6px',
-                          fontSize:'0.72rem', fontWeight:700,
-                          background: t.status === 'ACTIVE' ? 'var(--spc-view-success-bg)' : 'var(--spc-view-warning-bg)',
-                          color: t.status === 'ACTIVE' ? 'var(--spc-view-success)' : 'var(--spc-view-warning)'
-                        }}>
+                      <td className="box-border px-[10px] py-[8px] align-top">
+                        <span className={`inline-block rounded-md px-[0.55rem] py-[0.2rem] text-[0.72rem] font-bold ${
+                          t.status === 'ACTIVE'
+                            ? 'bg-[var(--spc-view-success-bg)] text-[var(--spc-view-success)]'
+                            : 'bg-[var(--spc-view-warning-bg)] text-[var(--spc-view-warning)]'
+                        }`}>
                           {t.status || 'ACTIVE'}
                         </span>
                       </td>
 
                       {/* Mode */}
-                      <td style={{ padding:'8px 10px', boxSizing:'border-box', verticalAlign:'top' }}>
-                        <span style={{
-                          display:'inline-flex', alignItems:'center', gap:'0.3rem',
-                          padding:'0.25rem 0.6rem', borderRadius:'6px',
-                          fontSize:'0.74rem', fontWeight:700,
-                          background: isByoc ? 'var(--spc-view-violet-bg)' : 'var(--spc-view-info-bg)',
-                          color: isByoc ? 'var(--spc-view-violet)' : 'var(--spc-view-info)',
-                          border: isByoc ? '1px solid #d8b4fe' : '1px solid var(--spc-view-info-border)'
-                        }}>
+                      <td className="box-border px-[10px] py-[8px] align-top">
+                        <span className={`inline-flex items-center gap-[0.3rem] rounded-md border border-solid px-[0.6rem] py-1 text-[0.74rem] font-bold ${
+                          isByoc
+                            ? 'border-[var(--spc-view-violet-border,#d8b4fe)] bg-[var(--spc-view-violet-bg)] text-[var(--spc-view-violet)]'
+                            : 'border-[var(--spc-view-info-border)] bg-[var(--spc-view-info-bg)] text-[var(--spc-view-info)]'
+                        }`}>
                           {isByoc ? <KeyRound size={12} /> : <Cpu size={12} />}
                           {isByoc ? 'Client BYOC' : 'Managed'}
                         </span>
                       </td>
 
                       {/* Plivo Wallet Balance */}
-                      <td style={{ padding:'8px 10px', boxSizing:'border-box', verticalAlign:'top' }}>
+                      <td className="box-border px-[10px] py-[8px] align-top">
                         {t.wallet ? (
-                          <div style={{ display:'flex', flexDirection:'column', gap:'0.2rem' }}>
-                            <span style={{
-                              display:'inline-flex', alignItems:'center', gap:'0.35rem',
-                              padding:'0.25rem 0.6rem', borderRadius:'6px',
-                              fontSize:'0.76rem', fontWeight:800, whiteSpace:'nowrap',
-                              background: t.wallet.cash_credits > 10 ? 'var(--spc-view-success-bg)' : (t.wallet.cash_credits > 2 ? 'var(--spc-view-warning-bg)' : 'var(--spc-view-danger-bg)'),
-                              color: t.wallet.cash_credits > 10 ? 'var(--spc-view-success)' : (t.wallet.cash_credits > 2 ? 'var(--spc-view-warning)' : 'var(--spc-view-danger)'),
-                              border: t.wallet.cash_credits > 10 ? '1px solid var(--spc-view-success-border)' : (t.wallet.cash_credits > 2 ? '1px solid var(--spc-view-warning-border)' : '1px solid var(--spc-view-danger-border)')
-                            }}>
+                          <div className="flex flex-col gap-[0.2rem]">
+                            <span className={`inline-flex items-center gap-[0.35rem] whitespace-nowrap rounded-md border border-solid px-[0.6rem] py-1 text-[0.76rem] font-extrabold tabular-nums ${
+                              t.wallet.cash_credits > 10
+                                ? 'border-[var(--spc-view-success-border)] bg-[var(--spc-view-success-bg)] text-[var(--spc-view-success)]'
+                                : (t.wallet.cash_credits > 2
+                                  ? 'border-[var(--spc-view-warning-border)] bg-[var(--spc-view-warning-bg)] text-[var(--spc-view-warning)]'
+                                  : 'border-[var(--spc-view-danger-border)] bg-[var(--spc-view-danger-bg)] text-[var(--spc-view-danger)]')
+                            }`}>
                               💰 {t.wallet.formatted_credits || `₹${(t.wallet.cash_credits * 80).toFixed(2)} ($${t.wallet.cash_credits.toFixed(2)})`}
                             </span>
                             {t.wallet.cash_credits <= 2 && (
-                              <span style={{ fontSize:'0.68rem', color:'var(--spc-view-danger)', fontWeight:600 }}>
+                              <span className="text-[0.68rem] font-semibold text-[var(--spc-view-danger)]">
                                 ⚠️ Low Balance
                               </span>
                             )}
                           </div>
                         ) : (
-                          <span style={{ fontSize:'0.75rem', color:'var(--spc-view-muted)', fontStyle:'italic' }}>
+                          <span className="text-[0.75rem] italic text-view-muted">
                             {isByoc ? 'Check credentials' : 'Platform Wallet'}
                           </span>
                         )}
                       </td>
 
                       {/* Plivo Auth ID */}
-                      <td style={{ padding:'8px 10px', boxSizing:'border-box', verticalAlign:'top' }}>
+                      <td className="box-border px-[10px] py-[8px] align-top">
                         {t.plivoAuthId ? (
-                          <div style={{ fontFamily:'monospace', fontSize:'0.78rem', color:'var(--spc-view-text)', wordBreak:'break-all', background:'var(--spc-view-raised)', padding:'0.2rem 0.45rem', borderRadius:'4px' }}>
+                          <div className="break-all rounded bg-view-raised px-[0.45rem] py-[0.2rem] font-mono text-[0.78rem] text-view-text">
                             {t.plivoAuthId}
                           </div>
                         ) : (
-                          <span style={{ fontSize:'0.75rem', color:'var(--spc-view-muted)', fontStyle:'italic' }}>
+                          <span className="text-[0.75rem] italic text-view-muted">
                             {isByoc ? 'Not configured' : 'Default Platform Gateway'}
                           </span>
                         )}
                       </td>
 
                       {/* Auth Token (Masked) */}
-                      <td style={{ padding:'8px 10px', boxSizing:'border-box', verticalAlign:'top' }}>
+                      <td className="box-border px-[10px] py-[8px] align-top">
                         {t.hasCustomToken || t.plivoAuthToken ? (
-                          <span style={{ fontFamily:'monospace', fontSize:'0.8rem', color:'var(--spc-view-success)', fontWeight:700 }}>
+                          <span className="font-mono text-[0.8rem] font-bold text-[var(--spc-view-success)]">
                             ••••••••••••
                           </span>
                         ) : (
-                          <span style={{ fontSize:'0.75rem', color:'var(--spc-view-muted)' }}>
+                          <span className="text-[0.75rem] text-view-muted">
                             {isByoc ? 'None' : 'Managed'}
                           </span>
                         )}
                       </td>
 
                       {/* Caller ID */}
-                      <td style={{ padding:'8px 10px', boxSizing:'border-box', verticalAlign:'top' }}>
-                        <div style={{ fontSize:'0.82rem', fontWeight:600, color:'var(--spc-view-text)' }}>
+                      <td className="box-border px-[10px] py-[8px] align-top">
+                        <div className="text-[0.82rem] font-semibold text-view-text tabular-nums">
                           {t.callerId || process.env.PLIVO_FROM_NUMBER || '+918035340622'}
                         </div>
                       </td>
 
                       {/* Default Forward */}
-                      <td style={{ padding:'8px 10px', boxSizing:'border-box', verticalAlign:'top' }}>
+                      <td className="box-border px-[10px] py-[8px] align-top">
                         {t.defaultForward ? (
-                          <div style={{ fontSize:'0.82rem', fontWeight:600, color:'var(--spc-view-info)' }}>
+                          <div className="text-[0.82rem] font-semibold text-[var(--spc-view-info)] tabular-nums">
                             {t.defaultForward}
                           </div>
                         ) : (
-                          <span style={{ fontSize:'0.75rem', color:'var(--spc-view-muted)', fontStyle:'italic' }}>
+                          <span className="text-[0.75rem] italic text-view-muted">
                             Not configured
                           </span>
                         )}
                       </td>
 
                       {/* Calling Seats Quota */}
-                      <td style={{ padding:'8px 10px', boxSizing:'border-box', verticalAlign:'top' }}>
-                        <div style={{ display:'flex', flexDirection:'column', gap:'0.3rem' }}>
-                          <span style={{
-                            display:'inline-flex', alignItems:'center', gap:'0.35rem',
-                            padding:'0.2rem 0.55rem', borderRadius:'6px',
-                            fontSize:'0.75rem', fontWeight:700,
-                            background: isQuotaFull ? 'var(--spc-view-danger-bg)' : 'var(--spc-view-info-bg)',
-                            color: isQuotaFull ? 'var(--spc-view-danger)' : 'var(--spc-view-info)'
-                          }}>
+                      <td className="box-border px-[10px] py-[8px] align-top">
+                        <div className="flex flex-col gap-[0.3rem]">
+                          <span className={`inline-flex items-center gap-[0.35rem] rounded-md px-[0.55rem] py-[0.2rem] text-[0.75rem] font-bold tabular-nums ${
+                            isQuotaFull
+                              ? 'bg-[var(--spc-view-danger-bg)] text-[var(--spc-view-danger)]'
+                              : 'bg-[var(--spc-view-info-bg)] text-[var(--spc-view-info)]'
+                          }`}>
                             <Users size={12} />
                             {seatsUsed} / {seatsTotal} Seats
                           </span>
-                          <div style={{ width:'100%', height:'4px', background:'var(--spc-view-raised)', borderRadius:'2px', overflow:'hidden' }}>
-                            <div style={{
-                              width: `${Math.min(100, Math.round((seatsUsed / seatsTotal) * 100))}%`,
-                              height:'100%',
-                              background: isQuotaFull ? 'var(--spc-view-danger-fill)' : 'var(--spc-view-action)'
-                            }} />
+                          <div className="h-[4px] w-full overflow-hidden rounded-[2px] bg-view-raised">
+                            <div
+                              className={`h-full ${isQuotaFull ? 'bg-[var(--spc-view-danger-fill)]' : 'bg-[var(--spc-view-action,var(--accent-color))]'}`}
+                              style={{ width: `${Math.min(100, Math.round((seatsUsed / seatsTotal) * 100))}%` }}
+                            />
                           </div>
                         </div>
                       </td>
 
                       {/* Actions */}
-                      <td style={{ padding:'8px 10px', boxSizing:'border-box', verticalAlign:'top' }}>
-                        <div style={{ display:'flex', gap:'0.4rem', flexWrap:'wrap' }}>
+                      <td className="box-border px-[10px] py-[8px] align-top">
+                        <div className="flex flex-wrap gap-[0.4rem]">
                           <button
                             onClick={() => handleOpenEdit(t)}
-                            style={{
-                              display:'inline-flex', alignItems:'center', gap:'0.25rem',
-                              padding:'0.35rem 0.65rem', borderRadius:'6px',
-                              background:'var(--spc-view-action)', color:'white', border:'none',
-                              fontSize:'0.75rem', fontWeight:700, cursor:'pointer'
-                            }}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-md border-0 bg-[var(--spc-view-action,var(--accent-color))] px-[0.65rem] py-[0.35rem] text-[0.75rem] font-bold text-[var(--crm-theme-on-accent,#ffffff)] hover:bg-[var(--spc-view-action-hover,var(--accent-hover))]"
                             title="Edit Telephony Settings & Seat Limits"
                           >
                             <Edit2 size={12} /> Edit
@@ -3198,12 +2959,7 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
                           <button
                             onClick={() => handleTestConnection(t.plivoAuthId, t.plivoAuthToken, t)}
                             disabled={testingTenantId === t.id}
-                            style={{
-                              display:'inline-flex', alignItems:'center', gap:'0.25rem',
-                              padding:'0.35rem 0.65rem', borderRadius:'6px',
-                              background:'var(--spc-view-raised)', color:'var(--spc-view-text)', border:'1px solid var(--spc-view-border)',
-                              fontSize:'0.75rem', fontWeight:600, cursor:'pointer'
-                            }}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-solid border-view-border bg-view-raised px-[0.65rem] py-[0.35rem] text-[0.75rem] font-semibold text-view-text hover:bg-view-canvas disabled:cursor-not-allowed disabled:opacity-60"
                             title="Test Plivo Connection Live"
                           >
                             {testingTenantId === t.id ? (
@@ -3227,80 +2983,67 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
 
       {/* Edit Tenant Telephony Modal */}
       {editingTenant && (
-        <div style={{
-          position:'fixed', top:0, left:0, right:0, bottom:0,
-          background:'rgba(15, 23, 42, 0.65)', backdropFilter:'blur(4px)',
-          display:'flex', alignItems:'center', justifyContent:'center',
-          zIndex:9999, padding:'1rem'
-        }}>
-          <div style={{
-            background:'var(--spc-view-surface)', borderRadius:'14px', maxWidth:'620px', width:'100%',
-            maxHeight:'90vh', overflowY:'auto', boxShadow:'0 20px 25px -5px rgba(0,0,0,0.2)',
-            border:'1px solid var(--spc-view-border)', display:'flex', flexDirection:'column'
-          }}>
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-[rgba(15,23,42,0.65)] p-4 backdrop-blur-[4px]">
+          <div className="flex max-h-[90vh] w-full max-w-[620px] flex-col overflow-y-auto rounded-[14px] border border-solid border-view-border bg-view-surface shadow-[0_20px_25px_-5px_rgba(0,0,0,0.2)]">
             {/* Modal Header */}
-            <div style={{ padding:'1.25rem 1.5rem', borderBottom:'1px solid var(--spc-view-border)', display:'flex', justifyContent:'space-between', alignItems:'center' }}>
+            <div className="flex items-center justify-between border-0 border-b border-solid border-view-border px-6 py-5">
               <div>
-                <h3 style={{ margin:0, fontSize:'1.1rem', fontWeight:800, color:'var(--spc-view-text)', display:'flex', alignItems:'center', gap:'0.5rem' }}>
+                <h3 className="m-0 flex items-center gap-2 text-[1.1rem] font-extrabold text-view-text">
                   <Globe size={18} color="#2563eb" /> Edit Telephony &amp; Seats
                 </h3>
-                <p style={{ margin:'0.25rem 0 0 0', fontSize:'0.82rem', color:'var(--spc-view-muted)' }}>
+                <p className="m-0 mt-1 text-[0.82rem] text-view-muted">
                   {editingTenant.name} ({editingTenant.tenant_code})
                 </p>
               </div>
               <button
                 onClick={() => setEditingTenant(null)}
-                style={{ background:'transparent', border:'none', cursor:'pointer', color:'var(--spc-view-muted)', padding:'0.25rem' }}
+                className="cursor-pointer border-0 bg-transparent p-1 text-view-muted hover:text-view-text"
               >
                 <X size={20} />
               </button>
             </div>
 
             {/* Modal Form */}
-            <form onSubmit={handleSaveEdit} style={{ padding:'1.5rem', display:'flex', flexDirection:'column', gap:'1.25rem' }}>
+            <form onSubmit={handleSaveEdit} className="flex flex-col gap-5 p-6">
               {/* Plivo Live Wallet Credits Banner */}
-              <div style={{
-                padding:'0.85rem 1rem', background:'var(--spc-view-success-bg)', borderRadius:'8px', border:'1px solid var(--spc-view-success-border)',
-                display:'flex', justifyContent:'space-between', alignItems:'center'
-              }}>
-                <div style={{ display:'flex', alignItems:'center', gap:'0.6rem' }}>
-                  <span style={{ fontSize:'1.3rem' }}>💰</span>
+              <div className="flex items-center justify-between rounded-lg border border-solid border-[var(--spc-view-success-border)] bg-[var(--spc-view-success-bg)] px-4 py-[0.85rem]">
+                <div className="flex items-center gap-[0.6rem]">
+                  <span className="text-[1.3rem]">💰</span>
                   <div>
-                    <div style={{ fontSize:'0.72rem', color:'var(--spc-view-success)', fontWeight:700, textTransform:'uppercase' }}>Live Plivo Wallet Balance</div>
-                    <div style={{ fontSize:'1.15rem', fontWeight:800, color:'var(--spc-view-success)' }}>
+                    <div className="text-[0.72rem] font-bold uppercase text-[var(--spc-view-success)]">Live Plivo Wallet Balance</div>
+                    <div className="text-[1.15rem] font-extrabold text-[var(--spc-view-success)] tabular-nums">
                       {editingTenant.wallet?.formatted_credits || (editingTenant.wallet?.cash_credits !== undefined ? `₹${(editingTenant.wallet.cash_credits * 80).toFixed(2)} ($${editingTenant.wallet.cash_credits.toFixed(2)})` : '$0.00')}
                     </div>
                   </div>
                 </div>
-                <div style={{ fontSize:'0.75rem', color:'var(--spc-view-success)', textAlign:'right' }}>
+                <div className="text-right text-[0.75rem] text-[var(--spc-view-success)]">
                   Account: <strong>{editingTenant.wallet?.account_name || editingTenant.name}</strong>
                 </div>
               </div>
               {editSuccessMsg && (
-                <div style={{ padding:'0.75rem 1rem', background:'var(--spc-view-success-bg)', border:'1px solid var(--spc-view-success-border)', borderRadius:'8px', color:'var(--spc-view-success)', fontSize:'0.85rem', fontWeight:600, display:'flex', alignItems:'center', gap:'0.4rem' }}>
+                <div className="flex items-center gap-[0.4rem] rounded-lg border border-solid border-[var(--spc-view-success-border)] bg-[var(--spc-view-success-bg)] px-4 py-3 text-[0.85rem] font-semibold text-[var(--spc-view-success)]">
                   <CheckCircle size={16} /> {editSuccessMsg}
                 </div>
               )}
               {editErrorMsg && (
-                <div style={{ padding:'0.75rem 1rem', background:'var(--spc-view-danger-bg)', border:'1px solid var(--spc-view-danger-border)', borderRadius:'8px', color:'var(--spc-view-danger)', fontSize:'0.85rem', fontWeight:600, display:'flex', alignItems:'center', gap:'0.4rem' }}>
+                <div className="flex items-center gap-[0.4rem] rounded-lg border border-solid border-[var(--spc-view-danger-border)] bg-[var(--spc-view-danger-bg)] px-4 py-3 text-[0.85rem] font-semibold text-[var(--spc-view-danger)]">
                   <AlertCircle size={16} /> {editErrorMsg}
                 </div>
               )}
 
               {/* Mode Selection */}
               <div>
-                <label style={{ display:'block', fontSize:'0.82rem', fontWeight:700, color:'var(--spc-view-text)', marginBottom:'0.5rem' }}>
+                <label className="mb-2 block text-[0.82rem] font-bold text-view-text">
                   Telephony Connection Mode
                 </label>
-                <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'0.75rem' }}>
+                <div className="grid grid-cols-2 gap-3">
                   <label
                     onClick={() => setEditForm(p => ({ ...p, telephonyMode: 'managed' }))}
-                    style={{
-                      padding:'0.85rem', borderRadius:'8px', cursor:'pointer',
-                      border: editForm.telephonyMode === 'managed' ? '2px solid var(--spc-view-info-border)' : '1px solid var(--spc-view-border)',
-                      background: editForm.telephonyMode === 'managed' ? 'var(--spc-view-info-bg)' : 'var(--spc-view-canvas)',
-                      display:'flex', alignItems:'flex-start', gap:'0.5rem'
-                    }}
+                    className={`flex cursor-pointer items-start gap-2 rounded-lg border-solid p-[0.85rem] ${
+                      editForm.telephonyMode === 'managed'
+                        ? 'border-2 border-[var(--spc-view-info-border)] bg-[var(--spc-view-info-bg)]'
+                        : 'border border-view-border bg-view-canvas hover:bg-view-surface'
+                    }`}
                   >
                     <input
                       type="radio"
@@ -3308,22 +3051,21 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
                       value="managed"
                       checked={editForm.telephonyMode === 'managed'}
                       onChange={() => setEditForm(p => ({ ...p, telephonyMode: 'managed' }))}
-                      style={{ marginTop:'0.2rem', accentColor:'#2563eb' }}
+                      className="mt-[0.2rem] border-0 accent-[#2563eb]"
                     />
                     <div>
-                      <div style={{ fontWeight:700, fontSize:'0.85rem', color:'var(--spc-view-text)' }}>Managed Platform</div>
-                      <div style={{ fontSize:'0.74rem', color:'var(--spc-view-muted)', marginTop:'0.15rem' }}>Shared CRM Plivo Gateway</div>
+                      <div className="text-[0.85rem] font-bold text-view-text">Managed Platform</div>
+                      <div className="mt-[0.15rem] text-[0.74rem] text-view-muted">Shared CRM Plivo Gateway</div>
                     </div>
                   </label>
 
                   <label
                     onClick={() => setEditForm(p => ({ ...p, telephonyMode: 'byoc' }))}
-                    style={{
-                      padding:'0.85rem', borderRadius:'8px', cursor:'pointer',
-                      border: editForm.telephonyMode === 'byoc' ? '2px solid var(--spc-view-info-border)' : '1px solid var(--spc-view-border)',
-                      background: editForm.telephonyMode === 'byoc' ? 'var(--spc-view-info-bg)' : 'var(--spc-view-canvas)',
-                      display:'flex', alignItems:'flex-start', gap:'0.5rem'
-                    }}
+                    className={`flex cursor-pointer items-start gap-2 rounded-lg border-solid p-[0.85rem] ${
+                      editForm.telephonyMode === 'byoc'
+                        ? 'border-2 border-[var(--spc-view-info-border)] bg-[var(--spc-view-info-bg)]'
+                        : 'border border-view-border bg-view-canvas hover:bg-view-surface'
+                    }`}
                   >
                     <input
                       type="radio"
@@ -3331,11 +3073,11 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
                       value="byoc"
                       checked={editForm.telephonyMode === 'byoc'}
                       onChange={() => setEditForm(p => ({ ...p, telephonyMode: 'byoc' }))}
-                      style={{ marginTop:'0.2rem', accentColor:'#2563eb' }}
+                      className="mt-[0.2rem] border-0 accent-[#2563eb]"
                     />
                     <div>
-                      <div style={{ fontWeight:700, fontSize:'0.85rem', color:'var(--spc-view-text)' }}>Client BYOC</div>
-                      <div style={{ fontSize:'0.74rem', color:'var(--spc-view-muted)', marginTop:'0.15rem' }}>Direct Tenant Plivo Account</div>
+                      <div className="text-[0.85rem] font-bold text-view-text">Client BYOC</div>
+                      <div className="mt-[0.15rem] text-[0.74rem] text-view-muted">Direct Tenant Plivo Account</div>
                     </div>
                   </label>
                 </div>
@@ -3343,7 +3085,7 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
 
               {/* Plivo Auth ID */}
               <div>
-                <label style={{ display:'block', fontSize:'0.82rem', fontWeight:700, color:'var(--spc-view-text)', marginBottom:'0.35rem' }}>
+                <label className="mb-[0.35rem] block text-[0.82rem] font-bold text-view-text">
                   Plivo Authentication ID (Auth ID)
                 </label>
                 <input
@@ -3351,23 +3093,20 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
                   placeholder={editForm.telephonyMode === 'byoc' ? 'e.g. MAMZIZNJAZ...' : 'Optional (leave blank for platform default)'}
                   value={editForm.plivoAuthId}
                   onChange={e => setEditForm(p => ({ ...p, plivoAuthId: e.target.value }))}
-                  style={{
-                    width:'100%', padding:'0.6rem 0.85rem', borderRadius:'8px',
-                    border:'1px solid var(--spc-view-border)', fontSize:'0.88rem', fontFamily:'monospace', background:'var(--spc-view-canvas)'
-                  }}
+                  className="box-border w-full rounded-lg border border-solid border-view-border bg-view-canvas px-[0.85rem] py-[0.6rem] font-mono text-[0.88rem] text-view-text"
                 />
               </div>
 
               {/* Plivo Auth Token */}
               <div>
-                <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:'0.35rem' }}>
-                  <label style={{ fontSize:'0.82rem', fontWeight:700, color:'var(--spc-view-text)' }}>
+                <div className="mb-[0.35rem] flex items-center justify-between">
+                  <label className="text-[0.82rem] font-bold text-view-text">
                     Plivo Authentication Token
                   </label>
                   <button
                     type="button"
                     onClick={() => setShowEditToken(p => !p)}
-                    style={{ background:'transparent', border:'none', color:'var(--spc-view-info)', fontSize:'0.75rem', fontWeight:600, cursor:'pointer', display:'flex', alignItems:'center', gap:'0.25rem' }}
+                    className="flex cursor-pointer items-center gap-1 border-0 bg-transparent text-[0.75rem] font-semibold text-[var(--spc-view-info)] hover:underline"
                   >
                     {showEditToken ? <EyeOff size={14} /> : <Eye size={14} />}
                     {showEditToken ? 'Hide Token' : 'Show Token'}
@@ -3378,17 +3117,14 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
                   placeholder={editingTenant.hasCustomToken ? '•••••••••••••••• (Leave blank to keep existing)' : 'Enter Plivo Auth Token'}
                   value={editForm.plivoAuthToken}
                   onChange={e => setEditForm(p => ({ ...p, plivoAuthToken: e.target.value }))}
-                  style={{
-                    width:'100%', padding:'0.6rem 0.85rem', borderRadius:'8px',
-                    border:'1px solid var(--spc-view-border)', fontSize:'0.88rem', fontFamily:'monospace', background:'var(--spc-view-canvas)'
-                  }}
+                  className="box-border w-full rounded-lg border border-solid border-view-border bg-view-canvas px-[0.85rem] py-[0.6rem] font-mono text-[0.88rem] text-view-text"
                 />
               </div>
 
               {/* Caller ID & Default Forward */}
-              <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'0.75rem' }}>
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label style={{ display:'block', fontSize:'0.82rem', fontWeight:700, color:'var(--spc-view-text)', marginBottom:'0.35rem' }}>
+                  <label className="mb-[0.35rem] block text-[0.82rem] font-bold text-view-text">
                     Outgoing Caller ID (From)
                   </label>
                   <input
@@ -3396,14 +3132,11 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
                     placeholder="e.g. +918035340622"
                     value={editForm.callerId}
                     onChange={e => setEditForm(p => ({ ...p, callerId: e.target.value }))}
-                    style={{
-                      width:'100%', padding:'0.6rem 0.85rem', borderRadius:'8px',
-                      border:'1px solid var(--spc-view-border)', fontSize:'0.88rem', background:'var(--spc-view-canvas)'
-                    }}
+                    className="box-border w-full rounded-lg border border-solid border-view-border bg-view-canvas px-[0.85rem] py-[0.6rem] text-[0.88rem] text-view-text tabular-nums"
                   />
                 </div>
                 <div>
-                  <label style={{ display:'block', fontSize:'0.82rem', fontWeight:700, color:'var(--spc-view-text)', marginBottom:'0.35rem' }}>
+                  <label className="mb-[0.35rem] block text-[0.82rem] font-bold text-view-text">
                     Default Forward Number
                   </label>
                   <input
@@ -3411,76 +3144,55 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
                     placeholder="e.g. +919876543210"
                     value={editForm.defaultForward}
                     onChange={e => setEditForm(p => ({ ...p, defaultForward: e.target.value }))}
-                    style={{
-                      width:'100%', padding:'0.6rem 0.85rem', borderRadius:'8px',
-                      border:'1px solid var(--spc-view-border)', fontSize:'0.88rem', background:'var(--spc-view-canvas)'
-                    }}
+                    className="box-border w-full rounded-lg border border-solid border-view-border bg-view-canvas px-[0.85rem] py-[0.6rem] text-[0.88rem] text-view-text tabular-nums"
                   />
                 </div>
               </div>
 
               {/* Calling Seats Limit */}
               <div>
-                <label style={{ display:'block', fontSize:'0.82rem', fontWeight:700, color:'var(--spc-view-text)', marginBottom:'0.35rem' }}>
+                <label className="mb-[0.35rem] block text-[0.82rem] font-bold text-view-text">
                   Assigned Calling Seats Limit (Max Cloud Endpoints)
                 </label>
-                <div style={{ display:'flex', alignItems:'center', gap:'1rem' }}>
+                <div className="flex items-center gap-4">
                   <input
                     type="number"
                     min="1"
                     max="1000"
                     value={editForm.callingSeatLimit}
                     onChange={e => setEditForm(p => ({ ...p, callingSeatLimit: Math.max(1, parseInt(e.target.value, 10) || 1) }))}
-                    style={{
-                      width:'120px', padding:'0.6rem 0.85rem', borderRadius:'8px',
-                      border:'1px solid var(--spc-view-border)', fontSize:'1rem', fontWeight:700, textAlign:'center', background:'var(--spc-view-canvas)'
-                    }}
+                    className="box-border w-[120px] rounded-lg border border-solid border-view-border bg-view-canvas px-[0.85rem] py-[0.6rem] text-center text-[1rem] font-bold text-view-text tabular-nums"
                   />
-                  <span style={{ fontSize:'0.8rem', color:'var(--spc-view-muted)' }}>
+                  <span className="text-[0.8rem] text-view-muted">
                     This controls the maximum SIP endpoints the tenant can create and concurrent callers allowed.
                   </span>
                 </div>
               </div>
 
               {/* Modal Action Buttons */}
-              <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', paddingTop:'1rem', borderTop:'1px solid var(--spc-view-border)', marginTop:'0.5rem' }}>
+              <div className="mt-2 flex items-center justify-between border-0 border-t border-solid border-view-border pt-4">
                 <button
                   type="button"
                   onClick={() => handleTestConnection(editForm.plivoAuthId, editForm.plivoAuthToken, editingTenant)}
                   disabled={testingTenantId === 'modal'}
-                  style={{
-                    display:'inline-flex', alignItems:'center', gap:'0.4rem',
-                    padding:'0.6rem 1rem', borderRadius:'8px',
-                    border:'1px solid var(--spc-view-border)', background:'var(--spc-view-canvas)',
-                    color:'var(--spc-view-text)', fontWeight:600, fontSize:'0.85rem', cursor:'pointer'
-                  }}
+                  className="inline-flex cursor-pointer items-center gap-[0.4rem] rounded-lg border border-solid border-view-border bg-view-canvas px-4 py-[0.6rem] text-[0.85rem] font-semibold text-view-text hover:bg-view-raised disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {testingTenantId === 'modal' ? <Loader2 size={15} className="animate-spin" /> : <Key size={15} />}
                   Test Connection
                 </button>
 
-                <div style={{ display:'flex', gap:'0.75rem' }}>
+                <div className="flex gap-3">
                   <button
                     type="button"
                     onClick={() => setEditingTenant(null)}
-                    style={{
-                      padding:'0.6rem 1.25rem', borderRadius:'8px',
-                      border:'1px solid var(--spc-view-border)', background:'var(--spc-view-surface)',
-                      color:'var(--spc-view-muted)', fontWeight:600, fontSize:'0.85rem', cursor:'pointer'
-                    }}
+                    className="cursor-pointer rounded-lg border border-solid border-view-border bg-view-surface px-5 py-[0.6rem] text-[0.85rem] font-semibold text-view-muted hover:bg-view-canvas"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={editSaving}
-                    style={{
-                      display:'inline-flex', alignItems:'center', gap:'0.4rem',
-                      padding:'0.6rem 1.4rem', borderRadius:'8px', border:'none',
-                      background:'var(--spc-view-action)', color:'white', fontWeight:700, fontSize:'0.85rem',
-                      cursor:'pointer', opacity: editSaving ? 0.7 : 1,
-                      boxShadow:'0 2px 4px rgba(37,99,235,0.2)'
-                    }}
+                    className={`inline-flex cursor-pointer items-center gap-[0.4rem] rounded-lg border-0 bg-[var(--spc-view-action,var(--accent-color))] px-[1.4rem] py-[0.6rem] text-[0.85rem] font-bold text-[var(--crm-theme-on-accent,#ffffff)] shadow-[0_2px_4px_rgba(37,99,235,0.2)] hover:bg-[var(--spc-view-action-hover,var(--accent-hover))] ${editSaving ? 'opacity-70' : 'opacity-100'}`}
                   >
                     {editSaving ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
                     {editSaving ? 'Saving...' : 'Save Settings'}
@@ -3503,33 +3215,27 @@ function TabTelephonyGateway({ userCompany = '', tenantId = null, onRefresh = nu
     <div data-admin-stack="gateway">
       {isMasterAdmin && (
         <div data-admin-bar>
-          <h2><ShieldCheck size={17} /> Master admin</h2>
-          <div style={{ display:'flex', flexWrap:'wrap', gap:'0.5rem' }}>
+          <h2 className="m-0"><ShieldCheck size={17} /> Master admin</h2>
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => setViewMode('all_tenants')}
-              style={{
-                display:'flex', alignItems:'center', gap:'0.4rem',
-                padding:'0.45rem 0.95rem', borderRadius:'7px',
-                border: viewMode === 'all_tenants' ? '2px solid var(--spc-view-info-border)' : '1px solid var(--spc-view-border)',
-                background: viewMode === 'all_tenants' ? 'var(--spc-view-info-bg)' : 'var(--spc-view-surface)',
-                color: viewMode === 'all_tenants' ? 'var(--spc-view-info)' : 'var(--spc-view-muted)',
-                fontWeight: viewMode === 'all_tenants' ? 700 : 500, fontSize:'0.82rem', cursor:'pointer'
-              }}
+              className={`flex cursor-pointer items-center gap-[0.4rem] rounded-[7px] border-solid px-[0.95rem] py-[0.45rem] text-[0.82rem] ${
+                viewMode === 'all_tenants'
+                  ? 'border-2 border-[var(--spc-view-info-border)] bg-[var(--spc-view-info-bg)] font-bold text-[var(--spc-view-info)]'
+                  : 'border border-view-border bg-view-surface font-medium text-view-muted hover:bg-view-canvas'
+              }`}
             >
               <Globe size={14} /> All tenants
             </button>
             <button
               type="button"
               onClick={() => setViewMode('single_workspace')}
-              style={{
-                display:'flex', alignItems:'center', gap:'0.4rem',
-                padding:'0.45rem 0.95rem', borderRadius:'7px',
-                border: viewMode === 'single_workspace' ? '2px solid var(--spc-view-info-border)' : '1px solid var(--spc-view-border)',
-                background: viewMode === 'single_workspace' ? 'var(--spc-view-info-bg)' : 'var(--spc-view-surface)',
-                color: viewMode === 'single_workspace' ? 'var(--spc-view-info)' : 'var(--spc-view-muted)',
-                fontWeight: viewMode === 'single_workspace' ? 700 : 500, fontSize:'0.82rem', cursor:'pointer'
-              }}
+              className={`flex cursor-pointer items-center gap-[0.4rem] rounded-[7px] border-solid px-[0.95rem] py-[0.45rem] text-[0.82rem] ${
+                viewMode === 'single_workspace'
+                  ? 'border-2 border-[var(--spc-view-info-border)] bg-[var(--spc-view-info-bg)] font-bold text-[var(--spc-view-info)]'
+                  : 'border border-view-border bg-view-surface font-medium text-view-muted hover:bg-view-canvas'
+              }`}
             >
               <Building2 size={14} /> Workspace ({userCompany || 'Active'})
             </button>
@@ -3689,24 +3395,18 @@ function TabSettings({ agents = [], userCompany = '', tenantId = null }) {
       {/* Top Banner & Save Action */}
       <div data-admin-bar>
         <div>
-          <h2><PhoneIncoming size={18} /> Inbound routing <span>{settings?.fromNumber || '+918035340622'}</span></h2>
+          <h2 className="m-0"><PhoneIncoming size={18} /> Inbound routing <span>{settings?.fromNumber || '+918035340622'}</span></h2>
         </div>
-        <div style={{ display:'flex', flexWrap:'wrap', alignItems:'center', gap:'0.75rem' }}>
+        <div className="flex flex-wrap items-center gap-3">
           {saveSuccess && (
-            <span style={{ display:'flex', alignItems:'center', gap:'0.35rem', color:'var(--spc-view-success)', fontSize:'0.85rem', fontWeight:600, background:'var(--spc-view-success-bg)', padding:'0.4rem 0.85rem', borderRadius:'6px' }}>
+            <span className="flex items-center gap-[0.35rem] rounded-md bg-[var(--spc-view-success-bg)] px-[0.85rem] py-[0.4rem] text-[0.85rem] font-semibold text-[var(--spc-view-success)]">
               <CheckCircle size={16} /> Settings Saved!
             </span>
           )}
           <button
             onClick={handleSave}
             disabled={saving}
-            style={{
-              display:'flex', alignItems:'center', gap:'0.5rem',
-              padding:'0.6rem 1.4rem', borderRadius:'8px', border:'none',
-              background:'var(--spc-view-action)', color:'white', fontWeight:700, fontSize:'0.88rem',
-              cursor:'pointer', opacity: saving ? 0.7 : 1,
-              boxShadow:'0 2px 4px rgba(37,99,235,0.2)'
-            }}
+            className={`flex cursor-pointer items-center gap-2 rounded-lg border-0 bg-[var(--spc-view-action,var(--accent-color))] px-[1.4rem] py-[0.6rem] text-[0.88rem] font-bold text-[var(--crm-theme-on-accent,#ffffff)] shadow-[0_2px_4px_rgba(37,99,235,0.2)] hover:bg-[var(--spc-view-action-hover,var(--accent-hover))] ${saving ? 'opacity-70' : 'opacity-100'}`}
           >
             {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
             {saving ? 'Saving...' : 'Save Routing Rules'}
@@ -3715,23 +3415,22 @@ function TabSettings({ agents = [], userCompany = '', tenantId = null }) {
       </div>
 
       <div data-routing-grid>
-        
+
         {/* Card 1: Routing Mode / Strategy */}
         <div data-admin-card>
           <div>
-            <h3><Radio size={17} /> Ring strategy</h3>
+            <h3 className="m-0"><Radio size={17} /> Ring strategy</h3>
           </div>
 
-          <div style={{ display:'flex', flexDirection:'column', gap:'0.75rem' }}>
+          <div className="flex flex-col gap-3">
             {/* Option 1: Simultaneous Ring */}
             <label
               onClick={() => setRoutingMode('simultaneous')}
-              style={{
-                display:'flex', alignItems:'flex-start', gap:'10px', padding:'10px 12px',
-                borderRadius:'10px', border: routingMode === 'simultaneous' ? '2px solid var(--spc-view-info-border)' : '1px solid var(--spc-view-border)',
-                background: routingMode === 'simultaneous' ? 'var(--spc-view-info-bg)' : 'var(--spc-view-canvas)',
-                cursor:'pointer', transition:'all 0.15s'
-              }}
+              className={`flex cursor-pointer items-start gap-2.5! rounded-[10px] border-solid px-3 py-[10px] transition-all duration-150 ${
+                routingMode === 'simultaneous'
+                  ? 'border-2 border-[var(--spc-view-info-border)] bg-[var(--spc-view-info-bg)]'
+                  : 'border border-view-border bg-view-canvas hover:bg-view-surface'
+              }`}
             >
               <input
                 type="radio"
@@ -3739,14 +3438,14 @@ function TabSettings({ agents = [], userCompany = '', tenantId = null }) {
                 value="simultaneous"
                 checked={routingMode === 'simultaneous'}
                 onChange={() => setRoutingMode('simultaneous')}
-                style={{ marginTop:'0.2rem', accentColor:'#2563eb' }}
+                className="mt-[0.2rem] border-0 accent-[#2563eb]"
               />
-              <div style={{ flex:1 }}>
-                <div style={{ display:'flex', flexWrap:'wrap', alignItems:'center', gap:'0.5rem' }}>
-                  <span style={{ fontWeight:700, color:'var(--spc-view-text)', fontSize:'0.9rem' }}>Simultaneous ring</span>
-                  <span style={{ fontSize:'0.7rem', fontWeight:700, padding:'0.15rem 0.5rem', background:'var(--spc-view-success-bg)', color:'var(--spc-view-success)', borderRadius:'999px' }}>Recommended</span>
+              <div className="flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[0.9rem] font-bold text-view-text">Simultaneous ring</span>
+                  <span className="rounded-full bg-[var(--spc-view-success-bg)] px-2 py-[0.15rem] text-[0.7rem] font-bold text-[var(--spc-view-success)]">Recommended</span>
                 </div>
-                <div style={{ fontSize:'0.78rem', color:'var(--spc-view-muted)', marginTop:'0.25rem', lineHeight:1.4 }}>
+                <div className="mt-1 text-[0.78rem] leading-[1.4] text-view-muted">
                   Ring all eligible agents. The first to answer takes the call.
                 </div>
               </div>
@@ -3755,12 +3454,11 @@ function TabSettings({ agents = [], userCompany = '', tenantId = null }) {
             {/* Option 2: Round Robin */}
             <label
               onClick={() => setRoutingMode('round_robin')}
-              style={{
-                display:'flex', alignItems:'flex-start', gap:'10px', padding:'10px 12px',
-                borderRadius:'10px', border: routingMode === 'round_robin' ? '2px solid var(--spc-view-info-border)' : '1px solid var(--spc-view-border)',
-                background: routingMode === 'round_robin' ? 'var(--spc-view-info-bg)' : 'var(--spc-view-canvas)',
-                cursor:'pointer', transition:'all 0.15s'
-              }}
+              className={`flex cursor-pointer items-start gap-2.5! rounded-[10px] border-solid px-3 py-[10px] transition-all duration-150 ${
+                routingMode === 'round_robin'
+                  ? 'border-2 border-[var(--spc-view-info-border)] bg-[var(--spc-view-info-bg)]'
+                  : 'border border-view-border bg-view-canvas hover:bg-view-surface'
+              }`}
             >
               <input
                 type="radio"
@@ -3768,11 +3466,11 @@ function TabSettings({ agents = [], userCompany = '', tenantId = null }) {
                 value="round_robin"
                 checked={routingMode === 'round_robin'}
                 onChange={() => setRoutingMode('round_robin')}
-                style={{ marginTop:'0.2rem', accentColor:'#2563eb' }}
+                className="mt-[0.2rem] border-0 accent-[#2563eb]"
               />
-              <div style={{ flex:1 }}>
-                <span style={{ fontWeight:700, color:'var(--spc-view-text)', fontSize:'0.9rem' }}>Round robin</span>
-                <div style={{ fontSize:'0.78rem', color:'var(--spc-view-muted)', marginTop:'0.25rem', lineHeight:1.4 }}>
+              <div className="flex-1">
+                <span className="text-[0.9rem] font-bold text-view-text">Round robin</span>
+                <div className="mt-1 text-[0.78rem] leading-[1.4] text-view-muted">
                   Rotate calls evenly among eligible online agents.
                 </div>
               </div>
@@ -3781,12 +3479,11 @@ function TabSettings({ agents = [], userCompany = '', tenantId = null }) {
             {/* Option 3: First Available */}
             <label
               onClick={() => setRoutingMode('first_available')}
-              style={{
-                display:'flex', alignItems:'flex-start', gap:'10px', padding:'10px 12px',
-                borderRadius:'10px', border: routingMode === 'first_available' ? '2px solid var(--spc-view-info-border)' : '1px solid var(--spc-view-border)',
-                background: routingMode === 'first_available' ? 'var(--spc-view-info-bg)' : 'var(--spc-view-canvas)',
-                cursor:'pointer', transition:'all 0.15s'
-              }}
+              className={`flex cursor-pointer items-start gap-2.5! rounded-[10px] border-solid px-3 py-[10px] transition-all duration-150 ${
+                routingMode === 'first_available'
+                  ? 'border-2 border-[var(--spc-view-info-border)] bg-[var(--spc-view-info-bg)]'
+                  : 'border border-view-border bg-view-canvas hover:bg-view-surface'
+              }`}
             >
               <input
                 type="radio"
@@ -3794,11 +3491,11 @@ function TabSettings({ agents = [], userCompany = '', tenantId = null }) {
                 value="first_available"
                 checked={routingMode === 'first_available'}
                 onChange={() => setRoutingMode('first_available')}
-                style={{ marginTop:'0.2rem', accentColor:'#2563eb' }}
+                className="mt-[0.2rem] border-0 accent-[#2563eb]"
               />
-              <div style={{ flex:1 }}>
-                <span style={{ fontWeight:700, color:'var(--spc-view-text)', fontSize:'0.9rem' }}>First Available Agent</span>
-                <div style={{ fontSize:'0.78rem', color:'var(--spc-view-muted)', marginTop:'0.25rem', lineHeight:1.4 }}>
+              <div className="flex-1">
+                <span className="text-[0.9rem] font-bold text-view-text">First Available Agent</span>
+                <div className="mt-1 text-[0.78rem] leading-[1.4] text-view-muted">
                   Send each call to the first agent who is ready.
                 </div>
               </div>
@@ -3806,19 +3503,19 @@ function TabSettings({ agents = [], userCompany = '', tenantId = null }) {
           </div>
 
           {/* Sticky Agent Toggle */}
-          <div style={{ marginTop:'0.5rem', padding:'10px 12px', background:'var(--spc-view-canvas)', borderRadius:'10px', border:'1px solid var(--spc-view-border)', display:'flex', alignItems:'center', justifyContent:'space-between', gap:'10px' }}>
+          <div className="mt-2 flex items-center justify-between gap-[10px] rounded-[10px] border border-solid border-view-border bg-view-canvas px-3 py-[10px]">
             <div>
-              <div style={{ fontWeight:700, color:'var(--spc-view-text)', fontSize:'0.88rem', display:'flex', alignItems:'center', gap:'0.4rem' }}>
+              <div className="flex items-center gap-[0.4rem] text-[0.88rem] font-bold text-view-text">
                 <PhoneCall size={16} color="#7c3aed" /> Sticky agent routing
               </div>
-              <div style={{ fontSize:'0.78rem', color:'var(--spc-view-muted)', marginTop:'0.2rem', lineHeight:1.4 }}>
+              <div className="mt-[0.2rem] text-[0.78rem] leading-[1.4] text-view-muted">
                 Try the assigned or last agent first. If offline, ring the inbound group.
               </div>
             </div>
             <button
               type="button" aria-label="Sticky agent routing" aria-pressed={stickyAgent}
               onClick={() => setStickyAgent(!stickyAgent)}
-              style={{ background:'none', border:'none', cursor:'pointer', padding:0, flexShrink:0 }}
+              className="shrink-0 cursor-pointer border-0 bg-transparent p-0"
             >
               {stickyAgent ? <ToggleRight size={38} color="#2563eb" /> : <ToggleLeft size={38} color="#94a3b8" />}
             </button>
@@ -3827,22 +3524,22 @@ function TabSettings({ agents = [], userCompany = '', tenantId = null }) {
 
         {/* Card 2: Option 4 - Dedicated Inbound Telecallers Selection */}
         <div data-admin-card>
-          <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', flexWrap:'wrap', gap:'0.5rem' }}>
+          <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h3><Users size={17} /> Inbound agents</h3>
+              <h3 className="m-0"><Users size={17} /> Inbound agents</h3>
             </div>
-            <div style={{ display:'flex', alignItems:'center', gap:'0.5rem' }}>
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={selectAllFiltered}
-                style={{ fontSize:'0.75rem', fontWeight:600, color:'var(--spc-view-info)', background:'var(--spc-view-info-bg)', border:'1px solid var(--spc-view-info-border)', borderRadius:'6px', padding:'0.25rem 0.6rem', cursor:'pointer' }}
+                className="cursor-pointer rounded-md border border-solid border-[var(--spc-view-info-border)] bg-[var(--spc-view-info-bg)] px-[0.6rem] py-1 text-[0.75rem] font-semibold text-[var(--spc-view-info)] hover:opacity-85"
               >
                 Select All
               </button>
               <button
                 type="button"
                 onClick={clearSelection}
-                style={{ fontSize:'0.75rem', fontWeight:600, color:'var(--spc-view-muted)', background:'var(--spc-view-raised)', border:'1px solid var(--spc-view-border)', borderRadius:'6px', padding:'0.25rem 0.6rem', cursor:'pointer' }}
+                className="cursor-pointer rounded-md border border-solid border-view-border bg-view-raised px-[0.6rem] py-1 text-[0.75rem] font-semibold text-view-muted hover:text-view-text"
               >
                 Clear All
               </button>
@@ -3850,79 +3547,78 @@ function TabSettings({ agents = [], userCompany = '', tenantId = null }) {
           </div>
 
           {/* Selection summary badge */}
-          <div style={{ padding:'0.6rem 0.85rem', borderRadius:'8px', background: inboundAgentIds.length === 0 ? 'var(--spc-view-success-bg)' : 'var(--spc-view-info-bg)', border: inboundAgentIds.length === 0 ? '1px solid var(--spc-view-success-border)' : '1px solid var(--spc-view-info-border)', fontSize:'0.8rem', display:'flex', flexWrap:'wrap', alignItems:'center', justifyContent:'space-between' }}>
-            <span style={{ color: inboundAgentIds.length === 0 ? 'var(--spc-view-success)' : 'var(--spc-view-info)', fontWeight:600 }}>
+          <div className={`flex flex-wrap items-center justify-between rounded-lg border border-solid px-[0.85rem] py-[0.6rem] text-[0.8rem] ${
+            inboundAgentIds.length === 0
+              ? 'border-[var(--spc-view-success-border)] bg-[var(--spc-view-success-bg)]'
+              : 'border-[var(--spc-view-info-border)] bg-[var(--spc-view-info-bg)]'
+          }`}>
+            <span className={`font-semibold ${inboundAgentIds.length === 0 ? 'text-[var(--spc-view-success)]' : 'text-[var(--spc-view-info)]'}`}>
               {inboundAgentIds.length === 0
                 ? 'All online agents eligible'
                 : `${inboundAgentIds.length} selected for inbound calls`}
             </span>
-            <span style={{ fontSize:'0.72rem', color:'var(--spc-view-muted)' }}>
+            <span className="text-[0.72rem] text-view-muted tabular-nums">
               Total: {humanAgents.length} Agents
             </span>
           </div>
 
           {/* Search agents */}
-          <div style={{ position:'relative' }}>
-            <Search size={15} color="#94a3b8" style={{ position:'absolute', left:'10px', top:'50%', transform:'translateY(-50%)' }} />
+          <div className="relative">
+            <Search size={15} color="#94a3b8" className="pointer-events-none absolute left-[10px] top-1/2 -translate-y-1/2" />
             <input
               type="text"
               placeholder="Search agent by name, SIP username or ID..."
               value={agentSearch}
               onChange={e => setAgentSearch(e.target.value)}
-              style={{
-                width:'100%', boxSizing:'border-box', padding:'0.45rem 0.75rem 0.45rem 2rem',
-                borderRadius:'8px', border:'1px solid var(--spc-view-border)', fontSize:'0.82rem', background:'var(--spc-view-canvas)'
-              }}
+              className="box-border w-full rounded-lg border border-solid border-view-border bg-view-canvas py-[0.45rem] pl-8 pr-3 text-[0.82rem] text-view-text"
             />
           </div>
 
           {/* Agent Checkbox List */}
-          <div style={{ maxHeight:'250px', overflowY:'auto', border:'1px solid var(--spc-view-border)', borderRadius:'8px', padding:'0.5rem', display:'flex', flexDirection:'column', gap:'0.4rem', background:'var(--spc-view-canvas)' }}>
+          <div className="flex max-h-[250px] flex-col gap-[0.4rem] overflow-y-auto rounded-lg border border-solid border-view-border bg-view-canvas p-2">
             {filteredAgents.map((agent, aIdx) => {
               const isChecked = inboundAgentIds.includes(agent.id);
               const isOnline = agent.status === 'available' || agent.status === 'on_call';
               return (
                 <label
                   key={agent.id || `filter-agent-${aIdx}`}
-                  style={{
-                    display:'flex', alignItems:'center', justifyContent:'space-between',
-                    padding:'6px 8px', borderRadius:'6px',
-                    background: isChecked ? 'var(--spc-view-info-bg)' : 'var(--spc-view-surface)',
-                    border: isChecked ? '1px solid var(--spc-view-info-border)' : '1px solid var(--spc-view-border)',
-                    cursor:'pointer', transition:'background 0.15s'
-                  }}
+                  className={`flex cursor-pointer items-center justify-between rounded-md border border-solid px-2 py-[6px] transition-colors duration-150 ${
+                    isChecked
+                      ? 'border-[var(--spc-view-info-border)] bg-[var(--spc-view-info-bg)]'
+                      : 'border-view-border bg-view-surface hover:bg-view-canvas'
+                  }`}
                 >
-                  <div style={{ display:'flex', minWidth:0, alignItems:'center', gap:'0.65rem' }}>
+                  <div className="flex min-w-0 items-center gap-[0.65rem]">
                     <input
                       type="checkbox"
                       checked={isChecked}
                       onChange={() => toggleAgent(agent.id)}
-                      style={{ width:'16px', height:'16px', accentColor:'#2563eb', cursor:'pointer' }}
+                      className="h-4 w-4 cursor-pointer border-0 accent-[#2563eb]"
                     />
                     <div>
-                      <div style={{ fontSize:'0.85rem', fontWeight:600, color:'var(--spc-view-text)', display:'flex', flexWrap:'wrap', alignItems:'center', gap:'0.4rem' }}>
+                      <div className="flex flex-wrap items-center gap-[0.4rem] text-[0.85rem] font-semibold text-view-text">
                         {agent.display_name}
                         {agent.agent_code && (
-                          <span style={{ fontSize:'0.7rem', color:'var(--spc-view-muted)', background:'var(--spc-view-raised)', padding:'0.1rem 0.4rem', borderRadius:'4px' }}>
+                          <span className="rounded bg-view-raised px-[0.4rem] py-[0.1rem] text-[0.7rem] text-view-muted tabular-nums">
                             {agent.agent_code}
                           </span>
                         )}
                       </div>
-                      <div style={{ fontSize:'0.72rem', color:'var(--spc-view-muted)', fontFamily:'monospace' }}>
+                      <div className="font-mono text-[0.72rem] text-view-muted">
                         {agent.plivo_sip_uri || agent.plivo_username}
                       </div>
                     </div>
                   </div>
 
-                  <div style={{ display:'flex', alignItems:'center', gap:'0.4rem' }}>
+                  <div className="flex items-center gap-[0.4rem]">
                     {isOnline ? (
-                      <span style={{ display:'flex', alignItems:'center', gap:'0.25rem', fontSize:'0.72rem', fontWeight:600, color:'var(--spc-view-success)', background:'var(--spc-view-success-bg)', padding:'0.15rem 0.5rem', borderRadius:'999px' }}>
-                        <span style={{ width:'6px', height:'6px', borderRadius:'50%', background:'var(--spc-view-success-fill)' }}></span>
+                      <span className="flex items-center gap-1 rounded-full bg-[var(--spc-view-success-bg)] px-2 py-[0.15rem] text-[0.72rem] font-semibold text-[var(--spc-view-success)]">
+                        <span className="h-[6px] w-[6px] rounded-full bg-[var(--spc-view-success-fill)]"></span>
                         {agent.status}
                       </span>
                     ) : (
-                      <span style={{ display:'flex', alignItems:'center', gap:'0.25rem', fontSize:'0.72rem', fontWeight:500, color:'var(--spc-view-muted)', background:'var(--spc-view-raised)', padding:'0.15rem 0.5rem', borderRadius:'999px' }}>
-                        <span style={{ width:'6px', height:'6px', borderRadius:'50%', background:'#94a3b8' }}></span>
+                      <span className="flex items-center gap-1 rounded-full bg-view-raised px-2 py-[0.15rem] text-[0.72rem] font-medium text-view-muted">
+                        <span className="h-[6px] w-[6px] rounded-full bg-[#94a3b8]"></span>
                         offline
                       </span>
                     )}
@@ -3931,7 +3627,7 @@ function TabSettings({ agents = [], userCompany = '', tenantId = null }) {
               );
             })}
             {filteredAgents.length === 0 && (
-              <div style={{ textAlign:'center', color:'var(--spc-view-muted)', fontSize:'0.82rem', padding:'1.5rem' }}>
+              <div className="p-6 text-center text-[0.82rem] text-view-muted">
                 No agents match &quot;{agentSearch}&quot;
               </div>
             )}
@@ -3941,73 +3637,73 @@ function TabSettings({ agents = [], userCompany = '', tenantId = null }) {
 
       {/* Central Telephony Link Notice & Plivo Webhooks */}
       <div data-admin-card>
-        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', flexWrap:'wrap', gap:'0.75rem', paddingBottom:'8px', borderBottom:'1px solid var(--spc-view-border)' }}>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-0 border-b border-solid border-view-border pb-2">
           <div>
-            <h3><Radio size={17} /> Plivo webhook applications</h3>
+            <h3 className="m-0"><Radio size={17} /> Plivo webhook applications</h3>
           </div>
-          <div style={{ display:'flex', alignItems:'center', gap:'0.5rem', background:'var(--spc-view-info-bg)', border:'1px solid var(--spc-view-info-border)', padding:'0.45rem 0.85rem', borderRadius:'8px', fontSize:'0.78rem', color:'var(--spc-view-info)', fontWeight:600 }}>
+          <div className="flex items-center gap-2 rounded-lg border border-solid border-[var(--spc-view-info-border)] bg-[var(--spc-view-info-bg)] px-[0.85rem] py-[0.45rem] text-[0.78rem] font-semibold text-[var(--spc-view-info)]">
             <KeyRound size={14} /> Manage caller ID and fallback numbers in <strong>Telephony &amp; Seats</strong>
           </div>
         </div>
 
         {settings?.apps?.length > 0 ? (
-          <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap:'0.75rem' }}>
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] gap-3">
             {settings.apps.map(app => (
-              <div key={app.app_id} style={{ padding:'0.75rem 1rem', background:'var(--spc-view-canvas)', borderRadius:'8px', borderLeft:'3px solid var(--spc-view-info-border)' }}>
-                <div style={{ fontWeight:600, color:'var(--spc-view-text)', fontSize:'0.9rem' }}>{app.app_name}</div>
-                <div style={{ fontSize:'0.75rem', color:'var(--spc-view-muted)', marginTop:'0.25rem', fontFamily:'monospace' }}>ID: {app.app_id}</div>
-                <div style={{ fontSize:'0.72rem', color:'var(--spc-view-muted)', marginTop:'0.2rem', wordBreak:'break-all' }}>Answer URL: {app.answer_url}</div>
+              <div key={app.app_id} className="rounded-lg border-0 border-l-[3px] border-solid border-[var(--spc-view-info-border)] bg-view-canvas px-4 py-3">
+                <div className="text-[0.9rem] font-semibold text-view-text">{app.app_name}</div>
+                <div className="mt-1 font-mono text-[0.75rem] text-view-muted">ID: {app.app_id}</div>
+                <div className="mt-[0.2rem] break-all text-[0.72rem] text-view-muted">Answer URL: {app.answer_url}</div>
               </div>
             ))}
           </div>
         ) : (
-          <p style={{ color:'var(--spc-view-muted)', fontSize:'0.85rem', margin:0 }}>No applications found.</p>
+          <p className="m-0 text-[0.85rem] text-view-muted">No applications found.</p>
         )}
       </div>
 
       {/* Routing Rules Diagram */}
       <div data-admin-card>
-        <h3 style={{ fontSize:'1rem', fontWeight:700, marginBottom:'8px', color:'var(--spc-view-text)', display:'flex', alignItems:'center', gap:'0.5rem' }}>
+        <h3 className="m-0 mb-2! flex items-center gap-2 text-[1rem]! font-bold text-view-text">
           <ArrowRight size={18} color="#3b82f6" /> Live Inbound Call Routing Flow
         </h3>
-        <div style={{ display:'flex', alignItems:'center', gap:'0.5rem', flexWrap:'wrap' }}>
+        <div className="flex flex-wrap items-center gap-2">
           {[
-            { label:'Customer Dials +918035340622', color:'#3b82f6' },
-            { label:'CRM Lead Lookup (Name & Company)', color:'#0891b2' },
-            { label:'Sticky Agent Check (Priority)', color:'#7c3aed' },
-            { label:`Inbound Team Ring (${routingMode.replace('_',' ').toUpperCase()})`, color:'#16a34a' },
-            { label:`Fallback Mobile: ${defaultForward || '+91XXXXXXXXXX'}`, color:'#ef4444' },
+            { label:'Customer Dials +918035340622', cls:'bg-[#3b82f6]/10 border-[#3b82f6]/25 text-[#3b82f6]' },
+            { label:'CRM Lead Lookup (Name & Company)', cls:'bg-[#0891b2]/10 border-[#0891b2]/25 text-[#0891b2]' },
+            { label:'Sticky Agent Check (Priority)', cls:'bg-[#7c3aed]/10 border-[#7c3aed]/25 text-[#7c3aed]' },
+            { label:`Inbound Team Ring (${routingMode.replace('_',' ').toUpperCase()})`, cls:'bg-[#16a34a]/10 border-[#16a34a]/25 text-[#16a34a]' },
+            { label:`Fallback Mobile: ${defaultForward || '+91XXXXXXXXXX'}`, cls:'bg-[#ef4444]/10 border-[#ef4444]/25 text-[#ef4444]' },
           ].map((step, i, arr) => (
             <React.Fragment key={step.label}>
-              <div style={{ padding:'0.5rem 1rem', background:step.color+'15', border:`1px solid ${step.color}40`, borderRadius:'8px', fontSize:'0.8rem', fontWeight:600, color:step.color }}>
+              <div className={`rounded-lg border border-solid px-4 py-2 text-[0.8rem] font-semibold ${step.cls}`}>
                 {i+1}. {step.label}
               </div>
               {i < arr.length-1 && <ChevronRight size={16} color="#94a3b8" />}
             </React.Fragment>
           ))}
         </div>
-        <div style={{ marginTop:'1rem', padding:'0.75rem 1rem', background:'var(--spc-view-info-bg)', borderRadius:'8px', border:'1px solid var(--spc-view-info-border)', fontSize:'0.82rem', color:'var(--spc-view-info)' }}>
+        <div className="mt-4 rounded-lg border border-solid border-[var(--spc-view-info-border)] bg-[var(--spc-view-info-bg)] px-4 py-3 text-[0.82rem] text-[var(--spc-view-info)]">
           <strong>Real-Time SIP Verification:</strong> Before dispatching XML, Plivo verifies softphone registration via live endpoint status. If softphones are connected in the browser, customer calls ring directly on screen with <strong>Caller Name, Company, and Lead Status badge</strong>!
         </div>
       </div>
 
       {/* Widget Preferences */}
       <div data-admin-card>
-        <h3 style={{ fontSize:'1rem', fontWeight:700, marginBottom:'8px', color:'var(--spc-view-text)', display:'flex', alignItems:'center', gap:'0.5rem' }}>
+        <h3 className="m-0 mb-2! flex items-center gap-2 text-[1rem]! font-bold text-view-text">
           <Settings size={18} color="#3b82f6" /> Softphone Preferences (Browser Local)
         </h3>
-        <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', padding:'10px 12px', background:'var(--spc-view-canvas)', borderRadius:'8px', border:'1px solid var(--spc-view-border)' }}>
+        <div className="flex items-center justify-between rounded-lg border border-solid border-view-border bg-view-canvas px-3 py-[10px]">
           <div>
-            <div style={{ fontWeight:600, color:'var(--spc-view-text)', fontSize:'0.95rem' }}>Auto-Answer Outbound Calls</div>
-            <div style={{ fontSize:'0.8rem', color:'var(--spc-view-muted)', marginTop:'0.25rem' }}>When dialing a number, connect immediately without requiring the agent to click &quot;Accept&quot;.</div>
+            <div className="text-[0.95rem] font-semibold text-view-text">Auto-Answer Outbound Calls</div>
+            <div className="mt-1 text-[0.8rem] text-view-muted">When dialing a number, connect immediately without requiring the agent to click &quot;Accept&quot;.</div>
           </div>
-          <button 
+          <button
             aria-label="Auto-answer outbound calls" onClick={() => {
               const current = localStorage.getItem('CRM_AUTO_ANSWER_OUTBOUND') !== 'false';
               localStorage.setItem('CRM_AUTO_ANSWER_OUTBOUND', (!current).toString());
               setSettings({...settings});
             }}
-            style={{ background:'none', border:'none', cursor:'pointer' }}
+            className="cursor-pointer border-0 bg-transparent p-0"
           >
             {localStorage.getItem('CRM_AUTO_ANSWER_OUTBOUND') !== 'false' ? (
               <ToggleRight size={36} color="#10b981" />
@@ -4152,17 +3848,17 @@ function CallAdminPage({
 
   if (visibleTabs.length === 0) {
     return (
-      <div data-spc-module-theme className="card" style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-        <h3 style={{ color: 'var(--spc-view-danger)', marginBottom: '0.5rem' }}>Access Denied</h3>
-        <p>You do not have permission to view any sub-pages in Call Admin.</p>
+      <div data-spc-module-theme className="card p-12 text-center text-muted">
+        <h3 className="m-0 mb-2 text-[var(--spc-view-danger)]">Access Denied</h3>
+        <p className="m-0">You do not have permission to view any sub-pages in Call Admin.</p>
       </div>
     );
   }
 
   return (
-    <div className={adminClass} data-spc-module-theme style={{ height:'100%', minWidth:0, display:'flex', flexDirection:'column', background:'var(--spc-view-canvas)' }}>
+    <div className={`${adminClass} flex h-full min-w-0 flex-col bg-view-canvas`} data-spc-module-theme>
       <nav aria-label="Call admin" data-admin-nav>
-        <h1 data-admin-heading>Call Center Administration</h1>
+        <h1 data-admin-heading className="m-0">Call Center Administration</h1>
         {visibleTabs.map(tab => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -4172,6 +3868,7 @@ function CallAdminPage({
               aria-current={isActive ? 'page' : undefined}
               onClick={() => handleTabClick(tab.id)}
               type="button"
+              className="border-0"
             >
               <Icon size={16} />
               {tab.label}
@@ -4180,15 +3877,15 @@ function CallAdminPage({
         })}
       </nav>
 
-      {loadError && <div role="alert" style={{ padding: '0.75rem 2rem', color: 'var(--spc-view-danger)' }}>{loadError} <button type="button" onClick={fetchData}>Retry</button></div>}
-      {needsData && loading && <div role="status" style={{ padding: '0.35rem 2rem', color: 'var(--spc-view-muted)', fontSize: '0.8rem' }}>Refreshing call administration…</div>}
-      {activeTab === 'agents' && !endpointsReady && <div role={endpointListError ? 'alert' : 'status'} style={{ padding: '0.35rem 2rem', color: 'var(--spc-view-muted)', fontSize: '0.8rem' }}>
-        {endpointListError || 'Loading complete SIP endpoint list…'} {endpointListError && <button type="button" onClick={fetchAgentEndpoints}>Retry SIP list</button>}
+      {loadError && <div role="alert" className="px-8 py-3 text-[var(--spc-view-danger)]">{loadError} <button type="button" onClick={fetchData} className="cursor-pointer rounded border border-solid border-view-border bg-view-surface px-2 py-1 text-view-text">Retry</button></div>}
+      {needsData && loading && <div role="status" className="px-8 py-[0.35rem] text-[0.8rem] text-view-muted">Refreshing call administration…</div>}
+      {activeTab === 'agents' && !endpointsReady && <div role={endpointListError ? 'alert' : 'status'} className="px-8 py-[0.35rem] text-[0.8rem] text-view-muted">
+        {endpointListError || 'Loading complete SIP endpoint list…'} {endpointListError && <button type="button" onClick={fetchAgentEndpoints} className="cursor-pointer rounded border border-solid border-view-border bg-view-surface px-2 py-1 text-view-text">Retry SIP list</button>}
       </div>}
       {/* Tab Content */}
       <div data-admin-content>
         {activeTab === 'agents' && (
-          <fieldset disabled={!verified} style={{ border: 0, margin: 0, padding: 0, minWidth: 0, height:'100%' }}><TabAgents
+          <fieldset disabled={!verified} className="m-0 h-full min-w-0 border-0 p-0"><TabAgents
             agents={agents}
             onAgentChange={onAgentChange}
             endpoints={endpoints}

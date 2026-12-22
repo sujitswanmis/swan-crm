@@ -1,6 +1,7 @@
 'use client';
 
-import MobileTableView from '@/components/common/MobileTableView';
+import { SettingsGrid } from './Integrations/IntegrationTable';
+import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Monitor, LogOut, Search, Calendar, History, ShieldOff, RefreshCw, Smartphone, Laptop, Clock, ShieldCheck, CheckCircle2, AlertCircle, Sliders, Activity, Download, FileSpreadsheet, Check, UserCheck, Coffee, Briefcase, Award, Users, UserX, X, Utensils, Droplets, ChevronRight, ChevronDown, Plus, Trash2, Edit3, Timer, ArrowRight, AlertTriangle, Sparkles, TrendingUp, Info } from 'lucide-react';
 import { forceLogoutSession, forceLogoutAllOtherSessions } from '@/app/actions/audit';
@@ -112,6 +113,10 @@ function getInitialSessionTab() {
 }
 
 export default function ActiveSessionsConfig({ userCompany = '' }) {
+  const [dailyView, setDailyView] = useTableViewPreference('Settings/ActiveSessionsConfig-1');
+  const [breakdownView, setBreakdownView] = useTableViewPreference('Settings/ActiveSessionsConfig-2');
+  const [logView, setLogView] = useTableViewPreference('Settings/ActiveSessionsConfig-3');
+  const [sessionsView, setSessionsView] = useTableViewPreference('Settings/ActiveSessionsConfig-4');
   const [activeTab, setActiveTab] = useState(getInitialSessionTab);
 
   const handleTabChange = (newTab) => {
@@ -760,16 +765,16 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
   const targetCompletedCount = dailyEmployees.filter(e => e.isTargetMet).length;
 
   return (
-    <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '1.25rem', boxSizing: 'border-box' }}>
+    <div data-settings-page="" className="min-w-0 w-full flex flex-col gap-5 box-border">
       
       {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
+      <div data-panel-toolbar="" className="flex justify-between items-start flex-wrap gap-4">
         <div>
-          <h2 style={{ color: 'var(--text-primary)', marginTop: 0, display: 'flex', alignItems: 'center', gap: '0.75rem', fontSize: '1.4rem' }}>
-            <Monitor size={24} color="var(--accent-color)" />
+          <h2 className="m-0 mb-1 text-ink flex items-center gap-3 text-[1.4rem] font-bold tracking-tight">
+            <Monitor size={24} className="text-accent shrink-0" />
             Employee Shift Monitoring & Inactivity Rules
           </h2>
-          <p style={{ color: 'var(--text-secondary)', margin: 0, fontSize: '0.9rem' }}>
+          <p className="m-0 text-muted text-[0.9rem]">
             9-Hour (540 mins) Active Working Goal + Custom Breaks & Inactivity Policy Manager.
           </p>
         </div>
@@ -780,35 +785,23 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
             fetchDailyReport(startDate, endDate);
           }}
           disabled={refreshing || loading || reportLoading}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            padding: '0.5rem 1rem',
-            background: 'var(--bg-surface)',
-            border: '1px solid var(--border-light)',
-            borderRadius: '8px',
-            cursor: 'pointer',
-            fontWeight: 500,
-            fontSize: '0.85rem',
-            color: 'var(--text-primary)'
-          }}
+          className="crm-saas-btn-secondary inline-flex items-center gap-2 px-4 py-2 border border-solid border-line rounded-lg cursor-pointer font-medium text-[0.85rem] text-ink disabled:opacity-60 disabled:cursor-not-allowed"
         >
-          <RefreshCw size={15} style={{ animation: (refreshing || reportLoading) ? 'spin 1s linear infinite' : 'none' }} />
+          <RefreshCw size={15} className={(refreshing || reportLoading) ? 'animate-spin' : ''} />
           {(refreshing || reportLoading) ? 'Refreshing...' : 'Refresh Status'}
         </button>
       </div>
 
       {error && (
-        <div style={{ padding: '1rem', background: '#fee2e2', color: '#b91c1c', borderRadius: '8px', border: '1px solid #fecaca', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <AlertCircle size={18} />
+        <div className="p-4 bg-[var(--spc-view-danger-bg)] text-[var(--spc-view-danger)] rounded-lg border border-solid border-[var(--spc-view-danger-border)] flex items-center gap-2 text-sm font-medium">
+          <AlertCircle size={18} className="shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {settingsSuccessMsg && (
-        <div style={{ padding: '1rem', background: '#dcfce7', color: '#166534', borderRadius: '8px', border: '1px solid #bbf7d0', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <CheckCircle2 size={18} />
+        <div className="p-4 bg-[var(--spc-view-success-bg)] text-[var(--spc-view-success)] rounded-lg border border-solid border-[var(--spc-view-success-border)] flex items-center gap-2 text-sm font-medium">
+          <CheckCircle2 size={18} className="shrink-0" />
           <span>{settingsSuccessMsg}</span>
         </div>
       )}
@@ -816,35 +809,21 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
       {/* ========================================================================= */}
       {/* 3-TAB SWITCHER NAVIGATION */}
       {/* ========================================================================= */}
-      <div style={{
-        display: 'flex',
-        gap: '0.5rem',
-        borderBottom: '1px solid var(--border-light)',
-        paddingBottom: '0.5rem',
-        flexWrap: 'wrap'
-      }}>
+      <div className="crm-saas-pill-track flex-wrap w-fit max-w-full">
         <button
           type="button"
           onClick={() => handleTabChange('report')}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            padding: '0.65rem 1.25rem',
-            borderRadius: '8px',
-            border: 'none',
-            cursor: 'pointer',
-            fontWeight: 600,
-            fontSize: '0.9rem',
-            backgroundColor: activeTab === 'report' ? 'var(--accent-color)' : 'var(--bg-surface)',
-            color: activeTab === 'report' ? '#ffffff' : 'var(--text-secondary)',
-            boxShadow: activeTab === 'report' ? '0 2px 5px rgba(67, 56, 202, 0.25)' : 'none',
-            transition: 'all 0.15s'
-          }}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg border-0 cursor-pointer font-semibold text-[0.88rem] transition-all ${
+            activeTab === 'report'
+              ? 'bg-accent text-white shadow-sm'
+              : 'bg-transparent text-muted hover:text-ink hover:bg-view-surface'
+          }`}
         >
           <Briefcase size={16} />
           <span>Daily 9.5h Work Report</span>
-          <span style={{ fontSize: '0.72rem', padding: '0.1rem 0.45rem', borderRadius: '10px', backgroundColor: activeTab === 'report' ? 'rgba(255,255,255,0.25)' : '#e2e8f0', color: activeTab === 'report' ? '#fff' : '#475569' }}>
+          <span className={`text-[0.72rem] px-1.5 py-0.5 rounded-full tabular-nums ${
+            activeTab === 'report' ? 'bg-white/25 text-white' : 'bg-view-raised text-view-muted'
+          }`}>
             {totalRosterCount} Employees
           </span>
         </button>
@@ -852,25 +831,17 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
         <button
           type="button"
           onClick={() => handleTabChange('breakdown')}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            padding: '0.65rem 1.25rem',
-            borderRadius: '8px',
-            border: 'none',
-            cursor: 'pointer',
-            fontWeight: 600,
-            fontSize: '0.9rem',
-            backgroundColor: activeTab === 'breakdown' ? '#ea580c' : 'var(--bg-surface)',
-            color: activeTab === 'breakdown' ? '#ffffff' : 'var(--text-secondary)',
-            boxShadow: activeTab === 'breakdown' ? '0 2px 5px rgba(234, 88, 12, 0.25)' : 'none',
-            transition: 'all 0.15s'
-          }}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg border-0 cursor-pointer font-semibold text-[0.88rem] transition-all ${
+            activeTab === 'breakdown'
+              ? 'bg-orange-600 text-white shadow-sm'
+              : 'bg-transparent text-muted hover:text-ink hover:bg-view-surface'
+          }`}
         >
           <Coffee size={16} />
           <span>Breakdown</span>
-          <span style={{ fontSize: '0.72rem', padding: '0.1rem 0.45rem', borderRadius: '10px', backgroundColor: activeTab === 'breakdown' ? 'rgba(255,255,255,0.25)' : '#fed7aa', color: activeTab === 'breakdown' ? '#fff' : '#c2410c', fontWeight: 700 }}>
+          <span className={`text-[0.72rem] px-1.5 py-0.5 rounded-full font-bold tabular-nums ${
+            activeTab === 'breakdown' ? 'bg-white/25 text-white' : 'bg-orange-500/15 text-orange-700'
+          }`}>
             {totalCompanyBreaksCount} Breaks Today
           </span>
         </button>
@@ -878,44 +849,24 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
         <button
           type="button"
           onClick={() => handleTabChange('live')}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            padding: '0.65rem 1.25rem',
-            borderRadius: '8px',
-            border: 'none',
-            cursor: 'pointer',
-            fontWeight: 600,
-            fontSize: '0.9rem',
-            backgroundColor: activeTab === 'live' ? 'var(--accent-color)' : 'var(--bg-surface)',
-            color: activeTab === 'live' ? '#ffffff' : 'var(--text-secondary)',
-            boxShadow: activeTab === 'live' ? '0 2px 5px rgba(67, 56, 202, 0.25)' : 'none',
-            transition: 'all 0.15s'
-          }}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg border-0 cursor-pointer font-semibold text-[0.88rem] transition-all ${
+            activeTab === 'live'
+              ? 'bg-accent text-white shadow-sm'
+              : 'bg-transparent text-muted hover:text-ink hover:bg-view-surface'
+          }`}
         >
-          <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#10b981', display: 'inline-block' }} />
-          <span>Live Active Sessions ({filteredActive.length})</span>
+          <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
+          <span className="tabular-nums">Live Active Sessions ({filteredActive.length})</span>
         </button>
 
         <button
           type="button"
           onClick={() => handleTabChange('inactivity')}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            padding: '0.65rem 1.25rem',
-            borderRadius: '8px',
-            border: 'none',
-            cursor: 'pointer',
-            fontWeight: 600,
-            fontSize: '0.9rem',
-            backgroundColor: activeTab === 'inactivity' ? 'var(--accent-color)' : 'var(--bg-surface)',
-            color: activeTab === 'inactivity' ? '#ffffff' : 'var(--text-secondary)',
-            boxShadow: activeTab === 'inactivity' ? '0 2px 5px rgba(67, 56, 202, 0.25)' : 'none',
-            transition: 'all 0.15s'
-          }}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg border-0 cursor-pointer font-semibold text-[0.88rem] transition-all ${
+            activeTab === 'inactivity'
+              ? 'bg-accent text-white shadow-sm'
+              : 'bg-transparent text-muted hover:text-ink hover:bg-view-surface'
+          }`}
         >
           <Sliders size={16} />
           <span>Inactivity Rules</span>
@@ -924,25 +875,17 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
         <button
           type="button"
           onClick={() => handleTabChange('breaks')}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            padding: '0.65rem 1.25rem',
-            borderRadius: '8px',
-            border: 'none',
-            cursor: 'pointer',
-            fontWeight: 600,
-            fontSize: '0.9rem',
-            backgroundColor: activeTab === 'breaks' ? '#ea580c' : 'var(--bg-surface)',
-            color: activeTab === 'breaks' ? '#ffffff' : 'var(--text-secondary)',
-            boxShadow: activeTab === 'breaks' ? '0 2px 5px rgba(234, 88, 12, 0.25)' : 'none',
-            transition: 'all 0.15s'
-          }}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg border-0 cursor-pointer font-semibold text-[0.88rem] transition-all ${
+            activeTab === 'breaks'
+              ? 'bg-orange-600 text-white shadow-sm'
+              : 'bg-transparent text-muted hover:text-ink hover:bg-view-surface'
+          }`}
         >
           <Coffee size={16} />
           <span>Custom Break Rules</span>
-          <span style={{ fontSize: '0.72rem', padding: '0.1rem 0.45rem', borderRadius: '10px', backgroundColor: activeTab === 'breaks' ? 'rgba(255,255,255,0.25)' : '#fed7aa', color: activeTab === 'breaks' ? '#fff' : '#c2410c', fontWeight: 700 }}>
+          <span className={`text-[0.72rem] px-1.5 py-0.5 rounded-full font-bold tabular-nums ${
+            activeTab === 'breaks' ? 'bg-white/25 text-white' : 'bg-orange-500/15 text-orange-700'
+          }`}>
             {(settings.breakRules || []).length} Rules
           </span>
         </button>
@@ -952,34 +895,23 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
       {/* TAB 1: DAILY 9.5-HOUR SHIFT WORK REPORT & EXCEL EXPORT */}
       {/* ========================================================================= */}
       {activeTab === 'report' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+        <div className="flex flex-col gap-5">
           
           {/* Shift Banner */}
-          <div style={{
-            background: 'linear-gradient(135deg, #4338ca 0%, #312e81 100%)',
-            color: '#ffffff',
-            padding: '1.25rem 1.5rem',
-            borderRadius: '12px',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '1rem',
-            boxShadow: '0 10px 15px -3px rgba(67, 56, 202, 0.3)'
-          }}>
+          <div data-panel-toolbar="" className="bg-gradient-to-br from-indigo-700 to-indigo-900 text-white px-6 py-5 rounded-xl flex justify-between items-center flex-wrap gap-4 shadow-lg">
             <div>
-              <div style={{ fontSize: '0.82rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '1px', opacity: 0.85, marginBottom: '0.2rem' }}>
+              <div className="text-[0.82rem] font-semibold uppercase tracking-wider opacity-85 mb-1">
                 Office Working Shift Standard
               </div>
-              <h3 style={{ margin: 0, fontSize: '1.3rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+              <h3 className="m-0 text-[1.3rem] font-bold flex items-center gap-2.5 flex-wrap">
                 <span>💼 9.0 Hours (540 Mins) Active Work</span>
-                <span style={{ fontSize: '0.9rem', opacity: 0.8 }}>+</span>
+                <span className="text-[0.9rem] opacity-80">+</span>
                 <span>🍱 30 Mins Lunch Break</span>
               </h3>
-              <div style={{ fontSize: '0.85rem', opacity: 0.9, marginTop: '0.35rem', display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-                <span>Total Shift Duration: <b>9 Hours 30 Minutes (570 Mins)</b></span>
+              <div className="text-[0.85rem] opacity-90 mt-1.5 flex items-center gap-3 flex-wrap">
+                <span>Total Shift Duration: <b className="tabular-nums">9 Hours 30 Minutes (570 Mins)</b></span>
                 {userCompany && (
-                  <span style={{ padding: '0.15rem 0.55rem', borderRadius: '4px', backgroundColor: 'rgba(255, 255, 255, 0.2)', fontSize: '0.75rem', fontWeight: 600 }}>
+                  <span className="px-2 py-0.5 rounded bg-white/20 text-[0.75rem] font-semibold">
                     🏢 {userCompany}
                   </span>
                 )}
@@ -987,7 +919,7 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
             </div>
 
             {/* Date Selector & Export Actions */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+            <div className="flex items-center gap-2.5 flex-wrap">
               <DateRangePicker
                 variant="glass"
                 preset={datePreset}
@@ -1004,20 +936,7 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
               <button
                 type="button"
                 onClick={handleExportCSV}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.45rem',
-                  padding: '0.5rem 0.9rem',
-                  backgroundColor: '#10b981',
-                  color: '#ffffff',
-                  border: 'none',
-                  borderRadius: '8px',
-                  fontWeight: 700,
-                  fontSize: '0.85rem',
-                  cursor: 'pointer',
-                  boxShadow: '0 4px 10px rgba(16, 185, 129, 0.3)'
-                }}
+                className="flex items-center gap-2 px-3.5 py-2 bg-emerald-500 hover:bg-emerald-600 text-white border-0 rounded-lg font-bold text-[0.85rem] cursor-pointer shadow-md transition-colors"
               >
                 <Download size={15} />
                 <span>Export Excel / CSV</span>
@@ -1026,65 +945,48 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
           </div>
 
           {/* Daily KPIs Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '1rem' }}>
-            <div style={{ backgroundColor: 'var(--bg-surface)', padding: '1.1rem 1.25rem', borderRadius: '12px', border: '1px solid var(--border-light)', boxShadow: '0 1px 3px rgba(0,0,0,0.03)' }}>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Total Company Roster</div>
-              <div style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '0.35rem' }}>
-                {totalRosterCount} <span style={{ fontSize: '0.82rem', fontWeight: 500, color: 'var(--text-secondary)' }}>Employees</span>
+          <div data-form-grid="" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="crm-saas-card bg-view-surface px-5 py-4">
+              <div className="text-[0.8rem] text-muted font-semibold">Total Company Roster</div>
+              <div className="text-[1.5rem] font-extrabold text-ink mt-1.5 tabular-nums">
+                {totalRosterCount} <span className="text-[0.82rem] font-medium text-muted">Employees</span>
               </div>
             </div>
 
-            <div style={{ backgroundColor: 'var(--bg-surface)', padding: '1.1rem 1.25rem', borderRadius: '12px', border: '1px solid var(--border-light)', boxShadow: '0 1px 3px rgba(0,0,0,0.03)' }}>
-              <div style={{ fontSize: '0.8rem', color: '#16a34a', fontWeight: 600 }}>Present / Active Today</div>
-              <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#16a34a', marginTop: '0.35rem' }}>
-                {presentCount} <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#16a34a' }}>({Math.round((presentCount / (totalRosterCount || 1)) * 100)}%)</span>
+            <div className="crm-saas-card bg-view-surface px-5 py-4">
+              <div className="text-[0.8rem] text-[var(--spc-view-success)] font-semibold">Present / Active Today</div>
+              <div className="text-[1.5rem] font-extrabold text-[var(--spc-view-success)] mt-1.5 tabular-nums">
+                {presentCount} <span className="text-[0.82rem] font-semibold">({Math.round((presentCount / (totalRosterCount || 1)) * 100)}%)</span>
               </div>
             </div>
 
-            <div style={{ backgroundColor: 'var(--bg-surface)', padding: '1.1rem 1.25rem', borderRadius: '12px', border: '1px solid var(--border-light)', boxShadow: '0 1px 3px rgba(0,0,0,0.03)' }}>
-              <div style={{ fontSize: '0.8rem', color: '#4338ca', fontWeight: 600 }}>9-Hour Goal Completed</div>
-              <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#4338ca', marginTop: '0.35rem' }}>
+            <div className="crm-saas-card bg-view-surface px-5 py-4">
+              <div className="text-[0.8rem] text-accent font-semibold">9-Hour Goal Completed</div>
+              <div className="text-[1.5rem] font-extrabold text-accent mt-1.5 tabular-nums">
                 {targetCompletedCount}
               </div>
             </div>
 
-            <div style={{ backgroundColor: 'var(--bg-surface)', padding: '1.1rem 1.25rem', borderRadius: '12px', border: '1px solid var(--border-light)', boxShadow: '0 1px 3px rgba(0,0,0,0.03)' }}>
-              <div style={{ fontSize: '0.8rem', color: '#dc2626', fontWeight: 600 }}>Not Logged In / Absent</div>
-              <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#dc2626', marginTop: '0.35rem' }}>
+            <div className="crm-saas-card bg-view-surface px-5 py-4">
+              <div className="text-[0.8rem] text-[var(--spc-view-danger)] font-semibold">Not Logged In / Absent</div>
+              <div className="text-[1.5rem] font-extrabold text-[var(--spc-view-danger)] mt-1.5 tabular-nums">
                 {absentCount}
               </div>
             </div>
           </div>
 
           {/* Search & Status Filter Toolbar */}
-          <div style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '1rem',
-            padding: '0.85rem 1.25rem',
-            backgroundColor: 'var(--bg-surface)',
-            borderRadius: '12px',
-            border: '1px solid var(--border-light)',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.03)'
-          }}>
+          <div data-panel-toolbar="" className="crm-saas-card flex justify-between items-center flex-wrap gap-4 px-5 py-3.5 bg-surface">
             {/* Status Filter Pills */}
-            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+            <div className="flex gap-2 flex-wrap items-center">
               <button
                 type="button"
                 onClick={() => setReportFilterStatus('all')}
-                style={{
-                  padding: '0.45rem 0.9rem',
-                  borderRadius: '20px',
-                  border: '1px solid var(--border-light)',
-                  backgroundColor: reportFilterStatus === 'all' ? 'var(--accent-color)' : 'var(--bg-primary)',
-                  color: reportFilterStatus === 'all' ? '#ffffff' : 'var(--text-primary)',
-                  fontWeight: 600,
-                  fontSize: '0.82rem',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s'
-                }}
+                className={`px-3.5 py-1.5 rounded-full border border-solid font-semibold text-[0.82rem] cursor-pointer transition-all tabular-nums ${
+                  reportFilterStatus === 'all'
+                    ? 'bg-accent text-white border-accent'
+                    : 'bg-canvas text-ink border-line hover:bg-raised'
+                }`}
               >
                 All ({totalRosterCount})
               </button>
@@ -1092,17 +994,11 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
               <button
                 type="button"
                 onClick={() => setReportFilterStatus('present')}
-                style={{
-                  padding: '0.45rem 0.9rem',
-                  borderRadius: '20px',
-                  border: '1px solid #bbf7d0',
-                  backgroundColor: reportFilterStatus === 'present' ? '#16a34a' : 'rgba(22, 163, 74, 0.08)',
-                  color: reportFilterStatus === 'present' ? '#ffffff' : '#15803d',
-                  fontWeight: 600,
-                  fontSize: '0.82rem',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s'
-                }}
+                className={`px-3.5 py-1.5 rounded-full border border-solid font-semibold text-[0.82rem] cursor-pointer transition-all tabular-nums ${
+                  reportFilterStatus === 'present'
+                    ? 'bg-emerald-600 text-white border-emerald-600'
+                    : 'bg-emerald-500/10 text-[var(--spc-view-success)] border-[var(--spc-view-success-border)] hover:bg-emerald-500/20'
+                }`}
               >
                 Present Today ({presentCount})
               </button>
@@ -1110,17 +1006,11 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
               <button
                 type="button"
                 onClick={() => setReportFilterStatus('completed')}
-                style={{
-                  padding: '0.45rem 0.9rem',
-                  borderRadius: '20px',
-                  border: '1px solid #c7d2fe',
-                  backgroundColor: reportFilterStatus === 'completed' ? '#4338ca' : 'rgba(67, 56, 202, 0.08)',
-                  color: reportFilterStatus === 'completed' ? '#ffffff' : '#4338ca',
-                  fontWeight: 600,
-                  fontSize: '0.82rem',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s'
-                }}
+                className={`px-3.5 py-1.5 rounded-full border border-solid font-semibold text-[0.82rem] cursor-pointer transition-all tabular-nums ${
+                  reportFilterStatus === 'completed'
+                    ? 'bg-indigo-700 text-white border-indigo-700'
+                    : 'bg-indigo-500/10 text-accent border-indigo-500/30 hover:bg-indigo-500/20'
+                }`}
               >
                 9h Met ({targetCompletedCount})
               </button>
@@ -1128,79 +1018,67 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
               <button
                 type="button"
                 onClick={() => setReportFilterStatus('absent')}
-                style={{
-                  padding: '0.45rem 0.9rem',
-                  borderRadius: '20px',
-                  border: '1px solid #fecaca',
-                  backgroundColor: reportFilterStatus === 'absent' ? '#dc2626' : 'rgba(220, 38, 38, 0.08)',
-                  color: reportFilterStatus === 'absent' ? '#ffffff' : '#b91c1c',
-                  fontWeight: 600,
-                  fontSize: '0.82rem',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s'
-                }}
+                className={`px-3.5 py-1.5 rounded-full border border-solid font-semibold text-[0.82rem] cursor-pointer transition-all tabular-nums ${
+                  reportFilterStatus === 'absent'
+                    ? 'bg-rose-600 text-white border-rose-600'
+                    : 'bg-rose-500/10 text-[var(--spc-view-danger)] border-[var(--spc-view-danger-border)] hover:bg-rose-500/20'
+                }`}
               >
                 Not Logged In ({absentCount})
               </button>
             </div>
 
             {/* Quick Search */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-              background: 'var(--bg-primary)',
-              padding: '0.45rem 0.85rem',
-              borderRadius: '8px',
-              border: '1px solid var(--border-light)',
-              width: '320px'
-            }}>
-              <Search size={15} color="var(--text-secondary)" />
+            <div className="relative w-full sm:w-80">
+              <Search size={15} className="text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 placeholder="Search name, department, ID..."
                 value={reportSearchQuery}
                 onChange={(e) => setReportSearchQuery(e.target.value)}
-                style={{ border: 'none', outline: 'none', background: 'transparent', color: 'var(--text-primary)', width: '100%', fontSize: '0.85rem' }}
+                className="crm-saas-input w-full box-border border border-solid border-line bg-canvas text-ink pl-9 pr-3 py-2 text-[0.85rem] outline-none"
               />
             </div>
+            <div className="ml-auto"><TableViewToggle view={dailyView} onChange={setDailyView} /></div>
           </div>
 
           {/* Detailed Employee 9-Hour Shift Table */}
-          <div style={{ background: 'var(--bg-primary)', padding: '1.25rem', borderRadius: '12px', border: '1px solid var(--border-light)' }}>
-            <h3 style={{ margin: '0 0 1rem 0', fontSize: '1.1rem', color: 'var(--text-primary)', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
-              <span>Company Employee Shift & Productivity Breakdown ({filteredDailyEmployees.length})</span>
+          <div className="crm-saas-card bg-view-surface p-5">
+            <h3 className="m-0 mb-4 text-[1.1rem] text-ink font-semibold flex items-center justify-between flex-wrap gap-2">
+              <span className="tabular-nums">Company Employee Shift & Productivity Breakdown ({filteredDailyEmployees.length})</span>
               {userCompany && (
-                <span style={{ fontSize: '0.78rem', padding: '0.25rem 0.65rem', borderRadius: '6px', backgroundColor: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', fontWeight: 600 }}>
+                <span className="text-[0.78rem] px-2.5 py-1 rounded-md bg-[var(--spc-view-info-bg)] text-[var(--spc-view-info)] border border-solid border-[var(--spc-view-info-border)] font-semibold">
                   🏢 Workspace: {userCompany}
                 </span>
               )}
             </h3>
 
             {reportLoading ? (
-              <div style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+              <div className="p-10 text-center text-muted tabular-nums">
                 ⏳ Loading shift work records for {startDate === endDate ? startDate : `${startDate} to ${endDate}`}...
               </div>
             ) : filteredDailyEmployees.length === 0 ? (
-              <div style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--text-secondary)', background: 'var(--bg-surface)', borderRadius: '8px', border: '1px dashed var(--border-light)' }}>
+              <div className="p-10 text-center text-muted bg-surface rounded-lg border border-dashed border-line tabular-nums">
                 No employee matched the filter criteria for {startDate === endDate ? startDate : `${startDate} to ${endDate}`}.
               </div>
             ) : (
-              <div style={{ maxHeight: '520px', overflowY: 'auto', border: '1px solid var(--border-light)', borderRadius: '8px' }}>
-                <MobileTableView id="Settings/ActiveSessionsConfig-1"><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
-                  <thead style={{ position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--th-bg)' }}>
-                    <tr style={{ color: 'var(--text-secondary)', textAlign: 'left', borderBottom: '1px solid var(--border-light)' }}>
-                      <th style={{ padding: '0.75rem 1rem', fontWeight: 600 }}>Employee Details</th>
-                      <th style={{ padding: '0.75rem 1rem', fontWeight: 600 }}>Check-In & Last Seen (Total Shift)</th>
-                      <th style={{ padding: '0.75rem 1rem', fontWeight: 600 }}>🖥️ Active Screen Work</th>
-                      <th style={{ padding: '0.75rem 1rem', fontWeight: 600 }}>🟡 Away / Idle Time</th>
-                      <th style={{ padding: '0.75rem 1rem', fontWeight: 600 }}>☕ Lunch & Breaks</th>
-                      <th style={{ padding: '0.75rem 1rem', fontWeight: 600, minWidth: '160px' }}>9h Goal Progress</th>
-                      <th style={{ padding: '0.75rem 1rem', fontWeight: 600, textAlign: 'center' }}>Shift Status</th>
+              <SettingsGrid id="daily_activity" widths={{ employee: 218, checkIn: 180, screen: 175, idle: 150, breaks: 155, goal: 160, status: 130 }}
+                rows={filteredDailyEmployees} filters={[reportSearchQuery, reportFilterStatus, startDate, endDate]}>
+                {(grid, mapRows) => (
+                <MobileTableView id="Settings/ActiveSessionsConfig-1" view={dailyView} hideToggle><table data-column-resize-managed="true" style={{ minWidth: grid.minWidth }} className="w-full table-fixed border-collapse text-left text-[0.85rem]">
+                  <thead className="sticky top-0 z-10 bg-surface-subtle">
+                    <tr className="text-muted text-left border-b border-solid border-line">
+                      <th style={grid.column('employee')} className="px-4 py-3 font-semibold">Employee Details{grid.handle('employee')}</th>
+                      <th style={grid.column('checkIn')} className="px-4 py-3 font-semibold">Check-In & Last Seen (Total Shift){grid.handle('checkIn')}</th>
+                      <th style={grid.column('screen')} className="px-4 py-3 font-semibold">🖥️ Active Screen Work{grid.handle('screen')}</th>
+                      <th style={grid.column('idle')} className="px-4 py-3 font-semibold">🟡 Away / Idle Time{grid.handle('idle')}</th>
+                      <th style={grid.column('breaks')} className="px-4 py-3 font-semibold">☕ Lunch & Breaks{grid.handle('breaks')}</th>
+                      <th style={grid.column('goal')} className="px-4 py-3 font-semibold">9h Goal Progress{grid.handle('goal')}</th>
+                      <th style={grid.column('status')} className="px-4 py-3 font-semibold text-center">Shift Status</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredDailyEmployees.map((emp, i) => {
+                    {mapRows((emp, i) => {
                       const isComplete = emp.isTargetMet;
                       const pct = emp.workProgressPercent || 0;
                       const hasBreaks = emp.breaks && emp.breaks.length > 0;
@@ -1209,99 +1087,89 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
                       return (
                         <tr 
                           key={emp.userId || emp.email || i} 
-                          style={{ 
-                            borderBottom: i < dailyEmployees.length - 1 ? '1px solid var(--border-light)' : 'none', 
-                            background: isComplete ? 'rgba(16, 185, 129, 0.04)' : (emp.hasActivityToday ? 'var(--bg-surface)' : 'rgba(0,0,0,0.015)')
-                          }}
+                          className={`${i < dailyEmployees.length - 1 ? 'border-b border-solid border-line' : 'border-b-0'} ${
+                            isComplete ? 'bg-emerald-500/[0.04]' : (emp.hasActivityToday ? 'bg-surface' : 'bg-view-raised/30')
+                          }`}
                         >
                           {/* Name, ID, Department */}
-                          <td style={{ padding: '0.75rem 1rem', color: 'var(--text-primary)', fontWeight: 500 }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                              <span style={{ fontWeight: 600, fontSize: '0.9rem' }}>{emp.empName}</span>
+                          <td className="px-4 py-3 text-ink font-medium">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-semibold text-[0.9rem]">{emp.empName}</span>
                               {emp.empId && (
-                                <span style={{ fontSize: '0.68rem', padding: '0.1rem 0.4rem', backgroundColor: '#e2e8f0', color: '#475569', borderRadius: '4px', fontWeight: 600 }}>
+                                <span className="text-[0.68rem] px-1.5 py-0.5 bg-view-raised text-view-muted rounded font-semibold tabular-nums">
                                   {emp.empId}
                                 </span>
                               )}
                             </div>
-                            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.1rem' }}>
+                            <div className="text-[0.75rem] text-muted mt-0.5">
                               {emp.department || emp.designation ? `${emp.department} ${emp.designation ? '• ' + emp.designation : ''}` : emp.email}
                             </div>
                           </td>
 
                           {/* Check-In & Last Seen + Total Shift Span */}
-                          <td style={{ padding: '0.75rem 1rem', color: 'var(--text-secondary)', fontSize: '0.8rem' }}>
+                          <td className="px-4 py-3 text-muted text-[0.8rem]">
                             {emp.hasActivityToday ? (
                               <div>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-                                  <span>In: <b style={{ color: '#16a34a', fontWeight: 700 }}>{emp.firstSeenFormatted}</b></span>
+                                <div className="flex items-center gap-1.5 flex-wrap tabular-nums">
+                                  <span>In: <b className="text-[var(--spc-view-success)] font-bold">{emp.firstSeenFormatted}</b></span>
                                   <span>•</span>
-                                  <span>Last: <b style={{ color: 'var(--text-primary)' }}>{emp.lastSeenFormatted}</b></span>
+                                  <span>Last: <b className="text-ink">{emp.lastSeenFormatted}</b></span>
                                 </div>
-                                <div style={{ marginTop: '0.2rem' }}>
-                                  <span style={{ fontSize: '0.72rem', padding: '0.15rem 0.45rem', backgroundColor: '#f1f5f9', color: '#475569', borderRadius: '6px', fontWeight: 600, border: '1px solid #e2e8f0', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                                <div className="mt-1">
+                                  <span className="text-[0.72rem] px-2 py-0.5 bg-view-raised text-view-muted rounded-md font-semibold border border-solid border-view-border inline-flex items-center gap-1 tabular-nums">
                                     <span>⏱️ Shift Span:</span>
                                     <b>{emp.shiftSpanFormatted || emp.totalDurationFormatted}</b>
                                   </span>
                                 </div>
                               </div>
                             ) : (
-                              <span style={{ color: '#94a3b8', fontStyle: 'italic' }}>Not Logged In</span>
+                              <span className="text-view-muted italic">Not Logged In</span>
                             )}
                           </td>
 
                           {/* Active Screen Work Time */}
-                          <td style={{ padding: '0.75rem 1rem' }}>
-                            <div style={{ color: isComplete ? '#15803d' : (emp.hasActivityToday ? '#4338ca' : '#94a3b8'), fontWeight: 800, fontFamily: 'monospace', fontSize: '0.95rem' }}>
+                          <td className="px-4 py-3">
+                            <div className={`font-extrabold font-mono text-[0.95rem] tabular-nums ${
+                              isComplete ? 'text-[var(--spc-view-success)]' : (emp.hasActivityToday ? 'text-accent' : 'text-view-muted/70')
+                            }`}>
                               {emp.activeDurationFormatted}
                             </div>
-                            <div style={{ fontSize: '0.7rem', color: '#16a34a', fontWeight: 600, marginTop: '0.1rem' }}>Active on Screen</div>
+                            <div className="text-[0.7rem] text-[var(--spc-view-success)] font-semibold mt-0.5">Active on Screen</div>
                           </td>
 
                           {/* Idle / Away Time */}
-                          <td style={{ padding: '0.75rem 1rem' }}>
-                            <div style={{ color: '#64748b', fontWeight: 600, fontFamily: 'monospace', fontSize: '0.9rem' }}>
+                          <td className="px-4 py-3">
+                            <div className="text-view-muted font-semibold font-mono text-[0.9rem] tabular-nums">
                               {emp.idleDurationFormatted || '0m 00s'}
                             </div>
-                            <div style={{ fontSize: '0.7rem', color: '#94a3b8', marginTop: '0.1rem' }}>Screen Inactive</div>
+                            <div className="text-[0.7rem] text-view-muted mt-0.5">Screen Inactive</div>
                           </td>
 
                           {/* Lunch / Breaks Timeline Button */}
-                          <td style={{ padding: '0.75rem 1rem' }}>
+                          <td className="px-4 py-3">
                             {isOnBreak ? (
-                              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.2rem 0.5rem', backgroundColor: '#fff7ed', border: '1px solid #fdba74', color: '#c2410c', borderRadius: '6px', fontSize: '0.78rem', fontWeight: 700, animation: 'pulse 1.5s infinite' }}>
+                              <div className="inline-flex items-center gap-1.5 px-2 py-1 bg-[var(--spc-view-warning-bg)] border border-solid border-[var(--spc-view-warning-border)] text-[var(--spc-view-warning)] rounded-md text-[0.78rem] font-bold animate-pulse">
                                 <span>{emp.currentBreak?.icon || '☕'}</span>
                                 <span>On {emp.currentBreak?.type || 'Break'}</span>
                               </div>
                             ) : (
                               <div>
-                                <div style={{ color: emp.lunchTakenMinutes > 30 ? '#d97706' : (emp.hasActivityToday ? '#0f172a' : '#94a3b8'), fontWeight: 700, fontFamily: 'monospace', fontSize: '0.9rem' }}>
+                                <div className={`font-bold font-mono text-[0.9rem] tabular-nums ${
+                                  emp.lunchTakenMinutes > 30 ? 'text-[var(--spc-view-warning)]' : (emp.hasActivityToday ? 'text-view-text' : 'text-view-muted/70')
+                                }`}>
                                   {emp.breakDurationFormatted || (emp.breaks?.length > 0 ? emp.idleDurationFormatted : '0m 00s')}
                                 </div>
                                 {hasBreaks ? (
                                   <button
                                     type="button"
                                     onClick={() => setSelectedEmployeeBreaks({ empName: emp.empName, email: emp.email, breaks: emp.breaks })}
-                                    style={{
-                                      marginTop: '0.2rem',
-                                      padding: '0.15rem 0.45rem',
-                                      backgroundColor: '#fff7ed',
-                                      border: '1px solid #fed7aa',
-                                      borderRadius: '6px',
-                                      fontSize: '0.72rem',
-                                      fontWeight: 700,
-                                      color: '#c2410c',
-                                      cursor: 'pointer',
-                                      display: 'inline-flex',
-                                      alignItems: 'center',
-                                      gap: '0.25rem'
-                                    }}
+                                    className="mt-1 px-2 py-0.5 bg-[var(--spc-view-warning-bg)] border border-solid border-[var(--spc-view-warning-border)] rounded-md text-[0.72rem] font-bold text-[var(--spc-view-warning)] cursor-pointer inline-flex items-center gap-1 hover:opacity-90 transition-opacity tabular-nums"
                                   >
-                                    <Coffee size={11} color="#ea580c" />
+                                    <Coffee size={11} className="text-orange-600" />
                                     <span>{emp.breakCount} Breaks (View)</span>
                                   </button>
                                 ) : (
-                                  <div style={{ fontSize: '0.7rem', color: '#94a3b8', marginTop: '0.1rem' }}>
+                                  <div className="text-[0.7rem] text-view-muted mt-0.5">
                                     No Breaks
                                   </div>
                                 )}
@@ -1310,48 +1178,45 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
                           </td>
 
                           {/* Progress Bar */}
-                          <td style={{ padding: '0.75rem 1rem' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.75rem', fontWeight: 600, marginBottom: '0.25rem' }}>
-                              <span style={{ color: isComplete ? '#16a34a' : (emp.hasActivityToday ? 'var(--text-primary)' : '#94a3b8') }}>{pct}% Complete</span>
-                              {isComplete && <Check size={13} color="#16a34a" />}
+                          <td className="px-4 py-3">
+                            <div className="flex items-center justify-between text-[0.75rem] font-semibold mb-1 tabular-nums">
+                              <span className={isComplete ? 'text-[var(--spc-view-success)]' : (emp.hasActivityToday ? 'text-ink' : 'text-view-muted/70')}>{pct}% Complete</span>
+                              {isComplete && <Check size={13} className="text-[var(--spc-view-success)]" />}
                             </div>
-                            <div style={{ width: '100%', height: '8px', backgroundColor: '#e2e8f0', borderRadius: '6px', overflow: 'hidden' }}>
+                            <div className="w-full h-2 bg-view-raised rounded-md overflow-hidden">
                               <div 
-                                style={{ 
-                                  width: `${pct}%`, 
-                                  height: '100%', 
-                                  backgroundColor: isComplete ? '#16a34a' : (pct > 50 ? '#4338ca' : '#f59e0b'),
-                                  borderRadius: '6px',
-                                  transition: 'width 0.3s'
-                                }} 
+                                style={{ width: `${pct}%` }}
+                                className={`h-full rounded-md transition-[width] duration-300 ${
+                                  isComplete ? 'bg-emerald-600' : (pct > 50 ? 'bg-indigo-600' : 'bg-amber-500')
+                                }`}
                               />
                             </div>
                           </td>
 
                           {/* Shift Evaluation Status */}
-                          <td style={{ padding: '0.75rem 1rem', textAlign: 'center' }}>
+                          <td className="px-4 py-3 text-center">
                             {isComplete ? (
-                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.25rem 0.65rem', borderRadius: '12px', background: '#dcfce7', color: '#166534', fontWeight: 700, fontSize: '0.76rem', border: '1px solid #bbf7d0' }}>
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[var(--spc-view-success-bg)] text-[var(--spc-view-success)] font-bold text-[0.76rem] border border-solid border-[var(--spc-view-success-border)]">
                                 <Award size={13} /> Full Day (9h Met)
                               </span>
                             ) : isOnBreak ? (
-                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.25rem 0.65rem', borderRadius: '12px', background: '#fff7ed', color: '#c2410c', fontWeight: 700, fontSize: '0.76rem', border: '1px solid #fdba74' }}>
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[var(--spc-view-warning-bg)] text-[var(--spc-view-warning)] font-bold text-[0.76rem] border border-solid border-[var(--spc-view-warning-border)]">
                                 {emp.currentBreak?.icon || '☕'} On {emp.currentBreak?.type || 'Break'}
                               </span>
                             ) : emp.liveStatus === 'working' ? (
-                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.25rem 0.65rem', borderRadius: '12px', background: '#e0e7ff', color: '#3730a3', fontWeight: 600, fontSize: '0.76rem' }}>
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[var(--spc-view-info-bg)] text-[var(--spc-view-info)] font-semibold text-[0.76rem]">
                                 🟢 In Progress
                               </span>
                             ) : emp.liveStatus === 'away' ? (
-                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.25rem 0.65rem', borderRadius: '12px', background: '#fef3c7', color: '#92400e', fontWeight: 600, fontSize: '0.76rem' }}>
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[var(--spc-view-warning-bg)] text-[var(--spc-view-warning)] font-semibold text-[0.76rem]">
                                 🟡 Away / Idle
                               </span>
                             ) : emp.hasActivityToday ? (
-                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.25rem 0.65rem', borderRadius: '12px', background: '#ffedd5', color: '#c2410c', fontWeight: 600, fontSize: '0.76rem' }}>
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[var(--spc-view-warning-bg)] text-[var(--spc-view-warning)] font-semibold text-[0.76rem]">
                                 🟠 Shortfall (&lt;9h)
                               </span>
                             ) : (
-                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.25rem 0.65rem', borderRadius: '12px', background: '#f1f5f9', color: '#64748b', fontWeight: 500, fontSize: '0.76rem' }}>
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-view-raised text-view-muted font-medium text-[0.76rem]">
                                 🔴 Not Logged In
                               </span>
                             )}
@@ -1361,7 +1226,8 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
                     })}
                   </tbody>
                 </table></MobileTableView>
-              </div>
+                )}
+              </SettingsGrid>
             )}
           </div>
         </div>
@@ -1371,35 +1237,24 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
       {/* TAB: BREAK USAGE BREAKDOWN MATRIX */}
       {/* ========================================================================= */}
       {activeTab === 'breakdown' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+        <div className="flex flex-col gap-5">
           
           {/* Header Banner */}
-          <div style={{
-            background: 'linear-gradient(135deg, #ea580c 0%, #9a3412 100%)',
-            color: '#ffffff',
-            padding: '1.25rem 1.5rem',
-            borderRadius: '12px',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '1rem',
-            boxShadow: '0 10px 15px -3px rgba(234, 88, 12, 0.3)'
-          }}>
+          <div data-panel-toolbar="" className="bg-gradient-to-br from-orange-600 to-orange-800 text-white px-6 py-5 rounded-xl flex justify-between items-center flex-wrap gap-4 shadow-lg">
             <div>
-              <div style={{ fontSize: '0.82rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '1px', opacity: 0.85, marginBottom: '0.2rem' }}>
+              <div className="text-[0.82rem] font-semibold uppercase tracking-wider opacity-85 mb-1">
                 Employee Shift & Break Analytics
               </div>
-              <h3 style={{ margin: 0, fontSize: '1.3rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+              <h3 className="m-0 text-[1.3rem] font-bold flex items-center gap-2.5">
                 <span>📊 Employee Break Usage & Quota Breakdown</span>
               </h3>
-              <div style={{ fontSize: '0.85rem', opacity: 0.9, marginTop: '0.35rem' }}>
+              <div className="text-[0.85rem] opacity-90 mt-1.5 tabular-nums">
                 Exact frequency count vs daily quota, time spent on each break type, and policy adherence for <b>{startDate === endDate ? startDate : `${startDate} to ${endDate}`}</b>.
               </div>
             </div>
 
             {/* Date Selector & Export Actions */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+            <div className="flex items-center gap-2.5 flex-wrap">
               <DateRangePicker
                 variant="glass"
                 preset={datePreset}
@@ -1416,20 +1271,7 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
               <button
                 type="button"
                 onClick={handleExportBreakdownCSV}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.45rem',
-                  padding: '0.5rem 0.9rem',
-                  backgroundColor: '#ffffff',
-                  color: '#c2410c',
-                  border: 'none',
-                  borderRadius: '8px',
-                  fontWeight: 700,
-                  fontSize: '0.85rem',
-                  cursor: 'pointer',
-                  boxShadow: '0 4px 10px rgba(0, 0, 0, 0.15)'
-                }}
+                className="flex items-center gap-2 px-3.5 py-2 bg-view-surface text-orange-700 border-0 rounded-lg font-bold text-[0.85rem] cursor-pointer shadow-md hover:opacity-95 transition-opacity"
               >
                 <Download size={15} />
                 <span>Export Breakdown CSV</span>
@@ -1438,66 +1280,51 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
           </div>
 
           {/* KPI Cards */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '1rem' }}>
-            <div style={{ backgroundColor: 'var(--bg-surface)', padding: '1.1rem 1.25rem', borderRadius: '12px', border: '1px solid var(--border-light)', boxShadow: '0 1px 3px rgba(0,0,0,0.03)' }}>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Total Company Breaks</div>
-              <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#ea580c', marginTop: '0.35rem' }}>
-                {totalCompanyBreaksCount} <span style={{ fontSize: '0.82rem', fontWeight: 500, color: 'var(--text-secondary)' }}>Events</span>
+          <div data-form-grid="" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="crm-saas-card bg-view-surface px-5 py-4">
+              <div className="text-[0.8rem] text-muted font-semibold">Total Company Breaks</div>
+              <div className="text-[1.5rem] font-extrabold text-orange-600 mt-1.5 tabular-nums">
+                {totalCompanyBreaksCount} <span className="text-[0.82rem] font-medium text-muted">Events</span>
               </div>
             </div>
 
-            <div style={{ backgroundColor: 'var(--bg-surface)', padding: '1.1rem 1.25rem', borderRadius: '12px', border: '1px solid var(--border-light)', boxShadow: '0 1px 3px rgba(0,0,0,0.03)' }}>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Total Break Time Taken</div>
-              <div style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '0.35rem' }}>
+            <div className="crm-saas-card bg-view-surface px-5 py-4">
+              <div className="text-[0.8rem] text-muted font-semibold">Total Break Time Taken</div>
+              <div className="text-[1.5rem] font-extrabold text-ink mt-1.5 tabular-nums">
                 {Math.floor(totalCompanyBreakDurationSec / 3600) > 0 ? `${Math.floor(totalCompanyBreakDurationSec / 3600)}h ` : ''}
                 {Math.floor((totalCompanyBreakDurationSec % 3600) / 60)}m
               </div>
             </div>
 
-            <div style={{ backgroundColor: 'var(--bg-surface)', padding: '1.1rem 1.25rem', borderRadius: '12px', border: '1px solid var(--border-light)', boxShadow: '0 1px 3px rgba(0,0,0,0.03)' }}>
-              <div style={{ fontSize: '0.8rem', color: '#16a34a', fontWeight: 600 }}>Employees Who Took Breaks</div>
-              <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#16a34a', marginTop: '0.35rem' }}>
-                {employeesWithBreaksCount} <span style={{ fontSize: '0.82rem', fontWeight: 500, color: 'var(--text-secondary)' }}>/ {totalRosterCount}</span>
+            <div className="crm-saas-card bg-view-surface px-5 py-4">
+              <div className="text-[0.8rem] text-[var(--spc-view-success)] font-semibold">Employees Who Took Breaks</div>
+              <div className="text-[1.5rem] font-extrabold text-[var(--spc-view-success)] mt-1.5 tabular-nums">
+                {employeesWithBreaksCount} <span className="text-[0.82rem] font-medium text-muted">/ {totalRosterCount}</span>
               </div>
             </div>
 
-            <div style={{ backgroundColor: 'var(--bg-surface)', padding: '1.1rem 1.25rem', borderRadius: '12px', border: '1px solid var(--border-light)', boxShadow: '0 1px 3px rgba(0,0,0,0.03)' }}>
-              <div style={{ fontSize: '0.8rem', color: totalCompanyViolationsCount > 0 ? '#dc2626' : '#16a34a', fontWeight: 600 }}>Over-Quota / Violations</div>
-              <div style={{ fontSize: '1.5rem', fontWeight: 800, color: totalCompanyViolationsCount > 0 ? '#dc2626' : '#16a34a', marginTop: '0.35rem' }}>
+            <div className="crm-saas-card bg-view-surface px-5 py-4">
+              <div className={`text-[0.8rem] font-semibold ${totalCompanyViolationsCount > 0 ? 'text-[var(--spc-view-danger)]' : 'text-[var(--spc-view-success)]'}`}>
+                Over-Quota / Violations
+              </div>
+              <div className={`text-[1.5rem] font-extrabold mt-1.5 tabular-nums ${totalCompanyViolationsCount > 0 ? 'text-[var(--spc-view-danger)]' : 'text-[var(--spc-view-success)]'}`}>
                 {totalCompanyViolationsCount === 0 ? '0 (100% Compliant)' : `${totalCompanyViolationsCount} Flags`}
               </div>
             </div>
           </div>
 
           {/* Search and Filters Toolbar */}
-          <div style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '1rem',
-            padding: '0.85rem 1.25rem',
-            backgroundColor: 'var(--bg-surface)',
-            borderRadius: '12px',
-            border: '1px solid var(--border-light)',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.03)'
-          }}>
+          <div data-panel-toolbar="" className="crm-saas-card flex justify-between items-center flex-wrap gap-4 px-5 py-3.5 bg-surface">
             {/* Filter Chips */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <div className="flex items-center gap-2 flex-wrap">
               <button
                 type="button"
                 onClick={() => setBreakdownFilter('all')}
-                style={{
-                  padding: '0.45rem 0.9rem',
-                  borderRadius: '20px',
-                  border: '1px solid var(--border-light)',
-                  backgroundColor: breakdownFilter === 'all' ? '#ea580c' : 'var(--bg-primary)',
-                  color: breakdownFilter === 'all' ? '#ffffff' : 'var(--text-primary)',
-                  fontWeight: 600,
-                  fontSize: '0.82rem',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s'
-                }}
+                className={`px-3.5 py-1.5 rounded-full border border-solid font-semibold text-[0.82rem] cursor-pointer transition-all tabular-nums ${
+                  breakdownFilter === 'all'
+                    ? 'bg-orange-600 text-white border-orange-600'
+                    : 'bg-canvas text-ink border-line hover:bg-raised'
+                }`}
               >
                 All Employees ({totalRosterCount})
               </button>
@@ -1505,17 +1332,11 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
               <button
                 type="button"
                 onClick={() => setBreakdownFilter('took_breaks')}
-                style={{
-                  padding: '0.45rem 0.9rem',
-                  borderRadius: '20px',
-                  border: '1px solid #fed7aa',
-                  backgroundColor: breakdownFilter === 'took_breaks' ? '#ea580c' : 'rgba(234, 88, 12, 0.08)',
-                  color: breakdownFilter === 'took_breaks' ? '#ffffff' : '#c2410c',
-                  fontWeight: 600,
-                  fontSize: '0.82rem',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s'
-                }}
+                className={`px-3.5 py-1.5 rounded-full border border-solid font-semibold text-[0.82rem] cursor-pointer transition-all tabular-nums ${
+                  breakdownFilter === 'took_breaks'
+                    ? 'bg-orange-600 text-white border-orange-600'
+                    : 'bg-orange-500/10 text-orange-700 border-orange-500/30 hover:bg-orange-500/20'
+                }`}
               >
                 Took Breaks ({employeesWithBreaksCount})
               </button>
@@ -1523,76 +1344,58 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
               <button
                 type="button"
                 onClick={() => setBreakdownFilter('violations')}
-                style={{
-                  padding: '0.45rem 0.9rem',
-                  borderRadius: '20px',
-                  border: '1px solid #fecaca',
-                  backgroundColor: breakdownFilter === 'violations' ? '#dc2626' : 'rgba(220, 38, 38, 0.08)',
-                  color: breakdownFilter === 'violations' ? '#ffffff' : '#b91c1c',
-                  fontWeight: 600,
-                  fontSize: '0.82rem',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s'
-                }}
+                className={`px-3.5 py-1.5 rounded-full border border-solid font-semibold text-[0.82rem] cursor-pointer transition-all tabular-nums ${
+                  breakdownFilter === 'violations'
+                    ? 'bg-rose-600 text-white border-rose-600'
+                    : 'bg-rose-500/10 text-[var(--spc-view-danger)] border-[var(--spc-view-danger-border)] hover:bg-rose-500/20'
+                }`}
               >
                 ⚠️ Over Quota ({totalCompanyViolationsCount})
               </button>
             </div>
 
             {/* Quick Search */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-              background: 'var(--bg-primary)',
-              padding: '0.45rem 0.85rem',
-              borderRadius: '8px',
-              border: '1px solid var(--border-light)',
-              width: '320px'
-            }}>
-              <Search size={15} color="var(--text-secondary)" />
+            <div className="relative w-full sm:w-80">
+              <Search size={15} className="text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 placeholder="Search name, email, department..."
                 value={breakdownSearchQuery}
                 onChange={(e) => setBreakdownSearchQuery(e.target.value)}
-                style={{ border: 'none', outline: 'none', background: 'transparent', color: 'var(--text-primary)', width: '100%', fontSize: '0.85rem' }}
+                className="crm-saas-input w-full box-border border border-solid border-line bg-canvas text-ink pl-9 pr-3 py-2 text-[0.85rem] outline-none"
               />
             </div>
+            <div className="ml-auto"><TableViewToggle view={breakdownView} onChange={setBreakdownView} /></div>
           </div>
 
           {/* Breakdown Table */}
-          <div style={{
-            backgroundColor: 'var(--bg-surface)',
-            borderRadius: '12px',
-            border: '1px solid var(--border-light)',
-            overflow: 'hidden',
-            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)'
-          }}>
+          <div className="crm-saas-card bg-surface overflow-hidden">
             {reportLoading ? (
-              <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-                <RefreshCw size={24} className="animate-spin" style={{ margin: '0 auto 0.75rem auto' }} />
+              <div className="p-12 text-center text-muted">
+                <RefreshCw size={24} className="animate-spin mx-auto mb-3 block" />
                 <div>Loading break usage breakdown...</div>
               </div>
             ) : filteredBreakdownEmployees.length === 0 ? (
-              <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+              <div className="p-12 text-center text-muted">
                 No employee break data matches the selected filter.
               </div>
             ) : (
-              <div style={{ overflowX: 'auto' }}>
-                <MobileTableView id="Settings/ActiveSessionsConfig-2"><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' }}>
+              <SettingsGrid id="breakdown" widths={{ employee: 218, total: 114, time: 150, types: 220, policy: 160, action: 130 }}
+                rows={filteredBreakdownEmployees} filters={[breakdownSearchQuery, breakdownFilter, startDate, endDate]}>
+                {(grid, mapRows) => (
+                <MobileTableView id="Settings/ActiveSessionsConfig-2" view={breakdownView} hideToggle><table data-column-resize-managed="true" style={{ minWidth: grid.minWidth }} className="w-full table-fixed border-collapse text-left text-[0.88rem]">
                   <thead>
-                    <tr style={{ backgroundColor: 'var(--bg-primary)', borderBottom: '2px solid var(--border-light)' }}>
-                      <th style={{ padding: '0.85rem 1rem', textAlign: 'left', fontWeight: 700, color: 'var(--text-primary)' }}>Employee</th>
-                      <th style={{ padding: '0.85rem 1rem', textAlign: 'center', fontWeight: 700, color: 'var(--text-primary)' }}>Total Breaks</th>
-                      <th style={{ padding: '0.85rem 1rem', textAlign: 'center', fontWeight: 700, color: 'var(--text-primary)' }}>Total Break Time</th>
-                      <th style={{ padding: '0.85rem 1rem', textAlign: 'left', fontWeight: 700, color: 'var(--text-primary)' }}>Break Types & Quota Usage</th>
-                      <th style={{ padding: '0.85rem 1rem', textAlign: 'center', fontWeight: 700, color: 'var(--text-primary)' }}>Policy Status</th>
-                      <th style={{ padding: '0.85rem 1rem', textAlign: 'right', fontWeight: 700, color: 'var(--text-primary)' }}>Action</th>
+                    <tr className="bg-canvas border-b-2 border-solid border-line">
+                      <th style={grid.column('employee')} className="px-4 py-3.5 text-left font-bold text-ink">Employee{grid.handle('employee')}</th>
+                      <th style={grid.column('total')} className="px-4 py-3.5 text-center font-bold text-ink">Total Breaks{grid.handle('total')}</th>
+                      <th style={grid.column('time')} className="px-4 py-3.5 text-center font-bold text-ink">Total Break Time{grid.handle('time')}</th>
+                      <th style={grid.column('types')} className="px-4 py-3.5 text-left font-bold text-ink">Break Types & Quota Usage{grid.handle('types')}</th>
+                      <th style={grid.column('policy')} className="px-4 py-3.5 text-center font-bold text-ink">Policy Status{grid.handle('policy')}</th>
+                      <th style={grid.column('action')} className="px-4 py-3.5 text-right font-bold text-ink">Action</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredBreakdownEmployees.map((emp, empIdx) => {
+                    {mapRows((emp, empIdx) => {
                       const breaks = emp.breaks || [];
                       const totalBreakSec = breaks.reduce((acc, b) => acc + (b.durationSeconds || 0), 0);
                       const breakRulesList = (settings.breakRules && settings.breakRules.length > 0)
@@ -1618,33 +1421,19 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
                       return (
                         <tr 
                           key={emp.id || emp.email || empIdx}
-                          style={{
-                            borderBottom: '1px solid var(--border-light)',
-                            backgroundColor: empIdx % 2 === 0 ? 'var(--bg-surface)' : 'var(--bg-primary)'
-                          }}
+                          className={`border-b border-solid border-line ${empIdx % 2 === 0 ? 'bg-surface' : 'bg-canvas'}`}
                         >
                           {/* Employee Info */}
-                          <td style={{ padding: '0.85rem 1rem' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                              <div style={{
-                                width: '36px',
-                                height: '36px',
-                                borderRadius: '50%',
-                                backgroundColor: '#ea580c',
-                                color: '#ffffff',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                fontWeight: 700,
-                                fontSize: '0.85rem'
-                              }}>
+                          <td className="px-4 py-3.5">
+                            <div className="flex items-center gap-2.5">
+                              <div className="w-9 h-9 rounded-full bg-orange-600 text-white flex items-center justify-center font-bold text-[0.85rem] shrink-0">
                                 {(emp.empName || 'U')[0].toUpperCase()}
                               </div>
-                              <div>
-                                <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.9rem' }}>
+                              <div className="min-w-0">
+                                <div className="font-bold text-ink text-[0.9rem] truncate">
                                   {emp.empName}
                                 </div>
-                                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                                <div className="text-[0.75rem] text-muted truncate">
                                   {emp.email}
                                 </div>
                               </div>
@@ -1652,33 +1441,29 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
                           </td>
 
                           {/* Total Breaks Count */}
-                          <td style={{ padding: '0.85rem 1rem', textAlign: 'center' }}>
-                            <span style={{
-                              padding: '0.25rem 0.65rem',
-                              borderRadius: '12px',
-                              backgroundColor: breaks.length > 0 ? '#fff7ed' : '#f1f5f9',
-                              color: breaks.length > 0 ? '#ea580c' : '#64748b',
-                              fontWeight: 700,
-                              fontSize: '0.82rem',
-                              border: `1px solid ${breaks.length > 0 ? '#fed7aa' : '#e2e8f0'}`
-                            }}>
+                          <td className="px-4 py-3.5 text-center">
+                            <span className={`px-2.5 py-1 rounded-xl font-bold text-[0.82rem] border border-solid tabular-nums inline-block ${
+                              breaks.length > 0
+                                ? 'bg-orange-500/10 text-orange-700 border-orange-500/30'
+                                : 'bg-view-raised text-view-muted border-view-border'
+                            }`}>
                               {breaks.length} {breaks.length === 1 ? 'Break' : 'Breaks'}
                             </span>
                           </td>
 
                           {/* Total Break Duration */}
-                          <td style={{ padding: '0.85rem 1rem', textAlign: 'center', fontWeight: 800, color: '#ea580c', fontFamily: 'monospace', fontSize: '0.9rem' }}>
+                          <td className="px-4 py-3.5 text-center font-extrabold text-orange-600 font-mono text-[0.9rem] tabular-nums">
                             {breaks.length > 0 ? formatSecClean(totalBreakSec) : '0m'}
                           </td>
 
                           {/* Break Types Breakdown Badges */}
-                          <td style={{ padding: '0.85rem 1rem' }}>
+                          <td className="px-4 py-3.5">
                             {breaks.length === 0 ? (
-                              <span style={{ fontSize: '0.78rem', color: '#94a3b8', fontStyle: 'italic' }}>
+                              <span className="text-[0.78rem] text-view-muted italic">
                                 No breaks taken today
                               </span>
                             ) : (
-                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+                              <div className="flex flex-wrap gap-1.5">
                                 {breakRulesList.map(rule => {
                                   const matchingBreaks = breaks.filter(b => isBreakMatchingRule(b, rule));
                                   const count = matchingBreaks.length;
@@ -1691,27 +1476,22 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
                                   return (
                                     <div
                                       key={rule.id}
-                                      style={{
-                                        display: 'inline-flex',
-                                        alignItems: 'center',
-                                        gap: '0.35rem',
-                                        padding: '0.25rem 0.55rem',
-                                        borderRadius: '8px',
-                                        backgroundColor: isOver ? '#fee2e2' : '#f8fafc',
-                                        border: `1px solid ${isOver ? '#fca5a5' : '#e2e8f0'}`,
-                                        fontSize: '0.78rem'
-                                      }}
+                                      className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border border-solid text-[0.78rem] ${
+                                        isOver
+                                          ? 'bg-[var(--spc-view-danger-bg)] border-[var(--spc-view-danger-border)]'
+                                          : 'bg-view-raised border-view-border'
+                                      }`}
                                     >
                                       <span>{rule.icon || '☕'}</span>
-                                      <span style={{ fontWeight: 700, color: '#0f172a' }}>{rule.label}:</span>
-                                      <span style={{ color: isOver ? '#dc2626' : '#166534', fontWeight: 800 }}>
+                                      <span className="font-bold text-view-text">{rule.label}:</span>
+                                      <span className={`font-extrabold tabular-nums ${isOver ? 'text-[var(--spc-view-danger)]' : 'text-[var(--spc-view-success)]'}`}>
                                         {count}{maxQuota > 0 ? `/${maxQuota}` : ''}
                                       </span>
-                                      <span style={{ color: '#64748b', fontSize: '0.72rem' }}>
+                                      <span className="text-view-muted text-[0.72rem] tabular-nums">
                                         ({formatSecClean(durationSec)})
                                       </span>
                                       {isOver && (
-                                        <span style={{ color: '#dc2626', fontWeight: 800, fontSize: '0.7rem' }}>
+                                        <span className="text-[var(--spc-view-danger)] font-extrabold text-[0.7rem]">
                                           ⚠️ Over Quota
                                         </span>
                                       )}
@@ -1723,40 +1503,28 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
                           </td>
 
                           {/* Compliance Status */}
-                          <td style={{ padding: '0.85rem 1rem', textAlign: 'center' }}>
+                          <td className="px-4 py-3.5 text-center">
                             {breaks.length === 0 ? (
-                              <span style={{ padding: '0.2rem 0.5rem', borderRadius: '10px', backgroundColor: '#f1f5f9', color: '#64748b', fontSize: '0.75rem', fontWeight: 600 }}>
+                              <span className="px-2 py-0.5 rounded-[10px] bg-view-raised text-view-muted text-[0.75rem] font-semibold">
                                 No Breaks
                               </span>
                             ) : employeeViolations > 0 ? (
-                              <span style={{ padding: '0.2rem 0.55rem', borderRadius: '10px', backgroundColor: '#fee2e2', color: '#dc2626', fontSize: '0.75rem', fontWeight: 700, border: '1px solid #fca5a5' }}>
+                              <span className="px-2 py-0.5 rounded-[10px] bg-[var(--spc-view-danger-bg)] text-[var(--spc-view-danger)] text-[0.75rem] font-bold border border-solid border-[var(--spc-view-danger-border)] tabular-nums">
                                 ⚠️ {employeeViolations} Over Quota
                               </span>
                             ) : (
-                              <span style={{ padding: '0.2rem 0.55rem', borderRadius: '10px', backgroundColor: '#dcfce7', color: '#166534', fontSize: '0.75rem', fontWeight: 700, border: '1px solid #bbf7d0' }}>
+                              <span className="px-2 py-0.5 rounded-[10px] bg-[var(--spc-view-success-bg)] text-[var(--spc-view-success)] text-[0.75rem] font-bold border border-solid border-[var(--spc-view-success-border)]">
                                 ✅ Within Quota
                               </span>
                             )}
                           </td>
 
                           {/* Actions */}
-                          <td style={{ padding: '0.85rem 1rem', textAlign: 'right' }}>
+                          <td className="px-4 py-3.5 text-right">
                             <button
                               type="button"
                               onClick={() => setSelectedEmployeeBreaks(emp)}
-                              style={{
-                                padding: '0.35rem 0.75rem',
-                                borderRadius: '6px',
-                                border: '1px solid #fed7aa',
-                                backgroundColor: '#fff7ed',
-                                color: '#ea580c',
-                                fontSize: '0.78rem',
-                                fontWeight: 700,
-                                cursor: 'pointer',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.3rem'
-                              }}
+                              className="px-3 py-1.5 rounded-md border border-solid border-[var(--spc-view-warning-border)] bg-[var(--spc-view-warning-bg)] text-[var(--spc-view-warning)] text-[0.78rem] font-bold cursor-pointer inline-flex items-center gap-1 hover:opacity-90 transition-opacity"
                             >
                               <span>View Timeline</span>
                               <ChevronRight size={14} />
@@ -1767,7 +1535,8 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
                     })}
                   </tbody>
                 </table></MobileTableView>
-              </div>
+                )}
+              </SettingsGrid>
             )}
           </div>
         </div>
@@ -1840,113 +1609,58 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
         const activePercentage = Math.max(0, 100 - breakPercentage);
 
         return (
-          <div style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: 'rgba(15, 23, 42, 0.75)',
-            backdropFilter: 'blur(8px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 99999,
-            padding: '1rem',
-            boxSizing: 'border-box'
-          }}>
-            <div style={{
-              backgroundColor: '#ffffff',
-              borderRadius: '20px',
-              maxWidth: '960px',
-              width: '100%',
-              maxHeight: '94vh',
-              display: 'flex',
-              flexDirection: 'column',
-              boxShadow: '0 25px 60px -15px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.1)',
-              overflow: 'hidden',
-              animation: 'scaleIn 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
-            }}>
+          <div className="crm-saas-modal-backdrop fixed inset-0 z-[99999] p-4 box-border">
+            <div data-panel-dialog="" className="crm-saas-modal bg-view-surface max-w-[960px] w-full max-h-[94vh] flex flex-col overflow-hidden">
               {/* 1. Header & Employee Profile Banner (Compact) */}
-              <div style={{
-                background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #334155 100%)',
-                color: '#ffffff',
-                padding: '0.9rem 1.25rem',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: '0.75rem',
-                borderBottom: '1px solid rgba(255, 255, 255, 0.1)'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-                  <div style={{
-                    width: '42px',
-                    height: '42px',
-                    borderRadius: '12px',
-                    background: 'linear-gradient(135deg, #ea580c 0%, #f97316 100%)',
-                    color: '#ffffff',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontWeight: 800,
-                    fontSize: '1.15rem',
-                    boxShadow: '0 4px 12px rgba(234, 88, 12, 0.35)',
-                    border: '2px solid rgba(255, 255, 255, 0.2)'
-                  }}>
+              <div data-panel-toolbar="" className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-700 text-white px-5 py-3.5 flex items-center justify-between flex-wrap gap-3 border-b border-solid border-white/10">
+                <div className="flex items-center gap-3.5">
+                  <div className="w-[42px] h-[42px] rounded-xl bg-gradient-to-br from-orange-600 to-orange-500 text-white flex items-center justify-center font-extrabold text-[1.15rem] shadow-md border-2 border-solid border-white/20 shrink-0">
                     {(selectedEmployeeBreaks.empName || 'U')[0].toUpperCase()}
                   </div>
 
                   <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                      <h3 style={{ margin: 0, fontSize: '1.15rem', color: '#ffffff', fontWeight: 800, letterSpacing: '-0.02em' }}>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="m-0 text-[1.15rem] text-white font-extrabold tracking-tight">
                         {selectedEmployeeBreaks.empName}
                       </h3>
                       {selectedEmployeeBreaks.empId && (
-                        <span style={{
-                          padding: '0.1rem 0.45rem',
-                          borderRadius: '6px',
-                          backgroundColor: 'rgba(255, 255, 255, 0.15)',
-                          color: '#f8fafc',
-                          fontSize: '0.72rem',
-                          fontWeight: 700,
-                          fontFamily: 'monospace'
-                        }}>
+                        <span className="px-2 py-0.5 rounded-md bg-white/15 text-slate-50 text-[0.72rem] font-bold font-mono tabular-nums">
                           ID: {selectedEmployeeBreaks.empId}
                         </span>
                       )}
-                      <span style={{
-                        padding: '0.1rem 0.5rem',
-                        borderRadius: '6px',
-                        backgroundColor: selectedEmployeeBreaks.liveStatus === 'working' ? 'rgba(34, 197, 94, 0.2)' : selectedEmployeeBreaks.liveStatus === 'on_break' ? 'rgba(249, 115, 22, 0.2)' : 'rgba(148, 163, 184, 0.2)',
-                        color: selectedEmployeeBreaks.liveStatus === 'working' ? '#4ade80' : selectedEmployeeBreaks.liveStatus === 'on_break' ? '#fb923c' : '#cbd5e1',
-                        fontSize: '0.7rem',
-                        fontWeight: 700,
-                        border: `1px solid ${selectedEmployeeBreaks.liveStatus === 'working' ? 'rgba(34, 197, 94, 0.4)' : selectedEmployeeBreaks.liveStatus === 'on_break' ? 'rgba(249, 115, 22, 0.4)' : 'rgba(148, 163, 184, 0.3)'}`,
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '0.25rem'
-                      }}>
-                        <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: selectedEmployeeBreaks.liveStatus === 'working' ? '#4ade80' : selectedEmployeeBreaks.liveStatus === 'on_break' ? '#fb923c' : '#94a3b8' }} />
+                      <span className={`px-2 py-0.5 rounded-md text-[0.7rem] font-bold border border-solid inline-flex items-center gap-1 ${
+                        selectedEmployeeBreaks.liveStatus === 'working'
+                          ? 'bg-green-500/20 text-green-400 border-green-500/40'
+                          : selectedEmployeeBreaks.liveStatus === 'on_break'
+                            ? 'bg-orange-500/20 text-orange-400 border-orange-500/40'
+                            : 'bg-slate-400/20 text-slate-300 border-slate-400/30'
+                      }`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${
+                          selectedEmployeeBreaks.liveStatus === 'working'
+                            ? 'bg-green-400'
+                            : selectedEmployeeBreaks.liveStatus === 'on_break'
+                              ? 'bg-orange-400'
+                              : 'bg-slate-400'
+                        }`} />
                         {selectedEmployeeBreaks.liveStatus === 'working' ? 'Active Now' : selectedEmployeeBreaks.liveStatus === 'on_break' ? 'On Break' : 'Offline'}
                       </span>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginTop: '0.2rem', fontSize: '0.75rem', color: '#94a3b8', flexWrap: 'wrap' }}>
+                    <div className="flex items-center gap-2.5 mt-1 text-[0.75rem] text-slate-300 flex-wrap">
                       <span>📧 {selectedEmployeeBreaks.email}</span>
                       {selectedEmployeeBreaks.department && <span>🏢 {selectedEmployeeBreaks.department}</span>}
                       {selectedEmployeeBreaks.designation && <span>💼 {selectedEmployeeBreaks.designation}</span>}
-                      <span>📅 Period: <b style={{ color: '#f1f5f9' }}>{startDate === endDate ? startDate : `${startDate} to ${endDate}`}</b></span>
+                      <span className="tabular-nums">📅 Period: <b className="text-slate-100">{startDate === endDate ? startDate : `${startDate} to ${endDate}`}</b></span>
                     </div>
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                <div className="flex items-center gap-3">
                   {selectedEmployeeBreaks.firstSeenFormatted && selectedEmployeeBreaks.firstSeenFormatted !== '--:--' && (
-                    <div style={{ fontSize: '0.75rem', color: '#cbd5e1', textAlign: 'right' }}>
-                      <div>First In: <b style={{ color: '#ffffff' }}>{selectedEmployeeBreaks.firstSeenFormatted}</b></div>
+                    <div className="text-[0.75rem] text-slate-300 text-right tabular-nums">
+                      <div>First In: <b className="text-white">{selectedEmployeeBreaks.firstSeenFormatted}</b></div>
                       {selectedEmployeeBreaks.lastSeenFormatted && selectedEmployeeBreaks.lastSeenFormatted !== '--:--' && (
-                        <div>Last Active: <b style={{ color: '#ffffff' }}>{selectedEmployeeBreaks.lastSeenFormatted}</b></div>
+                        <div>Last Active: <b className="text-white">{selectedEmployeeBreaks.lastSeenFormatted}</b></div>
                       )}
                     </div>
                   )}
@@ -1954,26 +1668,7 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
                   <button
                     type="button"
                     onClick={() => setSelectedEmployeeBreaks(null)}
-                    style={{
-                      background: 'rgba(255, 255, 255, 0.1)',
-                      border: '1px solid rgba(255, 255, 255, 0.15)',
-                      borderRadius: '8px',
-                      padding: '0.4rem',
-                      cursor: 'pointer',
-                      color: '#e2e8f0',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      transition: 'all 0.15s'
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.25)';
-                      e.currentTarget.style.color = '#ffffff';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.1)';
-                      e.currentTarget.style.color = '#e2e8f0';
-                    }}
+                    className="bg-white/10 hover:bg-white/25 border border-solid border-white/15 rounded-lg p-1.5 cursor-pointer text-slate-200 hover:text-white flex items-center justify-center transition-all"
                     title="Close Modal"
                   >
                     <X size={18} />
@@ -1982,49 +1677,48 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
               </div>
 
               {/* 2. Compact 4 KPI Stats Row */}
-              <div style={{
-                backgroundColor: '#f8fafc',
-                padding: '0.65rem 1.25rem',
-                borderBottom: '1px solid #e2e8f0',
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
-                gap: '0.65rem'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', padding: '0.4rem 0.65rem', backgroundColor: '#ffffff', borderRadius: '10px', border: '1px solid #fed7aa' }}>
-                  <span style={{ fontSize: '1.3rem' }}>☕</span>
+              <div className="bg-view-raised px-5 py-2.5 border-b border-solid border-view-border grid grid-cols-[repeat(auto-fit,minmax(min(100%,160px),1fr))] gap-2.5">
+                <div className="flex items-center gap-2.5 px-2.5 py-1.5 bg-view-surface rounded-[10px] border border-solid border-orange-500/30">
+                  <span className="text-[1.3rem]">☕</span>
                   <div>
-                    <div style={{ fontSize: '0.68rem', color: '#9a3412', fontWeight: 700, textTransform: 'uppercase' }}>Total Breaks</div>
-                    <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#c2410c' }}>
-                      {breaksList.length} <span style={{ fontSize: '0.75rem', fontWeight: 600 }}>({categorySummary.length} types)</span>
+                    <div className="text-[0.68rem] text-orange-700 font-bold uppercase">Total Breaks</div>
+                    <div className="text-[1.05rem] font-extrabold text-orange-700 tabular-nums">
+                      {breaksList.length} <span className="text-[0.75rem] font-semibold">({categorySummary.length} types)</span>
                     </div>
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', padding: '0.4rem 0.65rem', backgroundColor: '#ffffff', borderRadius: '10px', border: '1px solid #bfdbfe' }}>
-                  <Clock size={20} color="#2563eb" />
+                <div className="flex items-center gap-2.5 px-2.5 py-1.5 bg-view-surface rounded-[10px] border border-solid border-[var(--spc-view-info-border)]">
+                  <Clock size={20} className="text-[var(--spc-view-info)] shrink-0" />
                   <div>
-                    <div style={{ fontSize: '0.68rem', color: '#1e40af', fontWeight: 700, textTransform: 'uppercase' }}>Break Duration</div>
-                    <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#1d4ed8', fontFamily: 'monospace' }}>
-                      {formatSecDisplay(totalUsedSec)} <span style={{ fontSize: '0.72rem', color: '#64748b' }}>/ {formatSecDisplay(totalAllowedSec)}</span>
+                    <div className="text-[0.68rem] text-[var(--spc-view-info)] font-bold uppercase">Break Duration</div>
+                    <div className="text-[1.05rem] font-extrabold text-[var(--spc-view-info)] font-mono tabular-nums">
+                      {formatSecDisplay(totalUsedSec)} <span className="text-[0.72rem] text-view-muted">/ {formatSecDisplay(totalAllowedSec)}</span>
                     </div>
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', padding: '0.4rem 0.65rem', backgroundColor: '#ffffff', borderRadius: '10px', border: '1px solid #bbf7d0' }}>
-                  <Activity size={20} color="#16a34a" />
+                <div className="flex items-center gap-2.5 px-2.5 py-1.5 bg-view-surface rounded-[10px] border border-solid border-[var(--spc-view-success-border)]">
+                  <Activity size={20} className="text-[var(--spc-view-success)] shrink-0" />
                   <div>
-                    <div style={{ fontSize: '0.68rem', color: '#166534', fontWeight: 700, textTransform: 'uppercase' }}>Shift Active Ratio</div>
-                    <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#15803d' }}>
-                      {activePercentage}% <span style={{ fontSize: '0.72rem', color: '#64748b' }}>Active</span>
+                    <div className="text-[0.68rem] text-[var(--spc-view-success)] font-bold uppercase">Shift Active Ratio</div>
+                    <div className="text-[1.05rem] font-extrabold text-[var(--spc-view-success)] tabular-nums">
+                      {activePercentage}% <span className="text-[0.72rem] text-view-muted">Active</span>
                     </div>
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', padding: '0.4rem 0.65rem', backgroundColor: totalViolations === 0 ? '#ffffff' : '#fff5f5', borderRadius: '10px', border: `1px solid ${totalViolations === 0 ? '#86efac' : '#fca5a5'}` }}>
-                  {totalViolations === 0 ? <CheckCircle2 size={20} color="#16a34a" /> : <AlertTriangle size={20} color="#dc2626" />}
+                <div className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-[10px] border border-solid ${
+                  totalViolations === 0
+                    ? 'bg-view-surface border-[var(--spc-view-success-border)]'
+                    : 'bg-[var(--spc-view-danger-bg)] border-[var(--spc-view-danger-border)]'
+                }`}>
+                  {totalViolations === 0
+                    ? <CheckCircle2 size={20} className="text-[var(--spc-view-success)] shrink-0" />
+                    : <AlertTriangle size={20} className="text-[var(--spc-view-danger)] shrink-0" />}
                   <div>
-                    <div style={{ fontSize: '0.68rem', color: totalViolations === 0 ? '#166534' : '#991b1b', fontWeight: 700, textTransform: 'uppercase' }}>Policy Status</div>
-                    <div style={{ fontSize: '1.05rem', fontWeight: 800, color: totalViolations === 0 ? '#15803d' : '#dc2626' }}>
+                    <div className={`text-[0.68rem] font-bold uppercase ${totalViolations === 0 ? 'text-[var(--spc-view-success)]' : 'text-[var(--spc-view-danger)]'}`}>Policy Status</div>
+                    <div className={`text-[1.05rem] font-extrabold tabular-nums ${totalViolations === 0 ? 'text-[var(--spc-view-success)]' : 'text-[var(--spc-view-danger)]'}`}>
                       {totalViolations === 0 ? 'Within Quota' : `${totalViolations} Over Quota`}
                     </div>
                   </div>
@@ -2033,43 +1727,25 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
 
               {/* 3. Category Quota Chips (Inline Ribbon) */}
               {categorySummary.length > 0 && (
-                <div style={{
-                  backgroundColor: '#ffffff',
-                  padding: '0.45rem 1.25rem',
-                  borderBottom: '1px solid #e2e8f0',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  flexWrap: 'wrap'
-                }}>
-                  <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b', marginRight: '0.2rem' }}>Categories:</span>
+                <div className="bg-view-surface px-5 py-2 border-b border-solid border-view-border flex items-center gap-1.5 flex-wrap">
+                  <span className="text-[0.72rem] font-bold text-view-muted mr-1">Categories:</span>
                   {categorySummary.map(cat => (
                     <div
                       key={cat.rule.id}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '0.35rem',
-                        padding: '0.2rem 0.55rem',
-                        borderRadius: '8px',
-                        backgroundColor: cat.isOver ? '#fee2e2' : '#f8fafc',
-                        border: `1px solid ${cat.isOver ? '#fca5a5' : '#cbd5e1'}`,
-                        fontSize: '0.74rem'
-                      }}
+                      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg border border-solid text-[0.74rem] ${
+                        cat.isOver
+                          ? 'bg-[var(--spc-view-danger-bg)] border-[var(--spc-view-danger-border)]'
+                          : 'bg-view-raised border-view-border'
+                      }`}
                     >
                       <span>{cat.rule.icon || '☕'}</span>
-                      <span style={{ fontWeight: 700, color: '#0f172a' }}>{cat.rule.label}:</span>
-                      <span style={{
-                        padding: '0.05rem 0.35rem',
-                        borderRadius: '4px',
-                        backgroundColor: cat.isOver ? '#dc2626' : '#16a34a',
-                        color: '#ffffff',
-                        fontWeight: 800,
-                        fontSize: '0.7rem'
-                      }}>
+                      <span className="font-bold text-view-text">{cat.rule.label}:</span>
+                      <span className={`px-1.5 py-0.5 rounded text-white font-extrabold text-[0.7rem] tabular-nums ${
+                        cat.isOver ? 'bg-rose-600' : 'bg-emerald-600'
+                      }`}>
                         {cat.count}{cat.maxQuota > 0 ? `/${cat.maxQuota}` : ''}
                       </span>
-                      <span style={{ color: '#64748b', fontSize: '0.7rem', fontFamily: 'monospace' }}>
+                      <span className="text-view-muted text-[0.7rem] font-mono tabular-nums">
                         ({formatSecDisplay(cat.durSec)})
                       </span>
                     </div>
@@ -2078,34 +1754,33 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
               )}
 
               {/* 4. Large Scrollable Table Area with Frozen Sticky Headers */}
-              <div style={{ flex: 1, minHeight: '380px', maxHeight: '62vh', overflowY: 'auto', position: 'relative' }}>
+              <div data-settings-tools=""><TableViewToggle view={logView} onChange={setLogView} /></div>
+              <SettingsGrid id="break_log" widths={{ seq: 54, type: 150, window: 180, work: 155, duration: 165, policy: 132 }}
+                rows={breaksList}>
+                {(grid, mapRows) => (<>
                 {breaksList.length === 0 ? (
-                  <div style={{ padding: '3rem', textAlign: 'center', color: '#64748b' }}>
-                    <Coffee size={36} style={{ margin: '0 auto 0.5rem auto', color: '#cbd5e1' }} />
-                    <div style={{ fontWeight: 700, color: '#475569', fontSize: '0.95rem' }}>No Breaks Recorded Today</div>
-                    <div style={{ fontSize: '0.8rem', color: '#94a3b8', marginTop: '0.2rem' }}>
+                  <div className="p-12 text-center text-view-muted">
+                    <Coffee size={36} className="mx-auto mb-2 block text-view-muted/50" />
+                    <div className="font-bold text-view-muted text-[0.95rem]">No Breaks Recorded Today</div>
+                    <div className="text-[0.8rem] text-view-muted mt-1">
                       This employee has maintained active working status without logging break intervals.
                     </div>
                   </div>
                 ) : (
-                  <MobileTableView id="Settings/ActiveSessionsConfig-3"><table style={{ width: '100%', borderCollapse: 'separate', borderSpacing: 0, fontSize: '0.83rem', textAlign: 'left' }}>
+                  <MobileTableView id="Settings/ActiveSessionsConfig-3" view={logView} hideToggle><table data-column-resize-managed="true" style={{ minWidth: grid.minWidth }} className="w-full table-fixed border-collapse text-left text-[0.83rem]">
                     {/* Sticky Freeze Table Header */}
-                    <thead style={{ position: 'sticky', top: 0, zIndex: 30 }}>
-                      <tr style={{
-                        backgroundColor: '#f1f5f9',
-                        color: '#1e293b',
-                        boxShadow: '0 2px 4px rgba(0,0,0,0.08)'
-                      }}>
-                        <th style={{ padding: '0.7rem 0.85rem', width: '45px', textAlign: 'center', fontWeight: 800, borderBottom: '2px solid #cbd5e1', backgroundColor: '#f1f5f9' }}>#</th>
-                        <th style={{ padding: '0.7rem 0.85rem', fontWeight: 800, borderBottom: '2px solid #cbd5e1', backgroundColor: '#f1f5f9' }}>Break Type</th>
-                        <th style={{ padding: '0.7rem 0.85rem', fontWeight: 800, borderBottom: '2px solid #cbd5e1', backgroundColor: '#f1f5f9' }}>Time Window (IST)</th>
-                        <th style={{ padding: '0.7rem 0.85rem', fontWeight: 800, borderBottom: '2px solid #cbd5e1', backgroundColor: '#f1f5f9' }}>Prior Work Interval</th>
-                        <th style={{ padding: '0.7rem 0.85rem', fontWeight: 800, borderBottom: '2px solid #cbd5e1', backgroundColor: '#f1f5f9' }}>Duration vs Policy</th>
-                        <th style={{ padding: '0.7rem 0.85rem', textAlign: 'right', fontWeight: 800, borderBottom: '2px solid #cbd5e1', backgroundColor: '#f1f5f9' }}>Policy Status</th>
+                    <thead className="sticky top-0 z-30">
+                      <tr className="bg-view-raised text-view-text shadow-sm">
+                        <th style={grid.column('seq')} className="px-3.5 py-3 text-center font-extrabold border-b-2 border-solid border-view-border bg-view-raised">#{grid.handle('seq')}</th>
+                        <th style={grid.column('type')} className="px-3.5 py-3 font-extrabold border-b-2 border-solid border-view-border bg-view-raised">Break Type{grid.handle('type')}</th>
+                        <th style={grid.column('window')} className="px-3.5 py-3 font-extrabold border-b-2 border-solid border-view-border bg-view-raised">Time Window (IST){grid.handle('window')}</th>
+                        <th style={grid.column('work')} className="px-3.5 py-3 font-extrabold border-b-2 border-solid border-view-border bg-view-raised">Prior Work Interval{grid.handle('work')}</th>
+                        <th style={grid.column('duration')} className="px-3.5 py-3 font-extrabold border-b-2 border-solid border-view-border bg-view-raised">Duration vs Policy{grid.handle('duration')}</th>
+                        <th style={grid.column('policy')} className="px-3.5 py-3 text-right font-extrabold border-b-2 border-solid border-view-border bg-view-raised">Policy Status</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {breaksList.map((b, idx) => {
+                      {mapRows((b, idx) => {
                         const used = b.durationSeconds || 0;
                         const rule = breakRulesList.find(r => isBreakMatchingRule(b, r));
                         const allowedMins = rule?.defaultMins || (
@@ -2135,40 +1810,30 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
                         return (
                           <tr
                             key={b.id || idx}
-                            style={{
-                              borderBottom: '1px solid #f1f5f9',
-                              backgroundColor: isOver ? '#fffbfb' : (idx % 2 === 0 ? '#ffffff' : '#f8fafc'),
-                              transition: 'background-color 0.15s'
-                            }}
+                            className={`border-b border-solid border-view-border transition-colors ${
+                              isOver ? 'bg-rose-500/[0.04]' : (idx % 2 === 0 ? 'bg-view-surface' : 'bg-view-raised/30')
+                            }`}
                           >
                             {/* Column 1: # Step Badge */}
-                            <td style={{ padding: '0.65rem 0.85rem', textAlign: 'center' }}>
-                              <span style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                width: '24px',
-                                height: '24px',
-                                borderRadius: '50%',
-                                backgroundColor: isOver ? '#fee2e2' : '#ffedd5',
-                                color: isOver ? '#dc2626' : '#c2410c',
-                                fontWeight: 800,
-                                fontSize: '0.72rem',
-                                border: `1px solid ${isOver ? '#fca5a5' : '#fed7aa'}`
-                              }}>
+                            <td className="px-3.5 py-2.5 text-center">
+                              <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full font-extrabold text-[0.72rem] border border-solid tabular-nums ${
+                                isOver
+                                  ? 'bg-[var(--spc-view-danger-bg)] text-[var(--spc-view-danger)] border-[var(--spc-view-danger-border)]'
+                                  : 'bg-orange-500/15 text-orange-700 border-orange-500/30'
+                              }`}>
                                 {idx + 1}
                               </span>
                             </td>
 
                             {/* Column 2: Break Type + Icon */}
-                            <td style={{ padding: '0.65rem 0.85rem' }}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                <span style={{ fontSize: '1.25rem' }}>{b.icon || '☕'}</span>
+                            <td className="px-3.5 py-2.5">
+                              <div className="flex items-center gap-2">
+                                <span className="text-[1.25rem]">{b.icon || '☕'}</span>
                                 <div>
-                                  <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.86rem' }}>
+                                  <div className="font-bold text-view-text text-[0.86rem]">
                                     {b.type}
                                   </div>
-                                  <div style={{ fontSize: '0.7rem', color: '#64748b' }}>
+                                  <div className="text-[0.7rem] text-view-muted tabular-nums">
                                     Break #{idx + 1}
                                   </div>
                                 </div>
@@ -2176,100 +1841,62 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
                             </td>
 
                             {/* Column 3: Time Window */}
-                            <td style={{ padding: '0.65rem 0.85rem' }}>
-                              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: '#334155', fontSize: '0.82rem', fontWeight: 600 }}>
-                                <Clock size={13} color="#64748b" />
+                            <td className="px-3.5 py-2.5">
+                              <div className="inline-flex items-center gap-1.5 text-view-text text-[0.82rem] font-semibold tabular-nums">
+                                <Clock size={13} className="text-view-muted shrink-0" />
                                 <span>{b.startTimeFormatted}</span>
-                                <span style={{ color: '#cbd5e1' }}>➔</span>
+                                <span className="text-view-muted/50">➔</span>
                                 <span>{b.endTimeFormatted || 'In Progress'}</span>
                               </div>
                             </td>
 
                             {/* Column 4: Prior Work Interval */}
-                            <td style={{ padding: '0.65rem 0.85rem' }}>
+                            <td className="px-3.5 py-2.5">
                               {workIntervalFormatted ? (
-                                <span style={{
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '0.3rem',
-                                  padding: '0.15rem 0.5rem',
-                                  borderRadius: '6px',
-                                  backgroundColor: '#f1f5f9',
-                                  color: '#475569',
-                                  fontSize: '0.74rem',
-                                  fontWeight: 600,
-                                  border: '1px solid #e2e8f0'
-                                }}>
-                                  <Briefcase size={12} color="#64748b" />
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-view-raised text-view-muted text-[0.74rem] font-semibold border border-solid border-view-border tabular-nums">
+                                  <Briefcase size={12} className="text-view-muted shrink-0" />
                                   <span>Worked <b>{workIntervalFormatted}</b></span>
                                 </span>
                               ) : (
-                                <span style={{ fontSize: '0.74rem', color: '#94a3b8', fontStyle: 'italic' }}>
+                                <span className="text-[0.74rem] text-view-muted italic">
                                   {idx === 0 ? '🏁 Shift In-Time' : '--'}
                                 </span>
                               )}
                             </td>
 
                             {/* Column 5: Duration vs Allowed with Micro Bar */}
-                            <td style={{ padding: '0.65rem 0.85rem' }}>
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', minWidth: '130px' }}>
-                                <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.4rem' }}>
-                                  <span style={{
-                                    fontWeight: 800,
-                                    fontSize: '0.9rem',
-                                    color: isOver ? '#dc2626' : '#0f172a',
-                                    fontFamily: 'monospace'
-                                  }}>
+                            <td className="px-3.5 py-2.5">
+                              <div className="flex flex-col gap-1 min-w-[130px]">
+                                <div className="flex items-baseline gap-1.5 tabular-nums">
+                                  <span className={`font-extrabold text-[0.9rem] font-mono ${
+                                    isOver ? 'text-[var(--spc-view-danger)]' : 'text-view-text'
+                                  }`}>
                                     {formatSecDisplay(used)}
                                   </span>
-                                  <span style={{ fontSize: '0.72rem', color: '#64748b' }}>
+                                  <span className="text-[0.72rem] text-view-muted">
                                     (Allowed: {allowedMins}m)
                                   </span>
                                 </div>
 
                                 {/* Progress track */}
-                                <div style={{ width: '100%', height: '4px', backgroundColor: '#e2e8f0', borderRadius: '3px', overflow: 'hidden' }}>
-                                  <div style={{
-                                    width: `${Math.min(100, percentUsed)}%`,
-                                    height: '100%',
-                                    backgroundColor: isOver ? '#dc2626' : '#16a34a',
-                                    borderRadius: '3px'
-                                  }} />
+                                <div className="w-full h-1 bg-view-raised rounded overflow-hidden">
+                                  <div
+                                    style={{ width: `${Math.min(100, percentUsed)}%` }}
+                                    className={`h-full rounded ${isOver ? 'bg-rose-600' : 'bg-emerald-600'}`}
+                                  />
                                 </div>
                               </div>
                             </td>
 
                             {/* Column 6: Policy Status Badge */}
-                            <td style={{ padding: '0.65rem 0.85rem', textAlign: 'right' }}>
+                            <td className="px-3.5 py-2.5 text-right">
                               {isOver ? (
-                                <span style={{
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '0.25rem',
-                                  padding: '0.2rem 0.55rem',
-                                  borderRadius: '6px',
-                                  backgroundColor: '#fee2e2',
-                                  color: '#dc2626',
-                                  fontSize: '0.74rem',
-                                  fontWeight: 700,
-                                  border: '1px solid #fca5a5'
-                                }}>
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--spc-view-danger-bg)] text-[var(--spc-view-danger)] text-[0.74rem] font-bold border border-solid border-[var(--spc-view-danger-border)] tabular-nums">
                                   <AlertTriangle size={12} />
                                   <span>Exceeded +{formatSecDisplay(diffSec)}</span>
                                 </span>
                               ) : (
-                                <span style={{
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '0.25rem',
-                                  padding: '0.2rem 0.55rem',
-                                  borderRadius: '6px',
-                                  backgroundColor: '#dcfce7',
-                                  color: '#166534',
-                                  fontSize: '0.74rem',
-                                  fontWeight: 700,
-                                  border: '1px solid #bbf7d0'
-                                }}>
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--spc-view-success-bg)] text-[var(--spc-view-success)] text-[0.74rem] font-bold border border-solid border-[var(--spc-view-success-border)] tabular-nums">
                                   <Check size={12} />
                                   <span>Within Policy ({formatSecDisplay(diffSec)} left)</span>
                                 </span>
@@ -2281,45 +1908,20 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
                     </tbody>
                   </table></MobileTableView>
                 )}
-              </div>
+              </>  )}
+              </SettingsGrid>
 
               {/* 5. Modal Footer */}
-              <div style={{
-                backgroundColor: '#f8fafc',
-                padding: '0.75rem 1.25rem',
-                borderTop: '1px solid #e2e8f0',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: '0.75rem'
-              }}>
-                <div style={{ fontSize: '0.74rem', color: '#64748b', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <Info size={14} color="#94a3b8" />
+              <div data-panel-toolbar="" className="bg-view-raised px-5 py-3 border-t border-solid border-view-border flex items-center justify-between flex-wrap gap-3">
+                <div className="text-[0.74rem] text-view-muted flex items-center gap-1.5">
+                  <Info size={14} className="text-view-muted shrink-0" />
                   <span>All break timestamps are synchronized from audit logs in IST.</span>
                 </div>
 
                 <button
                   type="button"
                   onClick={() => setSelectedEmployeeBreaks(null)}
-                  style={{
-                    padding: '0.45rem 1.25rem',
-                    borderRadius: '8px',
-                    border: 'none',
-                    backgroundColor: '#0f172a',
-                    color: '#ffffff',
-                    fontWeight: 700,
-                    fontSize: '0.82rem',
-                    cursor: 'pointer',
-                    boxShadow: '0 2px 6px rgba(15, 23, 42, 0.2)',
-                    transition: 'all 0.15s'
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = '#1e293b';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = '#0f172a';
-                  }}
+                  className="px-5 py-2 rounded-lg border-0 bg-slate-900 hover:bg-slate-800 text-white font-bold text-[0.82rem] cursor-pointer shadow-sm transition-colors"
                 >
                   Close Timeline
                 </button>
@@ -2333,11 +1935,11 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
       {/* TAB 2: LIVE ACTIVE SESSIONS TABLE */}
       {/* ========================================================================= */}
       {activeTab === 'live' && (
-        <div style={{ background: 'var(--bg-primary)', padding: '1.5rem', borderRadius: '12px', border: '1px solid var(--border-light)', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.75rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <div style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#10b981', boxShadow: '0 0 8px #10b981' }} />
-              <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'var(--text-primary)', fontWeight: 600 }}>
+        <div className="crm-saas-card bg-view-surface p-6">
+          <div data-panel-toolbar="" className="flex justify-between items-center mb-5 flex-wrap gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_#10b981]" />
+              <h3 className="m-0 text-[1.1rem] text-ink font-semibold tabular-nums">
                 Real-Time Active User Sessions ({filteredActive.length})
               </h3>
             </div>
@@ -2345,88 +1947,91 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
             {filteredActive.length > 1 && (
               <button 
                 onClick={handleForceLogoutAll}
-                style={{ padding: '0.45rem 1rem', background: '#fee2e2', border: '1px solid #fecaca', color: '#dc2626', borderRadius: '6px', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
+                className="px-4 py-2 bg-[var(--spc-view-danger-bg)] border border-solid border-[var(--spc-view-danger-border)] text-[var(--spc-view-danger)] rounded-md cursor-pointer text-[0.8rem] font-semibold inline-flex items-center gap-1.5 hover:opacity-90 transition-opacity"
               >
                 <LogOut size={14} /> Force Logout All Other Devices
               </button>
             )}
+            <div className="ml-auto"><TableViewToggle view={sessionsView} onChange={setSessionsView} /></div>
           </div>
           
           {filteredActive.length === 0 ? (
-            <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-secondary)', background: 'var(--bg-surface)', borderRadius: '8px', border: '1px dashed var(--border-light)' }}>
+            <div className="p-8 text-center text-muted bg-surface rounded-lg border border-dashed border-line">
               No active user sessions right now. (Users become active on login/action).
             </div>
           ) : (
-            <div style={{ maxHeight: '460px', overflowY: 'auto', border: '1px solid var(--border-light)', borderRadius: '8px' }}>
-              <MobileTableView id="Settings/ActiveSessionsConfig-4"><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
-                <thead style={{ position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'var(--th-bg)' }}>
-                  <tr style={{ color: 'var(--text-secondary)', textAlign: 'left', borderBottom: '1px solid var(--border-light)' }}>
-                    <th style={{ padding: '0.75rem 1rem', fontWeight: 600 }}>Employee Name & Email</th>
-                    <th style={{ padding: '0.75rem 1rem', fontWeight: 600 }}>Real-Time Status</th>
-                    <th style={{ padding: '0.75rem 1rem', fontWeight: 600 }}>Device / Browser</th>
-                    <th style={{ padding: '0.75rem 1rem', fontWeight: 600 }}>IP Source</th>
-                    <th style={{ padding: '0.75rem 1rem', fontWeight: 600 }}>Last Heartbeat</th>
-                    <th style={{ padding: '0.75rem 1rem', fontWeight: 600, textAlign: 'right' }}>Action</th>
+            <SettingsGrid id="sessions" widths={{ employee: 240, status: 165, device: 185, ip: 152, heartbeat: 166, action: 136 }}
+              rows={filteredActive} filters={[searchQuery]}>
+              {(grid, mapRows) => (
+              <MobileTableView id="Settings/ActiveSessionsConfig-4" view={sessionsView} hideToggle><table data-column-resize-managed="true" style={{ minWidth: grid.minWidth }} className="w-full table-fixed border-collapse text-left text-[0.85rem]">
+                <thead className="sticky top-0 z-10 bg-surface-subtle">
+                  <tr className="text-muted text-left border-b border-solid border-line">
+                    <th style={grid.column('employee')} className="px-4 py-3 font-semibold">Employee Name & Email{grid.handle('employee')}</th>
+                    <th style={grid.column('status')} className="px-4 py-3 font-semibold">Real-Time Status{grid.handle('status')}</th>
+                    <th style={grid.column('device')} className="px-4 py-3 font-semibold">Device / Browser{grid.handle('device')}</th>
+                    <th style={grid.column('ip')} className="px-4 py-3 font-semibold">IP Source{grid.handle('ip')}</th>
+                    <th style={grid.column('heartbeat')} className="px-4 py-3 font-semibold">Last Heartbeat{grid.handle('heartbeat')}</th>
+                    <th style={grid.column('action')} className="px-4 py-3 font-semibold text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredActive.map((session, i) => (
+                  {mapRows((session, i) => (
                     <tr 
                       key={session.id} 
-                      style={{ 
-                        borderBottom: i < filteredActive.length - 1 ? '1px solid var(--border-light)' : 'none', 
-                        background: session.current ? 'rgba(16, 185, 129, 0.08)' : 'var(--bg-surface)' 
-                      }}
+                      className={`${i < filteredActive.length - 1 ? 'border-b border-solid border-line' : 'border-b-0'} ${
+                        session.current ? 'bg-emerald-500/[0.08]' : 'bg-surface'
+                      }`}
                     >
-                      <td style={{ padding: '0.75rem 1rem', color: 'var(--text-primary)', fontWeight: 500 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                          <span style={{ fontWeight: 600 }}>{session.user}</span>
+                      <td className="px-4 py-3 text-ink font-medium">
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold">{session.user}</span>
                           {session.current && (
-                            <span style={{ fontSize: '0.65rem', padding: '0.15rem 0.45rem', background: '#10b981', color: 'white', borderRadius: '10px', fontWeight: 600 }}>
+                            <span className="text-[0.65rem] px-2 py-0.5 bg-emerald-500 text-white rounded-[10px] font-semibold">
                               Current
                             </span>
                           )}
                         </div>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 400, marginTop: '0.1rem' }}>{session.email}</div>
+                        <div className="text-[0.75rem] text-muted font-normal mt-0.5">{session.email}</div>
                       </td>
 
-                      <td style={{ padding: '0.75rem 1rem' }}>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.2rem 0.6rem', borderRadius: '12px', background: '#dcfce7', color: '#166534', fontWeight: 600, fontSize: '0.78rem' }}>
-                          <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#16a34a' }} />
+                      <td className="px-4 py-3">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-xl bg-[var(--spc-view-success-bg)] text-[var(--spc-view-success)] font-semibold text-[0.78rem]">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
                           🟢 Working (Live)
                         </span>
                       </td>
 
-                      <td style={{ padding: '0.75rem 1rem', color: 'var(--text-secondary)' }} title={session.deviceObj?.raw}>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', background: 'var(--bg-primary)', padding: '0.2rem 0.5rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-primary)' }}>
+                      <td className="px-4 py-3 text-muted" title={session.deviceObj?.raw}>
+                        <span className="inline-flex items-center gap-1.5 bg-canvas px-2 py-0.5 rounded-md border border-solid border-line text-[0.8rem] font-medium text-ink">
                           <span>{session.deviceObj?.icon}</span>
                           <span>{session.deviceObj?.label}</span>
                         </span>
                       </td>
 
-                      <td style={{ padding: '0.75rem 1rem', color: 'var(--text-secondary)' }}>{session.ip}</td>
+                      <td className="px-4 py-3 text-muted tabular-nums font-mono text-[0.8rem]">{session.ip}</td>
 
-                      <td style={{ padding: '0.75rem 1rem', color: 'var(--text-secondary)', fontSize: '0.8rem' }}>
+                      <td className="px-4 py-3 text-muted text-[0.8rem] tabular-nums">
                         {session.lastActive}
                       </td>
 
-                      <td style={{ padding: '0.75rem 1rem', textAlign: 'right' }}>
+                      <td className="px-4 py-3 text-right">
                         {!session.current ? (
                           <button 
                             onClick={() => handleForceLogout(session.id)}
-                            style={{ background: '#fee2e2', border: '1px solid #fecaca', color: '#dc2626', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.78rem', cursor: 'pointer', fontWeight: 600, padding: '0.35rem 0.65rem', borderRadius: '6px', transition: 'all 0.15s' }}
+                            className="bg-[var(--spc-view-danger-bg)] border border-solid border-[var(--spc-view-danger-border)] text-[var(--spc-view-danger)] inline-flex items-center gap-1.5 text-[0.78rem] cursor-pointer font-semibold px-2.5 py-1.5 rounded-md hover:opacity-90 transition-opacity"
                           >
                             <LogOut size={13} /> Force Logout
                           </button>
                         ) : (
-                          <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>Your session</span>
+                          <span className="text-[0.75rem] text-muted italic">Your session</span>
                         )}
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table></MobileTableView>
-            </div>
+              )}
+            </SettingsGrid>
           )}
         </div>
       )}
@@ -2435,34 +2040,25 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
       {/* TAB 4: INACTIVITY TIMEOUT, SHIFT RULES & AUTO-LOGOUT POLICY */}
       {/* ========================================================================= */}
       {activeTab === 'inactivity' && (
-        <div style={{
-          background: 'var(--bg-primary)',
-          padding: '1.5rem',
-          borderRadius: '12px',
-          border: '1px solid var(--border-light)',
-          boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '1.5rem'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-              <Sliders size={20} color="var(--accent-color)" />
-              <h3 style={{ margin: 0, fontSize: '1.15rem', color: 'var(--text-primary)', fontWeight: 700 }}>
+        <div className="crm-saas-card bg-view-surface p-6 flex flex-col gap-6">
+          <div data-panel-toolbar="" className="flex items-center justify-between flex-wrap gap-2">
+            <div className="flex items-center gap-2.5">
+              <Sliders size={20} className="text-accent" />
+              <h3 className="m-0 text-[1.15rem] text-ink font-bold">
                 Inactivity Auto-Logout & Shift Standard Policy
               </h3>
             </div>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+            <span className="text-[0.8rem] text-muted">
               Saved to Supabase & applies company-wide to all logged-in agents
             </span>
           </div>
 
           {/* Section A: Inactivity Timeout */}
-          <div style={{ paddingBottom: '1.25rem', borderBottom: '1px solid var(--border-light)' }}>
-            <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.5rem' }}>
+          <div className="pb-5 border-b border-solid border-line">
+            <label className="block text-[0.88rem] font-semibold text-ink mb-2">
               Inactivity Auto-Logout Duration (Countdown Timer)
             </label>
-            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+            <div className="flex gap-2 flex-wrap items-center">
               {[5, 15, 30, 45, 60, 120].map((mins) => {
                 const isSelected = !isCustomTimeout && settings.inactivityTimeoutMinutes === mins;
                 return (
@@ -2473,17 +2069,11 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
                       setIsCustomTimeout(false);
                       setSettings(prev => ({ ...prev, inactivityTimeoutMinutes: mins }));
                     }}
-                    style={{
-                      padding: '0.55rem 1.1rem',
-                      borderRadius: '8px',
-                      border: isSelected ? '2px solid var(--accent-color)' : '1px solid var(--border-light)',
-                      backgroundColor: isSelected ? 'rgba(67, 56, 202, 0.08)' : 'var(--bg-surface)',
-                      color: isSelected ? 'var(--accent-color)' : 'var(--text-primary)',
-                      fontWeight: isSelected ? 700 : 500,
-                      fontSize: '0.88rem',
-                      cursor: 'pointer',
-                      transition: 'all 0.15s'
-                    }}
+                    className={`px-4 py-2 rounded-lg border border-solid text-[0.88rem] cursor-pointer transition-all tabular-nums ${
+                      isSelected
+                        ? 'border-accent border-2 bg-indigo-500/10 text-accent font-bold'
+                        : 'border-line bg-surface text-ink font-medium hover:bg-raised'
+                    }`}
                   >
                     {mins} Minutes
                   </button>
@@ -2496,23 +2086,17 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
                   setIsCustomTimeout(true);
                   if (!customTimeoutInput) setCustomTimeoutInput(String(settings.inactivityTimeoutMinutes || 90));
                 }}
-                style={{
-                  padding: '0.55rem 1.1rem',
-                  borderRadius: '8px',
-                  border: isCustomTimeout ? '2px solid var(--accent-color)' : '1px solid var(--border-light)',
-                  backgroundColor: isCustomTimeout ? 'rgba(67, 56, 202, 0.08)' : 'var(--bg-surface)',
-                  color: isCustomTimeout ? 'var(--accent-color)' : 'var(--text-primary)',
-                  fontWeight: isCustomTimeout ? 700 : 500,
-                  fontSize: '0.88rem',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s'
-                }}
+                className={`px-4 py-2 rounded-lg border border-solid text-[0.88rem] cursor-pointer transition-all ${
+                  isCustomTimeout
+                    ? 'border-accent border-2 bg-indigo-500/10 text-accent font-bold'
+                    : 'border-line bg-surface text-ink font-medium hover:bg-raised'
+                }`}
               >
                 Custom
               </button>
 
               {isCustomTimeout && (
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', marginLeft: '0.5rem' }}>
+                <div className="inline-flex items-center gap-1.5 ml-2">
                   <input
                     type="number"
                     min="1"
@@ -2520,90 +2104,81 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
                     value={customTimeoutInput}
                     onChange={(e) => setCustomTimeoutInput(e.target.value)}
                     placeholder="e.g. 90"
-                    style={{
-                      width: '90px',
-                      padding: '0.5rem 0.75rem',
-                      borderRadius: '6px',
-                      border: '1px solid var(--accent-color)',
-                      background: 'var(--bg-surface)',
-                      color: 'var(--text-primary)',
-                      fontSize: '0.9rem',
-                      fontWeight: 600
-                    }}
+                    className="crm-saas-input w-[90px] px-3 py-2 border border-solid border-accent bg-surface text-ink text-[0.9rem] font-semibold tabular-nums box-border"
                   />
-                  <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Mins</span>
+                  <span className="text-[0.85rem] text-muted">Mins</span>
                 </div>
               )}
             </div>
           </div>
 
           {/* Section B: Away Threshold & Pre-Logout Warning */}
-          <div style={{ paddingBottom: '1.25rem', borderBottom: '1px solid var(--border-light)' }}>
-            <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.5rem' }}>
+          <div className="pb-5 border-b border-solid border-line">
+            <label className="block text-[0.88rem] font-semibold text-ink mb-2">
               Away (Idle) Detection & Pre-Logout Warning Threshold
             </label>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem' }}>
-              <div style={{ padding: '0.85rem', backgroundColor: 'var(--bg-surface)', borderRadius: '8px', border: '1px solid var(--border-light)' }}>
-                <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>Idle / Away Mark Threshold</div>
-                <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-4">
+              <div className="p-3.5 bg-surface rounded-lg border border-solid border-line">
+                <div className="text-[0.82rem] font-semibold text-ink">Idle / Away Mark Threshold</div>
+                <div className="text-[0.76rem] text-muted mt-1">
                   Seconds of no mouse/keyboard activity before user is marked 🟡 Away.
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.5rem' }}>
+                <div className="flex items-center gap-2 mt-2">
                   <input
                     type="number"
                     min="10"
                     max="600"
                     value={settings.idleThresholdSeconds || 60}
                     onChange={(e) => setSettings(prev => ({ ...prev, idleThresholdSeconds: Number(e.target.value) }))}
-                    style={{ width: '80px', padding: '0.4rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontWeight: 600 }}
+                    className="crm-saas-input w-20 px-2.5 py-1.5 border border-solid border-line bg-canvas text-ink font-semibold tabular-nums box-border"
                   />
-                  <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Seconds</span>
+                  <span className="text-[0.82rem] text-muted">Seconds</span>
                 </div>
               </div>
 
-              <div style={{ padding: '0.85rem', backgroundColor: 'var(--bg-surface)', borderRadius: '8px', border: '1px solid var(--border-light)' }}>
-                <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>Pre-Logout Warning Popup</div>
-                <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+              <div className="p-3.5 bg-surface rounded-lg border border-solid border-line">
+                <div className="text-[0.82rem] font-semibold text-ink">Pre-Logout Warning Popup</div>
+                <div className="text-[0.76rem] text-muted mt-1">
                   Countdown warning modal appears before session auto-terminates.
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.5rem' }}>
+                <div className="flex items-center gap-2 mt-2">
                   <input
                     type="number"
                     min="10"
                     max="300"
                     value={settings.warningSeconds || 60}
                     onChange={(e) => setSettings(prev => ({ ...prev, warningSeconds: Number(e.target.value) }))}
-                    style={{ width: '80px', padding: '0.4rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', color: 'var(--text-primary)', fontWeight: 600 }}
+                    className="crm-saas-input w-20 px-2.5 py-1.5 border border-solid border-line bg-canvas text-ink font-semibold tabular-nums box-border"
                   />
-                  <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Seconds</span>
+                  <span className="text-[0.82rem] text-muted">Seconds</span>
                 </div>
               </div>
             </div>
           </div>
 
           {/* Section C: Office Shift Standard Configuration */}
-          <div style={{ paddingBottom: '1.25rem', borderBottom: '1px solid var(--border-light)' }}>
-            <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.5rem' }}>
+          <div className="pb-5 border-b border-solid border-line">
+            <label className="block text-[0.88rem] font-semibold text-ink mb-2">
               Office Working Hours & Lunch Standard
             </label>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem' }}>
-              <div style={{ padding: '0.85rem', backgroundColor: 'var(--bg-surface)', borderRadius: '8px', border: '1px solid var(--border-light)' }}>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Target Active Work Time</div>
-                <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#4338ca', marginTop: '0.2rem' }}>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-4">
+              <div className="p-3.5 bg-surface rounded-lg border border-solid border-line">
+                <div className="text-[0.78rem] text-muted">Target Active Work Time</div>
+                <div className="text-[1.1rem] font-bold text-accent mt-1 tabular-nums">
                   9 Hours (540 Minutes)
                 </div>
               </div>
 
-              <div style={{ padding: '0.85rem', backgroundColor: 'var(--bg-surface)', borderRadius: '8px', border: '1px solid var(--border-light)' }}>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Designated Lunch Break</div>
-                <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#d97706', marginTop: '0.2rem' }}>
+              <div className="p-3.5 bg-surface rounded-lg border border-solid border-line">
+                <div className="text-[0.78rem] text-muted">Designated Lunch Break</div>
+                <div className="text-[1.1rem] font-bold text-[var(--spc-view-warning)] mt-1 tabular-nums">
                   30 Minutes
                 </div>
               </div>
 
-              <div style={{ padding: '0.85rem', backgroundColor: 'var(--bg-surface)', borderRadius: '8px', border: '1px solid var(--border-light)' }}>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Total Office Shift Length</div>
-                <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#16a34a', marginTop: '0.2rem' }}>
+              <div className="p-3.5 bg-surface rounded-lg border border-solid border-line">
+                <div className="text-[0.78rem] text-muted">Total Office Shift Length</div>
+                <div className="text-[1.1rem] font-bold text-[var(--spc-view-success)] mt-1 tabular-nums">
                   9 Hours 30 Mins (570m)
                 </div>
               </div>
@@ -2611,54 +2186,41 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
           </div>
 
           {/* Section D: Security Toggles */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.85rem 1rem', background: 'var(--bg-surface)', borderRadius: '8px', border: '1px solid var(--border-light)' }}>
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-4">
+            <div data-panel-toolbar="" className="flex items-center justify-between px-4 py-3.5 bg-surface rounded-lg border border-solid border-line">
               <div>
-                <div style={{ fontWeight: 600, fontSize: '0.88rem', color: 'var(--text-primary)' }}>Automatic Logout</div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Log out user when countdown reaches 00:00</div>
+                <div className="font-semibold text-[0.88rem] text-ink">Automatic Logout</div>
+                <div className="text-[0.78rem] text-muted tabular-nums">Log out user when countdown reaches 00:00</div>
               </div>
               <input
                 type="checkbox"
                 checked={settings.enableAutoLogout}
                 onChange={(e) => setSettings(prev => ({ ...prev, enableAutoLogout: e.target.checked }))}
-                style={{ width: '18px', height: '18px', cursor: 'pointer', accentColor: 'var(--accent-color)' }}
+                className="w-[18px] h-[18px] cursor-pointer accent-[var(--accent-color)] border-0"
               />
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.85rem 1rem', background: 'var(--bg-surface)', borderRadius: '8px', border: '1px solid var(--border-light)' }}>
+            <div data-panel-toolbar="" className="flex items-center justify-between px-4 py-3.5 bg-surface rounded-lg border border-solid border-line">
               <div>
-                <div style={{ fontWeight: 600, fontSize: '0.88rem', color: 'var(--text-primary)' }}>Show Timer in Header</div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Users can see countdown clock in topbar</div>
+                <div className="font-semibold text-[0.88rem] text-ink">Show Timer in Header</div>
+                <div className="text-[0.78rem] text-muted">Users can see countdown clock in topbar</div>
               </div>
               <input
                 type="checkbox"
                 checked={settings.showTimerInHeader}
                 onChange={(e) => setSettings(prev => ({ ...prev, showTimerInHeader: e.target.checked }))}
-                style={{ width: '18px', height: '18px', cursor: 'pointer', accentColor: 'var(--accent-color)' }}
+                className="w-[18px] h-[18px] cursor-pointer accent-[var(--accent-color)] border-0"
               />
             </div>
           </div>
 
           {/* Save Button */}
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.5rem' }}>
+          <div className="flex justify-end mt-2">
             <button
               type="button"
               onClick={handleSaveSettings}
               disabled={savingSettings}
-              style={{
-                padding: '0.75rem 2rem',
-                backgroundColor: 'var(--accent-color)',
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: '8px',
-                fontWeight: 700,
-                fontSize: '0.95rem',
-                cursor: savingSettings ? 'not-allowed' : 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-                boxShadow: '0 4px 12px rgba(67, 56, 202, 0.25)'
-              }}
+              className="crm-saas-btn-primary px-8 py-3 border-0 font-bold text-[0.95rem] inline-flex items-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {savingSettings ? <RefreshCw size={16} className="animate-spin" /> : <ShieldCheck size={18} />}
               {savingSettings ? 'Saving...' : 'Save Inactivity & Shift Rules'}
@@ -2671,25 +2233,16 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
       {/* TAB 5: COMPANY BREAK TYPES & CUSTOM RULES POLICY MANAGER */}
       {/* ========================================================================= */}
       {activeTab === 'breaks' && (
-        <div style={{
-          background: 'var(--bg-primary)',
-          padding: '1.5rem',
-          borderRadius: '12px',
-          border: '1px solid var(--border-light)',
-          boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '1.5rem'
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+        <div className="crm-saas-card bg-view-surface p-6 flex flex-col gap-6">
+          <div data-panel-toolbar="" className="flex justify-between items-center flex-wrap gap-3">
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                <Coffee size={22} color="#ea580c" />
-                <h3 style={{ margin: 0, fontSize: '1.15rem', color: 'var(--text-primary)', fontWeight: 700 }}>
+              <div className="flex items-center gap-2.5">
+                <Coffee size={22} className="text-orange-600 shrink-0" />
+                <h3 className="m-0 text-[1.15rem] text-ink font-bold">
                   Company Break Types & Policy Rules Manager
                 </h3>
               </div>
-              <p style={{ color: 'var(--text-secondary)', margin: '0.25rem 0 0 0', fontSize: '0.85rem' }}>
+              <p className="text-muted m-0 mt-1 text-[0.85rem]">
                 Configure allowed break types, time limits, daily frequency quotas, or add new custom breaks for agents.
               </p>
             </div>
@@ -2697,20 +2250,7 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
             <button
               type="button"
               onClick={() => setShowAddBreakModal(true)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                padding: '0.55rem 1.1rem',
-                backgroundColor: '#ea580c',
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: '8px',
-                fontWeight: 600,
-                fontSize: '0.88rem',
-                cursor: 'pointer',
-                boxShadow: '0 2px 8px rgba(234, 88, 12, 0.3)'
-              }}
+              className="flex items-center gap-1.5 px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white border-0 rounded-lg font-semibold text-[0.88rem] cursor-pointer shadow-sm transition-colors"
             >
               <Plus size={16} />
               <span>Add Custom Break</span>
@@ -2718,64 +2258,30 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
           </div>
 
           {/* Editable Break Types List */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <div className="flex flex-col gap-3">
             {(settings.breakRules || []).map((rule, idx) => (
               <div
                 key={rule.id || idx}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '0.85rem 1.1rem',
-                  backgroundColor: 'var(--bg-surface)',
-                  border: '1px solid var(--border-light)',
-                  borderRadius: '10px',
-                  flexWrap: 'wrap',
-                  gap: '0.75rem'
-                }}
+                className="flex items-center justify-between px-4 py-3.5 bg-surface border border-solid border-line rounded-[10px] flex-wrap gap-3"
               >
                 {/* Icon & Name Input */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: '1 1 260px' }}>
-                  <div style={{ position: 'relative' }}>
+                <div className="flex items-center gap-3 flex-[1_1_260px]">
+                  <div className="relative">
                     <button
                       type="button"
                       onClick={() => setOpenEmojiPickerIdx(openEmojiPickerIdx === idx ? null : idx)}
-                      style={{
-                        width: '42px',
-                        height: '42px',
-                        fontSize: '1.4rem',
-                        borderRadius: '10px',
-                        border: openEmojiPickerIdx === idx ? '2px solid #ea580c' : '1px solid var(--border-light, #cbd5e1)',
-                        backgroundColor: 'var(--bg-primary, #ffffff)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        cursor: 'pointer',
-                        fontFamily: '"Segoe UI Emoji", "Noto Color Emoji", "Apple Color Emoji", sans-serif',
-                        boxShadow: '0 1px 3px rgba(0,0,0,0.06)'
-                      }}
+                      className={`w-[42px] h-[42px] text-[1.4rem] rounded-[10px] border border-solid bg-canvas flex items-center justify-center cursor-pointer shadow-sm [font-family:'Segoe_UI_Emoji','Noto_Color_Emoji','Apple_Color_Emoji',sans-serif] ${
+                        openEmojiPickerIdx === idx ? 'border-2 border-orange-600' : 'border-line'
+                      }`}
                       title="Click to change icon"
                     >
                       {rule.icon || '☕'}
                     </button>
 
                     {openEmojiPickerIdx === idx && (
-                      <div 
-                        style={{
-                          position: 'absolute',
-                          top: 'calc(100% + 6px)',
-                          left: 0,
-                          zIndex: 10000,
-                          backgroundColor: '#ffffff',
-                          border: '1px solid #cbd5e1',
-                          borderRadius: '12px',
-                          padding: '0.6rem',
-                          display: 'grid',
-                          gridTemplateColumns: 'repeat(6, 1fr)',
-                          gap: '0.35rem',
-                          boxShadow: '0 12px 28px rgba(0,0,0,0.18)',
-                          width: '230px'
-                        }}
+                      <div
+                        data-form-grid=""
+                        className="absolute top-[calc(100%+6px)] left-0 z-[10000] bg-view-surface border border-solid border-view-border rounded-xl p-2.5 grid grid-cols-6 gap-1.5 shadow-xl w-[230px]"
                         onClick={(e) => e.stopPropagation()}
                       >
                         {EMOJI_OPTIONS.map(em => (
@@ -2786,18 +2292,11 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
                               handleUpdateBreakRule(idx, 'icon', em);
                               setOpenEmojiPickerIdx(null);
                             }}
-                            style={{
-                              fontSize: '1.3rem',
-                              padding: '0.35rem',
-                              borderRadius: '6px',
-                              border: rule.icon === em ? '2px solid #ea580c' : '1px solid transparent',
-                              backgroundColor: rule.icon === em ? '#fff7ed' : 'transparent',
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              fontFamily: '"Segoe UI Emoji", "Noto Color Emoji", "Apple Color Emoji", sans-serif'
-                            }}
+                            className={`text-[1.3rem] p-1.5 rounded-md border border-solid cursor-pointer flex items-center justify-center [font-family:'Segoe_UI_Emoji','Noto_Color_Emoji','Apple_Color_Emoji',sans-serif] ${
+                              rule.icon === em
+                                ? 'border-2 border-orange-600 bg-orange-500/15'
+                                : 'border-transparent bg-transparent hover:bg-view-raised'
+                            }`}
                           >
                             {em}
                           </button>
@@ -2811,79 +2310,52 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
                     value={rule.label}
                     onChange={(e) => handleUpdateBreakRule(idx, 'label', e.target.value)}
                     placeholder="Break Label (e.g. Tea Break)"
-                    style={{
-                      flex: 1,
-                      padding: '0.55rem 0.75rem',
-                      borderRadius: '8px',
-                      border: '1px solid var(--border-light)',
-                      background: 'var(--bg-primary)',
-                      color: 'var(--text-primary)',
-                      fontSize: '0.9rem',
-                      fontWeight: 600
-                    }}
+                    className="crm-saas-input flex-1 px-3 py-2 border border-solid border-line bg-canvas text-ink text-[0.9rem] font-semibold box-border"
                   />
                 </div>
 
                 {/* Standard Duration Input & Max Daily Quota & Toggle & Delete */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap' }}>
+                <div className="flex items-center gap-3.5 flex-wrap">
                   {/* Time Limit */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                    <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Limit:</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[0.8rem] text-muted">Limit:</span>
                     <input
                       type="number"
                       min="1"
                       max="180"
                       value={rule.defaultMins || 15}
                       onChange={(e) => handleUpdateBreakRule(idx, 'defaultMins', Number(e.target.value))}
-                      style={{
-                        width: '58px',
-                        padding: '0.45rem 0.5rem',
-                        borderRadius: '6px',
-                        border: '1px solid var(--border-light)',
-                        background: 'var(--bg-primary)',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.85rem',
-                        fontWeight: 700,
-                        textAlign: 'center'
-                      }}
+                      className="crm-saas-input w-[58px] px-2 py-1.5 border border-solid border-line bg-canvas text-ink text-[0.85rem] font-bold text-center tabular-nums box-border"
                     />
-                    <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>mins</span>
+                    <span className="text-[0.8rem] text-muted">mins</span>
                   </div>
 
                   {/* Max Times Allowed Per Day */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                    <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Daily Quota:</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[0.8rem] text-muted">Daily Quota:</span>
                     <input
                       type="number"
                       min="0"
                       max="50"
                       value={rule.maxPerDay !== undefined ? rule.maxPerDay : 2}
                       onChange={(e) => handleUpdateBreakRule(idx, 'maxPerDay', Number(e.target.value))}
-                      style={{
-                        width: '52px',
-                        padding: '0.45rem 0.4rem',
-                        borderRadius: '6px',
-                        border: '1px solid var(--border-light)',
-                        background: 'var(--bg-primary)',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.85rem',
-                        fontWeight: 700,
-                        textAlign: 'center'
-                      }}
+                      className="crm-saas-input w-[52px] px-1.5 py-1.5 border border-solid border-line bg-canvas text-ink text-[0.85rem] font-bold text-center tabular-nums box-border"
                       title="Maximum times an agent can take this break per day (0 for unlimited)"
                     />
-                    <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                    <span className="text-[0.8rem] text-muted">
                       {Number(rule.maxPerDay) === 0 ? 'times (∞)' : 'times/day'}
                     </span>
                   </div>
 
                   {/* Enable / Disable Checkbox */}
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.8rem', color: rule.enabled !== false ? '#16a34a' : '#94a3b8', fontWeight: 600, cursor: 'pointer' }}>
+                  <label className={`flex items-center gap-1.5 text-[0.8rem] font-semibold cursor-pointer ${
+                    rule.enabled !== false ? 'text-[var(--spc-view-success)]' : 'text-view-muted/70'
+                  }`}>
                     <input
                       type="checkbox"
                       checked={rule.enabled !== false}
                       onChange={(e) => handleUpdateBreakRule(idx, 'enabled', e.target.checked)}
-                      style={{ accentColor: '#16a34a', width: '16px', height: '16px' }}
+                      className="accent-emerald-600 w-4 h-4 border-0 cursor-pointer"
                     />
                     <span>{rule.enabled !== false ? 'Active' : 'Disabled'}</span>
                   </label>
@@ -2892,14 +2364,7 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
                   <button
                     type="button"
                     onClick={() => handleDeleteBreakRule(idx)}
-                    style={{
-                      padding: '0.4rem',
-                      backgroundColor: '#fee2e2',
-                      color: '#dc2626',
-                      border: '1px solid #fecaca',
-                      borderRadius: '6px',
-                      cursor: 'pointer'
-                    }}
+                    className="p-1.5 bg-[var(--spc-view-danger-bg)] text-[var(--spc-view-danger)] border border-solid border-[var(--spc-view-danger-border)] rounded-md cursor-pointer hover:opacity-90 transition-opacity flex items-center justify-center"
                     title="Delete this break type"
                   >
                     <Trash2 size={15} />
@@ -2910,25 +2375,12 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
           </div>
 
           {/* Save Button */}
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.5rem' }}>
+          <div className="flex justify-end mt-2">
             <button
               type="button"
               onClick={handleSaveSettings}
               disabled={savingSettings}
-              style={{
-                padding: '0.75rem 2rem',
-                backgroundColor: '#ea580c',
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: '8px',
-                fontWeight: 700,
-                fontSize: '0.95rem',
-                cursor: savingSettings ? 'not-allowed' : 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-                boxShadow: '0 4px 12px rgba(234, 88, 12, 0.25)'
-              }}
+              className="px-8 py-3 bg-orange-600 hover:bg-orange-700 text-white border-0 rounded-lg font-bold text-[0.95rem] cursor-pointer inline-flex items-center gap-2 shadow-md transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {savingSettings ? <RefreshCw size={16} className="animate-spin" /> : <ShieldCheck size={18} />}
               {savingSettings ? 'Saving...' : 'Save Custom Break Rules'}
@@ -2941,65 +2393,40 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
       {/* MODAL: ADD NEW CUSTOM BREAK TYPE */}
       {/* ========================================================================= */}
       {showAddBreakModal && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(15, 23, 42, 0.7)',
-          backdropFilter: 'blur(4px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 99999,
-          padding: '1rem'
-        }}>
-          <div style={{
-            backgroundColor: '#ffffff',
-            borderRadius: '16px',
-            maxWidth: '440px',
-            width: '100%',
-            padding: '1.5rem',
-            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.35)',
-            animation: 'scaleIn 0.2s ease-out'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.75rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <Coffee size={22} color="#ea580c" />
-                <h3 style={{ margin: 0, fontSize: '1.15rem', color: '#0f172a', fontWeight: 700 }}>
+        <div className="crm-saas-modal-backdrop fixed inset-0 z-[99999] p-4 box-border">
+          <div data-panel-dialog="" className="crm-saas-modal bg-view-surface max-w-[440px] w-full p-6">
+            <div data-panel-toolbar="" className="flex items-center justify-between mb-4 border-b border-solid border-view-border pb-3">
+              <div className="flex items-center gap-2">
+                <Coffee size={22} className="text-orange-600 shrink-0" />
+                <h3 className="m-0 text-[1.15rem] text-view-text font-bold">
                   Add Custom Break Type
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setShowAddBreakModal(false)}
-                style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: '#94a3b8' }}
+                className="bg-transparent border-0 cursor-pointer text-view-muted hover:text-view-text p-1 rounded-md flex items-center justify-center transition-colors"
               >
                 <X size={18} />
               </button>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <div className="flex flex-col gap-4">
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '0.35rem' }}>
+                <label className="block text-[0.85rem] font-semibold text-view-text mb-1.5">
                   Choose Emoji Icon:
                 </label>
-                <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
+                <div className="flex gap-1.5 flex-wrap mb-2">
                   {EMOJI_OPTIONS.map(em => (
                     <button
                       key={em}
                       type="button"
                       onClick={() => setNewBreakForm(p => ({ ...p, icon: em }))}
-                      style={{
-                        width: '36px',
-                        height: '36px',
-                        fontSize: '1.25rem',
-                        borderRadius: '8px',
-                        border: newBreakForm.icon === em ? '2px solid #ea580c' : '1px solid #e2e8f0',
-                        backgroundColor: newBreakForm.icon === em ? '#fff7ed' : '#f8fafc',
-                        cursor: 'pointer'
-                      }}
+                      className={`w-9 h-9 text-[1.25rem] rounded-lg border border-solid cursor-pointer flex items-center justify-center [font-family:'Segoe_UI_Emoji','Noto_Color_Emoji','Apple_Color_Emoji',sans-serif] ${
+                        newBreakForm.icon === em
+                          ? 'border-2 border-orange-600 bg-orange-500/15'
+                          : 'border-view-border bg-view-raised hover:bg-view-surface'
+                      }`}
                     >
                       {em}
                     </button>
@@ -3008,7 +2435,7 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '0.35rem' }}>
+                <label className="block text-[0.85rem] font-semibold text-view-text mb-1.5">
                   Break Name / Reason:
                 </label>
                 <input
@@ -3016,20 +2443,12 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
                   placeholder="e.g. Prayer / Namaz Break"
                   value={newBreakForm.label}
                   onChange={(e) => setNewBreakForm(p => ({ ...p, label: e.target.value }))}
-                  style={{
-                    width: '100%',
-                    padding: '0.6rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid #cbd5e1',
-                    fontSize: '0.9rem',
-                    fontWeight: 600,
-                    outline: 'none'
-                  }}
+                  className="crm-saas-input w-full box-border px-3 py-2.5 border border-solid border-view-border bg-view-surface text-view-text text-[0.9rem] font-semibold outline-none"
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '0.35rem' }}>
+                <label className="block text-[0.85rem] font-semibold text-view-text mb-1.5">
                   Standard Duration Limit (Minutes):
                 </label>
                 <input
@@ -3038,20 +2457,12 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
                   max="180"
                   value={newBreakForm.defaultMins}
                   onChange={(e) => setNewBreakForm(p => ({ ...p, defaultMins: e.target.value }))}
-                  style={{
-                    width: '100%',
-                    padding: '0.6rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid #cbd5e1',
-                    fontSize: '0.9rem',
-                    fontWeight: 600,
-                    outline: 'none'
-                  }}
+                  className="crm-saas-input w-full box-border px-3 py-2.5 border border-solid border-view-border bg-view-surface text-view-text text-[0.9rem] font-semibold tabular-nums outline-none"
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#334155', marginBottom: '0.35rem' }}>
+                <label className="block text-[0.85rem] font-semibold text-view-text mb-1.5">
                   Max Times Allowed Per Day (0 for Unlimited):
                 </label>
                 <input
@@ -3061,33 +2472,16 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
                   placeholder="e.g. 2 (or 0 for unlimited)"
                   value={newBreakForm.maxPerDay !== undefined ? newBreakForm.maxPerDay : 2}
                   onChange={(e) => setNewBreakForm(p => ({ ...p, maxPerDay: e.target.value }))}
-                  style={{
-                    width: '100%',
-                    padding: '0.6rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid #cbd5e1',
-                    fontSize: '0.9rem',
-                    fontWeight: 600,
-                    outline: 'none'
-                  }}
+                  className="crm-saas-input w-full box-border px-3 py-2.5 border border-solid border-view-border bg-view-surface text-view-text text-[0.9rem] font-semibold tabular-nums outline-none"
                 />
               </div>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '1.5rem' }}>
+            <div className="flex justify-end gap-2 mt-6">
               <button
                 type="button"
                 onClick={() => setShowAddBreakModal(false)}
-                style={{
-                  padding: '0.55rem 1rem',
-                  borderRadius: '8px',
-                  border: '1px solid #cbd5e1',
-                  backgroundColor: '#ffffff',
-                  color: '#475569',
-                  fontWeight: 600,
-                  fontSize: '0.85rem',
-                  cursor: 'pointer'
-                }}
+                className="crm-saas-btn-secondary px-4 py-2 border border-solid border-view-border text-view-muted font-semibold text-[0.85rem] cursor-pointer"
               >
                 Cancel
               </button>
@@ -3095,17 +2489,7 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
               <button
                 type="button"
                 onClick={handleAddBreakRule}
-                style={{
-                  padding: '0.55rem 1.25rem',
-                  borderRadius: '8px',
-                  border: 'none',
-                  backgroundColor: '#ea580c',
-                  color: '#ffffff',
-                  fontWeight: 700,
-                  fontSize: '0.85rem',
-                  cursor: 'pointer',
-                  boxShadow: '0 2px 6px rgba(234, 88, 12, 0.25)'
-                }}
+                className="px-5 py-2 rounded-lg border-0 bg-orange-600 hover:bg-orange-700 text-white font-bold text-[0.85rem] cursor-pointer shadow-sm transition-colors"
               >
                 Add Break
               </button>

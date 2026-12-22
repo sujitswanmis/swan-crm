@@ -141,17 +141,18 @@ export default function PayrollModule({
         aria-label="Payroll subpages"
         style={{
           display: 'flex',
+          flexShrink: 0,
+          minHeight: '54px',
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 10,
           padding: '10px 18px',
           background: 'var(--spc-view-surface, #ffffff)',
           borderBottom: '1px solid var(--spc-view-border, #e2e8f0)',
-          overflowX: 'auto',
-          flexWrap: 'nowrap',
+          flexWrap: 'wrap',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'nowrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
           {visibleTabs.map((t) => {
             const isActive = subTab === t.id;
             return (

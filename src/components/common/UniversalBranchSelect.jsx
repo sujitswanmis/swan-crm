@@ -35,8 +35,10 @@ export default function UniversalBranchSelect({
   disabled = false,
   required = false,
   name = '',
+  className = '',
   style = {},
   triggerStyle = {},
+  dropdownStyle = {},
   portalZIndex = 100050
 }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -236,13 +238,13 @@ export default function UniversalBranchSelect({
   };
 
   return (
-    <div style={{ position: 'relative', width: '100%', minWidth: 0, ...style }}>
+    <div className={`relative w-full min-w-0 ${className}`.trim()} style={style}>
       {name && (
         <input type="hidden" name={name} value={value || ''} required={required} />
       )}
       {label && (
-        <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-secondary, #64748b)', marginBottom: '0.35rem' }}>
-          {label} {required && <span style={{ color: '#ef4444' }}>*</span>}
+        <label className="block text-xs font-semibold text-muted mb-1.5">
+          {label} {required && <span className="text-red-500">*</span>}
         </label>
       )}
 
@@ -255,61 +257,37 @@ export default function UniversalBranchSelect({
         onClick={() => (isOpen ? closeMenu() : openMenu())}
         onKeyDown={handleKeyDown}
         title={selectedOption ? `${selectedOption.code} ${selectedOption.name}`.trim() : placeholder}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.55rem',
-          width: '100%',
-          minHeight: '38px',
-          padding: '0.35rem 0.65rem',
-          borderRadius: '7px',
-          border: isOpen ? '1.5px solid var(--accent-color, #2563eb)' : '1px solid var(--border-light, #cbd5e1)',
-          background: 'var(--bg-surface, #ffffff)',
-          color: 'var(--text-primary, #0f172a)',
-          cursor: disabled ? 'not-allowed' : 'pointer',
-          outline: 'none',
-          boxShadow: isOpen ? '0 0 0 3px var(--crm-menu-focus, rgba(37, 99, 235, 0.15))' : 'none',
-          transition: 'all 0.15s ease',
-          textAlign: 'left',
-          ...triggerStyle
-        }}
+        className={`flex items-center gap-2 w-full min-h-[38px] px-2.5 py-1.5 rounded-lg border border-solid bg-surface text-ink outline-none transition-all text-left box-border ${
+          isOpen
+            ? 'border-accent ring-[3px] ring-accent/15'
+            : 'border-line-strong hover:border-accent/60'
+        } ${disabled ? 'cursor-not-allowed opacity-65 bg-canvas' : 'cursor-pointer'}`}
+        style={triggerStyle}
       >
-        <span
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: '24px',
-            height: '24px',
-            borderRadius: '6px',
-            background: 'var(--crm-menu-tint, rgba(37, 99, 235, 0.08))',
-            color: 'var(--crm-menu-accent, var(--accent-color, #2563eb))',
-            flexShrink: 0
-          }}
-        >
+        <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[var(--crm-menu-tint,rgba(79,70,229,0.08))] text-[var(--crm-menu-accent,var(--accent-color,#4f46e5))] shrink-0">
           <GitBranch size={13} strokeWidth={2} />
         </span>
 
-        <span style={{ minWidth: 0, flex: 1, lineHeight: 1.25 }}>
+        <span className="min-w-0 flex-1 leading-tight">
           {selectedOption ? (
             selectedOption.isAll ? (
-              <span style={{ display: 'block', fontWeight: 700, fontSize: '0.82rem', color: 'var(--text-primary, #0f172a)', whiteSpace: 'nowrap' }}>
+              <span className="block font-bold text-[13px] text-ink whitespace-nowrap">
                 {selectedOption.code}
               </span>
             ) : (
               <>
-                <span style={{ display: 'block', fontWeight: 700, fontFamily: 'monospace', fontSize: '0.78rem', color: 'var(--text-primary, #0f172a)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <span className="block font-bold font-mono text-[12.5px] text-ink truncate">
                   {selectedOption.code}
                 </span>
                 {selectedOption.name && (
-                  <span style={{ display: 'block', fontSize: '0.68rem', color: 'var(--text-secondary, #64748b)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  <span className="block text-[11px] text-muted truncate">
                     {selectedOption.name}
                   </span>
                 )}
               </>
             )
           ) : (
-            <span style={{ display: 'block', fontSize: '0.82rem', color: 'var(--text-muted, #94a3b8)', whiteSpace: 'nowrap' }}>
+            <span className="block text-[13px] text-muted whitespace-nowrap">
               {placeholder}
             </span>
           )}
@@ -317,12 +295,7 @@ export default function UniversalBranchSelect({
 
         <ChevronDown
           size={14}
-          style={{
-            color: 'var(--text-secondary, #64748b)',
-            flexShrink: 0,
-            transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
-            transition: 'transform 0.18s ease'
-          }}
+          className={`text-muted shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
         />
       </button>
 
@@ -333,66 +306,30 @@ export default function UniversalBranchSelect({
           data-crm-theme-portal="inline"
           role="dialog"
           aria-modal="true"
+          className="crm-saas-card fixed bg-surface rounded-xl border border-solid border-line shadow-2xl flex flex-col overflow-hidden animate-[fadeInMenu_0.14s_ease-out]"
           style={{
-            position: 'fixed',
             left: `${menuPosition.left}px`,
             width: `${menuPosition.width}px`,
             maxHeight: `${menuPosition.maxHeight}px`,
             ...(menuPosition.top !== undefined ? { top: `${menuPosition.top}px` } : { bottom: `${menuPosition.bottom}px` }),
             zIndex: portalZIndex,
-            background: 'var(--bg-surface, #ffffff)',
-            borderRadius: '12px',
-            border: '1px solid var(--border-light, #e2e8f0)',
-            boxShadow: '0 12px 32px -4px rgba(15, 23, 42, 0.16), 0 4px 12px -2px rgba(15, 23, 42, 0.08)',
-            display: 'flex',
-            flexDirection: 'column',
-            overflow: 'hidden',
-            animation: 'fadeInMenu 0.14s ease-out'
+            ...dropdownStyle
           }}
         >
           {/* Header */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '0.6rem 0.85rem',
-              borderBottom: '1px solid var(--border-light, #f1f5f9)',
-              background: 'var(--bg-primary, #f8fafc)'
-            }}
-          >
-            <span style={{ fontSize: '0.68rem', fontWeight: 700, letterSpacing: '0.06em', color: 'var(--text-secondary, #64748b)', textTransform: 'uppercase' }}>
+          <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-solid border-line bg-canvas">
+            <span className="text-[11px] font-bold tracking-wider text-muted uppercase">
               {title}
             </span>
-            <span
-              style={{
-                fontSize: '0.68rem',
-                fontFamily: 'monospace',
-                fontWeight: 600,
-                padding: '2px 7px',
-                borderRadius: '999px',
-                background: 'var(--crm-menu-tint, rgba(37, 99, 235, 0.08))',
-                color: 'var(--crm-menu-accent, var(--accent-color, #2563eb))'
-              }}
-            >
+            <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full bg-[var(--crm-menu-tint,rgba(79,70,229,0.08))] text-[var(--crm-menu-accent,var(--accent-color,#4f46e5))]">
               {filteredOptions.length} {filteredOptions.length === 1 ? 'option' : 'options'}
             </span>
           </div>
 
           {/* Search Input */}
-          <div style={{ padding: '0.5rem 0.65rem 0.35rem 0.65rem', borderBottom: '1px solid var(--border-light, #f1f5f9)' }}>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.45rem',
-                padding: '0.35rem 0.6rem',
-                borderRadius: '8px',
-                background: 'var(--bg-primary, #f8fafc)',
-                border: '1px solid var(--border-light, #e2e8f0)'
-              }}
-            >
-              <Search size={14} style={{ color: 'var(--crm-menu-muted, #94a3b8)' }} />
+          <div className="px-2.5 pt-2 pb-1.5 border-b border-solid border-line">
+            <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-canvas border border-solid border-line focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15 transition-all">
+              <Search size={14} className="text-[var(--crm-menu-muted,var(--text-secondary,#94a3b8))] shrink-0" />
               <input
                 ref={searchInputRef}
                 type="text"
@@ -403,15 +340,7 @@ export default function UniversalBranchSelect({
                 }}
                 onKeyDown={handleKeyDown}
                 placeholder="Search branch code or name…"
-                style={{
-                  border: 'none',
-                  outline: 'none',
-                  background: 'transparent',
-                  width: '100%',
-                  fontSize: '0.78rem',
-                  color: 'var(--text-primary, #0f172a)',
-                  boxSizing: 'border-box'
-                }}
+                className="border-0 outline-none bg-transparent w-full text-[12.5px] text-ink box-border placeholder:text-muted"
               />
             </div>
           </div>
@@ -421,12 +350,7 @@ export default function UniversalBranchSelect({
             ref={listRef}
             id={`${id}-list`}
             role="listbox"
-            style={{
-              flex: 1,
-              minHeight: 0,
-              overflowY: 'auto',
-              padding: '0.35rem'
-            }}
+            className="flex-1 min-h-0 overflow-y-auto p-1.5"
           >
             {filteredOptions.map((opt, index) => {
               const isSelected = selectedOption && (opt.value === selectedOption.value || (opt.isAll && selectedOption.isAll));
@@ -441,49 +365,46 @@ export default function UniversalBranchSelect({
                   onMouseDown={(e) => e.preventDefault()}
                   onPointerMove={() => setActiveIndex(index)}
                   onClick={() => selectOption(opt)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.65rem',
-                    padding: '0.45rem 0.65rem',
-                    borderRadius: '9px',
-                    cursor: 'pointer',
-                    transition: 'all 0.12s ease',
-                    border: isActive ? '1px solid var(--crm-menu-outline, #bfdbfe)' : '1px solid transparent',
-                    background: isActive ? 'var(--crm-menu-active, #eff6ff)' : isSelected ? 'var(--crm-menu-selected, #f8fafc)' : 'transparent',
-                    marginBottom: '2px'
-                  }}
+                  className={`flex items-center gap-2.5 px-2.5 py-2 rounded-[9px] cursor-pointer transition-all mb-0.5 border border-solid ${
+                    isActive
+                      ? 'border-[var(--crm-menu-outline,#bfdbfe)] bg-[var(--crm-menu-active,#eff6ff)]'
+                      : isSelected
+                      ? 'border-transparent bg-[var(--crm-menu-selected,#f8fafc)]'
+                      : 'border-transparent bg-transparent hover:bg-canvas'
+                  }`}
                 >
                   {/* Option Icon */}
                   <span
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      width: '26px',
-                      height: '26px',
-                      borderRadius: '7px',
-                      background: isSelected ? 'var(--accent-color, #2563eb)' : 'var(--crm-menu-raised, #f1f5f9)',
-                      color: isSelected ? 'var(--crm-menu-on-accent, #ffffff)' : 'var(--crm-menu-muted, #64748b)',
-                      flexShrink: 0
-                    }}
+                    className={`inline-flex items-center justify-center w-[26px] h-[26px] rounded-[7px] shrink-0 ${
+                      isSelected
+                        ? 'bg-accent text-[var(--crm-menu-on-accent,#ffffff)]'
+                        : 'bg-[var(--crm-menu-raised,#f1f5f9)] text-[var(--crm-menu-muted,#64748b)]'
+                    }`}
                   >
                     <GitBranch size={13} strokeWidth={isSelected ? 2.2 : 1.7} />
                   </span>
 
                   {/* Option Content: Bold Code on Top, Name Below */}
-                  <div style={{ flex: 1, minWidth: 0, lineHeight: 1.25 }}>
+                  <div className="flex-1 min-w-0 leading-tight">
                     {opt.isAll ? (
-                      <span style={{ display: 'block', fontWeight: 700, fontSize: '0.82rem', color: isSelected ? 'var(--crm-menu-accent, var(--accent-color, #2563eb))' : 'var(--text-primary, #0f172a)' }}>
+                      <span
+                        className={`block font-bold text-[13px] ${
+                          isSelected ? 'text-[var(--crm-menu-accent,var(--accent-color,#4f46e5))]' : 'text-ink'
+                        }`}
+                      >
                         {opt.code}
                       </span>
                     ) : (
                       <>
-                        <span style={{ display: 'block', fontWeight: 700, fontFamily: 'monospace', fontSize: '0.78rem', color: isSelected ? 'var(--crm-menu-accent, var(--accent-color, #2563eb))' : 'var(--text-primary, #0f172a)' }}>
+                        <span
+                          className={`block font-bold font-mono text-[12.5px] ${
+                            isSelected ? 'text-[var(--crm-menu-accent,var(--accent-color,#4f46e5))]' : 'text-ink'
+                          }`}
+                        >
                           {opt.code}
                         </span>
                         {opt.name && (
-                          <span style={{ display: 'block', fontSize: '0.68rem', color: 'var(--text-secondary, #64748b)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          <span className="block text-[11px] text-muted truncate">
                             {opt.name}
                           </span>
                         )}
@@ -493,7 +414,7 @@ export default function UniversalBranchSelect({
 
                   {/* Checkmark when selected */}
                   {isSelected && (
-                    <span style={{ color: 'var(--crm-menu-accent, var(--accent-color, #2563eb))', display: 'inline-flex', alignItems: 'center', flexShrink: 0 }}>
+                    <span className="text-[var(--crm-menu-accent,var(--accent-color,#4f46e5))] inline-flex items-center shrink-0">
                       <Check size={14} strokeWidth={2.5} />
                     </span>
                   )}
@@ -502,25 +423,14 @@ export default function UniversalBranchSelect({
             })}
 
             {filteredOptions.length === 0 && (
-              <div style={{ padding: '1.25rem', textAlign: 'center', color: 'var(--crm-menu-muted, #94a3b8)', fontSize: '0.78rem' }}>
-                No branches found matching "{searchQuery}"
+              <div className="p-5 text-center text-[var(--crm-menu-muted,#94a3b8)] text-[12.5px]">
+                No branches found matching &quot;{searchQuery}&quot;
               </div>
             )}
           </div>
 
           {/* Footer Shortcuts */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '0.4rem 0.75rem',
-              borderTop: '1px solid var(--border-light, #f1f5f9)',
-              background: 'var(--bg-primary, #f8fafc)',
-              fontSize: '0.66rem',
-              color: 'var(--text-secondary, #94a3b8)'
-            }}
-          >
+          <div className="flex items-center justify-between px-3 py-1.5 border-t border-solid border-line bg-canvas text-[10.5px] text-muted">
             <span>↑↓ Navigate · Enter Select</span>
             <span>Esc Close</span>
           </div>

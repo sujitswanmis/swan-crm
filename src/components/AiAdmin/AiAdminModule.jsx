@@ -499,7 +499,7 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
     <div className="w-full">
       <div className="mb-6 flex items-center justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3.5 min-w-0">
-          <div style={{ background: 'var(--accent-color)' }} className="w-12 h-12 rounded-xl flex items-center justify-center text-white shadow-xs shrink-0">
+          <div className="w-12 h-12 rounded-xl bg-accent flex items-center justify-center text-white shadow-xs shrink-0">
             <Bot size={24} />
           </div>
           <div className="min-w-0">
@@ -507,7 +507,7 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
             <div className="flex items-center gap-2.5 mt-1 flex-wrap">
               <p className="text-muted m-0 text-sm">Monitor and manage AI token usage, model access &amp; API keys</p>
               {effectiveWorkspace && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-500/10 text-accent text-xs font-semibold border border-blue-500/20">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-500/10 text-accent text-xs font-semibold border border-solid border-blue-500/20">
                   <Building2 size={13} className="shrink-0" />
                   <span>Workspace: {effectiveWorkspace}</span>
                 </span>
@@ -517,7 +517,7 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
         </div>
 
         {/* Live Sync Status Badge */}
-        <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-semibold tabular-nums ${
+        <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-solid text-xs font-semibold tabular-nums ${
           liveSynced
             ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400'
             : 'bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400'
@@ -527,7 +527,7 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
         </div>
       </div>
 
-      <div role="tablist" aria-label="AI admin sections" onKeyDown={handleSectionKeyDown} className="flex items-center gap-1.5 mb-5 border-b border-line overflow-x-auto">
+      <div role="tablist" aria-label="AI admin sections" onKeyDown={handleSectionKeyDown} className="flex items-center gap-1.5 mb-5 border-b border-solid border-line overflow-x-auto">
         {visibleTabs.map(({ id, label, Icon }) => {
           const selected = activeSection === id;
           return (
@@ -541,12 +541,10 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
               aria-controls={`ai-admin-${id}-panel`}
               tabIndex={selected ? 0 : -1}
               onClick={() => switchSection(id)}
-              style={{
-                borderBottomColor: selected ? 'var(--accent-color)' : 'transparent',
-                color: selected ? 'var(--accent-color)' : 'var(--text-secondary)'
-              }}
-              className={`inline-flex items-center gap-2 px-4 py-2.5 border-b-[3px] text-sm cursor-pointer rounded-t-lg whitespace-nowrap transition shrink-0 ${
-                selected ? 'bg-surface font-bold' : 'bg-transparent font-semibold hover:bg-surface/60'
+              className={`inline-flex items-center gap-2 px-4 py-2.5 border-0 border-b-[3px] border-solid text-sm cursor-pointer rounded-t-lg whitespace-nowrap transition shrink-0 ${
+                selected
+                  ? 'border-b-accent text-accent bg-surface font-bold'
+                  : 'border-b-transparent text-muted bg-transparent font-semibold hover:bg-surface/60 hover:text-ink'
               }`}
             >
               <Icon size={17} aria-hidden="true" /> <span>{label}</span>
@@ -557,7 +555,7 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
 
       {/* Access Denied Card if current tab is not allowed */}
       {!visibleTabs.some(vt => vt.id === activeSection) && (
-        <div className="text-center py-14 px-6 bg-surface rounded-xl border border-line my-8">
+        <div className="crm-saas-card text-center py-14 px-6 my-8">
           <div className="w-14 h-14 rounded-full bg-red-500/10 text-red-600 dark:text-red-400 flex items-center justify-center mx-auto mb-5">
             <Shield size={28} />
           </div>
@@ -570,70 +568,41 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
 
       <div id="ai-admin-models-panel" role="tabpanel" aria-labelledby="ai-admin-models-tab" hidden={activeSection !== 'models' || !visibleTabs.some(vt => vt.id === 'models')}>
       {/* Multi-Provider AI API Keys & Workspace Setup Card */}
-      <div style={{
-        background: 'var(--bg-primary)',
-        borderRadius: '14px',
-        border: '1px solid var(--border-light)',
-        padding: '1.25rem',
-        marginBottom: '1.75rem',
-        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.04)'
-      }}>
+      <div className="crm-saas-card p-5 mb-7">
         {/* Card Header */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: isConfigExpanded ? '1.25rem' : 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: 'rgba(99, 102, 241, 0.1)', color: '#4f46e5', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div className={`flex justify-between items-center flex-wrap gap-3 ${isConfigExpanded ? 'mb-5' : 'mb-0'}`}>
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-indigo-500/12 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
               <Key size={20} />
             </div>
             <div>
-              <div style={{ fontWeight: 700, fontSize: '1.05rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <div className="font-bold text-base text-ink flex items-center gap-2 flex-wrap">
                 Available AI Providers
-                <span style={{ fontSize: '0.72rem', padding: '0.15rem 0.5rem', borderRadius: '12px', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', color: 'var(--text-secondary)' }}>
+                <span className="text-[11.5px] px-2 py-0.5 rounded-full bg-raised border border-solid border-line text-muted font-medium">
                   Workspace Scoped
                 </span>
               </div>
-              <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
+              <div className="text-xs text-muted mt-0.5">
                 Workspace keys and active system API keys for <strong>{effectiveWorkspace}</strong> appear here.
               </div>
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+          <div className="flex items-center gap-2.5">
             <button
+              type="button"
               onClick={() => setIsConfigExpanded(!isConfigExpanded)}
-              style={{
-                background: 'var(--bg-surface)',
-                border: '1px solid var(--border-light)',
-                borderRadius: '8px',
-                padding: '0.45rem 0.75rem',
-                fontSize: '0.82rem',
-                color: 'var(--text-secondary)',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem'
-              }}
+              className="crm-saas-btn-secondary px-3 py-2 text-xs text-muted hover:text-ink cursor-pointer inline-flex items-center gap-1.5"
             >
               {isConfigExpanded ? 'Collapse' : 'Expand Setup'}
-              <ChevronDown size={14} style={{ transform: isConfigExpanded ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
+              <ChevronDown size={14} className={`transition-transform duration-200 ${isConfigExpanded ? 'rotate-180' : ''}`} />
             </button>
 
             <button
+              type="button"
               onClick={handleSaveAiConfig}
               disabled={savingAiConfig || !configLoaded || Boolean(configLoadError)}
-              style={{
-                background: 'var(--accent-color)',
-                color: 'white',
-                border: 'none',
-                borderRadius: '8px',
-                padding: '0.5rem 1rem',
-                fontSize: '0.85rem',
-                fontWeight: 600,
-                cursor: savingAiConfig ? 'not-allowed' : 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                boxShadow: '0 2px 6px rgba(37, 99, 235, 0.25)'
-              }}
+              className="crm-saas-btn-primary px-4 py-2 text-sm inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {savingAiConfig ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
               {savingAiConfig ? 'Saving...' : 'Save AI Settings'}
@@ -642,46 +611,38 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
         </div>
 
         {configSaveSuccess && (
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            padding: '0.65rem 1rem',
-            borderRadius: '8px',
-            background: '#ecfdf5',
-            border: '1px solid #a7f3d0',
-            color: '#065f46',
-            fontSize: '0.85rem',
-            fontWeight: 500,
-            marginBottom: '1rem'
-          }}>
-            <CheckCircle2 size={16} color="#10b981" />
+          <div className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500/12 border border-solid border-emerald-500/30 text-emerald-700 dark:text-emerald-400 text-sm font-medium mb-4">
+            <CheckCircle2 size={16} className="text-emerald-500 shrink-0" />
             Workspace AI Configuration saved successfully for {effectiveWorkspace}!
           </div>
         )}
 
         {configLoadError && (
-          <div role="alert" style={{ padding: '0.75rem', marginBottom: '1rem', borderRadius: '8px', color: '#b91c1c', background: '#fef2f2' }}>
+          <div role="alert" className="p-3 mb-4 rounded-xl border border-solid border-red-500/30 text-red-700 dark:text-red-400 bg-red-500/12 text-sm">
             {configLoadError}
           </div>
         )}
 
         {isConfigExpanded && configLoaded && !configLoadError && (
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
-              <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
+            <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
+              <div className="font-bold text-ink tabular-nums">
                 {availableProviderIds.length} provider{availableProviderIds.length === 1 ? '' : 's'} available
               </div>
               {availableProviderIds.length < AI_PROVIDERS.length && (
-                <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-                  <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Add Provider:</span>
+                <div className="flex items-center flex-wrap gap-2">
+                  <span className="text-xs text-muted">Add Provider:</span>
                   {AI_PROVIDERS.filter(provider => !availableProviderIds.includes(provider.id)).map(provider => (
                     <button
                       key={provider.id}
                       type="button"
                       onClick={() => setAddingProvider(provider.id)}
                       aria-pressed={addingProvider === provider.id}
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.45rem 0.65rem', borderRadius: '8px', border: '1px solid var(--border-light)', background: addingProvider === provider.id ? 'rgba(37, 99, 235, 0.08)' : 'var(--bg-primary)', color: 'var(--text-primary)', cursor: 'pointer', fontWeight: 600, fontSize: '0.8rem' }}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-solid cursor-pointer font-semibold text-xs transition ${
+                        addingProvider === provider.id
+                          ? 'border-accent bg-blue-500/10 text-accent'
+                          : 'border-line bg-canvas text-ink hover:bg-raised'
+                      }`}
                     >
                       <Plus size={14} /> {provider.label}
                     </button>
@@ -690,16 +651,16 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
               )}
             </div>
             {availableProviderIds.length === 0 && !addingProvider && (
-              <div style={{ padding: '1.25rem', marginBottom: '1rem', borderRadius: '10px', background: 'var(--bg-surface)', border: '1px dashed var(--border-light)', color: 'var(--text-secondary)' }}>
+              <div className="p-5 mb-4 rounded-xl bg-canvas border border-dashed border-line text-muted text-sm">
                 No workspace or system API key is available. Choose a provider above, enter its key, then save AI settings.
               </div>
             )}
             {/* Primary Provider Selector */}
-            {availableProviderIds.length > 0 && <div style={{ marginBottom: '1.25rem', padding: '0.85rem 1rem', borderRadius: '10px', background: 'var(--bg-surface)', border: '1px solid var(--border-light)' }}>
-              <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.5rem' }}>
+            {availableProviderIds.length > 0 && <div className="mb-5 px-4 py-3.5 rounded-xl bg-canvas border border-solid border-line">
+              <div className="text-sm font-semibold text-ink mb-2">
                 Primary Active AI Engine:
               </div>
-              <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+              <div className="flex gap-3 flex-wrap">
                 {AI_PROVIDERS.filter(provider => availableProviderIds.includes(provider.id)).map(p => {
                   const isSelected = aiConfig.active_provider === p.id;
                   return (
@@ -707,25 +668,19 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
                       key={p.id}
                       type="button"
                       onClick={() => setAiConfig(prev => ({ ...prev, active_provider: p.id }))}
-                      style={{
-                        flex: '1',
-                        minWidth: '200px',
-                        padding: '0.65rem 0.85rem',
-                        borderRadius: '8px',
-                        border: isSelected ? '2px solid var(--accent-color)' : '1px solid var(--border-light)',
-                        background: isSelected ? 'rgba(37, 99, 235, 0.05)' : 'var(--bg-primary)',
-                        cursor: 'pointer',
-                        textAlign: 'left',
-                        transition: 'all 0.15s'
-                      }}
+                      className={`flex-1 min-w-[200px] px-3.5 py-2.5 rounded-xl cursor-pointer text-left transition ${
+                        isSelected
+                          ? 'border-2 border-solid border-accent bg-blue-500/10'
+                          : 'border border-solid border-line bg-surface hover:bg-raised'
+                      }`}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                        <span style={{ fontWeight: 600, fontSize: '0.88rem', color: isSelected ? 'var(--accent-color)' : 'var(--text-primary)' }}>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={`font-semibold text-sm ${isSelected ? 'text-accent' : 'text-ink'}`}>
                           {p.label}
                         </span>
-                        {isSelected && <Check size={16} color="var(--accent-color)" />}
+                        {isSelected && <Check size={16} className="text-accent shrink-0" />}
                       </div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+                      <div className="text-xs text-muted mt-0.5">
                         {p.desc}
                       </div>
                     </button>
@@ -733,57 +688,45 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
                 })}
               </div>
               {!availableProviderIds.includes(aiConfig.active_provider) && (
-                <div style={{ marginTop: '0.65rem', color: 'var(--text-secondary)', fontSize: '0.78rem' }}>
+                <div className="mt-2.5 text-muted text-xs">
                   Current engine uses the system fallback. Select a connected provider and save to change it.
                 </div>
               )}
             </div>}
 
             {/* Provider Grid Cards */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1rem' }}>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(320px,1fr))] gap-4">
               
               {/* 1. OpenAI (ChatGPT) Card */}
               {(availableProviderIds.includes('openai') || addingProvider === 'openai') && (
-              <div style={{
-                borderRadius: '10px',
-                border: '1px solid var(--border-light)',
-                background: 'var(--bg-surface)',
-                padding: '1rem',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.85rem'
-              }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <div style={{ width: '28px', height: '28px', borderRadius: '6px', background: '#10b981', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.8rem', fontWeight: 700 }}>
+              <div className="crm-saas-card p-4 flex flex-col gap-3.5">
+                <div className="flex justify-between items-center gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-7 h-7 rounded-lg bg-emerald-500 text-white flex items-center justify-center text-xs font-bold shrink-0">
                       GPT
                     </div>
                     <div>
-                      <div style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--text-primary)' }}>ChatGPT (OpenAI)</div>
-                      <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>api.openai.com</div>
+                      <div className="font-bold text-sm text-ink">ChatGPT (OpenAI)</div>
+                      <div className="text-xs text-muted">api.openai.com</div>
                     </div>
                   </div>
-                  <span style={{
-                    fontSize: '0.72rem',
-                    fontWeight: 600,
-                    padding: '0.15rem 0.5rem',
-                    borderRadius: '10px',
-                    background: aiConfig.openai.is_available ? '#ecfdf5' : '#f3f4f6',
-                    color: aiConfig.openai.is_available ? '#047857' : '#6b7280',
-                    border: `1px solid ${aiConfig.openai.is_available ? '#a7f3d0' : '#e5e7eb'}`
-                  }}>
+                  <span className={`text-[11.5px] font-semibold px-2 py-0.5 rounded-full border border-solid ${
+                    aiConfig.openai.is_available
+                      ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
+                      : 'bg-raised text-muted border-line'
+                  }`}>
                     {aiConfig.openai.is_configured ? 'Workspace Key' : aiConfig.openai.has_system_fallback ? 'System API Key' : 'New Provider'}
                   </span>
                 </div>
 
-                {aiConfig.openai.has_system_fallback && <div style={{ color: 'var(--text-secondary)', fontSize: '0.75rem' }}>Using the system API key. Enter and save a workspace key here to override it.</div>}
+                {aiConfig.openai.has_system_fallback && <div className="text-muted text-xs">Using the system API key. Enter and save a workspace key here to override it.</div>}
 
                 {/* API Key Input */}
                 <div>
-                  <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '0.3rem' }}>
+                  <label className="text-xs font-semibold text-muted block mb-1">
                     OpenAI API Key
                   </label>
-                  <div style={{ position: 'relative' }}>
+                  <div className="relative">
                     <input
                       type={showKeys.openai ? 'text' : 'password'}
                       placeholder="sk-proj-..."
@@ -795,21 +738,12 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
                           openai: { ...prev.openai, api_key: val }
                         }));
                       }}
-                      style={{
-                        width: '100%',
-                        padding: '0.45rem 2.2rem 0.45rem 0.65rem',
-                        borderRadius: '6px',
-                        border: '1px solid var(--border-light)',
-                        background: 'var(--bg-primary)',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.82rem',
-                        outline: 'none'
-                      }}
+                      className="crm-saas-input w-full py-2 pr-9 pl-3 text-xs"
                     />
                     <button
                       type="button"
                       onClick={() => setShowKeys(prev => ({ ...prev, openai: !prev.openai }))}
-                      style={{ position: 'absolute', right: '0.5rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer' }}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-0.5 flex items-center"
                     >
                       {showKeys.openai ? <EyeOff size={15} /> : <Eye size={15} />}
                     </button>
@@ -818,22 +752,13 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
 
                 {/* Default Model */}
                 <div>
-                  <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '0.3rem' }}>
+                  <label className="text-xs font-semibold text-muted block mb-1">
                     Default Model
                   </label>
                   <select
                     value={aiConfig.openai.default_model || 'gpt-4o-mini'}
                     onChange={(e) => setAiConfig(prev => ({ ...prev, openai: { ...prev.openai, default_model: e.target.value } }))}
-                    style={{
-                      width: '100%',
-                      padding: '0.45rem 0.65rem',
-                      borderRadius: '6px',
-                      border: '1px solid var(--border-light)',
-                      background: 'var(--bg-primary)',
-                      color: 'var(--text-primary)',
-                      fontSize: '0.82rem',
-                      outline: 'none'
-                    }}
+                    className="crm-saas-input w-full py-2 px-3 text-xs"
                   >
                     <option value="gpt-4o-mini">gpt-4o-mini (Fast & Cost-Effective)</option>
                     <option value="gpt-4o">gpt-4o (High Intelligence)</option>
@@ -845,42 +770,23 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
                 </div>
 
                 {/* Test Connection Button & Status */}
-                <div style={{ marginTop: 'auto', paddingTop: '0.25rem' }}>
+                <div className="mt-auto pt-1">
                   <button
                     type="button"
                     onClick={() => handleTestProvider('openai')}
                     disabled={testingProvider === 'openai'}
-                    style={{
-                      width: '100%',
-                      padding: '0.4rem 0.65rem',
-                      borderRadius: '6px',
-                      border: '1px solid #10b981',
-                      background: 'rgba(16, 185, 129, 0.08)',
-                      color: '#065f46',
-                      fontSize: '0.8rem',
-                      fontWeight: 600,
-                      cursor: testingProvider === 'openai' ? 'not-allowed' : 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '0.35rem'
-                    }}
+                    className="w-full py-2 px-3 rounded-lg border border-solid border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                   >
                     {testingProvider === 'openai' ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
                     {testingProvider === 'openai' ? 'Testing...' : 'Test OpenAI Connection'}
                   </button>
 
                   {testStatus.openai && (
-                    <div style={{
-                      marginTop: '0.4rem',
-                      fontSize: '0.75rem',
-                      fontWeight: 500,
-                      color: testStatus.openai.success ? '#047857' : '#b91c1c',
-                      background: testStatus.openai.success ? '#ecfdf5' : '#fef2f2',
-                      padding: '0.3rem 0.5rem',
-                      borderRadius: '4px',
-                      border: `1px solid ${testStatus.openai.success ? '#a7f3d0' : '#fecaca'}`
-                    }}>
+                    <div className={`mt-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-solid ${
+                      testStatus.openai.success
+                        ? 'text-emerald-700 dark:text-emerald-400 bg-emerald-500/12 border-emerald-500/30'
+                        : 'text-red-700 dark:text-red-400 bg-red-500/12 border-red-500/30'
+                    }`}>
                       {testStatus.openai.message}
                     </div>
                   )}
@@ -890,46 +796,34 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
 
               {/* 2. Google Gemini Card */}
               {(availableProviderIds.includes('gemini') || addingProvider === 'gemini') && (
-              <div style={{
-                borderRadius: '10px',
-                border: '1px solid var(--border-light)',
-                background: 'var(--bg-surface)',
-                padding: '1rem',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.85rem'
-              }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <div style={{ width: '28px', height: '28px', borderRadius: '6px', background: '#3b82f6', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.8rem', fontWeight: 700 }}>
+              <div className="crm-saas-card p-4 flex flex-col gap-3.5">
+                <div className="flex justify-between items-center gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-7 h-7 rounded-lg bg-blue-500 text-white flex items-center justify-center text-xs font-bold shrink-0">
                       GEM
                     </div>
                     <div>
-                      <div style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--text-primary)' }}>Google Gemini</div>
-                      <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>generativelanguage.googleapis.com</div>
+                      <div className="font-bold text-sm text-ink">Google Gemini</div>
+                      <div className="text-xs text-muted">generativelanguage.googleapis.com</div>
                     </div>
                   </div>
-                  <span style={{
-                    fontSize: '0.72rem',
-                    fontWeight: 600,
-                    padding: '0.15rem 0.5rem',
-                    borderRadius: '10px',
-                    background: aiConfig.gemini.is_available ? '#ecfdf5' : '#f3f4f6',
-                    color: aiConfig.gemini.is_available ? '#047857' : '#6b7280',
-                    border: `1px solid ${aiConfig.gemini.is_available ? '#a7f3d0' : '#e5e7eb'}`
-                  }}>
+                  <span className={`text-[11.5px] font-semibold px-2 py-0.5 rounded-full border border-solid ${
+                    aiConfig.gemini.is_available
+                      ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
+                      : 'bg-raised text-muted border-line'
+                  }`}>
                     {aiConfig.gemini.is_configured ? 'Workspace Key' : aiConfig.gemini.has_system_fallback ? 'System API Key' : 'New Provider'}
                   </span>
                 </div>
 
-                {aiConfig.gemini.has_system_fallback && <div style={{ color: 'var(--text-secondary)', fontSize: '0.75rem' }}>Using the system API key. Enter and save a workspace key here to override it.</div>}
+                {aiConfig.gemini.has_system_fallback && <div className="text-muted text-xs">Using the system API key. Enter and save a workspace key here to override it.</div>}
 
                 {/* API Key Input */}
                 <div>
-                  <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '0.3rem' }}>
+                  <label className="text-xs font-semibold text-muted block mb-1">
                     Google AI / Gemini API Key
                   </label>
-                  <div style={{ position: 'relative' }}>
+                  <div className="relative">
                     <input
                       type={showKeys.gemini ? 'text' : 'password'}
                       placeholder="AIzaSy..."
@@ -941,21 +835,12 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
                           gemini: { ...prev.gemini, api_key: val }
                         }));
                       }}
-                      style={{
-                        width: '100%',
-                        padding: '0.45rem 2.2rem 0.45rem 0.65rem',
-                        borderRadius: '6px',
-                        border: '1px solid var(--border-light)',
-                        background: 'var(--bg-primary)',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.82rem',
-                        outline: 'none'
-                      }}
+                      className="crm-saas-input w-full py-2 pr-9 pl-3 text-xs"
                     />
                     <button
                       type="button"
                       onClick={() => setShowKeys(prev => ({ ...prev, gemini: !prev.gemini }))}
-                      style={{ position: 'absolute', right: '0.5rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer' }}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-0.5 flex items-center"
                     >
                       {showKeys.gemini ? <EyeOff size={15} /> : <Eye size={15} />}
                     </button>
@@ -964,22 +849,13 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
 
                 {/* Default Model */}
                 <div>
-                  <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '0.3rem' }}>
+                  <label className="text-xs font-semibold text-muted block mb-1">
                     Default Model
                   </label>
                   <select
                     value={aiConfig.gemini.default_model || 'gemini-2.0-flash'}
                     onChange={(e) => setAiConfig(prev => ({ ...prev, gemini: { ...prev.gemini, default_model: e.target.value } }))}
-                    style={{
-                      width: '100%',
-                      padding: '0.45rem 0.65rem',
-                      borderRadius: '6px',
-                      border: '1px solid var(--border-light)',
-                      background: 'var(--bg-primary)',
-                      color: 'var(--text-primary)',
-                      fontSize: '0.82rem',
-                      outline: 'none'
-                    }}
+                    className="crm-saas-input w-full py-2 px-3 text-xs"
                   >
                     <option value="gemini-2.0-flash">Gemini 2.0 Flash (Recommended, Superfast)</option>
                     <option value="gemini-2.5-flash">Gemini 2.5 Flash (Adaptive Reasoning)</option>
@@ -989,42 +865,23 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
                 </div>
 
                 {/* Test Connection Button & Status */}
-                <div style={{ marginTop: 'auto', paddingTop: '0.25rem' }}>
+                <div className="mt-auto pt-1">
                   <button
                     type="button"
                     onClick={() => handleTestProvider('gemini')}
                     disabled={testingProvider === 'gemini'}
-                    style={{
-                      width: '100%',
-                      padding: '0.4rem 0.65rem',
-                      borderRadius: '6px',
-                      border: '1px solid #3b82f6',
-                      background: 'rgba(59, 130, 246, 0.08)',
-                      color: '#1d4ed8',
-                      fontSize: '0.8rem',
-                      fontWeight: 600,
-                      cursor: testingProvider === 'gemini' ? 'not-allowed' : 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '0.35rem'
-                    }}
+                    className="w-full py-2 px-3 rounded-lg border border-solid border-blue-500/40 bg-blue-500/10 hover:bg-blue-500/15 text-blue-700 dark:text-blue-400 text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                   >
                     {testingProvider === 'gemini' ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
                     {testingProvider === 'gemini' ? 'Testing...' : 'Test Gemini Connection'}
                   </button>
 
                   {testStatus.gemini && (
-                    <div style={{
-                      marginTop: '0.4rem',
-                      fontSize: '0.75rem',
-                      fontWeight: 500,
-                      color: testStatus.gemini.success ? '#047857' : '#b91c1c',
-                      background: testStatus.gemini.success ? '#ecfdf5' : '#fef2f2',
-                      padding: '0.3rem 0.5rem',
-                      borderRadius: '4px',
-                      border: `1px solid ${testStatus.gemini.success ? '#a7f3d0' : '#fecaca'}`
-                    }}>
+                    <div className={`mt-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-solid ${
+                      testStatus.gemini.success
+                        ? 'text-emerald-700 dark:text-emerald-400 bg-emerald-500/12 border-emerald-500/30'
+                        : 'text-red-700 dark:text-red-400 bg-red-500/12 border-red-500/30'
+                    }`}>
                       {testStatus.gemini.message}
                     </div>
                   )}
@@ -1034,46 +891,34 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
 
               {/* 3. Anthropic Claude Card */}
               {(availableProviderIds.includes('claude') || addingProvider === 'claude') && (
-              <div style={{
-                borderRadius: '10px',
-                border: '1px solid var(--border-light)',
-                background: 'var(--bg-surface)',
-                padding: '1rem',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.85rem'
-              }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <div style={{ width: '28px', height: '28px', borderRadius: '6px', background: '#8b5cf6', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.8rem', fontWeight: 700 }}>
+              <div className="crm-saas-card p-4 flex flex-col gap-3.5">
+                <div className="flex justify-between items-center gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-7 h-7 rounded-lg bg-violet-500 text-white flex items-center justify-center text-xs font-bold shrink-0">
                       ANT
                     </div>
                     <div>
-                      <div style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--text-primary)' }}>Anthropic Claude</div>
-                      <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>api.anthropic.com</div>
+                      <div className="font-bold text-sm text-ink">Anthropic Claude</div>
+                      <div className="text-xs text-muted">api.anthropic.com</div>
                     </div>
                   </div>
-                  <span style={{
-                    fontSize: '0.72rem',
-                    fontWeight: 600,
-                    padding: '0.15rem 0.5rem',
-                    borderRadius: '10px',
-                    background: aiConfig.claude.is_available ? '#ecfdf5' : '#f3f4f6',
-                    color: aiConfig.claude.is_available ? '#047857' : '#6b7280',
-                    border: `1px solid ${aiConfig.claude.is_available ? '#a7f3d0' : '#e5e7eb'}`
-                  }}>
+                  <span className={`text-[11.5px] font-semibold px-2 py-0.5 rounded-full border border-solid ${
+                    aiConfig.claude.is_available
+                      ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
+                      : 'bg-raised text-muted border-line'
+                  }`}>
                     {aiConfig.claude.is_configured ? 'Workspace Key' : aiConfig.claude.has_system_fallback ? 'System API Key' : 'New Provider'}
                   </span>
                 </div>
 
-                {aiConfig.claude.has_system_fallback && <div style={{ color: 'var(--text-secondary)', fontSize: '0.75rem' }}>Using the system API key. Enter and save a workspace key here to override it.</div>}
+                {aiConfig.claude.has_system_fallback && <div className="text-muted text-xs">Using the system API key. Enter and save a workspace key here to override it.</div>}
 
                 {/* API Key Input */}
                 <div>
-                  <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '0.3rem' }}>
+                  <label className="text-xs font-semibold text-muted block mb-1">
                     Anthropic API Key
                   </label>
-                  <div style={{ position: 'relative' }}>
+                  <div className="relative">
                     <input
                       type={showKeys.claude ? 'text' : 'password'}
                       placeholder="sk-ant-api03-..."
@@ -1085,21 +930,12 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
                           claude: { ...prev.claude, api_key: val }
                         }));
                       }}
-                      style={{
-                        width: '100%',
-                        padding: '0.45rem 2.2rem 0.45rem 0.65rem',
-                        borderRadius: '6px',
-                        border: '1px solid var(--border-light)',
-                        background: 'var(--bg-primary)',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.82rem',
-                        outline: 'none'
-                      }}
+                      className="crm-saas-input w-full py-2 pr-9 pl-3 text-xs"
                     />
                     <button
                       type="button"
                       onClick={() => setShowKeys(prev => ({ ...prev, claude: !prev.claude }))}
-                      style={{ position: 'absolute', right: '0.5rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer' }}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-0.5 flex items-center"
                     >
                       {showKeys.claude ? <EyeOff size={15} /> : <Eye size={15} />}
                     </button>
@@ -1108,22 +944,13 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
 
                 {/* Default Model */}
                 <div>
-                  <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '0.3rem' }}>
+                  <label className="text-xs font-semibold text-muted block mb-1">
                     Default Model
                   </label>
                   <select
                     value={aiConfig.claude.default_model || 'claude-3-5-sonnet'}
                     onChange={(e) => setAiConfig(prev => ({ ...prev, claude: { ...prev.claude, default_model: e.target.value } }))}
-                    style={{
-                      width: '100%',
-                      padding: '0.45rem 0.65rem',
-                      borderRadius: '6px',
-                      border: '1px solid var(--border-light)',
-                      background: 'var(--bg-primary)',
-                      color: 'var(--text-primary)',
-                      fontSize: '0.82rem',
-                      outline: 'none'
-                    }}
+                    className="crm-saas-input w-full py-2 px-3 text-xs"
                   >
                     <option value="claude-3-7-sonnet">Claude 3.7 Sonnet (Hybrid Reasoning)</option>
                     <option value="claude-3-5-sonnet">Claude 3.5 Sonnet (State of the Art)</option>
@@ -1132,42 +959,23 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
                 </div>
 
                 {/* Test Connection Button & Status */}
-                <div style={{ marginTop: 'auto', paddingTop: '0.25rem' }}>
+                <div className="mt-auto pt-1">
                   <button
                     type="button"
                     onClick={() => handleTestProvider('claude')}
                     disabled={testingProvider === 'claude'}
-                    style={{
-                      width: '100%',
-                      padding: '0.4rem 0.65rem',
-                      borderRadius: '6px',
-                      border: '1px solid #8b5cf6',
-                      background: 'rgba(139, 92, 246, 0.08)',
-                      color: '#6d28d9',
-                      fontSize: '0.8rem',
-                      fontWeight: 600,
-                      cursor: testingProvider === 'claude' ? 'not-allowed' : 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '0.35rem'
-                    }}
+                    className="w-full py-2 px-3 rounded-lg border border-solid border-violet-500/40 bg-violet-500/10 hover:bg-violet-500/15 text-violet-700 dark:text-violet-400 text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                   >
                     {testingProvider === 'claude' ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
                     {testingProvider === 'claude' ? 'Testing...' : 'Test Claude Connection'}
                   </button>
 
                   {testStatus.claude && (
-                    <div style={{
-                      marginTop: '0.4rem',
-                      fontSize: '0.75rem',
-                      fontWeight: 500,
-                      color: testStatus.claude.success ? '#047857' : '#b91c1c',
-                      background: testStatus.claude.success ? '#ecfdf5' : '#fef2f2',
-                      padding: '0.3rem 0.5rem',
-                      borderRadius: '4px',
-                      border: `1px solid ${testStatus.claude.success ? '#a7f3d0' : '#fecaca'}`
-                    }}>
+                    <div className={`mt-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-solid ${
+                      testStatus.claude.success
+                        ? 'text-emerald-700 dark:text-emerald-400 bg-emerald-500/12 border-emerald-500/30'
+                        : 'text-red-700 dark:text-red-400 bg-red-500/12 border-red-500/30'
+                    }`}>
                       {testStatus.claude.message}
                     </div>
                   )}
@@ -1178,41 +986,37 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
             </div>
 
             {/* Real-Time Voice AI Providers (STT, TTS, Plivo Koyal & India-Region Compliance) */}
-            <div style={{ marginTop: '1.5rem', padding: '1.1rem', borderRadius: '12px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
+            <div className="mt-6 p-4 sm:p-5 rounded-xl border border-solid border-line bg-canvas">
+              <div className="flex justify-between items-center flex-wrap gap-3 mb-4">
                 <div>
-                  <div style={{ fontWeight: 700, fontSize: '0.96rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                    <Mic size={17} color="#2563eb" /> Real-Time Voice AI Setup (STT, TTS, Plivo Koyal &amp; India Region)
+                  <div className="font-bold text-[15px] text-ink flex items-center gap-2">
+                    <Mic size={17} className="text-blue-600 dark:text-blue-400 shrink-0" /> Real-Time Voice AI Setup (STT, TTS, Plivo Koyal &amp; India Region)
                   </div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+                  <div className="text-xs text-muted mt-1">
                     Shared voice provider settings reused by AI Voice Call Center agents without duplicating credentials.
                   </div>
                 </div>
                 {voiceCatalog?.indiaRegionReport && (
-                  <span style={{
-                    fontSize: '0.74rem',
-                    fontWeight: 700,
-                    padding: '0.25rem 0.65rem',
-                    borderRadius: '999px',
-                    background: voiceCatalog.indiaRegionReport.compliant ? '#ecfdf5' : '#fffbeb',
-                    color: voiceCatalog.indiaRegionReport.compliant ? '#047857' : '#b45309',
-                    border: `1px solid ${voiceCatalog.indiaRegionReport.compliant ? '#a7f3d0' : '#fde68a'}`
-                  }}>
+                  <span className={`text-xs font-bold px-3 py-1 rounded-full border border-solid ${
+                    voiceCatalog.indiaRegionReport.compliant
+                      ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
+                      : 'bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/30'
+                  }`}>
                     {voiceCatalog.indiaRegionReport.compliant ? 'India-Region Ready' : 'Global LLM Warning (See India Checks)'}
                   </span>
                 )}
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '1rem' }}>
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(290px,1fr))] gap-4">
                 {/* Streaming STT */}
-                <div style={{ padding: '0.9rem', borderRadius: '10px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-                  <div style={{ fontWeight: 700, fontSize: '0.86rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                    <Mic size={15} color="#0284c7" /> Streaming Speech-to-Text (STT)
+                <div className="crm-saas-card p-3.5 flex flex-col gap-2.5">
+                  <div className="font-bold text-sm text-ink flex items-center gap-1.5">
+                    <Mic size={15} className="text-sky-600 dark:text-sky-400 shrink-0" /> Streaming Speech-to-Text (STT)
                   </div>
                   <select
                     value={aiConfig.voice_config?.stt_provider || 'plivo_speech'}
                     onChange={(e) => setAiConfig(prev => ({ ...prev, voice_config: { ...prev.voice_config, stt_provider: e.target.value } }))}
-                    style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.8rem' }}
+                    className="crm-saas-input w-full py-2 px-2.5 text-xs"
                   >
                     {(voiceCatalog.sttProviders || []).map(p => (
                       <option key={p.id} value={p.id}>{p.label} {p.indiaRegion ? '(India)' : '(Global)'}</option>
@@ -1221,22 +1025,22 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
                   <select
                     value={aiConfig.voice_config?.stt_language || 'hi-IN'}
                     onChange={(e) => setAiConfig(prev => ({ ...prev, voice_config: { ...prev.voice_config, stt_language: e.target.value } }))}
-                    style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.8rem' }}
+                    className="crm-saas-input w-full py-2 px-2.5 text-xs"
                   >
                     <option value="hi-IN">Hindi / Hinglish (hi-IN)</option>
                     <option value="en-IN">English India (en-IN)</option>
                     <option value="pa-IN">Punjabi (pa-IN)</option>
                   </select>
                   {aiConfig.voice_config?.stt_provider !== 'plivo_speech' && (
-                    <div style={{ position: 'relative' }}>
+                    <div className="relative">
                       <input
                         type={showKeys.stt ? 'text' : 'password'}
                         placeholder="STT API Key (Sarvam / Deepgram / Google)..."
                         value={aiConfig.voice_config?.stt_api_key || ''}
                         onChange={(e) => setAiConfig(prev => ({ ...prev, voice_config: { ...prev.voice_config, stt_api_key: e.target.value } }))}
-                        style={{ width: '100%', padding: '0.42rem 2rem 0.42rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.8rem' }}
+                        className="crm-saas-input w-full py-1.5 pr-8 pl-2.5 text-xs"
                       />
-                      <button type="button" onClick={() => setShowKeys(p => ({ ...p, stt: !p.stt }))} style={{ position: 'absolute', right: '0.45rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}>
+                      <button type="button" onClick={() => setShowKeys(p => ({ ...p, stt: !p.stt }))} className="absolute right-2 top-1/2 -translate-y-1/2 bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-0.5 flex items-center">
                         {showKeys.stt ? <EyeOff size={14} /> : <Eye size={14} />}
                       </button>
                     </div>
@@ -1247,36 +1051,36 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
                       const r = await testVoiceProviderConfig('stt', aiConfig.voice_config?.stt_provider || 'plivo_speech', aiConfig.voice_config?.stt_api_key, tenantId || userCompany);
                       setVoiceTestStatus(prev => ({ ...prev, stt: r }));
                     }}
-                    style={{ padding: '0.38rem 0.6rem', borderRadius: '6px', border: '1px solid #0284c7', background: 'rgba(2,132,199,0.08)', color: '#0369a1', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer' }}
+                    className="mt-auto py-1.5 px-2.5 rounded-lg border border-solid border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/15 text-sky-700 dark:text-sky-400 text-xs font-semibold cursor-pointer transition"
                   >
                     Test STT Provider
                   </button>
                   {voiceTestStatus.stt && (
-                    <div style={{ fontSize: '0.73rem', color: voiceTestStatus.stt.success ? '#047857' : '#b91c1c' }}>
+                    <div className={`text-xs font-medium ${voiceTestStatus.stt.success ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'}`}>
                       {voiceTestStatus.stt.message || voiceTestStatus.stt.error}
                     </div>
                   )}
                 </div>
 
                 {/* TTS & Plivo Koyal */}
-                <div style={{ padding: '0.9rem', borderRadius: '10px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-                  <div style={{ fontWeight: 700, fontSize: '0.86rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                    <Volume2 size={15} color="#7c3aed" /> Text-to-Speech &amp; Plivo Koyal TTS
+                <div className="crm-saas-card p-3.5 flex flex-col gap-2.5">
+                  <div className="font-bold text-sm text-ink flex items-center gap-1.5">
+                    <Volume2 size={15} className="text-violet-600 dark:text-violet-400 shrink-0" /> Text-to-Speech &amp; Plivo Koyal TTS
                   </div>
                   <select
                     value={aiConfig.voice_config?.tts_provider || 'plivo_koyal'}
                     onChange={(e) => setAiConfig(prev => ({ ...prev, voice_config: { ...prev.voice_config, tts_provider: e.target.value } }))}
-                    style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.8rem' }}
+                    className="crm-saas-input w-full py-2 px-2.5 text-xs"
                   >
                     {(voiceCatalog.ttsProviders || []).map(p => (
                       <option key={p.id} value={p.id}>{p.label}</option>
                     ))}
                   </select>
-                  <div style={{ display: 'flex', gap: '0.4rem' }}>
+                  <div className="flex gap-1.5">
                     <select
                       value={aiConfig.voice_config?.tts_voice_id || 'koyal-default'}
                       onChange={(e) => setAiConfig(prev => ({ ...prev, voice_config: { ...prev.voice_config, tts_voice_id: e.target.value } }))}
-                      style={{ flex: 1, padding: '0.45rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.8rem' }}
+                      className="crm-saas-input flex-1 min-w-0 py-2 px-2.5 text-xs"
                     >
                       {(koyalVoices.length > 0
                         ? koyalVoices.map(v => ({ id: v.voice_id, label: `${v.name} (${v.language})` }))
@@ -1295,22 +1099,22 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
                           if (r.success && Array.isArray(r.voices)) setKoyalVoices(r.voices);
                           setSyncingKoyal(false);
                         }}
-                        style={{ padding: '0.4rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer' }}
+                        className="crm-saas-btn-secondary px-2.5 py-1.5 text-xs shrink-0 cursor-pointer disabled:opacity-60"
                       >
                         {syncingKoyal ? '...' : 'Sync Koyal'}
                       </button>
                     )}
                   </div>
                   {!['plivo_koyal', 'plivo_polly'].includes(aiConfig.voice_config?.tts_provider) && (
-                    <div style={{ position: 'relative' }}>
+                    <div className="relative">
                       <input
                         type={showKeys.tts ? 'text' : 'password'}
                         placeholder="TTS API Key (Sarvam / ElevenLabs)..."
                         value={aiConfig.voice_config?.tts_api_key || ''}
                         onChange={(e) => setAiConfig(prev => ({ ...prev, voice_config: { ...prev.voice_config, tts_api_key: e.target.value } }))}
-                        style={{ width: '100%', padding: '0.42rem 2rem 0.42rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.8rem' }}
+                        className="crm-saas-input w-full py-1.5 pr-8 pl-2.5 text-xs"
                       />
-                      <button type="button" onClick={() => setShowKeys(p => ({ ...p, tts: !p.tts }))} style={{ position: 'absolute', right: '0.45rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}>
+                      <button type="button" onClick={() => setShowKeys(p => ({ ...p, tts: !p.tts }))} className="absolute right-2 top-1/2 -translate-y-1/2 bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-0.5 flex items-center">
                         {showKeys.tts ? <EyeOff size={14} /> : <Eye size={14} />}
                       </button>
                     </div>
@@ -1321,21 +1125,21 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
                       const r = await testVoiceProviderConfig('tts', aiConfig.voice_config?.tts_provider || 'plivo_koyal', aiConfig.voice_config?.tts_api_key, tenantId || userCompany);
                       setVoiceTestStatus(prev => ({ ...prev, tts: r }));
                     }}
-                    style={{ padding: '0.38rem 0.6rem', borderRadius: '6px', border: '1px solid #7c3aed', background: 'rgba(124,58,237,0.08)', color: '#6d28d9', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer' }}
+                    className="mt-auto py-1.5 px-2.5 rounded-lg border border-solid border-violet-500/40 bg-violet-500/10 hover:bg-violet-500/15 text-violet-700 dark:text-violet-400 text-xs font-semibold cursor-pointer transition"
                   >
                     Test TTS / Plivo Koyal
                   </button>
                   {voiceTestStatus.tts && (
-                    <div style={{ fontSize: '0.73rem', color: voiceTestStatus.tts.success ? '#047857' : '#b91c1c' }}>
+                    <div className={`text-xs font-medium ${voiceTestStatus.tts.success ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'}`}>
                       {voiceTestStatus.tts.message || voiceTestStatus.tts.error}
                     </div>
                   )}
                 </div>
 
                 {/* Streaming Model & India-Region Check */}
-                <div style={{ padding: '0.9rem', borderRadius: '10px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-                  <div style={{ fontWeight: 700, fontSize: '0.86rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                    <Globe size={15} color="#059669" /> Voice Model &amp; India-Region Validation
+                <div className="crm-saas-card p-3.5 flex flex-col gap-2.5">
+                  <div className="font-bold text-sm text-ink flex items-center gap-1.5">
+                    <Globe size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0" /> Voice Model &amp; India-Region Validation
                   </div>
                   <select
                     value={aiConfig.voice_config?.default_voice_llm_model || 'gpt-4o-mini'}
@@ -1351,7 +1155,7 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
                         }
                       }));
                     }}
-                    style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.8rem' }}
+                    className="crm-saas-input w-full py-2 px-2.5 text-xs"
                   >
                     {(voiceCatalog.modelCapabilities || []).map(m => (
                       <option key={m.id} value={m.id}>
@@ -1362,7 +1166,7 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
                   <select
                     value={aiConfig.voice_config?.default_voice_mode || 'xml_turn'}
                     onChange={(e) => setAiConfig(prev => ({ ...prev, voice_config: { ...prev.voice_config, default_voice_mode: e.target.value } }))}
-                    style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.8rem' }}
+                    className="crm-saas-input w-full py-2 px-2.5 text-xs"
                   >
                     <option value="xml_turn">Plivo XML Turn Mode (&lt;GetInput&gt; + &lt;Speak&gt;)</option>
                     <option value="stream_ws">Vercel Native WebSocket Stream (&lt;Stream&gt; bom1)</option>
@@ -1373,9 +1177,9 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
                     placeholder="Optional India LLM Endpoint (Vertex asia-south1 / Azure India)"
                     value={aiConfig.voice_config?.india_llm_endpoint || ''}
                     onChange={(e) => setAiConfig(prev => ({ ...prev, voice_config: { ...prev.voice_config, india_llm_endpoint: e.target.value } }))}
-                    style={{ width: '100%', padding: '0.42rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.78rem' }}
+                    className="crm-saas-input w-full py-1.5 px-2.5 text-xs"
                   />
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.78rem', color: 'var(--text-primary)', cursor: 'pointer' }}>
+                  <label className="flex items-center gap-2 text-xs text-ink cursor-pointer">
                     <input
                       type="checkbox"
                       checked={Boolean(aiConfig.voice_config?.india_region_strict)}
@@ -1393,98 +1197,75 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
 
       <div id="ai-admin-users-panel" role="tabpanel" aria-labelledby="ai-admin-users-tab" hidden={activeSection !== 'users' || !visibleTabs.some(vt => vt.id === 'users')}>
       {/* User Search Bar Container */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '1rem' }}>
-        <div style={{ position: 'relative', flex: '1', maxWidth: '380px' }}>
-          <Search size={18} style={{ position: 'absolute', left: '0.85rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)', zIndex: 5, pointerEvents: 'none' }} />
+      <div className="flex justify-between items-center mb-5 flex-wrap gap-4">
+        <div className="relative flex-1 max-w-[380px]">
+          <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted z-[5] pointer-events-none" />
           <input 
             type="text" 
             placeholder="Search by name, email, or role..." 
             value={userSearchQuery}
             onChange={(e) => setUserSearchQuery(e.target.value)}
-            className="search-input-field"
-            style={{
-              width: '100%',
-              paddingLeft: '2.85rem',
-              paddingRight: '2.5rem',
-              borderRadius: '8px',
-              border: '1px solid var(--border-light)',
-              background: 'var(--bg-surface)',
-              color: 'var(--text-primary)',
-              fontSize: '0.88rem',
-              outline: 'none',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
-            }}
+            className="search-input-field crm-saas-input w-full py-2 pl-11 pr-10 text-sm"
           />
           {userSearchQuery && (
             <button 
+              type="button"
               onClick={() => setUserSearchQuery('')}
-              style={{
-                position: 'absolute',
-                right: '0.75rem',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                background: 'none',
-                border: 'none',
-                color: 'var(--text-secondary)',
-                cursor: 'pointer',
-                padding: '2px',
-                display: 'flex',
-                alignItems: 'center'
-              }}
+              className="absolute right-3 top-1/2 -translate-y-1/2 bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-0.5 flex items-center"
               title="Clear search"
             >
               <X size={16} />
             </button>
           )}
         </div>
-        <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
+        <div className="text-sm text-muted font-medium tabular-nums">
           Showing {filteredUsers.length} of {users.length} users
         </div>
       </div>
 
-      <div style={{ background: 'var(--bg-primary)', borderRadius: '12px', border: '1px solid var(--border-light)', overflow: 'auto', maxHeight: 'calc(100vh - 240px)' }}>
-        <MobileTableView id="AiAdmin/AiAdminModule-1"><table style={{ width: `${getTotalTableWidth()}px`, borderCollapse: 'separate', borderSpacing: 0, textAlign: 'left', tableLayout: 'fixed' }}>
-          <thead style={{ backgroundColor: 'var(--th-bg)' }}>
+      <div className="crm-saas-card overflow-auto max-h-[calc(100vh-240px)]">
+        <MobileTableView id="AiAdmin/AiAdminModule-1"><table className="border-separate border-spacing-0 text-left table-fixed" style={{ width: `${getTotalTableWidth()}px` }}>
+          <thead className="bg-raised">
             <tr>
-              <th style={{ width: `${colWidths.employee}px`, padding: '1rem', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)', fontWeight: 600, fontSize: '0.85rem', textTransform: 'uppercase', position: 'relative', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                  <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Employee</span>
+              <th style={{ width: `${colWidths.employee}px` }} className="p-4 border-b border-solid border-line text-muted font-semibold text-xs uppercase tracking-wider relative box-border align-middle">
+                <div className="flex items-center justify-between pr-2">
+                  <span className="whitespace-normal break-words leading-tight">Employee</span>
                 </div>
                 <ColumnResizer colKey="employee" isResizing={resizingCol === 'employee'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
               </th>
-              <th style={{ width: `${colWidths.role}px`, padding: '1rem', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)', fontWeight: 600, fontSize: '0.85rem', textTransform: 'uppercase', position: 'relative', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                  <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Role</span>
+              <th style={{ width: `${colWidths.role}px` }} className="p-4 border-b border-solid border-line text-muted font-semibold text-xs uppercase tracking-wider relative box-border align-middle">
+                <div className="flex items-center justify-between pr-2">
+                  <span className="whitespace-normal break-words leading-tight">Role</span>
                 </div>
                 <ColumnResizer colKey="role" isResizing={resizingCol === 'role'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
               </th>
-              <th style={{ width: `${colWidths.token_usage}px`, padding: '1rem', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)', fontWeight: 600, fontSize: '0.85rem', textTransform: 'uppercase', position: 'relative', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                  <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Token Usage</span>
+              <th style={{ width: `${colWidths.token_usage}px` }} className="p-4 border-b border-solid border-line text-muted font-semibold text-xs uppercase tracking-wider relative box-border align-middle">
+                <div className="flex items-center justify-between pr-2">
+                  <span className="whitespace-normal break-words leading-tight">Token Usage</span>
                 </div>
                 <ColumnResizer colKey="token_usage" isResizing={resizingCol === 'token_usage'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
               </th>
-              <th style={{ width: `${colWidths.token_limit}px`, padding: '1rem', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)', fontWeight: 600, fontSize: '0.85rem', textTransform: 'uppercase', position: 'relative', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                  <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Token Limit</span>
+              <th style={{ width: `${colWidths.token_limit}px` }} className="p-4 border-b border-solid border-line text-muted font-semibold text-xs uppercase tracking-wider relative box-border align-middle">
+                <div className="flex items-center justify-between pr-2">
+                  <span className="whitespace-normal break-words leading-tight">Token Limit</span>
                 </div>
                 <ColumnResizer colKey="token_limit" isResizing={resizingCol === 'token_limit'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
               </th>
-              <th style={{ width: `${colWidths.premium_limit}px`, padding: '1rem', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)', fontWeight: 600, fontSize: '0.85rem', textTransform: 'uppercase', position: 'relative', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                  <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Premium Limit</span>
+              <th style={{ width: `${colWidths.premium_limit}px` }} className="p-4 border-b border-solid border-line text-muted font-semibold text-xs uppercase tracking-wider relative box-border align-middle">
+                <div className="flex items-center justify-between pr-2">
+                  <span className="whitespace-normal break-words leading-tight">Premium Limit</span>
                 </div>
                 <ColumnResizer colKey="premium_limit" isResizing={resizingCol === 'premium_limit'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
               </th>
-              <th style={{ width: `${colWidths.ai_models}px`, padding: '1rem', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)', fontWeight: 600, fontSize: '0.85rem', textTransform: 'uppercase', position: 'relative', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                  <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>AI Models</span>
+              <th style={{ width: `${colWidths.ai_models}px` }} className="p-4 border-b border-solid border-line text-muted font-semibold text-xs uppercase tracking-wider relative box-border align-middle">
+                <div className="flex items-center justify-between pr-2">
+                  <span className="whitespace-normal break-words leading-tight">AI Models</span>
                 </div>
                 <ColumnResizer colKey="ai_models" isResizing={resizingCol === 'ai_models'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
               </th>
-              <th style={{ width: `${colWidths.actions}px`, padding: '1rem', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)', fontWeight: 600, fontSize: '0.85rem', textTransform: 'uppercase', position: 'relative', boxSizing: 'border-box', verticalAlign: 'middle' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: '8px' }}>
-                  <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>Actions</span>
+              <th style={{ width: `${colWidths.actions}px` }} className="p-4 border-b border-solid border-line text-muted font-semibold text-xs uppercase tracking-wider relative box-border align-middle">
+                <div className="flex items-center justify-between pr-2">
+                  <span className="whitespace-normal break-words leading-tight">Actions</span>
                 </div>
                 <ColumnResizer colKey="actions" isResizing={resizingCol === 'actions'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
               </th>
@@ -1504,55 +1285,58 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
               );
 
               return (
-                <tr key={user.id} style={{ borderBottom: '1px solid var(--border-light)' }}>
-                  <td style={{ width: `${colWidths.employee}px`, padding: '1rem', boxSizing: 'border-box', verticalAlign: 'top' }}>
-                    <div style={{ fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.3 }} title={user.name || 'Unknown User'}>{user.name || 'Unknown User'}</div>
-                    <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.3, marginTop: '0.2rem' }} title={user.email}>{user.email}</div>
+                <tr key={user.id} className="border-b border-solid border-line hover:bg-raised/40 transition-colors">
+                  <td style={{ width: `${colWidths.employee}px` }} className="p-4 box-border align-top border-b border-solid border-line">
+                    <div className="font-semibold text-ink whitespace-normal break-words leading-snug" title={user.name || 'Unknown User'}>{user.name || 'Unknown User'}</div>
+                    <div className="text-xs text-muted whitespace-normal break-all leading-snug mt-0.5" title={user.email}>{user.email}</div>
                   </td>
-                  <td style={{ width: `${colWidths.role}px`, padding: '1rem', boxSizing: 'border-box' }}>
-                    <span style={{ padding: '0.25rem 0.5rem', background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '4px', fontSize: '0.8rem', textTransform: 'capitalize' }}>
+                  <td style={{ width: `${colWidths.role}px` }} className="p-4 box-border border-b border-solid border-line">
+                    <span className="px-2 py-0.5 bg-raised border border-solid border-line rounded-md text-xs text-ink capitalize font-medium">
                       {user.role}
                     </span>
                   </td>
-                  <td style={{ width: `${colWidths.token_usage}px`, padding: '1rem', boxSizing: 'border-box' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', width: '100%' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
-                        <span style={{ fontWeight: 600, color: isDanger ? '#ef4444' : 'var(--text-primary)' }}>{user.total_tokens.toLocaleString()}</span>
-                        <span style={{ color: 'var(--text-secondary)' }}>{usagePercent}%</span>
+                  <td style={{ width: `${colWidths.token_usage}px` }} className="p-4 box-border border-b border-solid border-line">
+                    <div className="flex flex-col gap-1.5 w-full tabular-nums">
+                      <div className="flex justify-between text-xs">
+                        <span className={`font-semibold ${isDanger ? 'text-red-500' : 'text-ink'}`}>{user.total_tokens.toLocaleString()}</span>
+                        <span className="text-muted">{usagePercent}%</span>
                       </div>
-                      <div style={{ height: '6px', width: '100%', background: 'var(--border-light)', borderRadius: '3px', overflow: 'hidden' }}>
-                        <div style={{ height: '100%', width: `${usagePercent}%`, background: isDanger ? '#ef4444' : isWarning ? '#f59e0b' : 'var(--accent-color)', borderRadius: '3px' }}></div>
+                      <div className="h-1.5 w-full bg-line rounded-full overflow-hidden">
+                        <div
+                          className={`h-full rounded-full ${isDanger ? 'bg-red-500' : isWarning ? 'bg-amber-500' : 'bg-accent'}`}
+                          style={{ width: `${usagePercent}%` }}
+                        />
                       </div>
                     </div>
                   </td>
-                  <td style={{ width: `${colWidths.token_limit}px`, padding: '1rem', boxSizing: 'border-box' }}>
+                  <td style={{ width: `${colWidths.token_limit}px` }} className="p-4 box-border border-b border-solid border-line tabular-nums">
                     {editingLimit === user.id ? (
                       <input 
                         type="number" 
                         value={newLimitValue} 
                         onChange={(e) => setNewLimitValue(e.target.value)}
-                        style={{ width: '80px', padding: '0.4rem', borderRadius: '4px', border: '1px solid var(--accent-color)', outline: 'none' }}
+                        className="crm-saas-input w-20 px-2 py-1.5 text-xs border-accent tabular-nums"
                       />
                     ) : (
-                      <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{user.token_limit.toLocaleString()}</span>
+                      <span className="font-semibold text-ink">{user.token_limit.toLocaleString()}</span>
                     )}
                   </td>
-                  <td style={{ width: `${colWidths.premium_limit}px`, padding: '1rem', boxSizing: 'border-box' }}>
+                  <td style={{ width: `${colWidths.premium_limit}px` }} className="p-4 box-border border-b border-solid border-line tabular-nums">
                     {editingLimit === user.id ? (
                       <input 
                         type="number" 
                         value={newPremiumLimitValue} 
                         onChange={(e) => setNewPremiumLimitValue(e.target.value)}
                         placeholder="Premium limit"
-                        style={{ width: '80px', padding: '0.4rem', borderRadius: '4px', border: '1px solid var(--accent-color)', outline: 'none' }}
+                        className="crm-saas-input w-20 px-2 py-1.5 text-xs border-accent tabular-nums"
                       />
                     ) : (
-                      <span style={{ fontWeight: 600, color: '#8b5cf6' }}>{user.premium_limit ? user.premium_limit.toLocaleString() : 'N/A'}</span>
+                      <span className="font-semibold text-violet-600 dark:text-violet-400">{user.premium_limit ? user.premium_limit.toLocaleString() : 'N/A'}</span>
                     )}
                   </td>
                   
                   {/* Multi-Select Dropdown Column */}
-                  <td style={{ width: `${colWidths.ai_models}px`, padding: '1rem', position: 'relative', boxSizing: 'border-box' }}>
+                  <td style={{ width: `${colWidths.ai_models}px` }} className="p-4 relative box-border border-b border-solid border-line">
                     <button
                       ref={isDropdownOpen ? dropdownTriggerRef : null}
                       type="button"
@@ -1560,52 +1344,26 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
                       aria-expanded={isDropdownOpen}
                       aria-haspopup="dialog"
                       onClick={(event) => toggleModelDropdown(event, user.id)}
-                      style={{
-                        width: '100%',
-                        padding: '0.45rem 0.75rem',
-                        borderRadius: '8px',
-                        border: isDropdownOpen ? '1px solid var(--accent-color)' : '1px solid var(--border-light)',
-                        background: 'var(--bg-surface)',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '0.5rem',
-                        minWidth: '200px',
-                        maxWidth: '240px',
-                        boxShadow: isDropdownOpen ? '0 0 0 2px rgba(99, 102, 241, 0.2)' : 'none',
-                        transition: 'all 0.15s ease'
-                      }}
+                      className={`w-full px-3 py-1.5 rounded-lg border border-solid bg-surface cursor-pointer flex items-center justify-between gap-2 min-w-[200px] max-w-[240px] transition ${
+                        isDropdownOpen
+                          ? 'border-accent ring-2 ring-indigo-500/20'
+                          : 'border-line hover:border-line-strong'
+                      }`}
                     >
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.25rem', overflow: 'hidden', maxHeight: '28px' }}>
-                        {selectedModels.length === 0 && <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Select Models...</span>}
+                      <div className="flex flex-wrap gap-1 overflow-hidden max-h-[28px]">
+                        {selectedModels.length === 0 && <span className="text-xs text-muted">Select Models...</span>}
                         {selectedModels.slice(0, 2).map(m => (
-                          <span key={m} style={{
-                            fontSize: '0.72rem',
-                            background: '#e0e7ff',
-                            color: '#3730a3',
-                            padding: '0.15rem 0.4rem',
-                            borderRadius: '4px',
-                            fontWeight: 600,
-                            whiteSpace: 'nowrap'
-                          }}>
+                          <span key={m} className="text-[11.5px] bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 px-1.5 py-0.5 rounded font-semibold whitespace-nowrap">
                             {m}
                           </span>
                         ))}
                         {selectedModels.length > 2 && (
-                          <span style={{
-                            fontSize: '0.72rem',
-                            background: '#f3f4f6',
-                            color: '#4b5563',
-                            padding: '0.15rem 0.4rem',
-                            borderRadius: '4px',
-                            fontWeight: 600
-                          }}>
+                          <span className="text-[11.5px] bg-raised text-muted px-1.5 py-0.5 rounded font-semibold tabular-nums">
                             +{selectedModels.length - 2} more
                           </span>
                         )}
                       </div>
-                      <ChevronDown size={16} style={{ color: 'var(--text-secondary)', flexShrink: 0, transform: isDropdownOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
+                      <ChevronDown size={16} className={`text-muted shrink-0 transition-transform duration-200 ${isDropdownOpen ? 'rotate-180' : ''}`} />
                     </button>
 
                     {/* Popover Dropdown Menu */}
@@ -1614,57 +1372,38 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
                         ref={dropdownRef}
                         role="dialog"
                         aria-label={`AI models for ${user.name || 'user'}`}
-                        style={{
-                          position: 'fixed',
-                          ...dropdownPosition,
-                          overflowY: 'auto',
-                          boxSizing: 'border-box',
-                          background: 'var(--bg-primary, #ffffff)',
-                          border: '1px solid var(--border-light, #e5e7eb)',
-                          borderRadius: '10px',
-                          boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1)',
-                          zIndex: 9999,
-                          padding: '0.75rem',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: '0.6rem'
-                        }}
+                        className="crm-saas-modal fixed overflow-y-auto box-border z-[9999] p-3 flex flex-col gap-2.5"
+                        style={{ ...dropdownPosition }}
                       >
                         {/* Search Header */}
-                        <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                          <Search size={14} style={{ position: 'absolute', left: '0.6rem', color: '#9ca3af' }} />
+                        <div className="relative flex items-center">
+                          <Search size={14} className="absolute left-2.5 text-muted pointer-events-none" />
                           <input 
                             type="text" 
                             placeholder="Search AI models..." 
                             value={modelSearch} 
                             onChange={(e) => setModelSearch(e.target.value)}
-                            style={{
-                              width: '100%',
-                              padding: '0.4rem 0.5rem 0.4rem 2rem',
-                              borderRadius: '6px',
-                              border: '1px solid var(--border-light, #d1d5db)',
-                              fontSize: '0.8rem',
-                              outline: 'none',
-                              background: 'var(--bg-surface, #f9fafb)'
-                            }}
+                            className="crm-saas-input w-full py-1.5 pr-2 pl-8 text-xs bg-canvas"
                           />
                         </div>
 
                         {/* Quick Selection Actions */}
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem', padding: '0 0.1rem' }}>
-                          <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>
+                        <div className="flex justify-between items-center text-xs px-0.5 tabular-nums">
+                          <span className="text-muted font-medium">
                             {selectedModels.length} of {availableModels.length} selected
                           </span>
-                          <div style={{ display: 'flex', gap: '0.5rem' }}>
+                          <div className="flex gap-2">
                             <button 
+                              type="button"
                               onClick={() => handleModelChange(user.id, [...availableModels])}
-                              style={{ border: 'none', background: 'transparent', color: '#4f46e5', cursor: 'pointer', fontWeight: 600 }}
+                              className="border-0 bg-transparent text-indigo-600 dark:text-indigo-400 cursor-pointer font-semibold p-0"
                             >
                               Select All
                             </button>
                             <button 
+                              type="button"
                               onClick={() => handleModelChange(user.id, ['gpt-4o-mini'])}
-                              style={{ border: 'none', background: 'transparent', color: '#ef4444', cursor: 'pointer', fontWeight: 600 }}
+                              className="border-0 bg-transparent text-red-500 cursor-pointer font-semibold p-0"
                             >
                               Reset
                             </button>
@@ -1672,33 +1411,15 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
                         </div>
 
                         {/* Scrollable Model Checkbox List */}
-                        <div style={{
-                          maxHeight: '180px',
-                          overflowY: 'auto',
-                          border: '1px solid var(--border-light, #f3f4f6)',
-                          borderRadius: '6px',
-                          padding: '0.25rem',
-                          background: 'var(--bg-surface, #f9fafb)',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: '0.15rem'
-                        }}>
+                        <div className="max-h-[180px] overflow-y-auto border border-solid border-line rounded-lg p-1 bg-canvas flex flex-col gap-0.5">
                           {filteredModels.map(model => {
                             const checked = selectedModels.includes(model);
                             return (
-                              <label key={model} style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '0.5rem',
-                                padding: '0.35rem 0.5rem',
-                                borderRadius: '4px',
-                                cursor: 'pointer',
-                                fontSize: '0.8rem',
-                                background: checked ? 'rgba(99, 102, 241, 0.08)' : 'transparent',
-                                color: checked ? '#4338ca' : 'var(--text-primary)',
-                                fontWeight: checked ? 600 : 400,
-                                transition: 'background 0.1s'
-                              }}>
+                              <label key={model} className={`flex items-center gap-2 px-2 py-1.5 rounded-md cursor-pointer text-xs transition-colors ${
+                                checked
+                                  ? 'bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 font-semibold'
+                                  : 'bg-transparent text-ink font-normal hover:bg-raised'
+                              }`}>
                                 <input 
                                   type="checkbox" 
                                   checked={checked}
@@ -1712,21 +1433,21 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
                                     if (newModels.length === 0) newModels = ['gpt-4o-mini'];
                                     handleModelChange(user.id, newModels);
                                   }}
-                                  style={{ cursor: 'pointer', accentColor: '#4f46e5' }}
+                                  className="cursor-pointer accent-indigo-600"
                                 />
                                 {model}
                               </label>
                             );
                           })}
                           {filteredModels.length === 0 && (
-                            <div style={{ padding: '0.5rem', fontSize: '0.75rem', color: 'var(--text-secondary)', textAlign: 'center' }}>
+                            <div className="p-2 text-xs text-muted text-center">
                               No matching models found.
                             </div>
                           )}
                         </div>
 
                         {/* Add Custom Model Field */}
-                        <div style={{ display: 'flex', gap: '0.4rem', borderTop: '1px solid var(--border-light, #eee)', paddingTop: '0.5rem' }}>
+                        <div className="flex gap-1.5 border-t border-solid border-line pt-2">
                           <input 
                             type="text" 
                             placeholder="+ Add model name (e.g. gpt-4.1)"
@@ -1735,29 +1456,12 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
                             onKeyDown={(e) => {
                               if (e.key === 'Enter') handleAddCustomModel(user.id, selectedModels);
                             }}
-                            style={{
-                              flex: 1,
-                              padding: '0.35rem 0.5rem',
-                              borderRadius: '4px',
-                              border: '1px solid var(--border-light, #d1d5db)',
-                              fontSize: '0.75rem',
-                              outline: 'none'
-                            }}
+                            className="crm-saas-input flex-1 px-2 py-1.5 text-xs"
                           />
                           <button 
+                            type="button"
                             onClick={() => handleAddCustomModel(user.id, selectedModels)}
-                            style={{
-                              background: '#4f46e5',
-                              color: 'white',
-                              border: 'none',
-                              borderRadius: '4px',
-                              padding: '0.35rem 0.6rem',
-                              fontSize: '0.75rem',
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '0.2rem'
-                            }}
+                            className="crm-saas-btn-primary px-2.5 py-1.5 text-xs cursor-pointer flex items-center gap-1 shrink-0"
                           >
                             <Plus size={12} /> Add
                           </button>
@@ -1766,28 +1470,31 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
                     )}
                   </td>
 
-                  <td style={{ width: `${colWidths.actions}px`, padding: '1rem', boxSizing: 'border-box' }}>
+                  <td style={{ width: `${colWidths.actions}px` }} className="p-4 box-border border-b border-solid border-line">
                     {editingLimit === user.id ? (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <div className="flex items-center gap-2">
                         <button 
+                          type="button"
                           onClick={() => handleSaveLimit(user.id)}
                           disabled={saving}
-                          style={{ background: 'var(--accent-color)', color: 'white', border: 'none', borderRadius: '4px', padding: '0.4rem 0.6rem', cursor: saving ? 'not-allowed' : 'pointer' }}
+                          className="crm-saas-btn-primary px-2.5 py-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center"
                         >
                           <CheckCircle2 size={16} />
                         </button>
                         <button 
+                          type="button"
                           onClick={() => { setEditingLimit(null); setNewLimitValue(""); setNewPremiumLimitValue(""); }}
                           disabled={saving}
-                          style={{ background: '#ef4444', color: 'white', border: 'none', borderRadius: '4px', padding: '0.4rem 0.6rem', cursor: saving ? 'not-allowed' : 'pointer' }}
+                          className="bg-red-500 hover:bg-red-600 text-white border-0 rounded-lg px-2.5 py-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center transition"
                         >
                           <X size={16} />
                         </button>
                       </div>
                     ) : (
                       <button 
+                        type="button"
                         onClick={() => { setEditingLimit(user.id); setNewLimitValue(user.token_limit.toString()); setNewPremiumLimitValue(user.premium_limit ? user.premium_limit.toString() : "10000"); }}
-                        style={{ background: 'transparent', color: 'var(--text-secondary)', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.85rem' }}
+                        className="bg-transparent text-muted hover:text-ink border-0 cursor-pointer flex items-center gap-1 text-xs font-medium p-1 rounded transition"
                       >
                         <Edit2 size={14} /> Edit Limits
                       </button>
@@ -1798,7 +1505,7 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
             })}
             {filteredUsers.length === 0 && (
               <tr>
-                <td colSpan="7" style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                <td colSpan="7" className="p-10 text-center text-muted text-sm">
                   {userSearchQuery ? `No users found matching "${userSearchQuery}"` : "No users found."}
                 </td>
               </tr>
@@ -1809,77 +1516,81 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
       </div>
 
       <div id="ai-admin-billing-panel" role="tabpanel" aria-labelledby="ai-admin-billing-tab" hidden={activeSection !== 'billing' || !visibleTabs.some(vt => vt.id === 'billing')}>
-        <div style={{ background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '14px', padding: '1.25rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem' }}>
+        <div className="crm-saas-card p-5">
+          <div className="flex justify-between items-start flex-wrap gap-4 mb-5">
             <div>
-              <h3 style={{ margin: 0, color: 'var(--text-primary)' }}>API Usage & Billing</h3>
-              <p style={{ margin: '0.35rem 0 0', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
+              <h3 className="m-0 text-lg font-bold text-ink">API Usage & Billing</h3>
+              <p className="mt-1.5 mb-0 text-muted text-sm">
                 Provider reported spend for connected workspace accounts. This is usage cost, not wallet balance.
               </p>
             </div>
-            <button type="button" onClick={loadBilling} disabled={billingLoading} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', color: 'var(--text-primary)', borderRadius: '8px', padding: '0.5rem 0.75rem', fontWeight: 600, cursor: billingLoading ? 'not-allowed' : 'pointer' }}>
+            <button type="button" onClick={loadBilling} disabled={billingLoading} className="crm-saas-btn-secondary inline-flex items-center gap-1.5 px-3 py-2 text-sm cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed">
               {billingLoading ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
               Refresh
             </button>
           </div>
 
-          {billingLoading && !billing && <div role="status" style={{ color: 'var(--text-secondary)', padding: '1rem 0' }}>Loading provider billing reports…</div>}
-          {billing && !billing.success && <div role="alert" style={{ color: '#b91c1c', background: '#fef2f2', padding: '0.8rem', borderRadius: '8px' }}>{billing.error}</div>}
+          {billingLoading && !billing && <div role="status" className="text-muted py-4 text-sm">Loading provider billing reports…</div>}
+          {billing && !billing.success && <div role="alert" className="text-red-700 dark:text-red-400 bg-red-500/12 border border-solid border-red-500/30 p-3.5 rounded-xl text-sm">{billing.error}</div>}
           {billing?.success && (
             <>
-              <div style={{ padding: '0.7rem 0.85rem', borderRadius: '8px', background: 'var(--bg-surface)', color: 'var(--text-secondary)', fontSize: '0.82rem', marginBottom: '1rem' }}>
-                Provider billing month to date: {billing.periodLabel}. Daily billing buckets begin at 05:30 IST. Reports can arrive with a delay.
+              <div className="px-3.5 py-2.5 rounded-xl bg-raised border border-solid border-line text-muted text-xs mb-4">
+                Provider billing month to date: <strong className="text-ink">{billing.periodLabel}</strong>. Daily billing buckets begin at 05:30 IST. Reports can arrive with a delay.
               </div>
               {Object.keys(billing.providers || {}).length === 0 ? (
-                <div style={{ border: '1px dashed var(--border-light)', borderRadius: '10px', padding: '1.25rem', color: 'var(--text-secondary)' }}>
+                <div className="border border-dashed border-line rounded-xl p-5 text-muted text-sm bg-canvas">
                   No workspace API key is saved. Add a provider in AI Model Setup to see its billing setup and usage here.
                 </div>
               ) : (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1rem' }}>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-4">
                   {AI_PROVIDERS.filter(provider => billing.providers?.[provider.id]).map(provider => {
                     const report = billing.providers[provider.id];
                     return (
-                      <section key={provider.id} aria-label={`${provider.label} billing`} style={{ border: '1px solid var(--border-light)', borderRadius: '10px', padding: '1rem', background: 'var(--bg-surface)' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.7rem' }}>
-                          <strong style={{ color: 'var(--text-primary)' }}>{provider.label}</strong>
-                          <span style={{ fontSize: '0.75rem', fontWeight: 700, color: report.status === 'ready' ? '#047857' : '#9a3412' }}>
+                      <section key={provider.id} aria-label={`${provider.label} billing`} className="crm-saas-card p-4">
+                        <div className="flex justify-between items-center gap-2 mb-3">
+                          <strong className="text-ink text-sm">{provider.label}</strong>
+                          <span className={`text-xs font-bold px-2 py-0.5 rounded-full border border-solid ${
+                            report.status === 'ready'
+                              ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
+                              : 'bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/30'
+                          }`}>
                             {report.status === 'ready' ? 'Billing connected' : report.status === 'error' ? 'Report unavailable' : 'Setup needed'}
                           </span>
                         </div>
                         {report.status === 'ready' ? (
                           <>
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
-                              <div style={{ padding: '0.7rem', background: 'var(--bg-primary)', borderRadius: '8px' }}>
-                                <div style={{ color: 'var(--text-secondary)', fontSize: '0.78rem' }}>Latest available day</div>
-                                <div style={{ color: 'var(--text-primary)', fontWeight: 700, fontSize: '1.15rem', marginTop: '0.2rem' }}>
+                            <div className="grid grid-cols-2 gap-2.5">
+                              <div className="p-3 bg-raised border border-solid border-line rounded-xl">
+                                <div className="text-muted text-xs">Latest available day</div>
+                                <div className="text-ink font-bold text-lg mt-1 tabular-nums">
                                   {report.latestDay ? USD_FORMAT.format(report.latestDay.amount) : 'No report yet'}
                                 </div>
                               </div>
-                              <div style={{ padding: '0.7rem', background: 'var(--bg-primary)', borderRadius: '8px' }}>
-                                <div style={{ color: 'var(--text-secondary)', fontSize: '0.78rem' }}>Month to date</div>
-                                <div style={{ color: 'var(--text-primary)', fontWeight: 700, fontSize: '1.15rem', marginTop: '0.2rem' }}>
+                              <div className="p-3 bg-raised border border-solid border-line rounded-xl">
+                                <div className="text-muted text-xs">Month to date</div>
+                                <div className="text-ink font-bold text-lg mt-1 tabular-nums">
                                   {report.monthAmount === null ? 'No report yet' : USD_FORMAT.format(report.monthAmount)}
                                 </div>
                               </div>
                             </div>
-                            {report.latestDay && <div style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', marginTop: '0.5rem' }}>Latest day: {report.latestDay.label}</div>}
+                            {report.latestDay && <div className="text-muted text-xs mt-2">Latest day: {report.latestDay.label}</div>}
                             {report.daily?.length > 0 && (
-                              <div style={{ marginTop: '0.9rem' }}>
-                                <div style={{ color: 'var(--text-primary)', fontWeight: 600, fontSize: '0.82rem', marginBottom: '0.4rem' }}>Daily spend</div>
-                                <div style={{ maxHeight: '230px', overflowY: 'auto', display: 'grid', gap: '0.3rem' }}>
+                              <div className="mt-3.5">
+                                <div className="text-ink font-semibold text-xs mb-1.5">Daily spend</div>
+                                <div className="max-h-[230px] overflow-y-auto grid gap-1.5">
                                   {report.daily.map(day => (
-                                    <div key={day.start} style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', padding: '0.4rem 0.55rem', background: 'var(--bg-primary)', borderRadius: '6px', fontSize: '0.75rem' }}>
-                                      <span style={{ color: 'var(--text-secondary)' }}>{day.label}</span>
-                                      <strong style={{ color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>{USD_FORMAT.format(day.amount)}</strong>
+                                    <div key={day.start} className="flex justify-between gap-2 px-2.5 py-1.5 bg-raised rounded-lg text-xs tabular-nums">
+                                      <span className="text-muted">{day.label}</span>
+                                      <strong className="text-ink whitespace-nowrap">{USD_FORMAT.format(day.amount)}</strong>
                                     </div>
                                   ))}
                                 </div>
                               </div>
                             )}
-                            {provider.id === 'claude' && <p style={{ color: 'var(--text-secondary)', fontSize: '0.74rem', margin: '0.65rem 0 0' }}>Claude Cost API excludes Priority Tier charges.</p>}
+                            {provider.id === 'claude' && <p className="text-muted text-xs mt-2.5 mb-0">Claude Cost API excludes Priority Tier charges.</p>}
                           </>
                         ) : (
-                          <div style={{ padding: '0.75rem', borderRadius: '8px', background: 'var(--bg-primary)', color: 'var(--text-secondary)', fontSize: '0.82rem' }}>{report.message}</div>
+                          <div className="p-3 rounded-xl bg-raised text-muted text-xs">{report.message}</div>
                         )}
                       </section>
                     );

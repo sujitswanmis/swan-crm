@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Users, Radio, Signal, Clock, Battery, BatteryCharging,
   Navigation, Search, Filter, RefreshCw, Maximize2, Minimize2,
@@ -9,6 +10,8 @@ import {
 } from 'lucide-react';
 import { resolveLocationName } from '@/app/actions/liveTracking';
 import { KNOWN_BRANCH_ALIAS_MAP, STANDARD_SWAN_BRANCH_MAP } from '@/utils/branchAccess';
+import { TrackingMetrics } from './FieldTrackingDashboardUI';
+import styles from './LiveTrackingDashboard.module.css';
 
 const IGNORED_WORK_LOCATIONS = new Set(['none', 'wfh', 'na', 'n/a', 'remote', 'field', '-']);
 
@@ -180,6 +183,8 @@ export default function LiveFleetTrackingTab({
   onRefresh = () => {},
   onSelectEmployeeForHistory = () => {},
   leafletReady = false,
+  toolbarHost,
+  summaryHost,
   liveNowMs: initialLiveNowMs = Date.now()
 }) {
   const [liveNowMs, setLiveNowMs] = useState(initialLiveNowMs);
@@ -705,175 +710,69 @@ export default function LiveFleetTrackingTab({
 
   const selectedStatus = selectedEmployee ? getEmployeeTrackingStatus(selectedEmployee, liveNowMs) : null;
 
-  return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', width: '100%', background: '#f8fafc', padding: '10px 18px', gap: '10px', boxSizing: 'border-box' }}>
-      {/* 1. TOP MONITORING METRIC CARDS (COMPACT ROW) */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
-        gap: '8px',
-        alignItems: 'center'
-      }}>
-        {/* Total Field Staff */}
-        <div style={{ background: '#ffffff', padding: '8px 12px', borderRadius: '10px', border: '1px solid #e2e8f0', boxShadow: '0 1px 3px rgba(0,0,0,0.02)' }}>
-          <div style={{ fontSize: '10.5px', color: '#64748b', fontWeight: 700, textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: 5 }}>
-            <Users size={12} color="#2563eb" /> Total Employees
-          </div>
-          <div style={{ fontSize: '17px', fontWeight: 800, color: '#0f172a', marginTop: 1 }}>
-            {metrics.total}
-          </div>
-        </div>
-
-        {/* Live GPS (<2m) */}
-        <div style={{ background: '#f0fdf4', padding: '8px 12px', borderRadius: '10px', border: '1px solid #bbf7d0' }}>
-          <div style={{ fontSize: '10.5px', color: '#16a34a', fontWeight: 700, textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: 5 }}>
-            <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#16a34a', animation: 'pulse 1.4s infinite' }}></span>
-            Live Online
-          </div>
-          <div style={{ fontSize: '17px', fontWeight: 800, color: '#15803d', marginTop: 1 }}>
-            {metrics.liveCount}
-          </div>
-        </div>
-
-        {/* Delayed GPS (2-10m) */}
-        <div style={{ background: '#fffbeb', padding: '8px 12px', borderRadius: '10px', border: '1px solid #fde68a' }}>
-          <div style={{ fontSize: '10.5px', color: '#d97706', fontWeight: 700, textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: 5 }}>
-            <Clock size={12} color="#d97706" /> Delayed (2-10m)
-          </div>
-          <div style={{ fontSize: '17px', fontWeight: 800, color: '#b45309', marginTop: 1 }}>
-            {metrics.delayedCount}
-          </div>
-        </div>
-
-        {/* Stale / Offline (>10m) */}
-        <div style={{ background: '#ffffff', padding: '8px 12px', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
-          <div style={{ fontSize: '10.5px', color: '#64748b', fontWeight: 700, textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: 5 }}>
-            <AlertTriangle size={12} color="#64748b" /> Stale / Offline
-          </div>
-          <div style={{ fontSize: '17px', fontWeight: 800, color: '#475569', marginTop: 1 }}>
-            {metrics.staleCount}
-          </div>
-        </div>
-
-        {/* Currently Moving */}
-        <div style={{ background: '#eff6ff', padding: '8px 12px', borderRadius: '10px', border: '1px solid #bfdbfe' }}>
-          <div style={{ fontSize: '10.5px', color: '#2563eb', fontWeight: 700, textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: 5 }}>
-            <Navigation size={12} color="#2563eb" /> Moving Now
-          </div>
-          <div style={{ fontSize: '17px', fontWeight: 800, color: '#1d4ed8', marginTop: 1 }}>
-            {metrics.movingCount}
-          </div>
-        </div>
-
-        {/* Stationary */}
-        <div style={{ background: '#ffffff', padding: '8px 12px', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
-          <div style={{ fontSize: '10.5px', color: '#64748b', fontWeight: 700, textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: 5 }}>
-            <MapPin size={12} color="#64748b" /> Stationary
-          </div>
-          <div style={{ fontSize: '17px', fontWeight: 800, color: '#0f172a', marginTop: 1 }}>
-            {metrics.stationaryCount}
-          </div>
-        </div>
-      </div>
-
-      {/* 2. SEARCH & SELECT DROPDOWN + ACTION CONTROLS BAR */}
-      <div style={{
-        background: '#ffffff',
-        padding: '10px 14px',
-        borderRadius: '10px',
-        border: '1px solid #e2e8f0',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '10px',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
-        position: 'relative',
-        zIndex: 50
-      }}>
+  const controls = (
+      <div className={`${styles.fleetToolbar} crm-saas-card px-2.5 py-2 rounded-[10px] flex items-center justify-between flex-wrap gap-2 min-w-0 relative z-[600]`}>
         {/* Left: Search & Select Employee Dropdown */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', position: 'relative' }} ref={dropdownRef}>
+        <div className={`${styles.fleetPeople} flex items-center gap-2 flex-wrap relative w-full min-w-0 sm:w-auto`} ref={dropdownRef}>
           {/* Custom Searchable Select Button */}
-          <div style={{ position: 'relative' }}>
+          <div className={`${styles.fleetPicker} relative w-full min-w-0 sm:w-[min(300px,100%)]`}>
             <button
               type="button"
+              aria-expanded={isPickerOpen}
+              aria-label={selectedEmployee ? undefined : `All Field Employees (${enrichedFleet.length})`}
               onClick={() => setIsPickerOpen(prev => !prev)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 8,
-                padding: '7px 14px',
-                borderRadius: '8px',
-                border: '1.5px solid #cbd5e1',
-                background: selectedEmployee ? '#eff6ff' : '#ffffff',
-                color: selectedEmployee ? '#1d4ed8' : '#0f172a',
-                fontSize: '13px',
-                fontWeight: 700,
-                cursor: 'pointer',
-                boxShadow: '0 1px 2px rgba(0,0,0,0.04)',
-                minWidth: '240px',
-                justifyContent: 'space-between'
-              }}
+              className={`inline-flex items-center justify-between gap-2 px-3.5 py-[7px] rounded-lg border border-solid text-[13px] font-bold cursor-pointer min-w-0 w-full transition-colors ${
+                selectedEmployee
+                  ? 'border-blue-500/40 bg-blue-500/10 text-blue-600 dark:text-blue-300'
+                  : 'border-line-strong bg-surface text-ink hover:bg-raised'
+              }`}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0, overflow: 'hidden' }}>
+              <div className="flex items-center gap-[7px] min-w-0 overflow-hidden">
                 {selectedEmployee ? (
                   <>
-                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: selectedStatus?.color || '#2563eb', flexShrink: 0 }}></span>
-                    <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ background: selectedStatus?.color || '#2563eb' }}
+                    />
+                    <span className="whitespace-nowrap overflow-hidden text-ellipsis">
                       {selectedEmployee.name}
                     </span>
-                    <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 500 }}>
+                    <span className="hidden sm:inline truncate text-[11px] text-muted font-medium">
                       ({selectedEmployee.role || 'Field Staff'})
                     </span>
                   </>
                 ) : (
                   <>
-                    <Users size={15} color="#64748b" />
-                    <span>All Field Employees ({enrichedFleet.length})</span>
+                    <Users size={15} className="text-muted" />
+                    <span className="truncate tabular-nums">All <span className={styles.fieldWord}>Field </span>Employees ({enrichedFleet.length})</span>
                   </>
                 )}
               </div>
-              <ChevronDown size={14} style={{ transform: isPickerOpen ? 'rotate(180deg)' : undefined, transition: 'transform 0.15s ease' }} />
+              <ChevronDown
+                size={14}
+                className={`transition-transform duration-150 ${isPickerOpen ? 'rotate-180' : ''}`}
+              />
             </button>
 
             {/* Dropdown Menu Modal / Box */}
             {isPickerOpen && (
-              <div style={{
-                position: 'absolute',
-                top: 'calc(100% + 6px)',
-                left: 0,
-                width: '340px',
-                background: '#ffffff',
-                borderRadius: '10px',
-                border: '1px solid #cbd5e1',
-                boxShadow: '0 10px 25px rgba(0,0,0,0.15)',
-                zIndex: 1000,
-                overflow: 'hidden',
-                animation: 'fadeIn 0.15s ease-out'
-              }}>
+              <div className={`${styles.fleetMenu} absolute top-[calc(100%+6px)] left-0 w-full sm:w-[min(340px,calc(100vw-56px))] bg-surface rounded-[10px] border border-solid border-line-strong shadow-2xl z-[1000] overflow-hidden`}>
                 {/* Search Box inside Dropdown */}
-                <div style={{ padding: '8px 10px', borderBottom: '1px solid #f1f5f9', position: 'relative' }}>
-                  <Search size={14} style={{ position: 'absolute', left: 18, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+                <div className="px-2.5 py-2 border-b border-solid border-line relative">
+                  <Search size={14} className="absolute left-[18px] top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                   <input
                     ref={searchInputRef}
                     type="text"
+                    aria-label="Search field employees"
                     value={searchQuery}
                     onChange={e => setSearchQuery(e.target.value)}
                     placeholder="Search employee name, code, phone..."
-                    style={{
-                      width: '100%',
-                      padding: '6px 10px 6px 30px',
-                      borderRadius: '6px',
-                      border: '1px solid #cbd5e1',
-                      fontSize: '12px',
-                      outline: 'none',
-                      background: '#f8fafc'
-                    }}
+                    className="crm-saas-input w-full py-1.5 pr-2.5 pl-[30px] rounded-md border border-solid border-line-strong text-[12px] bg-raised text-ink"
                   />
                 </div>
 
                 {/* Status Filter Chips inside Dropdown */}
-                <div style={{ display: 'flex', gap: 4, padding: '6px 10px', borderBottom: '1px solid #f1f5f9', overflowX: 'auto' }}>
+                <div className="flex gap-1 px-2.5 py-1.5 border-b border-solid border-line overflow-x-auto">
                   {[
                     ['ALL', 'All'],
                     ['LIVE', '🟢 Live'],
@@ -885,19 +784,13 @@ export default function LiveFleetTrackingTab({
                     <button
                       key={key}
                       type="button"
+                        aria-pressed={statusFilter === key}
                       onClick={() => setStatusFilter(key)}
-                      style={{
-                        padding: '2px 7px',
-                        borderRadius: '5px',
-                        border: '1px solid',
-                        borderColor: statusFilter === key ? '#2563eb' : '#e2e8f0',
-                        background: statusFilter === key ? '#eff6ff' : '#ffffff',
-                        color: statusFilter === key ? '#1d4ed8' : '#64748b',
-                        fontSize: '10px',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        whiteSpace: 'nowrap'
-                      }}
+                      className={`px-[7px] py-0.5 rounded-[5px] border border-solid text-[10px] font-bold cursor-pointer whitespace-nowrap transition-colors ${
+                        statusFilter === key
+                          ? 'border-blue-500/50 bg-blue-500/12 text-blue-600 dark:text-blue-300'
+                          : 'border-line bg-surface text-muted hover:bg-raised hover:text-ink'
+                      }`}
                     >
                       {label}
                     </button>
@@ -905,36 +798,29 @@ export default function LiveFleetTrackingTab({
                 </div>
 
                 {/* Option 1: All Employees (Fit Bounds) */}
-                <div style={{ maxHeight: '250px', overflowY: 'auto' }}>
-                  <div
+                <div className="max-h-[min(250px,38dvh)] overflow-y-auto">
+                  <button type="button" data-flat="true" aria-pressed={!selectedUserId}
                     onClick={() => {
                       handleFitAllEmployees();
                       setIsPickerOpen(false);
                       setSearchQuery('');
                     }}
-                    style={{
-                      padding: '9px 12px',
-                      borderBottom: '1px solid #f1f5f9',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      cursor: 'pointer',
-                      background: !selectedUserId ? '#eff6ff' : 'transparent',
-                      fontWeight: 700,
-                      fontSize: '12.5px',
-                      color: !selectedUserId ? '#1d4ed8' : '#0f172a'
-                    }}
+                    className={`w-full text-left px-3 py-2 border-0 border-b border-solid border-line flex items-center justify-between cursor-pointer font-bold text-[12.5px] transition-colors ${
+                      !selectedUserId
+                        ? 'bg-blue-500/10 text-blue-600 dark:text-blue-300'
+                        : 'bg-transparent text-ink hover:bg-raised'
+                    }`}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <Users size={15} color="#2563eb" />
-                      <span>All Field Employees ({enrichedFleet.length})</span>
-                    </div>
-                    {!selectedUserId && <Check size={14} color="#2563eb" />}
-                  </div>
+                    <span className="flex items-center gap-2">
+                      <Users size={15} className="text-blue-500" />
+                      <span className="tabular-nums">All Field Employees ({enrichedFleet.length})</span>
+                    </span>
+                    {!selectedUserId && <Check size={14} className="text-blue-500" />}
+                  </button>
 
                   {/* List of Filtered Employees */}
                   {dropdownFilteredEmployees.length === 0 ? (
-                    <div style={{ padding: '16px', textAlign: 'center', color: '#94a3b8', fontSize: '11.5px' }}>
+                    <div className="p-4 text-center text-muted text-[11.5px]">
                       No matching employees found.
                     </div>
                   ) : (
@@ -944,49 +830,42 @@ export default function LiveFleetTrackingTab({
                       const age = formatAge(emp.recorded_at, liveNowMs);
 
                       return (
-                        <div
+                        <button type="button" data-flat="true" aria-pressed={isSel}
                           key={emp.user_id}
                           onClick={() => {
                             setSelectedUserId(emp.user_id);
                             setIsPickerOpen(false);
                             setSearchQuery('');
                           }}
-                          style={{
-                            padding: '8px 12px',
-                            borderBottom: '1px solid #f8fafc',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            cursor: 'pointer',
-                            background: isSel ? '#eff6ff' : '#ffffff',
-                            transition: 'background 0.1s ease'
-                          }}
+                          className={`w-full text-left gap-1 px-3 py-2 border-0 border-b border-solid border-line/60 flex items-center justify-between cursor-pointer transition-colors ${
+                            isSel ? 'bg-blue-500/10' : 'bg-surface hover:bg-raised'
+                          }`}
                         >
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                            <span style={{
-                              width: 8,
-                              height: 8,
-                              borderRadius: '50%',
-                              background: status.color,
-                              flexShrink: 0
-                            }} />
-                            <div style={{ minWidth: 0 }}>
-                              <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          <span className="flex items-center gap-2 min-w-0">
+                            <span
+                              className="w-2 h-2 rounded-full shrink-0"
+                              style={{ background: status.color }}
+                            />
+                            <span className="block min-w-0">
+                              <span className="block text-[12.5px] font-bold text-ink whitespace-nowrap overflow-hidden text-ellipsis">
                                 {emp.name}
-                              </div>
-                              <div style={{ fontSize: '10.5px', color: '#64748b' }}>
+                              </span>
+                              <span className="block text-[10.5px] text-muted">
                                 {emp.role || 'Field Staff'} • {emp.branch_name || 'Main Branch'}
-                              </div>
-                            </div>
-                          </div>
+                              </span>
+                            </span>
+                          </span>
 
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                            <span style={{ fontSize: '10px', color: status.color, fontWeight: 700 }}>
+                          <span className="flex items-center gap-1.5 shrink-0">
+                            <span
+                              className="text-[10px] font-bold tabular-nums"
+                              style={{ color: status.color }}
+                            >
                               {status.key === 'live' ? 'Live' : age}
                             </span>
-                            {isSel && <Check size={14} color="#2563eb" />}
-                          </div>
-                        </div>
+                            {isSel && <Check size={14} className="text-blue-500" />}
+                          </span>
+                        </button>
                       );
                     })
                   )}
@@ -999,35 +878,17 @@ export default function LiveFleetTrackingTab({
           <button
             type="button"
             onClick={handleFitAllEmployees}
-            style={{
-              padding: '6px 12px',
-              borderRadius: '7px',
-              border: '1px solid #cbd5e1',
-              background: '#ffffff',
-              color: '#0f172a',
-              fontSize: '12px',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 5
-            }}
+            className="crm-saas-btn-secondary px-3 py-1.5 rounded-[7px] border border-solid border-line-strong bg-surface text-ink text-[12px] font-bold cursor-pointer flex items-center gap-1.5 tabular-nums"
           >
-            <LocateFixed size={13} color="#2563eb" />
+            <LocateFixed size={13} className="text-blue-500" />
             <span>Fit All ({enrichedFleet.filter(e => e.hasValidCoords).length})</span>
           </button>
         </div>
 
         {/* Right: Map Layers + Refresh */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div className={`${styles.fleetControls} flex items-center gap-1.5 flex-wrap min-w-0`}>
           {/* Map Layer Switcher */}
-          <div style={{
-            background: '#f1f5f9',
-            borderRadius: '7px',
-            padding: '2px',
-            display: 'flex',
-            border: '1px solid #cbd5e1'
-          }}>
+          <div role="group" aria-label="Map style" className="crm-saas-pill-track max-w-full overflow-x-auto rounded-[7px] p-0.5 flex border border-solid border-line-strong bg-raised">
             {[
               ['street', 'Street'],
               ['satellite', 'Satellite'],
@@ -1036,134 +897,146 @@ export default function LiveFleetTrackingTab({
               <button
                 key={styleId}
                 type="button"
+                  aria-pressed={mapStyle === styleId}
                 onClick={() => setMapStyle(styleId)}
-                style={{
-                  padding: '4px 9px',
-                  borderRadius: '5px',
-                  border: 'none',
-                  background: mapStyle === styleId ? '#2563eb' : 'transparent',
-                  color: mapStyle === styleId ? '#ffffff' : '#64748b',
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  cursor: 'pointer'
-                }}
+                className={`whitespace-nowrap px-2 py-1 rounded-[5px] border-0 text-[11px] font-bold cursor-pointer transition-colors ${
+                  mapStyle === styleId
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : 'bg-transparent text-muted hover:text-ink'
+                }`}
               >
                 {label}
               </button>
             ))}
           </div>
 
-          <button
+          {toolbarHost === undefined && <button
             type="button"
             onClick={() => onRefresh({ silent: false })}
             disabled={loadingRadar}
-            title="Refresh GPS Tracking Data"
-            style={{
-              background: '#ffffff',
-              border: '1px solid #cbd5e1',
-              borderRadius: '7px',
-              padding: '6px 10px',
-              color: '#475569',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 4,
-              fontSize: '12px',
-              fontWeight: 600
-            }}
+            aria-label="Refresh tracking data" title="Refresh GPS Tracking Data"
+            className="crm-saas-btn-secondary bg-surface border border-solid border-line-strong rounded-[7px] px-2.5 py-1.5 text-muted hover:text-ink cursor-pointer flex items-center gap-1 text-[12px] font-semibold disabled:opacity-60"
           >
-            <RefreshCw size={13} style={loadingRadar ? { animation: 'spin 0.8s linear infinite' } : undefined} />
-            <span>Refresh</span>
-          </button>
+            <RefreshCw size={13} className={loadingRadar ? 'animate-spin' : ''} />
+            <span className="hidden sm:inline">Refresh</span>
+          </button>}
         </div>
       </div>
+  );
+
+  return (
+    <div className="flex-1 flex flex-col w-full bg-canvas min-w-0 p-2 gap-2 box-border text-ink">
+      {toolbarHost === undefined ? (
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,128px),1fr))] gap-1.5 items-stretch">
+        {/* Total Field Staff */}
+        <div className="crm-saas-card px-3 py-2 rounded-[10px]">
+          <div className="text-[10.5px] text-muted font-bold uppercase tracking-wide flex items-center gap-1.5">
+            <Users size={12} className="text-blue-500" /> Total Employees
+          </div>
+          <div className="text-[17px] font-extrabold text-ink mt-0.5 tabular-nums">
+            {metrics.total}
+          </div>
+        </div>
+
+        {/* Live GPS (<2m) */}
+        <div className="bg-emerald-500/10 border border-solid border-emerald-500/25 px-3 py-2 rounded-[10px]">
+          <div className="text-[10.5px] text-emerald-600 dark:text-emerald-400 font-bold uppercase tracking-wide flex items-center gap-1.5">
+            <span className="w-[7px] h-[7px] rounded-full bg-emerald-500 animate-pulse" />
+            Live Online
+          </div>
+          <div className="text-[17px] font-extrabold text-emerald-700 dark:text-emerald-300 mt-0.5 tabular-nums">
+            {metrics.liveCount}
+          </div>
+        </div>
+
+        {/* Delayed GPS (2-10m) */}
+        <div className="bg-amber-500/10 border border-solid border-amber-500/25 px-3 py-2 rounded-[10px]">
+          <div className="text-[10.5px] text-amber-600 dark:text-amber-400 font-bold uppercase tracking-wide flex items-center gap-1.5">
+            <Clock size={12} className="text-amber-500" /> Delayed (2-10m)
+          </div>
+          <div className="text-[17px] font-extrabold text-amber-700 dark:text-amber-300 mt-0.5 tabular-nums">
+            {metrics.delayedCount}
+          </div>
+        </div>
+
+        {/* Stale / Offline (>10m) */}
+        <div className="crm-saas-card px-3 py-2 rounded-[10px]">
+          <div className="text-[10.5px] text-muted font-bold uppercase tracking-wide flex items-center gap-1.5">
+            <AlertTriangle size={12} className="text-muted" /> Stale / Offline
+          </div>
+          <div className="text-[17px] font-extrabold text-muted mt-0.5 tabular-nums">
+            {metrics.staleCount}
+          </div>
+        </div>
+
+        {/* Currently Moving */}
+        <div className="bg-blue-500/10 border border-solid border-blue-500/25 px-3 py-2 rounded-[10px]">
+          <div className="text-[10.5px] text-blue-600 dark:text-blue-400 font-bold uppercase tracking-wide flex items-center gap-1.5">
+            <Navigation size={12} className="text-blue-500" /> Moving Now
+          </div>
+          <div className="text-[17px] font-extrabold text-blue-700 dark:text-blue-300 mt-0.5 tabular-nums">
+            {metrics.movingCount}
+          </div>
+        </div>
+
+        {/* Stationary */}
+        <div className="crm-saas-card px-3 py-2 rounded-[10px]">
+          <div className="text-[10.5px] text-muted font-bold uppercase tracking-wide flex items-center gap-1.5">
+            <MapPin size={12} className="text-muted" /> Stationary
+          </div>
+          <div className="text-[17px] font-extrabold text-ink mt-0.5 tabular-nums">
+            {metrics.stationaryCount}
+          </div>
+        </div>
+      </div>
+      ) : summaryHost && createPortal(
+        <TrackingMetrics label="Fleet summary" loading={loadingRadar && !metrics.total} metrics={[
+          { label: 'Total employees', value: metrics.total, Icon: Users },
+          { label: 'Live online', value: metrics.liveCount, Icon: Radio, tone: 'healthy' },
+          { label: 'Delayed (2–10m)', value: metrics.delayedCount, Icon: Clock, tone: 'warning' },
+          { label: 'Stale / offline', value: metrics.staleCount, Icon: AlertTriangle, tone: 'critical' },
+          { label: 'Moving now', value: metrics.movingCount, Icon: Navigation, tone: 'info' },
+          { label: 'Stationary', value: metrics.stationaryCount, Icon: MapPin, tone: 'muted' },
+        ]} />, summaryHost
+      )}
+
+      {toolbarHost === undefined ? controls : toolbarHost && createPortal(controls, toolbarHost)}
 
       {/* 3. BOUNDED COMPACT MAP CANVAS (NO INFINITE SCROLL) */}
-      <div style={{
-        position: 'relative',
-        width: '100%',
-        height: 'calc(100vh - 280px)',
-        minHeight: '480px',
-        maxHeight: '580px',
-        borderRadius: '12px',
-        overflow: 'hidden',
-        border: '1px solid #e2e8f0',
-        boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
-        background: '#e2e8f0'
-      }}>
+      <div className="relative w-full h-[clamp(400px,calc(100dvh-310px),860px)] min-h-[400px] isolate rounded-xl overflow-hidden border border-solid border-line shadow-sm bg-raised">
         {/* Leaflet Map DOM Element */}
-        <div ref={mapContainerRef} style={{ width: '100%', height: '100%', zIndex: 1 }} />
+        <div ref={mapContainerRef} className="w-full h-full z-[1]" />
 
         {/* FLOATING CLUSTER ROSTER PANEL (When clicking cluster e.g. 13) */}
         {expandedCluster && !selectedEmployee && (
-          <div style={{
-            position: 'absolute',
-            bottom: 14,
-            left: 14,
-            right: 14,
-            maxWidth: '460px',
-            maxHeight: '340px',
-            zIndex: 1000,
-            background: '#ffffff',
-            borderRadius: '14px',
-            boxShadow: '0 12px 36px rgba(0,0,0,0.22), 0 0 0 1px rgba(0,0,0,0.06)',
-            overflow: 'hidden',
-            display: 'flex',
-            flexDirection: 'column',
-            animation: 'fadeIn 0.2s ease-out'
-          }}>
+          <div className="absolute bottom-2 left-2 right-2 max-w-[460px] max-h-[340px] z-[1000] bg-surface rounded-[14px] border border-solid border-line shadow-2xl overflow-hidden flex flex-col">
             {/* Header */}
-            <div style={{
-              background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
-              color: '#ffffff',
-              padding: '10px 14px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexShrink: 0
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <div style={{
-                  width: '28px',
-                  height: '28px',
-                  borderRadius: '50%',
-                  background: 'rgba(37,99,235,0.3)',
-                  border: '1.5px solid #60a5fa',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: '12px',
-                  fontWeight: 800,
-                  color: '#ffffff'
-                }}>
+            <div className="bg-gradient-to-br from-slate-900 to-slate-800 text-white px-3.5 py-2.5 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-full bg-blue-600/30 border border-solid border-blue-400 flex items-center justify-center text-[12px] font-extrabold text-white tabular-nums">
                   {expandedCluster.items.length}
                 </div>
                 <div>
-                  <div style={{ fontSize: '13px', fontWeight: 800 }}>
+                  <div className="text-[13px] font-extrabold tabular-nums">
                     {expandedCluster.items.length} Employees at this Location
                   </div>
-                  <div style={{ fontSize: '10px', color: '#94a3b8' }}>
+                  <div className="text-[10px] text-slate-400">
                     Click an employee icon to view full info & current location
                   </div>
                 </div>
               </div>
               <button
                 type="button"
+                  aria-label="Close employee cluster"
                 onClick={() => setExpandedCluster(null)}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  color: '#94a3b8',
-                  cursor: 'pointer',
-                  padding: 4
-                }}
+                className="bg-transparent border-0 text-slate-400 hover:text-white cursor-pointer p-1 rounded transition-colors"
               >
                 <X size={16} />
               </button>
             </div>
 
             {/* Scrollable list of employee icons & cards */}
-            <div style={{ overflowY: 'auto', padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <div className="overflow-y-auto px-2.5 py-2 flex flex-col gap-1.5">
               {expandedCluster.items.map(emp => {
                 const status = getEmployeeTrackingStatus(emp, liveNowMs);
                 const initials = (emp.name || 'FE').split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase();
@@ -1174,81 +1047,40 @@ export default function LiveFleetTrackingTab({
                       setSelectedUserId(emp.user_id);
                       mapInstanceRef.current?.setView([emp.latitude, emp.longitude], 17, { animate: true });
                     }}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '8px 10px',
-                      borderRadius: '9px',
-                      background: '#f8fafc',
-                      border: '1px solid #e2e8f0',
-                      cursor: 'pointer',
-                      transition: 'all 0.12s ease'
-                    }}
-                    onMouseEnter={e => { e.currentTarget.style.background = '#eff6ff'; e.currentTarget.style.borderColor = '#93c5fd'; }}
-                    onMouseLeave={e => { e.currentTarget.style.background = '#f8fafc'; e.currentTarget.style.borderColor = '#e2e8f0'; }}
+                    className="flex items-center justify-between px-2.5 py-2 rounded-[9px] bg-raised hover:bg-blue-500/10 border border-solid border-line hover:border-blue-500/40 cursor-pointer transition-colors"
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                      <div style={{
-                        position: 'relative',
-                        width: 34,
-                        height: 34,
-                        borderRadius: '50%',
-                        background: status.color,
-                        color: '#ffffff',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontWeight: 800,
-                        fontSize: 12,
-                        flexShrink: 0
-                      }}>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div
+                        className="relative w-[34px] h-[34px] rounded-full text-white flex items-center justify-center font-extrabold text-[12px] shrink-0"
+                        style={{ background: status.color }}
+                      >
                         {initials}
-                        <span style={{
-                          position: 'absolute',
-                          bottom: -1,
-                          right: -1,
-                          width: 9,
-                          height: 9,
-                          borderRadius: '50%',
-                          background: status.key === 'live' ? '#22c55e' : '#94a3b8',
-                          border: '1.5px solid #ffffff'
-                        }} />
+                        <span
+                          className={`absolute -bottom-px -right-px w-[9px] h-[9px] rounded-full border border-solid border-white ${
+                            status.key === 'live' ? 'bg-emerald-500' : 'bg-slate-400'
+                          }`}
+                        />
                       </div>
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: '12px', fontWeight: 700, color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <div className="min-w-0">
+                        <div className="text-[12px] font-bold text-ink whitespace-nowrap overflow-hidden text-ellipsis">
                           {emp.name}
                         </div>
-                        <div style={{ fontSize: '10px', color: '#64748b' }}>
+                        <div className="text-[10px] text-muted">
                           {emp.role || 'Field Staff'} • {emp.branch_name || 'Main Branch'}
                         </div>
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-                      <span style={{
-                        fontSize: '10px',
-                        fontWeight: 700,
-                        color: status.color,
-                        background: '#ffffff',
-                        padding: '2px 7px',
-                        borderRadius: '6px',
-                        border: '1px solid #e2e8f0'
-                      }}>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span
+                        className="text-[10px] font-bold bg-surface px-[7px] py-0.5 rounded-md border border-solid border-line"
+                        style={{ color: status.color }}
+                      >
                         {status.label}
                       </span>
                       <button
                         type="button"
-                        style={{
-                          background: '#2563eb',
-                          color: '#ffffff',
-                          border: 'none',
-                          borderRadius: '6px',
-                          padding: '4px 8px',
-                          fontSize: '10px',
-                          fontWeight: 700,
-                          cursor: 'pointer'
-                        }}
+                        className="bg-blue-600 hover:bg-blue-700 text-white border-0 rounded-md px-2 py-1 text-[10px] font-bold cursor-pointer transition-colors"
                       >
                         View Info →
                       </button>
@@ -1262,79 +1094,41 @@ export default function LiveFleetTrackingTab({
 
         {/* FLOATING SELECTED EMPLOYEE LOCATION DETAILS CARD */}
         {selectedEmployee && (
-          <div style={{
-            position: 'absolute',
-            bottom: 14,
-            left: 14,
-            right: 14,
-            maxWidth: '500px',
-            zIndex: 1000,
-            background: '#ffffff',
-            borderRadius: '12px',
-            boxShadow: '0 10px 30px rgba(0,0,0,0.18), 0 0 0 1px rgba(0,0,0,0.06)',
-            overflow: 'hidden',
-            animation: 'fadeIn 0.2s ease-out'
-          }}>
+          <div className="absolute bottom-2 left-2 right-2 max-h-[calc(100%-1rem)] max-w-[500px] z-[1000] bg-surface rounded-xl border border-solid border-line shadow-2xl overflow-y-auto break-words">
             {/* Header */}
-            <div style={{
-              background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
-              color: '#ffffff',
-              padding: '9px 12px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <div style={{
-                  width: '30px',
-                  height: '30px',
-                  borderRadius: '50%',
-                  background: selectedStatus?.color || '#2563eb',
-                  color: '#ffffff',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontWeight: 800,
-                  fontSize: '12px'
-                }}>
+            <div className="bg-gradient-to-br from-slate-900 to-slate-800 text-white px-3 py-[9px] flex items-center justify-between flex-wrap gap-1">
+              <div className="flex items-center gap-2 min-w-0 flex-1">
+                <div
+                  className="w-[30px] h-[30px] rounded-full text-white flex items-center justify-center font-extrabold text-[12px] shrink-0"
+                  style={{ background: selectedStatus?.color || '#2563eb' }}
+                >
                   {(selectedEmployee.name || 'F').charAt(0).toUpperCase()}
                 </div>
-                <div>
-                  <div style={{ fontSize: '13px', fontWeight: 800 }}>
+                <div className="min-w-0 [overflow-wrap:anywhere]">
+                  <div className="text-[13px] font-extrabold truncate">
                     {selectedEmployee.name}
                   </div>
-                  <div style={{ fontSize: '10px', color: '#94a3b8' }}>
+                  <div className="text-[10px] text-slate-400">
                     {selectedEmployee.role || 'Field Staff'} • {selectedEmployee.branch_name || 'Main Branch'}
                   </div>
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <div className="flex items-center gap-1.5">
                 {expandedCluster && (
                   <button
                     type="button"
                     onClick={() => setSelectedUserId(null)}
-                    style={{
-                      background: 'rgba(255,255,255,0.18)',
-                      color: '#ffffff',
-                      border: '1px solid rgba(255,255,255,0.3)',
-                      borderRadius: '6px',
-                      padding: '3px 8px',
-                      fontSize: '11px',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 4
-                    }}
+                    className="bg-white/15 hover:bg-white/25 text-white border border-solid border-white/30 rounded-md px-2 py-[3px] text-[11px] font-bold cursor-pointer flex items-center gap-1 tabular-nums transition-colors"
                   >
                     ⬅️ Cluster ({expandedCluster.items.length})
                   </button>
                 )}
                 <button
                   type="button"
+                    aria-label="Close employee details"
                   onClick={() => setSelectedUserId(null)}
-                  style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: 4 }}
+                  className="bg-transparent border-0 text-slate-400 hover:text-white cursor-pointer p-1 rounded transition-colors"
                 >
                   <X size={15} />
                 </button>
@@ -1342,81 +1136,70 @@ export default function LiveFleetTrackingTab({
             </div>
 
             {/* Content */}
-            <div style={{ padding: '10px 12px' }}>
+            <div className="px-3 py-2.5">
               {selectedEmployee.hasValidCoords ? (
                 <>
-                  <div style={{ marginBottom: 8 }}>
-                    <div style={{ fontSize: '10px', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>
+                  <div className="mb-2">
+                    <div className="text-[10px] text-muted font-bold uppercase tracking-wide">
                       Current Location
                     </div>
-                    <div style={{ fontSize: '12px', fontWeight: 700, color: '#0f172a', lineHeight: 1.35, marginTop: 1 }}>
+                    <div className="text-[12px] font-bold text-ink leading-snug [overflow-wrap:anywhere] mt-0.5">
                       {loadingAddress ? (
-                        <span style={{ color: '#2563eb' }}>📍 Resolving address...</span>
+                        <span className="text-blue-500">📍 Resolving address...</span>
                       ) : (
-                        <span>📍 {resolvedAddress || `Coordinates: ${selectedEmployee.latitude.toFixed(5)}, ${selectedEmployee.longitude.toFixed(5)}`}</span>
+                        <span className="tabular-nums">📍 {resolvedAddress || `Coordinates: ${selectedEmployee.latitude.toFixed(5)}, ${selectedEmployee.longitude.toFixed(5)}`}</span>
                       )}
                     </div>
                   </div>
 
-                  <div style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(3, 1fr)',
-                    gap: 6,
-                    background: '#f8fafc',
-                    padding: '6px 8px',
-                    borderRadius: '8px',
-                    border: '1px solid #e2e8f0',
-                    marginBottom: 10
-                  }}>
+                  <div className="grid grid-cols-3 gap-1.5 bg-raised px-2 py-1.5 rounded-lg border border-solid border-line mb-2.5">
                     <div>
-                      <div style={{ fontSize: '9.5px', color: '#64748b', fontWeight: 600 }}>LAST UPDATE</div>
-                      <div style={{ fontSize: '11px', fontWeight: 700, color: '#0f172a' }}>
+                      <div className="text-[9.5px] text-muted font-semibold uppercase">LAST UPDATE</div>
+                      <div className="text-[11px] font-bold text-ink tabular-nums">
                         {formatISTTime(selectedEmployee.recorded_at)}
                       </div>
-                      <div style={{ fontSize: '9px', color: '#16a34a', fontWeight: 600 }}>
+                      <div className="text-[9px] text-emerald-600 dark:text-emerald-400 font-semibold tabular-nums">
                         {formatAge(selectedEmployee.recorded_at, liveNowMs)}
                       </div>
                     </div>
 
                     <div>
-                      <div style={{ fontSize: '9.5px', color: '#64748b', fontWeight: 600 }}>MOVEMENT</div>
-                      <div style={{ fontSize: '11px', fontWeight: 700, color: selectedEmployee.is_moving ? '#2563eb' : '#0f172a' }}>
+                      <div className="text-[9.5px] text-muted font-semibold uppercase">MOVEMENT</div>
+                      <div
+                        className={`text-[11px] font-bold tabular-nums ${
+                          selectedEmployee.is_moving ? 'text-blue-600 dark:text-blue-400' : 'text-ink'
+                        }`}
+                      >
                         {selectedEmployee.is_moving ? `🚗 ${Math.round(selectedEmployee.speed_kmh || 0)} km/h` : '⏸️ Stationary'}
                       </div>
-                      <div style={{ fontSize: '9px', color: '#64748b' }}>
+                      <div className="text-[9px] text-muted tabular-nums">
                         Acc: ±{selectedEmployee.accuracy_meters ? Math.round(selectedEmployee.accuracy_meters) : 15}m
                       </div>
                     </div>
 
                     <div>
-                      <div style={{ fontSize: '9.5px', color: '#64748b', fontWeight: 600 }}>BATTERY</div>
-                      <div style={{ fontSize: '11px', fontWeight: 700, color: selectedEmployee.battery_pct <= 20 ? '#dc2626' : '#16a34a' }}>
+                      <div className="text-[9.5px] text-muted font-semibold uppercase">BATTERY</div>
+                      <div
+                        className={`text-[11px] font-bold tabular-nums ${
+                          selectedEmployee.battery_pct <= 20
+                            ? 'text-red-600 dark:text-red-400'
+                            : 'text-emerald-600 dark:text-emerald-400'
+                        }`}
+                      >
                         🔋 {selectedEmployee.battery_pct != null ? `${selectedEmployee.battery_pct}%` : 'Unavailable'}
                       </div>
-                      <div style={{ fontSize: '9px', color: '#16a34a', fontWeight: 600 }}>
+                      <div className="text-[9px] text-emerald-600 dark:text-emerald-400 font-semibold">
                         GPS Active
                       </div>
                     </div>
                   </div>
                 </>
               ) : (
-                <div style={{
-                  padding: '10px 12px',
-                  background: '#fffbeb',
-                  borderRadius: '7px',
-                  border: '1px solid #fde68a',
-                  color: '#b45309',
-                  fontSize: '11.5px',
-                  fontWeight: 600,
-                  marginBottom: 10,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 7
-                }}>
-                  <AlertTriangle size={16} color="#d97706" />
+                <div className="px-3 py-2.5 bg-amber-500/10 rounded-[7px] border border-solid border-amber-500/30 text-amber-700 dark:text-amber-300 text-[11.5px] font-semibold mb-2.5 flex items-center gap-[7px]">
+                  <AlertTriangle size={16} className="text-amber-500 shrink-0" />
                   <div>
                     <strong>GPS Location Unavailable</strong>
-                    <div style={{ fontSize: '10.5px', fontWeight: 400 }}>
+                    <div className="text-[10.5px] font-normal">
                       No valid GPS coordinates reported today.
                     </div>
                   </div>
@@ -1424,25 +1207,11 @@ export default function LiveFleetTrackingTab({
               )}
 
               {/* Action Buttons */}
-              <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+              <div className="flex gap-1.5 items-center flex-wrap">
                 <button
                   type="button"
                   onClick={handleLocateNow}
-                  style={{
-                    flex: 1,
-                    padding: '6px 10px',
-                    borderRadius: '7px',
-                    border: 'none',
-                    background: '#2563eb',
-                    color: '#ffffff',
-                    fontSize: '11.5px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 4
-                  }}
+                  className="crm-saas-btn-primary flex-1 px-2.5 py-1.5 rounded-[7px] border-0 bg-blue-600 hover:bg-blue-700 text-white text-[11.5px] font-bold cursor-pointer flex items-center justify-center gap-1 transition-colors"
                 >
                   <LocateFixed size={13} />
                   <span>Locate Now</span>
@@ -1451,44 +1220,24 @@ export default function LiveFleetTrackingTab({
                 <button
                   type="button"
                   onClick={() => setFollowLive(prev => !prev)}
-                  style={{
-                    padding: '6px 10px',
-                    borderRadius: '7px',
-                    border: `1.5px solid ${followLive ? '#16a34a' : '#cbd5e1'}`,
-                    background: followLive ? '#f0fdf4' : '#ffffff',
-                    color: followLive ? '#15803d' : '#475569',
-                    fontSize: '11.5px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 4
-                  }}
+                  className={`px-2.5 py-1.5 rounded-[7px] border border-solid text-[11.5px] font-bold cursor-pointer flex items-center gap-1 transition-colors ${
+                    followLive
+                      ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                      : 'border-line-strong bg-surface text-muted hover:bg-raised hover:text-ink'
+                  }`}
                 >
-                  <Radio size={13} color={followLive ? '#16a34a' : '#64748b'} />
+                  <Radio size={13} className={followLive ? 'text-emerald-500' : 'text-muted'} />
                   <span>Follow: {followLive ? 'ON' : 'OFF'}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => onSelectEmployeeForHistory(selectedEmployee.user_id)}
-                  style={{
-                    padding: '6px 10px',
-                    borderRadius: '7px',
-                    border: '1px solid #cbd5e1',
-                    background: '#ffffff',
-                    color: '#0f172a',
-                    fontSize: '11.5px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 4
-                  }}
+                  className="crm-saas-btn-secondary px-2.5 py-1.5 rounded-[7px] border border-solid border-line-strong bg-surface text-ink text-[11.5px] font-bold cursor-pointer flex items-center gap-1"
                 >
-                  <Clock size={13} color="#64748b" />
+                  <Clock size={13} className="text-muted" />
                   <span>Route History</span>
-                  <ArrowUpRight size={12} color="#94a3b8" />
+                  <ArrowUpRight size={12} className="text-muted" />
                 </button>
               </div>
             </div>

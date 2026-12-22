@@ -130,28 +130,18 @@ export default function StandardTablePagination({
 
   return (
     <div
-      className={className}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: isMobile ? 'center' : 'space-between',
-        padding: isMobile ? '0.5rem 0.65rem' : '0.65rem 1rem',
-        borderTop: '1px solid var(--border-light)',
-        background: 'var(--bg-primary, #f8fafc)',
-        fontSize: isMobile ? '0.76rem' : '0.8rem',
-        color: 'var(--text-secondary)',
-        flexWrap: 'wrap',
-        gap: isMobile ? '0.5rem' : '0.65rem',
-        ...style
-      }}
+      className={`flex items-center flex-wrap border-t border-solid border-line bg-canvas text-muted [[data-crm-tables]_&]:px-2.5 [[data-crm-tables]_&]:py-1.5 [[data-crm-tables]_&]:gap-1.5 ${
+        isMobile ? 'justify-center px-2.5 py-2 text-xs gap-2' : 'justify-between px-4 py-2.5 text-[13px] gap-2.5'
+      } ${className}`.trim()}
+      style={style}
     >
       {/* Left: Record Range Summary & Page Size Selector */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: isMobile ? 'center' : 'flex-start', gap: isMobile ? '0.5rem' : '0.75rem', flexWrap: 'wrap' }}>
-        <span>
+      <div className={`flex items-center flex-wrap ${isMobile ? 'justify-center gap-2' : 'justify-start gap-3'}`}>
+        <span className="tabular-nums">
           {isMobile ? (
-            <><strong>{startRecord}–{endRecord}</strong> of <strong>{totalRecords}</strong></>
+            <><strong className="text-ink font-semibold">{startRecord}–{endRecord}</strong> of <strong className="text-ink font-semibold">{totalRecords}</strong></>
           ) : (
-            <>Showing <strong>{startRecord}</strong> to <strong>{endRecord}</strong> of <strong>{totalRecords}</strong> records</>
+            <>Showing <strong className="text-ink font-semibold">{startRecord}</strong> to <strong className="text-ink font-semibold">{endRecord}</strong> of <strong className="text-ink font-semibold">{totalRecords}</strong> records</>
           )}
         </span>
 
@@ -163,16 +153,9 @@ export default function StandardTablePagination({
               onPageSizeChange(newSize);
               if (onPageChange) onPageChange(1);
             }}
-            style={{
-              padding: isMobile ? '0.3rem 0.45rem' : '0.25rem 0.5rem',
-              minHeight: isMobile ? '34px' : undefined,
-              borderRadius: '4px',
-              border: '1px solid var(--border-light)',
-              background: 'var(--bg-surface)',
-              color: 'var(--text-primary)',
-              fontSize: isMobile ? '0.76rem' : '0.78rem',
-              cursor: 'pointer'
-            }}
+            className={`crm-saas-input border border-solid border-line-strong bg-surface text-ink rounded-lg cursor-pointer font-medium outline-none focus:border-accent ${
+              isMobile ? 'px-2 py-1 min-h-[34px] text-xs' : 'px-2.5 py-1 text-[12.5px]'
+            }`}
           >
             {optionsList.map(size => (
               <option key={size} value={size}>
@@ -184,27 +167,19 @@ export default function StandardTablePagination({
       </div>
 
       {/* Right: Previous, Numbered Page Pills, and Next Buttons */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+      <div className="flex items-center justify-center gap-1.5 flex-wrap">
         <button
           type="button"
           onClick={() => onPageChange && onPageChange(Math.max(1, currentPage - 1))}
           disabled={currentPage <= 1}
-          style={{
-            padding: isMobile ? '0.35rem 0.65rem' : '0.25rem 0.75rem',
-            minHeight: isMobile ? '34px' : undefined,
-            border: '1px solid var(--border-light)',
-            background: 'var(--bg-surface)',
-            color: 'var(--text-primary)',
-            borderRadius: '4px',
-            cursor: currentPage <= 1 ? 'not-allowed' : 'pointer',
-            opacity: currentPage <= 1 ? 0.5 : 1,
-            fontSize: '0.78rem'
-          }}
+          className={`crm-saas-btn-secondary border border-solid border-line rounded-lg text-[12.5px] font-semibold transition-colors ${
+            isMobile ? 'px-2.5 py-1.5 min-h-[34px]' : 'px-3 py-1'
+          } ${currentPage <= 1 ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:bg-raised'}`}
         >
           {isMobile ? 'Prev' : 'Previous'}
         </button>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', flexWrap: 'wrap' }}>
+        <div className="flex items-center gap-1 flex-wrap">
           {pageNumbers.map(i => {
             const isActive = currentPage === i;
             return (
@@ -212,18 +187,13 @@ export default function StandardTablePagination({
                 key={i}
                 type="button"
                 onClick={() => onPageChange && onPageChange(i)}
-                style={{
-                  padding: isMobile ? '0.35rem 0.6rem' : '0.25rem 0.55rem',
-                  minWidth: isMobile ? '34px' : '28px',
-                  minHeight: isMobile ? '34px' : undefined,
-                  border: isActive ? '1px solid var(--accent-color, #2563eb)' : '1px solid var(--border-light)',
-                  borderRadius: '4px',
-                  background: isActive ? 'var(--accent-color, #2563eb)' : 'var(--bg-surface)',
-                  color: isActive ? '#ffffff' : 'var(--text-primary)',
-                  fontWeight: isActive ? 700 : 500,
-                  cursor: 'pointer',
-                  fontSize: '0.78rem'
-                }}
+                className={`rounded-lg border border-solid text-[12.5px] tabular-nums cursor-pointer transition-colors ${
+                  isMobile ? 'px-2.5 py-1.5 min-w-[34px] min-h-[34px]' : 'px-2.5 py-1 min-w-[30px]'
+                } ${
+                  isActive
+                    ? 'border-accent bg-accent text-white font-bold shadow-xs'
+                    : 'border-line bg-surface text-ink font-medium hover:bg-raised hover:border-line-strong'
+                }`}
               >
                 {i}
               </button>
@@ -235,17 +205,9 @@ export default function StandardTablePagination({
           type="button"
           onClick={() => onPageChange && onPageChange(Math.min(totalPages, currentPage + 1))}
           disabled={currentPage >= totalPages}
-          style={{
-            padding: isMobile ? '0.35rem 0.65rem' : '0.25rem 0.75rem',
-            minHeight: isMobile ? '34px' : undefined,
-            border: '1px solid var(--border-light)',
-            background: 'var(--bg-surface)',
-            color: 'var(--text-primary)',
-            borderRadius: '4px',
-            cursor: currentPage >= totalPages ? 'not-allowed' : 'pointer',
-            opacity: currentPage >= totalPages ? 0.5 : 1,
-            fontSize: '0.78rem'
-          }}
+          className={`crm-saas-btn-secondary border border-solid border-line rounded-lg text-[12.5px] font-semibold transition-colors ${
+            isMobile ? 'px-2.5 py-1.5 min-h-[34px]' : 'px-3 py-1'
+          } ${currentPage >= totalPages ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:bg-raised'}`}
         >
           Next
         </button>

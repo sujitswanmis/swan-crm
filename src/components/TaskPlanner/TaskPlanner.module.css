@@ -86,3 +86,63 @@
 .planner .pagination {
   --accent-color: var(--task-action);
 }
+
+.planner {
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+  min-height: 100%;
+  min-width: 0;
+  padding: .5rem .75rem;
+  box-sizing: border-box;
+  --task-action: var(--spc-view-action);
+  --task-accent: var(--spc-view-accent);
+}
+.planner > *, .planner :global(.crm-saas-card) { min-width: 0; }
+.planner :where(input, textarea, select) { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.planner :where(h1, h2, h3, h4) { letter-spacing: -.02em; }
+.planner :where(button) { line-height: 1.35; }
+.planner :where(button:not(:disabled)):focus-visible { outline-offset: 2px; }
+.planner [role="tablist"] {
+  margin-bottom: 0 !important;
+  background: var(--spc-view-raised);
+  border-color: var(--spc-view-border);
+  padding: 3px !important;
+  gap: 2px !important;
+  width: 100%;
+  max-width: 100%;
+  flex-wrap: wrap;
+  overflow: visible !important;
+}
+.planner [role="tab"] {
+  color: var(--spc-view-muted);
+  flex: 1 1 auto !important;
+  justify-content: center;
+  padding: 5px 10px !important;
+  min-height: 30px !important;
+  font-size: 12px !important;
+  gap: 5px !important;
+  white-space: nowrap;
+}
+.planner [role="tab"][aria-selected="true"] {
+  background: var(--spc-view-action);
+  color: white;
+}
+.planner [data-task-dialog] { max-height: 92dvh; overscroll-behavior: contain; }
+.planner [data-task-dialog] :is(input, textarea, select):focus-visible {
+  outline: 2px solid var(--task-accent);
+  outline-offset: 1px;
+}
+.viewport {
+  position: relative;
+  overflow: auto;
+  max-height: clamp(16rem, 60dvh, 56rem);
+  scrollbar-width: thin;
+}
+.table :is(td, th) { box-sizing: border-box; overflow-wrap: anywhere; }
+.table td { font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) {
+  .planner [data-tools] { flex-wrap: wrap; gap: .5rem; }
+  .planner [data-tools] > * { min-width: 0; max-width: 100%; }
+  .planner [data-task-dialog] form { padding: 1rem; gap: 1rem; }
+}

@@ -1,5 +1,7 @@
 'use client';
 
+import styles from '@/components/Sales/SalesWorkspace.module.css';
+import { usePathname, useSearchParams } from 'next/navigation';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Users, Search, Plus, RefreshCw, Filter, ShieldCheck, AlertCircle,
@@ -19,18 +21,18 @@ import ImportEndCustomersModal from './modals/ImportEndCustomersModal';
 import { downloadEndCustomerFile, exportEndCustomerRows } from '@/utils/endCustomerTransfer';
 
 function TransferDropdown({ label, icon: Icon, disabled, items }) {
-  return <details name="end-customer-transfer" style={{ position: 'relative' }}
+  return <details name="end-customer-transfer" className="relative"
     onKeyDown={event => { if (event.key === 'Escape') event.currentTarget.open = false; }}
     onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false; }}>
     <summary aria-disabled={disabled} onClick={event => { if (disabled) event.preventDefault(); }}
-      style={{ listStyle: 'none', display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.55rem 0.85rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: 8, color: 'var(--text-secondary)', fontSize: '0.82rem', fontWeight: 600, cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.55 : 1 }}>
+      className={`list-none flex items-center gap-1.5 px-3.5 py-2 bg-canvas border border-solid border-line rounded-lg text-muted hover:text-ink text-[0.82rem] font-semibold transition ${disabled ? 'cursor-not-allowed opacity-55' : 'cursor-pointer'}`}>
       <Icon size={14} />{label}<ChevronDown size={14} />
     </summary>
-    <div style={{ position: 'absolute', top: 'calc(100% + 5px)', right: 0, minWidth: 235, zIndex: 40, background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: 8, padding: '0.3rem', boxShadow: '0 8px 24px rgba(0,0,0,0.15)' }}>
+    <div className="absolute top-[calc(100%+5px)] right-0 min-w-[235px] z-40 bg-surface border border-solid border-line rounded-lg p-1 shadow-[0_8px_24px_rgba(0,0,0,0.15)]">
       {items.map(item => <button key={item.label} type="button" disabled={disabled} onClick={event => {
         event.currentTarget.closest('details').open = false;
         item.onClick();
-      }} style={{ display: 'block', width: '100%', padding: '0.65rem', border: 0, borderRadius: 5, background: 'var(--bg-surface)', color: 'var(--text-primary)', textAlign: 'left', fontSize: '0.82rem', cursor: 'pointer' }}>{item.label}</button>)}
+      }} className="block w-full p-2.5 border-0 rounded-[5px] bg-surface hover:bg-raised text-ink text-left text-[0.82rem] cursor-pointer disabled:cursor-not-allowed transition-colors">{item.label}</button>)}
     </div>
   </details>;
 }
@@ -70,6 +72,12 @@ export default function EndCustomerMasterModule({
   userName = '',
   onNavigateToComplaints = null
 }) {
+  // Party Master and Complaints embed this directory with their own layout.
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const [, section, subpage] = (pathname || '').split('/');
+  const salesView = ['channel-operations', 'channel_ops'].includes(section)
+    && (subpage || searchParams?.get('tab')) === 'end_customers';
   const [customers, setCustomers] = useState([]);
   const [parties, setParties] = useState([]);
   const [tickets, setTickets] = useState([]);
@@ -102,11 +110,13 @@ export default function EndCustomerMasterModule({
   const [transferError, setTransferError] = useState('');
 
   // Column Resizing hook
-  const { colWidths, resizingCol, handleResizeStart, resetWidth } = useTableColumnResize(
+  const { colWidths, resizingCol, handleResizeStart, resetColWidth } = useTableColumnResize(
     'end_customer_master_col_widths',
     DEFAULT_COL_WIDTHS,
     MIN_COL_WIDTHS
   );
+  const resetWidth = salesView ? resetColWidth : undefined;
+  const minTableWidth = Object.keys(DEFAULT_COL_WIDTHS).reduce((sum, key) => sum + colWidths[key], 0);
 
   // Load Customers, Parties & Tickets data
   const loadData = useCallback(async () => {
@@ -245,9 +255,10 @@ export default function EndCustomerMasterModule({
   };
 
   return (
-    <div className="flex flex-col gap-4 p-3 sm:p-4">
+    <div data-spc-module-theme={salesView || undefined}
+      className={salesView ? `${styles.workspace} flex flex-col gap-4` : 'flex flex-col gap-4 p-3 sm:p-4'}>
       {/* Top Banner Header */}
-      <div className="bg-surface border border-line rounded-xl px-5 py-4 flex justify-between items-center flex-wrap gap-4 shadow-xs">
+      <div className={salesView ? `crm-saas-card ${styles.directory}` : "bg-surface border border-line rounded-xl px-5 py-4 flex justify-between items-center flex-wrap gap-4 shadow-xs"}>
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-blue-600/12 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
             <Users size={24} />
@@ -272,7 +283,7 @@ export default function EndCustomerMasterModule({
             type="button"
             onClick={loadData}
             disabled={loading}
-            className="px-3.5 py-2 bg-canvas border border-line rounded-lg text-muted hover:text-ink text-[13px] font-semibold inline-flex items-center gap-1.5 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            className="px-3.5 py-2 bg-canvas border border-solid border-line rounded-lg text-muted hover:text-ink text-[13px] font-semibold inline-flex items-center gap-1.5 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
             <span>Refresh</span>
@@ -292,7 +303,7 @@ export default function EndCustomerMasterModule({
           <button
             type="button"
             onClick={() => setShowRegisterModal(true)}
-            className="px-4 py-2 bg-gradient-to-br from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 rounded-lg text-white text-[13px] font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-xs transition"
+            className="border-0 px-4 py-2 bg-gradient-to-br from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 rounded-lg text-white text-[13px] font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-xs transition"
           >
             <Plus size={15} />
             <span>Register End Customer</span>
@@ -304,17 +315,18 @@ export default function EndCustomerMasterModule({
       {transferError && <p role="alert" className="m-0 text-red-500 text-xs">{transferError}</p>}
 
       {/* Search & Filter Toolbar */}
-      <div className="bg-surface border border-line rounded-xl px-4 py-3.5 flex justify-between items-center flex-wrap gap-3">
+      <div className={salesView ? `crm-saas-card ${styles.filters}` : "crm-saas-card px-4 py-3.5 flex justify-between items-center flex-wrap gap-3"}>
         {/* Search */}
         <div className="flex items-center gap-2.5 flex-1 min-w-[260px] max-w-[380px]">
           <div className="relative w-full">
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
             <input
               type="text"
+              aria-label={salesView ? 'Search end customers' : undefined}
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
               placeholder="Search Customer ID, Name, Mobile, Chassis, Dealer..."
-              className="w-full py-2 pr-3 pl-9 bg-canvas border border-line rounded-lg text-ink text-[13px] outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"
+              className="w-full py-2 pr-3 pl-9 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"
             />
           </div>
         </div>
@@ -325,9 +337,10 @@ export default function EndCustomerMasterModule({
           <div className="flex items-center gap-1.5">
             <span className="text-xs text-muted font-semibold">Warranty:</span>
             <select
+              aria-label={salesView ? 'Warranty status' : undefined}
               value={warrantyFilter}
               onChange={e => setWarrantyFilter(e.target.value)}
-              className="px-2.5 py-1.5 bg-canvas border border-line rounded-lg text-ink text-xs outline-none focus:border-accent transition"
+              className="px-2.5 py-1.5 bg-canvas border border-solid border-line rounded-lg text-ink text-xs outline-none focus:border-accent transition"
             >
               <option value="ALL">All Statuses</option>
               <option value="ACTIVE">Active Warranty</option>
@@ -341,9 +354,10 @@ export default function EndCustomerMasterModule({
           <div className="flex items-center gap-1.5">
             <span className="text-xs text-muted font-semibold">Dealer:</span>
             <select
+              aria-label={salesView ? 'Dealer' : undefined}
               value={dealerFilter}
               onChange={e => setDealerFilter(e.target.value)}
-              className="px-2.5 py-1.5 bg-canvas border border-line rounded-lg text-ink text-xs max-w-[190px] outline-none focus:border-accent transition"
+              className="px-2.5 py-1.5 bg-canvas border border-solid border-line rounded-lg text-ink text-xs max-w-[190px] outline-none focus:border-accent transition"
             >
               <option value="ALL">All Channel Dealers</option>
               {parties.map(p => (
@@ -359,9 +373,10 @@ export default function EndCustomerMasterModule({
             <div className="flex items-center gap-1.5">
               <span className="text-xs text-muted font-semibold">State:</span>
               <select
+                aria-label={salesView ? 'State' : undefined}
                 value={stateFilter}
                 onChange={e => setStateFilter(e.target.value)}
-                className="px-2.5 py-1.5 bg-canvas border border-line rounded-lg text-ink text-xs outline-none focus:border-accent transition"
+                className="px-2.5 py-1.5 bg-canvas border border-solid border-line rounded-lg text-ink text-xs outline-none focus:border-accent transition"
               >
                 <option value="ALL">All States</option>
                 {availableStates.map(st => (
@@ -374,98 +389,79 @@ export default function EndCustomerMasterModule({
       </div>
 
       {/* Grid Container with Sticky Header & Column Resizing */}
-      <div style={{
-        background: 'var(--bg-surface)',
-        border: '1px solid var(--border-light)',
-        borderRadius: '12px',
-        overflow: 'hidden',
-        display: 'flex',
-        flexDirection: 'column'
-      }}>
-        <div style={{
-          overflow: 'auto',
-          maxHeight: 'calc(100vh - 340px)',
-          minHeight: '380px'
-        }}>
-          <table style={{
-            width: '100%',
-            borderCollapse: 'collapse',
-            textAlign: 'left',
-            fontSize: '0.83rem',
-            tableLayout: 'fixed'
-          }}>
-            <thead style={{
-              position: 'sticky',
-              top: 0,
-              zIndex: 10,
-              backgroundColor: 'var(--bg-surface)',
-              boxShadow: 'inset 0 -1px 0 var(--border-light)'
-            }}>
-              <tr style={{ background: 'var(--bg-primary)', color: 'var(--text-secondary)' }}>
+      <div className="crm-saas-card min-w-0 overflow-hidden flex flex-col">
+        <div className={salesView ? `${styles.viewport} overflow-auto max-h-[calc(100vh-340px)] min-h-[380px]` : 'overflow-auto max-h-[calc(100vh-340px)] min-h-[380px]'}>
+          <table
+            data-column-resize-managed={salesView ? "true" : undefined}
+            style={salesView ? { minWidth: minTableWidth } : undefined}
+            className="w-full border-collapse text-left text-[0.83rem] table-fixed"
+          >
+            <thead className="sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)]">
+              <tr className="bg-canvas text-muted">
                 {/* Select / # */}
-                <th style={{ width: `${colWidths.select}px`, minWidth: `${MIN_COL_WIDTHS.select}px`, padding: '0.75rem 0.5rem', textAlign: 'center', position: 'relative' }}>
+                <th style={{ width: `${colWidths.select}px`, minWidth: `${MIN_COL_WIDTHS.select}px` }} className="px-2 py-3 text-center relative font-semibold">
                   #
                   <ColumnResizer colKey="select" onResizeStart={handleResizeStart} onReset={resetWidth} isResizing={resizingCol === 'select'} />
                 </th>
 
                 {/* Customer Code */}
-                <th style={{ width: `${colWidths.customer_code}px`, minWidth: `${MIN_COL_WIDTHS.customer_code}px`, padding: '0.75rem 0.75rem', position: 'relative' }}>
+                <th style={{ width: `${colWidths.customer_code}px`, minWidth: `${MIN_COL_WIDTHS.customer_code}px` }} className="px-3 py-3 relative font-semibold">
                   Customer ID
                   <ColumnResizer colKey="customer_code" onResizeStart={handleResizeStart} onReset={resetWidth} isResizing={resizingCol === 'customer_code'} />
                 </th>
 
                 {/* Customer Full Name */}
-                <th style={{ width: `${colWidths.full_name}px`, minWidth: `${MIN_COL_WIDTHS.full_name}px`, padding: '0.75rem 0.75rem', position: 'relative' }}>
+                <th style={{ width: `${colWidths.full_name}px`, minWidth: `${MIN_COL_WIDTHS.full_name}px` }} className="px-3 py-3 relative font-semibold">
                   Full Name
                   <ColumnResizer colKey="full_name" onResizeStart={handleResizeStart} onReset={resetWidth} isResizing={resizingCol === 'full_name'} />
                 </th>
 
                 {/* Contact (Mobile 1 & 2) */}
-                <th style={{ width: `${colWidths.contact}px`, minWidth: `${MIN_COL_WIDTHS.contact}px`, padding: '0.75rem 0.75rem', position: 'relative' }}>
+                <th style={{ width: `${colWidths.contact}px`, minWidth: `${MIN_COL_WIDTHS.contact}px` }} className="px-3 py-3 relative font-semibold">
                   Contact (Primary / Alt)
                   <ColumnResizer colKey="contact" onResizeStart={handleResizeStart} onReset={resetWidth} isResizing={resizingCol === 'contact'} />
                 </th>
 
                 {/* State, District & Address */}
-                <th style={{ width: `${colWidths.location}px`, minWidth: `${MIN_COL_WIDTHS.location}px`, padding: '0.75rem 0.75rem', position: 'relative' }}>
+                <th style={{ width: `${colWidths.location}px`, minWidth: `${MIN_COL_WIDTHS.location}px` }} className="px-3 py-3 relative font-semibold">
                   Location / Territory
                   <ColumnResizer colKey="location" onResizeStart={handleResizeStart} onReset={resetWidth} isResizing={resizingCol === 'location'} />
                 </th>
 
                 {/* Linked Dealer */}
-                <th style={{ width: `${colWidths.linked_dealer}px`, minWidth: `${MIN_COL_WIDTHS.linked_dealer}px`, padding: '0.75rem 0.75rem', position: 'relative' }}>
+                <th style={{ width: `${colWidths.linked_dealer}px`, minWidth: `${MIN_COL_WIDTHS.linked_dealer}px` }} className="px-3 py-3 relative font-semibold">
                   Linked Dealer (Party)
                   <ColumnResizer colKey="linked_dealer" onResizeStart={handleResizeStart} onReset={resetWidth} isResizing={resizingCol === 'linked_dealer'} />
                 </th>
 
                 {/* Machine & Chassis */}
-                <th style={{ width: `${colWidths.machine_chassis}px`, minWidth: `${MIN_COL_WIDTHS.machine_chassis}px`, padding: '0.75rem 0.75rem', position: 'relative' }}>
+                <th style={{ width: `${colWidths.machine_chassis}px`, minWidth: `${MIN_COL_WIDTHS.machine_chassis}px` }} className="px-3 py-3 relative font-semibold">
                   Machine &amp; Chassis No.
                   <ColumnResizer colKey="machine_chassis" onResizeStart={handleResizeStart} onReset={resetWidth} isResizing={resizingCol === 'machine_chassis'} />
                 </th>
 
                 {/* Purchase Info */}
-                <th style={{ width: `${colWidths.purchase_info}px`, minWidth: `${MIN_COL_WIDTHS.purchase_info}px`, padding: '0.75rem 0.75rem', position: 'relative' }}>
+                <th style={{ width: `${colWidths.purchase_info}px`, minWidth: `${MIN_COL_WIDTHS.purchase_info}px` }} className="px-3 py-3 relative font-semibold">
                   Purchase Bill / Date
                   <ColumnResizer colKey="purchase_info" onResizeStart={handleResizeStart} onReset={resetWidth} isResizing={resizingCol === 'purchase_info'} />
                 </th>
 
                 {/* Warranty Status */}
-                <th style={{ width: `${colWidths.warranty}px`, minWidth: `${MIN_COL_WIDTHS.warranty}px`, padding: '0.75rem 0.75rem', position: 'relative' }}>
+                <th style={{ width: `${colWidths.warranty}px`, minWidth: `${MIN_COL_WIDTHS.warranty}px` }} className="px-3 py-3 relative font-semibold">
                   Warranty Status
                   <ColumnResizer colKey="warranty" onResizeStart={handleResizeStart} onReset={resetWidth} isResizing={resizingCol === 'warranty'} />
                 </th>
 
                 {/* Complaints Count */}
-                <th style={{ width: `${colWidths.complaints_count}px`, minWidth: `${MIN_COL_WIDTHS.complaints_count}px`, padding: '0.75rem 0.75rem', position: 'relative', textAlign: 'center' }}>
+                <th style={{ width: `${colWidths.complaints_count}px`, minWidth: `${MIN_COL_WIDTHS.complaints_count}px` }} className="px-3 py-3 relative text-center font-semibold">
                   Service Hist.
                   <ColumnResizer colKey="complaints_count" onResizeStart={handleResizeStart} onReset={resetWidth} isResizing={resizingCol === 'complaints_count'} />
                 </th>
 
                 {/* Actions */}
-                <th style={{ width: `${colWidths.actions}px`, minWidth: `${MIN_COL_WIDTHS.actions}px`, padding: '0.75rem 0.75rem', position: 'relative', textAlign: 'center' }}>
+                <th style={{ width: salesView ? undefined : `${colWidths.actions}px`, minWidth: `${MIN_COL_WIDTHS.actions}px` }} className="px-3 py-3 relative text-center font-semibold">
                   Action
-                  <ColumnResizer colKey="actions" onResizeStart={handleResizeStart} onReset={resetWidth} isResizing={resizingCol === 'actions'} />
+                  {!salesView && <ColumnResizer colKey="actions" onResizeStart={handleResizeStart} onReset={resetWidth} isResizing={resizingCol === 'actions'} />}
                 </th>
               </tr>
             </thead>
@@ -473,17 +469,17 @@ export default function EndCustomerMasterModule({
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={11} style={{ padding: '3.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-                    <RefreshCw size={24} className="animate-spin" style={{ margin: '0 auto 0.6rem auto', color: '#2563eb' }} />
+                  <td colSpan={11} className="p-14 text-center text-muted">
+                    <RefreshCw size={24} className="animate-spin mx-auto mb-2.5 text-blue-600 dark:text-blue-400" />
                     Loading End Customer directory...
                   </td>
                 </tr>
               ) : paginatedCustomers.length === 0 ? (
                 <tr>
-                  <td colSpan={11} style={{ padding: '3.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-                    <Users size={32} style={{ margin: '0 auto 0.5rem auto', opacity: 0.4 }} />
-                    <strong style={{ display: 'block', fontSize: '0.95rem', color: 'var(--text-primary)' }}>No End Customers Found</strong>
-                    <span style={{ fontSize: '0.8rem' }}>Click "+ Register End Customer" to add your first machine owner.</span>
+                  <td colSpan={11} className="p-14 text-center text-muted">
+                    <Users size={32} className="mx-auto mb-2 opacity-40" />
+                    <strong className="block text-[0.95rem] text-ink">No End Customers Found</strong>
+                    <span className="text-[0.8rem]">Click "+ Register End Customer" to add your first machine owner.</span>
                   </td>
                 </tr>
               ) : (
@@ -497,37 +493,24 @@ export default function EndCustomerMasterModule({
                   return (
                     <tr
                       key={cust.id || cust.customer_code || idx}
-                      style={{
-                        borderBottom: '1px solid var(--border-light)',
-                        transition: 'background 0.15s ease'
-                      }}
-                      onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-hover, rgba(0,0,0,0.02))'}
-                      onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                      className="border-0 border-b border-solid border-line hover:bg-raised/60 transition-colors"
                     >
                       {/* # Sequence */}
-                      <td style={{ padding: '0.75rem 0.5rem', textAlign: 'center', color: 'var(--text-secondary)', fontSize: '0.78rem' }}>
+                      <td className="px-2 py-3 text-center text-muted text-[0.78rem] tabular-nums">
                         {(currentPage - 1) * pageSize + idx + 1}
                       </td>
 
                       {/* Customer ID */}
-                      <td style={{ padding: '0.75rem 0.75rem' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                          <span style={{ fontWeight: 700, color: 'var(--accent-color, #2563eb)', fontFamily: 'monospace', fontSize: '0.82rem' }}>
+                      <td className="px-3 py-3">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-bold text-accent font-mono text-[0.82rem] tabular-nums">
                             {cust.customer_code}
                           </span>
                           <button
                             type="button"
                             onClick={() => handleCopy(cust.customer_code, cust.id)}
                             title="Copy Universal Code"
-                            style={{
-                              background: 'none',
-                              border: 'none',
-                              cursor: 'pointer',
-                              color: copiedId === cust.id ? '#10b981' : 'var(--text-secondary)',
-                              padding: '2px',
-                              display: 'flex',
-                              alignItems: 'center'
-                            }}
+                            className={`bg-transparent border-0 cursor-pointer p-0.5 flex items-center transition-colors ${copiedId === cust.id ? 'text-emerald-500' : 'text-muted hover:text-ink'}`}
                           >
                             {copiedId === cust.id ? <Check size={12} /> : <Copy size={12} />}
                           </button>
@@ -535,157 +518,119 @@ export default function EndCustomerMasterModule({
                       </td>
 
                       {/* Full Name */}
-                      <td style={{ padding: '0.75rem 0.75rem' }}>
-                        <strong style={{ color: 'var(--text-primary)', display: 'block', fontSize: '0.84rem' }}>
+                      <td className="px-3 py-3">
+                        <strong className="text-ink block text-[0.84rem]">
                           {cust.full_name}
                         </strong>
                         {cust.email_1 && (
-                          <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                          <span className="text-[0.72rem] text-muted">
                             {cust.email_1}
                           </span>
                         )}
                       </td>
 
                       {/* Contact */}
-                      <td style={{ padding: '0.75rem 0.75rem' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                          <Phone size={12} style={{ color: '#10b981' }} />
-                          <strong style={{ color: 'var(--text-primary)', fontSize: '0.82rem' }}>
+                      <td className="px-3 py-3">
+                        <div className="flex items-center gap-1.5 tabular-nums">
+                          <Phone size={12} className="text-emerald-500 shrink-0" />
+                          <strong className="text-ink text-[0.82rem]">
                             {cust.mobile_1 || 'N/A'}
                           </strong>
                         </div>
                         {cust.mobile_2 && (
-                          <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', display: 'block' }}>
+                          <span className="text-[0.72rem] text-muted block tabular-nums">
                             Alt: {cust.mobile_2}
                           </span>
                         )}
                       </td>
 
                       {/* Location */}
-                      <td style={{ padding: '0.75rem 0.75rem' }}>
-                        <div style={{ fontSize: '0.8rem', color: 'var(--text-primary)', fontWeight: 600 }}>
+                      <td className="px-3 py-3">
+                        <div className="text-[0.8rem] text-ink font-semibold">
                           {cust.district_name || '—'}, {cust.state_name || '—'}
                         </div>
                         {cust.block_area_name && (
-                          <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                          <span className="text-[0.72rem] text-muted">
                             Block: {cust.block_area_name}
                           </span>
                         )}
                       </td>
 
                       {/* Linked Dealer */}
-                      <td style={{ padding: '0.75rem 0.75rem' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                          <Building2 size={13} style={{ color: '#ea580c', flexShrink: 0 }} />
-                          <span style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.82rem' }}>
+                      <td className="px-3 py-3">
+                        <div className="flex items-center gap-1.5">
+                          <Building2 size={13} className="text-orange-600 dark:text-orange-400 shrink-0" />
+                          <span className="font-semibold text-ink text-[0.82rem]">
                             {cust.linked_party_name || 'Direct Swan Customer'}
                           </span>
                         </div>
                         {cust.linked_party_code && (
-                          <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontFamily: 'monospace' }}>
+                          <span className="text-[0.72rem] text-muted font-mono tabular-nums">
                             [{cust.linked_party_code}]
                           </span>
                         )}
                       </td>
 
                       {/* Machine & Chassis */}
-                      <td style={{ padding: '0.75rem 0.75rem' }}>
-                        <strong style={{ color: 'var(--text-primary)', fontSize: '0.82rem', display: 'block' }}>
+                      <td className="px-3 py-3">
+                        <strong className="text-ink text-[0.82rem] block">
                           {cust.product_name || 'Rotavator / Ag Machine'}
                         </strong>
-                        <span style={{
-                          fontSize: '0.72rem',
-                          fontFamily: 'monospace',
-                          background: 'var(--bg-primary)',
-                          padding: '0.1rem 0.4rem',
-                          borderRadius: '4px',
-                          border: '1px solid var(--border-light)',
-                          color: '#0284c7',
-                          fontWeight: 700
-                        }}>
+                        <span className="inline-block text-[0.72rem] font-mono tabular-nums bg-canvas px-1.5 py-0.5 rounded border border-solid border-line text-sky-600 dark:text-sky-400 font-bold mt-0.5">
                           SN: {cust.chassis_serial_number || 'N/A'}
                         </span>
                       </td>
 
                       {/* Purchase Info */}
-                      <td style={{ padding: '0.75rem 0.75rem' }}>
-                        <div style={{ fontSize: '0.8rem', color: 'var(--text-primary)', fontWeight: 600 }}>
+                      <td className="px-3 py-3">
+                        <div className="text-[0.8rem] text-ink font-semibold tabular-nums">
                           {cust.purchase_date || '—'}
                         </div>
                         {cust.purchase_invoice_no && (
-                          <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                          <span className="text-[0.72rem] text-muted tabular-nums">
                             Bill: {cust.purchase_invoice_no}
                           </span>
                         )}
                       </td>
 
                       {/* Warranty Status */}
-                      <td style={{ padding: '0.75rem 0.75rem' }}>
-                        <span style={{
-                          padding: '0.25rem 0.55rem',
-                          borderRadius: '6px',
-                          fontSize: '0.74rem',
-                          fontWeight: 700,
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.3rem',
-                          background: isAct
-                            ? 'rgba(16, 185, 129, 0.12)'
+                      <td className="px-3 py-3">
+                        <span className={`px-2 py-1 rounded-md text-[0.74rem] font-bold inline-flex items-center gap-1 border border-solid ${
+                          isAct
+                            ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
                             : isSoon
-                            ? 'rgba(245, 158, 11, 0.12)'
-                            : 'rgba(239, 68, 68, 0.12)',
-                          color: isAct
-                            ? '#059669'
-                            : isSoon
-                            ? '#d97706'
-                            : '#dc2626',
-                          border: `1px solid ${isAct ? 'rgba(16, 185, 129, 0.3)' : isSoon ? 'rgba(245, 158, 11, 0.3)' : 'rgba(239, 68, 68, 0.3)'}`
-                        }}>
+                            ? 'bg-amber-500/12 text-amber-600 dark:text-amber-400 border-amber-500/30'
+                            : 'bg-red-500/12 text-red-600 dark:text-red-400 border-red-500/30'
+                        }`}>
                           {isAct && '🟢 Active'}
                           {isSoon && '🟡 Expiring Soon'}
                           {isExp && '🔴 Expired'}
                           {!isAct && !isSoon && !isExp && (wInfo.status || 'Active')}
                         </span>
                         {wInfo.expiry_date && (
-                          <span style={{ display: 'block', fontSize: '0.7rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                          <span className="block text-[0.7rem] text-muted mt-0.5 tabular-nums">
                             Exp: {wInfo.expiry_date}
                           </span>
                         )}
                       </td>
 
                       {/* Complaints History */}
-                      <td style={{ padding: '0.75rem 0.75rem', textAlign: 'center' }}>
-                        <span style={{
-                          padding: '0.2rem 0.55rem',
-                          borderRadius: '12px',
-                          fontSize: '0.76rem',
-                          fontWeight: 700,
-                          background: custComplaints.length > 0 ? 'rgba(239, 68, 68, 0.1)' : 'var(--bg-primary)',
-                          color: custComplaints.length > 0 ? '#ef4444' : 'var(--text-secondary)',
-                          border: '1px solid var(--border-light)'
-                        }}>
+                      <td className="px-3 py-3 text-center">
+                        <span className={`px-2 py-0.5 rounded-full text-[0.76rem] font-bold border border-solid tabular-nums ${
+                          custComplaints.length > 0
+                            ? 'bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/30'
+                            : 'bg-canvas text-muted border-line'
+                        }`}>
                           {custComplaints.length} Tickets
                         </span>
                       </td>
 
                       {/* Action */}
-                      <td style={{ padding: '0.75rem 0.75rem', textAlign: 'center' }}>
+                      <td className="px-3 py-3 text-center">
                         <button
                           type="button"
                           onClick={() => setViewingCustomer(cust)}
-                          style={{
-                            padding: '0.35rem 0.65rem',
-                            background: 'var(--bg-primary)',
-                            border: '1px solid var(--border-light)',
-                            borderRadius: '6px',
-                            color: 'var(--accent-color, #2563eb)',
-                            fontSize: '0.78rem',
-                            fontWeight: 700,
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '0.3rem',
-                            cursor: 'pointer'
-                          }}
+                          className="px-2.5 py-1.5 bg-canvas hover:bg-raised border border-solid border-line rounded-md text-accent text-[0.78rem] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
                         >
                           <Eye size={13} />
                           View 360
@@ -712,61 +657,24 @@ export default function EndCustomerMasterModule({
 
       {/* Customer 360 Detail Modal */}
       {viewingCustomer && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'rgba(0,0,0,0.6)',
-          backdropFilter: 'blur(3px)',
-          zIndex: 1100,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '1.25rem'
-        }}>
-          <div style={{
-            background: 'var(--bg-surface)',
-            border: '1px solid var(--border-light)',
-            borderRadius: '14px',
-            width: '100%',
-            maxWidth: '780px',
-            maxHeight: '90vh',
-            display: 'flex',
-            flexDirection: 'column',
-            boxShadow: '0 20px 40px rgba(0,0,0,0.25)',
-            overflow: 'hidden'
-          }}>
+        <div className={salesView ? `crm-saas-modal-backdrop z-[1100] p-5 ${styles.backdrop}` : 'crm-saas-modal-backdrop z-[1100] p-5'}>
+          <div className={salesView ? `crm-saas-modal w-full max-w-[780px] max-h-[90vh] flex flex-col overflow-hidden ${styles.dialog}` : 'crm-saas-modal w-full max-w-[780px] max-h-[90vh] flex flex-col overflow-hidden'}>
             {/* Modal Header */}
-            <div style={{
-              padding: '1.25rem 1.5rem',
-              borderBottom: '1px solid var(--border-light)',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              background: 'var(--bg-primary)'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                <div style={{
-                  width: '38px',
-                  height: '38px',
-                  borderRadius: '8px',
-                  background: 'rgba(37,99,235,0.12)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#2563eb'
-                }}>
+            <div className="px-6 py-5 border-0 border-b border-solid border-line flex justify-between items-center bg-canvas">
+              <div className="flex items-center gap-2.5">
+                <div className="w-[38px] h-[38px] rounded-lg bg-blue-600/12 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
                   <Users size={20} />
                 </div>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                  <h3 className="m-0 text-[1.1rem] font-extrabold text-ink">
                     {viewingCustomer.full_name}
                   </h3>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '2px' }}>
-                    <span style={{ fontSize: '0.78rem', color: 'var(--accent-color, #2563eb)', fontFamily: 'monospace', fontWeight: 700 }}>
+                  <div className="flex items-center gap-2 mt-0.5 tabular-nums">
+                    <span className="text-[0.78rem] text-accent font-mono font-bold">
                       {viewingCustomer.customer_code}
                     </span>
-                    <span style={{ color: 'var(--text-secondary)', fontSize: '0.74rem' }}>•</span>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                    <span className="text-muted text-[0.74rem]">•</span>
+                    <span className="text-[0.75rem] text-muted">
                       Registered: {viewingCustomer.created_at ? String(viewingCustomer.created_at).slice(0, 10) : '—'}
                     </span>
                   </div>
@@ -776,107 +684,91 @@ export default function EndCustomerMasterModule({
               <button
                 type="button"
                 onClick={() => setViewingCustomer(null)}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--text-secondary)',
-                  cursor: 'pointer',
-                  padding: '4px'
-                }}
+                className="bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-1 rounded-lg hover:bg-raised transition-colors"
               >
                 <X size={20} />
               </button>
             </div>
 
             {/* Modal Body */}
-            <div style={{ padding: '1.5rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            <div className="p-6 overflow-y-auto flex flex-col gap-5">
               {/* Section 1: Contact & Location */}
-              <div style={{
-                background: 'var(--bg-primary)',
-                padding: '1rem',
-                borderRadius: '10px',
-                border: '1px solid var(--border-light)'
-              }}>
-                <h4 style={{ margin: '0 0 0.75rem 0', fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+              <div className="bg-canvas p-4 rounded-[10px] border border-solid border-line">
+                <h4 className="m-0 mb-3 text-[0.86rem] font-bold text-ink">
                   👤 Contact &amp; Geographic Details
                 </h4>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem', fontSize: '0.82rem' }}>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3 text-[0.82rem]">
                   <div>
-                    <span style={{ color: 'var(--text-secondary)', fontSize: '0.74rem', display: 'block' }}>Primary Mobile:</span>
-                    <strong style={{ color: 'var(--text-primary)' }}>{viewingCustomer.mobile_1 || '—'}</strong>
+                    <span className="text-muted text-[0.74rem] block">Primary Mobile:</span>
+                    <strong className="text-ink tabular-nums">{viewingCustomer.mobile_1 || '—'}</strong>
                   </div>
                   <div>
-                    <span style={{ color: 'var(--text-secondary)', fontSize: '0.74rem', display: 'block' }}>Secondary Mobile:</span>
-                    <strong style={{ color: 'var(--text-primary)' }}>{viewingCustomer.mobile_2 || '—'}</strong>
+                    <span className="text-muted text-[0.74rem] block">Secondary Mobile:</span>
+                    <strong className="text-ink tabular-nums">{viewingCustomer.mobile_2 || '—'}</strong>
                   </div>
                   <div>
-                    <span style={{ color: 'var(--text-secondary)', fontSize: '0.74rem', display: 'block' }}>Email ID:</span>
-                    <strong style={{ color: 'var(--text-primary)' }}>{viewingCustomer.email_1 || '—'}</strong>
+                    <span className="text-muted text-[0.74rem] block">Email ID:</span>
+                    <strong className="text-ink">{viewingCustomer.email_1 || '—'}</strong>
                   </div>
                   <div>
-                    <span style={{ color: 'var(--text-secondary)', fontSize: '0.74rem', display: 'block' }}>State &amp; District:</span>
-                    <strong style={{ color: 'var(--text-primary)' }}>{viewingCustomer.district_name}, {viewingCustomer.state_name}</strong>
+                    <span className="text-muted text-[0.74rem] block">State &amp; District:</span>
+                    <strong className="text-ink">{viewingCustomer.district_name}, {viewingCustomer.state_name}</strong>
                   </div>
                   <div>
-                    <span style={{ color: 'var(--text-secondary)', fontSize: '0.74rem', display: 'block' }}>Block / Area:</span>
-                    <strong style={{ color: 'var(--text-primary)' }}>{viewingCustomer.block_area_name || '—'}</strong>
+                    <span className="text-muted text-[0.74rem] block">Block / Area:</span>
+                    <strong className="text-ink">{viewingCustomer.block_area_name || '—'}</strong>
                   </div>
                   <div>
-                    <span style={{ color: 'var(--text-secondary)', fontSize: '0.74rem', display: 'block' }}>PIN Code:</span>
-                    <strong style={{ color: 'var(--text-primary)' }}>{viewingCustomer.pin_code || '—'}</strong>
+                    <span className="text-muted text-[0.74rem] block">PIN Code:</span>
+                    <strong className="text-ink tabular-nums">{viewingCustomer.pin_code || '—'}</strong>
                   </div>
-                  <div style={{ gridColumn: '1 / -1' }}>
-                    <span style={{ color: 'var(--text-secondary)', fontSize: '0.74rem', display: 'block' }}>Full Address:</span>
-                    <strong style={{ color: 'var(--text-primary)' }}>{viewingCustomer.full_address || '—'}</strong>
+                  <div className="col-span-full">
+                    <span className="text-muted text-[0.74rem] block">Full Address:</span>
+                    <strong className="text-ink">{viewingCustomer.full_address || '—'}</strong>
                   </div>
                 </div>
               </div>
 
               {/* Section 2: Machine & Warranty Card */}
-              <div style={{
-                background: 'var(--bg-primary)',
-                padding: '1rem',
-                borderRadius: '10px',
-                border: '1px solid var(--border-light)'
-              }}>
-                <h4 style={{ margin: '0 0 0.75rem 0', fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+              <div className="bg-canvas p-4 rounded-[10px] border border-solid border-line">
+                <h4 className="m-0 mb-3 text-[0.86rem] font-bold text-ink">
                   🚜 Machine, Dealer &amp; Warranty Information
                 </h4>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem', fontSize: '0.82rem' }}>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3 text-[0.82rem]">
                   <div>
-                    <span style={{ color: 'var(--text-secondary)', fontSize: '0.74rem', display: 'block' }}>Linked Dealer:</span>
-                    <strong style={{ color: '#ea580c' }}>{viewingCustomer.linked_party_name || 'Direct Swan Customer'}</strong>
+                    <span className="text-muted text-[0.74rem] block">Linked Dealer:</span>
+                    <strong className="text-orange-600 dark:text-orange-400">{viewingCustomer.linked_party_name || 'Direct Swan Customer'}</strong>
                     {viewingCustomer.linked_party_code && (
-                      <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', display: 'block' }}>
+                      <span className="text-[0.72rem] text-muted block font-mono tabular-nums">
                         [{viewingCustomer.linked_party_code}]
                       </span>
                     )}
                   </div>
                   <div>
-                    <span style={{ color: 'var(--text-secondary)', fontSize: '0.74rem', display: 'block' }}>Machine Model:</span>
-                    <strong style={{ color: 'var(--text-primary)' }}>{viewingCustomer.product_name || '—'}</strong>
+                    <span className="text-muted text-[0.74rem] block">Machine Model:</span>
+                    <strong className="text-ink">{viewingCustomer.product_name || '—'}</strong>
                   </div>
                   <div>
-                    <span style={{ color: 'var(--text-secondary)', fontSize: '0.74rem', display: 'block' }}>Chassis Serial No:</span>
-                    <strong style={{ color: '#0284c7', fontFamily: 'monospace' }}>{viewingCustomer.chassis_serial_number || '—'}</strong>
+                    <span className="text-muted text-[0.74rem] block">Chassis Serial No:</span>
+                    <strong className="text-sky-600 dark:text-sky-400 font-mono tabular-nums">{viewingCustomer.chassis_serial_number || '—'}</strong>
                   </div>
                   <div>
-                    <span style={{ color: 'var(--text-secondary)', fontSize: '0.74rem', display: 'block' }}>Purchase Date:</span>
-                    <strong style={{ color: 'var(--text-primary)' }}>{viewingCustomer.purchase_date || '—'}</strong>
+                    <span className="text-muted text-[0.74rem] block">Purchase Date:</span>
+                    <strong className="text-ink tabular-nums">{viewingCustomer.purchase_date || '—'}</strong>
                   </div>
                   <div>
-                    <span style={{ color: 'var(--text-secondary)', fontSize: '0.74rem', display: 'block' }}>Invoice Bill No:</span>
-                    <strong style={{ color: 'var(--text-primary)' }}>{viewingCustomer.purchase_invoice_no || '—'}</strong>
+                    <span className="text-muted text-[0.74rem] block">Invoice Bill No:</span>
+                    <strong className="text-ink tabular-nums">{viewingCustomer.purchase_invoice_no || '—'}</strong>
                   </div>
                   <div>
-                    <span style={{ color: 'var(--text-secondary)', fontSize: '0.74rem', display: 'block' }}>Warranty Status:</span>
-                    <strong style={{
-                      color: viewingCustomer.warranty_info?.status === 'ACTIVE'
-                        ? '#059669'
+                    <span className="text-muted text-[0.74rem] block">Warranty Status:</span>
+                    <strong className={`tabular-nums ${
+                      viewingCustomer.warranty_info?.status === 'ACTIVE'
+                        ? 'text-emerald-600 dark:text-emerald-400'
                         : viewingCustomer.warranty_info?.status === 'EXPIRING_SOON'
-                        ? '#d97706'
-                        : '#dc2626'
-                    }}>
+                        ? 'text-amber-600 dark:text-amber-400'
+                        : 'text-red-600 dark:text-red-400'
+                    }`}>
                       {viewingCustomer.warranty_info?.status || 'Active'} (Expires: {viewingCustomer.warranty_info?.expiry_date || '—'})
                     </strong>
                   </div>
@@ -884,25 +776,13 @@ export default function EndCustomerMasterModule({
 
                 {/* Uploaded Documents / Photos Preview */}
                 {(viewingCustomer.invoice_document_url || viewingCustomer.chassis_plate_photo_url) && (
-                  <div style={{ marginTop: '0.85rem', paddingTop: '0.75rem', borderTop: '1px dashed var(--border-light)', display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+                  <div className="mt-3.5 pt-3 border-0 border-t border-dashed border-line flex gap-4 flex-wrap">
                     {viewingCustomer.invoice_document_url && (
                       <a
                         href={viewingCustomer.invoice_document_url}
                         target="_blank"
                         rel="noreferrer"
-                        style={{
-                          padding: '0.45rem 0.75rem',
-                          background: 'var(--bg-surface)',
-                          border: '1px solid var(--border-light)',
-                          borderRadius: '6px',
-                          color: '#2563eb',
-                          fontSize: '0.78rem',
-                          fontWeight: 600,
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.35rem',
-                          textDecoration: 'none'
-                        }}
+                        className="px-3 py-1.5 bg-surface hover:bg-raised border border-solid border-line rounded-md text-blue-600 dark:text-blue-400 text-[0.78rem] font-semibold inline-flex items-center gap-1.5 no-underline transition-colors"
                       >
                         <FileText size={14} />
                         View Purchase Invoice (PDF/Img)
@@ -913,19 +793,7 @@ export default function EndCustomerMasterModule({
                         href={viewingCustomer.chassis_plate_photo_url}
                         target="_blank"
                         rel="noreferrer"
-                        style={{
-                          padding: '0.45rem 0.75rem',
-                          background: 'var(--bg-surface)',
-                          border: '1px solid var(--border-light)',
-                          borderRadius: '6px',
-                          color: '#0284c7',
-                          fontSize: '0.78rem',
-                          fontWeight: 600,
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.35rem',
-                          textDecoration: 'none'
-                        }}
+                        className="px-3 py-1.5 bg-surface hover:bg-raised border border-solid border-line rounded-md text-sky-600 dark:text-sky-400 text-[0.78rem] font-semibold inline-flex items-center gap-1.5 no-underline transition-colors"
                       >
                         <ExternalLink size={14} />
                         View Chassis Plate Photo
@@ -936,14 +804,9 @@ export default function EndCustomerMasterModule({
               </div>
 
               {/* Section 3: Live Service & Complaint History */}
-              <div style={{
-                background: 'var(--bg-primary)',
-                padding: '1rem',
-                borderRadius: '10px',
-                border: '1px solid var(--border-light)'
-              }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                  <h4 style={{ margin: 0, fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+              <div className="bg-canvas p-4 rounded-[10px] border border-solid border-line">
+                <div className="flex justify-between items-center mb-3 gap-2 flex-wrap">
+                  <h4 className="m-0 text-[0.86rem] font-bold text-ink tabular-nums">
                     🛠️ Service &amp; Complaint History ({getCustomerComplaints(viewingCustomer).length})
                   </h4>
                   {onNavigateToComplaints && (
@@ -953,16 +816,7 @@ export default function EndCustomerMasterModule({
                         setViewingCustomer(null);
                         onNavigateToComplaints(viewingCustomer);
                       }}
-                      style={{
-                        padding: '0.35rem 0.75rem',
-                        background: '#ef4444',
-                        border: 'none',
-                        borderRadius: '6px',
-                        color: '#fff',
-                        fontSize: '0.78rem',
-                        fontWeight: 700,
-                        cursor: 'pointer'
-                      }}
+                      className="px-3 py-1.5 bg-red-600 hover:bg-red-500 border-0 rounded-md text-white text-[0.78rem] font-bold cursor-pointer transition-colors"
                     >
                       + Log Complaint for Customer
                     </button>
@@ -970,43 +824,26 @@ export default function EndCustomerMasterModule({
                 </div>
 
                 {getCustomerComplaints(viewingCustomer).length === 0 ? (
-                  <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                  <p className="m-0 text-[0.8rem] text-muted">
                     No service complaints logged for this customer or machine chassis.
                   </p>
                 ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  <div className="flex flex-col gap-2">
                     {getCustomerComplaints(viewingCustomer).map((t, idx) => (
                       <div
                         key={t.id || idx}
-                        style={{
-                          background: 'var(--bg-surface)',
-                          padding: '0.75rem',
-                          borderRadius: '8px',
-                          border: '1px solid var(--border-light)',
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          flexWrap: 'wrap',
-                          gap: '0.5rem'
-                        }}
+                        className="bg-surface p-3 rounded-lg border border-solid border-line flex justify-between items-center flex-wrap gap-2"
                       >
                         <div>
-                          <strong style={{ color: 'var(--text-primary)', fontSize: '0.82rem', display: 'block' }}>
+                          <strong className="text-ink text-[0.82rem] block tabular-nums">
                             {t.ticket_number || t.id} — {t.category || 'Service Issue'}
                           </strong>
-                          <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                          <span className="text-[0.75rem] text-muted">
                             {t.issue_description || 'No description entered'}
                           </span>
                         </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                          <span style={{
-                            padding: '0.2rem 0.5rem',
-                            borderRadius: '4px',
-                            fontSize: '0.72rem',
-                            fontWeight: 700,
-                            background: 'rgba(59, 130, 246, 0.1)',
-                            color: '#2563eb'
-                          }}>
+                        <div className="flex items-center gap-2">
+                          <span className="px-2 py-0.5 rounded text-[0.72rem] font-bold bg-blue-500/12 text-blue-600 dark:text-blue-400 tabular-nums">
                             {t.current_stage || t.stage || 'C01'}
                           </span>
                         </div>
@@ -1018,26 +855,11 @@ export default function EndCustomerMasterModule({
             </div>
 
             {/* Modal Footer */}
-            <div style={{
-              padding: '1rem 1.5rem',
-              borderTop: '1px solid var(--border-light)',
-              display: 'flex',
-              justifyContent: 'flex-end',
-              background: 'var(--bg-primary)'
-            }}>
+            <div className="px-6 py-4 border-0 border-t border-solid border-line flex justify-end bg-canvas">
               <button
                 type="button"
                 onClick={() => setViewingCustomer(null)}
-                style={{
-                  padding: '0.5rem 1.25rem',
-                  background: 'var(--bg-surface)',
-                  border: '1px solid var(--border-light)',
-                  borderRadius: '6px',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.82rem',
-                  fontWeight: 600,
-                  cursor: 'pointer'
-                }}
+                className="crm-saas-btn-secondary px-5 py-2 text-[0.82rem] cursor-pointer"
               >
                 Close
               </button>
@@ -1047,9 +869,10 @@ export default function EndCustomerMasterModule({
       )}
 
       {/* Register End Customer Modal */}
-      {importFormat && <ImportEndCustomersModal key={`${tenantId}:${importFormat}`} format={importFormat} tenantId={tenantId} customers={customers}
+      {importFormat && <ImportEndCustomersModal salesView={salesView} key={`${tenantId}:${importFormat}`} format={importFormat} tenantId={tenantId} customers={customers}
         onClose={() => setImportFormat(null)} onImported={loadData} />}
       <RegisterEndCustomerModal
+        salesStyles={salesView ? styles : undefined}
         isOpen={showRegisterModal}
         onClose={() => setShowRegisterModal(false)}
         onSuccess={() => {

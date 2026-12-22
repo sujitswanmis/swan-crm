@@ -9,7 +9,7 @@
 
 .lead-data-toolbar,
 .lead-data-pagination {
-  @apply lead:flex lead:shrink-0 lead:flex-wrap lead:items-center lead:justify-between lead:gap-3 lead:px-3 lead:py-3 lead:sm:px-5;
+  @apply lead:flex lead:shrink-0 lead:flex-wrap lead:items-center lead:justify-between lead:gap-2 lead:px-3 lead:py-2;
   background: var(--bg-surface);
 }
 
@@ -104,18 +104,62 @@ button.lead-data-control:disabled {
   @apply lead:sticky lead:top-0 lead:z-10;
 }
 
-.lead-data-scroll .table-header-cell {
+.lead-data-scroll th.table-header-cell,
+.lead-data-scroll .lead-table-row > td {
+  border-top-width: 0;
+  border-left-width: 0;
+}
+
+.lead-data-scroll .lead-table-row {
+  border-top-width: 0;
+  border-right-width: 0;
+}
+
+.lead-data-scroll .lead-table-row.active-row {
+  --table-row-selected: color-mix(in srgb, var(--accent-color) 20%, var(--bg-surface));
+}
+
+.lead-data-scroll .lead-table-row.active-row > td:first-child {
+  box-shadow: inset 4px 0 var(--accent-color);
+}
+
+.lead-data-scroll th.table-header-cell {
+  --table-header-bg: color-mix(in srgb, var(--th-bg) 90%, #0f2346);
+  --th-hover-bg: color-mix(in srgb, var(--table-header-bg) 90%, var(--accent-color));
+  --th-filtered-bg: color-mix(in srgb, var(--table-header-bg) 84%, var(--accent-color));
+  --th-active-bg: var(--th-filtered-bg);
+  --th-filtered-hover-bg: color-mix(in srgb, var(--table-header-bg) 78%, var(--accent-color));
+  padding: 7px 8px;
   box-shadow: inset 0 -1px 0 var(--border-light);
 }
 
+.lead-data-scroll .table-header-cell > div:first-child {
+  gap: 3px;
+  padding-right: 3px;
+}
+
+/* Target the label and sort button without restyling the filter menu. */
+.lead-data-scroll .table-header-cell > div:first-child > :is(button, span) {
+  font-weight: 700;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.lead-data-scroll .table-header-cell > div:first-child > span:only-child {
+  word-break: normal;
+  overflow-wrap: normal;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .lead-data-tiles {
-  @apply lead:grid lead:content-start lead:gap-3 lead:overflow-y-auto lead:p-3 lead:sm:gap-4 lead:sm:p-5;
+  @apply lead:grid lead:content-start lead:gap-2 lead:overflow-y-auto lead:p-2;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
   background: var(--bg-primary);
 }
 
 .lead-data-tile {
-  @apply lead:relative lead:flex lead:min-w-0 lead:cursor-pointer lead:flex-col lead:gap-3 lead:rounded-xl lead:p-4;
+  @apply lead:relative lead:flex lead:min-w-0 lead:cursor-pointer lead:flex-col lead:gap-2 lead:rounded-xl lead:p-3;
   border: 1px solid var(--border-light);
   background: var(--bg-surface);
 }
@@ -131,12 +175,12 @@ button.lead-data-control:disabled {
 }
 
 .lead-data-empty {
-  @apply lead:col-span-full lead:p-8 lead:text-center lead:text-sm;
+  @apply lead:col-span-full lead:p-4 lead:text-center lead:text-sm;
   color: var(--text-secondary);
 }
 
 .lead-data-transfer-note {
-  @apply lead:mx-3 lead:mt-3 lead:flex lead:shrink-0 lead:flex-wrap lead:items-center lead:justify-between lead:gap-3 lead:rounded-lg lead:px-3 lead:py-2.5 lead:sm:mx-5;
+  @apply lead:mx-2 lead:mt-2 lead:flex lead:shrink-0 lead:flex-wrap lead:items-center lead:justify-between lead:gap-3 lead:rounded-lg lead:px-3 lead:py-2.5 lead:sm:mx-5;
   border: 1px solid color-mix(in srgb, #14b8a6 45%, var(--border-light));
   background: color-mix(in srgb, #14b8a6 10%, var(--bg-surface));
   color: var(--text-primary);
@@ -165,5 +209,254 @@ button.lead-data-control:disabled {
   .lead-data .lead-table-row,
   .lead-data .lead-table-row td {
     transition: none !important;
+  }
+}
+
+.lead-dashboard-workspace {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: auto;
+}
+
+.lead-dashboard {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 8px;
+  color: var(--spc-view-text);
+}
+
+.lead-dashboard > *,
+.lead-dashboard :is(input, select, textarea) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.lead-grid {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg-surface);
+}
+
+.lead-grid-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 6px 10px;
+}
+
+.lead-grid-scroll {
+  min-height: 0;
+  max-height: 60dvh;
+  overflow: auto;
+  position: relative;
+  isolation: isolate;
+  border-top: 1px solid var(--border-light);
+  scrollbar-width: thin;
+}
+
+.lead-grid-scroll table {
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+}
+
+.lead-grid-scroll thead {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--th-bg);
+}
+
+.lead-grid-scroll th {
+  position: relative;
+  box-shadow: inset 0 -1px var(--border-light);
+}
+
+.lead-grid-scroll :is(th, td) {
+  padding: 7px 8px !important;
+  box-sizing: border-box;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+}
+
+.lead-grid-scroll tbody tr:hover > td {
+  background-color: var(--spc-view-info-bg, var(--bg-primary));
+}
+
+.lead-dashboard :is(button, input, select):focus-visible,
+.lead-data-scroll :is(button, a, input):focus-visible {
+  outline: 2px solid var(--spc-view-accent);
+  outline-offset: 2px;
+}
+
+[data-lead-profile] > div:first-child {
+  min-width: 0;
+  max-height: calc(100dvh - 16px);
+}
+
+[data-lead-profile] {
+  box-sizing: border-box;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+    max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+}
+
+[data-lead-editor],
+[data-lead-summary] {
+  box-sizing: border-box;
+  padding: 8px;
+}
+
+[data-lead-editor] .crm-saas-modal > div:first-child,
+[data-lead-editor] .crm-saas-modal > form,
+[data-lead-summary] .crm-saas-modal > div,
+[data-lead-session] {
+  padding: 10px 12px;
+  gap: 8px;
+}
+
+[data-lead-editor] form > div:last-child {
+  margin-top: 0;
+  padding-top: 8px;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 640px) {
+  .lead-data-toolbar,
+  .lead-data-pagination {
+    padding: 8px;
+  }
+
+  .lead-data-toolbar > div {
+    max-width: 100%;
+  }
+
+  .lead-grid-scroll :is(th, td) {
+    padding: 6px !important;
+  }
+}
+
+.lead-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  container: lead-overview / inline-size;
+}
+
+.lead-metrics,
+.lead-stages {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.lead-stages [role="button"]:focus-visible {
+  outline: 2px solid var(--spc-view-accent);
+  outline-offset: 2px;
+}
+
+@container lead-overview (width < 870px) {
+  .lead-metrics > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@container lead-overview (min-width: 870px) {
+  .lead-metrics {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+@container lead-overview (min-width: 650px) {
+  .lead-stages {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@container lead-overview (min-width: 1320px) {
+  .lead-stages {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+}
+
+.lead-data-chips {
+  border-width: 0 0 1px;
+  flex-shrink: 0;
+}
+
+.lead-data-chips button[aria-pressed="true"] {
+  background: var(--spc-view-action);
+  border-color: var(--spc-view-action);
+  color: #fff;
+}
+
+@media (max-width: 1200px), (max-height: 720px) {
+  .lead-data .lead-data-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    padding: 6px 8px;
+  }
+
+  .lead-data-chips > button {
+    flex-shrink: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .lead-data-transfer-note {
+    gap: 6px;
+    padding: 8px;
+  }
+
+  .lead-data-toolbar > div:last-child {
+    width: 100%;
+  }
+
+  .lead-data-toolbar .lead-data-control {
+    padding-inline: 8px;
+  }
+}
+
+@media (max-height: 640px), (max-width: 640px) {
+  .lead-data {
+    overflow-y: auto;
+  }
+
+  .lead-data-scroll,
+  .lead-data-tiles {
+    min-height: 240px;
+  }
+}
+
+.lead-data-tile > .grid {
+  border-inline-width: 0;
+}
+
+.lead-data-tile > .grid > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.lead-data-tile > .grid :is(select, span) {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+@media (min-width: 340px) and (max-width: 640px) {
+  .lead-data-toolbar .lead-data-search {
+    min-width: 0;
+    flex: 1 1 145px;
+  }
+
+  .lead-data-toolbar select.lead-data-control {
+    flex: 1 1 116px;
+    max-width: 42%;
   }
 }

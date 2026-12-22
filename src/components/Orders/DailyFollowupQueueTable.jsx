@@ -7,7 +7,9 @@ import {
   History, ListOrdered, TrendingUp, Check, X, PhoneCall, PhoneOff, CalendarClock,
   FileSpreadsheet, Download, Trash2, IndianRupee
 } from 'lucide-react';
-import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
+import WorkspaceDataTable from '@/components/common/WorkspaceDataTable';
+import { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
+import { useCRMPageSize } from '@/components/common/CRMDesignSystem';
 import DateRangePicker from '@/components/common/DateRangePicker';
 import SearchableProductSelect from '@/components/common/SearchableProductSelect';
 import {
@@ -114,9 +116,9 @@ export default function DailyFollowupQueueTable({
 
   // Pagination States
   const [queuePage, setQueuePage] = useState(1);
-  const [queuePageSize, setQueuePageSize] = useState(25);
+  const [queuePageSize, setQueuePageSize] = useCRMPageSize(setQueuePage);
   const [ledgerPage, setLedgerPage] = useState(1);
-  const [ledgerPageSize, setLedgerPageSize] = useState(25);
+  const [ledgerPageSize, setLedgerPageSize] = useCRMPageSize(setLedgerPage);
 
   // Party History Drawer State
   const [historyParty, setHistoryParty] = useState(null);
@@ -240,32 +242,9 @@ export default function DailyFollowupQueueTable({
   const [saving, setSaving] = useState(false);
   const [feedbackSuccess, setFeedbackSuccess] = useState('');
 
-  // Table Column Resizer - Queue Table
-  const defaultCols = {
-    code_tier: 160,
-    firm_contact: 240,
-    location: 150,
-    frequency: 150,
-    due_status: 150,
-    last_interaction: 240,
-    actions: 170
-  };
-  const { columnWidths, startResize, resetWidths } = useTableColumnResize('daily_queue_table_widths_v2', defaultCols);
+  const [queueView, setQueueView] = useTableViewPreference('daily_queue_table_widths_v2');
 
-  // Table Column Resizer - Ledger Table
-  const defaultLedgerCols = {
-    call_time: 180,
-    partner: 250,
-    caller: 160,
-    outcome: 180,
-    details: 240,
-    notes: 260
-  };
-  const {
-    columnWidths: ledgerWidths,
-    startResize: startLedgerResize,
-    resetWidths: resetLedgerWidths
-  } = useTableColumnResize('daily_ledger_table_widths_v1', defaultLedgerCols);
+  const [ledgerView, setLedgerView] = useTableViewPreference('daily_ledger_table_widths_v1');
 
   const openCallModal = async (partyItem, defaultOutcome = 'ORDER_PLACED') => {
     const requestId = ++productRequestRef.current;
@@ -787,184 +766,211 @@ export default function DailyFollowupQueueTable({
 
   return (
     <div className="w-full">
-      {/* Top View Toggle: Calling Queue vs Today's Call Log Ledger */}
-      <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
-        <div className="flex items-center gap-1 bg-surface p-1 rounded-xl border border-line">
+      {/* Unified Bar 2: Queue / Ledger Toggle + Inline KPI Chips + Single Refresh + Table/Tiles */}
+      <div className="crm-saas-card px-2.5 py-1.5 mb-2 flex items-center justify-between flex-wrap gap-2">
+        <div className="crm-saas-pill-track shrink-0">
           <button
             type="button"
             onClick={() => setViewMode('QUEUE')}
-            style={{
-              background: viewMode === 'QUEUE' ? 'var(--channel-action-fill)' : 'transparent',
-              color: viewMode === 'QUEUE' ? '#fff' : 'var(--text-secondary)'
-            }}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-[13px] cursor-pointer transition tabular-nums ${
-              viewMode === 'QUEUE' ? 'font-bold' : 'font-semibold'
+            className={`border-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs cursor-pointer transition tabular-nums whitespace-nowrap ${
+              viewMode === 'QUEUE'
+                ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] font-semibold shadow-xs'
+                : 'bg-transparent text-muted hover:text-ink font-medium'
             }`}
           >
-            <Phone size={14} />
-            <span>Order Desk Calling ({filteredQueue.length})</span>
+            <Phone size={12} />
+            <span>Queue ({filteredQueue.length})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setViewMode('LEDGER')}
-            style={{
-              background: viewMode === 'LEDGER' ? 'var(--spc-view-success-fill)' : 'transparent',
-              color: viewMode === 'LEDGER' ? '#fff' : 'var(--text-secondary)'
-            }}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-[13px] cursor-pointer transition tabular-nums ${
-              viewMode === 'LEDGER' ? 'font-bold' : 'font-semibold'
+            className={`border-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs cursor-pointer transition tabular-nums whitespace-nowrap ${
+              viewMode === 'LEDGER'
+                ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] font-semibold shadow-xs'
+                : 'bg-transparent text-muted hover:text-ink font-medium'
             }`}
           >
-            <History size={14} />
-            <span>{ledgerDatePreset === 'today' ? "Today's Call Log Ledger" : "Call Log Ledger"}{ledgerLoaded ? ` (${todayLedger.length})` : ''}</span>
+            <History size={12} />
+            <span>Call Log Ledger{ledgerLoaded ? ` (${todayLedger.length})` : ''}</span>
           </button>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="text-xs text-muted inline-flex items-center gap-1.5 bg-surface px-3.5 py-2 rounded-lg border border-line">
-            <User size={13} style={{ color: 'var(--spc-view-info)' }} />
-            <span>Logged in as: <strong className="text-ink">{userName || 'Admin'}</strong></span>
+        {/* Inline Compact KPI Chips */}
+        {viewMode === 'QUEUE' ? (
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setStatusFilter('DUE_TODAY')}
+              className={`text-[11px] font-bold px-2 py-0.5 rounded-full border border-solid tabular-nums cursor-pointer transition whitespace-nowrap ${
+                statusFilter === 'DUE_TODAY'
+                  ? 'bg-sky-500/20 text-sky-700 dark:text-sky-300 border-sky-500/55 ring-1 ring-sky-500/30'
+                  : 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/25 hover:bg-sky-500/15'
+              }`}
+            >
+              Due Today: {kpis.dueToday}
+            </button>
+            <button
+              type="button"
+              onClick={() => setStatusFilter('OVERDUE')}
+              className={`text-[11px] font-bold px-2 py-0.5 rounded-full border border-solid tabular-nums cursor-pointer transition whitespace-nowrap ${
+                statusFilter === 'OVERDUE'
+                  ? 'bg-red-500/20 text-red-700 dark:text-red-300 border-red-500/55 ring-1 ring-red-500/30'
+                  : 'bg-red-500/10 text-red-700 dark:text-red-300 border-red-500/25 hover:bg-red-500/15'
+              }`}
+            >
+              Overdue: {kpis.overdue}
+            </button>
+            <button
+              type="button"
+              onClick={() => setStatusFilter('COMPLETED_TODAY')}
+              className={`text-[11px] font-bold px-2 py-0.5 rounded-full border border-solid tabular-nums cursor-pointer transition whitespace-nowrap ${
+                statusFilter === 'COMPLETED_TODAY'
+                  ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-500/55 ring-1 ring-emerald-500/30'
+                  : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25 hover:bg-emerald-500/15'
+              }`}
+            >
+              Done: {kpis.completedToday}
+            </button>
+            <button
+              type="button"
+              onClick={() => setStatusFilter('ALL')}
+              className={`text-[11px] font-bold px-2 py-0.5 rounded-full border border-solid tabular-nums cursor-pointer transition whitespace-nowrap ${
+                statusFilter === 'ALL'
+                  ? 'bg-violet-500/20 text-violet-700 dark:text-violet-300 border-violet-500/55 ring-1 ring-violet-500/30'
+                  : 'bg-violet-500/10 text-violet-700 dark:text-violet-300 border-violet-500/25 hover:bg-violet-500/15'
+              }`}
+            >
+              Network: {kpis.total}
+            </button>
           </div>
+        ) : (
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full border border-solid border-line bg-raised text-ink tabular-nums whitespace-nowrap">
+              Calls: {ledgerMetrics.totalCalls}
+            </span>
+            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full border border-solid border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 tabular-nums whitespace-nowrap">
+              Orders: {ledgerMetrics.orderCount} (₹{ledgerMetrics.totalValue.toLocaleString('en-IN')})
+            </span>
+            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full border border-solid border-line bg-canvas text-muted tabular-nums whitespace-nowrap">
+              No Order: {ledgerMetrics.noOrders}
+            </span>
+            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full border border-solid border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 tabular-nums whitespace-nowrap">
+              Callbacks: {ledgerMetrics.callbacks}
+            </span>
+            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full border border-solid border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300 tabular-nums whitespace-nowrap">
+              Unreachable: {ledgerMetrics.unreachable}
+            </span>
+            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full border border-solid border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300 tabular-nums whitespace-nowrap">
+              Conv: {ledgerMetrics.conversionRate}%
+            </span>
+          </div>
+        )}
+
+        <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+          {viewMode === 'LEDGER' && (
+            <button
+              type="button"
+              onClick={exportLedgerToExcel}
+              disabled={exportingExcel || filteredLedger.length === 0}
+              className="inline-flex items-center gap-1 px-2.5 py-1 bg-[var(--spc-view-success-fill)] hover:opacity-95 border-0 rounded-lg text-white text-xs font-semibold shadow-xs whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 transition"
+              title="Export filtered call log ledger to Excel (.xlsx)"
+            >
+              {exportingExcel ? (
+                <>
+                  <RefreshCw size={12} className="animate-spin" />
+                  <span>Exporting...</span>
+                </>
+              ) : (
+                <>
+                  <FileSpreadsheet size={12} />
+                  <span>Export Excel</span>
+                </>
+              )}
+            </button>
+          )}
 
           <button
             type="button"
             onClick={() => { if (onRefresh) onRefresh(); if (viewMode === 'LEDGER') void loadLedger(); }}
             disabled={loading || loadingLedger}
-            className="px-3.5 py-2 bg-surface border border-line rounded-lg text-ink hover:border-accent/50 inline-flex items-center gap-1.5 text-[13px] font-semibold transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            className="px-2.5 py-1 bg-surface border border-solid border-line rounded-lg text-ink hover:border-accent/50 inline-flex items-center gap-1 text-xs font-semibold transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
           >
-            <RefreshCw size={13} className={(loading || loadingLedger) ? 'animate-spin' : ''} />
-            <span>Refresh Data</span>
+            <RefreshCw size={12} className={(loading || loadingLedger) ? 'animate-spin' : ''} />
+            <span>Refresh</span>
           </button>
+
+          <TableViewToggle
+            view={viewMode === 'QUEUE' ? queueView : ledgerView}
+            onChange={viewMode === 'QUEUE' ? setQueueView : setLedgerView}
+            style={{ marginLeft: 0 }}
+          />
         </div>
       </div>
 
       {/* VIEW MODE 1: CALLING QUEUE */}
       {viewMode === 'QUEUE' && (
         <>
-          {/* KPI Ribbon for Queue */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
-            <div className="bg-surface border border-line rounded-xl px-4 py-3.5 flex items-center gap-3 shadow-xs">
-              <div style={{ background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)' }} className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0">
-                <Phone size={20} />
-              </div>
-              <div className="min-w-0">
-                <div className="text-[11px] text-muted font-semibold uppercase tracking-wide">Due Today (IST)</div>
-                <div className="text-xl font-extrabold text-ink tabular-nums">{kpis.dueToday}</div>
-              </div>
-            </div>
-
-            <div className="bg-surface border border-line rounded-xl px-4 py-3.5 flex items-center gap-3 shadow-xs">
-              <div style={{ background: 'var(--spc-view-danger-bg)', color: 'var(--spc-view-danger)' }} className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0">
-                <Clock size={20} />
-              </div>
-              <div className="min-w-0">
-                <div style={{ color: 'var(--spc-view-danger)' }} className="text-[11px] font-semibold uppercase tracking-wide">Overdue Calls</div>
-                <div style={{ color: 'var(--spc-view-danger)' }} className="text-xl font-extrabold tabular-nums">{kpis.overdue}</div>
-              </div>
-            </div>
-
-            <div className="bg-surface border border-line rounded-xl px-4 py-3.5 flex items-center gap-3 shadow-xs">
-              <div style={{ background: 'var(--spc-view-success-bg)', color: 'var(--spc-view-success)' }} className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0">
-                <CheckCircle2 size={20} />
-              </div>
-              <div className="min-w-0">
-                <div style={{ color: 'var(--spc-view-success)' }} className="text-[11px] font-semibold uppercase tracking-wide">Completed Today</div>
-                <div style={{ color: 'var(--spc-view-success)' }} className="text-xl font-extrabold tabular-nums">{kpis.completedToday}</div>
-              </div>
-            </div>
-
-            <div className="bg-surface border border-line rounded-xl px-4 py-3.5 flex items-center gap-3 shadow-xs">
-              <div style={{ background: 'var(--spc-view-violet-bg)', color: 'var(--spc-view-violet)' }} className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0">
-                <Building2 size={20} />
-              </div>
-              <div className="min-w-0">
-                <div style={{ color: 'var(--spc-view-violet)' }} className="text-[11px] font-semibold uppercase tracking-wide">Total Network</div>
-                <div className="text-xl font-extrabold text-ink tabular-nums">{kpis.total}</div>
-              </div>
-            </div>
-          </div>
-
-          {/* Filter and Search Bar */}
-          <div className="bg-surface px-4 py-3.5 rounded-xl mb-4 border border-line flex justify-between items-center flex-wrap gap-3">
-            <div className="flex items-center gap-2.5 flex-1 min-w-[260px] max-w-[380px]">
+          {/* Compact Search & Filters Bar (Search FIRST) */}
+          <div className="crm-saas-card px-2.5 py-1.5 mb-2 flex justify-between items-center flex-wrap gap-1.5">
+            <div className="flex items-center gap-1.5 flex-1 min-w-[200px] max-w-[320px]">
               <div className="relative w-full">
-                <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
+                <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                 <input
                   type="text"
                   value={searchTerm}
                   onChange={e => setSearchTerm(e.target.value)}
-                  placeholder="Search by Code, Firm, Phone, District, State..."
-                  className="w-full py-2 pr-8 pl-9 bg-canvas border border-line rounded-lg text-ink text-[13px] outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"
+                  placeholder="Search Code, Firm, Phone, District..."
+                  className="w-full py-1 pr-6 pl-7 bg-canvas border border-solid border-line rounded-lg text-ink text-xs outline-none focus:border-accent transition"
                 />
                 {searchTerm && (
                   <button
                     type="button"
                     onClick={() => setSearchTerm('')}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-muted hover:text-ink cursor-pointer p-0.5 flex items-center justify-center"
+                    className="bg-transparent border-0 absolute right-1.5 top-1/2 -translate-y-1/2 text-muted hover:text-ink cursor-pointer p-0.5 flex items-center justify-center"
                     title="Clear search"
                     aria-label="Clear search"
                   >
-                    <X size={14} />
+                    <X size={12} />
                   </button>
                 )}
               </div>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <div className="flex items-center gap-1.5 flex-wrap">
               {/* Status Filter */}
               <select
                 value={statusFilter}
                 onChange={e => setStatusFilter(e.target.value)}
-                style={{
-                  padding: '0.5rem 0.75rem',
-                  background: 'var(--bg-primary)',
-                  border: '1px solid var(--border-light)',
-                  borderRadius: '8px',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.82rem'
-                }}
+                className="px-2 py-1 bg-canvas border border-solid border-line rounded-lg text-ink text-xs outline-none focus:border-accent transition"
               >
-                <option value="DUE_TODAY">📞 Due Today ({kpis.dueToday})</option>
-                <option value="OVERDUE">⚠️ Overdue Calls ({kpis.overdue})</option>
-                <option value="COMPLETED_TODAY">✓ Completed Today ({kpis.completedToday})</option>
-                <option value="ALL">All Network Partners ({kpis.total})</option>
+                <option value="DUE_TODAY">Due Today ({kpis.dueToday})</option>
+                <option value="OVERDUE">Overdue ({kpis.overdue})</option>
+                <option value="COMPLETED_TODAY">Completed ({kpis.completedToday})</option>
+                <option value="ALL">All Network ({kpis.total})</option>
               </select>
 
               {/* Partner Tier */}
               <select
                 value={tierFilter}
                 onChange={e => setTierFilter(e.target.value)}
-                style={{
-                  padding: '0.5rem 0.75rem',
-                  background: 'var(--bg-primary)',
-                  border: '1px solid var(--border-light)',
-                  borderRadius: '8px',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.82rem'
-                }}
+                className="px-2 py-1 bg-canvas border border-solid border-line rounded-lg text-ink text-xs outline-none focus:border-accent transition"
               >
-                <option value="ALL">All Partner Tiers</option>
-                <option value="Distributor">👑 Distributor</option>
-                <option value="Dealer">🏬 Dealer</option>
-                <option value="Sub-Dealer">🤝 Sub-Dealer</option>
+                <option value="ALL">All Tiers</option>
+                <option value="Distributor">Distributor</option>
+                <option value="Dealer">Dealer</option>
+                <option value="Sub-Dealer">Sub-Dealer</option>
               </select>
 
               {/* State Filter */}
               <select
                 value={stateFilter}
                 onChange={e => handleStateChange(e.target.value)}
-                style={{
-                  padding: '0.5rem 0.75rem',
-                  background: stateFilter !== 'ALL' ? 'var(--spc-view-info-bg)' : 'var(--bg-primary)',
-                  border: stateFilter !== 'ALL' ? '1px solid var(--accent-color, #2563eb)' : '1px solid var(--border-light)',
-                  borderRadius: '8px',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.82rem',
-                  fontWeight: stateFilter !== 'ALL' ? 600 : 400
-                }}
+                className={`px-2 py-1 border border-solid rounded-lg text-ink text-xs outline-none focus:border-accent transition ${
+                  stateFilter !== 'ALL' ? 'bg-sky-500/12 border-accent font-semibold' : 'bg-canvas border-line font-normal'
+                }`}
               >
-                <option value="ALL">📍 All States ({availableStates.length})</option>
+                <option value="ALL">All States ({availableStates.length})</option>
                 {availableStates.map(st => (
                   <option key={st} value={st}>{st}</option>
                 ))}
@@ -974,18 +980,12 @@ export default function DailyFollowupQueueTable({
               <select
                 value={districtFilter}
                 onChange={e => setDistrictFilter(e.target.value)}
-                style={{
-                  padding: '0.5rem 0.75rem',
-                  background: districtFilter !== 'ALL' ? 'var(--spc-view-info-bg)' : 'var(--bg-primary)',
-                  border: districtFilter !== 'ALL' ? '1px solid var(--accent-color, #2563eb)' : '1px solid var(--border-light)',
-                  borderRadius: '8px',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.82rem',
-                  fontWeight: districtFilter !== 'ALL' ? 600 : 400
-                }}
+                className={`px-2 py-1 border border-solid rounded-lg text-ink text-xs outline-none focus:border-accent transition ${
+                  districtFilter !== 'ALL' ? 'bg-sky-500/12 border-accent font-semibold' : 'bg-canvas border-line font-normal'
+                }`}
               >
                 <option value="ALL">
-                  🏙️ {stateFilter === 'ALL' ? `All Districts (${availableDistricts.length})` : `All in ${stateFilter} (${availableDistricts.length})`}
+                  {stateFilter === 'ALL' ? `All Districts (${availableDistricts.length})` : `All in ${stateFilter} (${availableDistricts.length})`}
                 </option>
                 {availableDistricts.map(dt => (
                   <option key={dt} value={dt}>{dt}</option>
@@ -996,17 +996,11 @@ export default function DailyFollowupQueueTable({
               <select
                 value={billingTypeFilter}
                 onChange={e => setBillingTypeFilter(e.target.value)}
-                style={{
-                  padding: '0.5rem 0.75rem',
-                  background: billingTypeFilter !== 'ALL' ? 'var(--spc-view-info-bg)' : 'var(--bg-primary)',
-                  border: billingTypeFilter !== 'ALL' ? '1px solid var(--accent-color, #2563eb)' : '1px solid var(--border-light)',
-                  borderRadius: '8px',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.82rem',
-                  fontWeight: billingTypeFilter !== 'ALL' ? 600 : 400
-                }}
+                className={`px-2 py-1 border border-solid rounded-lg text-ink text-xs outline-none focus:border-accent transition ${
+                  billingTypeFilter !== 'ALL' ? 'bg-sky-500/12 border-accent font-semibold' : 'bg-canvas border-line font-normal'
+                }`}
               >
-                <option value="ALL">💳 All Billing Types</option>
+                <option value="ALL">All Billing Types</option>
                 <option value="DIRECT_COMPANY_BILLING">Direct Company Billing</option>
                 <option value="DEALER_BILLED">Dealer Billed</option>
                 <option value="DISTRIBUTOR_BILLED">Distributor Billed</option>
@@ -1017,116 +1011,51 @@ export default function DailyFollowupQueueTable({
                 <button
                   type="button"
                   onClick={handleResetFilters}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.35rem',
-                    padding: '0.5rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-primary)',
-                    color: 'var(--text-secondary)',
-                    fontSize: '0.78rem',
-                    fontWeight: 600,
-                    cursor: 'pointer'
-                  }}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-solid border-line bg-canvas hover:bg-raised text-muted hover:text-ink text-xs font-semibold cursor-pointer transition-colors"
                   title="Reset all filters to default"
                 >
-                  <RefreshCw size={12} /> Reset
+                  <RefreshCw size={11} /> Reset
                 </button>
               )}
             </div>
           </div>
 
           {/* Table with Resizable Columns and Sticky Header */}
-          <div style={{
-            background: 'var(--bg-surface)',
-            borderRadius: '12px',
-            border: '1px solid var(--border-light)',
-            overflow: 'hidden',
-            width: '100%',
-            display: 'flex',
-            flexDirection: 'column'
-          }}>
-            <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 310px)', minHeight: '380px', width: '100%' }}>
-              <table style={{ width: '100%', minWidth: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.84rem' }}>
-                <thead style={{ position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)' }}>
-                  <tr style={{ background: 'var(--bg-surface)', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)' }}>
-                    <th style={{ width: `${columnWidths.code_tier}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                      Code &amp; Tier
-                      <ColumnResizer onMouseDown={e => startResize('code_tier', e)} onDoubleClick={() => resetWidths()} />
-                    </th>
-                    <th style={{ width: `${columnWidths.firm_contact}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                      Firm &amp; Contact
-                      <ColumnResizer onMouseDown={e => startResize('firm_contact', e)} onDoubleClick={() => resetWidths()} />
-                    </th>
-                    <th style={{ width: `${columnWidths.location}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                      Location
-                      <ColumnResizer onMouseDown={e => startResize('location', e)} onDoubleClick={() => resetWidths()} />
-                    </th>
-                    <th style={{ width: `${columnWidths.frequency}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                      Frequency
-                      <ColumnResizer onMouseDown={e => startResize('frequency', e)} onDoubleClick={() => resetWidths()} />
-                    </th>
-                    <th style={{ width: `${columnWidths.due_status}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                      Schedule Due (IST)
-                      <ColumnResizer onMouseDown={e => startResize('due_status', e)} onDoubleClick={() => resetWidths()} />
-                    </th>
-                    <th style={{ width: `${columnWidths.last_interaction}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                      Last Call &amp; Emp
-                      <ColumnResizer onMouseDown={e => startResize('last_interaction', e)} onDoubleClick={() => resetWidths()} />
-                    </th>
-                    <th style={{ width: `${columnWidths.actions}px`, padding: '0.85rem 1rem', textAlign: 'center', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                      Actions
-                      <ColumnResizer onMouseDown={e => startResize('actions', e)} onDoubleClick={() => resetWidths()} />
-                    </th>
-                  </tr>
-                </thead>
+          <div className="crm-saas-card overflow-hidden w-full flex flex-col">
+            <WorkspaceDataTable id="daily_queue_table_widths_v3" label="Order desk queue" view={queueView}
+              columns={[
+                ['code_tier', 'Code & Tier', 145],
+                ['firm_contact', 'Firm & Contact', 210],
+                ['location', 'Location', 120],
+                ['frequency', 'Frequency', 105],
+                ['due_status', 'Schedule Due', 145],
+                ['last_interaction', 'Last Call & Emp', 155],
+                ['actions', 'Actions', 165]
+              ]}>
                 <tbody>
                   {filteredQueue.length === 0 ? (
                     <tr>
-                      <td colSpan="7" style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-                        <div style={{ fontSize: '0.92rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.4rem' }}>
+                      <td colSpan="7" className="p-12 text-center text-muted">
+                        <div className="text-[0.92rem] font-semibold text-ink mb-1.5">
                           No partners in queue matching the current filter.
                         </div>
                         {searchTerm && statusFilter !== 'ALL' && (
-                          <div style={{ marginTop: '0.65rem' }}>
+                          <div className="mt-2.5">
                             <button
                               type="button"
                               onClick={() => setStatusFilter('ALL')}
-                              style={{
-                                padding: '0.45rem 0.9rem',
-                                background: 'var(--channel-action-fill)',
-                                color: '#fff',
-                                border: 'none',
-                                borderRadius: '6px',
-                                fontSize: '0.82rem',
-                                fontWeight: 600,
-                                cursor: 'pointer',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.4rem'
-                              }}
+                              className="px-3.5 py-2 bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] border-0 rounded-md text-[0.82rem] font-semibold cursor-pointer inline-flex items-center gap-1.5 hover:opacity-95 transition tabular-nums"
                             >
                               <Search size={13} /> Search "{searchTerm}" in All Network Partners ({kpis.total})
                             </button>
                           </div>
                         )}
                         {isAnyFilterActive && (
-                          <div style={{ marginTop: '0.5rem' }}>
+                          <div className="mt-2">
                             <button
                               type="button"
                               onClick={handleResetFilters}
-                              style={{
-                                padding: '0.35rem 0.75rem',
-                                background: 'var(--bg-primary)',
-                                color: 'var(--text-secondary)',
-                                border: '1px solid var(--border-light)',
-                                borderRadius: '6px',
-                                fontSize: '0.78rem',
-                                fontWeight: 500,
-                                cursor: 'pointer'
-                              }}
+                              className="px-3 py-1.5 bg-canvas hover:bg-raised text-muted hover:text-ink border border-solid border-line rounded-md text-[0.78rem] font-medium cursor-pointer transition-colors"
                             >
                               Clear All Filters
                             </button>
@@ -1144,36 +1073,26 @@ export default function DailyFollowupQueueTable({
                       const opStatus = resolvePartnerOperationalStatus(p);
 
                       return (
-                        <tr key={item.party_id} style={{ borderBottom: '1px solid var(--border-light)' }}>
-                          <td style={{ padding: '0.85rem 1rem' }}>
-                            <div style={{ fontWeight: 800, color: p?.party_type === 'Distributor' ? 'var(--spc-view-info)' : 'var(--spc-view-success)', fontSize: '0.9rem' }}>
+                        <tr key={item.party_id} className="border-0 border-b border-solid border-line hover:bg-raised/50 transition-colors">
+                          <td className="px-3 py-2">
+                            <div className={`font-extrabold text-[0.84rem] tabular-nums ${p?.party_type === 'Distributor' ? 'text-sky-600 dark:text-sky-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
                               {p?.distributor_code || p?.dealer_code || p?.party_universal_code}
                             </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.25rem', flexWrap: 'wrap' }}>
-                              <span style={{
-                                display: 'inline-block',
-                                fontSize: '0.68rem',
-                                fontWeight: 700,
-                                padding: '0.1rem 0.4rem',
-                                borderRadius: '4px',
-                                background: p?.party_type === 'Distributor' ? 'var(--spc-view-info-bg)' : 'var(--spc-view-success-bg)',
-                                color: p?.party_type === 'Distributor' ? 'var(--spc-view-info)' : 'var(--spc-view-success)'
-                              }}>
+                            <div className="flex items-center gap-1 mt-0.5 flex-wrap">
+                              <span className={`inline-block text-[0.68rem] font-bold px-1.5 py-0.5 rounded ${
+                                p?.party_type === 'Distributor'
+                                  ? 'bg-sky-500/12 text-sky-600 dark:text-sky-400'
+                                  : 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+                              }`}>
                                 {p?.party_type || 'Partner'}
                               </span>
                               <span
                                 style={{
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '0.2rem',
-                                  fontSize: '0.68rem',
-                                  fontWeight: 800,
-                                  padding: '0.1rem 0.45rem',
-                                  borderRadius: '4px',
                                   background: `color-mix(in srgb, ${opStatus.color} 13%, var(--spc-view-surface))`,
                                   color: `color-mix(in srgb, ${opStatus.color} 30%, var(--spc-view-text))`,
-                                  border: `1px solid ${opStatus.border}`
+                                  borderColor: opStatus.border
                                 }}
+                                className="inline-flex items-center gap-0.5 text-[0.68rem] font-extrabold px-1.5 py-0.5 rounded border border-solid"
                                 title={`S08 Operational Status: ${opStatus.label}${opStatus.substage ? ' (' + opStatus.substage + ')' : ''}`}
                               >
                                 {opStatus.label}
@@ -1181,158 +1100,117 @@ export default function DailyFollowupQueueTable({
                             </div>
                           </td>
 
-                          <td style={{ padding: '0.85rem 1rem' }}>
-                            <div style={{ fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.2rem' }}>
+                          <td className="px-3 py-2">
+                            <div className="font-bold text-ink text-[0.84rem] leading-tight mb-0.5">
                               {p?.firm_name}
                             </div>
-                            <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                            <div className="text-[0.74rem] text-muted flex items-center gap-1.5 flex-wrap tabular-nums">
                               <span>{p?.owner_name || p?.contact_person_name_1 || 'Principal'}</span>
                               <span>•</span>
                               <MaskedPhoneDisplay phone={phone} size="sm" />
                             </div>
                           </td>
 
-                          <td style={{ padding: '0.85rem 1rem', fontSize: '0.82rem' }}>
-                            <div style={{ fontWeight: 600 }}>{p?.district_name || 'District'}</div>
-                            <div style={{ color: 'var(--text-secondary)' }}>{p?.state_name || 'State'}</div>
+                          <td className="px-3 py-2 text-[0.8rem]">
+                            <div className="font-semibold text-ink">{p?.district_name || 'District'}</div>
+                            <div className="text-muted text-[0.74rem]">{p?.state_name || 'State'}</div>
                           </td>
 
-                          <td style={{ padding: '0.85rem 1rem', fontSize: '0.8rem' }}>
-                            <div style={{ fontWeight: 700, color: 'var(--spc-view-info)' }}>
+                          <td className="px-3 py-2 text-[0.78rem]">
+                            <div className="font-bold text-sky-600 dark:text-sky-400">
                               {item.frequency_type}
                             </div>
                             {item.preferred_time_slot && item.preferred_time_slot !== 'ANYTIME' && (
-                              <div style={{ color: 'var(--text-secondary)', fontSize: '0.72rem', marginTop: '0.15rem' }}>
+                              <div className="text-muted text-[0.7rem] mt-0.5 tabular-nums">
                                 Slot: {item.preferred_time_slot}
                               </div>
                             )}
                           </td>
 
-                          <td style={{ padding: '0.85rem 1rem' }}>
+                          <td className="px-3 py-2">
                             {isOverdue ? (
-                              <span style={{
-                                display: 'inline-block',
-                                fontSize: '0.72rem',
-                                fontWeight: 800,
-                                padding: '0.2rem 0.55rem',
-                                borderRadius: '4px',
-                                background: 'var(--spc-view-danger-bg)',
-                                color: 'var(--spc-view-danger)'
-                              }}>
-                                ⚠️ Overdue ({item.next_due_date})
+                              <span className="inline-block text-[0.7rem] font-extrabold px-2 py-0.5 rounded bg-red-500/12 text-red-600 dark:text-red-400 tabular-nums">
+                                Overdue ({item.next_due_date})
                               </span>
                             ) : isDueToday ? (
-                              <span style={{
-                                display: 'inline-block',
-                                fontSize: '0.72rem',
-                                fontWeight: 800,
-                                padding: '0.2rem 0.55rem',
-                                borderRadius: '4px',
-                                background: 'var(--spc-view-info-bg)',
-                                color: 'var(--spc-view-info)'
-                              }}>
-                                🟢 Due Today ({item.next_due_date})
+                              <span className="inline-block text-[0.7rem] font-extrabold px-2 py-0.5 rounded bg-sky-500/12 text-sky-600 dark:text-sky-400 tabular-nums">
+                                Due Today ({item.next_due_date})
                               </span>
                             ) : (
-                              <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                              <span className="text-[0.76rem] text-muted tabular-nums">
                                 Upcoming: {item.next_due_date}
                               </span>
                             )}
                           </td>
 
                           {/* Last Interaction & Caller Column */}
-                          <td style={{ padding: '0.85rem 1rem', fontSize: '0.8rem' }}>
+                          <td className="px-3 py-2 text-[0.78rem]">
                             {latestCall ? (
                               <div>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginBottom: '0.25rem', flexWrap: 'wrap' }}>
+                                <div className="flex items-center gap-1 mb-0.5 flex-wrap">
                                   {latestCall.call_status === 'ORDER_PLACED' && (
-                                    <span style={{ fontSize: '0.72rem', fontWeight: 800, padding: '0.15rem 0.45rem', borderRadius: '4px', background: 'var(--spc-view-success-bg)', color: 'var(--spc-view-success)', border: '1px solid var(--spc-view-success-border)' }}>
-                                      📦 Order Placed
+                                    <span className="text-[0.68rem] font-extrabold px-1.5 py-0.5 rounded bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border border-solid border-emerald-500/30">
+                                      Order Placed
                                     </span>
                                   )}
                                   {latestCall.call_status === 'NO_ORDER' && (
-                                    <span style={{ fontSize: '0.72rem', fontWeight: 800, padding: '0.15rem 0.45rem', borderRadius: '4px', background: 'var(--spc-view-raised)', color: 'var(--spc-view-muted)', border: '1px solid var(--spc-view-border)' }}>
-                                      ❌ Stock Full / No Order
+                                    <span className="text-[0.68rem] font-extrabold px-1.5 py-0.5 rounded bg-raised text-muted border border-solid border-line">
+                                      Stock Full / No Order
                                     </span>
                                   )}
                                   {latestCall.call_status === 'RESCHEDULED' && (
-                                    <span style={{ fontSize: '0.72rem', fontWeight: 800, padding: '0.15rem 0.45rem', borderRadius: '4px', background: 'var(--spc-view-warning-bg)', color: 'var(--spc-view-warning)', border: '1px solid var(--spc-view-warning-border)' }}>
-                                      ⏰ Callback Later
+                                    <span className="text-[0.68rem] font-extrabold px-1.5 py-0.5 rounded bg-amber-500/12 text-amber-600 dark:text-amber-400 border border-solid border-amber-500/30">
+                                      Callback Later
                                     </span>
                                   )}
                                   {latestCall.call_status === 'UNREACHABLE' && (
-                                    <span style={{ fontSize: '0.72rem', fontWeight: 800, padding: '0.15rem 0.45rem', borderRadius: '4px', background: 'var(--spc-view-danger-bg)', color: 'var(--spc-view-danger)', border: '1px solid var(--spc-view-danger-border)' }}>
-                                      📵 Ringing / Unreachable
+                                    <span className="text-[0.68rem] font-extrabold px-1.5 py-0.5 rounded bg-red-500/12 text-red-600 dark:text-red-400 border border-solid border-red-500/30">
+                                      Ringing / Unreachable
                                     </span>
                                   )}
                                   {latestCall.generated_order_no && (
-                                    <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--spc-view-info)' }}>
+                                    <span className="text-[0.68rem] font-bold text-sky-600 dark:text-sky-400 tabular-nums">
                                       #{latestCall.generated_order_no}
                                     </span>
                                   )}
                                 </div>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--text-secondary)', fontSize: '0.74rem' }}>
-                                  <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-                                    👤 {latestCall.assigned_caller_name || 'Agent'}
+                                <div className="flex items-center gap-1 text-muted text-[0.71rem] tabular-nums flex-wrap">
+                                  <span className="font-semibold text-ink">
+                                    {latestCall.assigned_caller_name || 'Agent'}
                                   </span>
                                   <span>•</span>
-                                  <span>🕒 {formatISTDateTime(latestCall.created_at)}</span>
+                                  <span>{formatISTDateTime(latestCall.created_at)}</span>
                                 </div>
                                 {latestCall.notes && (
-                                  <div style={{ fontSize: '0.72rem', color: 'var(--spc-view-muted)', marginTop: '0.2rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '210px' }} title={latestCall.notes}>
-                                    📝 {latestCall.notes}
+                                  <div className="text-[0.7rem] text-muted mt-0.5 truncate max-w-[140px]" title={latestCall.notes}>
+                                    {latestCall.notes}
                                   </div>
                                 )}
                               </div>
                             ) : (
-                              <div style={{ color: 'var(--spc-view-muted)', fontSize: '0.76rem', fontStyle: 'italic' }}>
+                              <div className="text-muted text-[0.74rem] italic">
                                 — Never Contacted —
                               </div>
                             )}
                           </td>
 
                           {/* Dial & Actions Column */}
-                          <td style={{ padding: '0.85rem 1rem', textAlign: 'center' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem' }}>
+                          <td className="px-2.5 py-2 text-center">
+                            <div className="flex items-center justify-center gap-1">
                               <button
                                 type="button"
                                 onClick={() => openCallModal(item, 'ORDER_PLACED')}
                                 disabled={loadingProducts}
-                                style={{
-                                  padding: '0.42rem 0.8rem',
-                                  background: 'var(--spc-view-success-fill)',
-                                  border: 'none',
-                                  color: '#fff',
-                                  borderRadius: '6px',
-                                  fontSize: '0.78rem',
-                                  fontWeight: 700,
-                                  cursor: 'pointer',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '0.35rem',
-                                  whiteSpace: 'nowrap'
-                                }}
+                                className="px-2.5 py-1 bg-[var(--spc-view-success-fill)] hover:opacity-95 border-0 text-white rounded-md text-xs font-bold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap shrink-0 disabled:opacity-60 disabled:cursor-not-allowed transition"
                               >
-                                <Package size={13} />
+                                <Package size={12} />
                                 Order Punch
                               </button>
 
                               <button
                                 type="button"
                                 onClick={() => openHistoryDrawer(item)}
-                                style={{
-                                  padding: '0.4rem 0.6rem',
-                                  background: 'var(--bg-primary)',
-                                  border: '1px solid var(--border-light)',
-                                  color: 'var(--text-primary)',
-                                  borderRadius: '6px',
-                                  fontSize: '0.74rem',
-                                  fontWeight: 700,
-                                  cursor: 'pointer',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '0.25rem'
-                                }}
+                                className="px-2 py-1 bg-canvas hover:bg-raised border border-solid border-line text-ink rounded-md text-xs font-bold cursor-pointer inline-flex items-center gap-1 tabular-nums shrink-0 whitespace-nowrap transition-colors"
                                 title="View historical call log"
                               >
                                 <History size={12} />
@@ -1345,8 +1223,7 @@ export default function DailyFollowupQueueTable({
                     })
                   )}
                 </tbody>
-              </table>
-            </div>
+            </WorkspaceDataTable>
 
             {/* Standard Table Pagination for Queue */}
             <StandardTablePagination
@@ -1364,86 +1241,33 @@ export default function DailyFollowupQueueTable({
       {/* VIEW MODE 2: TODAY'S CALL LOG LEDGER */}
       {viewMode === 'LEDGER' && (
         <>
-          {/* Summary Metric Cards for Today's Calls */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
-            gap: '0.75rem',
-            marginBottom: '1rem'
-          }}>
-            <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '10px', padding: '0.85rem 1rem' }}>
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase' }}>
-                {ledgerDatePreset === 'today' ? "Today's Total Calls" : "Total Calls Recorded"}
-              </div>
-              <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '0.2rem' }}>{ledgerMetrics.totalCalls}</div>
-            </div>
-
-            <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--spc-view-success-border)', borderRadius: '10px', padding: '0.85rem 1rem' }}>
-              <div style={{ fontSize: '0.72rem', color: 'var(--spc-view-success)', fontWeight: 600, textTransform: 'uppercase' }}>Orders Placed</div>
-              <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--spc-view-success)', marginTop: '0.2rem' }}>
-                {ledgerMetrics.orderCount}
-                <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginLeft: '0.4rem' }}>
-                  (₹{ledgerMetrics.totalValue.toLocaleString('en-IN')})
-                </span>
-              </div>
-            </div>
-
-            <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '10px', padding: '0.85rem 1rem' }}>
-              <div style={{ fontSize: '0.72rem', color: 'var(--spc-view-muted)', fontWeight: 600, textTransform: 'uppercase' }}>Stock Full / No Order</div>
-              <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--spc-view-muted)', marginTop: '0.2rem' }}>{ledgerMetrics.noOrders}</div>
-            </div>
-
-            <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '10px', padding: '0.85rem 1rem' }}>
-              <div style={{ fontSize: '0.72rem', color: 'var(--spc-view-warning)', fontWeight: 600, textTransform: 'uppercase' }}>Callbacks Scheduled</div>
-              <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--spc-view-warning)', marginTop: '0.2rem' }}>{ledgerMetrics.callbacks}</div>
-            </div>
-
-            <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-light)', borderRadius: '10px', padding: '0.85rem 1rem' }}>
-              <div style={{ fontSize: '0.72rem', color: 'var(--spc-view-danger)', fontWeight: 600, textTransform: 'uppercase' }}>Ringing / Unreachable</div>
-              <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--spc-view-danger)', marginTop: '0.2rem' }}>{ledgerMetrics.unreachable}</div>
-            </div>
-
-            <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--spc-view-info-border)', borderRadius: '10px', padding: '0.85rem 1rem' }}>
-              <div style={{ fontSize: '0.72rem', color: 'var(--spc-view-info)', fontWeight: 600, textTransform: 'uppercase' }}>Conversion Rate</div>
-              <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--spc-view-info)', marginTop: '0.2rem' }}>{ledgerMetrics.conversionRate}%</div>
-            </div>
-          </div>
-
-          {/* Ledger Search & Filter */}
-          <div style={{
-            background: 'var(--bg-surface)',
-            padding: '0.85rem 1rem',
-            borderRadius: '10px',
-            marginBottom: '1rem',
-            border: '1px solid var(--border-light)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '0.75rem'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flex: '1 1 300px', maxWidth: '420px' }}>
-              <div style={{ position: 'relative', width: '100%' }}>
-                <Search size={15} style={{ position: 'absolute', left: '10px', top: '10px', color: 'var(--text-secondary)' }} />
+          {/* Compact Ledger Search & Filter Bar (Search FIRST; Export, Refresh & ViewToggle live in Bar 2) */}
+          <div className="crm-saas-card px-2.5 py-1.5 mb-2 flex justify-between items-center flex-wrap gap-2">
+            <div className="flex items-center gap-2 flex-1 min-w-[200px] max-w-[380px]">
+              <div className="relative w-full">
+                <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                 <input
                   type="text"
                   value={ledgerSearch}
                   onChange={e => { setLedgerSearch(e.target.value); setLedgerPage(1); }}
                   placeholder="Filter by Partner, Calling Employee, Order #..."
-                  style={{
-                    width: '100%',
-                    padding: '0.5rem 0.65rem 0.5rem 2.2rem',
-                    background: 'var(--bg-primary)',
-                    border: '1px solid var(--border-light)',
-                    borderRadius: '8px',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.84rem'
-                  }}
+                  className="w-full py-1 pr-6 pl-7 bg-canvas border border-solid border-line rounded-lg text-ink text-xs outline-none focus:border-accent transition"
                 />
+                {ledgerSearch && (
+                  <button
+                    type="button"
+                    onClick={() => { setLedgerSearch(''); setLedgerPage(1); }}
+                    className="bg-transparent border-0 absolute right-1.5 top-1/2 -translate-y-1/2 text-muted hover:text-ink cursor-pointer p-0.5 flex items-center justify-center"
+                    title="Clear search"
+                    aria-label="Clear search"
+                  >
+                    <X size={12} />
+                  </button>
+                )}
               </div>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+            <div className="flex items-center gap-1.5 flex-wrap">
               {/* Quick Date Presets */}
               <DateRangePicker
                 preset={ledgerDatePreset}
@@ -1458,129 +1282,32 @@ export default function DailyFollowupQueueTable({
               <select
                 value={ledgerOutcomeFilter}
                 onChange={e => { setLedgerOutcomeFilter(e.target.value); setLedgerPage(1); }}
-                style={{
-                  padding: '0.5rem 0.75rem',
-                  background: 'var(--bg-primary)',
-                  border: '1px solid var(--border-light)',
-                  borderRadius: '8px',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.82rem'
-                }}
+                className="px-2 py-1 bg-canvas border border-solid border-line rounded-lg text-ink text-xs outline-none focus:border-accent transition"
               >
                 <option value="ALL">All Outcomes ({todayLedger.length})</option>
-                <option value="ORDER_PLACED">📦 Order Placed ({ledgerMetrics.orderCount})</option>
-                <option value="NO_ORDER">❌ Stock Full / No Order ({ledgerMetrics.noOrders})</option>
-                <option value="RESCHEDULED">⏰ Callback Later ({ledgerMetrics.callbacks})</option>
-                <option value="UNREACHABLE">📵 Ringing / Unreachable ({ledgerMetrics.unreachable})</option>
+                <option value="ORDER_PLACED">Order Placed ({ledgerMetrics.orderCount})</option>
+                <option value="NO_ORDER">Stock Full / No Order ({ledgerMetrics.noOrders})</option>
+                <option value="RESCHEDULED">Callback Later ({ledgerMetrics.callbacks})</option>
+                <option value="UNREACHABLE">Ringing / Unreachable ({ledgerMetrics.unreachable})</option>
               </select>
-
-              {/* Export to Excel Button */}
-              <button
-                type="button"
-                onClick={exportLedgerToExcel}
-                disabled={exportingExcel || filteredLedger.length === 0}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.45rem',
-                  padding: '0.5rem 0.9rem',
-                  background: 'var(--spc-view-success-fill)',
-                  border: 'none',
-                  borderRadius: '8px',
-                  color: '#ffffff',
-                  fontSize: '0.82rem',
-                  fontWeight: 700,
-                  cursor: (exportingExcel || filteredLedger.length === 0) ? 'not-allowed' : 'pointer',
-                  opacity: (exportingExcel || filteredLedger.length === 0) ? 0.6 : 1,
-                  boxShadow: '0 2px 4px rgba(16,185,129,0.2)',
-                  whiteSpace: 'nowrap'
-                }}
-                title="Export filtered call log ledger to Excel (.xlsx)"
-              >
-                {exportingExcel ? (
-                  <>
-                    <RefreshCw size={14} className="animate-spin" />
-                    <span>Exporting...</span>
-                  </>
-                ) : (
-                  <>
-                    <FileSpreadsheet size={14} />
-                    <span>Export Excel</span>
-                  </>
-                )}
-              </button>
-
-              {/* Refresh Ledger Button */}
-              <button
-                type="button"
-                onClick={() => loadLedger()}
-                disabled={loadingLedger}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  padding: '0.5rem 0.75rem',
-                  background: 'var(--bg-primary)',
-                  border: '1px solid var(--border-light)',
-                  borderRadius: '8px',
-                  color: 'var(--text-secondary)',
-                  fontSize: '0.82rem',
-                  fontWeight: 600,
-                  cursor: loadingLedger ? 'not-allowed' : 'pointer',
-                  whiteSpace: 'nowrap'
-                }}
-                title="Refresh ledger records"
-              >
-                <RefreshCw size={13} className={loadingLedger ? 'animate-spin' : ''} />
-                <span>Refresh</span>
-              </button>
             </div>
           </div>
 
           {/* Ledger Table with Sticky Header */}
-          <div style={{
-            background: 'var(--bg-surface)',
-            borderRadius: '12px',
-            border: '1px solid var(--border-light)',
-            overflow: 'hidden',
-            width: '100%',
-            display: 'flex',
-            flexDirection: 'column'
-          }}>
-            <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 310px)', minHeight: '380px', width: '100%' }}>
-              <table style={{ width: '100%', minWidth: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.84rem' }}>
-                <thead style={{ position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)' }}>
-                  <tr style={{ background: 'var(--bg-surface)', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)' }}>
-                    <th style={{ width: `${ledgerWidths.call_time}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                      Call Time (IST)
-                      <ColumnResizer onMouseDown={e => startLedgerResize('call_time', e)} onDoubleClick={() => resetLedgerWidths()} />
-                    </th>
-                    <th style={{ width: `${ledgerWidths.partner}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                      Channel Partner
-                      <ColumnResizer onMouseDown={e => startLedgerResize('partner', e)} onDoubleClick={() => resetLedgerWidths()} />
-                    </th>
-                    <th style={{ width: `${ledgerWidths.caller}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                      Calling Emp
-                      <ColumnResizer onMouseDown={e => startLedgerResize('caller', e)} onDoubleClick={() => resetLedgerWidths()} />
-                    </th>
-                    <th style={{ width: `${ledgerWidths.outcome}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                      Call Outcome
-                      <ColumnResizer onMouseDown={e => startLedgerResize('outcome', e)} onDoubleClick={() => resetLedgerWidths()} />
-                    </th>
-                    <th style={{ width: `${ledgerWidths.details}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                      Details / Order Punch
-                      <ColumnResizer onMouseDown={e => startLedgerResize('details', e)} onDoubleClick={() => resetLedgerWidths()} />
-                    </th>
-                    <th style={{ width: `${ledgerWidths.notes}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                      Conversation Notes
-                      <ColumnResizer onMouseDown={e => startLedgerResize('notes', e)} onDoubleClick={() => resetLedgerWidths()} />
-                    </th>
-                  </tr>
-                </thead>
+          <div className="crm-saas-card overflow-hidden w-full flex flex-col">
+            <WorkspaceDataTable id="daily_ledger_table_widths_v1" label="Call ledger" view={ledgerView}
+              columns={[
+                ['call_time', 'Call Time (IST)', 180],
+                ['partner', 'Channel Partner', 250],
+                ['caller', 'Calling Emp', 160],
+                ['outcome', 'Call Outcome', 180],
+                ['details', 'Details / Order Punch', 240],
+                ['notes', 'Conversation Notes', 260]
+              ]}>
                 <tbody>
                   {filteredLedger.length === 0 ? (
                     <tr>
-                      <td colSpan="6" style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                      <td colSpan="6" className="p-12 text-center text-muted">
                         {loadingLedger ? 'Loading call records...' : 'No calls recorded matching current filter and date range.'}
                       </td>
                     </tr>
@@ -1588,74 +1315,74 @@ export default function DailyFollowupQueueTable({
                     paginatedLedger.map(log => {
                       const p = log.party;
                       return (
-                        <tr key={log.id} style={{ borderBottom: '1px solid var(--border-light)' }}>
-                          <td style={{ padding: '0.85rem 1rem', whiteSpace: 'nowrap', fontWeight: 600, color: 'var(--text-secondary)', fontSize: '0.8rem' }}>
+                        <tr key={log.id} className="border-0 border-b border-solid border-line hover:bg-raised/50 transition-colors">
+                          <td className="px-3 py-2 whitespace-nowrap font-semibold text-muted text-[0.78rem] tabular-nums">
                             🕒 {formatISTDateTime(log.created_at)}
                           </td>
 
-                          <td style={{ padding: '0.85rem 1rem' }}>
-                            <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
+                          <td className="px-3 py-2">
+                            <div className="font-bold text-ink text-[0.84rem]">
                               {p?.firm_name || 'Partner ID: ' + log.party_id.slice(0, 8)}
                             </div>
-                            <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
+                            <div className="text-[0.72rem] text-muted">
                               {p?.owner_name} • {p?.district_name}
                             </div>
                           </td>
 
-                          <td style={{ padding: '0.85rem 1rem' }}>
-                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.82rem' }}>
-                              <User size={13} style={{ color: 'var(--spc-view-info)' }} />
+                          <td className="px-3 py-2">
+                            <div className="inline-flex items-center gap-1.5 font-bold text-ink text-[0.8rem]">
+                              <User size={13} className="text-sky-600 dark:text-sky-400 shrink-0" />
                               {log.assigned_caller_name || 'Agent'}
                             </div>
                           </td>
 
-                          <td style={{ padding: '0.85rem 1rem' }}>
+                          <td className="px-3 py-2">
                             {log.call_status === 'ORDER_PLACED' && (
-                              <span style={{ fontSize: '0.72rem', fontWeight: 800, padding: '0.2rem 0.55rem', borderRadius: '4px', background: 'var(--spc-view-success-bg)', color: 'var(--spc-view-success)', border: '1px solid var(--spc-view-success-border)' }}>
+                              <span className="text-[0.7rem] font-extrabold px-2 py-0.5 rounded bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border border-solid border-emerald-500/30">
                                 📦 Order Placed
                               </span>
                             )}
                             {log.call_status === 'NO_ORDER' && (
-                              <span style={{ fontSize: '0.72rem', fontWeight: 800, padding: '0.2rem 0.55rem', borderRadius: '4px', background: 'var(--spc-view-raised)', color: 'var(--spc-view-muted)', border: '1px solid var(--spc-view-border)' }}>
+                              <span className="text-[0.7rem] font-extrabold px-2 py-0.5 rounded bg-raised text-muted border border-solid border-line">
                                 ❌ Stock Full / No Order
                               </span>
                             )}
                             {log.call_status === 'RESCHEDULED' && (
-                              <span style={{ fontSize: '0.72rem', fontWeight: 800, padding: '0.2rem 0.55rem', borderRadius: '4px', background: 'var(--spc-view-warning-bg)', color: 'var(--spc-view-warning)', border: '1px solid var(--spc-view-warning-border)' }}>
+                              <span className="text-[0.7rem] font-extrabold px-2 py-0.5 rounded bg-amber-500/12 text-amber-600 dark:text-amber-400 border border-solid border-amber-500/30">
                                 ⏰ Callback Later
                               </span>
                             )}
                             {log.call_status === 'UNREACHABLE' && (
-                              <span style={{ fontSize: '0.72rem', fontWeight: 800, padding: '0.2rem 0.55rem', borderRadius: '4px', background: 'var(--spc-view-danger-bg)', color: 'var(--spc-view-danger)', border: '1px solid var(--spc-view-danger-border)' }}>
+                              <span className="text-[0.7rem] font-extrabold px-2 py-0.5 rounded bg-red-500/12 text-red-600 dark:text-red-400 border border-solid border-red-500/30">
                                 📵 Ringing / Unreachable
                               </span>
                             )}
                           </td>
 
-                          <td style={{ padding: '0.85rem 1rem', fontSize: '0.8rem' }}>
+                          <td className="px-3 py-2 text-[0.78rem]">
                             {log.is_order_placed ? (
                               <div>
-                                <span style={{ fontWeight: 800, color: 'var(--spc-view-info)' }}>#{log.generated_order_no}</span>
+                                <span className="font-extrabold text-sky-600 dark:text-sky-400 tabular-nums">#{log.generated_order_no}</span>
                                 {Array.isArray(log.order_line_items) && log.order_line_items.length > 0 && (
-                                  <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
+                                  <div className="text-[0.72rem] text-muted mt-0.5 tabular-nums">
                                     {log.order_line_items.map(it => `${it.product} (x${it.qty})`).join(', ')}
                                   </div>
                                 )}
                               </div>
                             ) : log.no_order_reason ? (
-                              <div style={{ color: 'var(--text-secondary)' }}>
+                              <div className="text-muted">
                                 {log.no_order_reason}
                               </div>
                             ) : log.rescheduled_time ? (
-                              <div style={{ color: 'var(--spc-view-warning)', fontWeight: 600 }}>
+                              <div className="text-amber-600 dark:text-amber-400 font-semibold tabular-nums">
                                 Callback at: {formatRescheduledDisplay(log.rescheduled_time)}
                               </div>
                             ) : (
-                              <span style={{ color: 'var(--spc-view-muted)' }}>—</span>
+                              <span className="text-muted">—</span>
                             )}
                           </td>
 
-                          <td style={{ padding: '0.85rem 1rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                          <td className="px-3 py-2 text-[0.78rem] text-muted">
                             {log.notes || '—'}
                           </td>
                         </tr>
@@ -1663,8 +1390,7 @@ export default function DailyFollowupQueueTable({
                     })
                   )}
                 </tbody>
-              </table>
-            </div>
+            </WorkspaceDataTable>
 
             {/* Standard Table Pagination for Ledger */}
             <StandardTablePagination
@@ -1681,46 +1407,17 @@ export default function DailyFollowupQueueTable({
 
       {/* MODAL 1: CALL LOG & ORDER PUNCH MODAL */}
       {selectedParty && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'rgba(0,0,0,0.7)',
-          backdropFilter: 'blur(4px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 9999,
-          padding: '1rem'
-        }}>
-          <div style={{
-            '--text-secondary': 'color-mix(in srgb, var(--spc-view-muted) 75%, var(--spc-view-text))',
-            background: 'var(--bg-surface)',
-            border: '1px solid var(--border-light)',
-            borderRadius: '16px',
-            width: '95vw',
-            maxWidth: '960px',
-            maxHeight: '92vh',
-            display: 'flex',
-            flexDirection: 'column',
-            boxShadow: '0 25px 60px rgba(0,0,0,0.6)',
-            overflow: 'hidden'
-          }}>
-            <div style={{
-              padding: '1.2rem 1.5rem',
-              borderBottom: '1px solid var(--border-light)',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              background: 'linear-gradient(135deg, var(--spc-view-success-bg) 0%, transparent 100%)'
-            }}>
+        <div className="crm-saas-modal-backdrop z-[9999]">
+          <div className="crm-saas-modal w-[95vw] max-w-[960px] max-h-[92vh] flex flex-col overflow-hidden">
+            <div className="px-6 py-5 border-0 border-b border-solid border-line flex justify-between items-center bg-gradient-to-br from-emerald-500/12 to-transparent">
               <div>
-                <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                <h3 className="m-0 text-[1.15rem] font-extrabold text-ink">
                   Record Order Follow-up Call
                 </h3>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.2rem', display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                <div className="text-[0.78rem] text-muted mt-1 flex items-center gap-2 flex-wrap tabular-nums">
                   <span>{selectedParty.party?.firm_name} • {selectedParty.party?.owner_name} ({selectedParty.party?.primary_mobile})</span>
                   {selectedParty.party?.our_company && (
-                    <span style={{ fontSize: '0.7rem', fontWeight: 700, padding: '1px 6px', borderRadius: '4px', background: 'var(--spc-view-info-bg)', color: 'var(--spc-view-info)', border: '1px solid var(--spc-view-info-border)' }}>
+                    <span className="text-[0.7rem] font-bold px-1.5 py-0.5 rounded bg-sky-500/12 text-sky-600 dark:text-sky-400 border border-solid border-sky-500/30">
                       Branch: {selectedParty.party?.our_company}
                     </span>
                   )}
@@ -1729,42 +1426,32 @@ export default function DailyFollowupQueueTable({
               <button
                 type="button"
                 onClick={() => setSelectedParty(null)}
-                style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', fontSize: '1.2rem' }}
+                className="bg-transparent border-0 text-muted hover:text-ink cursor-pointer text-[1.2rem] p-1 rounded-lg hover:bg-raised transition-colors"
               >
                 ✕
               </button>
             </div>
 
-            <form onSubmit={handleSubmitCall} style={{ padding: '1.5rem', overflowY: 'auto' }}>
+            <form onSubmit={handleSubmitCall} className="p-6 overflow-y-auto">
               {/* Caller Identity Bar */}
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '0.5rem 0.85rem',
-                background: 'var(--spc-view-info-bg)',
-                border: '1px solid var(--spc-view-info-border)',
-                borderRadius: '8px',
-                marginBottom: '1.2rem',
-                fontSize: '0.78rem'
-              }}>
-                <span style={{ color: 'var(--text-secondary)' }}>Calling Executive:</span>
-                <span style={{ fontWeight: 700, color: 'var(--spc-view-info)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+              <div className="flex items-center justify-between px-3.5 py-2 bg-sky-500/10 border border-solid border-sky-500/25 rounded-lg mb-5 text-[0.78rem]">
+                <span className="text-muted">Calling Executive:</span>
+                <span className="font-bold text-sky-600 dark:text-sky-400 flex items-center gap-1.5">
                   <User size={13} /> {userName || 'Admin'}
                 </span>
               </div>
 
               {/* Outcome Selector */}
-              <div style={{ marginBottom: '1.25rem' }}>
-                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.4rem' }}>
+              <div className="mb-5">
+                <label className="block text-[0.82rem] font-bold text-muted mb-1.5">
                   Call Outcome / Disposition *
                 </label>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '0.65rem' }}>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(175px,1fr))] gap-2.5">
                   {[
-                    { id: 'ORDER_PLACED', label: '📦 Order Placed', color: '#10b981' },
-                    { id: 'NO_ORDER', label: '❌ Stock Full / No Order', color: '#94a3b8' },
-                    { id: 'RESCHEDULED', label: '⏰ Callback Later', color: '#f59e0b' },
-                    { id: 'UNREACHABLE', label: '📵 Ringing / Unreachable', color: '#ef4444' }
+                    { id: 'ORDER_PLACED', label: '📦 Order Placed', activeCls: 'border-2 border-emerald-500 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300' },
+                    { id: 'NO_ORDER', label: '❌ Stock Full / No Order', activeCls: 'border-2 border-slate-400 bg-slate-500/12 text-ink' },
+                    { id: 'RESCHEDULED', label: '⏰ Callback Later', activeCls: 'border-2 border-amber-500 bg-amber-500/12 text-amber-700 dark:text-amber-300' },
+                    { id: 'UNREACHABLE', label: '📵 Ringing / Unreachable', activeCls: 'border-2 border-red-500 bg-red-500/12 text-red-700 dark:text-red-300' }
                   ].map(opt => {
                     const isSelected = callOutcome === opt.id;
                     return (
@@ -1772,18 +1459,11 @@ export default function DailyFollowupQueueTable({
                         key={opt.id}
                         type="button"
                         onClick={() => setCallOutcome(opt.id)}
-                        style={{
-                          padding: '0.65rem 0.75rem',
-                          borderRadius: '8px',
-                          border: isSelected ? `2px solid ${opt.color}` : '1px solid var(--border-light)',
-                          background: isSelected ? `color-mix(in srgb, ${opt.color} 13%, var(--spc-view-surface))` : 'var(--bg-primary)',
-                          color: isSelected ? `color-mix(in srgb, ${opt.color} 30%, var(--spc-view-text))` : 'var(--text-secondary)',
-                          fontWeight: 700,
-                          fontSize: '0.8rem',
-                          cursor: 'pointer',
-                          textAlign: 'center',
-                          transition: 'all 0.15s ease'
-                        }}
+                        className={`px-3 py-2.5 rounded-lg border-solid font-bold text-[0.8rem] cursor-pointer text-center transition ${
+                          isSelected
+                            ? opt.activeCls
+                            : 'border border-line bg-canvas hover:bg-raised text-muted hover:text-ink'
+                        }`}
                       >
                         {opt.label}
                       </button>
@@ -1794,35 +1474,18 @@ export default function DailyFollowupQueueTable({
 
               {/* DISPOSITION 1: ORDER PLACED */}
               {callOutcome === 'ORDER_PLACED' && (
-                <div style={{
-                  background: 'var(--spc-view-success-bg)',
-                  border: '1px solid var(--spc-view-success-border)',
-                  borderRadius: '10px',
-                  padding: '1rem',
-                  marginBottom: '1.25rem'
-                }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                      <div style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--spc-view-success)', letterSpacing: '0.02em' }}>
+                <div className="bg-emerald-500/10 border border-solid border-emerald-500/30 rounded-[10px] p-4 mb-5">
+                  <div className="flex justify-between items-center mb-3.5 flex-wrap gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <div className="text-[0.88rem] font-extrabold text-emerald-600 dark:text-emerald-400 tracking-wide">
                         PUNCH SALES ORDER ITEMS
                       </div>
                       {availableProducts.length > 0 ? (
-                        <span style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.25rem',
-                          fontSize: '0.7rem',
-                          fontWeight: 700,
-                          padding: '0.2rem 0.55rem',
-                          borderRadius: '6px',
-                          background: 'var(--spc-view-success-bg)',
-                          color: 'var(--spc-view-success)',
-                          border: '1px solid var(--spc-view-success-border)'
-                        }}>
+                        <span className="inline-flex items-center gap-1 text-[0.7rem] font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-solid border-emerald-500/30 tabular-nums">
                           <Sparkles size={12} /> Auto-synced with Settings ({availableProducts.length} Products{selectedParty?.party?.our_company ? ` • ${selectedParty.party.our_company}` : ''})
                         </span>
                       ) : (
-                        <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
+                        <span className="text-[0.7rem] text-muted">
                           (Default Catalog)
                         </span>
                       )}
@@ -1830,57 +1493,29 @@ export default function DailyFollowupQueueTable({
                     <button
                       type="button"
                       onClick={handleAddItem}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.35rem',
-                        padding: '0.35rem 0.8rem',
-                        background: 'var(--spc-view-success-bg)',
-                        border: '1px solid var(--spc-view-success-border)',
-                        color: 'var(--spc-view-success)',
-                        borderRadius: '6px',
-                        fontSize: '0.78rem',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        transition: 'all 0.15s ease'
-                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 border border-solid border-emerald-500/40 text-emerald-700 dark:text-emerald-300 rounded-md text-[0.78rem] font-bold cursor-pointer transition"
                     >
                       <Plus size={14} /> Add Line Item
                     </button>
                   </div>
 
                   {/* Column Headers */}
-                  <div style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'minmax(280px, 1fr) 90px 125px 120px 36px',
-                    gap: '0.65rem',
-                    padding: '0 0.35rem 0.4rem 0.35rem',
-                    fontSize: '0.72rem',
-                    fontWeight: 700,
-                    color: 'var(--text-secondary)',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.03em'
-                  }}>
+                  <div className="grid grid-cols-[minmax(280px,1fr)_90px_125px_120px_36px] gap-2.5 px-1.5 pb-1.5 text-[0.72rem] font-bold text-muted uppercase tracking-wide">
                     <div>Product / Model (Search by name or SKU)</div>
-                    <div style={{ textAlign: 'center' }}>Qty</div>
-                    <div style={{ textAlign: 'right' }}>Rate (₹)</div>
-                    <div style={{ textAlign: 'right' }}>Subtotal</div>
-                    <div></div>
+                    <div className="text-center">Qty</div>
+                    <div className="text-right">Rate (₹)</div>
+                    <div className="text-right">Subtotal</div>
+                    <div />
                   </div>
 
                   {/* Order Line Items */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                  <div className="flex flex-col gap-2.5">
                     {orderItems.map((item, idx) => {
                       const itemSubtotal = (Number(item.qty) || 0) * (Number(item.rate) || 0);
                       return (
                         <div
                           key={idx}
-                          style={{
-                            display: 'grid',
-                            gridTemplateColumns: 'minmax(280px, 1fr) 90px 125px 120px 36px',
-                            gap: '0.65rem',
-                            alignItems: 'center'
-                          }}
+                          className="grid grid-cols-[minmax(280px,1fr)_90px_125px_120px_36px] gap-2.5 items-center"
                         >
                           <SearchableProductSelect
                             products={availableProducts.length > 0 ? availableProducts : PRODUCT_GROUPS}
@@ -1897,18 +1532,7 @@ export default function DailyFollowupQueueTable({
                             placeholder="Qty"
                             value={item.qty}
                             onChange={e => handleItemChange(idx, 'qty', e.target.value)}
-                            style={{
-                              padding: '0.52rem 0.65rem',
-                              background: 'var(--bg-primary)',
-                              border: '1px solid var(--border-light)',
-                              borderRadius: '8px',
-                              color: 'var(--text-primary)',
-                              fontSize: '0.82rem',
-                              fontWeight: 600,
-                              textAlign: 'center',
-                              boxSizing: 'border-box',
-                              width: '100%'
-                            }}
+                            className="px-2.5 py-2 bg-canvas border border-solid border-line rounded-lg text-ink text-[0.82rem] font-semibold text-center box-border w-full tabular-nums outline-none focus:border-accent transition"
                           />
 
                           <input
@@ -1917,30 +1541,10 @@ export default function DailyFollowupQueueTable({
                             placeholder="Rate ₹"
                             value={item.rate}
                             onChange={e => handleItemChange(idx, 'rate', e.target.value)}
-                            style={{
-                              padding: '0.52rem 0.65rem',
-                              background: 'var(--bg-primary)',
-                              border: '1px solid var(--border-light)',
-                              borderRadius: '8px',
-                              color: 'var(--text-primary)',
-                              fontSize: '0.82rem',
-                              fontWeight: 600,
-                              textAlign: 'right',
-                              boxSizing: 'border-box',
-                              width: '100%'
-                            }}
+                            className="px-2.5 py-2 bg-canvas border border-solid border-line rounded-lg text-ink text-[0.82rem] font-semibold text-right box-border w-full tabular-nums outline-none focus:border-accent transition"
                           />
 
-                          <div style={{
-                            padding: '0.52rem 0.65rem',
-                            fontSize: '0.82rem',
-                            fontWeight: 700,
-                            color: 'var(--spc-view-success)',
-                            textAlign: 'right',
-                            background: 'var(--spc-view-success-bg)',
-                            borderRadius: '8px',
-                            border: '1px solid var(--spc-view-success-border)'
-                          }}>
+                          <div className="px-2.5 py-2 text-[0.82rem] font-bold text-emerald-600 dark:text-emerald-400 text-right bg-emerald-500/12 rounded-lg border border-solid border-emerald-500/30 tabular-nums">
                             ₹{itemSubtotal.toLocaleString('en-IN')}
                           </div>
 
@@ -1949,17 +1553,7 @@ export default function DailyFollowupQueueTable({
                               type="button"
                               onClick={() => handleRemoveItem(idx)}
                               title="Remove item"
-                              style={{
-                                background: 'var(--spc-view-danger-bg)',
-                                border: '1px solid var(--spc-view-danger-border)',
-                                color: 'var(--spc-view-danger)',
-                                cursor: 'pointer',
-                                borderRadius: '6px',
-                                padding: '0.45rem',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center'
-                              }}
+                              className="bg-red-500/12 hover:bg-red-500/20 border border-solid border-red-500/30 text-red-600 dark:text-red-400 cursor-pointer rounded-md p-2 flex items-center justify-center transition-colors"
                             >
                               <Trash2 size={14} />
                             </button>
@@ -1972,36 +1566,25 @@ export default function DailyFollowupQueueTable({
                   </div>
 
                   {/* Order Total Summary Bar */}
-                  <div style={{
-                    marginTop: '0.85rem',
-                    padding: '0.65rem 1rem',
-                    background: 'var(--spc-view-success-bg)',
-                    border: '1px solid var(--spc-view-success-border)',
-                    borderRadius: '8px',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    flexWrap: 'wrap',
-                    gap: '0.5rem'
-                  }}>
-                    <div style={{ display: 'flex', gap: '1.2rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                      <span>Total Lines: <strong style={{ color: 'var(--text-primary)' }}>{orderItems.length}</strong></span>
-                      <span>Total Units: <strong style={{ color: 'var(--text-primary)' }}>{orderTotalQuantity}</strong></span>
+                  <div className="mt-3.5 px-4 py-2.5 bg-emerald-500/12 border border-solid border-emerald-500/30 rounded-lg flex justify-between items-center flex-wrap gap-2">
+                    <div className="flex gap-5 text-[0.8rem] text-muted tabular-nums">
+                      <span>Total Lines: <strong className="text-ink">{orderItems.length}</strong></span>
+                      <span>Total Units: <strong className="text-ink">{orderTotalQuantity}</strong></span>
                     </div>
-                    <div style={{ fontSize: '0.92rem', fontWeight: 800, color: 'var(--spc-view-success)' }}>
+                    <div className="text-[0.92rem] font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
                       Order Estimated Total: ₹{orderTotalAmount.toLocaleString('en-IN')}
                     </div>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginTop: '0.75rem' }}>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.76rem', color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                      <label className="block text-[0.76rem] text-muted mb-1">
                         Billing Mode
                       </label>
                       <select
                         value={billingRoute}
                         onChange={e => setBillingRoute(e.target.value)}
-                        style={{ width: '100%', padding: '0.55rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '6px', color: 'var(--text-primary)', fontSize: '0.8rem' }}
+                        className="w-full p-2 bg-canvas border border-solid border-line rounded-md text-ink text-[0.8rem] outline-none focus:border-accent transition"
                       >
                         <option value="DIRECT_COMPANY_BILLING">🏢 Direct Company Billing</option>
                         <option value="DISTRIBUTOR_BILLED">👑 Distributor Billed</option>
@@ -2010,7 +1593,7 @@ export default function DailyFollowupQueueTable({
                     </div>
 
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.76rem', color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                      <label className="block text-[0.76rem] text-muted mb-1">
                         Preferred Dispatch Date
                       </label>
                       <input
@@ -2018,7 +1601,7 @@ export default function DailyFollowupQueueTable({
                         min={todayStr}
                         value={preferredDispatchDate}
                         onChange={e => setPreferredDispatchDate(e.target.value)}
-                        style={{ width: '100%', padding: '0.55rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '6px', color: 'var(--text-primary)', fontSize: '0.8rem' }}
+                        className="w-full p-2 bg-canvas border border-solid border-line rounded-md text-ink text-[0.8rem] tabular-nums outline-none focus:border-accent transition"
                       />
                     </div>
                   </div>
@@ -2027,21 +1610,15 @@ export default function DailyFollowupQueueTable({
 
               {/* DISPOSITION 2: STOCK FULL / NO ORDER */}
               {callOutcome === 'NO_ORDER' && (
-                <div style={{
-                  background: 'var(--spc-view-raised)',
-                  border: '1px solid var(--spc-view-border)',
-                  borderRadius: '10px',
-                  padding: '1rem',
-                  marginBottom: '1.25rem'
-                }}>
-                  <div style={{ marginBottom: '0.85rem' }}>
-                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                <div className="bg-raised border border-solid border-line rounded-[10px] p-4 mb-5">
+                  <div className="mb-3.5">
+                    <label className="block text-[0.78rem] font-bold text-muted mb-1.5">
                       Specific Reason for No Order *
                     </label>
                     <select
                       value={noOrderReason}
                       onChange={e => setNoOrderReason(e.target.value)}
-                      style={{ width: '100%', padding: '0.6rem 0.8rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontSize: '0.85rem' }}
+                      className="w-full px-3 py-2.5 bg-canvas border border-solid border-line rounded-lg text-ink text-[0.85rem] outline-none focus:border-accent transition"
                     >
                       <option value="STOCK_FULL">📦 Adequate Stock in Godown (Pichhla maal bacha hai)</option>
                       <option value="PAYMENT_ISSUE">💸 Pending Ledger Payment / Credit Shortage</option>
@@ -2053,7 +1630,7 @@ export default function DailyFollowupQueueTable({
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.76rem', color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                    <label className="block text-[0.76rem] text-muted mb-1">
                       Estimated Next Requirement Date (Optional)
                     </label>
                     <input
@@ -2061,7 +1638,7 @@ export default function DailyFollowupQueueTable({
                       min={todayStr}
                       value={nextRequirementDate}
                       onChange={e => setNextRequirementDate(e.target.value)}
-                      style={{ width: '100%', padding: '0.55rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '6px', color: 'var(--text-primary)', fontSize: '0.8rem' }}
+                      className="w-full p-2 bg-canvas border border-solid border-line rounded-md text-ink text-[0.8rem] tabular-nums outline-none focus:border-accent transition"
                     />
                   </div>
                 </div>
@@ -2069,16 +1646,10 @@ export default function DailyFollowupQueueTable({
 
               {/* DISPOSITION 3: CALLBACK LATER */}
               {callOutcome === 'RESCHEDULED' && (
-                <div style={{
-                  background: 'var(--spc-view-warning-bg)',
-                  border: '1px solid var(--spc-view-warning-border)',
-                  borderRadius: '10px',
-                  padding: '1rem',
-                  marginBottom: '1.25rem'
-                }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div className="bg-amber-500/10 border border-solid border-amber-500/30 rounded-[10px] p-4 mb-5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                      <label className="block text-[0.78rem] font-bold text-muted mb-1.5">
                         Callback Date *
                       </label>
                       <input
@@ -2087,18 +1658,18 @@ export default function DailyFollowupQueueTable({
                         min={todayStr}
                         value={rescheduleDate}
                         onChange={e => setRescheduleDate(e.target.value)}
-                        style={{ width: '100%', padding: '0.55rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '6px', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                        className="w-full p-2 bg-canvas border border-solid border-line rounded-md text-ink text-[0.82rem] tabular-nums outline-none focus:border-accent transition"
                       />
                     </div>
 
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                      <label className="block text-[0.78rem] font-bold text-muted mb-1.5">
                         Target Time Slot
                       </label>
                       <select
                         value={rescheduleTimeSlot}
                         onChange={e => setRescheduleTimeSlot(e.target.value)}
-                        style={{ width: '100%', padding: '0.55rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '6px', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                        className="w-full p-2 bg-canvas border border-solid border-line rounded-md text-ink text-[0.82rem] outline-none focus:border-accent transition"
                       >
                         <option value="10:00 AM - 12:00 PM">🌅 Morning (10:00 AM - 12:00 PM)</option>
                         <option value="12:00 PM - 02:00 PM">☀️ Afternoon (12:00 PM - 02:00 PM)</option>
@@ -2113,22 +1684,16 @@ export default function DailyFollowupQueueTable({
 
               {/* DISPOSITION 4: RINGING / UNREACHABLE */}
               {callOutcome === 'UNREACHABLE' && (
-                <div style={{
-                  background: 'var(--spc-view-danger-bg)',
-                  border: '1px solid var(--spc-view-danger-border)',
-                  borderRadius: '10px',
-                  padding: '1rem',
-                  marginBottom: '1.25rem'
-                }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div className="bg-red-500/10 border border-solid border-red-500/30 rounded-[10px] p-4 mb-5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                      <label className="block text-[0.78rem] font-bold text-muted mb-1.5">
                         Attempt Status *
                       </label>
                       <select
                         value={unreachableSubReason}
                         onChange={e => setUnreachableSubReason(e.target.value)}
-                        style={{ width: '100%', padding: '0.55rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '6px', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                        className="w-full p-2 bg-canvas border border-solid border-line rounded-md text-ink text-[0.82rem] outline-none focus:border-accent transition"
                       >
                         <option value="RINGING_NO_ANSWER">📳 Ringing but Not Answering</option>
                         <option value="SWITCHED_OFF">📴 Switched Off / Out of Coverage</option>
@@ -2138,13 +1703,13 @@ export default function DailyFollowupQueueTable({
                     </div>
 
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                      <label className="block text-[0.78rem] font-bold text-muted mb-1.5">
                         Auto-Retry Strategy
                       </label>
                       <select
                         value={unreachableRetryOption}
                         onChange={e => setUnreachableRetryOption(e.target.value)}
-                        style={{ width: '100%', padding: '0.55rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '6px', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                        className="w-full p-2 bg-canvas border border-solid border-line rounded-md text-ink text-[0.82rem] outline-none focus:border-accent transition"
                       >
                         <option value="RETRY_2_HOURS">⏳ Retry in 2 Hours (Keep in Queue)</option>
                         <option value="RETRY_TOMORROW">📅 Retry Tomorrow</option>
@@ -2156,8 +1721,8 @@ export default function DailyFollowupQueueTable({
               )}
 
               {/* Call Notes & Observations */}
-              <div style={{ marginBottom: '1.25rem' }}>
-                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+              <div className="mb-5">
+                <label className="block text-[0.82rem] font-semibold text-muted mb-1.5">
                   Conversation Notes &amp; Observations
                 </label>
                 <textarea
@@ -2165,57 +1730,40 @@ export default function DailyFollowupQueueTable({
                   value={callNotes}
                   onChange={e => setCallNotes(e.target.value)}
                   placeholder="Notes from customer call..."
-                  style={{ width: '100%', padding: '0.6rem 0.8rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontSize: '0.88rem' }}
+                  className="w-full px-3 py-2.5 bg-canvas border border-solid border-line rounded-lg text-ink text-[0.88rem] outline-none focus:border-accent transition resize-y"
                 />
               </div>
 
               {feedbackSuccess && (
-                <div style={{ padding: '0.65rem 1rem', background: 'var(--spc-view-success-bg)', border: '1px solid var(--spc-view-success-border)', color: 'var(--spc-view-success)', borderRadius: '8px', marginBottom: '1rem', fontSize: '0.84rem' }}>
+                <div className="px-4 py-2.5 bg-emerald-500/12 border border-solid border-emerald-500/30 text-emerald-600 dark:text-emerald-400 rounded-lg mb-4 text-[0.84rem] font-medium">
                   {feedbackSuccess}
                 </div>
               )}
 
-              <div style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                paddingTop: '0.85rem',
-                borderTop: '1px solid var(--border-light)',
-                marginTop: '1rem',
-                flexWrap: 'wrap',
-                gap: '0.75rem'
-              }}>
+              <div className="flex justify-between items-center pt-3.5 border-0 border-t border-solid border-line mt-4 flex-wrap gap-3">
                 <div>
                   {callOutcome === 'ORDER_PLACED' && orderTotalAmount > 0 && (
-                    <div style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--spc-view-success)' }}>
+                    <div className="text-[0.84rem] font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
                       Booking: {orderTotalQuantity} Units • ₹{orderTotalAmount.toLocaleString('en-IN')}
                     </div>
                   )}
                 </div>
-                <div style={{ display: 'flex', gap: '0.75rem' }}>
+                <div className="flex gap-3">
                   <button
                     type="button"
                     onClick={() => setSelectedParty(null)}
-                    style={{ padding: '0.6rem 1.25rem', background: 'transparent', border: '1px solid var(--border-light)', color: 'var(--text-secondary)', borderRadius: '8px', cursor: 'pointer', fontSize: '0.84rem', fontWeight: 600 }}
+                    className="px-5 py-2.5 bg-transparent hover:bg-raised border border-solid border-line text-muted hover:text-ink rounded-lg cursor-pointer text-[0.84rem] font-semibold transition-colors"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={saving}
-                    style={{
-                      padding: '0.6rem 1.6rem',
-                      background: callOutcome === 'ORDER_PLACED'
-                        ? 'var(--spc-view-success-fill)'
-                        : 'var(--channel-action-fill)',
-                      border: 'none',
-                      color: '#fff',
-                      fontWeight: 700,
-                      borderRadius: '8px',
-                      cursor: saving ? 'not-allowed' : 'pointer',
-                      fontSize: '0.86rem',
-                      boxShadow: callOutcome === 'ORDER_PLACED' ? '0 4px 12px rgba(16,185,129,0.25)' : '0 4px 12px rgba(37,99,235,0.25)'
-                    }}
+                    className={`px-6 py-2.5 border-0 text-white font-bold rounded-lg text-[0.86rem] cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 hover:opacity-95 transition ${
+                      callOutcome === 'ORDER_PLACED'
+                        ? 'bg-[var(--spc-view-success-fill)] shadow-[0_4px_12px_rgba(16,185,129,0.25)]'
+                        : 'bg-[var(--channel-action-fill)] shadow-[0_4px_12px_rgba(37,99,235,0.25)]'
+                    }`}
                   >
                     {saving ? 'Saving...' : callOutcome === 'ORDER_PLACED' ? 'Book Sales Order' : 'Record Call Log'}
                   </button>
@@ -2228,147 +1776,109 @@ export default function DailyFollowupQueueTable({
 
       {/* MODAL 2: PARTY CALL HISTORY DRAWER */}
       {historyParty && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'rgba(0,0,0,0.65)',
-          backdropFilter: 'blur(3px)',
-          display: 'flex',
-          justifyContent: 'flex-end',
-          zIndex: 9999
-        }}>
-          <div style={{
-            background: 'var(--bg-surface)',
-            borderLeft: '1px solid var(--border-light)',
-            width: '100%',
-            maxWidth: '520px',
-            height: '100%',
-            display: 'flex',
-            flexDirection: 'column',
-            boxShadow: '-10px 0 30px rgba(0,0,0,0.5)',
-            animation: 'fadeInRight 0.2s ease-out'
-          }}>
+        <div className="fixed inset-0 bg-black/65 backdrop-blur-[3px] flex justify-end z-[9999]">
+          <div className="bg-surface border-0 border-l border-solid border-line w-full max-w-[520px] h-full flex flex-col shadow-[-10px_0_30px_rgba(0,0,0,0.5)]">
             {/* Drawer Header */}
-            <div style={{
-              padding: '1.25rem 1.5rem',
-              borderBottom: '1px solid var(--border-light)',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              background: 'rgba(255,255,255,0.02)'
-            }}>
+            <div className="px-6 py-5 border-0 border-b border-solid border-line flex justify-between items-center bg-canvas/50">
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <History size={16} style={{ color: 'var(--spc-view-info)' }} />
-                  <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                <div className="flex items-center gap-2">
+                  <History size={16} className="text-sky-600 dark:text-sky-400 shrink-0" />
+                  <h3 className="m-0 text-[1.1rem] font-extrabold text-ink">
                     Call Audit History
                   </h3>
                 </div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+                <div className="text-[0.78rem] text-muted mt-1 tabular-nums">
                   {historyParty.party?.firm_name} ({historyParty.party?.distributor_code || historyParty.party?.dealer_code || historyParty.party?.party_universal_code})
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setHistoryParty(null)}
-                style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', fontSize: '1.25rem' }}
+                className="bg-transparent border-0 text-muted hover:text-ink cursor-pointer text-[1.25rem] p-1 rounded-lg hover:bg-raised transition-colors"
               >
                 ✕
               </button>
             </div>
 
             {/* Drawer Body - Timeline */}
-            <div style={{ padding: '1.5rem', overflowY: 'auto', flex: 1 }}>
+            <div className="p-6 overflow-y-auto flex-1">
               {loadingHistory ? (
-                <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-secondary)' }}>
-                  <RefreshCw size={24} className="animate-spin" style={{ margin: '0 auto 0.75rem' }} />
+                <div className="text-center p-12 text-muted">
+                  <RefreshCw size={24} className="animate-spin mx-auto mb-3" />
                   <div>Loading complete call history...</div>
                 </div>
               ) : historyLogs.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--spc-view-muted)' }}>
-                  <PhoneOff size={32} style={{ margin: '0 auto 0.75rem', opacity: 0.4 }} />
-                  <div style={{ fontWeight: 600 }}>No prior calls logged yet for this partner.</div>
-                  <div style={{ fontSize: '0.78rem', marginTop: '0.35rem' }}>
+                <div className="text-center p-12 text-muted">
+                  <PhoneOff size={32} className="mx-auto mb-3 opacity-40" />
+                  <div className="font-semibold text-ink">No prior calls logged yet for this partner.</div>
+                  <div className="text-[0.78rem] mt-1.5">
                     Click &ldquo;Call&rdquo; in the queue to record the first conversation.
                   </div>
                 </div>
               ) : (
-                <div style={{ position: 'relative', paddingLeft: '1.5rem', borderLeft: '2px solid var(--border-light)' }}>
+                <div className="relative pl-6 border-0 border-l-2 border-solid border-line">
                   {historyLogs.map(log => {
                     const isOrder = log.is_order_placed;
                     return (
-                      <div key={log.id} style={{ position: 'relative', marginBottom: '1.75rem' }}>
+                      <div key={log.id} className="relative mb-7">
                         {/* Timeline Node Dot */}
-                        <div style={{
-                          position: 'absolute',
-                          left: '-1.95rem',
-                          top: '0.15rem',
-                          width: '14px',
-                          height: '14px',
-                          borderRadius: '50%',
-                          background: isOrder ? 'var(--spc-view-success)' : log.call_status === 'RESCHEDULED' ? 'var(--spc-view-warning)' : log.call_status === 'UNREACHABLE' ? 'var(--spc-view-danger-fill)' : 'var(--spc-view-raised)',
-                          border: '3px solid var(--bg-surface)'
-                        }} />
+                        <div className={`absolute -left-[31px] top-0.5 w-3.5 h-3.5 rounded-full border-[3px] border-solid border-surface ${
+                          isOrder
+                            ? 'bg-emerald-500'
+                            : log.call_status === 'RESCHEDULED'
+                            ? 'bg-amber-500'
+                            : log.call_status === 'UNREACHABLE'
+                            ? 'bg-red-500'
+                            : 'bg-raised'
+                        }`} />
 
                         {/* Timeline Card */}
-                        <div style={{
-                          background: 'var(--bg-primary)',
-                          border: '1px solid var(--border-light)',
-                          borderRadius: '10px',
-                          padding: '0.85rem 1rem'
-                        }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem', flexWrap: 'wrap', gap: '0.4rem' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                        <div className="bg-canvas border border-solid border-line rounded-[10px] px-4 py-3.5">
+                          <div className="flex justify-between items-center mb-1.5 flex-wrap gap-1.5">
+                            <div className="flex items-center gap-1.5">
                               {log.call_status === 'ORDER_PLACED' && (
-                                <span style={{ fontSize: '0.72rem', fontWeight: 800, padding: '0.15rem 0.45rem', borderRadius: '4px', background: 'var(--spc-view-success-bg)', color: 'var(--spc-view-success)' }}>
+                                <span className="text-[0.72rem] font-extrabold px-2 py-0.5 rounded bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
                                   📦 Order Placed
                                 </span>
                               )}
                               {log.call_status === 'NO_ORDER' && (
-                                <span style={{ fontSize: '0.72rem', fontWeight: 800, padding: '0.15rem 0.45rem', borderRadius: '4px', background: 'var(--spc-view-raised)', color: 'var(--spc-view-muted)' }}>
+                                <span className="text-[0.72rem] font-extrabold px-2 py-0.5 rounded bg-raised text-muted">
                                   ❌ Stock Full / No Order
                                 </span>
                               )}
                               {log.call_status === 'RESCHEDULED' && (
-                                <span style={{ fontSize: '0.72rem', fontWeight: 800, padding: '0.15rem 0.45rem', borderRadius: '4px', background: 'var(--spc-view-warning-bg)', color: 'var(--spc-view-warning)' }}>
+                                <span className="text-[0.72rem] font-extrabold px-2 py-0.5 rounded bg-amber-500/12 text-amber-600 dark:text-amber-400">
                                   ⏰ Callback Later
                                 </span>
                               )}
                               {log.call_status === 'UNREACHABLE' && (
-                                <span style={{ fontSize: '0.72rem', fontWeight: 800, padding: '0.15rem 0.45rem', borderRadius: '4px', background: 'var(--spc-view-danger-bg)', color: 'var(--spc-view-danger)' }}>
+                                <span className="text-[0.72rem] font-extrabold px-2 py-0.5 rounded bg-red-500/12 text-red-600 dark:text-red-400">
                                   📵 Ringing / Unreachable
                                 </span>
                               )}
                               {log.generated_order_no && (
-                                <span style={{ fontSize: '0.72rem', fontWeight: 800, color: 'var(--spc-view-info)' }}>
+                                <span className="text-[0.72rem] font-extrabold text-sky-600 dark:text-sky-400 tabular-nums">
                                   #{log.generated_order_no}
                                 </span>
                               )}
                             </div>
 
-                            <span style={{ fontSize: '0.72rem', color: 'var(--spc-view-muted)' }}>
+                            <span className="text-[0.72rem] text-muted tabular-nums">
                               🕒 {formatISTDateTime(log.created_at)}
                             </span>
                           </div>
 
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '0.4rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                            <User size={12} style={{ color: 'var(--spc-view-info)' }} />
-                            <span>Caller: <strong style={{ color: 'var(--text-primary)' }}>{log.assigned_caller_name || 'Staff'}</strong></span>
+                          <div className="text-[0.75rem] text-muted mb-1.5 flex items-center gap-1.5">
+                            <User size={12} className="text-sky-600 dark:text-sky-400 shrink-0" />
+                            <span>Caller: <strong className="text-ink">{log.assigned_caller_name || 'Staff'}</strong></span>
                           </div>
 
                           {/* Order Details or Specific Reason */}
                           {isOrder && Array.isArray(log.order_line_items) && log.order_line_items.length > 0 && (
-                            <div style={{
-                              background: 'var(--spc-view-success-bg)',
-                              border: '1px solid var(--spc-view-success-border)',
-                              borderRadius: '6px',
-                              padding: '0.5rem 0.75rem',
-                              fontSize: '0.76rem',
-                              marginBottom: '0.4rem'
-                            }}>
-                              <div style={{ fontWeight: 700, color: 'var(--spc-view-success)', marginBottom: '0.2rem' }}>Items Booked:</div>
+                            <div className="bg-emerald-500/10 border border-solid border-emerald-500/25 rounded-md px-3 py-2 text-[0.76rem] mb-1.5">
+                              <div className="font-bold text-emerald-600 dark:text-emerald-400 mb-1">Items Booked:</div>
                               {log.order_line_items.map((it, idx) => (
-                                <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-primary)' }}>
+                                <div key={idx} className="flex justify-between text-ink tabular-nums">
                                   <span>• {it.product}</span>
                                   <span>x{it.qty} {it.rate ? `(@ ₹${Number(it.rate).toLocaleString('en-IN')})` : ''}</span>
                                 </div>
@@ -2377,19 +1887,19 @@ export default function DailyFollowupQueueTable({
                           )}
 
                           {log.no_order_reason && (
-                            <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
-                              <strong style={{ color: 'var(--text-primary)' }}>Reason:</strong> {log.no_order_reason}
+                            <div className="text-[0.76rem] text-muted mb-1.5">
+                              <strong className="text-ink">Reason:</strong> {log.no_order_reason}
                             </div>
                           )}
 
                           {log.rescheduled_time && (
-                            <div style={{ fontSize: '0.76rem', color: 'var(--spc-view-warning)', marginBottom: '0.35rem' }}>
+                            <div className="text-[0.76rem] text-amber-600 dark:text-amber-400 mb-1.5 tabular-nums">
                               <strong>Callback Time:</strong> {formatRescheduledDisplay(log.rescheduled_time)}
                             </div>
                           )}
 
                           {log.notes && (
-                            <div style={{ fontSize: '0.76rem', color: 'var(--spc-view-muted)', background: 'var(--bg-surface)', padding: '0.4rem 0.6rem', borderRadius: '6px' }}>
+                            <div className="text-[0.76rem] text-muted bg-surface px-2.5 py-1.5 rounded-md">
                               📝 &ldquo;{log.notes}&rdquo;
                             </div>
                           )}

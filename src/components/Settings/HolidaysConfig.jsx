@@ -13,6 +13,7 @@ import {
 } from '@/app/actions/checklist';
 import { getTenantBranches } from '@/app/actions/tenantBranches';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
 import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
 
 const KNOWN_TENANTS = [
@@ -30,6 +31,10 @@ const HOLIDAY_TYPES = [
 ];
 
 export default function HolidaysConfig({ userCompany = '', isMasterAdmin = false, userRole = '' }) {
+  const { colWidths, handleResizeStart, resetColWidth, resizingCol, getTotalTableWidth } =
+    useTableColumnResize('settings_holiday_widths_v1', {
+      seq: 55, date: 175, name: 230, category: 165, status: 150, branch: 175, timeline: 115, actions: 115
+    }, { seq: 45 });
   // 1. Dual Scope Selection: Company (Tenant) & Branch (Plant)
   const [selectedCompany, setSelectedCompany] = useState(() => {
     const raw = String(userCompany || '').trim().toLowerCase();
@@ -69,7 +74,12 @@ export default function HolidaysConfig({ userCompany = '', isMasterAdmin = false
 
   // 4. Pagination State
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
+  const [pageSize, setPageSize] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('crmPageNavSettings') || '{}').defaultPageSize;
+      return saved === 'All' ? 100000 : Math.max(1, parseInt(saved, 10) || 25);
+    } catch { return 25; }
+  });
 
   // Resolved Tenant Metadata
   const currentTenantMeta = useMemo(() => {
@@ -263,85 +273,51 @@ export default function HolidaysConfig({ userCompany = '', isMasterAdmin = false
   const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', width: '100%', padding: '0.5rem 0' }}>
+    <div data-settings-page="" className="min-w-0 w-full flex flex-col gap-3.5 p-0">
       
       {/* Toast Alert */}
       {toast && (
-        <div style={{
-          padding: '0.65rem 1.25rem',
-          borderRadius: '8px',
-          fontWeight: 600,
-          fontSize: '0.85rem',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.5rem',
-          background: toast.type === 'success' ? '#ecfdf5' : '#fef2f2',
-          color: toast.type === 'success' ? '#065f46' : '#991b1b',
-          border: toast.type === 'success' ? '1px solid #a7f3d0' : '1px solid #fecaca',
-          boxShadow: '0 2px 8px rgba(0,0,0,0.05)'
-        }}>
+        <div
+          className={`px-4 py-2.5 rounded-xl font-semibold text-[13px] flex items-center gap-2 border border-solid shadow-xs ${
+            toast.type === 'success'
+              ? 'bg-[var(--spc-view-success-bg)] text-[var(--spc-view-success)] border-[var(--spc-view-success-border)]'
+              : 'bg-[var(--spc-view-danger-bg)] text-[var(--spc-view-danger)] border-[var(--spc-view-danger-border)]'
+          }`}
+        >
           {toast.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
           <span>{toast.message}</span>
         </div>
       )}
 
       {/* Header Banner & Dual Scope Selectors (Tenant & Branch) */}
-      <div style={{
-        background: 'var(--card-bg, #ffffff)',
-        border: '1px solid var(--border-color, #e2e8f0)',
-        borderRadius: '12px',
-        padding: '1rem 1.25rem',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: '0.85rem',
-        boxShadow: '0 1px 4px rgba(0,0,0,0.03)'
-      }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '1.35rem' }}>🎉</span>
-            <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0, color: 'var(--text-primary, #0f172a)' }}>
+      <div data-panel-toolbar="" className="crm-saas-card bg-view-surface px-5 py-4 flex justify-between items-center flex-wrap gap-3.5">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-xl leading-none">🎉</span>
+            <h2 className="m-0 text-xl font-bold text-view-text tracking-tight">
               Holidays Calendar Config
             </h2>
-            <span style={{
-              fontSize: '0.72rem',
-              fontWeight: 700,
-              padding: '2px 8px',
-              borderRadius: '6px',
-              background: '#eff6ff',
-              color: '#1d4ed8',
-              border: '1px solid #bfdbfe'
-            }}>
+            <span className="tabular-nums text-[11px] font-bold px-2 py-0.5 rounded-md bg-[var(--spc-view-info-bg)] text-[var(--spc-view-info)] border border-solid border-[var(--spc-view-info-border)]">
               {currentTenantMeta.code}
             </span>
           </div>
-          <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.82rem', color: 'var(--text-secondary, #64748b)' }}>
-            Configure organization-wide holidays, regional festivals, and plant shutdown schedules per tenant & branch. Checklists and Attendance policies respect these dates.
+          <p className="m-0 mt-1 text-[13px] text-view-muted">
+            Configure organization-wide holidays, regional festivals, and plant shutdown schedules per tenant &amp; branch. Checklists and Attendance policies respect these dates.
           </p>
         </div>
 
         {/* Dual Selectors: Company & Branch */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+        <div className="flex items-center gap-2.5 flex-wrap">
           {/* Company Selector (Master Admin only / Locked Badge for Tenant Admin) */}
           {isMasterAdmin ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-              <Building size={15} style={{ color: 'var(--text-secondary, #64748b)' }} />
+            <div className="flex items-center gap-1.5">
+              <Building size={15} className="text-view-muted shrink-0" />
               <select
+                className="crm-saas-input border border-solid border-[var(--spc-view-info-border)] bg-[var(--spc-view-info-bg)] text-[var(--spc-view-info)] px-3 py-2 text-[13px] font-bold cursor-pointer"
                 value={selectedCompany}
                 onChange={(e) => {
                   setSelectedCompany(e.target.value);
                   setSelectedBranch('All Branches');
-                }}
-                style={{
-                  padding: '0.45rem 0.75rem',
-                  borderRadius: '8px',
-                  border: '1.5px solid #3b82f6',
-                  background: '#eff6ff',
-                  color: '#1d4ed8',
-                  fontSize: '0.82rem',
-                  fontWeight: 700,
-                  cursor: 'pointer'
                 }}
                 title="Select Tenant / Company"
               >
@@ -351,25 +327,14 @@ export default function HolidaysConfig({ userCompany = '', isMasterAdmin = false
               </select>
             </div>
           ) : (
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.35rem',
-              padding: '0.45rem 0.75rem',
-              borderRadius: '8px',
-              border: '1px solid var(--border-color, #cbd5e1)',
-              background: 'var(--bg-secondary, #f8fafc)',
-              fontSize: '0.82rem',
-              fontWeight: 700,
-              color: 'var(--text-primary, #0f172a)'
-            }}>
-              <Building size={15} style={{ color: '#2563eb' }} />
+            <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-solid border-view-border bg-view-raised text-[13px] font-bold text-view-text">
+              <Building size={15} className="text-accent shrink-0" />
               <span>{selectedCompany} ({currentTenantMeta.code})</span>
             </div>
           )}
 
           {/* Branch / Plant Selector */}
-          <div style={{ minWidth: '220px', maxWidth: '300px' }}>
+          <div className="min-w-[220px] max-w-[300px]">
             <UniversalBranchSelect
               mode="filter"
               value={selectedBranch}
@@ -389,42 +354,23 @@ export default function HolidaysConfig({ userCompany = '', isMasterAdmin = false
             type="button"
             onClick={loadHolidays}
             title="Refresh Holidays List"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.35rem',
-              padding: '0.45rem 0.75rem',
-              borderRadius: '8px',
-              border: '1px solid var(--border-color, #cbd5e1)',
-              background: 'var(--card-bg, #ffffff)',
-              color: 'var(--text-primary, #1e293b)',
-              fontSize: '0.82rem',
-              fontWeight: 600,
-              cursor: 'pointer'
-            }}
+            className="crm-saas-btn-secondary border border-solid px-3.5 py-2 text-[13px] cursor-pointer flex items-center gap-1.5"
           >
-            <RefreshCw size={14} className={loading ? 'spin' : ''} /> Refresh
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
           </button>
         </div>
       </div>
 
       {/* Filter & Action Card */}
-      <div style={{
-        background: 'var(--card-bg, #ffffff)',
-        border: '1px solid var(--border-color, #e2e8f0)',
-        borderRadius: '10px',
-        padding: '0.65rem 1rem',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '0.5rem'
-      }}>
+      <div className="crm-saas-card bg-view-surface px-4 py-3 flex flex-col gap-2.5">
         {/* Row 1: Search Bar, Status Timing & Action Buttons */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', flex: '1 1 auto' }}>
+        <div data-panel-toolbar="" className="flex items-center justify-between flex-wrap gap-2">
+          <div className="flex items-center gap-2 flex-wrap flex-1 min-w-0">
             {/* Search Input */}
-            <div style={{ position: 'relative', width: '280px' }}>
-              <Search size={14} style={{ position: 'absolute', left: '9px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+            <div className="relative w-full sm:w-[280px]">
+              <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-view-muted pointer-events-none" />
               <input
+                className="crm-saas-input border border-solid w-full pl-8 pr-7 py-1.5 text-[13px]"
                 type="text"
                 placeholder="Search holiday name / date / branch..."
                 value={searchQuery}
@@ -432,21 +378,12 @@ export default function HolidaysConfig({ userCompany = '', isMasterAdmin = false
                   setSearchQuery(e.target.value);
                   setCurrentPage(1);
                 }}
-                style={{
-                  width: '100%',
-                  padding: '0.38rem 1.8rem 0.38rem 1.9rem',
-                  borderRadius: '6px',
-                  border: '1px solid var(--border-color, #cbd5e1)',
-                  fontSize: '0.82rem',
-                  background: 'var(--bg-secondary, #f8fafc)',
-                  color: 'var(--text-primary, #0f172a)'
-                }}
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  style={{ position: 'absolute', right: '6px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: '#94a3b8' }}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 bg-transparent border-0 cursor-pointer text-view-muted hover:text-view-text p-0.5 flex items-center justify-center"
                 >
                   <X size={13} />
                 </button>
@@ -455,20 +392,11 @@ export default function HolidaysConfig({ userCompany = '', isMasterAdmin = false
 
             {/* Time Filter Dropdown (Upcoming vs Past) */}
             <select
+              className="crm-saas-input border border-solid px-3 py-1.5 text-[13px] font-semibold cursor-pointer"
               value={timeFilter}
               onChange={(e) => {
                 setTimeFilter(e.target.value);
                 setCurrentPage(1);
-              }}
-              style={{
-                padding: '0.38rem 0.65rem',
-                borderRadius: '6px',
-                border: '1px solid var(--border-color, #cbd5e1)',
-                fontSize: '0.8rem',
-                fontWeight: 600,
-                background: 'var(--bg-secondary, #f8fafc)',
-                color: 'var(--text-primary, #1e293b)',
-                cursor: 'pointer'
               }}
             >
               <option value="ALL">All Dates (Calendar Year)</option>
@@ -478,24 +406,11 @@ export default function HolidaysConfig({ userCompany = '', isMasterAdmin = false
           </div>
 
           {/* Action Buttons */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={handleOpenAdd}
-              style={{
-                background: '#16a34a',
-                color: '#ffffff',
-                border: 'none',
-                padding: '0.45rem 1rem',
-                borderRadius: '8px',
-                fontWeight: 700,
-                fontSize: '0.82rem',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                boxShadow: '0 2px 4px rgba(22, 163, 74, 0.2)'
-              }}
+              className="border-0 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 font-semibold text-[13px] cursor-pointer flex items-center gap-1.5 shadow-xs transition-colors"
             >
               <Plus size={15} /> Add Holiday
             </button>
@@ -504,19 +419,7 @@ export default function HolidaysConfig({ userCompany = '', isMasterAdmin = false
               type="button"
               onClick={handleReset}
               title="Restore standard 10 National Gazetted Holidays"
-              style={{
-                background: 'var(--bg-secondary, #f1f5f9)',
-                color: 'var(--text-secondary, #475569)',
-                border: '1px solid var(--border-color, #cbd5e1)',
-                padding: '0.45rem 0.85rem',
-                borderRadius: '8px',
-                fontWeight: 600,
-                fontSize: '0.82rem',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem'
-              }}
+              className="crm-saas-btn-secondary border border-solid px-3.5 py-2 text-[13px] text-view-muted hover:text-view-text cursor-pointer flex items-center gap-1.5"
             >
               <RefreshCw size={13} /> Reset Default
             </button>
@@ -524,24 +427,19 @@ export default function HolidaysConfig({ userCompany = '', isMasterAdmin = false
         </div>
 
         {/* Row 2: Type Filter Pills & Off Status Filter */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap', borderTop: '1px solid var(--border-color, #f1f5f9)', paddingTop: '0.45rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#64748b', marginRight: '0.25rem' }}>
+        <div data-panel-toolbar="" className="flex items-center justify-between gap-3 flex-wrap border-t border-solid border-view-border pt-2.5">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-xs font-bold text-view-muted mr-1">
               Category Filter:
             </span>
             <button
               type="button"
               onClick={() => setSelectedTypeFilter('ALL')}
-              style={{
-                padding: '0.22rem 0.65rem',
-                borderRadius: '20px',
-                border: selectedTypeFilter === 'ALL' ? '1.5px solid #2563eb' : '1px solid var(--border-color, #e2e8f0)',
-                background: selectedTypeFilter === 'ALL' ? '#2563eb' : 'var(--bg-secondary, #f8fafc)',
-                color: selectedTypeFilter === 'ALL' ? '#ffffff' : 'var(--text-secondary, #475569)',
-                fontSize: '0.75rem',
-                fontWeight: selectedTypeFilter === 'ALL' ? 700 : 500,
-                cursor: 'pointer'
-              }}
+              className={`tabular-nums px-2.5 py-1 rounded-full text-xs cursor-pointer border border-solid transition-colors ${
+                selectedTypeFilter === 'ALL'
+                  ? 'border-accent bg-accent text-white font-bold'
+                  : 'border-view-border bg-view-raised text-view-muted font-medium hover:text-view-text hover:border-line-strong'
+              }`}
             >
               All Types ({holidaysList.length})
             </button>
@@ -554,16 +452,12 @@ export default function HolidaysConfig({ userCompany = '', isMasterAdmin = false
                   key={t.id}
                   type="button"
                   onClick={() => setSelectedTypeFilter(t.id)}
-                  style={{
-                    padding: '0.22rem 0.65rem',
-                    borderRadius: '20px',
-                    border: isSelected ? `1.5px solid ${t.color}` : '1px solid var(--border-color, #e2e8f0)',
-                    background: isSelected ? t.color : 'var(--bg-secondary, #f8fafc)',
-                    color: isSelected ? '#ffffff' : 'var(--text-secondary, #475569)',
-                    fontSize: '0.75rem',
-                    fontWeight: isSelected ? 700 : 500,
-                    cursor: 'pointer'
-                  }}
+                  style={isSelected ? { borderColor: t.color, backgroundColor: t.color } : undefined}
+                  className={`tabular-nums px-2.5 py-1 rounded-full text-xs cursor-pointer border border-solid transition-colors ${
+                    isSelected
+                      ? 'text-white font-bold'
+                      : 'border-view-border bg-view-raised text-view-muted font-medium hover:text-view-text hover:border-line-strong'
+                  }`}
                 >
                   {t.label} ({count})
                 </button>
@@ -572,55 +466,40 @@ export default function HolidaysConfig({ userCompany = '', isMasterAdmin = false
           </div>
 
           {/* Quick Status Filter Pills */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#64748b', marginRight: '0.25rem' }}>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-xs font-bold text-view-muted mr-1">
               Status:
             </span>
             <button
               type="button"
               onClick={() => setStatusFilter('ALL')}
-              style={{
-                padding: '0.22rem 0.65rem',
-                borderRadius: '20px',
-                border: statusFilter === 'ALL' ? '1.5px solid #475569' : '1px solid #cbd5e1',
-                background: statusFilter === 'ALL' ? '#475569' : '#ffffff',
-                color: statusFilter === 'ALL' ? '#ffffff' : '#475569',
-                fontSize: '0.74rem',
-                fontWeight: statusFilter === 'ALL' ? 700 : 500,
-                cursor: 'pointer'
-              }}
+              className={`tabular-nums px-2.5 py-1 rounded-full text-xs cursor-pointer border border-solid transition-colors ${
+                statusFilter === 'ALL'
+                  ? 'border-ink bg-ink text-surface font-bold'
+                  : 'border-view-border bg-view-surface text-view-muted font-medium hover:text-view-text hover:border-line-strong'
+              }`}
             >
               All ({holidaysList.length})
             </button>
             <button
               type="button"
               onClick={() => setStatusFilter('YES')}
-              style={{
-                padding: '0.22rem 0.65rem',
-                borderRadius: '20px',
-                border: statusFilter === 'YES' ? '1.5px solid #16a34a' : '1px solid #a7f3d0',
-                background: statusFilter === 'YES' ? '#16a34a' : '#f0fdf4',
-                color: statusFilter === 'YES' ? '#ffffff' : '#15803d',
-                fontSize: '0.74rem',
-                fontWeight: statusFilter === 'YES' ? 700 : 600,
-                cursor: 'pointer'
-              }}
+              className={`tabular-nums px-2.5 py-1 rounded-full text-xs cursor-pointer border border-solid transition-colors ${
+                statusFilter === 'YES'
+                  ? 'border-emerald-600 bg-emerald-600 text-white font-bold'
+                  : 'border-[var(--spc-view-success-border)] bg-[var(--spc-view-success-bg)] text-[var(--spc-view-success)] font-semibold hover:opacity-85'
+              }`}
             >
               🟢 Off Days ({holidaysList.filter(h => h.is_holiday !== false).length})
             </button>
             <button
               type="button"
               onClick={() => setStatusFilter('NO')}
-              style={{
-                padding: '0.22rem 0.65rem',
-                borderRadius: '20px',
-                border: statusFilter === 'NO' ? '1.5px solid #64748b' : '1px solid #e2e8f0',
-                background: statusFilter === 'NO' ? '#64748b' : '#f8fafc',
-                color: statusFilter === 'NO' ? '#ffffff' : '#475569',
-                fontSize: '0.74rem',
-                fontWeight: statusFilter === 'NO' ? 700 : 600,
-                cursor: 'pointer'
-              }}
+              className={`tabular-nums px-2.5 py-1 rounded-full text-xs cursor-pointer border border-solid transition-colors ${
+                statusFilter === 'NO'
+                  ? 'border-slate-600 bg-slate-600 text-white font-bold'
+                  : 'border-view-border bg-view-raised text-view-muted font-semibold hover:text-view-text hover:border-line-strong'
+              }`}
             >
               💼 Working Days ({holidaysList.filter(h => h.is_holiday === false).length})
             </button>
@@ -629,41 +508,64 @@ export default function HolidaysConfig({ userCompany = '', isMasterAdmin = false
       </div>
 
       {/* Holidays Table Container with Sticky Frozen Header */}
-      <div style={{
-        overflowX: 'auto',
-        overflowY: 'auto',
-        maxHeight: 'calc(100vh - 365px)',
-        minHeight: '260px',
-        background: 'var(--card-bg, #ffffff)',
-        border: '1px solid var(--border-color, #e2e8f0)',
-        borderRadius: '12px',
-        position: 'relative'
-      }}>
-        <table style={{ width: '100%', minWidth: '950px', tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.88rem' }}>
-          <thead style={{ position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-secondary, #f8fafc)' }}>
-            <tr style={{ background: 'var(--bg-secondary, #f8fafc)', borderBottom: '1px solid var(--border-color, #e2e8f0)', color: 'var(--text-secondary, #64748b)' }}>
-              <th style={{ position: 'sticky', top: 0, zIndex: 10, width: '55px', padding: '0.75rem 0.5rem', textAlign: 'center', background: 'var(--bg-secondary, #f8fafc)', boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)' }}>
+      <div className="crm-saas-card overflow-x-auto overflow-y-auto max-h-[clamp(16rem,60dvh,56rem)] bg-view-surface relative">
+        <table
+          data-column-resize-managed="true"
+          style={{ minWidth: getTotalTableWidth() }}
+          className="w-full table-fixed border-collapse text-left text-[13.5px]"
+        >
+          <thead className="sticky top-0 z-10 bg-view-raised">
+            <tr className="bg-view-raised border-b border-solid border-view-border text-view-muted">
+              <th
+                style={{ width: colWidths.seq }}
+                className="sticky top-0 z-10 px-2 py-3 text-center text-xs font-semibold uppercase tracking-wider bg-view-raised border-b border-solid border-view-border"
+              >
                 #
+                <ColumnResizer colKey="seq" isResizing={resizingCol === 'seq'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
               </th>
-              <th style={{ position: 'sticky', top: 0, zIndex: 10, width: '175px', padding: '0.75rem 1rem', background: 'var(--bg-secondary, #f8fafc)', boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)' }}>
-                Holiday Date & Day
+              <th
+                style={{ width: colWidths.date }}
+                className="sticky top-0 z-10 px-4 py-3 text-xs font-semibold uppercase tracking-wider bg-view-raised border-b border-solid border-view-border"
+              >
+                Holiday Date &amp; Day
+                <ColumnResizer colKey="date" isResizing={resizingCol === 'date'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
               </th>
-              <th style={{ position: 'sticky', top: 0, zIndex: 10, width: '230px', padding: '0.75rem 1rem', background: 'var(--bg-secondary, #f8fafc)', boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)' }}>
-                Holiday Name & Notes
+              <th
+                style={{ width: colWidths.name }}
+                className="sticky top-0 z-10 px-4 py-3 text-xs font-semibold uppercase tracking-wider bg-view-raised border-b border-solid border-view-border"
+              >
+                Holiday Name &amp; Notes
+                <ColumnResizer colKey="name" isResizing={resizingCol === 'name'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
               </th>
-              <th style={{ position: 'sticky', top: 0, zIndex: 10, width: '165px', padding: '0.75rem 1rem', background: 'var(--bg-secondary, #f8fafc)', boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)' }}>
+              <th
+                style={{ width: colWidths.category }}
+                className="sticky top-0 z-10 px-4 py-3 text-xs font-semibold uppercase tracking-wider bg-view-raised border-b border-solid border-view-border"
+              >
                 Holiday Category
+                <ColumnResizer colKey="category" isResizing={resizingCol === 'category'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
               </th>
-              <th style={{ position: 'sticky', top: 0, zIndex: 10, width: '150px', padding: '0.75rem 1rem', background: 'var(--bg-secondary, #f8fafc)', boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)' }}>
+              <th
+                style={{ width: colWidths.status }}
+                className="sticky top-0 z-10 px-4 py-3 text-xs font-semibold uppercase tracking-wider bg-view-raised border-b border-solid border-view-border"
+              >
                 Holiday Status
+                <ColumnResizer colKey="status" isResizing={resizingCol === 'status'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
               </th>
-              <th style={{ position: 'sticky', top: 0, zIndex: 10, width: '175px', padding: '0.75rem 1rem', background: 'var(--bg-secondary, #f8fafc)', boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)' }}>
+              <th
+                style={{ width: colWidths.branch }}
+                className="sticky top-0 z-10 px-4 py-3 text-xs font-semibold uppercase tracking-wider bg-view-raised border-b border-solid border-view-border"
+              >
                 Branch / Plant Scope
+                <ColumnResizer colKey="branch" isResizing={resizingCol === 'branch'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
               </th>
-              <th style={{ position: 'sticky', top: 0, zIndex: 10, width: '115px', padding: '0.75rem 1rem', background: 'var(--bg-secondary, #f8fafc)', boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)' }}>
+              <th
+                style={{ width: colWidths.timeline }}
+                className="sticky top-0 z-10 px-4 py-3 text-xs font-semibold uppercase tracking-wider bg-view-raised border-b border-solid border-view-border"
+              >
                 Timeline
+                <ColumnResizer colKey="timeline" isResizing={resizingCol === 'timeline'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
               </th>
-              <th style={{ position: 'sticky', top: 0, zIndex: 10, width: '115px', padding: '0.75rem 1rem', textAlign: 'right', background: 'var(--bg-secondary, #f8fafc)', boxShadow: 'inset 0 -1px 0 var(--border-color, #e2e8f0)' }}>
+              <th className="sticky top-0 z-10 min-w-[115px] px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider bg-view-raised border-b border-solid border-view-border">
                 Actions
               </th>
             </tr>
@@ -671,28 +573,18 @@ export default function HolidaysConfig({ userCompany = '', isMasterAdmin = false
           <tbody>
             {paginatedHolidays.length === 0 && (
               <tr>
-                <td colSpan={8} style={{ padding: '3.5rem 1rem', textAlign: 'center', color: 'var(--text-secondary, #64748b)' }}>
-                  <Calendar size={38} style={{ opacity: 0.35, margin: '0 auto 0.5rem' }} />
-                  <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary, #0f172a)' }}>No Holidays Found</div>
-                  <div style={{ fontSize: '0.82rem', marginTop: '0.2rem' }}>
+                <td colSpan={8} className="px-4 py-14 text-center text-view-muted">
+                  <Calendar size={38} className="opacity-35 mx-auto mb-2 block" />
+                  <div className="font-bold text-[15px] text-view-text">No Holidays Found</div>
+                  <div className="text-[13px] mt-1">
                     {searchQuery ? `No holidays match "${searchQuery}".` : 'No holidays registered for this branch scope.'}
                   </div>
                   <button
                     type="button"
                     onClick={handleOpenAdd}
-                    style={{
-                      marginTop: '0.85rem',
-                      background: '#16a34a',
-                      color: '#ffffff',
-                      border: 'none',
-                      padding: '0.45rem 1.1rem',
-                      borderRadius: '8px',
-                      fontSize: '0.82rem',
-                      fontWeight: 700,
-                      cursor: 'pointer'
-                    }}
+                    className="mt-3.5 border-0 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-[13px] font-semibold cursor-pointer inline-flex items-center gap-1.5 transition-colors"
                   >
-                    <Plus size={14} style={{ display: 'inline', verticalAlign: 'middle', marginRight: '4px' }} />
+                    <Plus size={14} />
                     Add Holiday
                   </button>
                 </td>
@@ -706,155 +598,110 @@ export default function HolidaysConfig({ userCompany = '', isMasterAdmin = false
               const dayName = d.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long' });
               const dateFormatted = d.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });
               const meta = HOLIDAY_TYPES.find(t => t.id === h.type) || HOLIDAY_TYPES[2];
+              const isAllBranches = (h.branch_name || 'All Branches') === 'All Branches';
 
               return (
                 <tr
                   key={h.id || `${h.date}_${idx}`}
-                  style={{
-                    borderBottom: '1px solid var(--border-color, #e2e8f0)',
-                    background: isToday ? '#f0fdf4' : isPast ? '#fafafa' : 'transparent',
-                    opacity: isPast ? 0.82 : 1
-                  }}
+                  className={`border-b border-solid border-view-border last:border-b-0 transition-colors hover:bg-view-raised/50 ${
+                    isToday ? 'bg-[var(--spc-view-success-bg)]/50' : isPast ? 'bg-view-raised/30 opacity-80' : 'bg-transparent'
+                  }`}
                 >
                   {/* Sr No */}
-                  <td style={{ padding: '0.85rem 0.5rem', textAlign: 'center', fontWeight: 600, color: 'var(--text-secondary, #64748b)', fontSize: '0.8rem' }}>
+                  <td className="px-2 py-3.5 text-center font-semibold text-view-muted text-xs tabular-nums">
                     {startIndex + idx + 1}
                   </td>
 
                   {/* Holiday Date & Day */}
-                  <td style={{ padding: '0.85rem 1rem', verticalAlign: 'top' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 700, color: 'var(--text-primary, #0f172a)' }}>
-                      <Calendar size={14} color="#f59e0b" />
+                  <td className="px-4 py-3.5 align-top">
+                    <div className="flex items-center gap-1.5 font-bold text-view-text tabular-nums">
+                      <Calendar size={14} className="text-amber-500 shrink-0" />
                       <span>{dateFormatted}</span>
                     </div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)', marginTop: '0.15rem' }}>
+                    <div className="text-xs text-view-muted mt-0.5">
                       {dayName}
                     </div>
                   </td>
 
                   {/* Holiday Name & Notes */}
-                  <td style={{ padding: '0.85rem 1rem', verticalAlign: 'top' }}>
-                    <div style={{ fontWeight: 700, color: 'var(--text-primary, #0f172a)', wordBreak: 'break-word', lineHeight: 1.3 }}>
+                  <td className="px-4 py-3.5 align-top">
+                    <div className="font-bold text-view-text break-words leading-snug">
                       {h.name}
                     </div>
                     {h.description && (
-                      <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #64748b)', marginTop: '0.2rem', fontStyle: 'italic', wordBreak: 'break-word' }}>
-                        "{h.description}"
+                      <div className="text-xs text-view-muted mt-1 italic break-words">
+                        &quot;{h.description}&quot;
                       </div>
                     )}
                   </td>
 
                   {/* Category Badge */}
-                  <td style={{ padding: '0.85rem 1rem', verticalAlign: 'top' }}>
-                    <span style={{
-                      background: meta.bg,
-                      color: meta.color,
-                      border: `1px solid ${meta.border}`,
-                      padding: '0.2rem 0.55rem',
-                      borderRadius: '6px',
-                      fontSize: '0.75rem',
-                      fontWeight: 700,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.25rem'
-                    }}>
+                  <td className="px-4 py-3.5 align-top">
+                    <span
+                      style={{
+                        backgroundColor: meta.bg,
+                        color: meta.color,
+                        borderColor: meta.border
+                      }}
+                      className="border border-solid px-2 py-0.5 rounded-md text-xs font-bold inline-flex items-center gap-1"
+                    >
                       <Tag size={11} /> {meta.label}
                     </span>
                   </td>
 
                   {/* Holiday Status Badge (Off vs Working Day) */}
-                  <td style={{ padding: '0.85rem 1rem', verticalAlign: 'top' }}>
+                  <td className="px-4 py-3.5 align-top">
                     {h.is_holiday !== false ? (
-                      <span style={{
-                        background: '#ecfdf5',
-                        color: '#059669',
-                        border: '1px solid #a7f3d0',
-                        padding: '0.2rem 0.55rem',
-                        borderRadius: '20px',
-                        fontSize: '0.74rem',
-                        fontWeight: 700,
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '0.35rem'
-                      }}>
-                        <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#059669' }} />
+                      <span className="bg-[var(--spc-view-success-bg)] text-[var(--spc-view-success)] border border-solid border-[var(--spc-view-success-border)] px-2.5 py-0.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
                         YES (Holiday Off)
                       </span>
                     ) : (
-                      <span style={{
-                        background: '#f8fafc',
-                        color: '#475569',
-                        border: '1px solid #cbd5e1',
-                        padding: '0.2rem 0.55rem',
-                        borderRadius: '20px',
-                        fontSize: '0.74rem',
-                        fontWeight: 700,
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '0.35rem'
-                      }}>
-                        <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#94a3b8' }} />
+                      <span className="bg-view-raised text-view-muted border border-solid border-view-border px-2.5 py-0.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5">
+                        <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
                         NO (Working Day)
                       </span>
                     )}
                   </td>
 
                   {/* Branch Scope */}
-                  <td style={{ padding: '0.85rem 1rem', verticalAlign: 'top' }}>
-                    <span style={{
-                      background: (h.branch_name || 'All Branches') === 'All Branches' ? '#f1f5f9' : '#eff6ff',
-                      color: (h.branch_name || 'All Branches') === 'All Branches' ? '#475569' : '#1d4ed8',
-                      border: `1px solid ${(h.branch_name || 'All Branches') === 'All Branches' ? '#cbd5e1' : '#bfdbfe'}`,
-                      padding: '0.2rem 0.55rem',
-                      borderRadius: '6px',
-                      fontSize: '0.75rem',
-                      fontWeight: 700,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.25rem',
-                      wordBreak: 'break-word'
-                    }}>
-                      <MapPin size={11} /> {h.branch_name || 'All Branches'}
+                  <td className="px-4 py-3.5 align-top">
+                    <span
+                      className={`border border-solid px-2 py-0.5 rounded-md text-xs font-bold inline-flex items-center gap-1 break-words ${
+                        isAllBranches
+                          ? 'bg-view-raised text-view-muted border-view-border'
+                          : 'bg-[var(--spc-view-info-bg)] text-[var(--spc-view-info)] border-[var(--spc-view-info-border)]'
+                      }`}
+                    >
+                      <MapPin size={11} className="shrink-0" /> {h.branch_name || 'All Branches'}
                     </span>
                   </td>
 
                   {/* Timeline Badge */}
-                  <td style={{ padding: '0.85rem 1rem', verticalAlign: 'top' }}>
+                  <td className="px-4 py-3.5 align-top">
                     {isToday ? (
-                      <span style={{ background: '#dcfce7', color: '#166534', border: '1px solid #86efac', padding: '0.2rem 0.55rem', borderRadius: '10px', fontSize: '0.74rem', fontWeight: 800 }}>
+                      <span className="bg-[var(--spc-view-success-bg)] text-[var(--spc-view-success)] border border-solid border-[var(--spc-view-success-border)] px-2.5 py-0.5 rounded-full text-xs font-bold inline-block">
                         🟢 Today
                       </span>
                     ) : isPast ? (
-                      <span style={{ background: '#f1f5f9', color: '#64748b', border: '1px solid #cbd5e1', padding: '0.2rem 0.55rem', borderRadius: '10px', fontSize: '0.74rem', fontWeight: 600 }}>
+                      <span className="bg-view-raised text-view-muted border border-solid border-view-border px-2.5 py-0.5 rounded-full text-xs font-semibold inline-block">
                         Passed
                       </span>
                     ) : (
-                      <span style={{ background: '#fff7ed', color: '#ea580c', border: '1px solid #ffedd5', padding: '0.2rem 0.55rem', borderRadius: '10px', fontSize: '0.74rem', fontWeight: 700 }}>
+                      <span className="bg-[var(--spc-view-warning-bg)] text-[var(--spc-view-warning)] border border-solid border-[var(--spc-view-warning-border)] px-2.5 py-0.5 rounded-full text-xs font-bold inline-block">
                         Upcoming
                       </span>
                     )}
                   </td>
 
                   {/* Actions */}
-                  <td style={{ padding: '0.85rem 1rem', textAlign: 'right', verticalAlign: 'top' }}>
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                  <td className="px-4 py-3.5 text-right align-top">
+                    <div className="inline-flex items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => handleOpenEdit(h)}
                         title="Edit Holiday"
-                        style={{
-                          background: '#eff6ff',
-                          color: '#2563eb',
-                          border: '1px solid #bfdbfe',
-                          padding: '0.28rem 0.55rem',
-                          borderRadius: '6px',
-                          cursor: 'pointer',
-                          fontSize: '0.75rem',
-                          fontWeight: 700,
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.2rem'
-                        }}
+                        className="bg-[var(--spc-view-info-bg)] text-[var(--spc-view-info)] border border-solid border-[var(--spc-view-info-border)] px-2.5 py-1 rounded-lg cursor-pointer text-xs font-semibold inline-flex items-center gap-1 hover:opacity-85 transition-opacity"
                       >
                         <Edit3 size={12} /> Edit
                       </button>
@@ -863,19 +710,7 @@ export default function HolidaysConfig({ userCompany = '', isMasterAdmin = false
                         type="button"
                         onClick={() => handleDelete(h)}
                         title="Delete Holiday"
-                        style={{
-                          background: '#fef2f2',
-                          color: '#dc2626',
-                          border: '1px solid #fecaca',
-                          padding: '0.28rem 0.55rem',
-                          borderRadius: '6px',
-                          cursor: 'pointer',
-                          fontSize: '0.75rem',
-                          fontWeight: 700,
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.2rem'
-                        }}
+                        className="bg-[var(--spc-view-danger-bg)] text-[var(--spc-view-danger)] border border-solid border-[var(--spc-view-danger-border)] px-2.5 py-1 rounded-lg cursor-pointer text-xs font-semibold inline-flex items-center gap-1 hover:opacity-85 transition-opacity"
                       >
                         <Trash2 size={12} /> Delete
                       </button>
@@ -903,44 +738,17 @@ export default function HolidaysConfig({ userCompany = '', isMasterAdmin = false
 
       {/* Modal: Add / Edit Holiday */}
       {modalOpen && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(0,0,0,0.5)',
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
-          zIndex: 9999,
-          padding: '1rem'
-        }}>
-          <div style={{
-            background: 'var(--card-bg, #ffffff)',
-            borderRadius: '16px',
-            maxWidth: '520px',
-            width: '100%',
-            overflow: 'hidden',
-            boxShadow: '0 20px 40px rgba(0,0,0,0.25)',
-            border: '1px solid var(--border-color, #e2e8f0)'
-          }}>
+        <div className="crm-saas-modal-backdrop z-[9999]">
+          <div data-panel-dialog="" className="crm-saas-modal max-w-[520px] w-full overflow-hidden">
             {/* Modal Header */}
-            <div style={{
-              background: 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)',
-              color: '#fff',
-              padding: '1.25rem 1.5rem',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span style={{ fontSize: '1.35rem' }}>🎉</span>
+            <div data-panel-toolbar="" className="bg-gradient-to-br from-slate-800 to-slate-950 text-white px-6 py-4 flex justify-between items-center">
+              <div className="flex items-center gap-2.5">
+                <span className="text-xl leading-none">🎉</span>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800 }}>
+                  <h3 className="m-0 text-base font-bold text-white">
                     {editingHoliday ? 'Edit Holiday' : 'Add New Company Holiday'}
                   </h3>
-                  <div style={{ fontSize: '0.78rem', color: '#93c5fd', marginTop: '0.15rem' }}>
+                  <div className="text-xs text-sky-300 mt-0.5 tabular-nums">
                     🏢 {selectedCompany} ({currentTenantMeta.code})
                   </div>
                 </div>
@@ -948,53 +756,37 @@ export default function HolidaysConfig({ userCompany = '', isMasterAdmin = false
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer', padding: '0.2rem' }}
+                className="bg-transparent border-0 text-white/80 hover:text-white hover:bg-white/10 cursor-pointer p-1.5 rounded-lg flex items-center justify-center transition-colors"
               >
-                <X size={20} />
+                <X size={18} />
               </button>
             </div>
 
             {/* Modal Form */}
-            <form onSubmit={handleSave} style={{ padding: '1.25rem 1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <form onSubmit={handleSave} className="p-6 flex flex-col gap-4">
               {/* Date & Type Row */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+              <div data-form-grid="" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label style={{ fontWeight: 700, fontSize: '0.82rem', display: 'block', marginBottom: '0.35rem' }}>
+                  <label className="font-bold text-xs text-view-text block mb-1.5">
                     📅 Holiday Date *
                   </label>
                   <input
+                    className="crm-saas-input border border-solid w-full px-3 py-2 text-[13px] font-semibold tabular-nums"
                     type="date"
                     required
                     value={form.date}
                     onChange={(e) => setForm(prev => ({ ...prev, date: e.target.value }))}
-                    style={{
-                      width: '100%',
-                      padding: '0.5rem 0.75rem',
-                      borderRadius: '8px',
-                      border: '1px solid var(--border-color, #cbd5e1)',
-                      fontSize: '0.85rem',
-                      fontWeight: 700,
-                      color: 'var(--text-primary, #0f172a)'
-                    }}
                   />
                 </div>
 
                 <div>
-                  <label style={{ fontWeight: 700, fontSize: '0.82rem', display: 'block', marginBottom: '0.35rem' }}>
+                  <label className="font-bold text-xs text-view-text block mb-1.5">
                     🏷️ Category / Type
                   </label>
                   <select
+                    className="crm-saas-input border border-solid w-full px-3 py-2 text-[13px] font-semibold cursor-pointer"
                     value={form.type}
                     onChange={(e) => setForm(prev => ({ ...prev, type: e.target.value }))}
-                    style={{
-                      width: '100%',
-                      padding: '0.5rem 0.75rem',
-                      borderRadius: '8px',
-                      border: '1px solid var(--border-color, #cbd5e1)',
-                      fontSize: '0.82rem',
-                      fontWeight: 600,
-                      cursor: 'pointer'
-                    }}
                   >
                     {HOLIDAY_TYPES.map(t => (
                       <option key={t.id} value={t.id}>{t.label}</option>
@@ -1004,41 +796,51 @@ export default function HolidaysConfig({ userCompany = '', isMasterAdmin = false
               </div>
 
               {/* Holiday Status (Yes / No) Toggle */}
-              <div style={{
-                padding: '0.75rem 0.9rem',
-                borderRadius: '8px',
-                background: form.is_holiday ? '#f0fdf4' : '#f8fafc',
-                border: form.is_holiday ? '1.5px solid #86efac' : '1px solid #cbd5e1',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.45rem'
-              }}>
-                <label style={{ fontWeight: 700, fontSize: '0.82rem', color: 'var(--text-primary, #0f172a)' }}>
+              <div
+                className={`p-3.5 rounded-xl border border-solid flex flex-col gap-2 transition-colors ${
+                  form.is_holiday
+                    ? 'bg-[var(--spc-view-success-bg)] border-[var(--spc-view-success-border)]'
+                    : 'bg-view-raised border-view-border'
+                }`}
+              >
+                <label className="font-bold text-xs text-view-text">
                   🔔 Holiday Status: Is Company Closed / Paid Off?
                 </label>
-                <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap' }}>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer', fontSize: '0.82rem', fontWeight: 700, color: form.is_holiday ? '#15803d' : '#64748b' }}>
+                <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-4 flex-wrap">
+                  <label
+                    className={`flex items-center gap-2 cursor-pointer text-[13px] font-semibold ${
+                      form.is_holiday ? 'text-[var(--spc-view-success)]' : 'text-view-muted'
+                    }`}
+                  >
                     <input
                       type="radio"
                       name="is_holiday_status"
                       checked={form.is_holiday === true}
                       onChange={() => setForm(prev => ({ ...prev, is_holiday: true }))}
-                      style={{ cursor: 'pointer', accentColor: '#16a34a' }}
+                      className="cursor-pointer accent-emerald-600"
                     />
                     <span>🟢 YES — Official Holiday (Paid Off / Company Closed)</span>
                   </label>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer', fontSize: '0.82rem', fontWeight: 700, color: !form.is_holiday ? '#0f172a' : '#64748b' }}>
+                  <label
+                    className={`flex items-center gap-2 cursor-pointer text-[13px] font-semibold ${
+                      !form.is_holiday ? 'text-view-text' : 'text-view-muted'
+                    }`}
+                  >
                     <input
                       type="radio"
                       name="is_holiday_status"
                       checked={form.is_holiday === false}
                       onChange={() => setForm(prev => ({ ...prev, is_holiday: false }))}
-                      style={{ cursor: 'pointer', accentColor: '#475569' }}
+                      className="cursor-pointer accent-slate-600"
                     />
                     <span>⚪ NO — Working Day (Festival Only / Company Open)</span>
                   </label>
                 </div>
-                <div style={{ fontSize: '0.73rem', color: form.is_holiday ? '#15803d' : '#64748b', fontStyle: 'italic' }}>
+                <div
+                  className={`text-xs italic ${
+                    form.is_holiday ? 'text-[var(--spc-view-success)]' : 'text-view-muted'
+                  }`}
+                >
                   {form.is_holiday
                     ? '✓ Company is officially closed. Attendance marks holiday & checklists are deferred.'
                     : '✓ Normal working day. Displayed on calendar for awareness/greetings, but office/plant is open.'}
@@ -1047,22 +849,16 @@ export default function HolidaysConfig({ userCompany = '', isMasterAdmin = false
 
               {/* Holiday Name */}
               <div>
-                <label style={{ fontWeight: 700, fontSize: '0.82rem', display: 'block', marginBottom: '0.35rem' }}>
+                <label className="font-bold text-xs text-view-text block mb-1.5">
                   🎉 Holiday Name *
                 </label>
                 <input
+                  className="crm-saas-input border border-solid w-full px-3 py-2 text-[13px]"
                   type="text"
                   required
                   placeholder="e.g. Diwali, Republic Day, Founder's Day..."
                   value={form.name}
                   onChange={(e) => setForm(prev => ({ ...prev, name: e.target.value }))}
-                  style={{
-                    width: '100%',
-                    padding: '0.5rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-color, #cbd5e1)',
-                    fontSize: '0.85rem'
-                  }}
                 />
               </div>
 
@@ -1083,69 +879,40 @@ export default function HolidaysConfig({ userCompany = '', isMasterAdmin = false
                     minHeight: '38px'
                   }}
                 />
-                <div style={{ fontSize: '0.74rem', color: '#64748b', marginTop: '0.25rem' }}>
-                  Choose "All Branches" for company-wide holidays, or target a specific manufacturing unit/plant.
+                <div className="text-xs text-view-muted mt-1">
+                  Choose &quot;All Branches&quot; for company-wide holidays, or target a specific manufacturing unit/plant.
                 </div>
               </div>
 
               {/* Description / Notes */}
               <div>
-                <label style={{ fontWeight: 700, fontSize: '0.82rem', display: 'block', marginBottom: '0.35rem' }}>
+                <label className="font-bold text-xs text-view-text block mb-1.5">
                   📝 Notes / Description (Optional)
                 </label>
                 <textarea
+                  className="crm-saas-input border border-solid w-full px-3 py-2 text-[13px] resize-y"
                   placeholder="Optional details, shutdown guidelines, or circular notice..."
                   rows={2}
                   value={form.description}
                   onChange={(e) => setForm(prev => ({ ...prev, description: e.target.value }))}
-                  style={{
-                    width: '100%',
-                    padding: '0.5rem 0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-color, #cbd5e1)',
-                    fontSize: '0.82rem',
-                    resize: 'vertical'
-                  }}
                 />
               </div>
 
               {/* Modal Actions */}
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem', marginTop: '0.5rem', borderTop: '1px solid #f1f5f9', paddingTop: '1rem' }}>
+              <div className="flex justify-end gap-2.5 mt-1 border-t border-solid border-view-border pt-4">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  style={{
-                    background: 'none',
-                    border: '1px solid #cbd5e1',
-                    color: '#475569',
-                    padding: '0.5rem 1.1rem',
-                    borderRadius: '8px',
-                    cursor: 'pointer',
-                    fontWeight: 600,
-                    fontSize: '0.82rem'
-                  }}
+                  className="crm-saas-btn-secondary border border-solid px-4 py-2 text-[13px] text-view-muted hover:text-view-text cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  style={{
-                    background: '#16a34a',
-                    color: '#ffffff',
-                    border: 'none',
-                    padding: '0.5rem 1.25rem',
-                    borderRadius: '8px',
-                    cursor: saving ? 'not-allowed' : 'pointer',
-                    fontWeight: 700,
-                    fontSize: '0.82rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.4rem',
-                    opacity: saving ? 0.7 : 1
-                  }}
+                  className="border-0 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2 cursor-pointer disabled:cursor-not-allowed disabled:opacity-65 font-semibold text-[13px] flex items-center gap-1.5 transition-colors"
                 >
-                  {saving ? <RefreshCw size={14} className="spin" /> : <ShieldCheck size={14} />}
+                  {saving ? <RefreshCw size={14} className="animate-spin" /> : <ShieldCheck size={14} />}
                   {saving ? 'Saving...' : editingHoliday ? 'Update Holiday' : 'Save Holiday'}
                 </button>
               </div>

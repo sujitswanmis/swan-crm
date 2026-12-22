@@ -62,35 +62,13 @@ const QUICK_JUMP_ORDER = [
   'settings',
 ];
 
-const panelStyle = {
-  display: 'grid',
-  alignContent: 'start',
-  gap: '1rem',
-  minWidth: 0,
-  padding: 'clamp(1rem, 2.5vw, 1.5rem)',
-  border: '1px solid var(--border-light)',
-  borderRadius: '14px',
-  background: 'var(--bg-surface)',
-};
-
-const descriptionStyle = { margin: 0, color: 'var(--text-secondary)', fontSize: '.875rem', lineHeight: 1.5 };
-const fieldStyle = { display: 'grid', gap: '.45rem', minWidth: 0, fontSize: '.85rem', fontWeight: 600 };
-const buttonStyle = { display: 'inline-flex', alignItems: 'center', gap: '.45rem', minHeight: '44px', padding: '.55rem .9rem', fontWeight: 600 };
-const toolbarBtnStyle = {
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  gap: '.35rem',
-  minHeight: '34px',
-  padding: '.3rem .6rem',
-  borderRadius: '8px',
-  border: '1px solid var(--border-light)',
-  background: 'var(--bg-primary)',
-  color: 'var(--text-primary)',
-  fontSize: '.78rem',
-  fontWeight: 600,
-  cursor: 'pointer',
-};
+const PANEL_CLASS = 'crm-saas-card grid content-start gap-4 min-w-0 p-[clamp(1rem,2.5vw,1.5rem)]';
+const DESCRIPTION_CLASS = 'm-0 text-muted text-[0.875rem] leading-normal';
+const FIELD_CLASS = 'grid gap-[0.45rem] min-w-0 text-[0.85rem] font-semibold text-ink';
+const BUTTON_CLASS =
+  'crm-saas-btn-secondary inline-flex items-center justify-center gap-[0.45rem] min-h-[44px] px-3.5 py-2 text-[0.875rem] font-semibold cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed';
+const TOOLBAR_BTN_CLASS =
+  'crm-saas-btn-secondary inline-flex items-center justify-center gap-1.5 min-h-[34px] px-2.5 py-1 text-[0.78rem] font-semibold cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed';
 
 function resolvePreviewTabId(moduleId) {
   if (moduleId === 'analytics') return 'dashboard';
@@ -254,21 +232,17 @@ function buildPreviewCatalog(moduleAccess, userRole, isMasterAdmin) {
 
 function SwatchStack({ colors, size = 18, overlap = 5 }) {
   return (
-    <span aria-hidden="true" style={{ display: 'inline-flex', alignItems: 'center', flexShrink: 0 }}>
+    <span aria-hidden="true" className="inline-flex items-center shrink-0">
       {colors.map((color, index) => (
         <span
           key={`${color}-${index}`}
+          className="rounded-full border-[1.5px] border-solid border-slate-900/20 shadow-[0_0_0_1.5px_#ffffff] relative shrink-0"
           style={{
             width: `${size}px`,
             height: `${size}px`,
-            borderRadius: '999px',
             background: color,
-            border: '1.5px solid rgba(15, 23, 42, 0.22)',
-            boxShadow: '0 0 0 1.5px #ffffff',
             marginLeft: index === 0 ? 0 : `-${overlap}px`,
-            position: 'relative',
             zIndex: colors.length - index,
-            flexShrink: 0,
           }}
         />
       ))}
@@ -372,7 +346,7 @@ function ThemePresetDropdown({
   };
 
   return (
-    <div ref={containerRef} style={{ position: 'relative', minWidth: 0 }}>
+    <div ref={containerRef} className="relative min-w-0">
       <button
         type="button"
         aria-haspopup="listbox"
@@ -381,95 +355,49 @@ function ThemePresetDropdown({
         aria-label={ariaLabel}
         disabled={disabled}
         onClick={toggleOpen}
-        style={{
-          width: '100%',
-          minHeight: compact ? '34px' : '46px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '.6rem',
-          padding: compact ? '.3rem .6rem' : '.5rem .75rem',
-          borderRadius: compact ? '8px' : '12px',
-          border: '1px solid var(--border-light)',
-          background: 'var(--bg-surface)',
-          color: 'var(--text-primary)',
-          fontSize: compact ? '.8rem' : '.875rem',
-          textAlign: 'left',
-          cursor: disabled ? 'default' : 'pointer',
-          opacity: disabled ? 0.65 : 1,
-        }}
+        className={`w-full flex items-center justify-between gap-2.5 border border-solid border-line bg-surface text-ink text-left transition-colors ${
+          compact
+            ? 'min-h-[34px] px-2.5 py-1 rounded-lg text-[0.8rem]'
+            : 'min-h-[46px] px-3 py-2 rounded-xl text-[0.875rem]'
+        } ${disabled ? 'cursor-default opacity-65' : 'cursor-pointer hover:bg-raised'}`}
       >
-        <span style={{ display: 'flex', alignItems: 'center', gap: '.6rem', minWidth: 0, flex: 1 }}>
+        <span className="flex items-center gap-2.5 min-w-0 flex-1">
           <SwatchStack
             colors={[selectedPreset.palette.canvas, selectedPreset.palette.accent]}
             size={compact ? 16 : 20}
             overlap={compact ? 5 : 6}
           />
-          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            <strong style={{ fontWeight: 700 }}>{selectedPreset.name}</strong>
+          <span className="min-w-0 truncate">
+            <strong className="font-bold">{selectedPreset.name}</strong>
             {!compact && selectedPreset.description ? (
-              <span style={{ color: 'var(--text-secondary)', fontWeight: 400 }}>
+              <span className="text-muted font-normal">
                 {' '}— {selectedPreset.description}
               </span>
             ) : null}
           </span>
         </span>
 
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.45rem', flexShrink: 0 }}>
+        <span className="inline-flex items-center gap-2 shrink-0">
           {!compact && (
-            <span
-              style={{
-                padding: '.15rem .45rem',
-                borderRadius: '6px',
-                border: '1px solid var(--border-light)',
-                background: 'var(--bg-primary)',
-                color: 'var(--text-secondary)',
-                fontSize: '.72rem',
-                fontFamily: 'monospace',
-                fontWeight: 500,
-              }}
-            >
+            <span className="px-2 py-0.5 rounded-md border border-solid border-line bg-canvas text-muted text-[0.72rem] font-mono font-medium tabular-nums">
               {THEME_PRESETS.length} presets
             </span>
           )}
           <ChevronDown
             size={15}
-            style={{
-              color: 'var(--text-secondary)',
-              transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
-              transition: 'transform 150ms ease',
-            }}
+            className={`text-muted transition-transform duration-150 ${isOpen ? 'rotate-180' : 'rotate-0'}`}
           />
         </span>
       </button>
 
       {isOpen && !disabled && (
         <div
-          style={{
-            position: 'absolute',
-            top: 'calc(100% + 6px)',
-            left: compact ? 'auto' : 0,
-            right: 0,
-            zIndex: 50,
-            width: compact ? 'min(92vw, 360px)' : '100%',
-            borderRadius: '12px',
-            border: '1px solid var(--border-light)',
-            background: 'var(--bg-surface)',
-            boxShadow: '0 16px 40px rgba(15, 23, 42, 0.18)',
-            overflow: 'hidden',
-          }}
+          className={`absolute top-[calc(100%+6px)] right-0 z-50 rounded-xl border border-solid border-line bg-surface shadow-[0_16px_40px_rgba(15,23,42,0.18)] overflow-hidden ${
+            compact ? 'left-auto w-[min(92vw,360px)]' : 'left-0 w-full'
+          }`}
         >
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '.5rem',
-              padding: '.6rem .75rem',
-              borderBottom: '1px solid var(--border-light)',
-              background: 'var(--bg-surface)',
-            }}
-          >
-            <Search size={15} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
+          <div className="flex items-center gap-2 px-3 py-2.5 border-b border-solid border-line bg-surface">
+            <Search size={15} className="text-muted shrink-0" />
             <input
               ref={searchInputRef}
               type="text"
@@ -481,26 +409,17 @@ function ThemePresetDropdown({
               onKeyDown={handleListKeyDown}
               placeholder={`Search ${THEME_PRESETS.length} themes (e.g. Pearl Light, Ocean Blue, Cyberpunk)...`}
               aria-label="Search theme presets"
-              style={{
-                width: '100%',
-                minWidth: 0,
-                border: 0,
-                outline: 'none',
-                background: 'transparent',
-                color: 'var(--text-primary)',
-                fontSize: '.82rem',
-                padding: '.15rem 0',
-              }}
+              className="w-full min-w-0 border-0 outline-none bg-transparent text-ink text-[0.82rem] py-0.5"
             />
           </div>
 
           <div
             role="listbox"
             aria-label="Theme presets"
-            style={{ maxHeight: '320px', overflowY: 'auto' }}
+            className="max-h-[320px] overflow-y-auto"
           >
             {filteredPresets.length === 0 ? (
-              <div style={{ padding: '1rem', textAlign: 'center', color: 'var(--text-secondary)', fontSize: '.82rem' }}>
+              <div className="p-4 text-center text-muted text-[0.82rem]">
                 No themes match your search.
               </div>
             ) : (
@@ -515,26 +434,11 @@ function ThemePresetDropdown({
                     aria-selected={isSelected}
                     onMouseEnter={() => setHighlightedIndex(idx)}
                     onClick={() => handleSelect(item.id)}
-                    style={{
-                      width: '100%',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '.75rem',
-                      padding: '.65rem .8rem',
-                      border: 0,
-                      borderBottom: idx === filteredPresets.length - 1 ? 0 : '1px solid var(--border-light)',
-                      background: isSelected
-                        ? 'var(--bg-primary)'
-                        : isHighlighted
-                        ? 'var(--bg-hover, var(--bg-primary))'
-                        : 'transparent',
-                      color: 'var(--text-primary)',
-                      textAlign: 'left',
-                      cursor: 'pointer',
-                    }}
+                    className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 border-0 text-ink text-left cursor-pointer transition-colors ${
+                      idx === filteredPresets.length - 1 ? 'border-b-0' : 'border-b border-solid border-line'
+                    } ${isSelected ? 'bg-canvas' : isHighlighted ? 'bg-raised' : 'bg-transparent'}`}
                   >
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '.75rem', minWidth: 0, flex: 1 }}>
+                    <span className="flex items-center gap-3 min-w-0 flex-1">
                       <SwatchStack
                         colors={[
                           item.palette.canvas,
@@ -545,23 +449,23 @@ function ThemePresetDropdown({
                         size={18}
                         overlap={5}
                       />
-                      <span style={{ display: 'grid', gap: '.1rem', minWidth: 0 }}>
-                        <span style={{ fontSize: '.86rem', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <span className="grid gap-0.5 min-w-0">
+                        <span className="text-[0.86rem] font-bold truncate">
                           {item.name}
                         </span>
                         {item.description ? (
-                          <span style={{ fontSize: '.76rem', color: 'var(--text-secondary)', fontWeight: 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          <span className="text-[0.76rem] text-muted font-normal truncate">
                             {item.description}
                           </span>
                         ) : null}
                       </span>
                     </span>
 
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.5rem', flexShrink: 0 }}>
-                      <span style={{ fontFamily: 'monospace', fontSize: '.76rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
+                    <span className="inline-flex items-center gap-2 shrink-0">
+                      <span className="font-mono text-[0.76rem] text-muted font-medium tabular-nums">
                         {item.palette.accent}
                       </span>
-                      <span style={{ width: '16px', display: 'inline-flex', justifyContent: 'center' }}>
+                      <span className="w-4 inline-flex justify-center">
                         {isSelected ? <Check size={15} style={{ color: item.palette.accent }} /> : null}
                       </span>
                     </span>
@@ -784,10 +688,10 @@ function RealThemePreview({
 
   if (isNestedPreview) {
     return (
-      <section aria-labelledby="theme-preview-heading" style={panelStyle}>
+      <section aria-labelledby="theme-preview-heading" className={PANEL_CLASS}>
         <div>
-          <h2 id="theme-preview-heading" style={{ margin: '0 0 .25rem', fontSize: '1rem' }}>Live preview</h2>
-          <p style={descriptionStyle}>Live preview is hidden inside preview mode to prevent nested frames.</p>
+          <h2 id="theme-preview-heading" className="m-0 mb-1 text-base font-bold text-ink">Live preview</h2>
+          <p className={DESCRIPTION_CLASS}>Live preview is hidden inside preview mode to prevent nested frames.</p>
         </div>
       </section>
     );
@@ -804,38 +708,26 @@ function RealThemePreview({
     ? '100%'
     : `${Math.max(320, Math.round(vp.height * scale))}px`;
 
-  const containerStyle = isExpanded
-    ? {
-        position: 'fixed',
-        inset: '12px',
-        zIndex: 9999,
-        display: 'grid',
-        gridTemplateRows: 'auto auto 1fr',
-        gap: '.65rem',
-        padding: '1rem',
-        border: '1px solid var(--border-light)',
-        borderRadius: '14px',
-        background: 'var(--bg-surface)',
-        boxShadow: '0 24px 64px rgba(0, 0, 0, 0.35)',
-      }
-    : panelStyle;
+  const containerClass = isExpanded
+    ? 'crm-saas-card fixed inset-3 z-[9999] grid grid-rows-[auto_auto_1fr] gap-2.5 p-4 shadow-[0_24px_64px_rgba(0,0,0,0.35)]'
+    : PANEL_CLASS;
 
   return (
-    <section aria-labelledby="theme-preview-heading" style={containerStyle}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '.6rem' }}>
-        <div style={{ minWidth: 0 }}>
-          <h2 id="theme-preview-heading" style={{ margin: '0 0 .15rem', fontSize: '1rem', display: 'flex', alignItems: 'center', gap: '.45rem' }}>
+    <section aria-labelledby="theme-preview-heading" className={containerClass}>
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="min-w-0">
+          <h2 id="theme-preview-heading" className="m-0 mb-0.5 text-base font-bold text-ink flex items-center gap-2">
             Real CRM Live Preview
-            <span style={{ fontSize: '.72rem', fontWeight: 600, padding: '.15rem .45rem', borderRadius: '999px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', color: 'var(--text-secondary)' }}>
+            <span className="text-[0.72rem] font-semibold px-2 py-0.5 rounded-full border border-solid border-line bg-canvas text-muted tabular-nums">
               {catalog.length} pages
             </span>
           </h2>
-          <p style={descriptionStyle}>
+          <p className={DESCRIPTION_CLASS}>
             Interactive live preview across all CRM pages. Changes stay in this preview until you save.
           </p>
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '.35rem' }}>
+        <div className="flex flex-wrap items-center gap-1.5">
           {isExpanded && canEdit && (
             <ThemePresetDropdown
               compact
@@ -844,7 +736,7 @@ function RealThemePreview({
               onChange={onSelectPreset}
             />
           )}
-          <div role="group" aria-label="Preview viewport size" style={{ display: 'inline-flex', gap: '.25rem' }}>
+          <div role="group" aria-label="Preview viewport size" className="crm-saas-pill-track">
             {VIEWPORT_MODES.map(({ id, label, Icon }) => {
               const active = viewportMode === id;
               return (
@@ -855,15 +747,14 @@ function RealThemePreview({
                   aria-label={`${label} view`}
                   aria-pressed={active}
                   onClick={() => setViewportMode(id)}
-                  style={{
-                    ...toolbarBtnStyle,
-                    background: active ? 'var(--accent-color)' : 'var(--bg-primary)',
-                    color: active ? '#ffffff' : 'var(--text-primary)',
-                    borderColor: active ? 'var(--accent-color)' : 'var(--border-light)',
-                  }}
+                  className={`inline-flex items-center justify-center gap-1.5 min-h-[28px] px-2.5 py-1 rounded-lg text-[0.78rem] font-semibold cursor-pointer transition-colors ${
+                    active
+                      ? 'border border-solid border-accent bg-accent text-white hover:bg-accent-hover'
+                      : 'border-0 bg-transparent text-muted hover:text-ink hover:bg-surface'
+                  }`}
                 >
                   <Icon size={14} />
-                  <span style={{ display: isExpanded ? 'inline' : 'none' }}>{label}</span>
+                  <span className={isExpanded ? 'inline' : 'hidden'}>{label}</span>
                 </button>
               );
             })}
@@ -874,7 +765,7 @@ function RealThemePreview({
             title="Reload preview page"
             aria-label="Reload preview page"
             onClick={() => navigatePreview(activeEntry, selectedSubTab, true)}
-            style={toolbarBtnStyle}
+            className={TOOLBAR_BTN_CLASS}
           >
             <RefreshCw size={14} />
           </button>
@@ -884,7 +775,7 @@ function RealThemePreview({
             title={isExpanded ? 'Exit fullscreen preview' : 'Expand preview fullscreen'}
             aria-label={isExpanded ? 'Exit fullscreen preview' : 'Expand preview fullscreen'}
             onClick={() => setIsExpanded(prev => !prev)}
-            style={toolbarBtnStyle}
+            className={TOOLBAR_BTN_CLASS}
           >
             {isExpanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
             <span>{isExpanded ? 'Close' : 'Expand'}</span>
@@ -893,15 +784,15 @@ function RealThemePreview({
       </div>
 
       {/* Page Switcher & Quick-Jump Bar */}
-      <div style={{ display: 'grid', gap: '.5rem' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '.4rem' }}>
+      <div className="grid gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             title="Previous CRM page"
             aria-label="Previous CRM page"
             onClick={() => stepPage(-1)}
             disabled={catalog.length <= 1}
-            style={toolbarBtnStyle}
+            className={TOOLBAR_BTN_CLASS}
           >
             <ChevronLeft size={15} />
           </button>
@@ -913,7 +804,7 @@ function RealThemePreview({
               const target = catalog.find(e => e.key === event.target.value);
               if (target) navigatePreview(target);
             }}
-            style={{ flex: '1 1 11rem', minWidth: 0, minHeight: '34px', padding: '.25rem .5rem', borderRadius: '8px', fontSize: '.82rem', fontWeight: 600 }}
+            className="crm-saas-input flex-[1_1_11rem] min-w-0 min-h-[34px] px-2 py-1 text-[0.82rem] font-semibold border border-solid border-line"
           >
             {groupedCatalog.map(([category, items]) => (
               <optgroup key={category} label={category}>
@@ -929,7 +820,7 @@ function RealThemePreview({
               aria-label="Select sub-page to preview"
               value={selectedSubTab || activeEntry.subPages[0]?.id || ''}
               onChange={(event) => navigatePreview(activeEntry, event.target.value)}
-              style={{ flex: '1 1 10rem', minWidth: 0, minHeight: '34px', padding: '.25rem .5rem', borderRadius: '8px', fontSize: '.82rem' }}
+              className="crm-saas-input flex-[1_1_10rem] min-w-0 min-h-[34px] px-2 py-1 text-[0.82rem] border border-solid border-line"
             >
               {activeEntry.subPages.map(sub => (
                 <option key={sub.id} value={sub.id}>{sub.label}</option>
@@ -943,14 +834,14 @@ function RealThemePreview({
             aria-label="Next CRM page"
             onClick={() => stepPage(1)}
             disabled={catalog.length <= 1}
-            style={toolbarBtnStyle}
+            className={TOOLBAR_BTN_CLASS}
           >
             <ChevronRight size={15} />
           </button>
         </div>
 
         {quickJumpEntries.length > 1 && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '.3rem' }}>
+          <div className="flex flex-wrap items-center gap-1.5">
             {quickJumpEntries.map((entry) => {
               const isActive = entry.key === activeEntry.key;
               return (
@@ -958,16 +849,11 @@ function RealThemePreview({
                   key={entry.key}
                   type="button"
                   onClick={() => navigatePreview(entry)}
-                  style={{
-                    padding: '.22rem .55rem',
-                    borderRadius: '999px',
-                    border: `1px solid ${isActive ? 'var(--accent-color)' : 'var(--border-light)'}`,
-                    background: isActive ? 'var(--accent-color)' : 'var(--bg-primary)',
-                    color: isActive ? '#ffffff' : 'var(--text-secondary)',
-                    fontSize: '.74rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
+                  className={`px-2.5 py-1 rounded-full border border-solid text-[0.74rem] font-semibold cursor-pointer transition-colors ${
+                    isActive
+                      ? 'border-accent bg-accent text-white hover:bg-accent-hover'
+                      : 'border-line bg-canvas text-muted hover:bg-raised hover:text-ink'
+                  }`}
                 >
                   {entry.label}
                 </button>
@@ -977,7 +863,7 @@ function RealThemePreview({
         )}
 
         {hasPreviewColorNote && (
-          <p style={{ margin: 0, fontSize: '.76rem', color: 'var(--text-secondary)' }}>
+          <p className="m-0 text-[0.76rem] text-muted">
             Previewing custom colors live — enable <strong>Apply across CRM</strong> to save them across CRM.
           </p>
         )}
@@ -986,30 +872,18 @@ function RealThemePreview({
       {/* Real CRM Iframe Stage */}
       <div
         ref={stageRef}
-        style={{
-          position: 'relative',
-          display: 'grid',
-          placeItems: fillDesktopExpanded ? 'stretch' : 'start center',
-          width: '100%',
-          minHeight: isExpanded ? 0 : '360px',
-          height: isExpanded ? '100%' : scaledHeight,
-          overflow: 'hidden',
-          borderRadius: '10px',
-          border: '1px solid var(--border-light)',
-          background: 'var(--bg-primary)',
-        }}
+        className={`relative grid w-full overflow-hidden rounded-[10px] border border-solid border-line bg-canvas ${
+          fillDesktopExpanded ? 'place-items-stretch' : 'justify-items-center content-start'
+        } ${isExpanded ? 'min-h-0 h-full' : 'min-h-[360px]'}`}
+        style={isExpanded ? undefined : { height: scaledHeight }}
       >
         <div
-          style={{
-            position: 'relative',
-            width: scaledWidth,
-            height: scaledHeight,
-            overflow: 'hidden',
-            borderRadius: viewportMode === 'mobile' ? '18px' : '8px',
-            border: viewportMode === 'desktop' && !isExpanded ? 'none' : '1px solid var(--border-light)',
-            boxShadow: viewportMode !== 'desktop' ? '0 10px 30px rgba(0, 0, 0, 0.14)' : 'none',
-            background: '#ffffff',
-          }}
+          className={`relative overflow-hidden bg-white ${
+            viewportMode === 'mobile' ? 'rounded-[18px]' : 'rounded-lg'
+          } ${
+            viewportMode === 'desktop' && !isExpanded ? 'border-0' : 'border border-solid border-line'
+          } ${viewportMode !== 'desktop' ? 'shadow-[0_10px_30px_rgba(0,0,0,0.14)]' : 'shadow-none'}`}
+          style={{ width: scaledWidth, height: scaledHeight }}
         >
           <iframe
             ref={iframeRef}
@@ -1019,13 +893,11 @@ function RealThemePreview({
               setIsLoading(false);
               pushThemeToIframe(previewPreferencesRef.current);
             }}
+            className="border-0 block origin-top-left"
             style={{
               width: fillDesktopExpanded ? '100%' : `${vp.width}px`,
               height: fillDesktopExpanded ? '100%' : `${vp.height}px`,
-              border: 0,
-              display: 'block',
               transform: fillDesktopExpanded ? 'none' : `scale(${scale})`,
-              transformOrigin: 'top left',
             }}
           />
         </div>
@@ -1033,41 +905,15 @@ function RealThemePreview({
         {isLoading && (
           <div
             role="status"
-            style={{
-              position: 'absolute',
-              inset: 0,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '.5rem',
-              background: 'rgba(15, 23, 42, 0.16)',
-              backdropFilter: 'blur(2px)',
-              color: '#ffffff',
-              fontSize: '.85rem',
-              fontWeight: 600,
-              pointerEvents: 'none',
-            }}
+            className="absolute inset-0 flex items-center justify-center gap-2 bg-slate-900/15 backdrop-blur-[2px] text-white text-[0.85rem] font-semibold pointer-events-none"
           >
-            <Loader2 size={18} style={{ animation: 'spin 1s linear infinite' }} />
+            <Loader2 size={18} className="animate-spin" />
             Loading live CRM page…
           </div>
         )}
 
         {liveRoutePath && (
-          <div
-            style={{
-              position: 'absolute',
-              right: '8px',
-              bottom: '8px',
-              padding: '.18rem .5rem',
-              borderRadius: '6px',
-              background: 'rgba(15, 23, 42, 0.72)',
-              color: '#f8fafc',
-              fontSize: '.7rem',
-              fontFamily: 'monospace',
-              pointerEvents: 'none',
-            }}
-          >
+          <div className="absolute right-2 bottom-2 px-2 py-0.5 rounded-md bg-slate-900/75 text-slate-50 text-[0.7rem] font-mono pointer-events-none tabular-nums">
             {liveRoutePath.replace(/[?&]theme_preview=1(&|$)/, '$1').replace(/[?&]_pv=\d+(&|$)/, '$1').replace(/[?&]$/, '')}
           </div>
         )}
@@ -1159,27 +1005,21 @@ export default function ThemeConfig({
   };
 
   return (
-    <section aria-labelledby="theme-config-heading" style={{ display: 'grid', gap: '1.25rem', alignContent: 'start', padding: 'clamp(.8rem, 2.5vw, 1.75rem)', minWidth: 0, background: 'var(--bg-primary)' }}>
-      <header style={{ display: 'flex', alignItems: 'center', gap: '.75rem' }}>
-        <span aria-hidden="true" style={{ display: 'grid', placeItems: 'center', flexShrink: 0, width: '2.75rem', height: '2.75rem', borderRadius: '12px', color: 'var(--accent-color)', background: 'var(--bg-surface)', border: '1px solid var(--border-light)' }}>
+    <section aria-labelledby="theme-config-heading" className="grid min-w-0 gap-4 content-start">
+
+      <header className="crm-saas-card p-4 flex items-center gap-3">
+        <span aria-hidden="true" className="grid place-items-center shrink-0 w-11 h-11 rounded-xl text-accent bg-raised border border-solid border-line">
           <Palette size={20} />
         </span>
         <div>
-          <h1 id="theme-config-heading" style={{ margin: '0 0 .2rem', fontSize: '1.4rem' }}>Theme Config</h1>
-          <p style={descriptionStyle}>Choose how the CRM looks across your sessions.</p>
+          <h1 id="theme-config-heading" className="m-0 mb-0.5 text-[1.4rem] font-bold text-ink">Theme Config</h1>
+          <p className={DESCRIPTION_CLASS}>Choose how the CRM looks across your sessions.</p>
         </div>
       </header>
 
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 24rem), 1fr))',
-          gap: '1rem',
-          alignItems: 'start',
-        }}
-      >
-        <form onSubmit={save} style={panelStyle}>
-          <div style={fieldStyle}>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,24rem),1fr))] gap-4 items-start">
+        <form onSubmit={save} className={PANEL_CLASS}>
+          <div className={FIELD_CLASS}>
             <span id="theme-preset-label">Theme preset</span>
             <ThemePresetDropdown
               ariaLabelledBy="theme-preset-label"
@@ -1189,25 +1029,47 @@ export default function ThemeConfig({
             />
           </div>
 
-          <label style={{ display: 'flex', alignItems: 'start', gap: '.65rem', padding: '.8rem', border: '1px solid var(--border-light)', borderRadius: '8px', background: 'var(--bg-primary)' }}>
-            <input type="checkbox" checked={draft.applyAcrossCrm} disabled={!canEdit} onChange={event => updateDraft({ ...draft, applyAcrossCrm: event.target.checked })} style={{ margin: '.2rem 0 0' }} />
+          <label className="flex items-start gap-2.5 p-3 border border-solid border-line rounded-xl bg-canvas cursor-pointer">
+            <input
+              type="checkbox"
+              checked={draft.applyAcrossCrm}
+              disabled={!canEdit}
+              onChange={event => updateDraft({ ...draft, applyAcrossCrm: event.target.checked })}
+              className="mt-0.5 m-0 border border-solid border-line-strong cursor-pointer"
+            />
             <span>
-              <strong style={{ display: 'block', marginBottom: '.15rem', fontSize: '.875rem' }}>Apply across CRM</strong>
-              <span style={descriptionStyle}>Use this palette for CRM pages, tables, forms and menus. Enable this option to use custom colors.</span>
+              <strong className="block mb-0.5 text-[0.875rem] text-ink">Apply across CRM</strong>
+              <span className={DESCRIPTION_CLASS}>Use this palette for CRM pages, tables, forms and menus. Enable this option to use custom colors.</span>
             </span>
           </label>
 
-          <fieldset disabled={!canEdit} style={{ display: 'grid', minWidth: 0, margin: 0, padding: 0, border: 0, gap: '.65rem' }}>
-            <legend style={{ padding: 0, marginBottom: '.5rem', fontWeight: 700 }}>Custom colors</legend>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 9rem), 1fr))', gap: '.65rem' }}>
+          <fieldset disabled={!canEdit} className="grid min-w-0 m-0 p-0 border-0 gap-2.5">
+            <legend className="p-0 mb-2 font-bold text-ink text-[0.9rem]">Custom colors</legend>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-2.5">
               {THEME_COLOR_FIELDS.map(({ key, label }) => {
                 const invalid = invalidColors.some(field => field.key === key);
                 return (
-                  <div key={key} style={fieldStyle}>
+                  <div key={key} className={FIELD_CLASS}>
                     <label htmlFor={`theme-color-${key}`}>{label}</label>
-                    <div style={{ display: 'grid', gridTemplateColumns: '2.75rem minmax(0, 1fr)', gap: '.4rem' }}>
-                      <input type="color" aria-label={`${label} color picker`} value={palette[key]} onChange={event => updateColor(key, event.target.value)} style={{ width: '100%', minHeight: '42px', padding: '.2rem', cursor: canEdit ? 'pointer' : 'default' }} />
-                      <input id={`theme-color-${key}`} type="text" value={draft.colors[key] ?? palette[key]} onChange={event => updateColor(key, event.target.value)} aria-invalid={invalid || undefined} aria-describedby={invalid ? 'theme-color-error' : undefined} maxLength={7} spellCheck={false} style={{ minWidth: 0, minHeight: '42px', padding: '.45rem', fontFamily: 'monospace' }} />
+                    <div className="grid grid-cols-[2.75rem_minmax(0,1fr)] gap-1.5">
+                      <input
+                        type="color"
+                        aria-label={`${label} color picker`}
+                        value={palette[key]}
+                        onChange={event => updateColor(key, event.target.value)}
+                        className={`crm-saas-input w-full min-h-[42px] p-1 border border-solid border-line ${canEdit ? 'cursor-pointer' : 'cursor-default'}`}
+                      />
+                      <input
+                        id={`theme-color-${key}`}
+                        type="text"
+                        value={draft.colors[key] ?? palette[key]}
+                        onChange={event => updateColor(key, event.target.value)}
+                        aria-invalid={invalid || undefined}
+                        aria-describedby={invalid ? 'theme-color-error' : undefined}
+                        maxLength={7}
+                        spellCheck={false}
+                        className="crm-saas-input min-w-0 min-h-[42px] px-2 py-1.5 font-mono text-[0.85rem] border border-solid border-line tabular-nums"
+                      />
                     </div>
                   </div>
                 );
@@ -1215,15 +1077,15 @@ export default function ThemeConfig({
             </div>
           </fieldset>
 
-          {invalidColors.length > 0 && <p id="theme-color-error" role="status" style={descriptionStyle}>Enter a six-digit hex color such as #785321.</p>}
+          {invalidColors.length > 0 && <p id="theme-color-error" role="status" className={DESCRIPTION_CLASS}>Enter a six-digit hex color such as #785321.</p>}
 
           {lowContrast.length > 0 && (
-            <div id="theme-contrast-warning" role="status" style={{ display: 'flex', alignItems: 'start', gap: '.55rem', padding: '.75rem', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', fontSize: '.85rem' }}>
-              <AlertTriangle aria-hidden="true" size={16} style={{ flexShrink: 0 }} />
+            <div id="theme-contrast-warning" role="status" className="flex items-start gap-2.5 p-3 rounded-xl border border-solid border-amber-500/30 bg-amber-500/10 text-[0.85rem] text-ink">
+              <AlertTriangle aria-hidden="true" size={16} className="shrink-0 mt-0.5 text-[var(--spc-view-warning)]" />
               <div>
                 <strong>{needsContrastFix ? 'Fix contrast to save' : 'Low contrast in preview'}</strong>
-                <p style={{ ...descriptionStyle, marginTop: '.2rem' }}>Text pairs need at least 4.5:1 contrast when applied across CRM.</p>
-                <ul style={{ margin: '.35rem 0 0', paddingInlineStart: '1.1rem' }}>
+                <p className={`${DESCRIPTION_CLASS} mt-0.5`}>Text pairs need at least 4.5:1 contrast when applied across CRM.</p>
+                <ul className="m-0 mt-1.5 pl-4 tabular-nums">
                   {lowContrast.map(({ label, ratio }) => <li key={label}>{label} · {(Math.floor(ratio * 100) / 100).toFixed(2)}:1</li>)}
                 </ul>
               </div>
@@ -1231,29 +1093,30 @@ export default function ThemeConfig({
           )}
 
           {canEdit ? (
-            <div
-              style={{
-                position: 'sticky',
-                bottom: 0,
-                zIndex: 5,
-                display: 'grid',
-                gap: '.45rem',
-                background: 'var(--bg-surface)',
-                paddingTop: '.75rem',
-                paddingBottom: '.25rem',
-                borderTop: '1px solid var(--border-light)',
-              }}
-            >
-              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '.5rem' }}>
-                <button type="submit" disabled={!canSave} style={{ ...buttonStyle, background: appliedPalette.accent, color: appliedPalette.onAccent, opacity: canSave ? 1 : .55 }}><Save aria-hidden="true" size={16} /> {isSaving ? 'Saving…' : 'Save & Apply'}</button>
-                <button type="button" onClick={() => updateDraft({ ...draft, colors: {} })} disabled={!hasOverrides || isSaving} style={buttonStyle}><RotateCcw aria-hidden="true" size={16} /> Reset to Preset</button>
-                {hasChanges && <button type="button" onClick={() => { setEdit(null); setFeedback(''); }} disabled={isSaving} style={buttonStyle}>Discard Changes</button>}
+            <div className="sticky bottom-0 z-[5] grid gap-1.5 bg-surface pt-3 pb-1 border-t border-solid border-line">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="submit"
+                  disabled={!canSave}
+                  className="crm-saas-btn-primary inline-flex items-center justify-center gap-[0.45rem] min-h-[44px] px-3.5 py-2 text-[0.875rem] font-semibold border-0 cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed"
+                  style={{ background: appliedPalette.accent, color: appliedPalette.onAccent }}
+                >
+                  <Save aria-hidden="true" size={16} /> {isSaving ? 'Saving…' : 'Save & Apply'}
+                </button>
+                <button type="button" onClick={() => updateDraft({ ...draft, colors: {} })} disabled={!hasOverrides || isSaving} className={BUTTON_CLASS}>
+                  <RotateCcw aria-hidden="true" size={16} /> Reset to Preset
+                </button>
+                {hasChanges && (
+                  <button type="button" onClick={() => { setEdit(null); setFeedback(''); }} disabled={isSaving} className={BUTTON_CLASS}>
+                    Discard Changes
+                  </button>
+                )}
               </div>
-              <span role="status" style={{ ...descriptionStyle, minHeight: '1.3rem' }}>
+              <span role="status" className={`${DESCRIPTION_CLASS} min-h-[1.3rem]`}>
                 {feedback || (hasChanges && edit?.source !== savedKey ? 'The applied theme changed while you were editing. Save your draft to use it.' : hasChanges ? 'Unsaved changes — click Save & Apply to keep them.' : '')}
               </span>
             </div>
-          ) : <p style={descriptionStyle}>You can preview the current theme. Editing requires Theme Config edit access.</p>}
+          ) : <p className={DESCRIPTION_CLASS}>You can preview the current theme. Editing requires Theme Config edit access.</p>}
         </form>
 
         <RealThemePreview

@@ -222,11 +222,11 @@ const FIELD_TASK_STAGE_CONFIG = {
 };
 
 const TASK_PRIORITY_OPTIONS = [
-  { value: 'CRITICAL', emoji: '🔴', label: 'Critical', bg: '#fef2f2', color: '#dc2626', border: '#fecaca' },
-  { value: 'URGENT', emoji: '🟠', label: 'Urgent', bg: '#fff7ed', color: '#ea580c', border: '#fed7aa' },
-  { value: 'HIGH', emoji: '🟡', label: 'High', bg: '#fefce8', color: '#ca8a04', border: '#fef08a' },
-  { value: 'MEDIUM', emoji: '🔵', label: 'Medium', bg: '#eff6ff', color: '#2563eb', border: '#bfdbfe' },
-  { value: 'LOW', emoji: '🟢', label: 'Low', bg: '#f0fdf4', color: '#16a34a', border: '#bbf7d0' },
+  { value: 'CRITICAL', emoji: '🔴', label: 'Critical', bg: '#fef2f2', color: '#dc2626', border: '#fecaca', badgeClass: 'bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/30' },
+  { value: 'URGENT', emoji: '🟠', label: 'Urgent', bg: '#fff7ed', color: '#ea580c', border: '#fed7aa', badgeClass: 'bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/30' },
+  { value: 'HIGH', emoji: '🟡', label: 'High', bg: '#fefce8', color: '#ca8a04', border: '#fef08a', badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30' },
+  { value: 'MEDIUM', emoji: '🔵', label: 'Medium', bg: '#eff6ff', color: '#2563eb', border: '#bfdbfe', badgeClass: 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30' },
+  { value: 'LOW', emoji: '🟢', label: 'Low', bg: '#f0fdf4', color: '#16a34a', border: '#bbf7d0', badgeClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' },
 ];
 
 function getTaskPriorityMeta(priority) {
@@ -451,7 +451,8 @@ const getCallStatusBadge = (status, hangupCause, talkDuration) => {
       label: 'Connected',
       bg: '#ecfdf5',
       color: '#059669',
-      border: '#a7f3d0'
+      border: '#a7f3d0',
+      badgeClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
     };
   }
   if (cause === 'busy' || cause.includes('busy')) {
@@ -459,7 +460,8 @@ const getCallStatusBadge = (status, hangupCause, talkDuration) => {
       label: 'Customer Busy',
       bg: '#fffbeb',
       color: '#d97706',
-      border: '#fde68a'
+      border: '#fde68a',
+      badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30'
     };
   }
   if (cause === 'rejected' || cause.includes('reject') || cause.includes('cancel')) {
@@ -467,7 +469,8 @@ const getCallStatusBadge = (status, hangupCause, talkDuration) => {
       label: 'Cut / Declined',
       bg: '#fef2f2',
       color: '#dc2626',
-      border: '#fecaca'
+      border: '#fecaca',
+      badgeClass: 'bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/30'
     };
   }
   if (cause === 'no_answer' || cause.includes('timeout') || cause.includes('no-answer')) {
@@ -475,7 +478,8 @@ const getCallStatusBadge = (status, hangupCause, talkDuration) => {
       label: 'No Answer',
       bg: '#f8fafc',
       color: '#64748b',
-      border: '#cbd5e1'
+      border: '#cbd5e1',
+      badgeClass: 'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/30'
     };
   }
   if (cause === 'failed' || st === 'failed') {
@@ -483,14 +487,16 @@ const getCallStatusBadge = (status, hangupCause, talkDuration) => {
       label: 'Failed / Unreachable',
       bg: '#fef2f2',
       color: '#dc2626',
-      border: '#fecaca'
+      border: '#fecaca',
+      badgeClass: 'bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/30'
     };
   }
   return {
     label: st ? st.toUpperCase() : 'CALL',
     bg: '#f1f5f9',
     color: '#475569',
-    border: '#cbd5e1'
+    border: '#cbd5e1',
+    badgeClass: 'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/30'
   };
 };
 
@@ -541,16 +547,7 @@ function CallAudioPlayer({ audioUrl }) {
   };
 
   return (
-    <div style={{
-      marginTop: '0.6rem',
-      padding: '0.6rem 0.75rem',
-      backgroundColor: 'var(--bg-surface, #ffffff)',
-      borderRadius: '8px',
-      border: '1px solid var(--border-light, #e2e8f0)',
-      display: 'flex',
-      alignItems: 'center',
-      gap: '0.75rem'
-    }}>
+    <div className="mt-2.5 flex items-center gap-3 rounded-lg border border-solid border-line bg-surface px-3 py-2.5">
       <audio
         ref={audioRef}
         src={audioUrl}
@@ -566,26 +563,14 @@ function CallAudioPlayer({ audioUrl }) {
         type="button"
         onClick={togglePlay}
         title={isPlaying ? "Pause Recording" : "Play Recording"}
-        style={{
-          width: '32px',
-          height: '32px',
-          borderRadius: '50%',
-          backgroundColor: isPlaying ? '#dc2626' : '#059669',
-          color: '#ffffff',
-          border: 'none',
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          cursor: 'pointer',
-          flexShrink: 0,
-          boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
-          transition: 'all 0.15s ease'
-        }}
+        className={`inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 text-white shadow-xs transition-all ${
+          isPlaying ? 'bg-red-600 hover:bg-red-700' : 'bg-emerald-600 hover:bg-emerald-700'
+        }`}
       >
-        {isPlaying ? <Pause size={14} fill="#ffffff" /> : <Play size={14} fill="#ffffff" style={{ marginLeft: '2px' }} />}
+        {isPlaying ? <Pause size={14} fill="#ffffff" /> : <Play size={14} fill="#ffffff" className="ml-0.5" />}
       </button>
 
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '3px' }}>
+      <div className="flex flex-1 flex-col gap-[3px]">
         <input
           type="range"
           min={0}
@@ -593,14 +578,9 @@ function CallAudioPlayer({ audioUrl }) {
           step={0.1}
           value={currentTime}
           onChange={handleSeek}
-          style={{
-            width: '100%',
-            height: '4px',
-            accentColor: '#059669',
-            cursor: 'pointer'
-          }}
+          className="h-1 w-full cursor-pointer border-0 accent-emerald-600"
         />
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: 'var(--text-secondary, #64748b)', fontFamily: 'monospace' }}>
+        <div className="flex justify-between font-mono text-[0.72rem] text-muted tabular-nums">
           <span>{formatSec(currentTime)}</span>
           <span>{formatSec(duration)}</span>
         </div>
@@ -612,16 +592,7 @@ function CallAudioPlayer({ audioUrl }) {
         rel="noreferrer"
         download
         title="Download / Open Audio"
-        style={{
-          color: 'var(--text-secondary, #64748b)',
-          padding: '4px',
-          borderRadius: '4px',
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          flexShrink: 0,
-          textDecoration: 'none'
-        }}
+        className="inline-flex shrink-0 items-center justify-center rounded p-1 text-muted no-underline transition-colors hover:bg-raised hover:text-ink"
       >
         <Volume2 size={16} />
       </a>
@@ -848,7 +819,8 @@ function historyHeaderLead(lead, activeLead) {
   return lead.id && lead.id === activeLead?.id ? activeLead : lead;
 }
 
-export default function LeadProfilePanel({ 
+export default function LeadProfilePanel({
+    leadWorkspace = false,
   lead, 
   isOpen = true, 
   mode, 
@@ -2258,126 +2230,89 @@ export default function LeadProfilePanel({
     : headerLead.name) || 'Unnamed Lead';
   const subtitle = headerLead.company;
   const referenceBadge = headerLead.lead_ref_id ? (
-    <span style={{ fontSize: '0.7rem', fontWeight: 600, padding: '1px 7px', borderRadius: '9999px', backgroundColor: 'var(--bg-primary)', color: 'var(--text-secondary)', border: '1px solid var(--border-light)' }}>
+    <span className="rounded-full border border-solid border-line bg-canvas px-2 py-0.5 font-mono text-[0.7rem] font-semibold text-muted tabular-nums">
       REF: #{headerLead.lead_ref_id}
     </span>
   ) : null;
 
   return (
-    <div
-      className={canManageWindow ? 'lead-profile-window' : undefined}
-      style={{
-          position: 'fixed', 
-          top: 0, 
-          left: 0, 
-          right: 0, 
-          bottom: 0, 
-          backgroundColor: 'rgba(15, 23, 42, 0.65)', 
-          backdropFilter: 'blur(4px)', 
-          zIndex: 9999,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: fillViewport ? 'env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)' : '1rem',
-          animation: 'fadeInLeadModal 0.2s ease-out'
-        }} 
+    <div data-lead-profile={leadWorkspace || undefined}
+      className={`fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/65 backdrop-blur-xs animate-[fadeInLeadModal_0.2s_ease-out] ${
+        canManageWindow ? 'lead-profile-window ' : ''
+      }${
+        fillViewport
+          ? 'pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]'
+          : 'p-4'
+      }`}
       >
         {/* Centered Modal Card */}
         <div 
-          style={{ 
-            width: fillViewport ? '100%' : 'min(980px, 96vw)',
-            height: fillViewport ? '100%' : 'min(860px, 92vh)',
-            backgroundColor: 'var(--bg-surface)', 
-            zIndex: 10000,
-            borderRadius: fillViewport ? 0 : '16px',
-            boxShadow: '0 25px 60px -15px rgba(0,0,0,0.35)', 
-            display: 'flex', 
-            flexDirection: 'column',
-            overflow: 'hidden',
-            border: '1px solid var(--border-light)',
-            animation: 'scaleInLeadModal 0.2s ease-out'
-          }}
+          className={`z-[10000] flex flex-col overflow-hidden border border-solid border-line bg-surface shadow-[0_25px_60px_-15px_rgba(0,0,0,0.35)] animate-[scaleInLeadModal_0.2s_ease-out] ${
+            fillViewport ? 'h-full w-full rounded-none' : 'h-[min(860px,92vh)] w-[min(980px,96vw)] rounded-2xl'
+          }`}
           onClick={e => e.stopPropagation()}
         >
           {/* Header with Navigation Bar */}
-          <div className={historyHeader ? 'lead-history-header' : undefined} style={{
-            padding: historyHeader ? undefined : '0.85rem 1.25rem',
-            borderBottom: '1px solid var(--border-light)', 
-            display: historyHeader ? 'grid' : 'flex',
-            justifyContent: 'space-between', 
-            alignItems: 'center', 
-            backgroundColor: 'var(--bg-surface)',
-            gap: historyHeader ? undefined : '0.75rem',
-            flexWrap: 'wrap'
-          }}>
+          <div style={historyHeader ? { display: 'grid' } : undefined} className={`items-center justify-between border-b border-solid border-line bg-surface ${
+            historyHeader
+              ? 'lead-history-header'
+              : leadWorkspace
+                ? 'flex flex-wrap gap-3 px-3 py-2'
+                : 'flex flex-wrap gap-3 px-5 py-3.5'
+          }`}>
             {isEditing ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', flex: 1, marginRight: '0.5rem' }}>
-                <input name="name" value={editForm.name} onChange={handleEditChange} style={{ fontSize: '1.1rem', fontWeight: 600, padding: '0.25rem 0.5rem', borderRadius: '6px', border: '1px solid var(--border-light)' }} />
-                <div style={{ display: 'flex', gap: '0.5rem' }}>
-                  <input name="company" value={editForm.company} onChange={handleEditChange} placeholder="Company" style={{ padding: '0.25rem 0.5rem', width: '50%', borderRadius: '4px', border: '1px solid var(--border-light)', fontSize: '0.8rem' }} />
-                  <input name="phone" value={editForm.phone} onChange={handleEditChange} placeholder="Phone" style={{ padding: '0.25rem 0.5rem', width: '50%', borderRadius: '4px', border: '1px solid var(--border-light)', fontSize: '0.8rem' }} />
+              <div className="mr-2 flex flex-1 flex-col gap-1.5">
+                <input name="name" value={editForm.name} onChange={handleEditChange} className="crm-saas-input rounded-md px-2 py-1 text-[1.1rem] font-semibold" />
+                <div className="flex gap-2">
+                  <input name="company" value={editForm.company} onChange={handleEditChange} placeholder="Company" className="crm-saas-input w-1/2 rounded px-2 py-1 text-[0.8rem]" />
+                  <input name="phone" value={editForm.phone} onChange={handleEditChange} placeholder="Phone" className="crm-saas-input w-1/2 rounded px-2 py-1 text-[0.8rem] tabular-nums" />
                 </div>
-                <input name="email" value={editForm.email} onChange={handleEditChange} placeholder="Email" style={{ padding: '0.25rem 0.5rem', width: '100%', borderRadius: '4px', border: '1px solid var(--border-light)', fontSize: '0.8rem' }} />
+                <input name="email" value={editForm.email} onChange={handleEditChange} placeholder="Email" className="crm-saas-input w-full rounded px-2 py-1 text-[0.8rem]" />
               </div>
             ) : historyHeader ? (
               <div className="lead-history-identity">{referenceBadge}</div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', minWidth: '220px', flex: '1 1 auto' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                  <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0, overflowWrap: 'anywhere' }}>
+              <div className="flex min-w-[220px] flex-auto flex-col gap-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="m-0 text-[1.15rem] font-bold text-ink [overflow-wrap:anywhere]">
                     {heading}
                   </h2>
                   {referenceBadge}
                 </div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-                  {subtitle && <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{subtitle}</span>}
+                <div className="flex flex-wrap items-center gap-2 text-[0.78rem] text-muted">
+                  {subtitle && <span className="font-semibold text-ink">{subtitle}</span>}
                   {subtitle && (currentLead.phone || currentLead.email) && <span>•</span>}
                   {currentLead.phone && <MaskedPhoneDisplay phone={currentLead.phone} size="sm" />}
                   {headerLead.email && <span>•</span>}
-                  {headerLead.email && <span style={{ overflowWrap: 'anywhere' }}>✉️ {headerLead.email}</span>}
+                  {headerLead.email && <span className="[overflow-wrap:anywhere]">✉️ {headerLead.email}</span>}
                 </div>
               </div>
             )}
 
             {/* Center: Next / Prev Navigation Controls */}
             {(onNextLead || onPrevLead || totalLeadsCount > 0) && (
-              <div className={historyHeader ? 'lead-history-nav' : undefined} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', backgroundColor: 'var(--bg-primary)', padding: '3px 6px', borderRadius: '8px', border: '1px solid var(--border-light)' }}>
+              <div className={historyHeader ? 'lead-history-nav' : 'flex items-center gap-1.5 rounded-lg border border-solid border-line bg-canvas px-1.5 py-[3px]'}>
                 <button
                   type="button"
                   onClick={handleSafePrevLead}
                   disabled={!hasPrevLead}
                   title="Previous Lead (Alt + Left Arrow)"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '3px',
-                    padding: '0.3rem 0.6rem',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-light)',
-                    backgroundColor: hasPrevLead ? 'var(--bg-surface)' : 'transparent',
-                    color: hasPrevLead ? 'var(--text-primary)' : 'var(--text-secondary)',
-                    opacity: hasPrevLead ? 1 : 0.4,
-                    cursor: hasPrevLead ? 'pointer' : 'not-allowed',
-                    fontSize: '0.76rem',
-                    fontWeight: 600,
-                    boxShadow: hasPrevLead ? '0 1px 2px rgba(0,0,0,0.05)' : 'none',
-                    transition: 'all 0.15s ease'
-                  }}
+                  className={`inline-flex items-center gap-[3px] rounded-md border border-solid border-line px-2.5 py-1 text-[0.76rem] font-semibold transition-all ${
+                    hasPrevLead
+                      ? 'cursor-pointer bg-surface text-ink opacity-100 shadow-xs hover:border-line-strong hover:bg-raised'
+                      : 'cursor-not-allowed bg-transparent text-muted opacity-40 shadow-none'
+                  }`}
                 >
                   <ChevronLeft size={14} />
                   <span>Prev</span>
                 </button>
 
                 {totalLeadsCount > 0 && (
-                  <span style={{
-                    fontSize: '0.74rem',
-                    fontWeight: 600,
-                    color: 'var(--text-secondary)',
-                    padding: '0 0.4rem',
-                    minWidth: historyHeader ? `calc(${String(totalLeadsCount).length * 2 + 2}ch + 1.2rem)` : undefined,
-                    whiteSpace: 'nowrap'
-                  }}>
-                    <b style={{ color: 'var(--accent-color)' }}>{currentLeadIndex || 1}</b> / {totalLeadsCount}
+                  <span
+                    className="px-1.5 text-[0.74rem] font-semibold whitespace-nowrap text-muted tabular-nums"
+                    style={historyHeader ? { minWidth: `calc(${String(totalLeadsCount).length * 2 + 2}ch + 1.2rem)` } : undefined}
+                  >
+                    <b className="text-accent">{currentLeadIndex || 1}</b> / {totalLeadsCount}
                   </span>
                 )}
 
@@ -2386,22 +2321,11 @@ export default function LeadProfilePanel({
                   onClick={handleSafeNextLead}
                   disabled={!hasNextLead}
                   title="Next Lead (Alt + Right Arrow)"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '3px',
-                    padding: '0.3rem 0.6rem',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-light)',
-                    backgroundColor: hasNextLead ? 'var(--bg-surface)' : 'transparent',
-                    color: hasNextLead ? 'var(--text-primary)' : 'var(--text-secondary)',
-                    opacity: hasNextLead ? 1 : 0.4,
-                    cursor: hasNextLead ? 'pointer' : 'not-allowed',
-                    fontSize: '0.76rem',
-                    fontWeight: 600,
-                    boxShadow: hasNextLead ? '0 1px 2px rgba(0,0,0,0.05)' : 'none',
-                    transition: 'all 0.15s ease'
-                  }}
+                  className={`inline-flex items-center gap-[3px] rounded-md border border-solid border-line px-2.5 py-1 text-[0.76rem] font-semibold transition-all ${
+                    hasNextLead
+                      ? 'cursor-pointer bg-surface text-ink opacity-100 shadow-xs hover:border-line-strong hover:bg-raised'
+                      : 'cursor-not-allowed bg-transparent text-muted opacity-40 shadow-none'
+                  }`}
                 >
                   <span>Next</span>
                   <ChevronRight size={14} />
@@ -2410,7 +2334,7 @@ export default function LeadProfilePanel({
             )}
 
             {/* Right Action Buttons */}
-            <div className={historyHeader ? 'lead-history-actions' : undefined} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <div className={historyHeader ? 'lead-history-actions' : 'flex items-center gap-2'}>
               <button
                 type="button"
                 onClick={() => {
@@ -2419,20 +2343,9 @@ export default function LeadProfilePanel({
                   setFieldVisitPriority('MEDIUM');
                   setShowFieldAssignModal(true);
                 }}
-                style={{
-                  padding: '0.3rem 0.65rem',
-                  border: '1px solid #3b82f6',
-                  background: '#eff6ff',
-                  color: '#1d4ed8',
-                  borderRadius: '6px',
-                  cursor: isWorkLocked ? 'not-allowed' : 'pointer',
-                  opacity: isWorkLocked ? 0.55 : 1,
-                  fontSize: '0.76rem',
-                  fontWeight: 600,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.3rem'
-                }}
+                className={`flex items-center gap-1 rounded-md border border-solid border-blue-500/40 bg-blue-500/10 px-2.5 py-1 text-[0.76rem] font-semibold text-blue-700 transition-colors hover:bg-blue-500/20 dark:text-blue-300 ${
+                  isWorkLocked ? 'cursor-not-allowed opacity-55' : 'cursor-pointer opacity-100'
+                }`}
                 title="Assign Field Force Visit"
               >
                 🚗 Field Visit
@@ -2441,15 +2354,15 @@ export default function LeadProfilePanel({
               {mode !== 'history' && !isEditing && (
                 <button 
                   onClick={() => setIsEditing(true)} 
-                  style={{ padding: '0.3rem 0.65rem', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', borderRadius: '6px', cursor: 'pointer', fontSize: '0.76rem', display: 'flex', alignItems: 'center', gap: '0.25rem' }}
+                  className="flex cursor-pointer items-center gap-1 rounded-md border border-solid border-line bg-surface px-2.5 py-1 text-[0.76rem] font-medium text-ink transition-colors hover:border-line-strong hover:bg-raised"
                 >
                   ✏️ Edit
                 </button>
               )}
               {isEditing && (
-                <div style={{ display: 'flex', gap: '0.4rem' }}>
-                  <button onClick={() => { setIsEditing(false); if(mode==='edit') onClose(); }} style={{ padding: '0.3rem 0.65rem', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', borderRadius: '6px', cursor: 'pointer', fontSize: '0.76rem' }}>Cancel</button>
-                  <button onClick={handleSaveEdit} style={{ padding: '0.3rem 0.65rem', border: 'none', background: 'var(--accent-color)', color: 'white', borderRadius: '6px', cursor: 'pointer', fontSize: '0.76rem' }}>Save</button>
+                <div className="flex gap-1.5">
+                  <button onClick={() => { setIsEditing(false); if(mode==='edit') onClose(); }} className="cursor-pointer rounded-md border border-solid border-line bg-surface px-2.5 py-1 text-[0.76rem] font-medium text-ink transition-colors hover:bg-raised">Cancel</button>
+                  <button onClick={handleSaveEdit} className="cursor-pointer rounded-md border-0 bg-accent px-2.5 py-1 text-[0.76rem] font-semibold text-white transition-opacity hover:opacity-90">Save</button>
                 </div>
               )}
               {canManageWindow ? (
@@ -2487,7 +2400,7 @@ export default function LeadProfilePanel({
                 <button
                   onClick={handleSafeClose}
                   title="Close (Esc)"
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '0.35rem', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-secondary)' }}
+                  className="inline-flex cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-1.5 text-muted transition-colors hover:bg-raised hover:text-ink"
                 >
                   <X size={19} />
                 </button>
@@ -2496,7 +2409,7 @@ export default function LeadProfilePanel({
           </div>
 
           {mode === 'history' && (
-            <LeadWorkSessionBar
+            <LeadWorkSessionBar leadWorkspace={leadWorkspace}
               ref={workSessionBarRef}
               lead={currentLead}
               userId={userId}
@@ -2515,46 +2428,28 @@ export default function LeadProfilePanel({
 
           {/* Field Assignment Mini Modal */}
           {showFieldAssignModal && (
-            <div style={{
-              position: 'fixed',
-              inset: 0,
-              backgroundColor: 'rgba(0,0,0,0.5)',
-              zIndex: 10001,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: 16
-            }}>
-              <div style={{
-                background: '#ffffff',
-                borderRadius: 12,
-                width: 'min(440px, 94vw)',
-                padding: 20,
-                boxShadow: '0 20px 40px rgba(0,0,0,0.25)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 12
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: '#0f172a' }}>
+            <div className="crm-saas-modal-backdrop z-[10001]">
+              <div className="crm-saas-modal flex w-[min(440px,94vw)] flex-col gap-3 p-5">
+                <div className="flex items-center justify-between">
+                  <h3 className="m-0 text-base font-bold text-ink">
                     Assign Field Visit Task
                   </h3>
-                  <button onClick={() => setShowFieldAssignModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}>
+                  <button onClick={() => setShowFieldAssignModal(false)} className="cursor-pointer rounded-md border-0 bg-transparent p-1 text-muted hover:bg-raised hover:text-ink">
                     <X size={18} />
                   </button>
                 </div>
 
-                <div style={{ fontSize: 12, color: '#64748b' }}>
+                <div className="text-xs text-muted">
                   Assign field executive to visit <strong>{currentLead.company || currentLead.name}</strong> on site.
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  <div style={{ position: 'relative' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-                      <label style={{ fontSize: 12, fontWeight: 700, color: '#1e293b' }}>
+                <div className="flex flex-col gap-3">
+                  <div className="relative">
+                    <div className="mb-1 flex items-center justify-between">
+                      <label className="text-xs font-bold text-ink">
                         Select Field Executive *
                       </label>
-                      <span style={{ fontSize: 11, color: '#64748b' }}>
+                      <span className="text-[11px] text-muted tabular-nums">
                         {(effectiveTeamMembers || []).length} Executives
                       </span>
                     </div>
@@ -2571,32 +2466,22 @@ export default function LeadProfilePanel({
                       });
 
                       return (
-                        <div style={{ position: 'relative' }}>
+                        <div className="relative">
                           {/* Dropdown Trigger Box */}
                           <div
                             onClick={() => setIsFieldDropdownOpen(prev => !prev)}
-                            style={{
-                              width: '100%',
-                              padding: '9px 12px',
-                              borderRadius: 6,
-                              border: isFieldDropdownOpen ? '1.5px solid #2563eb' : '1px solid #cbd5e1',
-                              fontSize: 13,
-                              background: '#ffffff',
-                              color: selectedMember ? '#0f172a' : '#64748b',
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'space-between',
-                              boxSizing: 'border-box',
-                              boxShadow: isFieldDropdownOpen ? '0 0 0 2px rgba(37,99,235,0.1)' : 'none'
-                            }}
+                            className={`box-border flex w-full cursor-pointer items-center justify-between rounded-lg border border-solid bg-surface px-3 py-2 text-[13px] transition-colors ${
+                              isFieldDropdownOpen
+                                ? 'border-accent ring-2 ring-accent/15'
+                                : 'border-line-strong hover:border-accent/60'
+                            } ${selectedMember ? 'text-ink' : 'text-muted'}`}
                           >
-                            <span style={{ fontWeight: selectedMember ? 600 : 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            <span className={`truncate ${selectedMember ? 'font-semibold' : 'font-normal'}`}>
                               {selectedMember
                                 ? `${selectedMember.emp_name || selectedMember.name} (${selectedMember.role || 'Executive'}${selectedMember.company ? ` • ${selectedMember.company}` : ''})`
                                 : '-- Choose Field Executive --'}
                             </span>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                            <div className="flex shrink-0 items-center gap-1.5">
                               {selectedMember && (
                                 <button
                                   type="button"
@@ -2605,22 +2490,13 @@ export default function LeadProfilePanel({
                                     setSelectedFieldExecutive('');
                                     setFieldExecSearch('');
                                   }}
-                                  style={{
-                                    background: '#fee2e2',
-                                    border: 'none',
-                                    color: '#dc2626',
-                                    fontSize: 11,
-                                    fontWeight: 700,
-                                    borderRadius: 4,
-                                    padding: '2px 6px',
-                                    cursor: 'pointer'
-                                  }}
+                                  className="cursor-pointer rounded border-0 bg-red-500/15 px-1.5 py-0.5 text-[11px] font-bold text-red-700 hover:bg-red-500/25 dark:text-red-300"
                                   title="Clear selection"
                                 >
                                   ✕ Clear
                                 </button>
                               )}
-                              <ChevronDown size={15} color="#64748b" style={{ transform: isFieldDropdownOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s ease' }} />
+                              <ChevronDown size={15} className={`text-muted transition-transform ${isFieldDropdownOpen ? 'rotate-180' : ''}`} />
                             </div>
                           </div>
 
@@ -2630,49 +2506,27 @@ export default function LeadProfilePanel({
                               {/* Invisible backdrop to close on outside click */}
                               <div
                                 onClick={() => setIsFieldDropdownOpen(false)}
-                                style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 90 }}
+                                className="fixed inset-0 z-[90]"
                               />
 
-                              <div style={{
-                                position: 'absolute',
-                                top: '100%',
-                                left: 0,
-                                right: 0,
-                                zIndex: 100,
-                                background: '#ffffff',
-                                border: '1px solid #cbd5e1',
-                                borderRadius: 8,
-                                boxShadow: '0 10px 25px -5px rgba(0,0,0,0.15), 0 8px 10px -6px rgba(0,0,0,0.1)',
-                                marginTop: 4,
-                                padding: 8
-                              }}>
+                              <div className="absolute top-full right-0 left-0 z-[100] mt-1 rounded-xl border border-solid border-line-strong bg-surface p-2 shadow-xl">
                                 {/* Search input inside dropdown */}
-                                <div style={{ position: 'relative', marginBottom: 6 }}>
-                                  <Search size={14} color="#94a3b8" style={{ position: 'absolute', left: 10, top: 10 }} />
+                                <div className="relative mb-1.5">
+                                  <Search size={14} className="pointer-events-none absolute top-2.5 left-2.5 text-muted" />
                                   <input
                                     type="text"
                                     autoFocus
                                     value={fieldExecSearch}
                                     onChange={(e) => setFieldExecSearch(e.target.value)}
                                     placeholder="🔍 Search executive by name, ID or role..."
-                                    style={{
-                                      width: '100%',
-                                      padding: '8px 10px 8px 30px',
-                                      borderRadius: 6,
-                                      border: '1.5px solid #cbd5e1',
-                                      fontSize: 12,
-                                      background: '#f8fafc',
-                                      color: '#0f172a',
-                                      boxSizing: 'border-box',
-                                      outline: 'none'
-                                    }}
+                                    className="crm-saas-input box-border w-full py-2 pr-2.5 pl-[30px] text-xs"
                                   />
                                 </div>
 
                                 {/* Filtered Executives List */}
-                                <div style={{ maxHeight: 180, overflowY: 'auto' }}>
+                                <div className="max-h-[180px] overflow-y-auto">
                                   {filtered.length === 0 ? (
-                                    <div style={{ padding: '14px', textAlign: 'center', fontSize: 12, color: '#64748b' }}>
+                                    <div className="p-3.5 text-center text-xs text-muted">
                                       {effectiveTeamMembers.length === 0
                                         ? 'Loading team members...'
                                         : `No executive found matching "${fieldExecSearch}"`}
@@ -2691,29 +2545,22 @@ export default function LeadProfilePanel({
                                             setIsFieldDropdownOpen(false);
                                             setFieldExecSearch('');
                                           }}
-                                          style={{
-                                            padding: '8px 10px',
-                                            borderRadius: 6,
-                                            cursor: 'pointer',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'space-between',
-                                            background: isCurrentSelected ? '#eff6ff' : 'transparent',
-                                            marginBottom: 2
-                                          }}
-                                          onMouseEnter={(e) => { if (!isCurrentSelected) e.currentTarget.style.background = '#f8fafc'; }}
-                                          onMouseLeave={(e) => { if (!isCurrentSelected) e.currentTarget.style.background = 'transparent'; }}
+                                          className={`mb-0.5 flex cursor-pointer items-center justify-between rounded-md px-2.5 py-2 transition-colors ${
+                                            isCurrentSelected
+                                              ? 'bg-blue-500/10'
+                                              : 'bg-transparent hover:bg-raised'
+                                          }`}
                                         >
                                           <div>
-                                            <div style={{ fontSize: 13, fontWeight: isCurrentSelected ? 700 : 600, color: isCurrentSelected ? '#1d4ed8' : '#0f172a' }}>
+                                            <div className={`text-[13px] ${isCurrentSelected ? 'font-bold text-blue-700 dark:text-blue-300' : 'font-semibold text-ink'}`}>
                                               {name}
                                             </div>
-                                            <div style={{ fontSize: 11, color: '#64748b' }}>
+                                            <div className="text-[11px] text-muted">
                                               {role} {m.company ? `• ${m.company}` : ''}
                                             </div>
                                           </div>
                                           {isCurrentSelected && (
-                                            <span style={{ fontSize: 11, fontWeight: 700, color: '#2563eb' }}>✓ Selected</span>
+                                            <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400">✓ Selected</span>
                                           )}
                                         </div>
                                       );
@@ -2729,7 +2576,7 @@ export default function LeadProfilePanel({
                   </div>
 
                   <div>
-                    <label style={{ fontSize: 12, fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}>
+                    <label className="mb-1 block text-xs font-semibold text-muted">
                       Visit Purpose / Task Type *
                     </label>
                     <select
@@ -2739,7 +2586,7 @@ export default function LeadProfilePanel({
                         setFieldVisitPurpose(nextPurpose);
                         setFieldVisitStage(getDefaultFieldVisitStage(nextPurpose, currentStatus));
                       }}
-                      style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13, background: '#ffffff', color: '#0f172a' }}
+                      className="crm-saas-input box-border w-full rounded-lg px-2.5 py-2 text-[13px]"
                     >
                       <option value="Lead Data Pipeline">Lead Data Pipeline (S01 - S08)</option>
                       <option value="Order Taking">Order Taking & Delivery</option>
@@ -2754,13 +2601,13 @@ export default function LeadProfilePanel({
                     if (!stageCfg) return null;
                     return (
                       <div>
-                        <label style={{ fontSize: 12, fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}>
+                        <label className="mb-1 block text-xs font-semibold text-muted">
                           {stageCfg.fieldLabel} *
                         </label>
                         <select
                           value={fieldVisitStage}
                           onChange={(e) => setFieldVisitStage(e.target.value)}
-                          style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13, background: '#ffffff', color: '#0f172a' }}
+                          className="crm-saas-input box-border w-full rounded-lg px-2.5 py-2 text-[13px]"
                         >
                           {stageCfg.useLeadStages
                             ? renderLeadStageOptgroups(stages, fieldVisitStage, 'assign')
@@ -2769,7 +2616,7 @@ export default function LeadProfilePanel({
                               ))}
                         </select>
                         {stageCfg.useLeadStages && (
-                          <div style={{ fontSize: 11, color: '#64748b', marginTop: 3 }}>
+                          <div className="mt-1 text-[11px] text-muted">
                             Assign ke time ka Lead Status task ke saath save hoga (CRM Lead stage visit complete hone par update hoga).
                           </div>
                         )}
@@ -2778,13 +2625,13 @@ export default function LeadProfilePanel({
                   })()}
 
                   <div>
-                    <label style={{ fontSize: 12, fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}>
+                    <label className="mb-1 block text-xs font-semibold text-muted">
                       Task Priority *
                     </label>
                     <select
                       value={fieldVisitPriority}
                       onChange={(e) => setFieldVisitPriority(e.target.value)}
-                      style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13, background: '#ffffff', color: '#0f172a' }}
+                      className="crm-saas-input box-border w-full rounded-lg px-2.5 py-2 text-[13px]"
                     >
                       {TASK_PRIORITY_OPTIONS.map((opt) => (
                         <option key={opt.value} value={opt.value}>
@@ -2795,19 +2642,19 @@ export default function LeadProfilePanel({
                   </div>
 
                   <div>
-                    <label style={{ fontSize: 12, fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}>
+                    <label className="mb-1 block text-xs font-semibold text-muted">
                       Scheduled Visit Date & Time (IST)
                     </label>
                     <input
                       type="datetime-local"
                       value={fieldVisitDate}
                       onChange={(e) => setFieldVisitDate(e.target.value)}
-                      style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13, boxSizing: 'border-box', background: '#ffffff', color: '#0f172a' }}
+                      className="crm-saas-input box-border w-full rounded-lg px-2.5 py-2 text-[13px] tabular-nums"
                     />
                   </div>
 
                   <div>
-                    <label style={{ fontSize: 12, fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}>
+                    <label className="mb-1 block text-xs font-semibold text-muted">
                       Task Description / Instructions *
                     </label>
                     <textarea
@@ -2815,25 +2662,25 @@ export default function LeadProfilePanel({
                       value={fieldVisitDescription}
                       onChange={(e) => setFieldVisitDescription(e.target.value)}
                       placeholder="Field executive ko batayein ki is visit par kya kaam karna hai (e.g. demo dena, quotation share karna, site inspection, payment collection)..."
-                      style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13, boxSizing: 'border-box', background: '#ffffff', color: '#0f172a', resize: 'vertical', fontFamily: 'inherit' }}
+                      className="crm-saas-input box-border w-full resize-y rounded-lg px-2.5 py-2 font-inherit text-[13px]"
                     />
                   </div>
                 </div>
 
                 {fieldAssignError && (
-                  <div style={{ padding: '8px 12px', background: '#fee2e2', border: '1px solid #fecaca', borderRadius: 6, color: '#dc2626', fontSize: 12, fontWeight: 600 }}>
+                  <div className="rounded-lg border border-solid border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-700 dark:text-red-300">
                     ⚠️ {fieldAssignError}
                   </div>
                 )}
 
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}>
+                <div className="mt-2 flex justify-end gap-2">
                   <button
                     type="button"
                     onClick={() => {
                       setShowFieldAssignModal(false);
                       setFieldAssignError('');
                     }}
-                    style={{ padding: '8px 14px', borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff', fontSize: 12, cursor: 'pointer' }}
+                    className="crm-saas-btn-secondary cursor-pointer rounded-lg px-3.5 py-2 text-xs"
                   >
                     Cancel
                   </button>
@@ -2933,7 +2780,7 @@ export default function LeadProfilePanel({
                         setIsSchedulingField(false);
                       }
                     }}
-                    style={{ padding: '8px 14px', borderRadius: 6, border: 'none', background: '#2563eb', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                    className="crm-saas-btn-primary cursor-pointer rounded-lg px-3.5 py-2 text-xs font-bold"
                   >
                     {isSchedulingField ? 'Assigning...' : 'Assign Field Task'}
                   </button>
@@ -2944,129 +2791,69 @@ export default function LeadProfilePanel({
 
           {/* Centered Success Popup Modal */}
           {fieldTaskSuccessModal && (
-            <div style={{
-              position: 'fixed',
-              inset: 0,
-              backgroundColor: 'rgba(15, 23, 42, 0.65)',
-              backdropFilter: 'blur(3px)',
-              zIndex: 10002,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: 16
-            }}>
-              <div style={{
-                background: '#ffffff',
-                borderRadius: 16,
-                width: 'min(420px, 92vw)',
-                padding: '28px 24px 24px',
-                boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.35)',
-                textAlign: 'center',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: 14
-              }}>
+            <div className="crm-saas-modal-backdrop z-[10002]">
+              <div className="crm-saas-modal flex w-[min(420px,92vw)] flex-col items-center gap-3.5 px-6 pt-7 pb-6 text-center">
                 {/* Large Green Check Icon */}
-                <div style={{
-                  width: 64,
-                  height: 64,
-                  borderRadius: '50%',
-                  background: '#dcfce7',
-                  color: '#16a34a',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  boxShadow: '0 0 0 8px #f0fdf4'
-                }}>
-                  <CheckCircle2 size={36} color="#16a34a" />
+                <div className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 ring-8 ring-emerald-500/10 dark:text-emerald-400">
+                  <CheckCircle2 size={36} />
                 </div>
 
                 <div>
-                  <h3 style={{ margin: '0 0 6px', fontSize: 18, fontWeight: 800, color: '#0f172a' }}>
+                  <h3 className="m-0 mb-1.5 text-[18px] font-extrabold text-ink">
                     Field Visit Task Assigned!
                   </h3>
-                  <p style={{ margin: 0, fontSize: 13, color: '#64748b', lineHeight: 1.5 }}>
+                  <p className="m-0 text-[13px] leading-relaxed text-muted">
                     Task has been assigned and dispatched to executive's mobile app.
                   </p>
                 </div>
 
                 {/* Details Card */}
-                <div style={{
-                  width: '100%',
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: 10,
-                  padding: 14,
-                  textAlign: 'left',
-                  fontSize: 12,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 8,
-                  boxSizing: 'border-box'
-                }}>
+                <div className="box-border flex w-full flex-col gap-2 rounded-xl border border-solid border-line bg-canvas p-3.5 text-left text-xs">
                   {fieldTaskSuccessModal.taskCode && (
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #f1f5f9', paddingBottom: 6 }}>
-                      <span style={{ color: '#64748b', fontWeight: 600 }}>Task ID:</span>
-                      <span style={{
-                        color: '#1d4ed8',
-                        background: '#eff6ff',
-                        border: '1px solid #bfdbfe',
-                        padding: '2px 8px',
-                        borderRadius: 6,
-                        fontWeight: 800,
-                        fontFamily: 'monospace',
-                        fontSize: 12
-                      }}>
+                    <div className="flex items-center justify-between border-b border-solid border-line pb-1.5">
+                      <span className="font-semibold text-muted">Task ID:</span>
+                      <span className="rounded-md border border-solid border-blue-500/30 bg-blue-500/15 px-2 py-0.5 font-mono text-xs font-extrabold text-blue-700 tabular-nums dark:text-blue-300">
                         {fieldTaskSuccessModal.taskCode}
                       </span>
                     </div>
                   )}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #f1f5f9', paddingBottom: 6 }}>
-                    <span style={{ color: '#64748b', fontWeight: 600 }}>Client / Party:</span>
-                    <strong style={{ color: '#0f172a' }}>{fieldTaskSuccessModal.leadName}</strong>
+                  <div className="flex justify-between border-b border-solid border-line pb-1.5">
+                    <span className="font-semibold text-muted">Client / Party:</span>
+                    <strong className="text-ink">{fieldTaskSuccessModal.leadName}</strong>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #f1f5f9', paddingBottom: 6 }}>
-                    <span style={{ color: '#64748b', fontWeight: 600 }}>Assigned To:</span>
-                    <strong style={{ color: '#2563eb' }}>{fieldTaskSuccessModal.executiveName} ({fieldTaskSuccessModal.role})</strong>
+                  <div className="flex justify-between border-b border-solid border-line pb-1.5">
+                    <span className="font-semibold text-muted">Assigned To:</span>
+                    <strong className="text-accent">{fieldTaskSuccessModal.executiveName} ({fieldTaskSuccessModal.role})</strong>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #f1f5f9', paddingBottom: 6 }}>
-                    <span style={{ color: '#64748b', fontWeight: 600 }}>Task Purpose:</span>
-                    <span style={{ color: '#0f172a', fontWeight: 600 }}>{fieldTaskSuccessModal.taskType}</span>
+                  <div className="flex justify-between border-b border-solid border-line pb-1.5">
+                    <span className="font-semibold text-muted">Task Purpose:</span>
+                    <span className="font-semibold text-ink">{fieldTaskSuccessModal.taskType}</span>
                   </div>
                   {(() => {
                     const pMeta = getTaskPriorityMeta(fieldTaskSuccessModal.priority);
                     return (
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #f1f5f9', paddingBottom: 6 }}>
-                        <span style={{ color: '#64748b', fontWeight: 600 }}>Task Priority:</span>
-                        <span style={{
-                          background: pMeta.bg,
-                          color: pMeta.color,
-                          border: `1px solid ${pMeta.border}`,
-                          padding: '2px 8px',
-                          borderRadius: 9999,
-                          fontWeight: 700,
-                          fontSize: 11
-                        }}>
+                      <div className="flex items-center justify-between border-b border-solid border-line pb-1.5">
+                        <span className="font-semibold text-muted">Task Priority:</span>
+                        <span className={`rounded-full border border-solid px-2 py-0.5 text-[11px] font-bold ${pMeta.badgeClass}`}>
                           {pMeta.emoji} {pMeta.label.toUpperCase()}
                         </span>
                       </div>
                     );
                   })()}
                   {fieldTaskSuccessModal.taskStage && (
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, borderBottom: '1px solid #f1f5f9', paddingBottom: 6 }}>
-                      <span style={{ color: '#64748b', fontWeight: 600 }}>{fieldTaskSuccessModal.taskStageLabel || 'Stage'}:</span>
-                      <span style={{ color: '#0369a1', fontWeight: 700, textAlign: 'right' }}>{fieldTaskSuccessModal.taskStage}</span>
+                    <div className="flex items-center justify-between gap-2 border-b border-solid border-line pb-1.5">
+                      <span className="font-semibold text-muted">{fieldTaskSuccessModal.taskStageLabel || 'Stage'}:</span>
+                      <span className="text-right font-bold text-sky-700 dark:text-sky-300">{fieldTaskSuccessModal.taskStage}</span>
                     </div>
                   )}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: fieldTaskSuccessModal.taskDescription ? '1px solid #f1f5f9' : 'none', paddingBottom: fieldTaskSuccessModal.taskDescription ? 6 : 0 }}>
-                    <span style={{ color: '#64748b', fontWeight: 600 }}>Schedule:</span>
-                    <span style={{ color: '#16a34a', fontWeight: 700 }}>📅 {fieldTaskSuccessModal.scheduledTime}</span>
+                  <div className={`flex justify-between ${fieldTaskSuccessModal.taskDescription ? 'border-b border-solid border-line pb-1.5' : ''}`}>
+                    <span className="font-semibold text-muted">Schedule:</span>
+                    <span className="font-bold text-emerald-700 tabular-nums dark:text-emerald-300">📅 {fieldTaskSuccessModal.scheduledTime}</span>
                   </div>
                   {fieldTaskSuccessModal.taskDescription && (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, paddingTop: 2 }}>
-                      <span style={{ color: '#64748b', fontWeight: 600 }}>Instructions / Description:</span>
-                      <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 6, padding: '7px 9px', color: '#0f172a', lineHeight: 1.45, whiteSpace: 'pre-wrap' }}>
+                    <div className="flex flex-col gap-1 pt-0.5">
+                      <span className="font-semibold text-muted">Instructions / Description:</span>
+                      <div className="rounded-md border border-solid border-line bg-surface px-2.5 py-2 leading-relaxed whitespace-pre-wrap text-ink">
                         {fieldTaskSuccessModal.taskDescription}
                       </div>
                     </div>
@@ -3077,19 +2864,7 @@ export default function LeadProfilePanel({
                 <button
                   type="button"
                   onClick={() => setFieldTaskSuccessModal(null)}
-                  style={{
-                    width: '100%',
-                    padding: '11px',
-                    borderRadius: 8,
-                    background: '#2563eb',
-                    color: '#ffffff',
-                    border: 'none',
-                    fontSize: 14,
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    boxShadow: '0 4px 12px rgba(37,99,235,0.3)',
-                    marginTop: 4
-                  }}
+                  className="crm-saas-btn-primary mt-1 w-full cursor-pointer rounded-xl py-2.5 text-sm font-bold"
                 >
                   OK, Great!
                 </button>
@@ -3099,52 +2874,31 @@ export default function LeadProfilePanel({
 
           {/* Edit Field Visit Task Modal (Creator or Admin) */}
           {editingFieldTask && (
-            <div style={{
-              position: 'fixed',
-              inset: 0,
-              backgroundColor: 'rgba(15, 23, 42, 0.55)',
-              backdropFilter: 'blur(2px)',
-              zIndex: 10003,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: 16
-            }}>
-              <div style={{
-                background: '#ffffff',
-                borderRadius: 12,
-                width: 'min(480px, 95vw)',
-                maxHeight: '90vh',
-                overflowY: 'auto',
-                padding: 20,
-                boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.25)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 12
-              }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #e2e8f0', paddingBottom: 10 }}>
+            <div className="crm-saas-modal-backdrop z-[10003]">
+              <div className="crm-saas-modal flex max-h-[90vh] w-[min(480px,95vw)] flex-col gap-3 overflow-y-auto p-5">
+                <div className="flex items-center justify-between border-b border-solid border-line pb-2.5">
                   <div>
-                    <h4 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: '#0f172a' }}>
+                    <h4 className="m-0 text-base font-bold text-ink">
                       Edit Field Task ({editingFieldTask.task_code || 'TASK'})
                     </h4>
-                    <p style={{ margin: '2px 0 0', fontSize: 12, color: '#64748b' }}>
+                    <p className="m-0 mt-0.5 text-xs text-muted">
                       Reassign executive, update priority, reschedule (IST), or edit instructions.
                     </p>
                   </div>
-                  <button type="button" onClick={() => setEditingFieldTask(null)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}>
-                    <X size={18} color="#64748b" />
+                  <button type="button" onClick={() => setEditingFieldTask(null)} className="cursor-pointer rounded-md border-0 bg-transparent p-1 text-muted hover:bg-raised hover:text-ink">
+                    <X size={18} />
                   </button>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label style={{ fontSize: 12, fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}>
+                    <label className="mb-1 block text-xs font-semibold text-muted">
                       Field Executive *
                     </label>
                     <select
                       value={editTaskExec}
                       onChange={(e) => setEditTaskExec(e.target.value)}
-                      style={{ width: '100%', padding: '7px 9px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13, background: '#ffffff', color: '#0f172a' }}
+                      className="crm-saas-input box-border w-full rounded-lg px-2.5 py-1.5 text-[13px]"
                     >
                       <option value="">-- Select Executive --</option>
                       {(effectiveTeamMembers || []).map((m) => {
@@ -3159,13 +2913,13 @@ export default function LeadProfilePanel({
                   </div>
 
                   <div>
-                    <label style={{ fontSize: 12, fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}>
+                    <label className="mb-1 block text-xs font-semibold text-muted">
                       Task Priority *
                     </label>
                     <select
                       value={editTaskPriority}
                       onChange={(e) => setEditTaskPriority(e.target.value)}
-                      style={{ width: '100%', padding: '7px 9px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13, background: '#ffffff', color: '#0f172a' }}
+                      className="crm-saas-input box-border w-full rounded-lg px-2.5 py-1.5 text-[13px]"
                     >
                       {TASK_PRIORITY_OPTIONS.map((opt) => (
                         <option key={opt.value} value={opt.value}>
@@ -3176,9 +2930,9 @@ export default function LeadProfilePanel({
                   </div>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label style={{ fontSize: 12, fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}>
+                    <label className="mb-1 block text-xs font-semibold text-muted">
                       Visit Purpose / Task Type *
                     </label>
                     <select
@@ -3188,7 +2942,7 @@ export default function LeadProfilePanel({
                         setEditTaskPurpose(nextP);
                         setEditTaskStage(getDefaultFieldVisitStage(nextP, currentStatus));
                       }}
-                      style={{ width: '100%', padding: '7px 9px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13, background: '#ffffff', color: '#0f172a' }}
+                      className="crm-saas-input box-border w-full rounded-lg px-2.5 py-1.5 text-[13px]"
                     >
                       <option value="Lead Data Pipeline">Lead Data Pipeline (S01 - S08)</option>
                       <option value="Order Taking">Order Taking &amp; Delivery</option>
@@ -3202,13 +2956,13 @@ export default function LeadProfilePanel({
                   </div>
 
                   <div>
-                    <label style={{ fontSize: 12, fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}>
+                    <label className="mb-1 block text-xs font-semibold text-muted">
                       Task Status
                     </label>
                     <select
                       value={editTaskStatus}
                       onChange={(e) => setEditTaskStatus(e.target.value)}
-                      style={{ width: '100%', padding: '7px 9px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13, background: '#ffffff', color: '#0f172a' }}
+                      className="crm-saas-input box-border w-full rounded-lg px-2.5 py-1.5 text-[13px]"
                     >
                       <option value="SCHEDULED">⏳ SCHEDULED</option>
                       <option value="PENDING">🕒 PENDING</option>
@@ -3223,13 +2977,13 @@ export default function LeadProfilePanel({
                   if (!stageCfg) return null;
                   return (
                     <div>
-                      <label style={{ fontSize: 12, fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}>
+                      <label className="mb-1 block text-xs font-semibold text-muted">
                         {stageCfg.fieldLabel}
                       </label>
                       <select
                         value={editTaskStage}
                         onChange={(e) => setEditTaskStage(e.target.value)}
-                        style={{ width: '100%', padding: '7px 9px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13, background: '#ffffff', color: '#0f172a' }}
+                        className="crm-saas-input box-border w-full rounded-lg px-2.5 py-1.5 text-[13px]"
                       >
                         {stageCfg.useLeadStages
                           ? renderLeadStageOptgroups(stages, editTaskStage, 'edit-task')
@@ -3242,40 +2996,40 @@ export default function LeadProfilePanel({
                 })()}
 
                 <div>
-                  <label style={{ fontSize: 12, fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}>
+                  <label className="mb-1 block text-xs font-semibold text-muted">
                     Scheduled Visit Date &amp; Time (IST)
                   </label>
                   <input
                     type="datetime-local"
                     value={editTaskDate}
                     onChange={(e) => setEditTaskDate(e.target.value)}
-                    style={{ width: '100%', padding: '7px 9px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13, boxSizing: 'border-box', background: '#ffffff', color: '#0f172a' }}
+                    className="crm-saas-input box-border w-full rounded-lg px-2.5 py-1.5 text-[13px] tabular-nums"
                   />
                 </div>
 
                 <div>
-                  <label style={{ fontSize: 12, fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}>
+                  <label className="mb-1 block text-xs font-semibold text-muted">
                     Task Description / Instructions *
                   </label>
                   <textarea
                     rows={3}
                     value={editTaskDesc}
                     onChange={(e) => setEditTaskDesc(e.target.value)}
-                    style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13, boxSizing: 'border-box', background: '#ffffff', color: '#0f172a', resize: 'vertical', fontFamily: 'inherit' }}
+                    className="crm-saas-input box-border w-full resize-y rounded-lg px-2.5 py-2 font-inherit text-[13px]"
                   />
                 </div>
 
                 {editTaskError && (
-                  <div style={{ padding: '8px 10px', background: '#fee2e2', border: '1px solid #fecaca', borderRadius: 6, color: '#dc2626', fontSize: 12, fontWeight: 600 }}>
+                  <div className="rounded-lg border border-solid border-red-500/30 bg-red-500/10 px-2.5 py-2 text-xs font-semibold text-red-700 dark:text-red-300">
                     ⚠️ {editTaskError}
                   </div>
                 )}
 
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
+                <div className="mt-1 flex justify-end gap-2">
                   <button
                     type="button"
                     onClick={() => setEditingFieldTask(null)}
-                    style={{ padding: '8px 14px', borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff', fontSize: 12, cursor: 'pointer' }}
+                    className="crm-saas-btn-secondary cursor-pointer rounded-lg px-3.5 py-2 text-xs"
                   >
                     Cancel
                   </button>
@@ -3334,7 +3088,7 @@ export default function LeadProfilePanel({
                         setIsUpdatingFieldTask(false);
                       }
                     }}
-                    style={{ padding: '8px 14px', borderRadius: 6, border: 'none', background: '#2563eb', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                    className="crm-saas-btn-primary cursor-pointer rounded-lg px-3.5 py-2 text-xs font-bold"
                   >
                     {isUpdatingFieldTask ? 'Saving...' : 'Save Task Updates'}
                   </button>
@@ -3347,34 +3101,13 @@ export default function LeadProfilePanel({
           {previewPhotoUrl && (
             <div
               onClick={() => setPreviewPhotoUrl(null)}
-              style={{
-                position: 'fixed',
-                inset: 0,
-                backgroundColor: 'rgba(0,0,0,0.85)',
-                zIndex: 10002,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: 20
-              }}
+              className="fixed inset-0 z-[10002] flex items-center justify-center bg-black/85 p-5"
             >
-              <div style={{ position: 'relative', maxWidth: '90vw', maxHeight: '90vh' }}>
-                <img src={previewPhotoUrl} alt="Watermark Zoom" style={{ maxWidth: '100%', maxHeight: '90vh', borderRadius: 8, boxShadow: '0 10px 30px rgba(0,0,0,0.5)' }} />
+              <div className="relative max-h-[90vh] max-w-[90vw]">
+                <img src={previewPhotoUrl} alt="Watermark Zoom" className="max-h-[90vh] max-w-full rounded-lg shadow-2xl" />
                 <button
                   onClick={() => setPreviewPhotoUrl(null)}
-                  style={{
-                    position: 'absolute',
-                    top: -12,
-                    right: -12,
-                    background: '#ffffff',
-                    color: '#000',
-                    border: 'none',
-                    borderRadius: '50%',
-                    width: 28,
-                    height: 28,
-                    fontWeight: 700,
-                    cursor: 'pointer'
-                  }}
+                  className="absolute -top-3 -right-3 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border-0 bg-white font-bold text-black shadow-md hover:bg-slate-100"
                 >
                   ✕
                 </button>
@@ -3383,22 +3116,10 @@ export default function LeadProfilePanel({
           )}
 
           {/* Modal 2-Column Responsive Body */}
-          <div className="lead-modal-body" style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
+          <div className="lead-modal-body flex flex-1 overflow-hidden">
             
             {/* LEFT COLUMN: Parameters & Requirements */}
-            <div className="lead-modal-left" style={{ 
-              width: '45%', 
-              maxWidth: '440px', 
-              minWidth: '320px', 
-              borderRight: '1px solid var(--border-light)', 
-              overflowY: 'auto', 
-              padding: '1.25rem', 
-              display: 'flex', 
-              flexDirection: 'column', 
-              gap: '0.75rem', 
-              backgroundColor: 'var(--bg-primary)',
-              fontSize: '0.85rem'
-            }}>
+            <div className="lead-modal-left flex w-[45%] min-w-[320px] max-w-[440px] flex-col gap-3 overflow-y-auto border-r border-solid border-line bg-canvas p-5 text-[0.85rem]">
           
           {historyHeader ? (
             <section className="lead-history-summary" aria-label="Business and contact details">
@@ -3406,14 +3127,14 @@ export default function LeadProfilePanel({
               <HistoryContacts key={headerLead.id} lead={headerLead} />
             </section>
           ) : (
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '1rem' }}>
+          <div className="mb-4 flex justify-end">
             {isEditing ? (
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <button onClick={() => { setIsEditing(false); if(mode==='edit') onClose(); }} style={{ padding: '0.25rem 0.75rem', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', borderRadius: '4px', cursor: 'pointer' }}>Cancel</button>
-                <button onClick={handleSaveEdit} style={{ padding: '0.25rem 0.75rem', border: 'none', background: 'var(--accent-color)', color: 'white', borderRadius: '4px', cursor: 'pointer' }}>Save Changes</button>
+              <div className="flex gap-2">
+                <button onClick={() => { setIsEditing(false); if(mode==='edit') onClose(); }} className="cursor-pointer rounded border border-solid border-line bg-surface px-3 py-1 text-ink transition-colors hover:bg-raised">Cancel</button>
+                <button onClick={handleSaveEdit} className="cursor-pointer rounded border-0 bg-accent px-3 py-1 font-medium text-white transition-opacity hover:opacity-90">Save Changes</button>
               </div>
             ) : (
-              <button onClick={() => setIsEditing(true)} style={{ padding: '0.25rem 0.75rem', border: '1px solid var(--border-light)', background: 'var(--bg-surface)', borderRadius: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+              <button onClick={() => setIsEditing(true)} className="flex cursor-pointer items-center gap-1 rounded border border-solid border-line bg-surface px-3 py-1 text-ink transition-colors hover:border-line-strong hover:bg-raised">
                 ✏️ Edit Details
               </button>
             )}
@@ -3422,73 +3143,44 @@ export default function LeadProfilePanel({
 
           {/* Structured Lead & Client Parameters (2-column grid with 3 rows) */}
           {isWorkLocked && (
-            <div style={{
-              padding: '0.45rem 0.65rem',
-              borderRadius: '6px',
-              backgroundColor: '#fffbeb',
-              border: '1px solid #fde68a',
-              color: '#92400e',
-              fontSize: '0.73rem',
-              fontWeight: 600,
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.35rem'
-            }}>
+            <div className="flex items-center gap-1.5 rounded-md border border-solid border-amber-500/35 bg-amber-500/15 px-2.5 py-2 text-[0.73rem] font-semibold text-amber-800 dark:text-amber-300">
               🔒 Read-Only Mode — Status / Details अपडेट करने के लिए ऊपर &quot;Check-In to Work&quot; दबाएँ
             </div>
           )}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem', marginBottom: '0.65rem' }}>
+          <div className="mb-2.5 grid grid-cols-2 gap-2.5">
             
             {/* 1. Lead Status (CRM Stage with Stage & Sub-number) */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-              <span style={{ color: 'var(--text-secondary, #64748b)', display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.75rem', fontWeight: 600 }}>
+            <div className="flex flex-col gap-1">
+              <span className="flex items-center gap-1.5 text-[0.75rem] font-semibold text-muted">
                 📊 Lead Status:
                 {isLeadFrozen && (
-                  <span style={{ color: '#059669', fontSize: '0.68rem', fontWeight: 800 }}>
+                  <span className="text-[0.68rem] font-extrabold text-emerald-700 dark:text-emerald-300">
                     🔒 Stage Frozen (S08)
                   </span>
                 )}
                 {isLeadPendingTransfer && (
-                  <span style={{ color: '#d97706', fontSize: '0.68rem', fontWeight: 800 }}>
+                  <span className="text-[0.68rem] font-extrabold text-amber-700 dark:text-amber-300">
                     ⏳ S08 Pending Confirmation
                   </span>
                 )}
-                {isUpdatingStatus && <Loader2 size={11} style={{ animation: 'spin 1s linear infinite' }} />}
-                {statusUpdateSuccess && <Check size={12} color="#10b981" title="Status updated!" />}
+                {isUpdatingStatus && <Loader2 size={11} className="animate-spin" />}
+                {statusUpdateSuccess && <Check size={12} className="text-emerald-500" title="Status updated!" />}
               </span>
               <select
                 value={currentStatus}
                 disabled={isWorkLocked || isLeadFrozen || isUpdatingStatus}
                 onChange={(e) => handleStatusUpdate(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '0.35rem 0.5rem',
-                  borderRadius: '6px',
-                  border: isLeadFrozen 
-                    ? '1.5px solid rgba(16, 185, 129, 0.4)' 
-                    : isLeadPendingTransfer 
-                      ? '1.5px solid rgba(245, 158, 11, 0.4)' 
-                      : '1px solid var(--border-light, #e2e8f0)',
-                  backgroundColor: isLeadFrozen 
-                    ? 'rgba(16, 185, 129, 0.08)' 
-                    : isLeadPendingTransfer 
-                      ? 'rgba(245, 158, 11, 0.08)' 
+                className={`w-full truncate rounded-md border border-solid px-2 py-1.5 text-[0.76rem] font-semibold outline-none transition-colors ${
+                  isLeadFrozen
+                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                    : isLeadPendingTransfer
+                      ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
                       : isWorkLocked
-                        ? 'var(--bg-primary, #f1f5f9)'
-                        : 'var(--bg-surface, #ffffff)',
-                  color: isLeadFrozen 
-                    ? '#059669' 
-                    : isLeadPendingTransfer 
-                      ? '#d97706' 
-                      : 'var(--text-primary, #0f172a)',
-                  fontSize: '0.76rem',
-                  fontWeight: 600,
-                  opacity: isWorkLocked ? 0.65 : 1,
-                  cursor: (isWorkLocked || isLeadFrozen) ? 'not-allowed' : (isUpdatingStatus ? 'wait' : 'pointer'),
-                  outline: 'none',
-                  whiteSpace: 'nowrap',
-                  textOverflow: 'ellipsis'
-                }}
+                        ? 'border-line bg-canvas text-ink'
+                        : 'border-line bg-surface text-ink hover:border-line-strong focus:border-accent'
+                } ${isWorkLocked ? 'opacity-65' : 'opacity-100'} ${
+                  (isWorkLocked || isLeadFrozen) ? 'cursor-not-allowed' : (isUpdatingStatus ? 'cursor-wait' : 'cursor-pointer')
+                }`}
                 title={isWorkLocked ? 'Read-Only — Check-In to Work दबाकर अनलॉक करें' : isLeadFrozen ? "Sales stage is locked because this lead is transferred to Party Master. Profile details remain editable." : isLeadPendingTransfer ? "Lead Won. Waiting for Party Master confirmation below." : currentStatus}
               >
                 {mode === 'history'
@@ -3498,31 +3190,19 @@ export default function LeadProfilePanel({
             </div>
 
             {/* 2. Client Status */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-              <span style={{ color: 'var(--text-secondary, #64748b)', display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.75rem', fontWeight: 600 }}>
+            <div className="flex flex-col gap-1">
+              <span className="flex items-center gap-1.5 text-[0.75rem] font-semibold text-muted">
                 🏷️ Client Status:
-                {savingField === 'client_status' && <Loader2 size={11} style={{ animation: 'spin 1s linear infinite' }} />}
-                {savedFieldSuccess === 'client_status' && <Check size={12} color="#10b981" title="Saved!" />}
+                {savingField === 'client_status' && <Loader2 size={11} className="animate-spin" />}
+                {savedFieldSuccess === 'client_status' && <Check size={12} className="text-emerald-500" title="Saved!" />}
               </span>
               <select
                 value={currentClientStatus}
                 disabled={isWorkLocked || savingField === 'client_status'}
                 onChange={(e) => handleAttributeUpdate('client_status', e.target.value, 'Client Status')}
-                style={{
-                  width: '100%',
-                  padding: '0.35rem 0.5rem',
-                  borderRadius: '6px',
-                  border: '1px solid var(--border-light, #e2e8f0)',
-                  backgroundColor: isWorkLocked ? 'var(--bg-primary, #f1f5f9)' : 'var(--bg-surface, #ffffff)',
-                  color: 'var(--text-primary, #0f172a)',
-                  fontSize: '0.76rem',
-                  fontWeight: 500,
-                  opacity: isWorkLocked ? 0.65 : 1,
-                  cursor: isWorkLocked ? 'not-allowed' : (savingField === 'client_status' ? 'wait' : 'pointer'),
-                  outline: 'none',
-                  whiteSpace: 'nowrap',
-                  textOverflow: 'ellipsis'
-                }}
+                className={`w-full truncate rounded-md border border-solid border-line px-2 py-1.5 text-[0.76rem] font-medium text-ink outline-none transition-colors ${
+                  isWorkLocked ? 'cursor-not-allowed bg-canvas opacity-65' : savingField === 'client_status' ? 'cursor-wait bg-surface opacity-100' : 'cursor-pointer bg-surface opacity-100 hover:border-line-strong focus:border-accent'
+                }`}
                 title={isWorkLocked ? 'Read-Only — Check-In to Work दबाकर अनलॉक करें' : currentClientStatus}
               >
                 {!clientStatuses.includes(currentClientStatus) && currentClientStatus && (
@@ -3535,31 +3215,19 @@ export default function LeadProfilePanel({
             </div>
 
             {/* 3. Lead Priority */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-              <span style={{ color: 'var(--text-secondary, #64748b)', display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.75rem', fontWeight: 600 }}>
+            <div className="flex flex-col gap-1">
+              <span className="flex items-center gap-1.5 text-[0.75rem] font-semibold text-muted">
                 ⚡ Lead Priority:
-                {savingField === 'priority' && <Loader2 size={11} style={{ animation: 'spin 1s linear infinite' }} />}
-                {savedFieldSuccess === 'priority' && <Check size={12} color="#10b981" title="Saved!" />}
+                {savingField === 'priority' && <Loader2 size={11} className="animate-spin" />}
+                {savedFieldSuccess === 'priority' && <Check size={12} className="text-emerald-500" title="Saved!" />}
               </span>
               <select
                 value={currentPriority}
                 disabled={isWorkLocked || savingField === 'priority'}
                 onChange={(e) => handleAttributeUpdate('priority', e.target.value, 'Lead Priority')}
-                style={{
-                  width: '100%',
-                  padding: '0.35rem 0.5rem',
-                  borderRadius: '6px',
-                  border: '1px solid var(--border-light, #e2e8f0)',
-                  backgroundColor: isWorkLocked ? 'var(--bg-primary, #f1f5f9)' : 'var(--bg-surface, #ffffff)',
-                  color: 'var(--text-primary, #0f172a)',
-                  fontSize: '0.76rem',
-                  fontWeight: 500,
-                  opacity: isWorkLocked ? 0.65 : 1,
-                  cursor: isWorkLocked ? 'not-allowed' : (savingField === 'priority' ? 'wait' : 'pointer'),
-                  outline: 'none',
-                  whiteSpace: 'nowrap',
-                  textOverflow: 'ellipsis'
-                }}
+                className={`w-full truncate rounded-md border border-solid border-line px-2 py-1.5 text-[0.76rem] font-medium text-ink outline-none transition-colors ${
+                  isWorkLocked ? 'cursor-not-allowed bg-canvas opacity-65' : savingField === 'priority' ? 'cursor-wait bg-surface opacity-100' : 'cursor-pointer bg-surface opacity-100 hover:border-line-strong focus:border-accent'
+                }`}
                 title={isWorkLocked ? 'Read-Only — Check-In to Work दबाकर अनलॉक करें' : currentPriority}
               >
                 {!priorities.includes(currentPriority) && currentPriority && (
@@ -3572,31 +3240,19 @@ export default function LeadProfilePanel({
             </div>
 
             {/* 4. Business Type */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-              <span style={{ color: 'var(--text-secondary, #64748b)', display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.75rem', fontWeight: 600 }}>
+            <div className="flex flex-col gap-1">
+              <span className="flex items-center gap-1.5 text-[0.75rem] font-semibold text-muted">
                 🏢 Business Type:
-                {savingField === 'business_type' && <Loader2 size={11} style={{ animation: 'spin 1s linear infinite' }} />}
-                {savedFieldSuccess === 'business_type' && <Check size={12} color="#10b981" title="Saved!" />}
+                {savingField === 'business_type' && <Loader2 size={11} className="animate-spin" />}
+                {savedFieldSuccess === 'business_type' && <Check size={12} className="text-emerald-500" title="Saved!" />}
               </span>
               <select
                 value={currentBusinessType}
                 disabled={isWorkLocked || savingField === 'business_type'}
                 onChange={(e) => handleAttributeUpdate('business_type', e.target.value, 'Business Type')}
-                style={{
-                  width: '100%',
-                  padding: '0.35rem 0.5rem',
-                  borderRadius: '6px',
-                  border: '1px solid var(--border-light, #e2e8f0)',
-                  backgroundColor: isWorkLocked ? 'var(--bg-primary, #f1f5f9)' : 'var(--bg-surface, #ffffff)',
-                  color: 'var(--text-primary, #0f172a)',
-                  fontSize: '0.76rem',
-                  fontWeight: 500,
-                  opacity: isWorkLocked ? 0.65 : 1,
-                  cursor: isWorkLocked ? 'not-allowed' : (savingField === 'business_type' ? 'wait' : 'pointer'),
-                  outline: 'none',
-                  whiteSpace: 'nowrap',
-                  textOverflow: 'ellipsis'
-                }}
+                className={`w-full truncate rounded-md border border-solid border-line px-2 py-1.5 text-[0.76rem] font-medium text-ink outline-none transition-colors ${
+                  isWorkLocked ? 'cursor-not-allowed bg-canvas opacity-65' : savingField === 'business_type' ? 'cursor-wait bg-surface opacity-100' : 'cursor-pointer bg-surface opacity-100 hover:border-line-strong focus:border-accent'
+                }`}
                 title={isWorkLocked ? 'Read-Only — Check-In to Work दबाकर अनलॉक करें' : currentBusinessType}
               >
                 <option value="">Select Business Type...</option>
@@ -3610,31 +3266,19 @@ export default function LeadProfilePanel({
             </div>
 
             {/* 5. Investment Size */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-              <span style={{ color: 'var(--text-secondary, #64748b)', display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.75rem', fontWeight: 600 }}>
+            <div className="flex flex-col gap-1">
+              <span className="flex items-center gap-1.5 text-[0.75rem] font-semibold text-muted">
                 💰 Investment Size:
-                {savingField === 'investment' && <Loader2 size={11} style={{ animation: 'spin 1s linear infinite' }} />}
-                {savedFieldSuccess === 'investment' && <Check size={12} color="#10b981" title="Saved!" />}
+                {savingField === 'investment' && <Loader2 size={11} className="animate-spin" />}
+                {savedFieldSuccess === 'investment' && <Check size={12} className="text-emerald-500" title="Saved!" />}
               </span>
               <select
                 value={currentInvestment}
                 disabled={isWorkLocked || savingField === 'investment'}
                 onChange={(e) => handleAttributeUpdate('investment', e.target.value, 'Investment Size')}
-                style={{
-                  width: '100%',
-                  padding: '0.35rem 0.5rem',
-                  borderRadius: '6px',
-                  border: '1px solid var(--border-light, #e2e8f0)',
-                  backgroundColor: isWorkLocked ? 'var(--bg-primary, #f1f5f9)' : 'var(--bg-surface, #ffffff)',
-                  color: 'var(--text-primary, #0f172a)',
-                  fontSize: '0.76rem',
-                  fontWeight: 500,
-                  opacity: isWorkLocked ? 0.65 : 1,
-                  cursor: isWorkLocked ? 'not-allowed' : (savingField === 'investment' ? 'wait' : 'pointer'),
-                  outline: 'none',
-                  whiteSpace: 'nowrap',
-                  textOverflow: 'ellipsis'
-                }}
+                className={`w-full truncate rounded-md border border-solid border-line px-2 py-1.5 text-[0.76rem] font-medium text-ink outline-none transition-colors ${
+                  isWorkLocked ? 'cursor-not-allowed bg-canvas opacity-65' : savingField === 'investment' ? 'cursor-wait bg-surface opacity-100' : 'cursor-pointer bg-surface opacity-100 hover:border-line-strong focus:border-accent'
+                }`}
                 title={isWorkLocked ? 'Read-Only — Check-In to Work दबाकर अनलॉक करें' : currentInvestment}
               >
                 <option value="">Select Investment...</option>
@@ -3648,31 +3292,19 @@ export default function LeadProfilePanel({
             </div>
 
             {/* 6. Buying Timeline */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-              <span style={{ color: 'var(--text-secondary, #64748b)', display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.75rem', fontWeight: 600 }}>
+            <div className="flex flex-col gap-1">
+              <span className="flex items-center gap-1.5 text-[0.75rem] font-semibold text-muted">
                 ⏳ Buying Timeline:
-                {savingField === 'buying_timeline' && <Loader2 size={11} style={{ animation: 'spin 1s linear infinite' }} />}
-                {savedFieldSuccess === 'buying_timeline' && <Check size={12} color="#10b981" title="Saved!" />}
+                {savingField === 'buying_timeline' && <Loader2 size={11} className="animate-spin" />}
+                {savedFieldSuccess === 'buying_timeline' && <Check size={12} className="text-emerald-500" title="Saved!" />}
               </span>
               <select
                 value={currentBuyingTimeline}
                 disabled={isWorkLocked || savingField === 'buying_timeline'}
                 onChange={(e) => handleAttributeUpdate('buying_timeline', e.target.value, 'Buying Timeline')}
-                style={{
-                  width: '100%',
-                  padding: '0.35rem 0.5rem',
-                  borderRadius: '6px',
-                  border: '1px solid var(--border-light, #e2e8f0)',
-                  backgroundColor: isWorkLocked ? 'var(--bg-primary, #f1f5f9)' : 'var(--bg-surface, #ffffff)',
-                  color: 'var(--text-primary, #0f172a)',
-                  fontSize: '0.76rem',
-                  fontWeight: 500,
-                  opacity: isWorkLocked ? 0.65 : 1,
-                  cursor: isWorkLocked ? 'not-allowed' : (savingField === 'buying_timeline' ? 'wait' : 'pointer'),
-                  outline: 'none',
-                  whiteSpace: 'nowrap',
-                  textOverflow: 'ellipsis'
-                }}
+                className={`w-full truncate rounded-md border border-solid border-line px-2 py-1.5 text-[0.76rem] font-medium text-ink outline-none transition-colors ${
+                  isWorkLocked ? 'cursor-not-allowed bg-canvas opacity-65' : savingField === 'buying_timeline' ? 'cursor-wait bg-surface opacity-100' : 'cursor-pointer bg-surface opacity-100 hover:border-line-strong focus:border-accent'
+                }`}
                 title={isWorkLocked ? 'Read-Only — Check-In to Work दबाकर अनलॉक करें' : currentBuyingTimeline}
               >
                 <option value="">Select Timeline...</option>
@@ -3688,64 +3320,31 @@ export default function LeadProfilePanel({
 
           {/* Stage 08 Frozen Banner or Stage 07/08 Transfer to Party Master Action */}
           {isLeadFrozen ? (
-            <div style={{
-              background: 'linear-gradient(135deg, rgba(16,185,129,0.14), rgba(5,150,105,0.06))',
-              border: '1.5px solid rgba(16,185,129,0.4)',
-              borderRadius: '8px',
-              padding: '0.65rem 0.85rem',
-              marginBottom: '0.75rem',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '0.5rem',
-              flexWrap: 'wrap'
-            }}>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-solid border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2.5">
               <div>
-                <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#059669', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <Building2 size={15} color="#059669" /> 🔒 Stage 08: Transferred to Party Master (Locked)
+                <div className="flex items-center gap-1.5 text-[0.82rem] font-bold text-emerald-700 dark:text-emerald-300">
+                  <Building2 size={15} /> 🔒 Stage 08: Transferred to Party Master (Locked)
                   {transferredPartyCode && (
-                    <span style={{ fontSize: '0.72rem', backgroundColor: '#059669', color: '#fff', padding: '0.1rem 0.4rem', borderRadius: '4px' }}>
+                    <span className="rounded bg-emerald-600 px-1.5 py-0.5 font-mono text-[0.72rem] text-white tabular-nums">
                       {transferredPartyCode}
                     </span>
                   )}
                 </div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                <div className="text-[0.72rem] text-muted">
                   Sales stage is locked. You can freely edit and update client profile details, contacts, address, and GST.
                 </div>
               </div>
-              <span style={{
-                padding: '0.35rem 0.65rem',
-                backgroundColor: 'rgba(16,185,129,0.15)',
-                color: '#059669',
-                border: '1px solid rgba(16,185,129,0.3)',
-                borderRadius: '6px',
-                fontSize: '0.74rem',
-                fontWeight: 800,
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.3rem'
-              }}>
+              <span className="flex items-center gap-1 rounded-md border border-solid border-emerald-500/30 bg-emerald-500/15 px-2.5 py-1.5 text-[0.74rem] font-extrabold text-emerald-700 dark:text-emerald-300">
                 ✅ S00 SYNCED
               </span>
             </div>
           ) : isLeadPendingTransfer ? (
-            <div style={{
-              background: 'linear-gradient(135deg, rgba(245,158,11,0.12), rgba(217,119,6,0.08))',
-              border: '1.5px solid rgba(245,158,11,0.4)',
-              borderRadius: '8px',
-              padding: '0.65rem 0.85rem',
-              marginBottom: '0.75rem',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '0.5rem',
-              flexWrap: 'wrap'
-            }}>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-solid border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5">
               <div>
-                <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#d97706', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <Building2 size={15} color="#d97706" /> ⏳ Stage 08: Pending Confirmation
+                <div className="flex items-center gap-1.5 text-[0.82rem] font-bold text-amber-700 dark:text-amber-300">
+                  <Building2 size={15} /> ⏳ Stage 08: Pending Confirmation
                 </div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                <div className="text-[0.72rem] text-muted">
                   Review profile details. Click confirm below to create draft in Party Master S00 and freeze lead.
                 </div>
               </div>
@@ -3753,20 +3352,9 @@ export default function LeadProfilePanel({
                 type="button"
                 disabled={isTransferringParty}
                 onClick={handleTransferToPartyMaster}
-                style={{
-                  padding: '0.45rem 0.9rem',
-                  background: 'linear-gradient(135deg, #10b981, #059669)',
-                  color: '#ffffff',
-                  border: 'none',
-                  borderRadius: '6px',
-                  fontWeight: 700,
-                  fontSize: '0.78rem',
-                  cursor: isTransferringParty ? 'wait' : 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  boxShadow: '0 2px 8px rgba(16,185,129,0.3)'
-                }}
+                className={`flex items-center gap-1.5 rounded-md border-0 bg-gradient-to-br from-emerald-500 to-emerald-600 px-3.5 py-2 text-[0.78rem] font-bold text-white shadow-[0_2px_8px_rgba(16,185,129,0.3)] transition-opacity hover:opacity-95 ${
+                  isTransferringParty ? 'cursor-wait' : 'cursor-pointer'
+                }`}
               >
                 {isTransferringParty ? (
                   <>
@@ -3778,23 +3366,12 @@ export default function LeadProfilePanel({
               </button>
             </div>
           ) : Boolean(isLeadInS08 && !isLeadFrozen) && (
-            <div style={{
-              background: 'linear-gradient(135deg, rgba(37,99,235,0.12), rgba(16,185,129,0.12))',
-              border: '1.5px solid rgba(59,130,246,0.35)',
-              borderRadius: '8px',
-              padding: '0.65rem 0.85rem',
-              marginBottom: '0.75rem',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '0.5rem',
-              flexWrap: 'wrap'
-            }}>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-solid border-blue-500/35 bg-blue-500/10 px-3.5 py-2.5">
               <div>
-                <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#38bdf8', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <Building2 size={15} color="#38bdf8" /> Stage 08 Onboarding: Transfer to Party Master
+                <div className="flex items-center gap-1.5 text-[0.82rem] font-bold text-sky-700 dark:text-sky-300">
+                  <Building2 size={15} /> Stage 08 Onboarding: Transfer to Party Master
                 </div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                <div className="text-[0.72rem] text-muted">
                   Transfer this won deal into S00 Party Master Queue. Lead will be frozen and advanced to S08.
                 </div>
               </div>
@@ -3802,20 +3379,9 @@ export default function LeadProfilePanel({
                 type="button"
                 disabled={isTransferringParty}
                 onClick={handleTransferToPartyMaster}
-                style={{
-                  padding: '0.45rem 0.9rem',
-                  background: 'linear-gradient(135deg, #2563eb, #1d4ed8)',
-                  color: '#ffffff',
-                  border: 'none',
-                  borderRadius: '6px',
-                  fontWeight: 700,
-                  fontSize: '0.78rem',
-                  cursor: isTransferringParty ? 'wait' : 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  boxShadow: '0 2px 8px rgba(37,99,235,0.3)'
-                }}
+                className={`flex items-center gap-1.5 rounded-md border-0 bg-gradient-to-br from-blue-600 to-blue-700 px-3.5 py-2 text-[0.78rem] font-bold text-white shadow-[0_2px_8px_rgba(37,99,235,0.3)] transition-opacity hover:opacity-95 ${
+                  isTransferringParty ? 'cursor-wait' : 'cursor-pointer'
+                }`}
               >
                 {isTransferringParty ? (
                   <>
@@ -3829,8 +3395,8 @@ export default function LeadProfilePanel({
           )}
 
           {/* 7. Next Follow-up Date */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', marginBottom: '0.75rem', padding: '0.45rem 0.6rem', backgroundColor: 'var(--bg-surface, #ffffff)', borderRadius: '6px', border: '1px solid var(--border-light, #e2e8f0)' }}>
-            <span style={{ color: 'var(--text-secondary, #64748b)', display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.75rem', fontWeight: 600 }}>
+          <div className="mb-3 flex flex-col gap-1 rounded-md border border-solid border-line bg-surface px-2.5 py-2">
+            <span className="flex items-center gap-1.5 text-[0.75rem] font-semibold text-muted">
               🗓️ Next Follow-up Date:
             </span>
             <input 
@@ -3838,49 +3404,33 @@ export default function LeadProfilePanel({
               value={followUpDate} 
               disabled={isWorkLocked}
               onChange={handleFollowUpChange}
-              style={{
-                width: '100%',
-                padding: '0.28rem 0.4rem',
-                borderRadius: '6px',
-                border: '1px solid var(--border-light, #e2e8f0)',
-                backgroundColor: 'var(--bg-primary, #f8fafc)',
-                color: 'var(--text-primary, #0f172a)',
-                fontSize: '0.75rem',
-                opacity: isWorkLocked ? 0.65 : 1,
-                outline: 'none',
-                cursor: isWorkLocked ? 'not-allowed' : 'pointer'
-              }}
+              className={`box-border w-full rounded-md border border-solid border-line bg-canvas px-2 py-1 text-[0.75rem] text-ink tabular-nums outline-none transition-colors focus:border-accent ${
+                isWorkLocked ? 'cursor-not-allowed opacity-65' : 'cursor-pointer opacity-100'
+              }`}
               title={isWorkLocked ? 'Read-Only — Check-In to Work दबाकर अनलॉक करें' : 'Next Follow-up Date'}
             />
           </div>
 
           {/* 7. Detailed Requirement with Voice Dictation & Quick Save */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', marginBottom: '0.75rem', padding: '0.6rem 0.75rem', backgroundColor: 'var(--bg-surface, #ffffff)', borderRadius: '8px', border: '1px solid var(--border-light, #e2e8f0)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ color: 'var(--text-secondary, #64748b)', fontSize: '0.76rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+          <div className="mb-3 flex flex-col gap-1.5 rounded-lg border border-solid border-line bg-surface px-3 py-2.5">
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-1.5 text-[0.76rem] font-semibold text-muted">
                 📝 Detailed Requirement:
-                {savingField === 'requirement' && <Loader2 size={11} style={{ animation: 'spin 1s linear infinite' }} />}
-                {savedFieldSuccess === 'requirement' && <Check size={12} color="#10b981" title="Saved!" />}
+                {savingField === 'requirement' && <Loader2 size={11} className="animate-spin" />}
+                {savedFieldSuccess === 'requirement' && <Check size={12} className="text-emerald-500" title="Saved!" />}
               </span>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <div className="flex items-center gap-1.5">
                 {/* Voice Language Toggle (EN / HI) */}
                 <button
                   type="button"
                   disabled={isWorkLocked}
                   onClick={toggleSpeechLanguage}
                   title={`Click to switch speech language (Current: ${speechLang.startsWith('en') ? 'English' : 'Hindi'})`}
-                  style={{
-                    fontSize: '0.66rem',
-                    fontWeight: 700,
-                    padding: '2px 5px',
-                    borderRadius: '4px',
-                    border: '1px solid var(--border-light, #e2e8f0)',
-                    backgroundColor: speechLang === 'hi-IN' ? '#fef3c7' : 'var(--bg-primary, #f8fafc)',
-                    color: speechLang === 'hi-IN' ? '#b45309' : 'var(--accent-color, #2563eb)',
-                    opacity: isWorkLocked ? 0.55 : 1,
-                    cursor: isWorkLocked ? 'not-allowed' : 'pointer',
-                    userSelect: 'none'
-                  }}
+                  className={`rounded border border-solid border-line px-1.5 py-0.5 text-[0.66rem] font-bold select-none transition-colors ${
+                    speechLang === 'hi-IN'
+                      ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                      : 'bg-canvas text-accent hover:bg-raised'
+                  } ${isWorkLocked ? 'cursor-not-allowed opacity-55' : 'cursor-pointer opacity-100'}`}
                 >
                   {speechLang.startsWith('en') ? 'EN' : 'HI'}
                 </button>
@@ -3890,25 +3440,16 @@ export default function LeadProfilePanel({
                   disabled={isWorkLocked}
                   onClick={() => toggleSpeechRecognition('requirement')}
                   title={isListening && listeningTarget === 'requirement' ? "Stop voice dictation" : "Dictate requirement with voice"}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '3px',
-                    padding: '2px 6px',
-                    borderRadius: '4px',
-                    fontSize: '0.7rem',
-                    border: isListening && listeningTarget === 'requirement' ? '1px solid #ef4444' : '1px solid var(--border-light, #e2e8f0)',
-                    backgroundColor: isListening && listeningTarget === 'requirement' ? '#fef2f2' : 'var(--bg-primary, #f8fafc)',
-                    color: isListening && listeningTarget === 'requirement' ? '#dc2626' : 'var(--text-secondary, #64748b)',
-                    opacity: isWorkLocked ? 0.55 : 1,
-                    cursor: isWorkLocked ? 'not-allowed' : 'pointer',
-                    transition: 'all 0.15s ease'
-                  }}
+                  className={`inline-flex items-center gap-[3px] rounded border border-solid px-1.5 py-0.5 text-[0.7rem] transition-all ${
+                    isListening && listeningTarget === 'requirement'
+                      ? 'border-red-500 bg-red-500/15 text-red-700 dark:text-red-300'
+                      : 'border-line bg-canvas text-muted hover:border-line-strong hover:text-ink'
+                  } ${isWorkLocked ? 'cursor-not-allowed opacity-55' : 'cursor-pointer opacity-100'}`}
                 >
                   {isListening && listeningTarget === 'requirement' ? (
                     <>
-                      <MicOff size={11} color="#dc2626" />
-                      <span style={{ fontWeight: 600 }}>Stop</span>
+                      <MicOff size={11} />
+                      <span className="font-semibold">Stop</span>
                     </>
                   ) : (
                     <>
@@ -3923,20 +3464,9 @@ export default function LeadProfilePanel({
                     type="button"
                     onClick={() => handleAttributeUpdate('requirement', currentRequirement, 'Detailed Requirement')}
                     disabled={isWorkLocked || savingField === 'requirement'}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '3px',
-                      padding: '2px 8px',
-                      borderRadius: '4px',
-                      fontSize: '0.7rem',
-                      fontWeight: 600,
-                      border: 'none',
-                      backgroundColor: 'var(--accent-color, #2563eb)',
-                      color: '#ffffff',
-                      opacity: isWorkLocked ? 0.55 : 1,
-                      cursor: isWorkLocked ? 'not-allowed' : (savingField === 'requirement' ? 'wait' : 'pointer')
-                    }}
+                    className={`inline-flex items-center gap-[3px] rounded border-0 bg-accent px-2 py-0.5 text-[0.7rem] font-semibold text-white transition-opacity hover:opacity-90 ${
+                      isWorkLocked ? 'cursor-not-allowed opacity-55' : savingField === 'requirement' ? 'cursor-wait opacity-100' : 'cursor-pointer opacity-100'
+                    }`}
                   >
                     Save
                   </button>
@@ -3955,24 +3485,12 @@ export default function LeadProfilePanel({
                 }
               }}
               rows={2}
-              style={{
-                width: '100%',
-                padding: '0.4rem 0.5rem',
-                borderRadius: '5px',
-                border: '1px solid var(--border-light, #e2e8f0)',
-                backgroundColor: 'var(--bg-primary, #f8fafc)',
-                color: 'var(--text-primary, #0f172a)',
-                fontSize: '0.76rem',
-                lineHeight: 1.4,
-                opacity: isWorkLocked ? 0.65 : 1,
-                cursor: isWorkLocked ? 'not-allowed' : 'text',
-                resize: 'vertical',
-                outline: 'none',
-                fontFamily: 'inherit'
-              }}
+              className={`box-border w-full resize-y rounded border border-solid border-line bg-canvas px-2 py-1.5 font-inherit text-[0.76rem] leading-[1.4] text-ink outline-none transition-colors focus:border-accent ${
+                isWorkLocked ? 'cursor-not-allowed opacity-65' : 'cursor-text opacity-100'
+              }`}
             />
             {isListening && listeningTarget === 'requirement' && interimTranscript && (
-              <div style={{ fontSize: '0.72rem', color: '#dc2626', fontStyle: 'italic' }}>
+              <div className="text-[0.72rem] text-red-600 italic dark:text-red-400">
                 🎙️ Dictating: {interimTranscript}...
               </div>
             )}
@@ -3980,14 +3498,14 @@ export default function LeadProfilePanel({
 
           {/* Secondary Metadata Row (Deal Value, Source, Company) or Edit Inputs */}
           {isEditing ? (
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.5rem', paddingTop: '0.5rem', borderTop: '1px dashed var(--border-light, #e2e8f0)' }}>
-              <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <span style={{ color: 'var(--text-secondary)', fontSize: '0.72rem', marginBottom: '0.2rem' }}>Value (₹):</span>
-                <input type="number" name="deal_value" value={editForm.deal_value} onChange={handleEditChange} style={{ padding: '0.25rem', fontSize: '0.76rem', borderRadius: '4px', border: '1px solid var(--border-light)' }} />
+            <div className="grid grid-cols-3 gap-2 border-t border-dashed border-line pt-2">
+              <div className="flex flex-col">
+                <span className="mb-1 text-[0.72rem] text-muted">Value (₹):</span>
+                <input type="number" name="deal_value" value={editForm.deal_value} onChange={handleEditChange} className="crm-saas-input rounded p-1 text-[0.76rem] tabular-nums" />
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <span style={{ color: 'var(--text-secondary)', fontSize: '0.72rem', marginBottom: '0.2rem' }}>Source:</span>
-                <select name="source" value={editForm.source} onChange={handleEditChange} style={{ padding: '0.25rem', fontSize: '0.76rem', borderRadius: '4px', border: '1px solid var(--border-light)' }}>
+              <div className="flex flex-col">
+                <span className="mb-1 text-[0.72rem] text-muted">Source:</span>
+                <select name="source" value={editForm.source} onChange={handleEditChange} className="crm-saas-input rounded p-1 text-[0.76rem]">
                   <option value="Website">Website</option>
                   <option value="Google Ads">Google Ads</option>
                   <option value="Facebook">Facebook</option>
@@ -3995,9 +3513,9 @@ export default function LeadProfilePanel({
                   <option value="Cold Call">Cold Call</option>
                 </select>
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <span style={{ color: 'var(--text-secondary)', fontSize: '0.72rem', marginBottom: '0.2rem' }}>Company:</span>
-                <select name="our_company" value={editForm.our_company === 'NSTL' ? 'NSTLP' : (editForm.our_company || '')} onChange={handleEditChange} style={{ padding: '0.25rem', fontSize: '0.76rem', borderRadius: '4px', border: '1px solid var(--border-light)' }}>
+              <div className="flex flex-col">
+                <span className="mb-1 text-[0.72rem] text-muted">Company:</span>
+                <select name="our_company" value={editForm.our_company === 'NSTL' ? 'NSTLP' : (editForm.our_company || '')} onChange={handleEditChange} className="crm-saas-input rounded p-1 text-[0.76rem]">
                   <option value="">None</option>
                   <option value="NSMLR">NSMLR</option>
                   <option value="NSTLP">NSTLP</option>
@@ -4005,28 +3523,22 @@ export default function LeadProfilePanel({
               </div>
             </div>
           ) : (
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem', color: 'var(--text-secondary)', paddingTop: '0.5rem', borderTop: '1px dashed var(--border-light, #e2e8f0)' }}>
-              <div>Value: <b style={{ color: 'var(--text-primary)' }}>₹{currentLead.deal_value || 0}</b></div>
-              <div>Source: <b style={{ color: 'var(--text-primary)' }}>{currentLead.source || 'N/A'}</b></div>
+            <div className="flex items-center justify-between border-t border-dashed border-line pt-2 text-[0.75rem] text-muted">
+              <div className="tabular-nums">Value: <b className="text-ink">₹{currentLead.deal_value || 0}</b></div>
+              <div>Source: <b className="text-ink">{currentLead.source || 'N/A'}</b></div>
             </div>
           )}
         </div>
 
           {/* RIGHT COLUMN: Interaction History & Notes Composer */}
-          <div className="lead-modal-right" style={{ 
-            flex: 1, 
-            display: 'flex', 
-            flexDirection: 'column', 
-            overflow: 'hidden', 
-            backgroundColor: 'var(--bg-surface)' 
-          }}>
+          <div className="lead-modal-right flex flex-1 flex-col overflow-hidden bg-surface">
             {/* Show Notes Section only if mode is history or not editing */}
             {(!isEditing || mode === 'history') && (
               <>
                 {/* Notes & Call History Section */}
-                <div style={{ flex: 1, overflowY: 'auto', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-                <h3 style={{ fontSize: '1rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0 }}>
+                <div className="flex flex-1 flex-col gap-3.5 overflow-y-auto p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="m-0 flex items-center gap-2 text-base font-semibold text-ink">
                   Interaction & Call History
                   <button
                     type="button"
@@ -4039,99 +3551,56 @@ export default function LeadProfilePanel({
                       }
                     }}
                     title="Refresh Interaction & Call History"
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      cursor: 'pointer',
-                      padding: '2px',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      color: 'var(--text-secondary)'
-                    }}
+                    className="inline-flex cursor-pointer items-center rounded border-0 bg-transparent p-0.5 text-muted transition-colors hover:bg-raised hover:text-ink"
                   >
-                    <RotateCw size={14} style={{ animation: isLoadingCalls ? 'spin 1s linear infinite' : 'none' }} />
+                    <RotateCw size={14} className={isLoadingCalls ? 'animate-spin' : ''} />
                   </button>
                 </h3>
 
                 {/* Filter Pills */}
-                <div style={{ display: 'flex', gap: '0.25rem', backgroundColor: 'var(--bg-primary, #f1f5f9)', padding: '3px', borderRadius: '6px' }}>
+                <div className="crm-saas-pill-track flex-wrap rounded-lg p-[3px]">
                   <button
                     type="button"
                     onClick={() => setHistoryFilter('all')}
-                    style={{
-                      padding: '3px 8px',
-                      fontSize: '0.72rem',
-                      fontWeight: 600,
-                      borderRadius: '4px',
-                      border: 'none',
-                      cursor: 'pointer',
-                      backgroundColor: historyFilter === 'all' ? 'var(--accent-color, #0284c7)' : 'transparent',
-                      color: historyFilter === 'all' ? '#ffffff' : 'var(--text-secondary)'
-                    }}
+                    className={`cursor-pointer rounded border-0 px-2 py-[3px] text-[0.72rem] font-semibold tabular-nums transition-colors ${
+                      historyFilter === 'all' ? 'bg-accent text-white' : 'bg-transparent text-muted hover:text-ink'
+                    }`}
                   >
                     All ({notes.length + callLogs.length + fieldVisits.length + workSessions.length})
                   </button>
                   <button
                     type="button"
                     onClick={() => setHistoryFilter('calls')}
-                    style={{
-                      padding: '3px 8px',
-                      fontSize: '0.72rem',
-                      fontWeight: 600,
-                      borderRadius: '4px',
-                      border: 'none',
-                      cursor: 'pointer',
-                      backgroundColor: historyFilter === 'calls' ? '#059669' : 'transparent',
-                      color: historyFilter === 'calls' ? '#ffffff' : 'var(--text-secondary)'
-                    }}
+                    className={`cursor-pointer rounded border-0 px-2 py-[3px] text-[0.72rem] font-semibold tabular-nums transition-colors ${
+                      historyFilter === 'calls' ? 'bg-emerald-600 text-white' : 'bg-transparent text-muted hover:text-ink'
+                    }`}
                   >
                     📞 Calls ({callLogs.length})
                   </button>
                   <button
                     type="button"
                     onClick={() => setHistoryFilter('notes')}
-                    style={{
-                      padding: '3px 8px',
-                      fontSize: '0.72rem',
-                      fontWeight: 600,
-                      borderRadius: '4px',
-                      border: 'none',
-                      cursor: 'pointer',
-                      backgroundColor: historyFilter === 'notes' ? 'var(--accent-color, #0284c7)' : 'transparent',
-                      color: historyFilter === 'notes' ? '#ffffff' : 'var(--text-secondary)'
-                    }}
+                    className={`cursor-pointer rounded border-0 px-2 py-[3px] text-[0.72rem] font-semibold tabular-nums transition-colors ${
+                      historyFilter === 'notes' ? 'bg-accent text-white' : 'bg-transparent text-muted hover:text-ink'
+                    }`}
                   >
                     📝 Notes ({notes.length})
                   </button>
                   <button
                     type="button"
                     onClick={() => setHistoryFilter('field_visits')}
-                    style={{
-                      padding: '3px 8px',
-                      fontSize: '0.72rem',
-                      fontWeight: 600,
-                      borderRadius: '4px',
-                      border: 'none',
-                      cursor: 'pointer',
-                      backgroundColor: historyFilter === 'field_visits' ? '#2563eb' : 'transparent',
-                      color: historyFilter === 'field_visits' ? '#ffffff' : 'var(--text-secondary)'
-                    }}
+                    className={`cursor-pointer rounded border-0 px-2 py-[3px] text-[0.72rem] font-semibold tabular-nums transition-colors ${
+                      historyFilter === 'field_visits' ? 'bg-blue-600 text-white' : 'bg-transparent text-muted hover:text-ink'
+                    }`}
                   >
                     🚗 Field Visits ({fieldVisits.length})
                   </button>
                   <button
                     type="button"
                     onClick={() => setHistoryFilter('work_time')}
-                    style={{
-                      padding: '3px 8px',
-                      fontSize: '0.72rem',
-                      fontWeight: 600,
-                      borderRadius: '4px',
-                      border: 'none',
-                      cursor: 'pointer',
-                      backgroundColor: historyFilter === 'work_time' ? '#0f766e' : 'transparent',
-                      color: historyFilter === 'work_time' ? '#ffffff' : 'var(--text-secondary)'
-                    }}
+                    className={`cursor-pointer rounded border-0 px-2 py-[3px] text-[0.72rem] font-semibold tabular-nums transition-colors ${
+                      historyFilter === 'work_time' ? 'bg-teal-700 text-white' : 'bg-transparent text-muted hover:text-ink'
+                    }`}
                   >
                     ⏱️ Work Time ({workSessions.length})
                   </button>
@@ -4141,7 +3610,7 @@ export default function LeadProfilePanel({
               {historyFilter === 'work_time' ? (
                 <LeadWorkSessionsHistoryList sessions={workSessions} totals={workSessionTotals} />
               ) : unifiedHistory.length === 0 ? (
-                <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
+                <p className="m-0 text-[0.85rem] text-muted italic">
                   No interaction or call history yet.
                 </p>
               ) : (
@@ -4151,50 +3620,29 @@ export default function LeadProfilePanel({
                     return (
                       <div
                         key={item.id}
-                        style={{
-                          padding: '0.85rem 1rem',
-                          backgroundColor: 'var(--th-bg, #f8fafc)',
-                          borderRadius: '8px',
-                          border: '1px solid var(--border-light, #e2e8f0)',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: '0.45rem'
-                        }}
+                        className="flex flex-col gap-2 rounded-lg border border-solid border-line bg-raised px-4 py-3.5"
                       >
                         {/* Call Header */}
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                            <div style={{
-                              width: '24px',
-                              height: '24px',
-                              borderRadius: '50%',
-                              backgroundColor: item.talkDuration > 0 ? '#dcfce7' : '#fee2e2',
-                              color: item.talkDuration > 0 ? '#16a34a' : '#dc2626',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              justifyContent: 'center'
-                            }}>
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <div className="flex items-center gap-2">
+                            <div className={`inline-flex h-6 w-6 items-center justify-center rounded-full ${
+                              item.talkDuration > 0
+                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                : 'bg-red-500/15 text-red-700 dark:text-red-300'
+                            }`}>
                               <Phone size={12} strokeWidth={2.5} />
                             </div>
-                            <span style={{ fontWeight: 600, fontSize: '0.88rem' }}>
+                            <span className="text-[0.88rem] font-semibold text-ink tabular-nums">
                               {item.isAiCall ? '🤖 AI Voice Call' : item.callDirection === 'inbound' ? '📲 Inbound Call' : 'Outbound Call'} ({item.customerNumber})
                             </span>
                           </div>
-                          <span style={{
-                            fontSize: '0.72rem',
-                            fontWeight: 600,
-                            padding: '2px 8px',
-                            borderRadius: '9999px',
-                            backgroundColor: badge.bg,
-                            color: badge.color,
-                            border: `1px solid ${badge.border}`
-                          }}>
+                          <span className={`rounded-full border border-solid px-2 py-0.5 text-[0.72rem] font-semibold ${badge.badgeClass}`}>
                             {badge.label}
                           </span>
                         </div>
 
                         {/* Call Metrics */}
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                        <div className="flex flex-wrap gap-3 text-[0.78rem] text-muted tabular-nums">
                           <span>⏱️ <b>Talk Duration:</b> {formatDuration(item.talkDuration)}</span>
                           {item.ringingDuration > 0 && <span>🔔 Ringing: {item.ringingDuration}s</span>}
                           {item.agentName && <span>👤 Agent: {item.agentName}</span>}
@@ -4204,23 +3652,13 @@ export default function LeadProfilePanel({
                         {item.recordingUrl ? (
                           <CallAudioPlayer audioUrl={item.recordingUrl} />
                         ) : item.talkDuration > 0 ? (
-                          <div style={{
-                            fontSize: '0.75rem',
-                            color: '#b45309',
-                            backgroundColor: '#fef3c7',
-                            padding: '4px 8px',
-                            borderRadius: '4px',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                            marginTop: '2px'
-                          }}>
+                          <div className="mt-0.5 inline-flex items-center gap-1 rounded bg-amber-500/15 px-2 py-1 text-[0.75rem] text-amber-700 dark:text-amber-300">
                             <span>⏳ Recording process ho rahi hai...</span>
                           </div>
                         ) : null}
 
                         {/* IST Timestamp */}
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', display: 'flex', justifyContent: 'flex-end', marginTop: '0.2rem' }}>
+                        <div className="mt-1 flex justify-end text-[0.72rem] text-muted tabular-nums">
                           <span>📅 {formatIST(item.createdAt)}</span>
                         </div>
                       </div>
@@ -4233,16 +3671,11 @@ export default function LeadProfilePanel({
                     const taskCodeBadge = v.task_code ? (
                       <span
                         title={isSelfCheckInCode ? 'Field Executive Self Check-In Visit' : 'Assigned Field Task'}
-                        style={{
-                          fontSize: '0.74rem',
-                          fontWeight: 800,
-                          fontFamily: 'monospace',
-                          padding: '2px 7px',
-                          borderRadius: '5px',
-                          backgroundColor: isSelfCheckInCode ? '#ecfdf5' : '#ffffff',
-                          color: isSelfCheckInCode ? '#047857' : '#1d4ed8',
-                          border: `1px solid ${isSelfCheckInCode ? '#a7f3d0' : '#bfdbfe'}`
-                        }}
+                        className={`rounded border border-solid px-2 py-0.5 font-mono text-[0.74rem] font-extrabold tabular-nums ${
+                          isSelfCheckInCode
+                            ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                            : 'border-blue-500/30 bg-surface text-blue-700 dark:text-blue-300'
+                        }`}
                       >
                         {isSelfCheckInCode ? `🏃 ${v.task_code}` : v.task_code}
                       </span>
@@ -4255,11 +3688,16 @@ export default function LeadProfilePanel({
                       const execName = v.assigned_to_name || matchedExec?.emp_name || matchedExec?.name || 'Field Executive';
                       const statusUpper = String(v.status || 'SCHEDULED').toUpperCase();
                       const statusColorMap = {
-                        SCHEDULED: { bg: '#2563eb', cardBg: '#eff6ff', border: '#bfdbfe', label: isSelfCheckInCode ? '🏃 SELF CHECK-IN' : '📅 TASK ASSIGNED' },
-                        PENDING: { bg: '#2563eb', cardBg: '#eff6ff', border: '#bfdbfe', label: isSelfCheckInCode ? '🏃 SELF CHECK-IN' : '📅 TASK PENDING' },
-                        IN_PROGRESS: { bg: isSelfCheckInCode ? '#047857' : '#d97706', cardBg: isSelfCheckInCode ? '#ecfdf5' : '#fffbeb', border: isSelfCheckInCode ? '#a7f3d0' : '#fde68a', label: isSelfCheckInCode ? '🏃 SELF VISIT IN PROGRESS' : '🚗 VISIT IN PROGRESS' },
-                        COMPLETED: { bg: '#16a34a', cardBg: '#f0fdf4', border: '#bbf7d0', label: isSelfCheckInCode ? '✅ SELF VISIT COMPLETED' : '✅ TASK COMPLETED' },
-                        CANCELLED: { bg: '#dc2626', cardBg: '#fef2f2', border: '#fecaca', label: '❌ TASK CANCELLED' }
+                        SCHEDULED: { pillClass: 'bg-blue-600 text-white', cardClass: 'bg-blue-500/10 border-blue-500/30', descBorderClass: 'border-blue-500/25', label: isSelfCheckInCode ? '🏃 SELF CHECK-IN' : '📅 TASK ASSIGNED' },
+                        PENDING: { pillClass: 'bg-blue-600 text-white', cardClass: 'bg-blue-500/10 border-blue-500/30', descBorderClass: 'border-blue-500/25', label: isSelfCheckInCode ? '🏃 SELF CHECK-IN' : '📅 TASK PENDING' },
+                        IN_PROGRESS: {
+                          pillClass: isSelfCheckInCode ? 'bg-emerald-700 text-white' : 'bg-amber-600 text-white',
+                          cardClass: isSelfCheckInCode ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-amber-500/10 border-amber-500/30',
+                          descBorderClass: isSelfCheckInCode ? 'border-emerald-500/25' : 'border-amber-500/25',
+                          label: isSelfCheckInCode ? '🏃 SELF VISIT IN PROGRESS' : '🚗 VISIT IN PROGRESS'
+                        },
+                        COMPLETED: { pillClass: 'bg-emerald-600 text-white', cardClass: 'bg-emerald-500/10 border-emerald-500/30', descBorderClass: 'border-emerald-500/25', label: isSelfCheckInCode ? '✅ SELF VISIT COMPLETED' : '✅ TASK COMPLETED' },
+                        CANCELLED: { pillClass: 'bg-red-600 text-white', cardClass: 'bg-red-500/10 border-red-500/30', descBorderClass: 'border-red-500/25', label: '❌ TASK CANCELLED' }
                       };
                       const styleCfg = statusColorMap[statusUpper] || statusColorMap.SCHEDULED;
                       const pMeta = getTaskPriorityMeta(v.priority);
@@ -4269,46 +3707,23 @@ export default function LeadProfilePanel({
                       return (
                         <div
                           key={item.id}
-                          style={{
-                            padding: '0.85rem 1rem',
-                            backgroundColor: styleCfg.cardBg,
-                            borderRadius: '8px',
-                            border: `1px solid ${styleCfg.border}`,
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: '0.45rem'
-                          }}
+                          className={`flex flex-col gap-2 rounded-lg border border-solid px-4 py-3.5 ${styleCfg.cardClass}`}
                         >
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                              <span style={{
-                                fontSize: '0.72rem',
-                                fontWeight: 700,
-                                padding: '2px 8px',
-                                borderRadius: '9999px',
-                                backgroundColor: styleCfg.bg,
-                                color: '#ffffff'
-                              }}>
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className={`rounded-full px-2 py-0.5 text-[0.72rem] font-bold ${styleCfg.pillClass}`}>
                                 {styleCfg.label}
                               </span>
                               {taskCodeBadge}
-                              <span style={{
-                                fontSize: '0.7rem',
-                                fontWeight: 700,
-                                padding: '2px 7px',
-                                borderRadius: '9999px',
-                                backgroundColor: pMeta.bg,
-                                color: pMeta.color,
-                                border: `1px solid ${pMeta.border}`
-                              }}>
+                              <span className={`rounded-full border border-solid px-2 py-0.5 text-[0.7rem] font-bold ${pMeta.badgeClass}`}>
                                 {pMeta.emoji} {pMeta.label.toUpperCase()}
                               </span>
-                              <span style={{ fontWeight: 600, fontSize: '0.88rem', color: '#0f172a' }}>
+                              <span className="text-[0.88rem] font-semibold text-ink">
                                 {v.task_type || 'Field Visit'}
                               </span>
                             </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                              <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#475569' }}>
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-[0.72rem] font-bold text-muted">
                                 Status: {statusUpper}
                               </span>
                               {canEditTask && (
@@ -4325,16 +3740,7 @@ export default function LeadProfilePanel({
                                     setEditTaskDesc(v.form_details?.description || v.form_details?.issue_description || '');
                                     setEditTaskError('');
                                   }}
-                                  style={{
-                                    fontSize: '0.7rem',
-                                    fontWeight: 700,
-                                    padding: '2px 7px',
-                                    borderRadius: 5,
-                                    border: '1px solid #93c5fd',
-                                    background: '#ffffff',
-                                    color: '#1d4ed8',
-                                    cursor: 'pointer'
-                                  }}
+                                  className="cursor-pointer rounded border border-solid border-blue-500/40 bg-surface px-2 py-0.5 text-[0.7rem] font-bold text-blue-700 transition-colors hover:bg-blue-500/10 dark:text-blue-300"
                                   title="Edit, Reassign or Reschedule this task"
                                 >
                                   ✏️ Edit
@@ -4343,46 +3749,25 @@ export default function LeadProfilePanel({
                             </div>
                           </div>
 
-                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem', fontSize: '0.78rem', color: '#334155' }}>
+                          <div className="flex flex-wrap gap-3.5 text-[0.78rem] text-ink">
                             <span>👤 Assigned To: <b>{execName}</b></span>
                             {v.assigned_by_name && <span>🧑‍💼 Assigned By: <b>{v.assigned_by_name}</b></span>}
                           </div>
 
                           {(v.form_details?.task_stage || v.form_details?.lead_status || v.form_details?.lead_status_at_assign) && (
-                            <div style={{
-                              fontSize: '0.76rem',
-                              color: '#0369a1',
-                              backgroundColor: '#f0f9ff',
-                              border: '1px solid #bae6fd',
-                              borderRadius: '6px',
-                              padding: '4px 8px',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '6px',
-                              alignSelf: 'flex-start',
-                              fontWeight: 600
-                            }}>
+                            <div className="inline-flex items-center gap-1.5 self-start rounded-md border border-solid border-sky-500/30 bg-sky-500/10 px-2 py-1 text-[0.76rem] font-semibold text-sky-700 dark:text-sky-300">
                               <span>🏷️ {v.form_details?.task_stage_label || (v.form_details?.lead_status ? 'Lead Status' : 'Stage')}:</span>
                               <span>{v.form_details?.task_stage || v.form_details?.lead_status || v.form_details?.lead_status_at_assign}</span>
                             </div>
                           )}
 
                           {(v.form_details?.description || v.form_details?.issue_description) && (
-                            <div style={{
-                              fontSize: '0.8rem',
-                              color: '#1e293b',
-                              backgroundColor: 'rgba(255, 255, 255, 0.85)',
-                              border: `1px solid ${styleCfg.border}`,
-                              borderRadius: '6px',
-                              padding: '6px 9px',
-                              whiteSpace: 'pre-wrap',
-                              lineHeight: 1.45
-                            }}>
+                            <div className={`rounded-md border border-solid bg-surface/85 px-2.5 py-1.5 text-[0.8rem] leading-relaxed whitespace-pre-wrap text-ink ${styleCfg.descBorderClass}`}>
                               <b>📋 Task Instructions:</b> {v.form_details?.description || v.form_details?.issue_description}
                             </div>
                           )}
 
-                          <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.4rem', marginTop: '0.2rem' }}>
+                          <div className="mt-1 flex flex-wrap justify-between gap-1.5 text-[0.72rem] text-muted tabular-nums">
                             <span>🗓️ Scheduled: <b>{v.scheduled_start_time ? formatIST(v.scheduled_start_time) : 'Immediate'}</b></span>
                             <span>📅 Assigned: {formatIST(item.createdAt)}</span>
                           </div>
@@ -4394,51 +3779,42 @@ export default function LeadProfilePanel({
                     return (
                       <div
                         key={item.id}
-                        style={{
-                          padding: '0.85rem 1rem',
-                          backgroundColor: isFlagged ? '#fef2f2' : '#f0fdf4',
-                          borderRadius: '8px',
-                          border: `1px solid ${isFlagged ? '#fecaca' : '#bbf7d0'}`,
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: '0.45rem'
-                        }}
+                        className={`flex flex-col gap-2 rounded-lg border border-solid px-4 py-3.5 ${
+                          isFlagged
+                            ? 'border-red-500/30 bg-red-500/10'
+                            : 'border-emerald-500/30 bg-emerald-500/10'
+                        }`}
                       >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                            <span style={{
-                              fontSize: '0.72rem',
-                              fontWeight: 700,
-                              padding: '2px 8px',
-                              borderRadius: '9999px',
-                              backgroundColor: isFlagged ? '#dc2626' : '#16a34a',
-                              color: '#ffffff'
-                            }}>
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className={`rounded-full px-2 py-0.5 text-[0.72rem] font-bold text-white ${
+                              isFlagged ? 'bg-red-600' : 'bg-emerald-600'
+                            }`}>
                               {isFlagged ? '🚨 GEOFENCE FLAGGED' : '🟢 FIELD VISIT'}
                             </span>
                             {taskCodeBadge}
-                            <span style={{ fontWeight: 600, fontSize: '0.88rem' }}>
+                            <span className="text-[0.88rem] font-semibold text-ink">
                               Mode: {v.connectivity_mode?.replace('_', ' ')}
                             </span>
                           </div>
-                          <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                          <span className="text-[0.75rem] font-semibold text-muted tabular-nums">
                             ⏱️ Duration: {v.duration_minutes || 0} mins
                           </span>
                         </div>
 
                         {isFlagged && (
-                          <div style={{ fontSize: '0.75rem', color: '#b91c1c', fontWeight: 600, background: '#fee2e2', padding: '4px 8px', borderRadius: '4px' }}>
+                          <div className="rounded bg-red-500/15 px-2 py-1 text-[0.75rem] font-semibold text-red-700 dark:text-red-300">
                             {v.geofence_flag_reason || `Checked in ${v.distance_from_party_meters}m away (>200m limit)`}
                           </div>
                         )}
 
                         {v.discussion_notes && (
-                          <div style={{ fontSize: '0.85rem', color: 'var(--text-primary)', whiteSpace: 'pre-wrap' }}>
+                          <div className="text-[0.85rem] whitespace-pre-wrap text-ink">
                             📝 <b>Notes:</b> {v.discussion_notes}
                           </div>
                         )}
 
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                        <div className="flex flex-wrap gap-3 text-[0.78rem] text-muted tabular-nums">
                           {v.outcome_status && <span>Status: <b>{v.outcome_status}</b></span>}
                           {v.order_value > 0 && <span>Order: <b>₹{v.order_value}</b></span>}
                           {v.payment_collected > 0 && <span>Payment: <b>₹{v.payment_collected}</b> ({v.payment_mode})</span>}
@@ -4446,22 +3822,22 @@ export default function LeadProfilePanel({
 
                         {/* Photos & Signature Preview */}
                         {v.photo_watermark_urls && v.photo_watermark_urls.length > 0 && (
-                          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '4px' }}>
-                            <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>📷 Photos:</span>
+                          <div className="mt-1 flex items-center gap-2">
+                            <span className="text-[0.75rem] text-muted">📷 Photos:</span>
                             {v.photo_watermark_urls.map((url, i) => (
                               <img
                                 key={i}
                                 src={url}
                                 alt="Watermarked visit"
                                 onClick={() => setPreviewPhotoUrl(url)}
-                                style={{ width: '40px', height: '40px', borderRadius: '4px', objectFit: 'cover', cursor: 'pointer', border: '1px solid #cbd5e1' }}
+                                className="h-10 w-10 cursor-pointer rounded border border-solid border-line-strong object-cover transition-transform hover:scale-105"
                                 title="Click to view full photo"
                               />
                             ))}
                           </div>
                         )}
 
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between', marginTop: '0.2rem' }}>
+                        <div className="mt-1 flex justify-between text-[0.72rem] text-muted tabular-nums">
                           <span>📍 GPS: {v.check_in_lat ? `${Number(v.check_in_lat).toFixed(4)}°N, ${Number(v.check_in_lng).toFixed(4)}°E` : 'N/A'}</span>
                           <span>📅 {formatIST(item.createdAt)}</span>
                         </div>
@@ -4471,9 +3847,9 @@ export default function LeadProfilePanel({
 
                   // Note item
                   return (
-                    <div key={item.id} style={{ padding: '1rem', backgroundColor: 'var(--th-bg)', borderRadius: '8px', fontSize: '0.9rem', border: '1px solid var(--border-light, #e2e8f0)' }}>
-                      <p style={{ marginBottom: '0.5rem', whiteSpace: 'pre-wrap' }}>{item.text}</p>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between' }}>
+                    <div key={item.id} className="rounded-lg border border-solid border-line bg-raised p-4 text-[0.9rem]">
+                      <p className="m-0 mb-2 whitespace-pre-wrap text-ink">{item.text}</p>
+                      <div className="flex justify-between text-[0.75rem] text-muted tabular-nums">
                         <span>👤 {item.createdBy}</span>
                         <span>📅 {formatIST(item.createdAt)}</span>
                       </div>
@@ -4484,43 +3860,32 @@ export default function LeadProfilePanel({
             </div>
 
             {/* Add Note & Voice Dictation Area */}
-            <div style={{ padding: '1.25rem 1.5rem', borderTop: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary, #f8fafc)' }}>
+            <div className="border-t border-solid border-line bg-canvas px-6 py-5">
               {isWorkLocked && (
-                <div style={{
-                  marginBottom: '0.55rem',
-                  padding: '0.4rem 0.65rem',
-                  borderRadius: '6px',
-                  backgroundColor: '#fffbeb',
-                  border: '1px solid #fde68a',
-                  color: '#92400e',
-                  fontSize: '0.74rem',
-                  fontWeight: 600
-                }}>
+                <div className="mb-2 rounded-md border border-solid border-amber-500/35 bg-amber-500/15 px-2.5 py-1.5 text-[0.74rem] font-semibold text-amber-800 dark:text-amber-300">
                   🔒 Remark / Status अपडेट करने के लिए ऊपर &quot;Check-In to Work&quot; दबाएँ
                 </div>
               )}
               {/* Optional Quick Status Transition Bar */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: historyHeader ? 'wrap' : undefined, marginBottom: '0.5rem', gap: '0.5rem' }}>
-                <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+              <div className={`mb-2 flex items-center justify-between gap-2 ${historyHeader ? 'flex-wrap' : ''}`}>
+                <span className="text-[0.75rem] font-semibold text-muted">
                   Add Remark / Note
                 </span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Status:</span>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[0.7rem] text-muted">Status:</span>
                   <select
                     value={statusForNewNote}
                     disabled={isWorkLocked || isLeadFrozen}
                     onChange={e => setStatusForNewNote(e.target.value)}
-                    style={{
-                      fontSize: '0.72rem',
-                      padding: '2px 6px',
-                      borderRadius: '4px',
-                      border: isLeadFrozen ? '1px solid rgba(16, 185, 129, 0.4)' : '1px solid var(--border-light)',
-                      backgroundColor: isLeadFrozen ? 'rgba(16, 185, 129, 0.08)' : isWorkLocked ? 'var(--bg-primary, #f1f5f9)' : 'var(--bg-surface)',
-                      color: isLeadFrozen ? '#059669' : 'var(--text-primary)',
-                      maxWidth: '170px',
-                      opacity: isWorkLocked ? 0.6 : 1,
-                      cursor: (isWorkLocked || isLeadFrozen) ? 'not-allowed' : 'pointer'
-                    }}
+                    className={`max-w-[170px] rounded border border-solid px-1.5 py-0.5 text-[0.72rem] outline-none ${
+                      isLeadFrozen
+                        ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                        : isWorkLocked
+                          ? 'border-line bg-canvas text-ink'
+                          : 'border-line bg-surface text-ink'
+                    } ${isWorkLocked ? 'opacity-60' : 'opacity-100'} ${
+                      (isWorkLocked || isLeadFrozen) ? 'cursor-not-allowed' : 'cursor-pointer'
+                    }`}
                     title={isWorkLocked ? 'Read-Only — Check-In to Work दबाकर अनलॉक करें' : isLeadFrozen ? "Status locked for transferred party" : "Change status with remark"}
                   >
                     <option value="">{isLeadFrozen ? 'Locked (Transferred to Party)' : `Keep current (${currentStatus})`}</option>
@@ -4533,56 +3898,29 @@ export default function LeadProfilePanel({
 
               {/* Realtime Voice Dictation Status */}
               {isListening && listeningTarget === 'note' && (
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.45rem',
-                  fontSize: '0.74rem',
-                  color: '#b91c1c',
-                  backgroundColor: '#fee2e2',
-                  padding: '4px 8px',
-                  borderRadius: '6px',
-                  marginBottom: '0.5rem',
-                  animation: 'fadeIn 0.2s ease-out'
-                }}>
-                  <span style={{ display: 'inline-block', width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#ef4444', animation: 'pulse-dot 1s infinite' }} />
-                  <span style={{ fontWeight: 600 }}>Listening in {speechLang === 'hi-IN' ? 'Hindi ➔ Hinglish' : 'English'}...</span>
-                  {interimTranscript && <span style={{ color: '#450a0a', fontStyle: 'italic', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>"{interimTranscript}"</span>}
+                <div className="mb-2 flex items-center gap-2 rounded-md bg-red-500/15 px-2 py-1 text-[0.74rem] text-red-700 animate-[fadeIn_0.2s_ease-out] dark:text-red-300">
+                  <span className="inline-block h-2 w-2 rounded-full bg-red-500 animate-[pulse-dot_1s_infinite]" />
+                  <span className="font-semibold">Listening in {speechLang === 'hi-IN' ? 'Hindi ➔ Hinglish' : 'English'}...</span>
+                  {interimTranscript && <span className="truncate text-red-900 italic dark:text-red-200">"{interimTranscript}"</span>}
                 </div>
               )}
 
               {speechError && (
-                <div style={{
-                  fontSize: '0.72rem',
-                  color: '#b91c1c',
-                  backgroundColor: '#fef2f2',
-                  padding: '4px 8px',
-                  borderRadius: '4px',
-                  marginBottom: '0.5rem'
-                }}>
+                <div className="mb-2 rounded bg-red-500/10 px-2 py-1 text-[0.72rem] text-red-700 dark:text-red-300">
                   ⚠️ {speechError}
                 </div>
               )}
 
-              <form onSubmit={handleAddNote} style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+              <form onSubmit={handleAddNote} className="flex items-center gap-1.5">
                 <input 
                   type="text" 
                   value={newNote} 
                   disabled={isWorkLocked}
                   onChange={e => setNewNote(e.target.value)} 
                   placeholder={isWorkLocked ? 'Read-Only — ऊपर "Check-In to Work" दबाकर अनलॉक करें' : (isListening && listeningTarget === 'note' ? "Listening... speak now..." : "Type or dictate remark...")} 
-                  style={{ 
-                    flex: 1, 
-                    padding: '0.65rem 0.8rem', 
-                    borderRadius: '8px', 
-                    border: isListening && listeningTarget === 'note' ? '2px solid #ef4444' : '1px solid var(--border-light)', 
-                    backgroundColor: isWorkLocked ? 'var(--bg-primary, #f1f5f9)' : 'var(--bg-surface)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.84rem',
-                    opacity: isWorkLocked ? 0.65 : 1,
-                    cursor: isWorkLocked ? 'not-allowed' : 'text',
-                    outline: 'none'
-                  }} 
+                  className={`flex-1 rounded-lg border-solid px-3 py-2.5 text-[0.84rem] text-ink outline-none transition-colors ${
+                    isListening && listeningTarget === 'note' ? 'border-2 border-red-500' : 'border border-line focus:border-accent'
+                  } ${isWorkLocked ? 'cursor-not-allowed bg-canvas opacity-65' : 'cursor-text bg-surface opacity-100'}`}
                 />
 
                 {/* Voice Language Toggle (EN / HI) */}
@@ -4591,22 +3929,11 @@ export default function LeadProfilePanel({
                   disabled={isWorkLocked}
                   onClick={toggleSpeechLanguage}
                   title={`Click to switch speech language (Current: ${speechLang.startsWith('en') ? 'English' : 'Hindi'})`}
-                  style={{
-                    fontSize: '0.68rem',
-                    fontWeight: 700,
-                    padding: '0 0.45rem',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-light)',
-                    backgroundColor: speechLang === 'hi-IN' ? '#fef3c7' : 'var(--bg-surface)',
-                    color: speechLang === 'hi-IN' ? '#b45309' : 'var(--accent-color)',
-                    opacity: isWorkLocked ? 0.55 : 1,
-                    cursor: isWorkLocked ? 'not-allowed' : 'pointer',
-                    height: '38px',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    userSelect: 'none'
-                  }}
+                  className={`inline-flex h-[38px] items-center justify-center rounded-md border border-solid border-line px-2 text-[0.68rem] font-bold select-none transition-colors ${
+                    speechLang === 'hi-IN'
+                      ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                      : 'bg-surface text-accent hover:bg-raised'
+                  } ${isWorkLocked ? 'cursor-not-allowed opacity-55' : 'cursor-pointer opacity-100'}`}
                 >
                   {speechLang.startsWith('en') ? 'EN' : 'HI'}
                 </button>
@@ -4617,22 +3944,11 @@ export default function LeadProfilePanel({
                   disabled={isWorkLocked}
                   onClick={() => toggleSpeechRecognition('note')}
                   title={isListening && listeningTarget === 'note' ? "Stop Voice Dictation" : "Dictate note with Voice"}
-                  style={{
-                    width: '38px',
-                    height: '38px',
-                    borderRadius: '8px',
-                    border: isListening && listeningTarget === 'note' ? 'none' : '1px solid var(--border-light)',
-                    backgroundColor: isListening && listeningTarget === 'note' ? '#ef4444' : 'var(--bg-surface)',
-                    color: isListening && listeningTarget === 'note' ? '#ffffff' : 'var(--accent-color)',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    opacity: isWorkLocked ? 0.55 : 1,
-                    cursor: isWorkLocked ? 'not-allowed' : 'pointer',
-                    flexShrink: 0,
-                    boxShadow: isListening && listeningTarget === 'note' ? '0 0 10px rgba(239, 68, 68, 0.5)' : 'none',
-                    transition: 'all 0.15s ease'
-                  }}
+                  className={`inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-lg transition-all ${
+                    isListening && listeningTarget === 'note'
+                      ? 'border-0 bg-red-500 text-white shadow-[0_0_10px_rgba(239,68,68,0.5)]'
+                      : 'border border-solid border-line bg-surface text-accent hover:bg-raised'
+                  } ${isWorkLocked ? 'cursor-not-allowed opacity-55' : 'cursor-pointer opacity-100'}`}
                 >
                   {isListening && listeningTarget === 'note' ? <MicOff size={18} /> : <Mic size={18} />}
                 </button>
@@ -4642,19 +3958,11 @@ export default function LeadProfilePanel({
                   type="submit" 
                   disabled={isWorkLocked || (!newNote.trim() && !statusForNewNote)}
                   title="Send Note"
-                  style={{ 
-                    width: '38px',
-                    height: '38px',
-                    background: (isWorkLocked || (!newNote.trim() && !statusForNewNote)) ? 'var(--border-light)' : 'var(--accent-color)', 
-                    color: 'white', 
-                    border: 'none', 
-                    borderRadius: '8px', 
-                    cursor: (isWorkLocked || (!newNote.trim() && !statusForNewNote)) ? 'not-allowed' : 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0
-                  }}
+                  className={`inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-lg border-0 text-white transition-opacity ${
+                    (isWorkLocked || (!newNote.trim() && !statusForNewNote))
+                      ? 'cursor-not-allowed bg-line'
+                      : 'cursor-pointer bg-accent hover:opacity-90'
+                  }`}
                 >
                   <Send size={16} />
                 </button>
@@ -4694,12 +4002,48 @@ export default function LeadProfilePanel({
         flex-shrink: 0;
       }
       .lead-history-identity { grid-area: identity; white-space: nowrap; }
-      .lead-history-nav { grid-area: nav; justify-self: end; }
+      .lead-history-nav {
+        grid-area: nav;
+        justify-self: end;
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 3px 6px;
+        border-radius: 8px;
+        border: 1px solid var(--border-light);
+        background: var(--bg-primary);
+      }
       .lead-history-nav > span {
         font-variant-numeric: tabular-nums;
         text-align: center;
       }
-      .lead-history-actions { grid-area: actions; justify-self: end; white-space: nowrap; }
+      .lead-history-actions {
+        grid-area: actions;
+        justify-self: end;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        white-space: nowrap;
+      }
+      [data-lead-profile] .lead-history-header {
+        border-width: 0 0 1px;
+        padding: 8px 12px;
+        gap: 8px;
+      }
+      [data-lead-profile] .lead-modal-left {
+        border-width: 0 1px 0 0;
+        padding: 12px;
+        gap: 8px;
+        box-sizing: border-box;
+      }
+      [data-lead-profile] .lead-history-summary {
+        margin: -12px -12px 0;
+        padding: 12px 12px 8px;
+      }
+      [data-lead-profile] .lead-history-contacts {
+        height: auto;
+        max-height: clamp(7.25rem, 16vh, 10rem);
+      }
       .lead-history-summary {
         flex: none;
         margin: -1.25rem -1.25rem 0;

@@ -80,38 +80,29 @@ export default function DocumentsVaultTab({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div className="flex flex-col gap-4">
       {/* Upload Card */}
       {canWrite && (
         <form
           onSubmit={handleUpload}
-          style={{
-            background: '#fff',
-            border: '1px solid #e2e8f0',
-            borderRadius: 12,
-            padding: 16,
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-            gap: 10,
-            alignItems: 'end',
-          }}
+          className="crm-saas-card p-4 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3 items-end"
         >
           <div>
-            <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Document Title</label>
+            <label className="block text-xs font-semibold text-muted mb-1">Document Title</label>
             <input
               required
               placeholder="e.g. April Vercel Bill / Vendor GST Bill"
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
-              style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 13 }}
+              className="crm-saas-input w-full box-border border border-solid border-line-strong px-2.5 py-2 text-[13px]"
             />
           </div>
           <div>
-            <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Category</label>
+            <label className="block text-xs font-semibold text-muted mb-1">Category</label>
             <select
               value={form.category}
               onChange={(e) => setForm({ ...form, category: e.target.value })}
-              style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 13 }}
+              className="crm-saas-input w-full box-border border border-solid border-line-strong px-2.5 py-2 text-[13px]"
             >
               {CATEGORIES.map((c) => (
                 <option key={c.id} value={c.id}>{c.label}</option>
@@ -119,11 +110,11 @@ export default function DocumentsVaultTab({
             </select>
           </div>
           <div>
-            <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Link to Invoice / Bill (Optional)</label>
+            <label className="block text-xs font-semibold text-muted mb-1">Link to Invoice / Bill (Optional)</label>
             <select
               value={form.entity_id}
               onChange={(e) => setForm({ ...form, entity_id: e.target.value })}
-              style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 13 }}
+              className="crm-saas-input w-full box-border border border-solid border-line-strong px-2.5 py-2 text-[13px]"
             >
               <option value="">General Vault Document</option>
               {documents.slice(0, 120).map((d) => (
@@ -134,42 +125,29 @@ export default function DocumentsVaultTab({
             </select>
           </div>
           <div>
-            <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Select File (PDF / Image / Excel, max 10MB)</label>
+            <label className="block text-xs font-semibold text-muted mb-1">Select File (PDF / Image / Excel, max 10MB)</label>
             <input
               required
               type="file"
               accept=".pdf,.png,.jpg,.jpeg,.webp,.csv,.xlsx,.xls"
               onChange={(e) => setForm({ ...form, file: e.target.files?.[0] || null })}
-              style={{ width: '100%', padding: '6px 8px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 12 }}
+              className="crm-saas-input w-full box-border border border-solid border-line-strong px-2 py-1.5 text-xs file:mr-2 file:py-0.5 file:px-2 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-accent/10 file:text-accent"
             />
           </div>
           <div>
-            <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Notes</label>
+            <label className="block text-xs font-semibold text-muted mb-1">Notes</label>
             <input
               placeholder="Optional note"
               value={form.notes}
               onChange={(e) => setForm({ ...form, notes: e.target.value })}
-              style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 13 }}
+              className="crm-saas-input w-full box-border border border-solid border-line-strong px-2.5 py-2 text-[13px]"
             />
           </div>
           <div>
             <button
               disabled={uploading}
               type="submit"
-              style={{
-                width: '100%',
-                display: 'inline-flex',
-                justifyContent: 'center',
-                alignItems: 'center',
-                gap: 6,
-                padding: '9px 14px',
-                borderRadius: 8,
-                border: 'none',
-                background: '#1d4ed8',
-                color: '#fff',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
+              className="crm-saas-btn-primary w-full inline-flex justify-center items-center gap-1.5 px-3.5 py-2 text-[13px] border-0 cursor-pointer disabled:opacity-60"
             >
               <Upload size={15} /> {uploading ? 'Uploading...' : 'Upload to Vault'}
             </button>
@@ -178,20 +156,20 @@ export default function DocumentsVaultTab({
       )}
 
       {/* Search & Filter */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-        <div style={{ position: 'relative', flex: '1 1 240px', maxWidth: 360 }}>
-          <Search size={15} style={{ position: 'absolute', left: 10, top: 10, color: '#64748b' }} />
+      <div className="flex flex-wrap gap-2.5 items-center">
+        <div className="relative flex-[1_1_240px] max-w-[360px]">
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
           <input
             placeholder="Search bill, receipt, filename..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            style={{ width: '100%', padding: '8px 10px 8px 32px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 13 }}
+            className="crm-saas-input w-full box-border border border-solid border-line-strong py-2 pr-3 pl-9 text-[13px]"
           />
         </div>
         <select
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
-          style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 13 }}
+          className="crm-saas-input border border-solid border-line-strong px-3 py-2 text-[13px]"
         >
           <option value="ALL">All Categories ({attachments.length})</option>
           {CATEGORIES.map((c) => (
@@ -201,23 +179,23 @@ export default function DocumentsVaultTab({
       </div>
 
       {/* Vault List */}
-      <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 12, overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+      <div className="crm-saas-card overflow-x-auto">
+        <table className="w-full border-collapse text-[13px]">
           <thead>
-            <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left' }}>
-              <th style={{ padding: '10px 12px' }}>Document</th>
-              <th style={{ padding: '10px 12px' }}>Category</th>
-              <th style={{ padding: '10px 12px' }}>Linked Bill</th>
-              <th style={{ padding: '10px 12px' }}>Uploaded By</th>
-              <th style={{ padding: '10px 12px' }}>Date</th>
-              <th style={{ padding: '10px 12px' }}>Action</th>
+            <tr className="bg-raised border-b border-solid border-line text-left">
+              <th className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted">Document</th>
+              <th className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted">Category</th>
+              <th className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted">Linked Bill</th>
+              <th className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted">Uploaded By</th>
+              <th className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted">Date</th>
+              <th className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted">Action</th>
             </tr>
           </thead>
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={6} style={{ padding: 28, textAlign: 'center', color: '#64748b' }}>
-                  <FolderOpen size={24} style={{ display: 'block', margin: '0 auto 6px', opacity: 0.5 }} />
+                <td colSpan={6} className="p-7 text-center text-muted">
+                  <FolderOpen size={24} className="block mx-auto mb-1.5 opacity-50" />
                   Abhi koi finance document upload nahi hua hai. Apne Purchase Bills, Receipts ya E-Way Bills yahan safely store karein.
                 </td>
               </tr>
@@ -225,33 +203,33 @@ export default function DocumentsVaultTab({
               filtered.map((att) => {
                 const linked = att.entity_id ? docMap[att.entity_id] : null;
                 return (
-                  <tr key={att.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                    <td style={{ padding: '10px 12px' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <FileText size={16} color="#1d4ed8" />
+                  <tr key={att.id} className="border-b border-solid border-line hover:bg-raised/60 transition-colors">
+                    <td className="px-3 py-2.5">
+                      <div className="flex items-center gap-2">
+                        <FileText size={16} className="text-accent shrink-0" />
                         <div>
-                          <div style={{ fontWeight: 600 }}>{att.title}</div>
-                          <div style={{ fontSize: 11, color: '#64748b' }}>
+                          <div className="font-semibold text-ink">{att.title}</div>
+                          <div className="text-[11px] text-muted tabular-nums">
                             {att.file_name} • {Math.max(1, Math.round((att.file_size_bytes || 0) / 1024))} KB
                           </div>
                         </div>
                       </div>
                     </td>
-                    <td style={{ padding: '10px 12px' }}>
-                      <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 999, background: '#eff6ff', color: '#1d4ed8', fontWeight: 600 }}>
+                    <td className="px-3 py-2.5">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-500/12 text-blue-700 dark:text-blue-400 border border-solid border-blue-500/25">
                         {att.category.replace(/_/g, ' ')}
                       </span>
                     </td>
-                    <td style={{ padding: '10px 12px', fontSize: 12 }}>
+                    <td className="px-3 py-2.5 text-xs text-ink tabular-nums">
                       {linked ? `${linked.doc_number} (${linked.counterparty_name_snapshot || ''})` : '—'}
                     </td>
-                    <td style={{ padding: '10px 12px', fontSize: 12 }}>{att.uploaded_by_name || '—'}</td>
-                    <td style={{ padding: '10px 12px', fontSize: 12, whiteSpace: 'nowrap' }}>{formatISTDate(att.created_at)}</td>
-                    <td style={{ padding: '10px 12px' }}>
+                    <td className="px-3 py-2.5 text-xs text-ink">{att.uploaded_by_name || '—'}</td>
+                    <td className="px-3 py-2.5 text-xs text-muted whitespace-nowrap tabular-nums">{formatISTDate(att.created_at)}</td>
+                    <td className="px-3 py-2.5">
                       <button
                         type="button"
                         onClick={() => handleOpen(att.id)}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 10px', borderRadius: 6, border: '1px solid #1d4ed8', background: '#fff', color: '#1d4ed8', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-solid border-accent/35 bg-accent/10 hover:bg-accent/15 text-accent text-xs font-semibold cursor-pointer transition-colors"
                       >
                         <ExternalLink size={13} /> View / Download
                       </button>

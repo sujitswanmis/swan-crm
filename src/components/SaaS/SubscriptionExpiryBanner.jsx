@@ -126,7 +126,7 @@ export default function SubscriptionExpiryBanner({ subscription, isMasterAdmin =
         borderBottomColor: theme.border,
         color: theme.color
       }}
-      className="border-b px-4 sm:px-5 py-2.5 text-[13px] w-full shrink-0 flex items-center justify-between flex-wrap gap-3 relative z-50 shadow-xs"
+      className="border-0 border-b border-solid px-4 sm:px-5 py-2.5 text-[13px] w-full shrink-0 flex items-center justify-between flex-wrap gap-3 relative z-50 shadow-xs"
     >
       <div className="flex items-center gap-2 flex-wrap">
         {theme.urgentIcon ? (
@@ -139,7 +139,7 @@ export default function SubscriptionExpiryBanner({ subscription, isMasterAdmin =
           <strong className="underline tabular-nums">{countdownText}</strong>. Renew
           {diffMs <= DAY_MS && (
             <>
-              {' '}by <strong>{expiryDateFormatter.format(expiryMs)} at {expiryTimeFormatter.format(expiryMs).toUpperCase()} IST</strong>
+              {' '}by <strong className="tabular-nums">{expiryDateFormatter.format(expiryMs)} at {expiryTimeFormatter.format(expiryMs).toUpperCase()} IST</strong>
             </>
           )}{' '}
           to continue using Workplace.
@@ -166,11 +166,10 @@ export default function SubscriptionExpiryBanner({ subscription, isMasterAdmin =
                 window.dispatchEvent(new CustomEvent('open-addon-modal'));
               }}
               style={{
-                backgroundColor: 'transparent',
                 color: theme.color,
                 borderColor: theme.color
               }}
-              className="border rounded-md px-2.5 py-1.5 text-xs font-bold cursor-pointer inline-flex items-center gap-1 hover:opacity-90 transition"
+              className="bg-transparent border border-solid rounded-md px-2.5 py-1.5 text-xs font-bold cursor-pointer inline-flex items-center gap-1 hover:opacity-90 transition"
             >
               <UserPlus size={13} /> <span>Add Seats / Add-ons</span>
             </button>
@@ -184,7 +183,7 @@ export default function SubscriptionExpiryBanner({ subscription, isMasterAdmin =
                 backgroundColor: theme.accent,
                 color: theme.ctaText || '#ffffff'
               }}
-              className="rounded-md px-3 py-1.5 text-[13px] font-bold cursor-pointer inline-flex items-center gap-1 hover:opacity-90 transition"
+              className="border-0 rounded-md px-3 py-1.5 text-[13px] font-bold cursor-pointer inline-flex items-center gap-1 hover:opacity-90 transition"
             >
               <span>View Plan / Billing</span> <ArrowRight size={13} />
             </button>
@@ -200,7 +199,7 @@ export default function SubscriptionExpiryBanner({ subscription, isMasterAdmin =
             type="button"
             onClick={() => setDismissed(true)}
             style={{ color: theme.color }}
-            className="bg-transparent cursor-pointer p-1 flex items-center opacity-75 hover:opacity-100 transition"
+            className="bg-transparent border-0 cursor-pointer p-1 flex items-center opacity-75 hover:opacity-100 transition"
             title="Dismiss for this session"
             aria-label="Dismiss subscription banner"
           >

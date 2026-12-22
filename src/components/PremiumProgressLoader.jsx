@@ -23,108 +23,42 @@ export function PremiumProgressLoader({ message, active, loadedCount, totalCount
     : (typeof progressPercent === 'number' ? Math.min(100, Math.max(0, progressPercent)) : null);
 
   return (
-    <div style={{
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: '2.5rem 1rem',
-      width: '100%',
-      color: 'var(--text-primary)',
-      fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
-      position: 'relative',
-      zIndex: 10
-    }}>
+    <div className="flex flex-col items-center justify-center py-10 px-4 w-full text-ink relative z-10">
       {/* Glow effect */}
-      <div style={{
-        position: 'absolute',
-        width: '140px',
-        height: '140px',
-        background: 'rgba(59, 130, 246, 0.08)',
-        filter: 'blur(40px)',
-        borderRadius: '50%',
-        pointerEvents: 'none'
-      }} />
+      <div className="absolute w-[140px] h-[140px] bg-accent/10 blur-[40px] rounded-full pointer-events-none" />
 
       {/* Floating brand logo */}
-      <div className="float-icon-loader" style={{
-        marginBottom: '1.1rem',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        position: 'relative'
-      }}>
+      <div className="float-icon-loader mb-[1.1rem] flex items-center justify-center relative">
         <img 
           src="/supuja-logo.png" 
           alt="SuPuja Creations" 
-          style={{
-            width: '56px',
-            height: '56px',
-            borderRadius: '14px',
-            objectFit: 'contain',
-            background: '#ffffff',
-            padding: '3px',
-            boxShadow: '0 10px 25px -5px rgba(67, 56, 202, 0.25), 0 4px 6px -2px rgba(0,0,0,0.05)',
-            border: '1px solid #e2e8f0'
-          }} 
+          className="w-14 h-14 rounded-[14px] object-contain bg-white p-[3px] shadow-lg border border-solid border-line"
         />
       </div>
 
       {/* Message & Real Progress Indicator */}
-      <div style={{
-        fontSize: '0.95rem',
-        fontWeight: 500,
-        marginBottom: '0.75rem',
-        color: 'var(--text-secondary)',
-        display: 'flex',
-        alignItems: 'center',
-        gap: '0.5rem'
-      }}>
+      <div className="text-[0.95rem] font-medium mb-3 text-muted flex items-center gap-2">
         <span>{message || 'Loading records'}</span>
         {hasRealCount ? (
-          <span style={{
-            color: 'var(--accent-color, #2563eb)',
-            fontWeight: 600,
-            fontVariantNumeric: 'tabular-nums'
-          }}>
+          <span className="text-accent font-semibold tabular-nums">
             ({loadedCount.toLocaleString()} / {totalCount.toLocaleString()} loaded • {computedPercent}%)
           </span>
         ) : computedPercent !== null ? (
-          <span style={{
-            color: 'var(--accent-color, #2563eb)',
-            fontWeight: 600,
-            fontVariantNumeric: 'tabular-nums'
-          }}>
+          <span className="text-accent font-semibold tabular-nums">
             {computedPercent}%
           </span>
         ) : null}
       </div>
 
       {/* Progress Bar Container */}
-      <div style={{
-        width: '80%',
-        maxWidth: '300px',
-        height: '5px',
-        background: 'var(--border-light, #e2e8f0)',
-        borderRadius: '99px',
-        overflow: 'hidden',
-        position: 'relative'
-      }}>
+      <div className="w-4/5 max-w-[300px] h-[5px] bg-line rounded-full overflow-hidden relative">
         {computedPercent !== null ? (
-          <div style={{
-            width: `${computedPercent}%`,
-            height: '100%',
-            background: 'linear-gradient(90deg, var(--accent-color, #2563eb) 0%, #60a5fa 100%)',
-            borderRadius: '99px',
-            transition: 'width 0.2s ease-out',
-            boxShadow: '0 0 6px rgba(59, 130, 246, 0.4)'
-          }} />
+          <div
+            className="h-full bg-gradient-to-r from-accent to-sky-400 rounded-full transition-[width] duration-200 ease-out shadow-[0_0_6px_rgba(59,130,246,0.4)]"
+            style={{ width: `${computedPercent}%` }}
+          />
         ) : (
-          <div className="indeterminate-progress-bar" style={{
-            height: '100%',
-            background: 'linear-gradient(90deg, var(--accent-color, #2563eb) 0%, #60a5fa 100%)',
-            borderRadius: '99px'
-          }} />
+          <div className="indeterminate-progress-bar h-full bg-gradient-to-r from-accent to-sky-400 rounded-full" />
         )}
       </div>
 

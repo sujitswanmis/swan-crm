@@ -441,73 +441,27 @@ export default function PushNotificationBridge({ userId, company = 'TNT00001' })
 
   if (bannerState === 'just_enabled') {
     return (
-      <div
-        style={{
-          position: 'fixed',
-          bottom: 'calc(18px + env(safe-area-inset-bottom, 0px))',
-          right: '16px',
-          zIndex: 'var(--z-toast, 11050)',
-          background: '#059669',
-          color: '#ffffff',
-          padding: '10px 14px',
-          borderRadius: '10px',
-          boxShadow: '0 10px 25px rgba(0,0,0,0.2)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px',
-          fontSize: '0.82rem',
-          fontWeight: 700
-        }}
-      >
-        <CheckCircle2 size={16} />
+      <div className="fixed right-4 bottom-[calc(18px_+_env(safe-area-inset-bottom,0px))] z-[var(--z-toast,11050)] flex items-center gap-2 rounded-[10px] border border-solid border-emerald-400/30 bg-emerald-600 px-3.5 py-2.5 text-[0.82rem] font-bold text-white shadow-xl">
+        <CheckCircle2 size={16} className="shrink-0" />
         <span>Notifications ON ho gayi hain! Ab har alert aapko turant milega.</span>
       </div>
     );
   }
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        bottom: 'calc(18px + env(safe-area-inset-bottom, 0px))',
-        right: '16px',
-        left: 'auto',
-        maxWidth: '370px',
-        width: 'calc(100vw - 32px)',
-        zIndex: 'var(--z-toast, 11050)',
-        background: '#0f172a',
-        color: '#f8fafc',
-        border: '1px solid rgba(59, 130, 246, 0.35)',
-        borderRadius: '14px',
-        padding: '12px 14px',
-        boxShadow: '0 16px 36px rgba(15, 23, 42, 0.35)',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '10px'
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '10px' }}>
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
-          <div style={{
-            width: '34px',
-            height: '34px',
-            borderRadius: '10px',
-            background: 'rgba(59, 130, 246, 0.18)',
-            color: '#60a5fa',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flexShrink: 0
-          }}>
+    <div className="crm-saas-card fixed right-4 left-auto bottom-[calc(18px_+_env(safe-area-inset-bottom,0px))] z-[var(--z-toast,11050)] flex w-[calc(100vw_-_32px)] max-w-[370px] flex-col gap-2.5 rounded-[14px] border border-solid border-blue-500/35 bg-surface px-3.5 py-3 text-ink shadow-2xl">
+      <div className="flex items-start justify-between gap-2.5">
+        <div className="flex min-w-0 items-start gap-2.5">
+          <div className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] border border-solid border-blue-500/25 bg-blue-500/15 text-blue-500">
             {bannerState === 'ios_needs_pwa' ? <Smartphone size={18} /> : <Bell size={18} />}
           </div>
-          <div>
-            <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#ffffff' }}>
+          <div className="min-w-0">
+            <div className="text-[0.84rem] font-bold leading-snug text-ink">
               {bannerState === 'ios_needs_pwa'
                 ? 'iPhone Lock-Screen Alerts Setup'
                 : 'Tasks, Leads & Checklist Alerts ON Karein'}
             </div>
-            <div style={{ fontSize: '0.74rem', color: '#cbd5e1', lineHeight: 1.4, marginTop: '2px' }}>
+            <div className="mt-0.5 text-[0.74rem] leading-snug text-muted">
               {bannerState === 'ios_needs_pwa'
                 ? 'Safari me neeche Share button dabakar "Add to Home Screen" karein, phir Home icon se app kholkar Allow karein.'
                 : 'App band hone par bhi Tasks, Checklist, Follow-up, Leave aur Broadcast notification turant paane ke liye Allow karein.'}
@@ -518,66 +472,31 @@ export default function PushNotificationBridge({ userId, company = 'TNT00001' })
           type="button"
           onClick={handleDismiss}
           aria-label="Close notification prompt"
-          style={{
-            background: 'transparent',
-            border: 'none',
-            color: '#94a3b8',
-            cursor: 'pointer',
-            padding: '2px',
-            lineHeight: 1
-          }}
+          className="shrink-0 border-0 bg-transparent p-0.5 leading-none text-muted transition-colors hover:text-ink cursor-pointer"
         >
           <X size={16} />
         </button>
       </div>
 
       {bannerState === 'ios_needs_pwa' ? (
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '8px',
-          background: 'rgba(255,255,255,0.06)',
-          padding: '8px 10px',
-          borderRadius: '8px',
-          fontSize: '0.73rem',
-          color: '#e2e8f0'
-        }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-            <Share size={14} color="#60a5fa" /> Share ➔ Add to Home Screen
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-solid border-line bg-raised px-2.5 py-2 text-[0.73rem] text-ink">
+          <span className="inline-flex items-center gap-1.5 font-medium">
+            <Share size={14} className="shrink-0 text-blue-500" /> Share ➔ Add to Home Screen
           </span>
           <button
             type="button"
             onClick={handleDismiss}
-            style={{
-              background: '#2563eb',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: '6px',
-              padding: '4px 10px',
-              fontSize: '0.72rem',
-              fontWeight: 700,
-              cursor: 'pointer'
-            }}
+            className="crm-saas-btn-primary shrink-0 border-0 rounded-md px-2.5 py-1 text-[0.72rem] font-bold cursor-pointer"
           >
             Samajh Gaya
           </button>
         </div>
       ) : (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px' }}>
+        <div className="flex items-center justify-end gap-2">
           <button
             type="button"
             onClick={handleDismiss}
-            style={{
-              background: 'transparent',
-              color: '#94a3b8',
-              border: '1px solid rgba(148, 163, 184, 0.3)',
-              borderRadius: '8px',
-              padding: '6px 10px',
-              fontSize: '0.74rem',
-              fontWeight: 600,
-              cursor: 'pointer'
-            }}
+            className="crm-saas-btn-secondary border border-solid rounded-lg px-2.5 py-1.5 text-[0.74rem] font-semibold text-muted hover:text-ink cursor-pointer"
           >
             Baad Me
           </button>
@@ -585,17 +504,9 @@ export default function PushNotificationBridge({ userId, company = 'TNT00001' })
             type="button"
             onClick={handleEnable}
             disabled={busy}
-            style={{
-              background: '#2563eb',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: '8px',
-              padding: '6px 14px',
-              fontSize: '0.76rem',
-              fontWeight: 700,
-              cursor: busy ? 'not-allowed' : 'pointer',
-              opacity: busy ? 0.7 : 1
-            }}
+            className={`crm-saas-btn-primary border-0 rounded-lg px-3.5 py-1.5 text-[0.76rem] font-bold ${
+              busy ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
+            }`}
           >
             {busy ? 'Enabling...' : 'Enable Notifications'}
           </button>

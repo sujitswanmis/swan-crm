@@ -241,6 +241,7 @@ async function setupTrackingHarness({ initialStorageEntries = {}, attachLeafletO
   const fakeStorage = new Map(Object.entries(initialStorageEntries));
   const scriptEls = [];
   const mockWindow = {
+    location: { search: '?view=360_playback' },
     ...(attachLeafletOnStart ? { L } : {}),
     addEventListener() {},
     removeEventListener() {},
@@ -270,7 +271,7 @@ async function setupTrackingHarness({ initialStorageEntries = {}, attachLeafletO
         dailyCalls.push(day);
         dailyOptions.push(options);
         if (!routeByDate) return routePayload;
-        return { ...routePayload, date: day,
+        return { ...routePayload, userId: _userId, date: day,
           polyline: samplePolyline.map(point => ({ ...point, time: point.time.replace('2026-11-11', day) })),
           timeline: routePayload.timeline.map(event => ({ ...event, startTime: event.startTime.replace('2026-11-11', day) })) };
       },
@@ -288,6 +289,7 @@ async function setupTrackingHarness({ initialStorageEntries = {}, attachLeafletO
       ColumnResizer: () => null
     },
     '@/components/common/StandardTablePagination': () => null,
+    '@/components/FieldForce/LiveFleetTrackingTab': { __esModule: true, default: () => null, resolveDisplayBranchName: row => row.branch_name },
     '@/components/FieldForce/FieldTrackingDashboardUI': Object.fromEntries(['TrackingHeader', 'TrackingSummary', 'TrackingActivityPanel', 'TrackingPositionInfo', 'TrackingMapToolbar', 'TrackingRouteDock', 'TrackingPlaybackControls', 'TrackingRangeOverview'].map(name => [name, name])),
     '@/components/FieldForce/LiveTrackingDashboard.module.css': {},
     '@/components/FieldForce/trackingDateRanges': rangeLoaded.exports,
@@ -295,6 +297,7 @@ async function setupTrackingHarness({ initialStorageEntries = {}, attachLeafletO
     '@/utils/routeGeometryMatcher': matcherMod,
     '@/utils/branchAccess': loadExports(branchAccessCode, {}).exports
   }, {
+    URLSearchParams,
     window: mockWindow,
     localStorage: mockWindow.localStorage,
     document: mockDocument,
@@ -475,17 +478,18 @@ test(`LiveFieldTrackingMap (${presentation}) auto-renders road-snapped Return ro
 
 }
 
+function find(node, type) {
+  if (!node || typeof node !== 'object') return null;
+  if (node.type === type) return node;
+  for (const child of React.Children.toArray(node.props?.children)) {
+    const match = find(child, type);
+    if (match) return match;
+  }
+  return null;
+}
+
 test('Field Force range selection loads every day, sums actual daily totals and plays successive days', async () => {
   const h = await setupTrackingHarness({ presentation: 'field-force', routeByDate: true });
-  function find(node, type) {
-    if (!node || typeof node !== 'object') return null;
-    if (node.type === type) return node;
-    for (const child of React.Children.toArray(node.props?.children)) {
-      const match = find(child, type);
-      if (match) return match;
-    }
-    return null;
-  }
   try {
     await h.flushPasses(6);
     const end = h.todayIST;
@@ -520,8 +524,10 @@ test('Field Force one-way filters preserve the route and ignore unavailable Retu
   const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
   const oldKey = `crm_cached_route_v3_${uid}_${date}`;
   const previousGuardKey = `crm_cached_field_force_route_v4_${uid}_${date}`;
+  const previousActivityKey = `crm_cached_field_force_route_v5_${uid}_${date}`;
+  const previousTimingKey = `crm_cached_field_force_route_v6_${uid}_${date}`;
   const stale = JSON.stringify({ userId: uid, date, totalKm: 99, polyline: [] });
-  const h = await setupTrackingHarness({ presentation: 'field-force', oneWay: true, initialStorageEntries: { [oldKey]: stale, [previousGuardKey]: stale } });
+  const h = await setupTrackingHarness({ presentation: 'field-force', oneWay: true, initialStorageEntries: { [oldKey]: stale, [previousGuardKey]: stale, [previousActivityKey]: stale, [previousTimingKey]: stale } });
   function findDock(node) {
     if (!node || typeof node !== 'object') return null;
     if (node.type === 'TrackingRouteDock') return node;
@@ -545,7 +551,9 @@ test('Field Force one-way filters preserve the route and ignore unavailable Retu
     assert.equal(findDock(h.render()).props.filter, 'GOING');
     assert.equal(h.mockWindow.localStorage.getItem(oldKey), stale, 'Legacy cache is preserved');
     assert.equal(h.mockWindow.localStorage.getItem(previousGuardKey), stale, 'Previous guard cache is preserved but bypassed');
-    assert.equal(JSON.parse(h.mockWindow.localStorage.getItem(`crm_cached_field_force_route_v5_${uid}_${date}`)).totalKm, 4);
+    assert.equal(h.mockWindow.localStorage.getItem(previousActivityKey), stale);
+    assert.equal(h.mockWindow.localStorage.getItem(previousTimingKey), stale);
+    assert.equal(JSON.parse(h.mockWindow.localStorage.getItem(`crm_cached_field_force_route_v7_${uid}_${date}`)).totalKm, 4);
     assert.ok(!h.states.some(value => value?.totalKm === 99), 'Old snapped geometry must never hydrate the Field Force view');
   } finally { h.cleanup(); }
 });
@@ -603,4 +611,39 @@ test('LiveFieldTrackingMap draws route & fits bounds even when warm localStorage
   } finally {
     h.cleanup();
   }
+});
+
+test('mixed gaps have separate going and return estimates and cannot create a playback stop', async () => {
+  const h = await setupTrackingHarness({ presentation: 'field-force' });
+  try {
+    h.samplePolyline[1].isBlindGap = true;
+    await h.flushPasses(7);
+    const summary = h.states.find(value => value?.requested === 2);
+    assert.ok(summary);
+    assert.equal(summary.goingKm, 1.74);
+    assert.equal(summary.returnKm, 1.74);
+    assert.equal(summary.distanceKm, 3.48);
+    assert.equal(h.routePayload.trackedRoadKm, 2.29);
+    const a = h.samplePolyline[0];
+    const b = { ...a, isBlindGap: true, time: new Date(Date.parse(a.time) + 3600000).toISOString() };
+    assert.equal(h.loadedMapMod.buildPlaybackEdgeModel([a, b], [], true).edges[0].isStoppageDwell, false);
+  } finally { h.cleanup(); }
+});
+
+test('timeline focuses the matching point and changing employee hides the previous route immediately', async () => {
+  const h = await setupTrackingHarness({ presentation: 'field-force', routeByDate: true });
+  try {
+    await h.flushPasses(7);
+    const point = find(h.render(), 'TrackingSummary').props.data.polyline[2];
+    find(h.render(), 'TrackingActivityPanel').props.onSelectEvent({
+      type: 'gps_jump', startTime: point.time, lat: point.lat, lng: point.lng
+    }, 1);
+    await h.flushPasses(2);
+    assert.equal(find(h.render(), 'TrackingPlaybackControls').props.index, 2);
+    const otherId = '22222222-2222-4222-8222-222222222222';
+    find(h.render(), 'TrackingHeader').props.onEmployeeChange(otherId);
+    assert.equal(find(h.render(), 'TrackingSummary').props.data, null);
+    await h.flushPasses(7);
+    assert.equal(find(h.render(), 'TrackingSummary').props.data.userId, otherId);
+  } finally { h.cleanup(); }
 });

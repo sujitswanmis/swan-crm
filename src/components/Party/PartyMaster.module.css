@@ -1,0 +1,171 @@
+.workspace {
+  min-width: 0;
+  min-height: 100%;
+  padding: 0;
+  color: var(--spc-view-text);
+  overflow-wrap: anywhere;
+}
+
+.workspace > *,
+.workspace :is(input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.workspace :is(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--spc-view-accent);
+  outline-offset: 2px;
+}
+
+.tableCard {
+  min-width: 0;
+  border: 1px solid var(--spc-view-border);
+  border-radius: 12px;
+  background: var(--spc-view-surface);
+  overflow: hidden;
+}
+
+.viewControls {
+  display: flex;
+  justify-content: flex-end;
+  padding: 6px 10px;
+}
+
+.viewport {
+  min-width: 0;
+  max-width: 100%;
+  max-height: clamp(200px, calc(100dvh - 280px), 72dvh);
+  overflow: auto;
+  position: relative;
+  isolation: isolate;
+  background: var(--spc-view-surface);
+  border-block: 1px solid var(--spc-view-border);
+  scrollbar-width: thin;
+}
+
+.tableCard > .viewport {
+  border: 0;
+}
+
+.viewport table[data-column-resize-managed] {
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+}
+
+.viewport thead {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--spc-view-raised);
+}
+
+.viewport :is(th, td) {
+  box-sizing: border-box;
+  padding: 7px 8px !important;
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+  line-height: 1.4;
+}
+
+.viewport th {
+  position: relative;
+  background: var(--spc-view-raised);
+  box-shadow: inset 0 -1px var(--spc-view-border);
+  text-align: left;
+  white-space: normal;
+}
+
+.viewport tr:hover > td {
+  background-color: var(--spc-view-info-bg);
+}
+
+.viewport :global(.column-resizer):hover :global(.resizer-bar) {
+  background-color: var(--spc-view-accent) !important;
+}
+
+.customers {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.dialog {
+  box-sizing: border-box;
+  padding: 8px;
+}
+
+.dialog > div:first-child {
+  min-width: 0;
+  max-height: calc(100dvh - 16px);
+}
+
+.dialog .viewport {
+  max-height: min(45dvh, 340px);
+}
+
+@media (max-width: 640px) {
+  .workspace :is(h2, h3) {
+    overflow-wrap: anywhere;
+  }
+
+  .dialog > div:first-child > :first-child {
+    gap: 8px;
+  }
+
+  .dialog > div:first-child > :first-child > div:first-child {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .dialog > div:first-child > :first-child > button {
+    flex-shrink: 0;
+  }
+
+  .dialog > div:first-child > form > div:last-child {
+    flex-wrap: wrap;
+  }
+
+  .dialog > div:first-child > form > div:last-child button {
+    padding-inline: 8px !important;
+    font-size: 0.78rem !important;
+  }
+
+  .viewport {
+    max-height: 62dvh;
+  }
+
+  .viewport :is(th, td) {
+    padding: 6px !important;
+  }
+}
+
+.dashboard {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+  container: party-dashboard / inline-size;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.metrics > div > :last-child {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+@container party-dashboard (min-width: 660px) {
+  .metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container party-dashboard (min-width: 1280px) {
+  .metrics {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}

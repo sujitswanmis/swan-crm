@@ -20,11 +20,24 @@ import {
 } from 'lucide-react';
 import {
   getPublicSignupCatalog,
+  issueSignupHumanChallenge,
   requestWorkspaceSignupEmailOtp,
   verifyWorkspaceSignupEmailOtp,
   submitWorkspaceSignupRequest,
 } from '@/app/actions/saasSignup';
 import loginStyles from '../login/login.module.css';
+
+function formatCooldownTimer(totalSeconds) {
+  const sec = Math.max(0, Math.ceil(Number(totalSeconds) || 0));
+  if (sec < 60) return `${sec}s`;
+  const hours = Math.floor(sec / 3600);
+  const minutes = Math.floor((sec % 3600) / 60);
+  const remSec = sec % 60;
+  if (hours > 0) {
+    return remSec > 0 ? `${hours}h ${minutes}m ${remSec}s` : `${hours}h ${minutes}m`;
+  }
+  return remSec > 0 ? `${minutes}m ${remSec}s` : `${minutes}m`;
+}
 
 export default function WorkspaceSignupPage() {
   const [companyName, setCompanyName] = useState('');
@@ -63,7 +76,22 @@ export default function WorkspaceSignupPage() {
   const [otpMsg, setOtpMsg] = useState('');
   const [otpError, setOtpError] = useState('');
   const [emailVerifiedToken, setEmailVerifiedToken] = useState('');
+  const [honeypot, setHoneypot] = useState('');
+  const [humanChallenge, setHumanChallenge] = useState(null);
+  const [humanAnswer, setHumanAnswer] = useState('');
   const isEmailVerified = Boolean(emailVerifiedToken);
+
+  const refreshHumanChallenge = async () => {
+    try {
+      const res = await issueSignupHumanChallenge();
+      if (res?.gateToken) {
+        setHumanChallenge({ question: res.question, gateToken: res.gateToken });
+        setHumanAnswer('');
+      }
+    } catch {
+      /* keep existing */
+    }
+  };
 
   useEffect(() => {
     if (otpCooldown <= 0) return;
@@ -79,19 +107,35 @@ export default function WorkspaceSignupPage() {
       setOtpError('Enter a valid email address first.');
       return;
     }
+    if (!humanChallenge?.gateToken || !humanAnswer.trim()) {
+      setOtpError('Please solve the human verification question first.');
+      return;
+    }
     setOtpSending(true);
     try {
-      const res = await requestWorkspaceSignupEmailOtp(cleanEmail, adminName);
+      const res = await requestWorkspaceSignupEmailOtp(cleanEmail, adminName, {
+        honeypot,
+        gateToken: humanChallenge.gateToken,
+        humanAnswer: humanAnswer.trim(),
+      });
+      if (res?.humanChallenge?.gateToken) {
+        setHumanChallenge(res.humanChallenge);
+        setHumanAnswer('');
+      }
       if (!res?.success) {
+        if (Number(res?.retryAfterSeconds) > 0) {
+          setOtpCooldown(Math.ceil(Number(res.retryAfterSeconds)));
+        }
         setOtpError(res?.error || 'Could not send OTP.');
         return;
       }
       setOtpToken(res.otpToken);
       setOtpInput('');
-      setOtpCooldown(30);
+      setOtpCooldown(Math.max(60, Number(res.nextCooldownSeconds) || 60));
       setOtpMsg(res.message || `6-digit OTP sent to ${cleanEmail}`);
     } catch (err) {
       setOtpError(err?.message || 'Unable to send OTP.');
+      refreshHumanChallenge();
     } finally {
       setOtpSending(false);
     }
@@ -139,6 +183,17 @@ export default function WorkspaceSignupPage() {
     getPublicSignupCatalog()
       .then(res => {
         if (!active) return;
+        if (res?.humanChallenge?.gateToken) {
+          setHumanChallenge(res.humanChallenge);
+        } else {
+          issueSignupHumanChallenge()
+            .then(ch => {
+              if (active && ch?.gateToken) {
+                setHumanChallenge({ question: ch.question, gateToken: ch.gateToken });
+              }
+            })
+            .catch(() => {});
+        }
         const list = Array.isArray(res?.modules) ? res.modules : [];
         setModules(list);
         if (res?.defaults?.trialDays) setTrialDays(res.defaults.trialDays);
@@ -366,7 +421,23 @@ export default function WorkspaceSignupPage() {
               </Link>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} autoComplete="off" style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem' }}>
+            <form onSubmit={handleSubmit} autoComplete="off" style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem', position: 'relative' }}>
+              {/* Hidden bot-trap honeypot field */}
+              <div
+                aria-hidden="true"
+                style={{ position: 'absolute', left: '-9999px', width: '1px', height: '1px', overflow: 'hidden', opacity: 0 }}
+              >
+                <label htmlFor="ws-website">Website</label>
+                <input
+                  id="ws-website"
+                  name="ws_website_url"
+                  type="text"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  value={honeypot}
+                  onChange={e => setHoneypot(e.target.value)}
+                />
+              </div>
               {errorMsg && (
                 <div
                   role="alert"
@@ -466,7 +537,7 @@ export default function WorkspaceSignupPage() {
                     ) : (
                       <button
                         type="button"
-                        disabled={otpSending || otpCooldown > 0 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmail.trim())}
+                        disabled={otpSending || otpCooldown > 0 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmail.trim()) || !humanChallenge?.gateToken || !humanAnswer.trim()}
                         onClick={handleSendEmailOtp}
                         style={{
                           height: '40px',
@@ -477,15 +548,52 @@ export default function WorkspaceSignupPage() {
                           color: 'var(--login-accent)',
                           fontSize: '0.76rem',
                           fontWeight: 800,
-                          cursor: otpSending || otpCooldown > 0 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmail.trim()) ? 'not-allowed' : 'pointer',
-                          opacity: otpSending || otpCooldown > 0 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmail.trim()) ? 0.6 : 1,
+                          cursor: otpSending || otpCooldown > 0 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmail.trim()) || !humanChallenge?.gateToken || !humanAnswer.trim() ? 'not-allowed' : 'pointer',
+                          opacity: otpSending || otpCooldown > 0 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmail.trim()) || !humanChallenge?.gateToken || !humanAnswer.trim() ? 0.6 : 1,
                           whiteSpace: 'nowrap',
                         }}
                       >
-                        {otpSending ? 'Sending...' : otpCooldown > 0 ? `Resend (${otpCooldown}s)` : otpToken ? 'Resend OTP' : 'Send OTP'}
+                        {otpSending ? 'Sending...' : otpCooldown > 0 ? `Wait ${formatCooldownTimer(otpCooldown)}` : otpToken ? 'Resend OTP' : 'Send OTP'}
                       </button>
                     )}
                   </div>
+
+                  {!isEmailVerified && otpCooldown === 0 && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginTop: '0.38rem', flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: '0.73rem', fontWeight: 700, color: 'var(--login-muted)' }}>
+                        Human Check: <strong style={{ color: 'var(--login-text)' }}>{humanChallenge?.question ? `${humanChallenge.question} =` : 'Loading...'}</strong>
+                      </span>
+                      <input
+                        id="ws-human-answer"
+                        name="ws_human_answer"
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        maxLength={4}
+                        value={humanAnswer}
+                        onChange={e => setHumanAnswer(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                        placeholder="Ans"
+                        style={{ ...inputStyle, width: '68px', height: '30px', padding: '0 0.5rem', textAlign: 'center', fontWeight: 700 }}
+                      />
+                      <button
+                        type="button"
+                        onClick={refreshHumanChallenge}
+                        style={{
+                          height: '30px',
+                          padding: '0 0.55rem',
+                          borderRadius: '0.5rem',
+                          border: '1px solid var(--login-line)',
+                          background: 'var(--login-surface)',
+                          color: 'var(--login-muted)',
+                          fontSize: '0.7rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        New
+                      </button>
+                    </div>
+                  )}
 
                   {!isEmailVerified && otpToken && (
                     <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', marginTop: '0.4rem' }}>

@@ -3,9 +3,11 @@
 import React, { useState, useMemo } from 'react';
 import {
   Star, MessageSquare, CheckCircle2, AlertTriangle, RefreshCw,
-  Search, Filter, ShieldAlert, Calendar, Clock, Truck
+  Search, Filter, ShieldAlert, Calendar, Clock, Truck, X
 } from 'lucide-react';
-import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
+import WorkspaceDataTable from '@/components/common/WorkspaceDataTable';
+import { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
+import { useCRMPageSize } from '@/components/common/CRMDesignSystem';
 import { savePostDeliveryFeedback } from '@/app/actions/orderFulfillment';
 import MaskedPhoneDisplay from '../common/MaskedPhoneDisplay';
 import StandardTablePagination from '../common/StandardTablePagination';
@@ -19,7 +21,7 @@ export default function PostDeliveryFeedbackTable({
   const [searchTerm, setSearchTerm] = useState('');
   const [feedbackStatusFilter, setFeedbackStatusFilter] = useState('ALL');
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
+  const [pageSize, setPageSize] = useCRMPageSize(setCurrentPage);
   const [selectedOrderForFeedback, setSelectedOrderForFeedback] = useState(null);
   const [saving, setSaving] = useState(false);
   const [feedbackSuccessMsg, setFeedbackSuccessMsg] = useState('');
@@ -38,17 +40,7 @@ export default function PostDeliveryFeedbackTable({
     repeat_order_expected_date: ''
   });
 
-  // Table Column Resizer
-  const defaultCols = {
-    order_no: 160,
-    partner: 240,
-    delivery_date: 160,
-    transporter: 180,
-    feedback_score: 200,
-    issues: 200,
-    actions: 150
-  };
-  const { columnWidths, startResize, resetWidths } = useTableColumnResize('order_feedback_table_widths', defaultCols);
+  const [feedbackView, setFeedbackView] = useTableViewPreference('order_feedback_table_widths');
 
   const openFeedbackModal = (order) => {
     setSelectedOrderForFeedback(order);
@@ -133,26 +125,37 @@ export default function PostDeliveryFeedbackTable({
 
   return (
     <div className="w-full">
-      {/* Top Filter and Search Bar */}
-      <div className="bg-surface px-4 py-3.5 rounded-xl mb-4 border border-line flex justify-between items-center flex-wrap gap-3">
-        <div className="flex items-center gap-2.5 flex-1 min-w-[260px] max-w-[420px]">
+      {/* Compact Filter and Search Bar (Search FIRST) */}
+      <div className="crm-saas-card px-2.5 py-1.5 mb-2 flex justify-between items-center flex-wrap gap-2">
+        <div className="flex items-center gap-2 flex-1 min-w-[200px] max-w-[360px]">
           <div className="relative w-full">
-            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
+            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
             <input
               type="text"
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
               placeholder="Search Delivered Order #, Dealer..."
-              className="w-full py-2 pr-3 pl-9 bg-canvas border border-line rounded-lg text-ink text-[13px] outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"
+              className="w-full py-1 pr-6 pl-7 bg-canvas border border-solid border-line rounded-lg text-ink text-xs outline-none focus:border-accent transition"
             />
+            {searchTerm && (
+              <button
+                type="button"
+                onClick={() => setSearchTerm('')}
+                className="bg-transparent border-0 absolute right-1.5 top-1/2 -translate-y-1/2 text-muted hover:text-ink cursor-pointer p-0.5 flex items-center justify-center"
+                title="Clear search"
+                aria-label="Clear search"
+              >
+                <X size={12} />
+              </button>
+            )}
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-1.5 flex-wrap">
           <select
             value={feedbackStatusFilter}
             onChange={e => setFeedbackStatusFilter(e.target.value)}
-            className="px-3 py-2 bg-canvas border border-line rounded-lg text-ink text-[13px] outline-none focus:border-accent transition"
+            className="px-2 py-1 bg-canvas border border-solid border-line rounded-lg text-ink text-xs outline-none focus:border-accent transition"
           >
             <option value="ALL">All Delivered Orders</option>
             <option value="PENDING">Feedback Pending Call</option>
@@ -163,54 +166,32 @@ export default function PostDeliveryFeedbackTable({
             type="button"
             onClick={onRefresh}
             disabled={loading}
-            className="px-3.5 py-2 bg-canvas border border-line rounded-lg text-ink hover:border-accent/50 inline-flex items-center gap-1.5 text-[13px] font-semibold transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            className="px-2.5 py-1 bg-surface border border-solid border-line rounded-lg text-ink hover:border-accent/50 inline-flex items-center gap-1 text-xs font-semibold transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
           >
-            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
+            <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
             <span>Refresh</span>
           </button>
+
+          <TableViewToggle view={feedbackView} onChange={setFeedbackView} style={{ marginLeft: 0 }} />
         </div>
       </div>
 
       {/* Table with Resizable Columns and Sticky Header */}
-      <div className="bg-surface rounded-xl border border-line overflow-hidden flex flex-col">
-        <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 310px)', minHeight: '380px', width: '100%' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.84rem' }}>
-            <thead style={{ position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)' }}>
-              <tr style={{ background: 'var(--bg-surface)', borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)' }}>
-                <th style={{ width: `${columnWidths.order_no}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                  Order #
-                  <ColumnResizer onMouseDown={e => startResize('order_no', e)} onDoubleClick={() => resetWidths()} />
-                </th>
-                <th style={{ width: `${columnWidths.partner}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                  Channel Partner
-                  <ColumnResizer onMouseDown={e => startResize('partner', e)} onDoubleClick={() => resetWidths()} />
-                </th>
-                <th style={{ width: `${columnWidths.delivery_date}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                  Delivery Date (IST)
-                  <ColumnResizer onMouseDown={e => startResize('delivery_date', e)} onDoubleClick={() => resetWidths()} />
-                </th>
-                <th style={{ width: `${columnWidths.transporter}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                  Transporter &amp; LR
-                  <ColumnResizer onMouseDown={e => startResize('transporter', e)} onDoubleClick={() => resetWidths()} />
-                </th>
-                <th style={{ width: `${columnWidths.feedback_score}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                  Satisfaction Rating
-                  <ColumnResizer onMouseDown={e => startResize('feedback_score', e)} onDoubleClick={() => resetWidths()} />
-                </th>
-                <th style={{ width: `${columnWidths.issues}px`, padding: '0.85rem 1rem', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                  Damage / Issues
-                  <ColumnResizer onMouseDown={e => startResize('issues', e)} onDoubleClick={() => resetWidths()} />
-                </th>
-                <th style={{ width: `${columnWidths.actions}px`, padding: '0.85rem 1rem', textAlign: 'center', position: 'sticky', top: 0, zIndex: 10, background: 'var(--bg-surface)', boxShadow: 'inset 0 -1px 0 var(--border-light)' }}>
-                  Action
-                  <ColumnResizer onMouseDown={e => startResize('actions', e)} onDoubleClick={() => resetWidths()} />
-                </th>
-              </tr>
-            </thead>
+      <div className="crm-saas-card overflow-hidden flex flex-col">
+        <WorkspaceDataTable id="order_feedback_table_widths" label="Post-delivery feedback" view={feedbackView}
+          columns={[
+            ['order_no', 'Order #', 160],
+            ['partner', 'Channel Partner', 240],
+            ['delivery_date', 'Delivery Date (IST)', 160],
+            ['transporter', 'Transporter & LR', 180],
+            ['feedback_score', 'Satisfaction Rating', 200],
+            ['issues', 'Damage / Issues', 200],
+            ['actions', 'Action', 150]
+          ]}>
             <tbody>
               {filteredOrders.length === 0 ? (
                 <tr>
-                  <td colSpan="7" style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                  <td colSpan="7" className="p-12 text-center text-muted">
                     No delivered orders found matching current filter.
                   </td>
                 </tr>
@@ -221,92 +202,79 @@ export default function PostDeliveryFeedbackTable({
                   const fb = order.feedback;
 
                   return (
-                    <tr key={order.id} style={{ borderBottom: '1px solid var(--border-light)' }}>
-                      <td style={{ padding: '0.85rem 1rem' }}>
-                        <div style={{ fontWeight: 800, color: '#38bdf8', fontSize: '0.9rem' }}>
+                    <tr key={order.id} className="border-0 border-b border-solid border-line hover:bg-raised/50 transition-colors">
+                      <td className="px-3 py-2">
+                        <div className="font-extrabold text-sky-500 text-[0.86rem] tabular-nums">
                           {order.order_number}
                         </div>
                       </td>
 
-                      <td style={{ padding: '0.85rem 1rem' }}>
-                        <div style={{ fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.2rem' }}>
+                      <td className="px-3 py-2">
+                        <div className="font-bold text-ink text-[0.84rem] mb-0.5">
                           {p?.firm_name || 'Customer'}
                         </div>
-                        <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                        <div className="text-[0.74rem] text-muted flex items-center gap-1.5 tabular-nums">
                           <span>{p?.owner_name}</span>
                           <span>•</span>
                           <MaskedPhoneDisplay phone={phone} size="sm" />
                         </div>
                       </td>
 
-                      <td style={{ padding: '0.85rem 1rem', fontSize: '0.82rem' }}>
-                        <div style={{ fontWeight: 700, color: '#10b981' }}>
+                      <td className="px-3 py-2 text-[0.8rem]">
+                        <div className="font-bold text-emerald-500 tabular-nums">
                           {order.actual_delivery_date ? order.actual_delivery_date.slice(0, 10) : 'Delivered'}
                         </div>
                       </td>
 
-                      <td style={{ padding: '0.85rem 1rem', fontSize: '0.8rem' }}>
-                        <div style={{ fontWeight: 600 }}>{order.transporter_name || 'Direct Transport'}</div>
-                        <div style={{ color: 'var(--text-secondary)' }}>LR: {order.lr_number || 'N/A'}</div>
+                      <td className="px-3 py-2 text-[0.78rem]">
+                        <div className="font-semibold text-ink">{order.transporter_name || 'Direct Transport'}</div>
+                        <div className="text-muted tabular-nums">LR: {order.lr_number || 'N/A'}</div>
                       </td>
 
-                      <td style={{ padding: '0.85rem 1rem' }}>
+                      <td className="px-3 py-2">
                         {fb ? (
                           <div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.2rem', color: '#fbbf24' }}>
+                            <div className="flex items-center gap-0.5 text-amber-400">
                               {'★'.repeat(fb.overall_satisfaction)}
                               {'☆'.repeat(5 - fb.overall_satisfaction)}
-                              <span style={{ fontWeight: 800, color: 'var(--text-primary)', marginLeft: '0.3rem', fontSize: '0.85rem' }}>
+                              <span className="font-extrabold text-ink ml-1.5 text-[0.82rem] tabular-nums">
                                 {fb.overall_satisfaction}/5
                               </span>
                             </div>
-                            <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+                            <div className="text-[0.7rem] text-muted mt-0.5 tabular-nums">
                               Del: {fb.rating_delivery_time}★ • Prod: {fb.rating_product_quality || 5}★
                             </div>
                           </div>
                         ) : (
-                          <span style={{
-                            display: 'inline-block',
-                            fontSize: '0.72rem',
-                            fontWeight: 700,
-                            padding: '0.2rem 0.55rem',
-                            borderRadius: '4px',
-                            background: 'rgba(245,158,11,0.15)',
-                            color: '#f59e0b'
-                          }}>
+                          <span className="inline-block text-[0.7rem] font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-500 border border-solid border-amber-500/30">
                             Pending Feedback
                           </span>
                         )}
                       </td>
 
-                      <td style={{ padding: '0.85rem 1rem', fontSize: '0.8rem' }}>
+                      <td className="px-3 py-2 text-[0.78rem]">
                         {fb?.has_transit_damage_shortage ? (
-                          <span style={{ color: '#ef4444', fontWeight: 700 }}>
+                          <span className="text-red-500 font-bold">
                             ⚠️ Damage / Shortage Reported
                           </span>
                         ) : fb ? (
-                          <span style={{ color: '#10b981', fontWeight: 600 }}>
+                          <span className="text-emerald-500 font-semibold">
                             ✓ Good Condition
                           </span>
                         ) : (
-                          <span style={{ color: 'var(--text-secondary)' }}>—</span>
+                          <span className="text-muted">—</span>
                         )}
                       </td>
 
-                      <td style={{ padding: '0.85rem 1rem', textAlign: 'center' }}>
+                      <td className="px-3 py-2 text-center">
                         <button
                           type="button"
                           onClick={() => openFeedbackModal(order)}
-                          style={{
-                            padding: '0.4rem 0.85rem',
-                            background: fb ? 'rgba(59,130,246,0.15)' : 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-                            border: fb ? '1px solid #3b82f6' : 'none',
-                            color: fb ? '#60a5fa' : '#fff',
-                            borderRadius: '6px',
-                            fontSize: '0.78rem',
-                            fontWeight: 700,
-                            cursor: 'pointer'
-                          }}
+                          className={`px-3.5 py-1.5 rounded-lg text-[0.78rem] font-bold cursor-pointer transition-colors ${
+                            fb
+                              ? 'bg-blue-500/15 border border-solid border-blue-500/50 text-blue-500 hover:bg-blue-500/25'
+                              : 'border-0 bg-emerald-600 hover:bg-emerald-500 text-white'
+                          }`}
                         >
                           {fb ? 'Edit Feedback' : 'Log Feedback'}
                         </button>
@@ -316,8 +284,7 @@ export default function PostDeliveryFeedbackTable({
                 })
               )}
             </tbody>
-          </table>
-        </div>
+        </WorkspaceDataTable>
 
         {/* Standard Table Pagination Footer */}
         <StandardTablePagination
@@ -331,78 +298,44 @@ export default function PostDeliveryFeedbackTable({
 
       {/* Feedback Modal */}
       {selectedOrderForFeedback && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'rgba(0,0,0,0.7)',
-          backdropFilter: 'blur(4px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 9999,
-          padding: '1rem'
-        }}>
-          <div style={{
-            background: 'var(--bg-surface)',
-            border: '1px solid var(--border-light)',
-            borderRadius: '16px',
-            width: '100%',
-            maxWidth: '560px',
-            maxHeight: '90vh',
-            display: 'flex',
-            flexDirection: 'column',
-            boxShadow: '0 20px 40px rgba(0,0,0,0.5)',
-            overflow: 'hidden'
-          }}>
-            <div style={{
-              padding: '1.2rem 1.5rem',
-              borderBottom: '1px solid var(--border-light)',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              background: 'linear-gradient(135deg, rgba(16,185,129,0.1) 0%, transparent 100%)'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <Star size={20} color="#fbbf24" fill="#fbbf24" />
-                <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+        <div className="crm-saas-modal-backdrop z-[9999]">
+          <div className="crm-saas-modal w-full max-w-[560px] max-h-[90vh] flex flex-col overflow-hidden">
+            <div className="px-6 py-5 border-0 border-b border-solid border-line flex justify-between items-center bg-emerald-500/10">
+              <div className="flex items-center gap-2">
+                <Star size={20} className="text-amber-400" fill="#fbbf24" />
+                <h3 className="m-0 text-[1.15rem] font-extrabold text-ink">
                   Post-Delivery Satisfaction Feedback
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedOrderForFeedback(null)}
-                style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', fontSize: '1.2rem' }}
+                className="bg-transparent border-0 text-muted hover:text-ink cursor-pointer text-[1.2rem] p-1 rounded-lg hover:bg-raised transition-colors"
               >
                 ✕
               </button>
             </div>
 
-            <form onSubmit={handleSubmitFeedback} style={{ padding: '1.5rem', overflowY: 'auto' }}>
-              <div style={{
-                background: 'var(--bg-primary)',
-                padding: '0.75rem 1rem',
-                borderRadius: '8px',
-                border: '1px solid var(--border-light)',
-                marginBottom: '1.25rem'
-              }}>
-                <div style={{ fontWeight: 800, color: 'var(--text-primary)' }}>
+            <form onSubmit={handleSubmitFeedback} className="p-6 overflow-y-auto">
+              <div className="bg-raised px-4 py-3 rounded-lg border border-solid border-line mb-5">
+                <div className="font-extrabold text-ink">
                   {selectedOrderForFeedback.party?.firm_name}
                 </div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+                <div className="text-[0.78rem] text-muted mt-0.5 tabular-nums">
                   Order #{selectedOrderForFeedback.order_number} • Transporter: {selectedOrderForFeedback.transporter_name || 'N/A'} (LR: {selectedOrderForFeedback.lr_number || 'N/A'})
                 </div>
               </div>
 
               {/* Star Ratings Grid */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.25rem' }}>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                  <label className="block text-[0.8rem] font-bold text-muted mb-1.5">
                     Overall Satisfaction *
                   </label>
                   <select
                     value={feedbackForm.overall_satisfaction}
                     onChange={e => setFeedbackForm({ ...feedbackForm, overall_satisfaction: Number(e.target.value) })}
-                    style={{ width: '100%', padding: '0.55rem 0.75rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontSize: '0.88rem', fontWeight: 700 }}
+                    className="crm-saas-input w-full px-3 py-2 border border-solid border-line-strong text-[0.88rem] font-bold"
                   >
                     <option value={5}>⭐⭐⭐⭐⭐ 5 - Excellent</option>
                     <option value={4}>⭐⭐⭐⭐ 4 - Good</option>
@@ -413,13 +346,13 @@ export default function PostDeliveryFeedbackTable({
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                  <label className="block text-[0.8rem] font-bold text-muted mb-1.5">
                     On-Time Delivery *
                   </label>
                   <select
                     value={feedbackForm.rating_delivery_time}
                     onChange={e => setFeedbackForm({ ...feedbackForm, rating_delivery_time: Number(e.target.value) })}
-                    style={{ width: '100%', padding: '0.55rem 0.75rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontSize: '0.88rem' }}
+                    className="crm-saas-input w-full px-3 py-2 border border-solid border-line-strong text-[0.88rem]"
                   >
                     <option value={5}>5 Stars - On Time</option>
                     <option value={4}>4 Stars - Minor Delay</option>
@@ -430,13 +363,13 @@ export default function PostDeliveryFeedbackTable({
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                  <label className="block text-[0.8rem] font-bold text-muted mb-1.5">
                     Product Quality &amp; Finish
                   </label>
                   <select
                     value={feedbackForm.rating_product_quality}
                     onChange={e => setFeedbackForm({ ...feedbackForm, rating_product_quality: Number(e.target.value) })}
-                    style={{ width: '100%', padding: '0.55rem 0.75rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontSize: '0.88rem' }}
+                    className="crm-saas-input w-full px-3 py-2 border border-solid border-line-strong text-[0.88rem]"
                   >
                     <option value={5}>5 Stars - Flawless</option>
                     <option value={4}>4 Stars - Satisfactory</option>
@@ -447,13 +380,13 @@ export default function PostDeliveryFeedbackTable({
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                  <label className="block text-[0.8rem] font-bold text-muted mb-1.5">
                     Packaging &amp; Protection
                   </label>
                   <select
                     value={feedbackForm.rating_packaging}
                     onChange={e => setFeedbackForm({ ...feedbackForm, rating_packaging: Number(e.target.value) })}
-                    style={{ width: '100%', padding: '0.55rem 0.75rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontSize: '0.88rem' }}
+                    className="crm-saas-input w-full px-3 py-2 border border-solid border-line-strong text-[0.88rem]"
                   >
                     <option value={5}>5 Stars - Perfect Packing</option>
                     <option value={4}>4 Stars - Good</option>
@@ -465,31 +398,31 @@ export default function PostDeliveryFeedbackTable({
               </div>
 
               {/* Transit Damage Checkbox */}
-              <div style={{
-                background: feedbackForm.has_transit_damage_shortage ? 'rgba(239,68,68,0.1)' : 'var(--bg-primary)',
-                padding: '0.75rem 1rem',
-                borderRadius: '8px',
-                border: feedbackForm.has_transit_damage_shortage ? '1px solid #ef4444' : '1px solid var(--border-light)',
-                marginBottom: '1rem',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.75rem'
-              }}>
+              <div className={`px-4 py-3 rounded-lg border border-solid mb-4 flex items-center gap-3 ${
+                feedbackForm.has_transit_damage_shortage
+                  ? 'bg-red-500/10 border-red-500/60'
+                  : 'bg-raised border-line'
+              }`}>
                 <input
                   type="checkbox"
                   id="hasTransitDamage"
                   checked={feedbackForm.has_transit_damage_shortage}
                   onChange={e => setFeedbackForm({ ...feedbackForm, has_transit_damage_shortage: e.target.checked })}
-                  style={{ width: '18px', height: '18px', cursor: 'pointer' }}
+                  className="w-[18px] h-[18px] cursor-pointer border-0 accent-red-500"
                 />
-                <label htmlFor="hasTransitDamage" style={{ cursor: 'pointer', fontSize: '0.85rem', fontWeight: 700, color: feedbackForm.has_transit_damage_shortage ? '#ef4444' : 'var(--text-primary)' }}>
+                <label
+                  htmlFor="hasTransitDamage"
+                  className={`cursor-pointer text-[0.85rem] font-bold ${
+                    feedbackForm.has_transit_damage_shortage ? 'text-red-500' : 'text-ink'
+                  }`}
+                >
                   Transit Damage or Shortage Reported by Partner
                 </label>
               </div>
 
               {feedbackForm.has_transit_damage_shortage && (
-                <div style={{ marginBottom: '1rem' }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#ef4444', marginBottom: '0.35rem' }}>
+                <div className="mb-4">
+                  <label className="block text-[0.82rem] font-semibold text-red-500 mb-1.5">
                     Damage / Shortage Specifics *
                   </label>
                   <textarea
@@ -498,26 +431,15 @@ export default function PostDeliveryFeedbackTable({
                     value={feedbackForm.damage_details}
                     onChange={e => setFeedbackForm({ ...feedbackForm, damage_details: e.target.value })}
                     placeholder="Describe specific missing parts, dented panel, broken levers, or transport shortage..."
-                    style={{ width: '100%', padding: '0.6rem 0.8rem', background: 'var(--bg-primary)', border: '1px solid #ef4444', borderRadius: '8px', color: 'var(--text-primary)', fontSize: '0.88rem' }}
+                    className="crm-saas-input w-full px-3 py-2 border border-solid border-red-500/60 text-[0.88rem] resize-y"
                   />
                 </div>
               )}
 
               {/* Auto Complaint Alert Banner */}
               {isAutoComplaintWillTrigger && (
-                <div style={{
-                  background: 'rgba(239,68,68,0.15)',
-                  border: '1px solid #ef4444',
-                  borderRadius: '10px',
-                  padding: '0.75rem 1rem',
-                  marginBottom: '1rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.6rem',
-                  color: '#ef4444',
-                  fontSize: '0.82rem'
-                }}>
-                  <ShieldAlert size={22} style={{ flexShrink: 0 }} />
+                <div className="bg-red-500/15 border border-solid border-red-500/50 rounded-[10px] px-4 py-3 mb-4 flex items-center gap-2.5 text-red-500 text-[0.82rem]">
+                  <ShieldAlert size={22} className="shrink-0" />
                   <div>
                     <strong>🚨 Automatic Grievance Escalation:</strong>
                     <div>Low score (≤ 2★) or transit damage will automatically generate a High-Priority Complaint Ticket assigned to Plant QA &amp; Logistics!</div>
@@ -526,8 +448,8 @@ export default function PostDeliveryFeedbackTable({
               )}
 
               {/* Dealer Comments */}
-              <div style={{ marginBottom: '1rem' }}>
-                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+              <div className="mb-4">
+                <label className="block text-[0.82rem] font-semibold text-muted mb-1.5">
                   Dealer Remarks &amp; Feedback Comments
                 </label>
                 <textarea
@@ -535,25 +457,19 @@ export default function PostDeliveryFeedbackTable({
                   value={feedbackForm.dealer_comments}
                   onChange={e => setFeedbackForm({ ...feedbackForm, dealer_comments: e.target.value })}
                   placeholder="Dealer voice, driver behavior, compliments or suggestions..."
-                  style={{ width: '100%', padding: '0.6rem 0.8rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontSize: '0.88rem' }}
+                  className="crm-saas-input w-full px-3 py-2 border border-solid border-line-strong text-[0.88rem] resize-y"
                 />
               </div>
 
               {/* Repeat Order Intent */}
-              <div style={{
-                background: 'rgba(59,130,246,0.06)',
-                border: '1px solid rgba(59,130,246,0.2)',
-                borderRadius: '8px',
-                padding: '0.85rem 1rem',
-                marginBottom: '1.25rem'
-              }}>
-                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#60a5fa', marginBottom: '0.35rem' }}>
+              <div className="bg-blue-500/10 border border-solid border-blue-500/25 rounded-lg px-4 py-3.5 mb-5">
+                <label className="block text-[0.82rem] font-bold text-blue-500 mb-1.5">
                   🔁 Next Repeat Order Expected Timeframe:
                 </label>
                 <select
                   value={feedbackForm.repeat_order_intent}
                   onChange={e => setFeedbackForm({ ...feedbackForm, repeat_order_intent: e.target.value })}
-                  style={{ width: '100%', padding: '0.55rem 0.75rem', background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', color: 'var(--text-primary)', fontSize: '0.85rem' }}
+                  className="crm-saas-input w-full px-3 py-2 border border-solid border-line-strong text-[0.85rem]"
                 >
                   <option value="WITHIN_7_DAYS">⚡ Within 7 Days (Fast Turnaround)</option>
                   <option value="WITHIN_15_DAYS">📅 Within 15 Days (Fortnightly)</option>
@@ -564,32 +480,23 @@ export default function PostDeliveryFeedbackTable({
               </div>
 
               {feedbackSuccessMsg && (
-                <div style={{ padding: '0.65rem 1rem', background: 'rgba(16,185,129,0.2)', border: '1px solid #10b981', color: '#34d399', borderRadius: '8px', marginBottom: '1rem', fontSize: '0.84rem' }}>
+                <div className="px-4 py-2.5 bg-emerald-500/15 border border-solid border-emerald-500/50 text-emerald-500 rounded-lg mb-4 text-[0.84rem] font-medium">
                   {feedbackSuccessMsg}
                 </div>
               )}
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+              <div className="flex justify-end gap-3">
                 <button
                   type="button"
                   onClick={() => setSelectedOrderForFeedback(null)}
-                  style={{ padding: '0.6rem 1.2rem', background: 'transparent', border: '1px solid var(--border-light)', color: 'var(--text-secondary)', borderRadius: '8px', cursor: 'pointer', fontSize: '0.84rem' }}
+                  className="crm-saas-btn-secondary border border-solid border-line-strong px-5 py-2.5 text-[0.84rem] cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  style={{
-                    padding: '0.6rem 1.4rem',
-                    background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-                    border: 'none',
-                    color: '#fff',
-                    fontWeight: 700,
-                    borderRadius: '8px',
-                    cursor: saving ? 'not-allowed' : 'pointer',
-                    fontSize: '0.84rem'
-                  }}
+                  className={`border-0 rounded-xl px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[0.84rem] transition-colors ${saving ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'}`}
                 >
                   {saving ? 'Saving...' : 'Submit Satisfaction Feedback'}
                 </button>

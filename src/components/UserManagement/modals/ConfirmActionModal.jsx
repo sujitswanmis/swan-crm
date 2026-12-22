@@ -23,31 +23,27 @@ export default function ConfirmActionModal({
       case 'danger':
         return {
           icon: Trash2,
-          iconColor: '#dc2626',
-          btnBg: '#dc2626',
-          btnText: '#ffffff'
+          iconBoxClass: 'border-red-500/25 bg-red-500/10 text-red-600',
+          btnClass: 'bg-red-600 hover:bg-red-700 text-white'
         };
       case 'success':
         return {
           icon: CheckCircle2,
-          iconColor: '#059669',
-          btnBg: '#059669',
-          btnText: '#ffffff'
+          iconBoxClass: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-600',
+          btnClass: 'bg-emerald-600 hover:bg-emerald-700 text-white'
         };
       case 'info':
         return {
           icon: RotateCcw,
-          iconColor: '#2563eb',
-          btnBg: '#2563eb',
-          btnText: '#ffffff'
+          iconBoxClass: 'border-blue-500/25 bg-blue-500/10 text-blue-600',
+          btnClass: 'bg-blue-600 hover:bg-blue-700 text-white'
         };
       case 'warning':
       default:
         return {
           icon: AlertTriangle,
-          iconColor: '#d97706',
-          btnBg: '#d97706',
-          btnText: '#ffffff'
+          iconBoxClass: 'border-amber-500/25 bg-amber-500/10 text-amber-600',
+          btnClass: 'bg-amber-600 hover:bg-amber-700 text-white'
         };
     }
   };
@@ -56,71 +52,37 @@ export default function ConfirmActionModal({
   const Icon = style.icon;
 
   return createPortal(
-    <div style={{
-      position: 'fixed',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      backgroundColor: 'rgba(15, 23, 42, 0.65)',
-      backdropFilter: 'blur(5px)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 1070,
-      padding: '1rem'
-    }}>
-      <div className="card" role="dialog" aria-modal="true" aria-labelledby={titleId} aria-busy={loading} style={{
-        width: '100%',
-        maxWidth: '440px',
-        maxHeight: 'calc(100dvh - 2rem)',
-        backgroundColor: 'var(--bg-surface)',
-        borderRadius: '16px',
-        boxShadow: '0 25px 60px -15px rgba(0, 0, 0, 0.35)',
-        border: '1px solid var(--border-light)',
-        overflow: 'hidden',
-        overflowY: 'auto',
-        padding: 0
-      }}>
-        <div style={{ padding: '1.5rem' }}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem', marginBottom: '1.25rem' }}>
-            <div style={{
-              width: '42px',
-              height: '42px',
-              borderRadius: '12px',
-              backgroundColor: 'var(--bg-primary, #f8fafc)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0
-            }}>
-              <Icon size={22} style={{ color: style.iconColor }} />
+    <div className="crm-saas-modal-backdrop z-[1070]">
+      <div
+        className="crm-saas-modal max-h-[calc(100dvh-2rem)] w-full max-w-[440px] overflow-y-auto p-0"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-busy={loading}
+      >
+        <div className="p-6">
+          <div className="mb-5 flex items-start gap-4">
+            <div
+              className={`flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl border border-solid ${style.iconBoxClass}`}
+            >
+              <Icon size={22} />
             </div>
-            <div style={{ flex: 1 }}>
-              <h3 id={titleId} style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+            <div className="min-w-0 flex-1">
+              <h3 id={titleId} className="m-0 text-[1.05rem] font-bold text-ink">
                 {title}
               </h3>
-              <p style={{ margin: '0.4rem 0 0 0', fontSize: '0.82rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+              <p className="m-0 mt-1.5 text-[0.82rem] leading-normal text-muted">
                 {message}
               </p>
             </div>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1.5rem' }}>
+          <div className="mt-6 flex justify-end gap-3">
             <button
               type="button"
               disabled={loading}
               onClick={onClose}
-              style={{
-                padding: '0.55rem 1.15rem',
-                borderRadius: '8px',
-                border: '1px solid var(--border-light)',
-                backgroundColor: 'transparent',
-                color: 'var(--text-primary)',
-                fontWeight: 600,
-                fontSize: '0.82rem',
-                cursor: loading ? 'not-allowed' : 'pointer'
-              }}
+              className="crm-saas-btn-secondary cursor-pointer border border-solid border-line px-4 py-2 text-[0.82rem] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {cancelText}
             </button>
@@ -129,19 +91,7 @@ export default function ConfirmActionModal({
               type="button"
               disabled={loading}
               onClick={onConfirm}
-              style={{
-                padding: '0.55rem 1.35rem',
-                borderRadius: '8px',
-                border: 'none',
-                backgroundColor: style.btnBg,
-                color: style.btnText,
-                fontWeight: 600,
-                fontSize: '0.82rem',
-                cursor: loading ? 'not-allowed' : 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem'
-              }}
+              className={`flex cursor-pointer items-center gap-2 rounded-xl border-0 px-5 py-2 text-[0.82rem] font-semibold shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${style.btnClass}`}
             >
               {loading && <Loader2 size={16} className="spin" />}
               {confirmText}
